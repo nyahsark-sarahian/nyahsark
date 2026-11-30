@@ -233,7 +233,7 @@ export function evaluatePolicy({offeredForSale = false, transactionKind = 'sale'
   if (normalized.contains_human_material === 'yes') review.push('possible_human_material');
   if (normalized.ecclesiastical_owner === 'yes') review.push('ecclesiastical_ownership');
   if (normalized.authenticity_document === 'yes') review.push('authenticity_document_review');
-  for (const key of ['purported_relic', 'contains_human_material', 'spiritual_benefit_priced', 'ecclesiastical_owner', 'blessed_or_dedicated', 'provenance_known']) {
+  for (const key of ['purported_relic', 'contains_human_material', 'spiritual_benefit_priced', 'ecclesiastical_owner', 'blessed_or_dedicated', 'provenance_known', 'authenticity_document']) {
     if (normalized[key] === 'unknown') review.push(`unknown_${key}`);
   }
   review.push(...copyFlags.review);
@@ -242,7 +242,7 @@ export function evaluatePolicy({offeredForSale = false, transactionKind = 'sale'
   if (reasonCodes.length) {
     const citationCodes = [];
     if (reasonCodes.some((code) => ['blessed_or_dedicated', 'ecclesiastical_ownership', 'copy_blessed_or_dedicated'].includes(code))) citationCodes.push('canon_1171');
-    if (reasonCodes.some((code) => ['possible_human_material', 'possible_reliquary', 'relic_language', 'possible_authenticity_document', 'authenticity_document_review', 'copy_possible_human_material', 'copy_reliquary_language', 'copy_authenticity_document', 'copy_saint_provenance'].includes(code))) citationCodes.push('canon_1190_1', 'relics_instruction_25');
+    if (reasonCodes.some((code) => ['possible_human_material', 'possible_reliquary', 'relic_language', 'possible_authenticity_document', 'authenticity_document_review', 'unknown_authenticity_document', 'copy_possible_human_material', 'copy_reliquary_language', 'copy_authenticity_document', 'copy_saint_provenance'].includes(code))) citationCodes.push('canon_1190_1', 'relics_instruction_25');
     return {
       policy_version: POLICY_VERSION,
       decision: 'review',

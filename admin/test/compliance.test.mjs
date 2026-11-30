@@ -355,6 +355,13 @@ test('complete ordinary devotional disclosures allow sale while unknown critical
   assert.equal(unknown.decision, 'review');
   assert(unknown.reason_codes.includes('seller_attestation_required'));
   assert(unknown.reason_codes.includes('unknown_purported_relic'));
+
+  const authenticityUnknown = evaluatePolicy({
+    offeredForSale: true,
+    disclosures: {...clearDisclosures, authenticity_document: 'unknown'}
+  });
+  assert.equal(authenticityUnknown.decision, 'review');
+  assert(authenticityUnknown.reason_codes.includes('unknown_authenticity_document'));
 });
 
 test('sale publish guard requires the latest effective allow or human approval', async () => {

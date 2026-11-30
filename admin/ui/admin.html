@@ -14,11 +14,15 @@
     <div class="auth-card">
       <p class="eyebrow brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></p>
       <h1>Sarah's store administrator</h1>
-      <p>Use the approved administrator account and password.</p>
+      <p>Use the approved administrator account, password, and enrolled authenticator.</p>
       <form id="sign-in">
         <label>Username or email<input name="email" type="text" autocomplete="username" required></label>
         <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
         <button class="primary" type="submit">Sign in</button>
+      </form>
+      <form id="mfa-verification" hidden>
+        <label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="6" pattern="[0-9]{6}"></label>
+        <button class="primary" type="submit">Verify authenticator</button>
       </form>
       <button id="request-recovery" class="link-button" type="button">Forgot password</button>
       <p id="auth-message" role="status" aria-live="polite"></p>

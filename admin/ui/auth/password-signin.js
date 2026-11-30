@@ -2,8 +2,11 @@ import {setAuth} from '../session.js';
 
 const status = document.getElementById('auth-message');
 const form = document.getElementById('sign-in');
+const mfaForm = document.getElementById('mfa-verification');
 let client = null;
 let access = '';
+let factorId = '';
+let approvedSubject = '';
 
 function loginEmail(value) {
   const normalized = String(value || '').trim();
@@ -23,7 +26,23 @@ function configuration() {
 
 function clear() {
   access = '';
+  factorId = '';
+  approvedSubject = '';
   setAuth(null);
+  if (form) form.hidden = false;
+  if (mfaForm) {
+    mfaForm.hidden = true;
+    mfaForm.reset();
+  }
+}
+
+async function openWorkspace() {
+  const response = await authorizedFetch('/api/admin/artworks?page=1&status=all');
+  if (!response.ok) throw new Error();
+  setAuth({authorizedFetch, authorizedUpload, async signOut() { clear(); await client.auth.signOut({scope: 'local'}); }});
+  document.getElementById('auth-panel').hidden = true;
+  document.getElementById('admin-shell').hidden = false;
+  await import('../admin.js');
 }
 
 function authorizedFetch(path, init = {}) {
@@ -65,20 +84,52 @@ form?.addEventListener('submit', async event => {
   try {
     const config = configuration();
     client ||= supabase.createClient(config.url, config.publishableKey, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
-    const {data, error} = await client.auth.signInWithPassword({email: loginEmail(form.elements.email.value), password: form.elements.password.value});
-    if (error || data?.user?.id !== config.subject || !data?.session?.access_token) throw new Error();
-    access = data.session.access_token;
-    const response = await authorizedFetch('/api/admin/artworks?page=1&status=all');
-    if (!response.ok) throw new Error();
-    setAuth({authorizedFetch, authorizedUpload, async signOut() { clear(); await client.auth.signOut({scope: 'local'}); }});
-    document.getElementById('auth-panel').hidden = true;
-    document.getElementById('admin-shell').hidden = false;
-    await import('../admin.js');
+    const {data: passwordData, error: passwordError} = await client.auth.signInWithPassword({
+      email: loginEmail(form.elements.email.value),
+      password: form.elements.password.value
+    });
+    if (passwordError || passwordData?.user?.id !== config.subject || !passwordData?.session?.access_token) throw new Error();
+    const {data: factorData, error: factorError} = await client.auth.mfa.listFactors();
+    const factors = (factorData?.totp || []).filter((factor) =>
+      factor?.status === 'verified' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(factor.id || '')
+    );
+    if (factorError || factors.length !== 1) throw new Error();
+    factorId = factors[0].id;
+    approvedSubject = config.subject;
+    form.hidden = true;
+    mfaForm.hidden = false;
+    status.textContent = 'Enter the current six-digit code from the enrolled authenticator.';
+    mfaForm.elements.code.focus();
   } catch {
     clear();
-    status.textContent = 'Sign-in unavailable. Check the approved account and password.';
+    status.textContent = 'Sign-in unavailable. Check the approved account, password, and authenticator enrollment.';
   } finally {
     form.elements.password.value = '';
+    button.disabled = false;
+  }
+});
+
+mfaForm?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = mfaForm.querySelector('button[type="submit"]');
+  const code = mfaForm.elements.code.value;
+  if (!factorId || !/^\d{6}$/.test(code)) {
+    status.textContent = 'Enter the six-digit code from the enrolled authenticator.';
+    return;
+  }
+  button.disabled = true;
+  status.textContent = 'Verifying authenticator…';
+  try {
+    const {data: verificationData, error: verificationError} = await client.auth.mfa.challengeAndVerify({factorId, code});
+    if (verificationError || verificationData?.user?.id !== approvedSubject || !verificationData?.access_token) throw new Error();
+    access = verificationData.access_token;
+    await openWorkspace();
+  } catch {
+    access = '';
+    setAuth(null);
+    status.textContent = 'Authenticator verification failed. Try the current code.';
+  } finally {
+    mfaForm.elements.code.value = '';
     button.disabled = false;
   }
 });

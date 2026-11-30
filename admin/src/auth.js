@@ -26,17 +26,23 @@ async function check(request, env, client) {
     claims.sub !== env.SARAH_AUTH_SUB ||
     claims.aud !== 'authenticated' ||
     claims.role !== 'authenticated' ||
-    !['aal1', 'aal2'].includes(claims.aal) ||
+    claims.aal !== 'aal2' ||
     !Number.isSafeInteger(claims.exp) ||
     claims.exp <= now ||
     !Array.isArray(claims.amr) ||
-    !claims.amr.some((entry) => entry?.method === 'password')
+    !claims.amr.some((entry) => entry?.method === 'password') ||
+    !claims.amr.some((entry) => entry?.method === 'totp')
   ) throw Error('authorization');
 
   const checkedUser = await client.auth.getUser(token);
   if (checkedUser.error) throw Error('user');
   const user = checkedUser.data?.user;
-  if (user?.id !== claims.sub || !user.email_confirmed_at || user.is_anonymous === true) throw Error('identity');
+  const verifiedTotpFactors = Array.isArray(user?.factors)
+    ? user.factors.filter((factor) => factor?.factor_type === 'totp' && factor?.status === 'verified')
+    : [];
+  if (user?.id !== claims.sub || !user.email_confirmed_at || user.is_anonymous === true || verifiedTotpFactors.length !== 1) {
+    throw Error('identity');
+  }
   return {subject: claims.sub};
 }
 
@@ -44,7 +50,7 @@ export async function requireSupabase(request, env, client) {
   try {
     return await check(request, env, client);
   } catch {
-    const error = new Error('Verified administrator password sign-in required');
+    const error = new Error('Verified administrator password and authenticator sign-in required');
     error.status = 401;
     throw error;
   }

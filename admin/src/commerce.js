@@ -1,4 +1,5 @@
 import {HttpError, assertInteger, assertText} from './http.js';
+import {protectSensitiveJson, revealSensitiveJson} from './sensitive-data.js';
 
 const MAX_MONEY = 100_000_000_000;
 const QUOTE_TTL_SECONDS = 15 * 60;
@@ -104,24 +105,33 @@ function normalizeAddress(value, label = 'Address') {
   return address;
 }
 
-function containsSecretKey(value) {
-  if (Array.isArray(value)) return value.some(containsSecretKey);
-  if (!isObject(value)) return false;
-  return Object.entries(value).some(([key, nested]) =>
-    /(?:secret|password|token|api.?key|private.?key|card|credential)/i.test(key) || containsSecretKey(nested));
-}
-
 function normalizeConfig(value) {
   if (!isObject(value)) return {};
-  if (containsSecretKey(value)) throw new HttpError(400, 'Secrets do not belong in store settings');
+  const allowed = new Set(['packing_strategy', 'tax_registration_reference', 'payment_merchant_reference']);
+  if (Object.keys(value).some((key) => !allowed.has(key))) {
+    throw new HttpError(400, 'Store settings contain an unsupported configuration field');
+  }
   const text = canonical(value);
   if (new TextEncoder().encode(text).byteLength > 32 * 1024) throw new HttpError(413, 'Store settings are too large');
-  const output = {...value};
-  if (output.packing_strategy != null && output.packing_strategy !== 'separate_packages') {
+  const output = {};
+  if (value.packing_strategy != null && value.packing_strategy !== 'separate_packages') {
     throw new HttpError(400, 'Packing strategy is invalid');
   }
-  if (output.payment_merchant_reference != null) {
-    output.payment_merchant_reference = requiredString(output.payment_merchant_reference, 'Payment merchant reference', 160);
+  if (value.packing_strategy != null) output.packing_strategy = value.packing_strategy;
+  if (value.tax_registration_reference != null) {
+    const reference = requiredString(value.tax_registration_reference, 'Tax registration reference', 200);
+    if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/.test(reference) || !/[A-Za-z]/.test(reference) ||
+        /(?:^|\D)(?:\d{2}-?\d{7}|\d{3}-?\d{2}-?\d{4})(?:$|\D)/.test(reference)) {
+      throw new HttpError(400, 'Tax registration reference must be an opaque internal reference, not a tax identifier');
+    }
+    output.tax_registration_reference = reference;
+  }
+  if (value.payment_merchant_reference != null) {
+    const reference = requiredString(value.payment_merchant_reference, 'Payment merchant reference', 160);
+    if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(reference)) {
+      throw new HttpError(400, 'Payment merchant reference is invalid');
+    }
+    output.payment_merchant_reference = reference;
   }
   return output;
 }
@@ -222,9 +232,18 @@ function readiness(settings) {
   return {catalog_ready: true, quote_ready: missing.filter((item) => item !== 'payment_connection').length === 0, payment_ready: missing.length === 0, missing};
 }
 
-export async function getSettings(database) {
+export async function getSettings(database, env = {}) {
   const base = await database.prepare('SELECT * FROM catalog_store_settings WHERE id=1').first();
   if (!base) throw new HttpError(503, 'Store settings are unavailable');
+  let storedConfig;
+  try {
+    storedConfig = normalizeConfig(parseJson(base.config_json, {}));
+  } catch {
+    throw new HttpError(503, 'Stored configuration is unavailable');
+  }
+  const shippingOrigin = base.shipping_origin_json == null ? null : await revealSensitiveJson(env, {
+    scope: 'catalog_store_settings', recordId: '1', field: 'shipping_origin_json'
+  }, parseJson(base.shipping_origin_json));
   const [packingProfiles, shippingServices, destinations, fulfillment] = await Promise.all([
     rows(database.prepare('SELECT * FROM catalog_packing_profiles ORDER BY label,id')),
     rows(database.prepare('SELECT * FROM catalog_shipping_services ORDER BY label,id')),
@@ -239,13 +258,13 @@ export async function getSettings(database) {
   }));
   const settings = {
     version: base.version,
-    shipping_origin: parseJson(base.shipping_origin_json),
+    shipping_origin: shippingOrigin,
     tax_status: base.tax_status,
     payment_status: base.payment_status,
     payment_mode: base.payment_mode,
     handling_cents: base.handling_cents,
     handling_scope: base.handling_scope,
-    config: parseJson(base.config_json, {}),
+    config: storedConfig,
     packing_profiles: normalizedProfiles,
     shipping_services: shippingServices.map((service) => ({...service, enabled: service.enabled === 1})),
     supported_destinations: destinations.map((destination) => ({...destination, enabled: destination.enabled === 1})),
@@ -269,10 +288,10 @@ export async function getSettings(database) {
   return settings;
 }
 
-export async function saveSettings(database, input, actor = 'admin') {
+export async function saveSettings(database, input, actor = 'admin', env = {}) {
   if (!isObject(input)) throw new HttpError(400, 'Store settings are invalid');
   const source = isObject(input.settings) ? input.settings : input;
-  const current = await getSettings(database);
+  const current = await getSettings(database, env);
   const expectedVersion = assertInteger(input.expected_version, 0, Number.MAX_SAFE_INTEGER, 'Settings version');
   const originInput = source.shipping_origin;
   const originBlank = isObject(originInput) && Object.values(originInput).every((value) => value == null || String(value).trim() === '');
@@ -291,9 +310,13 @@ export async function saveSettings(database, input, actor = 'admin') {
   const services = normalizeServices(source.shipping_services || []);
   const destinations = normalizeDestinations(source.supported_destinations || source.destinations || []);
   const methods = normalizeFulfillment(source.fulfillment_methods || []);
+  const protectedShippingOrigin = shippingOrigin == null ? null : await protectSensitiveJson(env, {
+    scope: 'catalog_store_settings', recordId: '1', field: 'shipping_origin_json'
+  }, shippingOrigin);
+  const commandId = uuid();
   const statements = [database.prepare(
     'INSERT INTO catalog_settings_commands(id,expected_version,shipping_origin_json,tax_status,payment_status,payment_mode,handling_cents,handling_scope,config_json,actor) VALUES(?,?,?,?,?,?,?,?,?,?)'
-  ).bind(uuid(), expectedVersion, shippingOrigin ? JSON.stringify(shippingOrigin) : null, taxStatus, paymentStatus, paymentMode, handlingCents, handlingScope, JSON.stringify(config), actor)];
+  ).bind(commandId, expectedVersion, protectedShippingOrigin ? JSON.stringify(protectedShippingOrigin) : null, taxStatus, paymentStatus, paymentMode, handlingCents, handlingScope, JSON.stringify(config), actor)];
 
   statements.push(database.prepare('UPDATE catalog_packing_profiles SET enabled=0,updated_at=unixepoch()'));
   for (const profile of profiles) statements.push(database.prepare(
@@ -315,13 +338,14 @@ export async function saveSettings(database, input, actor = 'admin') {
     `INSERT INTO catalog_fulfillment_methods(id,label,kind,enabled) VALUES(?,?,?,?)
      ON CONFLICT(id) DO UPDATE SET label=excluded.label,kind=excluded.kind,enabled=excluded.enabled`
   ).bind(method.id, method.label, method.kind, method.enabled ? 1 : 0));
+  statements.push(database.prepare("UPDATE catalog_settings_commands SET shipping_origin_json=NULL,config_json='{}' WHERE id=?").bind(commandId));
   try {
     await database.batch(statements);
   } catch (error) {
     if (String(error).includes('SETTINGS_CONFLICT')) throw new HttpError(409, 'Store settings changed in another session');
     throw error;
   }
-  return getSettings(database);
+  return getSettings(database, env);
 }
 
 async function readProviderJson(response, label) {
@@ -464,24 +488,34 @@ async function idempotentResponse(database, scope, key, requestHash, now) {
   return response;
 }
 
+async function assertIdempotentQuoteAddress(quote, requestedAddress, env) {
+  const storedAddress = quote.address_json == null ? null : await revealSensitiveJson(env, {
+    scope: 'catalog_quotes', recordId: quote.id, field: 'address_json'
+  }, parseJson(quote.address_json));
+  if (canonical(storedAddress) !== canonical(requestedAddress)) {
+    throw new HttpError(409, 'Idempotency key was reused with different data');
+  }
+}
+
 export async function createQuote(database, input, env = {}, context = {}) {
   if (!isObject(input)) throw new HttpError(400, 'Quote request is invalid');
   const requested = normalizeItems(input.items);
+  const address = input.delivery_address == null ? null : normalizeAddress(input.delivery_address, 'Delivery address');
+  const serviceId = input.shipping_service_id == null ? null : requiredString(input.shipping_service_id, 'Shipping service', 80);
   const idempotencyKey = input.idempotency_key == null ? null : requiredString(input.idempotency_key, 'Idempotency key', 160);
   if (idempotencyKey && idempotencyKey.length < 8) throw new HttpError(400, 'Idempotency key is invalid');
   const now = nowSeconds(context);
-  const requestHash = await hash(input);
+  const requestHash = await hash({items: requested, shipping_service_id: serviceId});
   const prior = await idempotentResponse(database, 'quote', idempotencyKey, requestHash, now);
   if (prior) {
     const record = await quoteRecord(database, prior.quote_id);
+    await assertIdempotentQuoteAddress(record.quote, address, env);
     await assertSaleCompliance(database, record.lines.map((line) => line.revision_id));
     return prior;
   }
 
-  const settings = await getSettings(database);
+  const settings = await getSettings(database, env);
   const merchandise = await loadMerchandise(database, requested);
-  const address = input.delivery_address == null ? null : normalizeAddress(input.delivery_address, 'Delivery address');
-  const serviceId = input.shipping_service_id == null ? null : requiredString(input.shipping_service_id, 'Shipping service', 80);
   const missing = [];
   if (!address) missing.push('delivery_address');
   if (!serviceId) missing.push('shipping_service');
@@ -580,10 +614,13 @@ export async function createQuote(database, input, env = {}, context = {}) {
   })));
   const checkoutEnabled = ready && paymentReady(settings, env);
   const response = publicQuote(quote, merchandise.lines, missing, checkoutEnabled, settings.shipping_services.filter((item) => item.enabled && item.provider_service_code));
+  const protectedAddress = address == null ? null : await protectSensitiveJson(env, {
+    scope: 'catalog_quotes', recordId: quote.id, field: 'address_json'
+  }, address);
   const statements = [database.prepare(
     `INSERT INTO catalog_quotes(id,idempotency_key,status,currency,merchandise_cents,shipping_cents,handling_cents,tax_cents,grand_total_cents,address_json,service_reference,tax_breakdown_json,catalog_version,settings_version,expires_at)
      VALUES(?,? ,?,'USD',?,?,?,?,?,?,?,?,?,?,?)`
-  ).bind(quote.id, idempotencyKey, quote.status, quote.merchandise_cents, shipping, handling, tax, grand, address ? JSON.stringify(address) : null, serviceReference, taxBreakdown ? JSON.stringify(taxBreakdown) : null, catalogVersion, settings.version, quote.expires_at)];
+  ).bind(quote.id, idempotencyKey, quote.status, quote.merchandise_cents, shipping, handling, tax, grand, protectedAddress ? JSON.stringify(protectedAddress) : null, serviceReference, taxBreakdown ? JSON.stringify(taxBreakdown) : null, catalogVersion, settings.version, quote.expires_at)];
   merchandise.lines.forEach((line, index) => statements.push(database.prepare(
     'INSERT INTO catalog_quote_lines(quote_id,line_number,artwork_id,revision_id,configuration_id,quantity,unit_price_cents,line_total_cents,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?)'
   ).bind(quote.id, index, line.artwork_id, line.revision_id, line.configuration_id, line.quantity, line.unit_price_cents, line.line_total_cents, JSON.stringify(line.snapshot))));
@@ -600,6 +637,7 @@ export async function createQuote(database, input, env = {}, context = {}) {
       const concurrent = await idempotentResponse(database, 'quote', idempotencyKey, requestHash, now);
       if (concurrent) {
         const record = await quoteRecord(database, concurrent.quote_id);
+        await assertIdempotentQuoteAddress(record.quote, address, env);
         await assertSaleCompliance(database, record.lines.map((line) => line.revision_id));
         return concurrent;
       }
@@ -675,7 +713,7 @@ async function cancelPaymentSession(binding, payload) {
   return result;
 }
 
-async function checkoutReplay(database, row) {
+async function checkoutReplay(database, row, env) {
   const current = await database.prepare(`SELECT o.id,o.order_number,o.quote_id,o.payment_status,o.provider_reference,o.delivery_json,
       p.status AS attempt_status,p.provider_session_id
     FROM catalog_orders o
@@ -685,11 +723,20 @@ async function checkoutReplay(database, row) {
     WHERE o.id=?`).bind(row.id).first();
   if (!current) throw new HttpError(404, 'Payment order not found');
   const delivery = parseJson(current.delivery_json, {});
-  const storedUrl = typeof delivery.checkout_url === 'string' ? delivery.checkout_url : null;
+  const storedUrl = delivery?.checkout_url ?? null;
   const eligible = current.payment_status === 'pending' && current.attempt_status === 'ready' &&
     typeof current.provider_reference === 'string' && current.provider_reference &&
     current.provider_reference === current.provider_session_id;
-  const checkoutUrl = eligible ? storedUrl : null;
+  const checkoutUrl = eligible && storedUrl != null ? await revealSensitiveJson(env, {
+    scope: 'catalog_orders', recordId: current.id, field: 'delivery.checkout_url'
+  }, storedUrl) : null;
+  if (checkoutUrl != null) {
+    let parsed;
+    try { parsed = new URL(checkoutUrl); } catch { parsed = null; }
+    if (!parsed || parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      throw new HttpError(503, 'Stored checkout session is unavailable');
+    }
+  }
   if (storedUrl && !eligible) {
     await database.prepare("UPDATE catalog_orders SET delivery_json=json_remove(delivery_json,'$.checkout_url'),updated_at=unixepoch() WHERE id=?").bind(current.id).run();
   }
@@ -764,9 +811,9 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
   if (existing) {
     if (existing.quote_id !== quoteId) throw new HttpError(409, 'Idempotency key was reused with a different quote');
     await assertOrderSaleCompliance(database, existing.id);
-    return checkoutReplay(database, existing);
+    return checkoutReplay(database, existing, env);
   }
-  const settings = await getSettings(database);
+  const settings = await getSettings(database, env);
   if (!paymentReady(settings, env)) throw new HttpError(503, 'Checkout not yet available');
   const now = nowSeconds(context);
   const record = await quoteRecord(database, quoteId);
@@ -779,12 +826,18 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
   const attemptId = uuid();
   const stamp = new Date(now * 1000).toISOString().slice(0, 10).replaceAll('-', '');
   const orderNumber = `NYA-${stamp}-${orderId.slice(0, 8).toUpperCase()}`;
-  const address = parseJson(quote.address_json, {});
+  const address = quote.address_json == null ? null : await revealSensitiveJson(env, {
+    scope: 'catalog_quotes', recordId: quote.id, field: 'address_json'
+  }, parseJson(quote.address_json));
+  if (!address) throw new HttpError(409, 'Quote delivery address is unavailable');
+  const protectedOrderAddress = await protectSensitiveJson(env, {
+    scope: 'catalog_orders', recordId: orderId, field: 'delivery.address'
+  }, address);
   const statements = [database.prepare(
     `INSERT INTO catalog_orders(id,order_number,quote_id,idempotency_key,payment_status,fulfillment_status,currency,merchandise_cents,shipping_cents,handling_cents,tax_cents,grand_total_cents,delivery_json)
      VALUES(?,?,?,?,'pending','unfulfilled','USD',?,?,?,?,?,?)`
   ).bind(orderId, orderNumber, quote.id, idempotencyKey, quote.merchandise_cents, quote.shipping_cents, quote.handling_cents, quote.tax_cents, quote.grand_total_cents, JSON.stringify({
-    address,
+    address: protectedOrderAddress,
     service_reference: quote.service_reference,
     tax_breakdown: parseJson(quote.tax_breakdown_json),
     payment: {
@@ -813,7 +866,7 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
       if (concurrent) {
         if (concurrent.quote_id !== quoteId) throw new HttpError(409, 'Idempotency key was reused with a different quote');
         await assertOrderSaleCompliance(database, concurrent.id);
-        return checkoutReplay(database, concurrent);
+        return checkoutReplay(database, concurrent, env);
       }
       const consumed = await database.prepare('SELECT id FROM catalog_orders WHERE quote_id=?').bind(quoteId).first();
       if (consumed) throw new HttpError(409, 'Quote was already consumed by another checkout');
@@ -845,25 +898,35 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
   }
   try {
     await assertOrderSaleCompliance(database, orderId);
+    const protectedCheckoutUrl = await protectSensitiveJson(env, {
+      scope: 'catalog_orders', recordId: orderId, field: 'delivery.checkout_url'
+    }, result.hosted_url);
     const finalized = await database.batch([
       database.prepare(`UPDATE catalog_payment_attempts SET provider_session_id=?,status='ready',updated_at=unixepoch()
         WHERE id=? AND status='creating' AND EXISTS(
           SELECT 1 FROM catalog_orders o WHERE o.id=catalog_payment_attempts.order_id AND o.payment_status='pending'
         )`).bind(result.session_id, attemptId),
-      database.prepare(`UPDATE catalog_orders SET provider_reference=?,delivery_json=json_set(delivery_json,'$.checkout_url',?),updated_at=unixepoch()
+      database.prepare(`UPDATE catalog_orders SET provider_reference=?,delivery_json=json_set(delivery_json,'$.checkout_url',json(?)),updated_at=unixepoch()
         WHERE id=? AND payment_status='pending' AND EXISTS(
           SELECT 1 FROM catalog_payment_attempts p
           WHERE p.id=? AND p.order_id=catalog_orders.id AND p.status='ready' AND p.provider_session_id=?
-        )`).bind(result.session_id, result.hosted_url, orderId, attemptId, result.session_id)
+        )`).bind(result.session_id, JSON.stringify(protectedCheckoutUrl), orderId, attemptId, result.session_id)
     ]);
     const finalState = await database.prepare(`SELECT o.payment_status,o.provider_reference,o.delivery_json,p.status AS attempt_status,p.provider_session_id
       FROM catalog_orders o JOIN catalog_payment_attempts p ON p.id=? AND p.order_id=o.id WHERE o.id=?`).bind(attemptId, orderId).first();
+    const storedCheckoutEnvelope = parseJson(finalState?.delivery_json, {})?.checkout_url;
     if (
       changes(finalized[0]) !== 1 || changes(finalized[1]) !== 1 ||
       finalState?.payment_status !== 'pending' || finalState?.attempt_status !== 'ready' ||
       finalState?.provider_reference !== result.session_id || finalState?.provider_session_id !== result.session_id ||
-      parseJson(finalState?.delivery_json, {})?.checkout_url !== result.hosted_url
+      storedCheckoutEnvelope == null
     ) {
+      throw new HttpError(409, 'Payment state changed while hosted checkout was being created', {code: 'PAYMENT_STATE_CHANGED'});
+    }
+    const storedCheckoutUrl = await revealSensitiveJson(env, {
+      scope: 'catalog_orders', recordId: orderId, field: 'delivery.checkout_url'
+    }, storedCheckoutEnvelope);
+    if (storedCheckoutUrl !== result.hosted_url) {
       throw new HttpError(409, 'Payment state changed while hosted checkout was being created', {code: 'PAYMENT_STATE_CHANGED'});
     }
     await assertOrderSaleCompliance(database, orderId);
@@ -1109,22 +1172,34 @@ export async function handlePaymentWebhook(database, request, env = {}, context 
   return {accepted: true, duplicate: false, manual_review: manualReview};
 }
 
-async function orderWithLines(database, order) {
+async function orderWithLines(database, order, env) {
   const lines = await rows(database.prepare('SELECT * FROM catalog_order_lines WHERE order_id=? ORDER BY line_number').bind(order.id));
   const normalizedLines = lines.map((line) => {
     const snapshot = parseJson(line.snapshot_json, {});
     return {...line, snapshot, title: snapshot.title, configuration_label: snapshot.configuration_label};
   });
+  const delivery = parseJson(order.delivery_json, {});
+  if (!isObject(delivery) || !Object.hasOwn(delivery, 'address') || delivery.address == null) {
+    throw new HttpError(503, 'Stored delivery data is unavailable');
+  }
+  const address = await revealSensitiveJson(env, {
+    scope: 'catalog_orders', recordId: order.id, field: 'delivery.address'
+  }, delivery.address);
+  const tracking = order.tracking_reference == null ? null : await revealSensitiveJson(env, {
+    scope: 'catalog_orders', recordId: order.id, field: 'tracking_reference'
+  }, parseJson(order.tracking_reference));
+  const {checkout_url: _checkoutUrl, ...safeDelivery} = delivery;
   return {
     ...order,
     total_cents: order.grand_total_cents,
-    tracking: order.tracking_reference,
-    delivery: parseJson(order.delivery_json, {}),
+    tracking,
+    tracking_reference: tracking,
+    delivery: {...safeDelivery, address},
     lines: normalizedLines
   };
 }
 
-export async function listOrders(database, options = {}) {
+export async function listOrders(database, options = {}, env = {}) {
   const page = integer(Number(options.page), 1, 1_000_000) ? Number(options.page) : 1;
   const allowed = ['pending','session_uncertain','authorized','paid','failed','expired','refunded'];
   const status = options.status && allowed.includes(options.status) ? options.status : null;
@@ -1133,19 +1208,19 @@ export async function listOrders(database, options = {}) {
   const statement = database.prepare(`SELECT * FROM catalog_orders${where} ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`);
   const selected = await rows(status ? statement.bind(status, ORDER_PAGE_SIZE, (page - 1) * ORDER_PAGE_SIZE) : statement.bind(ORDER_PAGE_SIZE, (page - 1) * ORDER_PAGE_SIZE));
   const items = [];
-  for (const order of selected) items.push(await orderWithLines(database, order));
+  for (const order of selected) items.push(await orderWithLines(database, order, env));
   const total = Number(totalRow?.total || 0);
   const pages = Math.max(1, Math.ceil(total / ORDER_PAGE_SIZE));
   return {items, pagination: {page, page_size: ORDER_PAGE_SIZE, total, pages, total_pages: pages}};
 }
 
-export async function getOrder(database, id) {
+export async function getOrder(database, id, env = {}) {
   const order = await database.prepare('SELECT * FROM catalog_orders WHERE id=?').bind(requiredString(id, 'Order identifier', 120)).first();
   if (!order) throw new HttpError(404, 'Order not found');
-  return orderWithLines(database, order);
+  return orderWithLines(database, order, env);
 }
 
-export async function updateTracking(database, id, input, actor = 'admin') {
+export async function updateTracking(database, id, input, actor = 'admin', env = {}) {
   const orderId = requiredString(id, 'Order identifier', 120);
   if (!isObject(input)) throw new HttpError(400, 'Tracking update is invalid');
   const existing = await database.prepare('SELECT id,fulfillment_status FROM catalog_orders WHERE id=?').bind(orderId).first();
@@ -1153,10 +1228,15 @@ export async function updateTracking(database, id, input, actor = 'admin') {
   const status = input.fulfillment_status == null ? existing.fulfillment_status : (['unfulfilled','processing','shipped','delivered','cancelled'].includes(input.fulfillment_status) ? input.fulfillment_status : null);
   if (!status) throw new HttpError(400, 'Fulfillment status is invalid');
   const tracking = optionalString(input.tracking_reference ?? input.tracking, 'Tracking reference', 200);
+  const protectedTracking = tracking == null ? null : await protectSensitiveJson(env, {
+    scope: 'catalog_orders', recordId: orderId, field: 'tracking_reference'
+  }, tracking);
   await database.batch([
-    database.prepare('UPDATE catalog_orders SET fulfillment_status=?,tracking_reference=?,updated_at=unixepoch() WHERE id=?').bind(status, tracking, orderId),
-    database.prepare("INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json) VALUES(NULL,?,'order_tracking',?)").bind(actor, JSON.stringify({order_id:orderId,fulfillment_status:status,tracking_reference:tracking}))
+    database.prepare('UPDATE catalog_orders SET fulfillment_status=?,tracking_reference=?,updated_at=unixepoch() WHERE id=?')
+      .bind(status, protectedTracking == null ? null : JSON.stringify(protectedTracking), orderId),
+    database.prepare("INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json) VALUES(NULL,?,'order_tracking',?)")
+      .bind(actor, JSON.stringify({order_id:orderId,fulfillment_status:status,tracking_reference_updated:tracking != null}))
   ]);
-  return getOrder(database, orderId);
+  return getOrder(database, orderId, env);
 }
 

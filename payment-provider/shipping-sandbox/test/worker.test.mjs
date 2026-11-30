@@ -28,9 +28,13 @@ const request = (body, options = {}) => new Request(options.url || 'https://ship
   body: options.method === 'GET' ? undefined : (typeof body === 'string' ? body : JSON.stringify(body))
 });
 
-test('quotes one sandbox parcel deterministically with an opaque reference', async () => {
+test('quotes one sandbox parcel deterministically without putting address data in its opaque reference', async () => {
   const first = await worker.fetch(request(input()), env);
   const second = await worker.fetch(request(input()), env);
+  const otherAddress = await worker.fetch(request(input({
+    origin: {...address(), line1: '99 Other Origin', postal_code: '10001'},
+    destination: {...address('NY'), line1: '77 Other Destination', postal_code: '10002'}
+  })), env);
   assert.equal(first.status, 200);
   const a = await first.json();
   const b = await second.json();
@@ -39,6 +43,7 @@ test('quotes one sandbox parcel deterministically with an opaque reference', asy
   assert.equal(a.sandbox, true);
   assert.match(a.service_reference, /^sandbox:TEST_GROUND:[a-f0-9]{24}$/);
   assert.equal(a.service_reference, b.service_reference);
+  assert.equal(a.service_reference, (await otherAddress.json()).service_reference);
   assert.doesNotMatch(a.service_reference, /Testville|07001/);
 });
 

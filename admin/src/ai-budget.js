@@ -40,9 +40,27 @@ function requiredInteger(value, label, minimum, maximum, code = 'ai_budget_input
 
 function normalizedPolicy(value = {}) {
   const config = ['ai_budget_configuration', 503];
-  const monthlyImageCap = requiredInteger(value.monthlyImageCap, 'AI monthly request cap', 1, 1_000_000, ...config);
-  const monthlyBudgetCents = requiredInteger(value.monthlyBudgetCents, 'AI monthly budget', 1, 100_000_000, ...config);
-  const maxImagesPerAction = requiredInteger(value.maxImagesPerAction, 'AI image limit', 1, 100, ...config);
+  const monthlyImageCap = requiredInteger(
+    value.monthlyImageCap,
+    'AI monthly request cap',
+    1,
+    AI_BUDGET_DEFAULTS.monthlyImageCap,
+    ...config
+  );
+  const monthlyBudgetCents = requiredInteger(
+    value.monthlyBudgetCents,
+    'AI monthly budget',
+    1,
+    AI_BUDGET_DEFAULTS.monthlyBudgetCents,
+    ...config
+  );
+  const maxImagesPerAction = requiredInteger(
+    value.maxImagesPerAction,
+    'AI image limit',
+    1,
+    AI_BUDGET_DEFAULTS.maxImagesPerAction,
+    ...config
+  );
   const estimatedCostCentsPerImage = ESTIMATED_COST_CENTS_PER_IMAGE;
   return {monthlyImageCap, monthlyBudgetCents, maxImagesPerAction, estimatedCostCentsPerImage};
 }
@@ -53,21 +71,21 @@ export function aiBudgetPolicy(env = {}) {
     AI_BUDGET_DEFAULTS.monthlyImageCap,
     'AI monthly request cap',
     1,
-    1_000_000
+    AI_BUDGET_DEFAULTS.monthlyImageCap
   );
   const monthlyBudgetCents = boundedInteger(
     env.AI_MONTHLY_BUDGET_CENTS,
     AI_BUDGET_DEFAULTS.monthlyBudgetCents,
     'AI monthly budget',
     1,
-    100_000_000
+    AI_BUDGET_DEFAULTS.monthlyBudgetCents
   );
   const maxImagesPerAction = boundedInteger(
     env.AI_MAX_IMAGES_PER_ACTION,
     AI_BUDGET_DEFAULTS.maxImagesPerAction,
     'AI image limit',
     1,
-    100
+    AI_BUDGET_DEFAULTS.maxImagesPerAction
   );
   const estimatedCostCentsPerImage = ESTIMATED_COST_CENTS_PER_IMAGE;
   return normalizedPolicy({monthlyImageCap, monthlyBudgetCents, maxImagesPerAction, estimatedCostCentsPerImage});

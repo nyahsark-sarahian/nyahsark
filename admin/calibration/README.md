@@ -9,6 +9,6 @@ npx wrangler d1 execute nyahsark-admin-ai-calibration --remote --config admin/.l
 npx wrangler deploy --config admin/.local/calibration.json --domain ai-calibration.nyahsark.com
 ```
 
-During protected API initialization, calibration mode verifies both database triggers and fails closed if either is missing. It also skips legacy baseline publication and rejects the publish route in application code. The database triggers independently reject publish-command inserts and non-null published heads.
+During protected API initialization, calibration mode verifies the exact definitions of all three database triggers and fails closed if any trigger is missing or altered. It also skips legacy baseline publication and rejects the publish route in application code. The database triggers independently reject publish-command inserts and both INSERT and UPDATE paths that would establish a non-null published head. Calibration mode also rejects the public quote and checkout routes before database initialization.
 
 After signoff, set `AI_ASSIST_ENABLED=no` in the ignored calibration configuration and redeploy. Retain the isolated D1 database as an audit record; never copy calibration inventory into production.

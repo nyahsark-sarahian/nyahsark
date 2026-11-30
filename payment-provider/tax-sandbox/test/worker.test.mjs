@@ -3,9 +3,16 @@ import assert from 'node:assert/strict';
 import {createTaxSandboxWorker} from '../src/index.js';
 
 const NOW = 1_795_315_200;
+function randomKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = '';
+  for (const value of bytes) binary += String.fromCharCode(value);
+  return btoa(binary);
+}
 const ENV = Object.freeze({
   STRIPE_TAX_MODE: 'sandbox',
   STRIPE_TAX_SECRET_KEY: 'rk_test_unit_only_not_a_real_key',
+  TAX_IDEMPOTENCY_HMAC_KEY_B64: randomKey(),
   STRIPE_TAX_API_VERSION: '2026-11-18.endive',
   STRIPE_TAX_REGISTRATION_REFERENCE: 'sandbox-registration-reviewed-001',
   STRIPE_TAX_MERCHANDISE_TAX_CODE: 'txcd_12345678',
@@ -191,8 +198,10 @@ test('derives a stable, opaque idempotency key from every tax-significant input'
   assert.equal((await invoke(worker)).response.status, 200);
   assert.equal((await invoke(worker)).response.status, 200);
   assert.equal((await invoke(worker, {...INPUT, destination: {...INPUT.destination, postal_code: '07002'}})).response.status, 200);
+  assert.equal((await invoke(worker, INPUT, {...ENV, TAX_IDEMPOTENCY_HMAC_KEY_B64: randomKey()})).response.status, 200);
   assert.equal(keys[0], keys[1]);
   assert.notEqual(keys[0], keys[2]);
+  assert.notEqual(keys[0], keys[3]);
 });
 
 test('fails closed for live mode, live keys, incomplete tax-code configuration, and disallowed handling code', async () => {
@@ -201,6 +210,11 @@ test('fails closed for live mode, live keys, incomplete tax-code configuration, 
     {...ENV, STRIPE_TAX_MODE: 'live'},
     {...ENV, STRIPE_TAX_SECRET_KEY: 'sk_live_forbidden'},
     {...ENV, STRIPE_TAX_SECRET_KEY: 'rk_live_forbidden'},
+    {...ENV, TAX_IDEMPOTENCY_HMAC_KEY_B64: undefined},
+    {...ENV, TAX_IDEMPOTENCY_HMAC_KEY_B64: 'not-a-32-byte-base64-key'},
+    {...ENV, STRIPE_TAX_REGISTRATION_REFERENCE: '12-3456789'},
+    {...ENV, STRIPE_TAX_REGISTRATION_REFERENCE: 'EIN:12-3456789'},
+    {...ENV, STRIPE_TAX_REGISTRATION_REFERENCE: 'SSN:000-00-0000'},
     {...ENV, STRIPE_TAX_MERCHANDISE_TAX_CODE: 'replace-me'},
     {...ENV, STRIPE_TAX_HANDLING_TAX_CODE: 'txcd_92010004'}
   ];

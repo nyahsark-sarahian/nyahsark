@@ -17,10 +17,24 @@ const migrationNames = [
 ];
 const migrations = migrationNames.map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
 
+function randomKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = '';
+  for (const value of bytes) binary += String.fromCharCode(value);
+  return btoa(binary);
+}
+
+const SENSITIVE_ENV = {
+  SENSITIVE_DATA_ACTIVE_KEY_ID: 'test-primary',
+  SENSITIVE_DATA_KEYS_JSON: JSON.stringify({'test-primary': randomKey()})
+};
+
 function d1() {
   const sqlite = new DatabaseSync(':memory:');
   for (const sql of migrations) sqlite.exec(sql);
   const wrap = (sql, values = []) => ({
+    sql,
+    values,
     bind(...next) {
       return wrap(sql, next.map((value) => value instanceof ArrayBuffer ? new Uint8Array(value) : value));
     },
@@ -124,7 +138,7 @@ function seedArtwork(sqlite, stock = 1, complianceDecision = 'allow') {
 
 async function fixture({stock = 1, payment = true, packingStrategy = 'separate_packages', complianceDecision = 'allow'} = {}) {
   const state = d1();
-  await saveSettings(state.DB, settingsPayload(), 'test');
+  await saveSettings(state.DB, settingsPayload(), 'test', SENSITIVE_ENV);
   const config = {
     packing_strategy: packingStrategy,
     tax_registration_reference: 'ny-registration-1',
@@ -152,6 +166,7 @@ const quoteRequest = (configurationId = 'configuration-base-0001', overrides = {
 function providerEnvironment() {
   const calls = {shipping: [], tax: [], sessions: [], cancels: [], verifies: []};
   const environment = {
+    ...SENSITIVE_ENV,
     PAYMENT_PROVIDER_NAME: 'testpay',
     SHIPPING_PROVIDER: {
       async fetch(request) {
@@ -246,7 +261,7 @@ test('settings use UI shapes, preserve read-only payment state, and reject stale
   const saved = await saveSettings(DB, {
     ...settingsPayload(),
     settings: {...settingsPayload().settings, payment_status: 'live', payment_mode: 'live'}
-  }, 'owner');
+  }, 'owner', SENSITIVE_ENV);
   assert.equal(saved.version, 1);
   assert.equal(saved.tax_status, 'verified');
   assert.equal(saved.settings.tax_status, 'configured');
@@ -256,11 +271,17 @@ test('settings use UI shapes, preserve read-only payment state, and reject stale
   assert.equal(saved.packing_profiles[0].width, 10.5);
   assert.equal(sqlite.prepare('SELECT length_value,width_value FROM catalog_packing_profiles').get().length_value, 12000);
   assert.equal(sqlite.prepare('SELECT width_value FROM catalog_packing_profiles').get().width_value, 10500);
+  const rawOrigin = sqlite.prepare('SELECT shipping_origin_json FROM catalog_store_settings WHERE id=1').get().shipping_origin_json;
+  const rawCommand = sqlite.prepare('SELECT shipping_origin_json,config_json FROM catalog_settings_commands ORDER BY created_at,id LIMIT 1').get();
+  assert.equal(JSON.parse(rawOrigin).alg, 'A256GCM');
+  assert.equal(rawCommand.shipping_origin_json, null);
+  assert.equal(rawCommand.config_json, '{}');
+  assert.doesNotMatch(rawOrigin, /Studio Way|New York|10001/);
 
   const stale = settingsPayload(0, {shipping_origin: {...settingsPayload().settings.shipping_origin, line1: 'Changed'}});
   stale.packing_profiles.push({id: 'packing-profile-stale', label: 'Stale', length: 1, width: 1, height: 1, weight: 1, units: 'in_lb'});
-  await assert.rejects(() => saveSettings(DB, stale, 'stale-owner'), (error) => error.status === 409);
-  const after = await getSettings(DB);
+  await assert.rejects(() => saveSettings(DB, stale, 'stale-owner', SENSITIVE_ENV), (error) => error.status === 409);
+  const after = await getSettings(DB, SENSITIVE_ENV);
   assert.equal(after.version, 1);
   assert.equal(after.shipping_origin.line1, '1 Studio Way');
   assert.equal(sqlite.prepare("SELECT count(*) AS n FROM catalog_packing_profiles WHERE id='packing-profile-stale'").get().n, 0);
@@ -271,7 +292,7 @@ test('settings use UI shapes, preserve read-only payment state, and reject stale
     expected_version: 1,
     settings: after.settings,
     packing_profiles: [editedProfile]
-  }, 'owner');
+  }, 'owner', SENSITIVE_ENV);
   assert.equal(roundTripped.version, 2);
   assert.equal(roundTripped.packing_profiles[0].length, 15);
   assert.equal(roundTripped.packing_profiles[0].weight, 4);
@@ -282,9 +303,59 @@ test('settings use UI shapes, preserve read-only payment state, and reject stale
   );
 });
 
+test('sensitive settings fail before persistence without a valid secret and reject legacy plaintext rows', async () => {
+  const {sqlite, DB} = d1();
+  await assert.rejects(
+    () => saveSettings(DB, settingsPayload(), 'owner', {}),
+    (error) => error.status === 503 && error.details?.code === 'SENSITIVE_DATA_UNAVAILABLE'
+  );
+  assert.deepEqual(
+    {...sqlite.prepare('SELECT version,shipping_origin_json FROM catalog_store_settings WHERE id=1').get()},
+    {version: 0, shipping_origin_json: null}
+  );
+
+  for (const config of [
+    {contractorEin: '12-3456789'},
+    {customer_ssn: '000-00-0000'},
+    {payoutDetails: 'forbidden'},
+    {contractor: {bankAccount: 'forbidden'}},
+    {contractorIban: 'forbidden'},
+    {customerDateOfBirth: '2000-01-01'}
+  ]) {
+    await assert.rejects(
+      () => saveSettings(DB, settingsPayload(0, {config}), 'owner', SENSITIVE_ENV),
+      (error) => error.status === 400 && /unsupported configuration field/i.test(error.message)
+    );
+  }
+  for (const tax_registration_reference of [
+    '12-3456789', '123456789', '000-00-0000', 'EIN:12-3456789', 'taxref-123456789', 'SSN:000-00-0000'
+  ]) {
+    await assert.rejects(
+      () => saveSettings(DB, settingsPayload(0, {config: {tax_registration_reference}}), 'owner', SENSITIVE_ENV),
+      (error) => error.status === 400 && /opaque internal reference/i.test(error.message)
+    );
+  }
+  assert.equal(sqlite.prepare('SELECT version FROM catalog_store_settings WHERE id=1').get().version, 0);
+
+  const invalidStored = d1();
+  invalidStored.sqlite.prepare('UPDATE catalog_store_settings SET config_json=? WHERE id=1')
+    .run(JSON.stringify({contractorIban: 'legacy-plaintext'}));
+  await assert.rejects(
+    () => getSettings(invalidStored.DB, SENSITIVE_ENV),
+    (error) => error.status === 503 && error.message === 'Stored configuration is unavailable'
+  );
+
+  sqlite.prepare('UPDATE catalog_store_settings SET shipping_origin_json=? WHERE id=1')
+    .run(JSON.stringify(settingsPayload().settings.shipping_origin));
+  await assert.rejects(
+    () => getSettings(DB, SENSITIVE_ENV),
+    (error) => error.status === 503 && error.details?.code === 'SENSITIVE_DATA_UNAVAILABLE'
+  );
+});
+
 test('an incomplete provider-neutral quote persists null unresolved totals and clear setup gaps', async () => {
   const state = await fixture();
-  const quote = await createQuote(state.DB, quoteRequest(), {}, {now: 1_795_176_000});
+  const quote = await createQuote(state.DB, quoteRequest(), SENSITIVE_ENV, {now: 1_795_176_000});
   assert.equal(quote.status, 'incomplete');
   assert.equal(quote.shipping_cents, null);
   assert.equal(quote.handling_cents, null);
@@ -300,7 +371,10 @@ test('an incomplete provider-neutral quote persists null unresolved totals and c
   assert.equal(persisted.shipping_cents, null);
   assert.equal(persisted.tax_cents, null);
   assert.equal(persisted.grand_total_cents, null);
-  assert.deepEqual(JSON.parse(persisted.address_json), address());
+  const storedAddress = JSON.parse(persisted.address_json);
+  assert.equal(storedAddress.alg, 'A256GCM');
+  assert.equal(storedAddress.kid, 'test-primary');
+  assert.doesNotMatch(persisted.address_json, /Buyer|Buyer Street|10002/);
 });
 
 test('sale quotes fail closed when a published revision has no active-policy assessment', async () => {
@@ -386,6 +460,18 @@ test('ready quotes use exact provider totals, taxable shipping/handling, idempot
     ...request,
     delivery_address: address('10003')
   }, environment, {now: 1_795_176_010}), (error) => error.status === 409);
+  const addressVariant = await createQuote(state.DB, {
+    ...request,
+    idempotency_key: 'quote-key-0002',
+    delivery_address: address('10003')
+  }, environment, {now: 1_795_176_010});
+  assert.notEqual(addressVariant.quote_id, quote.quote_id);
+  const requestHashes = state.sqlite.prepare(
+    "SELECT request_hash FROM catalog_idempotency_records WHERE scope='quote' ORDER BY idempotency_key"
+  ).all().map((row) => row.request_hash);
+  assert.equal(requestHashes.length, 2);
+  assert.equal(requestHashes[0], requestHashes[1]);
+  assert.match(requestHashes[0], /^[a-f0-9]{64}$/);
   await assert.rejects(
     () => createQuote(state.DB, request, environment, {now: 1_795_176_901}),
     /idempotent quote expired/i
@@ -446,6 +532,9 @@ test('checkout is idempotent, aggregates reservations, and never trusts a provid
   assert.equal(state.sqlite.prepare('SELECT quantity FROM catalog_inventory_reservations').get().quantity, 2);
   assert.equal(state.sqlite.prepare('SELECT reserved_stock FROM catalog_inventory').get().reserved_stock, 2);
   assert.equal(state.sqlite.prepare('SELECT payment_status FROM catalog_orders').get().payment_status, 'pending');
+  const protectedDelivery = state.sqlite.prepare('SELECT delivery_json FROM catalog_orders').get().delivery_json;
+  assert.equal(JSON.parse(protectedDelivery).checkout_url.alg, 'A256GCM');
+  assert.doesNotMatch(protectedDelivery, /checkout\.example\.test/);
 
   const otherQuote = await readyQuote(state, environment, {idempotency_key: 'quote-key-other'});
   await assert.rejects(() => beginCheckout(state.DB, {
@@ -602,15 +691,24 @@ test('verified payment webhooks commit once, deduplicate events, and support pro
   assert.deepEqual(duplicate, {accepted: true, duplicate: true});
   assert.deepEqual({...state.sqlite.prepare('SELECT physical_stock,reserved_stock FROM catalog_inventory').get()}, {physical_stock: 0, reserved_stock: 0});
 
-  const listed = await listOrders(state.DB, {page: 1, status: 'paid'});
+  const rawDelivery = state.sqlite.prepare('SELECT delivery_json FROM catalog_orders WHERE id=?').get(checkout.order_id).delivery_json;
+  assert.equal(JSON.parse(rawDelivery).address.alg, 'A256GCM');
+  assert.doesNotMatch(rawDelivery, /Buyer|Buyer Street|10002/);
+  const listed = await listOrders(state.DB, {page: 1, status: 'paid'}, environment);
   assert.equal(listed.pagination.total_pages, 1);
   assert.equal(listed.items[0].total_cents, checkout.amount_cents);
   assert.equal(listed.items[0].lines[0].title, 'Blue Heron');
   assert.equal(listed.items[0].lines[0].configuration_label, 'Unframed');
-  const tracked = await updateTracking(state.DB, checkout.order_id, {tracking: 'TRACK-0001'}, 'owner');
+  assert.deepEqual(listed.items[0].delivery.address, address());
+  const tracked = await updateTracking(state.DB, checkout.order_id, {tracking: 'TRACK-0001'}, 'owner', environment);
   assert.equal(tracked.tracking, 'TRACK-0001');
   assert.equal(tracked.fulfillment_status, 'unfulfilled');
-  assert.equal((await getOrder(state.DB, checkout.order_id)).tracking, 'TRACK-0001');
+  const rawTracking = state.sqlite.prepare('SELECT tracking_reference FROM catalog_orders WHERE id=?').get(checkout.order_id).tracking_reference;
+  assert.equal(JSON.parse(rawTracking).alg, 'A256GCM');
+  assert.doesNotMatch(rawTracking, /TRACK-0001/);
+  assert.equal((await getOrder(state.DB, checkout.order_id, environment)).tracking, 'TRACK-0001');
+  const trackingAudit = state.sqlite.prepare("SELECT details_json FROM catalog_audit_events WHERE action='order_tracking' ORDER BY id DESC LIMIT 1").get().details_json;
+  assert.doesNotMatch(trackingAudit, /TRACK-0001/);
 });
 
 test('a verified partial refund is durably recorded for manual review without rewriting a completed payment', async () => {
@@ -679,13 +777,19 @@ test('concurrent paid and failed webhooks cannot diverge payment state from inve
       return providerFetch(request);
     };
     const originalBatch=state.DB.batch.bind(state.DB);
-    const queued=[];
+    const queued=[null,null];
     let collecting=true;
     state.DB.batch=(statements) => {
       if(!collecting)return originalBatch(statements);
       return new Promise((resolve,reject) => {
-        queued.push({statements,resolve,reject});
-        if(queued.length===2){
+        const eventId=statements[0]?.values?.[1];
+        const eventIndex=String(eventId).includes('race-paid') ? 0 : String(eventId).includes('race-failed') ? 1 : -1;
+        if(eventIndex<0 || queued[eventIndex]){
+          reject(new Error(`Unexpected queued webhook batch: ${eventId}`));
+          return;
+        }
+        queued[eventIndex]={statements,resolve,reject};
+        if(queued.every(Boolean)){
           collecting=false;
           queueMicrotask(async () => {
             for(const index of executionOrder){

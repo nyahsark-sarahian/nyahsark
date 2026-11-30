@@ -54,6 +54,24 @@ test('admin shell exposes required workspace controls without inline code', () =
   assert.doesNotMatch(html, /Publish All/i);
 });
 
+test('administrator sign-in requires an enrolled TOTP challenge before retaining an access token', () => {
+  const html = readFileSync(new URL('./admin.html', import.meta.url), 'utf8');
+  const javascript = readFileSync(new URL('./auth/password-signin.js', import.meta.url), 'utf8');
+  const recovery = readFileSync(new URL('./auth/recovery.js', import.meta.url), 'utf8');
+  assert.match(html, /id="mfa-verification" hidden/);
+  assert.match(html, /autocomplete="one-time-code"/);
+  assert.match(javascript, /client\.auth\.signInWithPassword\(\{/);
+  assert.doesNotMatch(javascript, /(?:subtle\.digest|createHash|MD5|SHA-?256)/i);
+  assert.match(recovery, /new TextEncoder\(\)\.encode\(password\)\.length > 72/);
+  assert.match(recovery, /provider\('user', 'PUT', \{password\}\)/);
+  assert.doesNotMatch(recovery, /(?:subtle\.digest|createHash|MD5|SHA-?256)/i);
+  assert.match(javascript, /client\.auth\.mfa\.listFactors\(\)/);
+  assert.match(javascript, /factors\.length !== 1/);
+  assert.match(javascript, /client\.auth\.mfa\.challengeAndVerify\(\{factorId, code\}\)/);
+  assert.ok(javascript.indexOf('challengeAndVerify') < javascript.indexOf('access = verificationData.access_token'));
+  assert.doesNotMatch(javascript, /access = passwordData\.session\.access_token/);
+});
+
 test('admin upload controls advertise backend HEIC conversion', () => {
   const javascript = readFileSync(new URL('./admin.js', import.meta.url), 'utf8');
   assert.match(javascript, /\.heic,\.heif,image\/heic,image\/heif/);

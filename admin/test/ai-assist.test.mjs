@@ -156,8 +156,15 @@ test('appearance and seller-supplied subject wording remain usable without openi
 test('fails closed before provider execution when configuration or input is unsafe', async () => {
   let called = false;
   const run = async () => { called = true; return safeOutput; };
-  await assert.rejects(() => generateListingAssistance({...env(run), AI_ASSIST_ENABLED: 'no'}, input()),
-    (error) => error.status === 503 && error.details?.code === 'AI_ASSIST_UNAVAILABLE');
+  for (const unsafeEnvironment of [
+    {...env(run), AI_ASSIST_ENABLED: undefined},
+    {...env(run), AI_ASSIST_ENABLED: 'no'},
+    {...env(run), AI: undefined},
+    {...env(run), AI_ASSIST_MODEL: '@cf/meta/another-model'}
+  ]) {
+    await assert.rejects(() => generateListingAssistance(unsafeEnvironment, input()),
+      (error) => error.status === 503 && error.details?.code === 'AI_ASSIST_UNAVAILABLE');
+  }
   await assert.rejects(() => generateListingAssistance(env(run), {...input(), image: {asset_id: assetId, bytes: new Uint8Array([1, 2, 3])}}),
     (error) => error.status === 400 && /WebP/.test(error.message));
   await assert.rejects(() => generateListingAssistance(env(run), {...input(), disclosures: {object_kind: 'relic', purported_relic: 'maybe'}}),
@@ -445,6 +452,9 @@ test('rejects malformed, over-permissive, prompt-injected, and unsupported-certa
   assert.deepEqual(chapelWindow.observations, []);
   const bounded = normalizeAssistOutput({...safeOutput, uncertainties: ['Canon law permits this sale.']}, assetId);
   assert.match(bounded.uncertainties[0], /material, age, maker, origin/i);
+  const empty = normalizeAssistOutput({...safeOutput, uncertainties: []}, assetId);
+  assert.equal(empty.uncertainties.length, 1);
+  assert.match(empty.uncertainties[0], /material, age, maker, origin/i);
   for (const uncertainty of ['Human bone is visible in the photograph.', 'This is a holy relic.', 'A reliquary contains a saint fragment.']) {
     const boundedVisual = normalizeAssistOutput({...safeOutput, uncertainties: [uncertainty]}, assetId);
     assert.match(boundedVisual.uncertainties[0], /material, age, maker, origin/i);

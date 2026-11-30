@@ -155,7 +155,7 @@ async function quote(input, env) {
   const total = rate.base_cents + rate.per_parcel_cents * bundle.parcelCount + rate.per_item_cents * bundle.itemCount;
   if (!cents(total)) throw new ShippingError(503, 'Sandbox shipping rate is invalid', 'CONFIGURATION_ERROR');
   const fingerprint = await reference({
-    mode: 'sandbox', serviceCode, origin, destination, packages: bundle.normalized,
+    mode: 'sandbox', serviceCode, packages: bundle.normalized,
     packingStrategy, itemCount: bundle.itemCount, parcelCount: bundle.parcelCount, rate
   });
   return {

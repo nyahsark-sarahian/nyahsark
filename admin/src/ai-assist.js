@@ -73,6 +73,7 @@ const OUTPUT_SCHEMA = Object.freeze({
     },
     uncertainties: {
       type: 'array',
+      minItems: 1,
       maxItems: 12,
       items: {type: 'string', minLength: 1, maxLength: 500}
     }
@@ -542,6 +543,7 @@ export function normalizeAssistOutput(value, assetId, sellerFacts = {}) {
     const text = outputText(item, 500, 'AI uncertainty', {nullable: false});
     return normalizedUncertainty(text, 'AI uncertainty');
   }))];
+  if (!uncertainties.length) uncertainties.push(REVIEWED_UNCERTAINTY);
 
   return {
     suggestion_only: true,

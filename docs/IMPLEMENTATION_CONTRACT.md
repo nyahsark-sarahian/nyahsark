@@ -77,7 +77,13 @@ Archive clears public visibility while retaining heads, revisions, assets, inven
 - `GET` and `PUT /api/admin/settings` manage nonsecret store configuration.
 - `GET /api/admin/orders` and `/api/admin/orders/:id` expose protected order snapshots.
 
-All admin routes require the exact configured Supabase subject, a verified password-established session, and origin checks on mutations. Recovery/email-link sessions do not qualify.
+All admin routes require the exact configured Supabase subject, a verified password-established AAL2 session with exactly one enrolled TOTP authenticator, and origin checks on mutations. Password-only, recovery, email-link, missing-factor, and ambiguous multiple-factor sessions do not qualify.
+
+## Credential and sensitive-data protection
+
+Supabase Auth is the sole password credential authority. Cloudflare Workers does not support Argon2, so the existing provider-managed bcrypt fallback is retained: Supabase generates a random salt for every password hash and its verified implementation uses cost 10, meeting the current OWASP fallback minimum. Nyah's Ark never stores a password or hashes one with SHA-256 or MD5. Replacing Supabase with application-owned Argon2id would require an explicitly approved identity-architecture migration, not a second credential store.
+
+Shipping-origin addresses, quote delivery addresses, order delivery addresses, hosted checkout URLs, and tracking references are encrypted in the application before D1 persistence with AES-256-GCM. Every write uses a fresh 96-bit random IV and authenticates its algorithm, key ID, row, and field context. The settings command journal is scrubbed before commit so it does not retain a duplicate envelope or configuration snapshot. Generic settings accept only three known operational configuration fields. Quote idempotency fingerprints exclude the address and replay acceptance separately decrypts and compares the stored normalized address. The tax adapter protects its destination-sensitive provider idempotency value with a separate environment-only HMAC key. AES keys come only from the `SENSITIVE_DATA_KEYS_JSON` Worker Secret; the nonsecret `SENSITIVE_DATA_ACTIVE_KEY_ID` selects the write key. Missing keys, tampered envelopes, wrong context, and legacy plaintext fail closed. See [Credential and sensitive-data protection](./SENSITIVE_DATA_PROTECTION.md) for the envelope, secret, rotation, and pre-deployment migration contract.
 
 ## Public API
 

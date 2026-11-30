@@ -2,6 +2,7 @@ const MAX_JSON_BYTES = 64 * 1024;
 const MAX_STRIPE_BYTES = 256 * 1024;
 const MAX_MONEY_CENTS = 100_000_000;
 const MAX_LINE_ITEMS = 100;
+const HMAC_KEY_BYTES = 32;
 const INTERNAL_HOST = 'tax.internal';
 const STRIPE_API_ORIGIN = 'https://api.stripe.com';
 const STRIPE_API_ROOT = `${STRIPE_API_ORIGIN}/v1`;
@@ -92,6 +93,19 @@ function configuredString(value, label, maximum, pattern = null) {
   }
 }
 
+function configuredHmacKey(value) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(value)) {
+    throw new TaxProviderError(503, 'Stripe Tax sandbox is not configured', 'CONFIGURATION_ERROR');
+  }
+  try {
+    const binary = atob(value);
+    if (binary.length !== HMAC_KEY_BYTES || btoa(binary) !== value) throw new Error('invalid key');
+    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  } catch {
+    throw new TaxProviderError(503, 'Stripe Tax sandbox is not configured', 'CONFIGURATION_ERROR');
+  }
+}
+
 function configuration(env) {
   if (env?.STRIPE_TAX_MODE !== 'sandbox') {
     throw new TaxProviderError(503, 'Stripe Tax sandbox is not configured', 'CONFIGURATION_ERROR');
@@ -101,12 +115,17 @@ function configuration(env) {
     throw new TaxProviderError(503, 'Stripe Tax sandbox is not configured', 'CONFIGURATION_ERROR');
   }
   const apiVersion = configuredString(env.STRIPE_TAX_API_VERSION, 'Stripe Tax API version', 80, /^\d{4}-\d{2}-\d{2}\.[a-z]+$/);
+  const idempotencyHmacKey = configuredHmacKey(env.TAX_IDEMPOTENCY_HMAC_KEY_B64);
   const registrationReference = configuredString(
     env.STRIPE_TAX_REGISTRATION_REFERENCE,
     'Tax registration reference',
     200,
     REGISTRATION_REFERENCE
   );
+  if (!/[A-Za-z]/.test(registrationReference) ||
+      /(?:^|\D)(?:\d{2}-?\d{7}|\d{3}-?\d{2}-?\d{4})(?:$|\D)/.test(registrationReference)) {
+    throw new TaxProviderError(503, 'Stripe Tax sandbox is not configured', 'CONFIGURATION_ERROR');
+  }
   const merchandiseTaxCode = configuredString(env.STRIPE_TAX_MERCHANDISE_TAX_CODE, 'Merchandise tax code', 13, TAX_CODE);
   const shippingTaxCode = configuredString(env.STRIPE_TAX_SHIPPING_TAX_CODE, 'Shipping tax code', 13, TAX_CODE);
   const handlingTaxCode = configuredString(env.STRIPE_TAX_HANDLING_TAX_CODE, 'Handling tax code', 13, TAX_CODE);
@@ -116,6 +135,7 @@ function configuration(env) {
   }
   return {
     secretKey,
+    idempotencyHmacKey,
     apiVersion,
     registrationReference,
     merchandiseTaxCode,
@@ -235,8 +255,18 @@ async function idempotencyKey(payload, config) {
     registration_reference: payload.registrationReference,
     shipping_tax_code: config.shippingTaxCode
   });
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(material))));
-  const hex = [...digest].map((part) => part.toString(16).padStart(2, '0')).join('');
+  let signature;
+  try {
+    const key = await crypto.subtle.importKey(
+      'raw', config.idempotencyHmacKey, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']
+    );
+    signature = new Uint8Array(await crypto.subtle.sign(
+      'HMAC', key, new TextEncoder().encode(JSON.stringify(material))
+    ));
+  } catch {
+    throw new TaxProviderError(503, 'Stripe Tax sandbox is not configured', 'CONFIGURATION_ERROR');
+  }
+  const hex = [...signature].map((part) => part.toString(16).padStart(2, '0')).join('');
   return `nya-tax-sbx-${hex}`;
 }
 

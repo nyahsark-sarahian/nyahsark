@@ -10,7 +10,7 @@ It cannot be switched to production by changing one variable. It accepts only `r
 - Line totals exactly equal `merchandise_cents`.
 - Merchandise + shipping + handling exactly equals `taxable_basis_cents`.
 - The caller's opaque registration reference exactly matches the configured sandbox reference.
-- Each tax-significant input is covered by an opaque SHA-256 Stripe idempotency key; the address never appears in that key.
+- Each tax-significant input is covered by an opaque HMAC-SHA-256 Stripe idempotency key; the address never appears in that key.
 - Merchandise, handling, and shipping each use an explicitly reviewed Stripe tax code. The adapter never guesses a category.
 - Stripe returns test mode, the same address and amounts, exclusive tax, all expanded line items, an unexpired calculation, and a reconciled jurisdiction/rate breakdown.
 - Component tax, breakdown tax, `tax_amount_exclusive`, and `amount_total` all reconcile exactly.
@@ -36,8 +36,11 @@ Copy `wrangler.example.jsonc` to `payment-provider/tax-sandbox/.local/wrangler.j
 
 Create a least-privilege **restricted test key** (`rk_test_`) with only the permission needed to create Tax Calculations. An ordinary `sk_test_` key is accepted for a temporary test, but is broader than necessary. Never paste the key into source, a Wrangler file, a pull request, or chat.
 
+Create a separate 32-byte random key, encode it as canonical base64, and store it as the `TAX_IDEMPOTENCY_HMAC_KEY_B64` Worker Secret. The adapter uses this key only to HMAC the tax-significant request material before sending Stripe an idempotency key. Do not reuse the Stripe credential, the application AES key, or any other secret. Rotate it only after the in-flight retry window has closed, because changing it changes the derived provider idempotency key.
+
 ```powershell
 npx wrangler secret put STRIPE_TAX_SECRET_KEY --config payment-provider/tax-sandbox/.local/wrangler.jsonc
+npx wrangler secret put TAX_IDEMPOTENCY_HMAC_KEY_B64 --config payment-provider/tax-sandbox/.local/wrangler.jsonc
 ```
 
 After a separately approved sandbox deployment, bind the service to the admin Worker:

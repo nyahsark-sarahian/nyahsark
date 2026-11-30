@@ -79,15 +79,39 @@ test('policy defaults implement the approved pilot and invalid configuration fai
     estimatedCostCentsPerImage: 5
   });
   assert.equal(aiBudgetPolicy({AI_ESTIMATED_COST_CENTS_PER_IMAGE: '1'}).estimatedCostCentsPerImage, 5);
+  assert.deepEqual(aiBudgetPolicy({
+    AI_MONTHLY_REQUEST_CAP: '25',
+    AI_MONTHLY_BUDGET_CENTS: '125',
+    AI_MAX_IMAGES_PER_ACTION: '2'
+  }), {
+    monthlyImageCap: 25,
+    monthlyBudgetCents: 125,
+    maxImagesPerAction: 2,
+    estimatedCostCentsPerImage: 5
+  });
   assert.equal(utcBudgetMonth(JANUARY), '2027-01');
-  assert.throws(
-    () => aiBudgetPolicy({AI_MONTHLY_BUDGET_CENTS: 'not-a-number'}),
-    (error) => error instanceof AiBudgetError && error.code === 'ai_budget_configuration' && error.status === 503
-  );
+  for (const env of [
+    {AI_MONTHLY_BUDGET_CENTS: 'not-a-number'},
+    {AI_MONTHLY_REQUEST_CAP: '101'},
+    {AI_MONTHLY_BUDGET_CENTS: '501'},
+    {AI_MAX_IMAGES_PER_ACTION: '5'}
+  ]) {
+    assert.throws(
+      () => aiBudgetPolicy(env),
+      (error) => error instanceof AiBudgetError && error.code === 'ai_budget_configuration' && error.status === 503
+    );
+  }
 });
 
 test('reservation requires atomic storage, a positive image count, and at most four images', async () => {
   const {DB} = database();
+  await assert.rejects(
+    () => reserveAiInferenceBudget(DB, request('injected-policy'), {
+      policy: {monthlyImageCap: 101, monthlyBudgetCents: 500, maxImagesPerAction: 4},
+      nowSeconds: JANUARY
+    }),
+    (error) => error.code === 'ai_budget_configuration' && error.status === 503
+  );
   await assert.rejects(
     () => reserveAiInferenceBudget({prepare: DB.prepare.bind(DB)}, request('no-batch'), {nowSeconds: JANUARY}),
     (error) => error.code === 'ai_budget_unavailable' && error.status === 503
@@ -129,10 +153,38 @@ test('concurrent reservations cannot exceed 100 image inferences in a UTC month'
   });
 });
 
+test('the exact pilot boundaries progress from 99/495 to 100/500 and deny 101/505', async () => {
+  const {DB} = database();
+  for (let index = 0; index < 24; index += 1) {
+    await reserveAiInferenceBudget(DB, request(`boundary-four-${String(index).padStart(2, '0')}`, {imageCount: 4}), {
+      nowSeconds: JANUARY
+    });
+  }
+  await reserveAiInferenceBudget(DB, request('boundary-three', {imageCount: 3}), {nowSeconds: JANUARY});
+  const ninetyNine = await getAiBudgetStatus(DB, {}, {nowSeconds: JANUARY});
+  assert.equal(ninetyNine.attempted_images, 99);
+  assert.equal(ninetyNine.reserved_cost_cents, 495);
+  assert.equal(ninetyNine.exhausted, false);
+
+  await reserveAiInferenceBudget(DB, request('boundary-one-hundred'), {nowSeconds: JANUARY});
+  const oneHundred = await getAiBudgetStatus(DB, {}, {nowSeconds: JANUARY});
+  assert.equal(oneHundred.attempted_images, 100);
+  assert.equal(oneHundred.reserved_cost_cents, 500);
+  assert.equal(oneHundred.exhausted, true);
+
+  await assert.rejects(
+    () => reserveAiInferenceBudget(DB, request('boundary-one-hundred-one'), {nowSeconds: JANUARY}),
+    (error) => ['ai_monthly_image_cap', 'ai_monthly_budget_cap'].includes(error.code) && error.status === 429
+  );
+  const denied = await getAiBudgetStatus(DB, {}, {nowSeconds: JANUARY});
+  assert.equal(denied.attempted_images, 100);
+  assert.equal(denied.reserved_cost_cents, 500);
+});
+
 test('the spending cap is enforced independently from the image cap', async () => {
   const {DB} = database();
   const env = {
-    AI_MONTHLY_REQUEST_CAP: 1_000,
+    AI_MONTHLY_REQUEST_CAP: 100,
     AI_MONTHLY_BUDGET_CENTS: 10,
     AI_MAX_IMAGES_PER_ACTION: 4
   };
@@ -143,7 +195,7 @@ test('the spending cap is enforced independently from the image cap', async () =
   );
   const status = await getAiBudgetStatus(DB, env, {nowSeconds: JANUARY});
   assert.equal(status.attempted_images, 2);
-  assert.equal(status.remaining_images, 998);
+  assert.equal(status.remaining_images, 98);
   assert.equal(status.reserved_cost_cents, 10);
   assert.equal(status.remaining_budget_cents, 0);
   assert.equal(status.exhausted, true);

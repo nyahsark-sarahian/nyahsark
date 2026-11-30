@@ -63,7 +63,12 @@ import {
   requireOrigin,
   routeError
 } from './http.js';
-import {assertPublicationAllowed, calibrationMode, verifyCalibrationPublicationGuards} from './calibration.js';
+import {
+  assertCommerceAllowed,
+  assertPublicationAllowed,
+  calibrationMode,
+  verifyCalibrationPublicationGuards
+} from './calibration.js';
 
 const ADMIN_ASSETS = new Set([
   '/admin.html',
@@ -408,6 +413,9 @@ function saveBatchShape(result) {
 
 async function publicApi(request, env, url) {
   if (url.origin !== exactOrigin(env.STOREFRONT_ORIGIN, 'Storefront origin')) throw new HttpError(404, 'Not found');
+  if (request.method === 'POST' && ['/api/cart/quote', '/api/checkout'].includes(url.pathname)) {
+    assertCommerceAllowed(env);
+  }
   await ready(env);
   if (request.method === 'GET' && url.pathname === '/api/catalog') {
     const result = await listPublicCatalog(env.DB, {
@@ -703,22 +711,22 @@ async function adminApi(request, env, url) {
     const result = await getManagedMedia(env.DB, id, role);
     return result.legacy_path ? legacyPrivateMedia(result, env) : mediaResponse(result);
   }
-  if (request.method === 'GET' && url.pathname === '/api/admin/settings') return json(await getSettings(env.DB));
+  if (request.method === 'GET' && url.pathname === '/api/admin/settings') return json(await getSettings(env.DB, env));
   if (request.method === 'PUT' && url.pathname === '/api/admin/settings') {
     const body = await readJson(request);
-    return json(await saveSettings(env.DB, body, actor));
+    return json(await saveSettings(env.DB, body, actor, env));
   }
   if (request.method === 'GET' && url.pathname === '/api/admin/orders') {
-    const result = await listOrders(env.DB, {page: numberParameter(url, 'page'), status: url.searchParams.get('status') || undefined});
+    const result = await listOrders(env.DB, {page: numberParameter(url, 'page'), status: url.searchParams.get('status') || undefined}, env);
     return json(result);
   }
   const tracking = pathIdentifier(url.pathname, /^\/api\/admin\/orders\/([^/]+)\/tracking$/);
   if (request.method === 'POST' && tracking) {
     const body = await readJson(request, 32 * 1024);
-    const existing = await getOrder(env.DB, tracking);
+    const existing = await getOrder(env.DB, tracking, env);
     const trackingReference = body.tracking_reference ?? body.tracking ?? null;
     const fulfillmentStatus = body.fulfillment_status || (trackingReference ? 'shipped' : existing.fulfillment_status);
-    return json({order: await updateTracking(env.DB, tracking, {fulfillment_status: fulfillmentStatus, tracking_reference: trackingReference}, actor)});
+    return json({order: await updateTracking(env.DB, tracking, {fulfillment_status: fulfillmentStatus, tracking_reference: trackingReference}, actor, env)});
   }
   throw new HttpError(404, 'Not found');
 }

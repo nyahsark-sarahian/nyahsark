@@ -31,6 +31,7 @@
     "SUPABASE_URL": "https://REPLACE.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_REPLACE",
     "SARAH_AUTH_SUB": "REPLACE_WITH_EXISTING_SUBJECT",
+    "SENSITIVE_DATA_ACTIVE_KEY_ID": "replace-with-active-key-id",
     "IMAGE_TRANSFORM_QUALIFIED": "yes",
     "AI_ASSIST_ENABLED": "yes",
     "AI_ASSIST_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct",

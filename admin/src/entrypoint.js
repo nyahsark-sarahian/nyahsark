@@ -2,8 +2,10 @@ import revisionedSchema from '../migrations/0003_revisioned_catalog.sql';
 import commandSchema from '../migrations/0004_settings_commands.sql';
 import complianceSchema from '../migrations/0005_listing_compliance.sql';
 import governanceSchema from '../migrations/0006_ai_governance.sql';
+import storefrontSchema from '../migrations/0007_storefront_attribution.sql';
 import {makeVerifier} from './verifier.js';
 import {ensureSchema} from './schema.js';
+import {backfillCatholicStorefront} from './storefront-backfill.js';
 import {
   archiveArtwork,
   allocateUpload,
@@ -97,9 +99,12 @@ async function ready(env) {
   if (!env.DB) throw Error('Database binding is unavailable');
   if (!initialized) {
     initialized = (async () => {
-      await ensureSchema(env.DB, revisionedSchema, commandSchema, complianceSchema, governanceSchema);
+      await ensureSchema(env.DB, revisionedSchema, commandSchema, complianceSchema, governanceSchema, storefrontSchema);
       if (calibrationMode(env)) await verifyCalibrationPublicationGuards(env.DB);
-      else await reconcileBaseline(env.DB);
+      else {
+        await reconcileBaseline(env.DB);
+        await backfillCatholicStorefront(env.DB);
+      }
     })().catch((error) => {
       initialized = undefined;
       throw error;

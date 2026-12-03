@@ -119,6 +119,23 @@ const governanceObjects = {
     'catalog_review_escalation_assessment'
   ]
 };
+const storefrontObjects = {
+  table: [
+    'commerce_storefronts','catalog_memberships','catalog_membership_media','catalog_membership_review_queue',
+    'catalog_storefront_categories','commerce_storefront_grants','commerce_storefront_carts',
+    'commerce_storefront_cart_lines','commerce_storefront_quotes','commerce_context_bindings'
+  ],
+  trigger: [
+    'commerce_hebrew_membership_requires_approval','commerce_hebrew_category_requires_approval',
+    'catalog_membership_storefront_immutable','catalog_membership_media_owner',
+    'commerce_cart_line_same_storefront','commerce_quote_same_storefront',
+    'commerce_context_storefront_immutable','commerce_context_retained'
+  ],
+  index: [
+    'catalog_membership_publication','catalog_membership_one_primary',
+    'commerce_cart_one_active','catalog_review_queue_open'
+  ]
+};
 
 async function applyIfMissing(database, objects, sql) {
   if (await schemaReady(database, objects)) return;
@@ -134,8 +151,8 @@ async function applyIfMissing(database, objects, sql) {
   if (!(await schemaReady(database, objects))) throw Error('Catalog migration did not complete');
 }
 
-export function ensureSchema(database, revisionedSchema, commandSchema = '', complianceSchema = '', governanceSchema = '') {
-  const requestedLevel = governanceSchema.trim() ? 4 : complianceSchema.trim() ? 3 : commandSchema.trim() ? 2 : 1;
+export function ensureSchema(database, revisionedSchema, commandSchema = '', complianceSchema = '', governanceSchema = '', storefrontSchema = '') {
+  const requestedLevel = storefrontSchema.trim() ? 5 : governanceSchema.trim() ? 4 : complianceSchema.trim() ? 3 : commandSchema.trim() ? 2 : 1;
   if (!readiness || readinessLevel < requestedLevel) {
     readinessLevel = requestedLevel;
     readiness = (async () => {
@@ -143,6 +160,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
       await applyIfMissing(database, commandObjects, commandSchema);
       if (complianceSchema.trim()) await applyIfMissing(database, complianceObjects, complianceSchema);
       if (governanceSchema.trim()) await applyIfMissing(database, governanceObjects, governanceSchema);
+      if (storefrontSchema.trim()) await applyIfMissing(database, storefrontObjects, storefrontSchema);
     })().catch((error) => {
       readiness = undefined;
       readinessLevel = 0;

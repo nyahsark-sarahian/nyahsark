@@ -36,7 +36,7 @@ test('calibration mode is explicit and blocks the application publish route', ()
     () => assertPublicationAllowed({CALIBRATION_MODE: 'yes'}),
     (error) => error.status === 409 && error.details?.code === 'CALIBRATION_NO_PUBLISH'
   );
-  assert.match(entrypoint, /if \(calibrationMode\(env\)\) await verifyCalibrationPublicationGuards\(env\.DB\);\s*else await reconcileBaseline\(env\.DB\);/);
+  assert.match(entrypoint, /if \(calibrationMode\(env\)\) await verifyCalibrationPublicationGuards\(env\.DB\);\s*else \{\s*await reconcileBaseline\(env\.DB\);\s*await backfillCatholicStorefront\(env\.DB\);\s*\}/);
   assert.match(entrypoint, /if \(request\.method === 'POST' && publish\) \{\s*assertPublicationAllowed\(env\);/);
 });
 

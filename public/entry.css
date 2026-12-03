@@ -1,0 +1,12 @@
+.entry-main{width:min(960px,calc(100% - 2rem));margin:2rem auto 3rem}
+.entry-main h1{font-weight:normal;font-size:clamp(2rem,4vw,3rem);margin:0 0 .5rem}
+.entry-choices{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:stretch}
+.storefront-choice{min-width:44px;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;text-align:center;text-decoration:none;border:1px solid var(--line);background:#fff;padding:1.25rem}
+.storefront-choice img{width:min(220px,70%);height:auto}
+.choice-label{font-size:1.35rem}
+.proposed-note{font:0.95rem/1.5 Arial,sans-serif;color:var(--muted);max-width:42rem}
+@media(max-width:700px){.entry-choices{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .entry-choices,.storefront-choice,.storefront-choice img{animation:none;transition:none}
+}

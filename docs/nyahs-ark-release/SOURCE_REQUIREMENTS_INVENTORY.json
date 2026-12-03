@@ -1,0 +1,1197 @@
+{
+  "source": {
+    "path": "C:\\Users\\Mark Anthony Grishaj\\OneDrive\\Desktop\\Nyahs_Ark_Complete_Logo_Package\\Website and App\\NyahsArk Website and App Idea.docx",
+    "sha256": "584693c3198d60cab9eacfe4afaff9805e8c66f4e2b23f3b86982fb276ceb739",
+    "document_title": "Inventory of App and Software Concepts"
+  },
+  "counts": {
+    "concepts": 50,
+    "part_i_concepts": 9,
+    "part_ii_concepts": 41,
+    "user_facing_functions": 314,
+    "part_i_user_facing_functions": 191,
+    "part_ii_user_facing_functions": 123
+  },
+  "verification": {
+    "concept_numbers_are_exactly_1_through_50": true,
+    "part_i_numbered_feature_paragraphs_all_assigned": true,
+    "part_ii_table_concept_rows_detected": 41,
+    "part_ii_numbered_function_markers_detected": 123,
+    "no_empty_function_lists": true
+  },
+  "concepts": [
+    {
+      "number": 1,
+      "title": "Offertory",
+      "part": "Part I \u2014 Principal Applications",
+      "section": "User-facing features",
+      "user_facing_functions": [
+        "Find Catholic churches and parishes.",
+        "Register with a home parish.",
+        "Support multiple parishes.",
+        "Make one-time donations.",
+        "Establish recurring donations.",
+        "Set aside small daily amounts for church giving.",
+        "Schedule weekly or monthly contributions.",
+        "Establish personal charitable giving budgets.",
+        "Donate anonymously using unique donor identifiers.",
+        "Give through approved banking and payment methods.",
+        "Contribute to designated parish funds.",
+        "Support specific parish fundraising campaigns.",
+        "View parish fundraising goals and progress.",
+        "View aggregate pledged versus received contributions.",
+        "Receive automatic donation confirmations.",
+        "Download annual charitable contribution statements.",
+        "Review personal donation history.",
+        "Manage and modify future donations.",
+        "Receive parish announcements.",
+        "View parish calendars.",
+        "Find Mass and confession schedules.",
+        "Locate Catholic churches while traveling internationally.",
+        "Support parishes visited while traveling.",
+        "Request pastoral assistance.",
+        "Request sacramental assistance.",
+        "Access funeral and memorial planning resources.",
+        "Make memorial contributions.",
+        "Access Catholic estate and legacy planning resources.",
+        "Explore charitable bequests and planned giving.",
+        "Access Catholic cemetery and grave stewardship resources.",
+        "Manage communication and privacy preferences.",
+        "Use accessible iPhone and Android applications."
+      ],
+      "source_locator": {
+        "kind": "docx_paragraphs",
+        "part_heading_paragraph_index_zero_based": 4,
+        "title_paragraph_index_zero_based": 6,
+        "section_heading_paragraph_index_zero_based": 8,
+        "function_paragraph_range_zero_based": [
+          9,
+          40
+        ]
+      }
+    },
+    {
+      "number": 2,
+      "title": "Sarahian Rosary App",
+      "part": "Part I \u2014 Principal Applications",
+      "section": "User-facing features",
+      "user_facing_functions": [
+        "Create an individual account.",
+        "Register and connect a physical Sarahian Rosary.",
+        "Participate in guided Rosary prayer.",
+        "Select the appropriate Rosary mysteries.",
+        "Follow illuminated beads during prayer.",
+        "Synchronize compatible physical Rosaries with the application.",
+        "Receive scheduled prayer reminders.",
+        "Participate in coordinated international prayer sessions.",
+        "Join parish and religious organization prayer groups.",
+        "Establish private prayer groups.",
+        "View worldwide active prayer participation.",
+        "Retrieve worldwide participation counts through supported crucifix interactions.",
+        "Control supported lighting functions.",
+        "Monitor device connectivity and status.",
+        "Receive device maintenance and diagnostic notifications.",
+        "Manage registered Rosaries.",
+        "Access supported offline prayer functionality.",
+        "Participate in donation and memorial programs.",
+        "Manage notification preferences.",
+        "Access multilingual and accessible interfaces."
+      ],
+      "source_locator": {
+        "kind": "docx_paragraphs",
+        "part_heading_paragraph_index_zero_based": 4,
+        "title_paragraph_index_zero_based": 43,
+        "section_heading_paragraph_index_zero_based": 45,
+        "function_paragraph_range_zero_based": [
+          46,
+          65
+        ]
+      }
+    },
+    {
+      "number": 3,
+      "title": "Works of Mercy -MyWorks",
+      "part": "Part I \u2014 Principal Applications",
+      "section": "User-facing features",
+      "user_facing_functions": [
+        "Create a personal Catholic profile.",
+        "Locate participating Catholic churches.",
+        "Request assistance from a verified priest.",
+        "Request urgent pastoral assistance through an on-demand priest-dispatch service.",
+        "Request Anointing of the Sick.",
+        "Request Communion for homebound individuals.",
+        "Arrange hospital and nursing-home visits.",
+        "Schedule nonemergency pastoral appointments.",
+        "Track the status of pastoral requests.",
+        "Submit prayer intentions.",
+        "Volunteer for charitable activities.",
+        "Discover opportunities associated with the Seven Corporal Works of Mercy.",
+        "Discover opportunities associated with the Seven Spiritual Works of Mercy.",
+        "Donate to specific charitable programs.",
+        "Access Catholic educational resources.",
+        "Submit Catholic theological questions, with appropriate safeguards.",
+        "Watch and read interviews with priests, religious sisters and religious brothers.",
+        "Search religious testimonies by subject.",
+        "Allow participating religious and clergy to create personal profiles.",
+        "Participate in AI-assisted biographical interviews.",
+        "Preserve religious testimonies for future generations.",
+        "Access parish activities and religious events.",
+        "Receive ministry announcements.",
+        "Use multilingual interfaces.",
+        "Access the platform through MyWorks on a smartphone.",
+        "Install the progressive web application on an iPhone or Android home screen."
+      ],
+      "source_locator": {
+        "kind": "docx_paragraphs",
+        "part_heading_paragraph_index_zero_based": 4,
+        "title_paragraph_index_zero_based": 69,
+        "section_heading_paragraph_index_zero_based": 71,
+        "function_paragraph_range_zero_based": [
+          72,
+          97
+        ]
+      }
+    },
+    {
+      "number": 4,
+      "title": "FamilyTies App",
+      "part": "Part I \u2014 Principal Applications",
+      "section": "User-facing features",
+      "user_facing_functions": [
+        "Invitation-only membership.",
+        "Individual family member profiles.",
+        "Interactive multigenerational family tree.",
+        "Family history and genealogical records.",
+        "Upload historical family photographs.",
+        "Upload personal and family videos.",
+        "Embed private or unlisted YouTube videos.",
+        "Preserve birth, marriage and death records.",
+        "Preserve diplomas, certificates and accomplishments.",
+        "Create individual life-event timelines.",
+        "Access deceased family members\u2019 memorial profiles.",
+        "Maintain a shared family calendar.",
+        "Receive birthday and anniversary notifications.",
+        "Organize family reunions.",
+        "Propose reunion locations.",
+        "Vote on reunion locations, menus and arrangements.",
+        "RSVP to family events.",
+        "Calculate and distribute reunion expenses equitably.",
+        "Maintain a private family discussion forum.",
+        "Publish family news and announcements.",
+        "Comment on family posts.",
+        "Submit proposals for family consideration.",
+        "Consolidate proposals into periodic family ballots.",
+        "Vote on family decisions every six months.",
+        "Preserve family archives for succeeding generations."
+      ],
+      "source_locator": {
+        "kind": "docx_paragraphs",
+        "part_heading_paragraph_index_zero_based": 4,
+        "title_paragraph_index_zero_based": 101,
+        "section_heading_paragraph_index_zero_based": 103,
+        "function_paragraph_range_zero_based": [
+          104,
+          128
+        ]
+      }
+    },
+    {
+      "number": 5,
+      "title": "Nyah\u2019s Ark \u2014 Catholic Commerce Platform",
+      "part": "Part I \u2014 Principal Applications",
+      "section": "Customer-facing features",
+      "user_facing_functions": [
+        "Browse Catholic religious artwork.",
+        "Purchase original paintings.",
+        "Purchase reproductions and canvas prints.",
+        "Browse religious statues and devotional objects.",
+        "Purchase Rosaries.",
+        "Purchase religious jewelry.",
+        "Select artwork dimensions.",
+        "Select framing options.",
+        "Order customized religious artwork.",
+        "Order personalized religious gifts.",
+        "Order religious apparel.",
+        "Order engraved and personalized products.",
+        "Order made-to-order merchandise.",
+        "View estimated manufacturing and delivery times.",
+        "Purchase temporary memorial and grave markers.",
+        "Browse artwork by saint, religious subject or devotion.",
+        "Browse products by price and category.",
+        "View product photographs and specifications.",
+        "Add products to a shopping cart.",
+        "Complete secure online checkout.",
+        "Receive order confirmations.",
+        "Track orders and shipments.",
+        "Access customer service.",
+        "Purchase products made by participating artisans with intellectual and developmental disabilities.",
+        "Purchase products from independent Catholic artists through the future marketplace.",
+        "Access Catholic technology products and services offered by other Nyah\u2019s Ark divisions."
+      ],
+      "source_locator": {
+        "kind": "docx_paragraphs",
+        "part_heading_paragraph_index_zero_based": 4,
+        "title_paragraph_index_zero_based": 131,
+        "section_heading_paragraph_index_zero_based": 133,
+        "function_paragraph_range_zero_based": [
+          134,
+          159
+        ]
+      }
+    },
+    {
+      "number": 6,
+      "title": "Nyah\u2019s Ark \u2014 Inclusive Artisan and IDD Application",
+      "part": "Part I \u2014 Principal Applications",
+      "section": "Artisan-facing features",
+      "user_facing_functions": [
+        "Create an accessible personal profile.",
+        "Complete individualized skills and functional assessments.",
+        "Identify appropriate artistic assignments.",
+        "Select work according to individual abilities.",
+        "Receive customized paint-by-number assignments.",
+        "Follow simplified visual instructions.",
+        "Follow assignments broken into manageable steps.",
+        "Access appropriate instructional videos.",
+        "Track personal work progress.",
+        "Submit completed artwork for review.",
+        "Receive accessible quality-control feedback.",
+        "Request assistance from an employment coach.",
+        "Participate in progressive skills-development programs.",
+        "Record working hours.",
+        "Review compensation and earnings.",
+        "Access individualized employment schedules.",
+        "Receive information about potential effects of employment on disability benefits.",
+        "Communicate with authorized support personnel.",
+        "View completed product portfolios.",
+        "Participate in appropriate independent-artisan selling arrangements, separate from employment.",
+        "Receive recognition for accomplishments."
+      ],
+      "source_locator": {
+        "kind": "docx_paragraphs",
+        "part_heading_paragraph_index_zero_based": 4,
+        "title_paragraph_index_zero_based": 162,
+        "section_heading_paragraph_index_zero_based": 164,
+        "function_paragraph_range_zero_based": [
+          165,
+          185
+        ]
+      }
+    },
+    {
+      "number": 7,
+      "title": "Nyah\u2019s Ark \u2014 Catholic Marketplace Facilitator",
+      "part": "Part I \u2014 Principal Applications",
+      "section": "Buyer and seller-facing features",
+      "user_facing_functions": [
+        "Register as an independent Catholic merchant or artist.",
+        "Create an individual storefront.",
+        "Upload product photographs.",
+        "List and describe products.",
+        "Set product prices.",
+        "Offer customized products.",
+        "Manage product availability.",
+        "Receive customer orders.",
+        "Manage fulfillment and shipping.",
+        "Track sales and earnings.",
+        "Browse products from multiple Catholic vendors.",
+        "Search for independent religious artists.",
+        "Purchase religious products through centralized checkout.",
+        "Identify the actual seller of each product.",
+        "Access buyer protections and customer service.",
+        "Request wholesale pricing.",
+        "Enable parish and institutional purchasing.",
+        "Access business-to-business purchasing opportunities.",
+        "Support merchandise produced by religious communities."
+      ],
+      "source_locator": {
+        "kind": "docx_paragraphs",
+        "part_heading_paragraph_index_zero_based": 4,
+        "title_paragraph_index_zero_based": 188,
+        "section_heading_paragraph_index_zero_based": 190,
+        "function_paragraph_range_zero_based": [
+          191,
+          209
+        ]
+      }
+    },
+    {
+      "number": 8,
+      "title": "Catholic Parish Assistance and Routing App",
+      "part": "Part I \u2014 Principal Applications",
+      "section": "User-facing features",
+      "user_facing_functions": [
+        "Select the type of religious or pastoral assistance required.",
+        "Navigate ten primary service categories and associated subcategories.",
+        "Complete a customized assistance request.",
+        "Request assistance for another individual.",
+        "Have requests routed to an appropriate priest, deacon or extraordinary minister of Holy Communion.",
+        "Receive request confirmations.",
+        "Schedule appointments.",
+        "Receive assignment and scheduling notifications.",
+        "Track requests from submission through completion."
+      ],
+      "source_locator": {
+        "kind": "docx_paragraphs",
+        "part_heading_paragraph_index_zero_based": 4,
+        "title_paragraph_index_zero_based": 212,
+        "section_heading_paragraph_index_zero_based": 214,
+        "function_paragraph_range_zero_based": [
+          215,
+          223
+        ]
+      }
+    },
+    {
+      "number": 9,
+      "title": "Nyah\u2019s Ark \u2014 Project Vault",
+      "part": "Part I \u2014 Principal Applications",
+      "section": "User-facing features",
+      "user_facing_functions": [
+        "Secure individual accounts.",
+        "Browse project folders.",
+        "Upload and download documents.",
+        "Search project records.",
+        "Access engineering designs.",
+        "Access firmware and technical documentation.",
+        "Maintain intellectual property records.",
+        "Review document versions.",
+        "Submit documents for approval.",
+        "Track project changes.",
+        "Access automated project workflows.",
+        "Recover archived documents.",
+        "Maintain secure project backups."
+      ],
+      "source_locator": {
+        "kind": "docx_paragraphs",
+        "part_heading_paragraph_index_zero_based": 4,
+        "title_paragraph_index_zero_based": 225,
+        "section_heading_paragraph_index_zero_based": 227,
+        "function_paragraph_range_zero_based": [
+          228,
+          240
+        ]
+      }
+    },
+    {
+      "number": 10,
+      "title": "Verified Catholic Communications",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Authenticate Church announcements.",
+        "Verify official communications.",
+        "Identify impersonation and deepfakes."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 1,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 11,
+      "title": "Parish Accessibility",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Accessible parish information.",
+        "Captions and transcripts.",
+        "Disability accommodations."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 2,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 12,
+      "title": "Safeguarding Portal",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Submit safeguarding concerns.",
+        "Access reporting resources.",
+        "Receive appropriate referrals."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 3,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 13,
+      "title": "Sacramental Records",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Request certificates.",
+        "Locate authorized records.",
+        "Track document requests."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 4,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 14,
+      "title": "Catholic Charity Navigator",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Discover Catholic charities.",
+        "Compare charitable missions.",
+        "Find assistance and giving opportunities."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 5,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 15,
+      "title": "Catholic Cybersecurity Coach",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Identify suspicious messages.",
+        "Receive security guidance.",
+        "Learn cybersecurity practices."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 6,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 16,
+      "title": "Persecuted Christians Toolkit",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Access discreet religious resources.",
+        "Protect communications.",
+        "Locate appropriate support."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 7,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 17,
+      "title": "Volunteer Compliance",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Register as a volunteer.",
+        "Track required training.",
+        "Receive renewal notifications."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 8,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 18,
+      "title": "Catholic Fact-Checker",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Submit religious claims.",
+        "Locate authoritative sources.",
+        "Review supporting or contradictory evidence."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 9,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 19,
+      "title": "Catholic Ethics Research",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Research ethical questions.",
+        "Locate Magisterial documents.",
+        "Compare relevant teachings."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 10,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 20,
+      "title": "Sacramental Scheduling",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Request sacramental appointments.",
+        "Access preparation requirements.",
+        "Receive scheduling confirmations."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 11,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 21,
+      "title": "Ecclesiastical Tribunal Tracker",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Submit authorized documentation.",
+        "Track case status.",
+        "Receive procedural notifications."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 12,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 22,
+      "title": "Ecclesiastical Translation",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Translate Church documents.",
+        "Compare theological terminology.",
+        "Flag potential translation errors."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 13,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 23,
+      "title": "Catholic Healthcare Ethics",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Research medical ethical questions.",
+        "Access Catholic healthcare directives.",
+        "Identify relevant Church teachings."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 14,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 24,
+      "title": "Catholic Seeker and OCIA App",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Explore Catholicism.",
+        "Find nearby formation programs.",
+        "Access personalized educational materials."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 15,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 25,
+      "title": "Parish Assistance Triage",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Request assistance.",
+        "Identify appropriate ministries.",
+        "Track referrals."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 16,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 26,
+      "title": "Disability Accommodation Assistant",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Identify accessibility needs.",
+        "Request accommodations.",
+        "Access adapted educational resources."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 17,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 27,
+      "title": "Church Financial Integrity",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Review financial reports.",
+        "Identify unusual transactions.",
+        "Monitor designated funds."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 18,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 28,
+      "title": "Ecumenical Research",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Compare Christian teachings.",
+        "Access denominational sources.",
+        "Explore theological differences."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 19,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 29,
+      "title": "Catholic AI Literacy",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Learn to use AI.",
+        "Understand ethical limitations.",
+        "Evaluate AI-generated information."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 20,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 30,
+      "title": "Religious Institute Knowledge Base",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Research congregational history.",
+        "Access constitutions and archives.",
+        "Preserve institutional knowledge."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 21,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 31,
+      "title": "Church Crisis Coordination",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Report emergencies.",
+        "Receive authorized alerts.",
+        "Coordinate assistance."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 22,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 32,
+      "title": "Clergy Administrative Assistant",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Manage appointments.",
+        "Organize correspondence.",
+        "Reduce repetitive administrative work."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 23,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 33,
+      "title": "Seminary Formation Companion",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Organize theological studies.",
+        "Track formation assignments.",
+        "Access research materials."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 24,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 34,
+      "title": "Ecclesiastical Archive Verification",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Search historical documents.",
+        "Transcribe archival records.",
+        "Identify inconsistencies."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 25,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 35,
+      "title": "Catholic Heritage Preservation",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Document religious buildings and artifacts.",
+        "Track preservation needs.",
+        "Maintain historical inventories."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 26,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 36,
+      "title": "Curial Drafting Workbench",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Draft ecclesiastical documents.",
+        "Retrieve relevant precedents.",
+        "Check citations and terminology."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 27,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 37,
+      "title": "Religious Archive Rights Management",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Identify ownership.",
+        "Request reproduction permissions.",
+        "Track licensing restrictions."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 28,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 38,
+      "title": "Ecclesiastical Appointment Dossiers",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Organize authorized documentation.",
+        "Identify missing records.",
+        "Track review progress."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 29,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 39,
+      "title": "Synodal Consultation",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Submit consultation responses.",
+        "Review discussion materials.",
+        "Summarize collective feedback."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 0,
+        "row_index_zero_based": 30,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 40,
+      "title": "Canon Law Research Assistant",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Search canon law.",
+        "Retrieve jurisprudence.",
+        "Flag potential compliance issues for human review."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 1,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 41,
+      "title": "Homily Research Assistant",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Research Scripture.",
+        "Locate patristic writings.",
+        "Access historical and theological context."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 2,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 42,
+      "title": "Liturgical Rubrics Assistant",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Research liturgical requirements.",
+        "Locate applicable rubrics.",
+        "Prepare liturgical celebrations."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 3,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 43,
+      "title": "Sacred Music Assistant",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Organize liturgical music.",
+        "Generate rehearsal resources.",
+        "Coordinate choir preparation."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 4,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 44,
+      "title": "Spiritual Formation Journal",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Maintain encrypted personal reflections.",
+        "Organize spiritual reading.",
+        "Track personal formation goals."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 5,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 45,
+      "title": "Catholic Evangelization Assistant",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Discover formation resources.",
+        "Research apologetics questions.",
+        "Locate human pastoral assistance."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 6,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 46,
+      "title": "Catholic Vocation Resources",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Explore vocations.",
+        "Discover religious communities.",
+        "Contact vocation directors."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 7,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 47,
+      "title": "Eucharistic Adoration Scheduler",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Reserve adoration hours.",
+        "Receive reminders.",
+        "Coordinate substitute adorers."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 8,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 48,
+      "title": "Church Facilities Management",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Report maintenance needs.",
+        "Track repairs.",
+        "Monitor facilities and energy consumption."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 9,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 49,
+      "title": "Historical Manuscript Transcription",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Digitize manuscripts.",
+        "Transcribe historical handwriting.",
+        "Translate historical documents."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 10,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    },
+    {
+      "number": 50,
+      "title": "Catholic Language Preservation",
+      "part": "Part II \u2014 Catholic Artificial Intelligence and Specialized Applications",
+      "section": "Principal user-facing features",
+      "user_facing_functions": [
+        "Preserve religious texts and recordings.",
+        "Access minority-language resources.",
+        "Contribute historical linguistic materials."
+      ],
+      "source_locator": {
+        "kind": "docx_table_row",
+        "part_heading_paragraph_index_zero_based": 244,
+        "table_index_zero_based": 1,
+        "row_index_zero_based": 11,
+        "number_cell_index_zero_based": 0,
+        "title_cell_index_zero_based": 1,
+        "functions_cell_index_zero_based": 2
+      }
+    }
+  ]
+}

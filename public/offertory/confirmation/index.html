@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="In-app Catholic Offertory confirmation. No email is sent and no payment is attempted.">
+  <title>Offertory confirmation | Nyah's Ark</title>
+  <link rel="canonical" href="https://nyahsark.com/offertory/confirmation">
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/store.css?v=20261121-letter-gradient">
+</head>
+<body data-page="offertory-confirmation">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="topline">Catholic Offertory</div>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Main navigation">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/offertory/">Parish directory</a>
+        <a href="/offertory/statements/">Annual statement</a>
+      </div>
+    </nav>
+  </header>
+  <main id="main" class="wrap cart-main">
+    <p class="eyebrow">Catholic only · SRC-01-F015</p>
+    <h1>In-app Offertory confirmation</h1>
+    <p>Confirmations stay in this page. No email is sent. This is not a payment receipt.</p>
+    <p id="confirm-status" class="availability" dir="ltr" aria-live="polite">Loading confirmation…</p>
+    <dl id="confirm-result" class="totals" hidden></dl>
+    <noscript><p>JavaScript is required to load a stored confirmation. Keep your donor reference to look it up later.</p></noscript>
+  </main>
+  <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/offertory/">Catholic Offertory</a><a href="/">Choose another storefront</a></div></div></footer>
+  <script type="module">
+    const reference = (new URLSearchParams(location.search).get('ref') || '').trim();
+    const status = document.querySelector('#confirm-status');
+    const result = document.querySelector('#confirm-result');
+    if (!reference) {
+      status.textContent = 'Add your unique donor reference to see the in-app confirmation.';
+    } else {
+      try {
+        const response = await fetch(`/api/offertory/confirmations/${encodeURIComponent(reference)}`, {headers: {Accept: 'application/json'}});
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Confirmation unavailable');
+        const rows = [
+          ['Donor reference', payload.donor_reference],
+          ['Status', payload.status],
+          ['Channel', payload.channel],
+          ['Email sent', payload.email_sent ? 'Yes' : 'No'],
+          ['Charged', payload.charged ? 'Yes' : 'No'],
+          ['Amount', payload.amount_cents != null ? `$${(Number(payload.amount_cents) / 100).toFixed(2)} USD` : '—']
+        ];
+        result.replaceChildren();
+        for (const [label, value] of rows) {
+          const wrap = document.createElement('div');
+          const dt = document.createElement('dt');
+          const dd = document.createElement('dd');
+          dt.textContent = label;
+          dd.textContent = value;
+          wrap.append(dt, dd);
+          result.append(wrap);
+        }
+        result.hidden = false;
+        status.textContent = payload.notice || 'In-app confirmation loaded. No email was sent.';
+      } catch {
+        status.textContent = 'That confirmation could not be loaded. No payment was attempted.';
+      }
+    }
+  </script>
+</body>
+</html>

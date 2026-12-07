@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Record an anonymous Catholic Offertory donation intent. No payment is attempted.">
+  <title>Anonymous Offertory gift | Nyah's Ark</title>
+  <link rel="canonical" href="https://nyahsark.com/offertory/give">
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/store.css?v=20261121-letter-gradient">
+</head>
+<body data-page="offertory-give">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="topline">Catholic Offertory</div>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Main navigation">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/offertory/">Parish directory</a>
+        <a href="/catholic/">Catholic/Christian storefront</a>
+      </div>
+    </nav>
+  </header>
+  <main id="main" class="wrap cart-main">
+    <p class="eyebrow">Catholic only · SRC-01-F009</p>
+    <h1>Record an anonymous Offertory intent</h1>
+    <p>This records a unique donor identifier for a Catholic parish fund. It is not checkout, not a charge, and not a Jewish giving service. You do not enter a name or email.</p>
+    <p id="give-status" class="availability" dir="ltr" aria-live="polite">Loading parish funds…</p>
+    <form id="give-form" class="catalog-filters" dir="ltr" hidden>
+      <label>Fund
+        <select name="fund_id" required></select>
+      </label>
+      <label>Amount in US dollars
+        <input name="amount" inputmode="decimal" autocomplete="off" required placeholder="25.00">
+      </label>
+      <button type="submit" class="button">Record anonymous intent</button>
+    </form>
+    <noscript><p>JavaScript is required to record an Offertory intent. Direct Offertory links remain available without a stored storefront choice.</p></noscript>
+  </main>
+  <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/offertory/">Catholic Offertory</a><a href="/">Choose another storefront</a></div></div></footer>
+  <script type="module">
+    const params = new URLSearchParams(location.search);
+    const parish = (params.get('parish') || '').trim();
+    const status = document.querySelector('#give-status');
+    const form = document.querySelector('#give-form');
+    const fundSelect = form.fund_id;
+    if (!parish) {
+      status.textContent = 'Choose a giving-eligible Catholic parish from the directory first.';
+    } else {
+      try {
+        const response = await fetch(`/api/offertory/parishes/${encodeURIComponent(parish)}/funds`, {headers: {Accept: 'application/json'}});
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Funds unavailable');
+        const items = Array.isArray(payload.items) ? payload.items : [];
+        fundSelect.replaceChildren();
+        if (!items.length) {
+          status.textContent = 'This parish has no active Offertory funds yet.';
+        } else {
+          for (const fund of items) {
+            const option = document.createElement('option');
+            option.value = fund.fund_id;
+            option.textContent = fund.display_name || fund.public_code;
+            fundSelect.append(option);
+          }
+          form.hidden = false;
+          status.textContent = `Record an uncharged intent for ${payload.parish_name || parish}.`;
+        }
+      } catch {
+        status.textContent = 'Parish funds could not be loaded right now.';
+      }
+    }
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const dollars = Number(form.amount.value);
+      const amountCents = Number.isFinite(dollars) ? Math.round(dollars * 100) : NaN;
+      if (!Number.isSafeInteger(amountCents) || amountCents < 100) {
+        status.textContent = 'Enter a gift of at least $1.00.';
+        return;
+      }
+      status.textContent = 'Recording anonymous intent…';
+      try {
+        const response = await fetch('/api/offertory/donation-intents', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+          body: JSON.stringify({
+            request_id: `off-anon-${crypto.randomUUID()}`,
+            fund_id: form.fund_id.value,
+            amount_cents: amountCents
+          })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Intent refused');
+        location.assign(`/offertory/confirmation/?ref=${encodeURIComponent(payload.donor_reference)}`);
+      } catch {
+        status.textContent = 'The Offertory intent could not be recorded. No payment was attempted.';
+      }
+    });
+  </script>
+</body>
+</html>

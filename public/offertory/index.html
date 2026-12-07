@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Catholic Offertory parish directory for Nyah's Ark. This Catholic-only giving and pastoral entry is separate from storefront shopping.">
+  <title>Offertory | Nyah's Ark</title>
+  <link rel="canonical" href="https://nyahsark.com/offertory">
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/store.css?v=20261121-letter-gradient">
+</head>
+<body data-page="offertory">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="topline">Catholic Offertory</div>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Main navigation">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/catholic/">Catholic/Christian storefront</a>
+        <a href="/">Choose another storefront</a>
+      </div>
+    </nav>
+  </header>
+  <main id="main" class="wrap cart-main">
+    <p class="eyebrow">Catholic only</p>
+    <h1>Offertory parish directory</h1>
+    <p>This is a Catholic parish-giving and pastoral-services entry. It is not a Jewish service, not merchandise checkout, and not part of Inclusive Artisan wages.</p>
+    <p>Directory records show their verification source and date. Unverified or suspended parishes are labeled honestly. Giving eligibility is separate from directory listing.</p>
+    <p><a href="/offertory/give/">Anonymous gift</a> · <a href="/offertory/confirmation/">Confirmation</a> · <a href="/offertory/statements/">Annual statement</a> · <a href="/offertory/announcements/">Announcements</a> · <a href="/offertory/calendar/">Calendar</a> · <a href="/offertory/schedules/">Mass and confession</a></p>
+    <form id="parish-search" class="catalog-filters" dir="ltr" action="/offertory/" method="get">
+      <label>Parish or city
+        <input type="search" name="q" maxlength="80" autocomplete="off">
+      </label>
+      <label>Country
+        <input type="text" name="country" maxlength="2" spellcheck="false" autocomplete="country">
+      </label>
+      <button type="submit" class="button">Search directory</button>
+    </form>
+    <p id="parish-status" class="availability" dir="ltr" aria-live="polite">Loading verified Catholic parishes…</p>
+    <ul id="parish-results" class="gallery-list" dir="ltr"></ul>
+    <noscript>
+      <p>JavaScript is required only to load live directory results. Direct Offertory links and this Catholic identification remain available without a stored storefront choice.</p>
+    </noscript>
+  </main>
+  <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/terms.html">Site terms</a><a href="/catholic/">Catholic/Christian storefront</a><a href="/">Choose another storefront</a></div></div></footer>
+  <script type="module">
+    const params = new URLSearchParams(location.search);
+    const form = document.querySelector('#parish-search');
+    const status = document.querySelector('#parish-status');
+    const results = document.querySelector('#parish-results');
+    form.q.value = params.get('q') || '';
+    form.country.value = (params.get('country') || '').toUpperCase();
+    const query = new URLSearchParams();
+    if (form.q.value.trim()) query.set('q', form.q.value.trim());
+    if (/^[A-Z]{2}$/.test(form.country.value.trim())) query.set('country', form.country.value.trim());
+    try {
+      const response = await fetch(`/api/offertory/parishes${query.toString() ? `?${query}` : ''}`, {headers: {Accept: 'application/json'}});
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Directory unavailable');
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      results.replaceChildren();
+      if (!items.length) {
+        status.textContent = 'No verified Catholic parish matches this search yet.';
+      } else {
+        status.textContent = `Showing ${items.length} Catholic parish${items.length === 1 ? '' : 'es'}.`;
+        for (const parish of items) {
+          const item = document.createElement('li');
+          const title = document.createElement('strong');
+          title.textContent = parish.display_name || 'Parish';
+          const meta = document.createElement('p');
+          meta.textContent = [
+            [parish.city, parish.region, parish.country_code].filter(Boolean).join(', '),
+            `Status: ${parish.directory_status}`,
+            parish.giving_eligible ? 'Giving eligible' : 'Not giving-eligible',
+            parish.source_label ? `Source: ${parish.source_label}` : null
+          ].filter(Boolean).join(' · ');
+          const links = document.createElement('p');
+          const slug = parish.public_slug || '';
+          if (slug) {
+            const pages = [
+              ['Give anonymously', `/offertory/give/?parish=${encodeURIComponent(slug)}`],
+              ['Announcements', `/offertory/announcements/?parish=${encodeURIComponent(slug)}`],
+              ['Calendar', `/offertory/calendar/?parish=${encodeURIComponent(slug)}`],
+              ['Mass and confession', `/offertory/schedules/?parish=${encodeURIComponent(slug)}`]
+            ];
+            links.append(...pages.flatMap(([label, href], index) => {
+              const a = document.createElement('a');
+              a.href = href;
+              a.textContent = label;
+              return index ? [document.createTextNode(' · '), a] : [a];
+            }));
+          }
+          item.append(title, meta, links);
+          results.append(item);
+        }
+      }
+    } catch {
+      status.textContent = 'The parish directory could not be loaded right now.';
+    }
+  </script>
+</body>
+</html>

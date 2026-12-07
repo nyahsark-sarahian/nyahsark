@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Download an annual Catholic Offertory contribution statement. This is not a payment receipt or tax substantiation.">
+  <title>Offertory annual statement | Nyah's Ark</title>
+  <link rel="canonical" href="https://nyahsark.com/offertory/statements">
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/store.css?v=20261121-letter-gradient">
+</head>
+<body data-page="offertory-statements">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="topline">Catholic Offertory</div>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Main navigation">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/offertory/">Parish directory</a>
+        <a href="/offertory/confirmation/">Confirmation</a>
+      </div>
+    </nav>
+  </header>
+  <main id="main" class="wrap cart-main">
+    <p class="eyebrow">Catholic only · SRC-01-F016</p>
+    <h1>Annual contribution statement</h1>
+    <p>This statement lists recorded Offertory intents. It is not a payment receipt and not tax substantiation.</p>
+    <form id="statement-form" class="catalog-filters" dir="ltr">
+      <label>Donor reference
+        <input name="ref" maxlength="40" autocomplete="off" required placeholder="NA-DON-">
+      </label>
+      <label>Year
+        <input name="year" inputmode="numeric" maxlength="4" required>
+      </label>
+      <button type="submit" class="button">Load statement</button>
+    </form>
+    <p id="statement-status" class="availability" dir="ltr" aria-live="polite">Enter your unique donor reference and year.</p>
+    <pre id="statement-result" hidden></pre>
+    <noscript><p>JavaScript is required to load a stored statement. Keep your donor reference; it is not recoverable from a name.</p></noscript>
+  </main>
+  <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/offertory/">Catholic Offertory</a><a href="/">Choose another storefront</a></div></div></footer>
+  <script type="module">
+    const form = document.querySelector('#statement-form');
+    const status = document.querySelector('#statement-status');
+    const result = document.querySelector('#statement-result');
+    const params = new URLSearchParams(location.search);
+    form.ref.value = params.get('ref') || '';
+    form.year.value = params.get('year') || String(new Date().getUTCFullYear());
+    async function load() {
+      const reference = form.ref.value.trim();
+      const year = form.year.value.trim();
+      if (!reference || !year) {
+        status.textContent = 'Enter your unique donor reference and year.';
+        result.hidden = true;
+        return;
+      }
+      status.textContent = 'Loading statement…';
+      try {
+        const response = await fetch(`/api/offertory/statements/${encodeURIComponent(reference)}?year=${encodeURIComponent(year)}`, {headers: {Accept: 'application/json'}});
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Statement unavailable');
+        result.textContent = [
+          payload.disclaimer,
+          `Year: ${payload.statement_year}`,
+          `Payment receipt: ${payload.is_payment_receipt ? 'yes' : 'no'}`,
+          `Tax substantiation: ${payload.is_tax_substantiation ? 'yes' : 'no'}`,
+          `Recorded amount: $${((payload.recorded_amount_cents || 0) / 100).toFixed(2)} USD`,
+          `Intents: ${payload.intent_count}`,
+          '',
+          JSON.stringify(payload.items || [], null, 2)
+        ].join('\n');
+        result.hidden = false;
+        status.textContent = 'Statement loaded. This is not a payment receipt and not tax substantiation.';
+      } catch {
+        result.hidden = true;
+        status.textContent = 'That statement could not be loaded. No payment was attempted.';
+      }
+    }
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const next = new URL(location.href);
+      next.searchParams.set('ref', form.ref.value.trim());
+      next.searchParams.set('year', form.year.value.trim());
+      history.replaceState(null, '', next);
+      load();
+    });
+    if (form.ref.value.trim()) load();
+  </script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Catholic Mass and confession times entered for Nyah's Ark Offertory. Times are not yet parish-confirmed.">
+  <title>Mass and confession times | Nyah's Ark</title>
+  <link rel="canonical" href="https://nyahsark.com/offertory/schedules">
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/store.css?v=20261121-letter-gradient">
+</head>
+<body data-page="offertory-schedules">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="topline">Catholic Offertory</div>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Main navigation">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks"><a href="/offertory/">Parish directory</a><a href="/offertory/announcements/">Announcements</a></div>
+    </nav>
+  </header>
+  <main id="main" class="wrap cart-main">
+    <p class="eyebrow">Catholic only · SRC-01-F021</p>
+    <h1>Mass and confession times</h1>
+    <p>Times are entered by Nyah's Ark and are not yet confirmed by the parish. Please confirm with the parish office.</p>
+    <p id="schedule-status" class="availability" dir="ltr" aria-live="polite">Loading schedule…</p>
+    <ul id="schedule-results" class="gallery-list" dir="ltr"></ul>
+    <noscript><p>JavaScript is required to load live schedules. Direct Offertory links remain available.</p></noscript>
+  </main>
+  <footer class="footer"><div class="wrap"><span>&copy; 2026 Nyah's Ark</span><div><a href="/privacy.html">Privacy</a><a href="/offertory/">Catholic Offertory</a></div></div></footer>
+  <script type="module">
+    const parish = (new URLSearchParams(location.search).get('parish') || '').trim();
+    const status = document.querySelector('#schedule-status');
+    const results = document.querySelector('#schedule-results');
+    const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    function clock(minute) {
+      const value = Number(minute);
+      if (!Number.isInteger(value) || value < 0) return '';
+      const hour = Math.floor(value / 60);
+      const min = String(value % 60).padStart(2, '0');
+      const suffix = hour >= 12 ? 'p.m.' : 'a.m.';
+      const twelve = ((hour + 11) % 12) + 1;
+      return `${twelve}:${min} ${suffix}`;
+    }
+    if (!parish) {
+      status.textContent = 'Choose a Catholic parish from the directory to read Mass and confession times.';
+    } else {
+      try {
+        const response = await fetch(`/api/offertory/parishes/${encodeURIComponent(parish)}/schedule`, {headers: {Accept: 'application/json'}});
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Schedule unavailable');
+        const items = Array.isArray(payload.items) ? payload.items : [];
+        results.replaceChildren();
+        if (!items.length) {
+          status.textContent = `No Mass or confession times are published for ${payload.parish_name || parish} yet.`;
+        } else {
+          status.textContent = payload.notice || `Showing times for ${payload.parish_name || parish}.`;
+          for (const item of items) {
+            const li = document.createElement('li');
+            const title = document.createElement('strong');
+            title.textContent = item.kind === 'CONFESSION' ? 'Confession' : 'Mass';
+            const meta = document.createElement('p');
+            meta.textContent = [
+              weekdays[item.weekday] || 'Day',
+              clock(item.start_minute),
+              item.language_code,
+              item.location_note
+            ].filter(Boolean).join(' · ');
+            li.append(title, meta);
+            results.append(li);
+          }
+        }
+      } catch {
+        status.textContent = 'Mass and confession times could not be loaded right now.';
+      }
+    }
+  </script>
+</body>
+</html>

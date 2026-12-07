@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Catholic parish announcements entered for Nyah's Ark Offertory. Times and notices are not yet parish-confirmed.">
+  <title>Parish announcements | Nyah's Ark</title>
+  <link rel="canonical" href="https://nyahsark.com/offertory/announcements">
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/store.css?v=20261121-letter-gradient">
+</head>
+<body data-page="offertory-announcements">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="topline">Catholic Offertory</div>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Main navigation">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks"><a href="/offertory/">Parish directory</a><a href="/offertory/calendar/">Calendar</a></div>
+    </nav>
+  </header>
+  <main id="main" class="wrap cart-main">
+    <p class="eyebrow">Catholic only · SRC-01-F019</p>
+    <h1>Parish announcements</h1>
+    <p>Announcements are entered by Nyah's Ark and are not yet confirmed by the parish.</p>
+    <p id="post-status" class="availability" dir="ltr" aria-live="polite">Loading announcements…</p>
+    <ul id="post-results" class="gallery-list" dir="ltr"></ul>
+    <noscript><p>JavaScript is required to load live announcements. Direct Offertory links remain available.</p></noscript>
+  </main>
+  <footer class="footer"><div class="wrap"><span>&copy; 2026 Nyah's Ark</span><div><a href="/privacy.html">Privacy</a><a href="/offertory/">Catholic Offertory</a></div></div></footer>
+  <script type="module">
+    const parish = (new URLSearchParams(location.search).get('parish') || '').trim();
+    const status = document.querySelector('#post-status');
+    const results = document.querySelector('#post-results');
+    if (!parish) {
+      status.textContent = 'Choose a Catholic parish from the directory to read announcements.';
+    } else {
+      try {
+        const response = await fetch(`/api/offertory/parishes/${encodeURIComponent(parish)}/posts`, {headers: {Accept: 'application/json'}});
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Announcements unavailable');
+        const items = (payload.items || []).filter((item) => item.post_type === 'ANNOUNCEMENT');
+        results.replaceChildren();
+        if (!items.length) {
+          status.textContent = `No published announcements for ${payload.parish_name || parish} yet.`;
+        } else {
+          status.textContent = `Showing ${items.length} announcement${items.length === 1 ? '' : 's'} for ${payload.parish_name || parish}.`;
+          for (const item of items) {
+            const li = document.createElement('li');
+            const title = document.createElement('strong');
+            title.textContent = item.title || 'Announcement';
+            const body = document.createElement('p');
+            body.textContent = item.body || '';
+            li.append(title, body);
+            results.append(li);
+          }
+        }
+      } catch {
+        status.textContent = 'Announcements could not be loaded right now.';
+      }
+    }
+  </script>
+</body>
+</html>

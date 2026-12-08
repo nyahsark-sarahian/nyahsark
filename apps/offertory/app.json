@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Offertory",
+    "slug": "nyahsark-offertory",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#fff7fb",
+    "splash": {
+      "backgroundColor": "#fff7fb",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.nyahsark.offertory"
+    },
+    "android": {
+      "package": "com.nyahsark.offertory"
+    },
+    "plugins": [],
+    "extra": {
+      "appStoreSubmit": false,
+      "liveCharges": false,
+      "liveEmail": false
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Parish assistance",
+    "slug": "nyahsark-parish-assistance",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#fff7fb",
+    "splash": {"backgroundColor": "#fff7fb", "resizeMode": "contain"},
+    "ios": {"supportsTablet": false, "bundleIdentifier": "com.nyahsark.parishassistance"},
+    "android": {"package": "com.nyahsark.parishassistance"},
+    "extra": {"appStoreSubmit": false, "liveCharges": false, "liveEmail": false, "emergency": false}
+  }
+}

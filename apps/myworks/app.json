@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "MyWorks",
+    "slug": "nyahsark-myworks",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#fff7fb",
+    "splash": {"backgroundColor": "#fff7fb", "resizeMode": "contain"},
+    "ios": {"supportsTablet": false, "bundleIdentifier": "com.nyahsark.myworks"},
+    "android": {"package": "com.nyahsark.myworks"},
+    "extra": {"appStoreSubmit": false, "liveCharges": false, "liveEmail": false, "dispatch": false}
+  }
+}

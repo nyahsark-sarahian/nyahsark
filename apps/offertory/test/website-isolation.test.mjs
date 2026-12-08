@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync, readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+
+const repo = new URL('../../../', import.meta.url);
+const read = (rel) => readFileSync(new URL(rel, repo), 'utf8');
+
+const storefrontPages = [
+  'public/index.html',
+  'public/catholic/index.html',
+  'public/jewish/index.html'
+];
+
+const nativeListing = /App Store|Google Play|TestFlight|Expo Go|apps\/offertory|apps\/rosary|apps\/myworks|apps\/parish-assistance|Download the (Offertory|Sarahian Rosary|MyWorks|Parish assistance) app/i;
+
+test('native apps live beside public/ and are not website assets', () => {
+  assert.equal(existsSync(new URL('apps/offertory/App.js', repo)), true);
+  assert.equal(existsSync(new URL('apps/rosary/App.js', repo)), true);
+  assert.equal(existsSync(new URL('apps/myworks/App.js', repo)), true);
+  assert.equal(existsSync(new URL('apps/parish-assistance/App.js', repo)), true);
+  assert.equal(existsSync(new URL('public/apps', repo)), false);
+  const wrangler = read('wrangler.jsonc');
+  assert.match(wrangler, /"directory": "\.\/public"/);
+  assert.equal(/apps\/(offertory|rosary|myworks|parish-assistance)/.test(wrangler), false);
+});
+
+test('nyahsark.com storefront HTML does not list or advertise the native apps', () => {
+  for (const page of storefrontPages) {
+    const html = read(page);
+    assert.equal(nativeListing.test(html), false, page);
+    assert.equal(/com\.nyahsark\.(offertory|rosary|myworks|parishassistance)/.test(html), false, page);
+  }
+  const home = read('public/index.html');
+  assert.match(home, /Catholic\/Christian/);
+  assert.match(home, /Hebrew\/Jewish/);
+  assert.equal(home.includes('href="/offertory"'), false);
+  assert.equal(home.includes('href="/rosary"'), false);
+  assert.equal(home.includes('href="/myworks"'), false);
+  assert.equal(home.includes('href="/parish-assistance"'), false);
+});
+
+test('Offertory app source does not submit to stores or charge', () => {
+  const app = readFileSync(new URL('../App.js', import.meta.url), 'utf8');
+  const json = readFileSync(new URL('../app.json', import.meta.url), 'utf8');
+  const notice = readFileSync(new URL('../../shared/theme.mjs', import.meta.url), 'utf8');
+  assert.match(app, /uncharged give-intent/i);
+  assert.match(app, /APP_NOTICE/);
+  assert.match(notice, /not listed, linked, or advertised on nyahsark.com/);
+  assert.equal(/itunes\.apple\.com|play\.google\.com|eas submit/.test(app + json), false);
+  const config = JSON.parse(json);
+  assert.equal(config.expo.extra.appStoreSubmit, false);
+  assert.equal(config.expo.extra.liveCharges, false);
+  assert.equal(config.expo.extra.liveEmail, false);
+});
+
+test('reported app paths exist on this machine', () => {
+  const root = fileURLToPath(repo);
+  for (const rel of [
+    'apps/offertory',
+    'apps/rosary',
+    'apps/myworks',
+    'apps/parish-assistance',
+    'apps/shared'
+  ]) {
+    assert.equal(existsSync(new URL(rel, repo)), true, `${root}${rel}`);
+  }
+});

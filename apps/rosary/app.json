@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Sarahian Rosary",
+    "slug": "nyahsark-rosary",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#fff7fb",
+    "splash": {"backgroundColor": "#fff7fb", "resizeMode": "contain"},
+    "ios": {"supportsTablet": false, "bundleIdentifier": "com.nyahsark.rosary"},
+    "android": {"package": "com.nyahsark.rosary"},
+    "extra": {"appStoreSubmit": false, "liveCharges": false, "liveEmail": false, "hardware": false}
+  }
+}

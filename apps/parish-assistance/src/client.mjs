@@ -10,10 +10,17 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     listCategories() {
       return json('/api/parish-assistance/categories');
     },
-    createRequest({requestId, categoryId, summary}) {
+    createRequest({requestId, categoryId, summary, forSelf = true, authorityNote}) {
+      const body = {
+        request_id: requestId,
+        category_id: categoryId,
+        summary,
+        for_self: forSelf !== false
+      };
+      if (forSelf === false && authorityNote) body.authority_note = authorityNote;
       return json('/api/parish-assistance/requests', {
         method: 'POST',
-        body: JSON.stringify({request_id: requestId, category_id: categoryId, summary, for_self: true})
+        body: JSON.stringify(body)
       });
     },
     listMine() {
@@ -118,6 +125,17 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     },
     getAccessibleMedia(mediaPublicId) {
       return json(`/api/parish-assistance/accessible-media/${encodeURIComponent(mediaPublicId)}`);
+    },
+    recordStatus({requestId, assistanceRequestId, toStatus, note}) {
+      return json('/api/parish-assistance/status', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          assistance_request_id: assistanceRequestId,
+          to_status: toStatus,
+          note
+        })
+      });
     }
   };
 }

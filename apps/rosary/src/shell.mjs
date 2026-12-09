@@ -189,6 +189,24 @@ export function createRosaryShell({session, client} = {}) {
         status = 'Preferences saved with delivery off.';
       });
     },
+    async saveQuietHours() {
+      return run(async () => {
+        reminders = await client.saveReminders({
+          requestId: newRequestId('ros'),
+          localHour: 8,
+          timezone: 'America/New_York',
+          channel: 'NONE',
+          quietHoursStart: 22,
+          quietHoursEnd: 6
+        });
+        if (reminders.live_email || reminders.enabled || reminders.channel !== 'NONE') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        route = 'reminders';
+        phase = 'success';
+        status = 'Quiet hours saved with delivery off.';
+      });
+    },
     async refuseEmailReminder() {
       return run(async () => {
         await client.saveReminders({
@@ -196,6 +214,17 @@ export function createRosaryShell({session, client} = {}) {
           localHour: 8,
           timezone: 'America/New_York',
           channel: 'EMAIL'
+        });
+        throw new Error('Rosary app refused a live reminder channel.');
+      });
+    },
+    async refusePushReminder() {
+      return run(async () => {
+        await client.saveReminders({
+          requestId: newRequestId('ros'),
+          localHour: 8,
+          timezone: 'America/New_York',
+          channel: 'PUSH'
         });
         throw new Error('Rosary app refused a live reminder channel.');
       });
@@ -227,6 +256,22 @@ export function createRosaryShell({session, client} = {}) {
         route = 'groups';
         phase = groups.length ? 'success' : 'empty';
         status = 'Private group created. Hardware stays unavailable.';
+      });
+    },
+    async createOrganizationGroup() {
+      return run(async () => {
+        const name = String(groupName || '').trim() || 'Local organization circle';
+        await client.createGroup({
+          requestId: newRequestId('ros'),
+          publicSlug: `${slugFromName(name)}-org`,
+          displayName: `${name} org`,
+          groupKind: 'ORGANIZATION'
+        });
+        const payload = await client.listGroups();
+        groups = Array.isArray(payload.items) ? payload.items : [];
+        route = 'groups';
+        phase = groups.length ? 'success' : 'empty';
+        status = 'Organization group created. Hardware stays unavailable.';
       });
     },
     async joinOpenGroup(groupId) {

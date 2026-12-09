@@ -133,6 +133,7 @@ export default function App() {
             ))}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Submit for human routing" onPress={() => run(() => shell.submitRequest())} />
+            <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitOnBehalf())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

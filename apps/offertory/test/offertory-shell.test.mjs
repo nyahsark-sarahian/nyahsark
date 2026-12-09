@@ -38,6 +38,10 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     const directory = await shell.searchParishes();
     assert.equal(directory.phase, 'success');
     assert.ok(directory.parishes.length >= 1);
+    assert.ok(directory.parishes.some((item) => item.public_slug === 'local-sandbox-listed' && item.giving_eligible === false));
+    const listed = await shell.openParish('local-sandbox-listed');
+    assert.equal(listed.route, 'parish');
+    assert.equal(listed.selectedParish.giving_eligible, false);
     shell.setCountry('ZZ');
     const emptyCountry = await shell.searchParishes();
     assert.equal(emptyCountry.phase, 'empty');
@@ -47,6 +51,9 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     shell.setQuery('zzzz-no-such-parish');
     const empty = await shell.searchParishes();
     assert.equal(empty.phase, 'empty');
+    shell.setQuery('sandbox');
+    const matched = await shell.searchParishes();
+    assert.equal(matched.phase, 'success');
     const missing = await shell.openParish('no-such-parish');
     assert.equal(missing.phase, 'error');
   } finally {
@@ -76,6 +83,8 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     const later = await shell.openPosts('2027-01-01');
     assert.ok(later.posts.some((item) => item.post_type === 'ANNOUNCEMENT'));
     assert.equal(later.posts.some((item) => item.post_type === 'EVENT'), false);
+    const onEventDate = await shell.openPosts('2026-12-20');
+    assert.ok(onEventDate.posts.some((item) => item.post_type === 'EVENT'));
     await shell.openParish(parish.public_slug);
     shell.setAmountText('25.00');
     const confirmation = await shell.submitGiveIntent();
@@ -127,6 +136,9 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.ok(saved.savedParishes.length >= 1);
     const emptyBudget = await shell.openBudget();
     assert.equal(emptyBudget.phase, 'empty');
+    const emptyYear = await shell.openBudgetYear(2027);
+    assert.equal(emptyYear.phase, 'empty');
+    assert.equal(emptyYear.budget.charged, false);
     shell.setBudgetText('1000.00');
     const budget = await shell.saveBudget();
     assert.equal(budget.phase, 'success');
@@ -156,7 +168,15 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(cancelled.plans[0].payment_attempted, false);
     await shell.openParish(parish.public_slug);
     const weekly = await shell.createWeeklyPlan();
-    assert.ok(weekly.plans.some((item) => item.cadence === 'WEEKLY' && item.scheduled_charge_enabled === false));
+    const weeklyPlan = weekly.plans.find((item) => item.cadence === 'WEEKLY');
+    assert.ok(weeklyPlan && weeklyPlan.scheduled_charge_enabled === false);
+    const weekday = await shell.changePlanWeekday(weeklyPlan.plan_id, weeklyPlan.version, 3);
+    const movedWeekly = weekday.plans.find((item) => item.plan_id === weeklyPlan.plan_id);
+    assert.equal(movedWeekly.weekday, 3);
+    assert.equal(movedWeekly.charged, false);
+    await shell.openParish(parish.public_slug);
+    const daily = await shell.createDailyPlan();
+    assert.ok(daily.plans.some((item) => item.cadence === 'DAILY' && item.scheduled_charge_enabled === false));
     const cleared = await shell.clearHomeParish();
     assert.equal(cleared.homeParish.home_parish_id, null);
     assert.equal(cleared.homeParish.canonical_registration, false);

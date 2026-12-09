@@ -200,6 +200,9 @@ export function createMyWorksShell({session, client} = {}) {
       return run(async () => {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the request before submitting.');
+        if (category === 'URGENT_DISPATCH' || category === 'ANOINTING') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         const created = await client.createRequest({
           requestId: newRequestId('myw'),
           category,
@@ -214,6 +217,38 @@ export function createMyWorksShell({session, client} = {}) {
         route = 'home';
         phase = 'success';
         status = created.emergency_guidance || 'Submitted for human priest routing. Not dispatched.';
+      });
+    },
+    async submitOnBehalf() {
+      return run(async () => {
+        const text = String(notes || '').trim();
+        if (!text) throw new Error('Describe the request before submitting.');
+        const created = await client.createRequest({
+          requestId: newRequestId('myw'),
+          category: 'HOMEBOUND_COMMUNION',
+          summary: text,
+          forSelf: false,
+          authorityNote: 'Requesting for a household member with their consent. No dispatch.'
+        });
+        if (created.dispatch || created.immediate_availability_promised || created.for_self) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        notes = '';
+        const listed = await client.listRequests();
+        requests = Array.isArray(listed.items) ? listed.items : [created];
+        route = 'home';
+        phase = 'success';
+        status = 'Submitted on behalf of another person for human priest routing. Not dispatched.';
+      });
+    },
+    async refuseUrgentDispatch() {
+      return run(async () => {
+        await client.createRequest({
+          requestId: newRequestId('myw'),
+          category: 'URGENT_DISPATCH',
+          summary: 'This phone app refuses urgent dispatch categories.'
+        });
+        throw new Error('MyWorks app refused a dispatch promise.');
       });
     },
     async openMyRequests() {

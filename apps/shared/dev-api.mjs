@@ -104,6 +104,17 @@ async function seed(DB) {
     sourceLabel: 'Local sandbox fixture. Not a live parish. No production giving.',
     sourceAsOf: 1_900_000_000
   }, actor);
+  await createOffertoryParish(DB, {
+    requestId: 'offertory-parish-native-0002',
+    publicSlug: 'local-sandbox-listed',
+    displayName: 'Local sandbox listed parish (not giving-eligible)',
+    city: 'Queens',
+    region: 'NY',
+    countryCode: 'US',
+    directoryStatus: 'DIRECTORY_VERIFIED',
+    sourceLabel: 'Local sandbox fixture. Directory listed only. No production giving.',
+    sourceAsOf: 1_900_000_000
+  }, actor);
   const fund = await createOffertoryFund(DB, {
     requestId: 'offertory-fund-native-0001',
     parishId: parish.parish_id,
@@ -196,6 +207,13 @@ async function seed(DB) {
     resourceKind: 'GUIDE',
     title: 'Local sandbox guide (not live)',
     summary: 'Local fixture. Not a published pastoral letter.'
+  }, actor);
+  await createMyWorksEducationalResource(DB, {
+    requestId: 'myworks-learn-native-0002',
+    publicSlug: 'local-sandbox-article',
+    resourceKind: 'ARTICLE',
+    title: 'Local sandbox article (not live)',
+    summary: 'Local fixture article. Not dispatched pastoral teaching.'
   }, actor);
   await createMyWorksTestimony(DB, {
     requestId: 'myworks-testimony-native-0001',
@@ -526,8 +544,8 @@ async function handleOffertory(DB, request, url) {
       amountCents: body.amount_cents,
       cadence: body.cadence,
       startDate: body.start_date,
-      monthDay: body.month_day,
-      weekday: body.weekday
+      ...(body.month_day == null ? {} : {monthDay: body.month_day}),
+      ...(body.weekday == null ? {} : {weekday: body.weekday})
     }, actor);
     return json({...created, charged: false, payment_attempted: false, scheduled_charge_enabled: false}, created.idempotent ? 200 : 201, {
       'X-Offertory-Scope': 'CATHOLIC'
@@ -672,7 +690,9 @@ async function handleRosary(DB, request, url) {
       cadence: 'CUSTOM_OFF',
       localHour: Number.isInteger(body.local_hour) ? body.local_hour : 8,
       timezone: body.timezone || 'America/New_York',
-      channel: 'NONE'
+      channel: 'NONE',
+      ...(Number.isInteger(body.quiet_hours_start) ? {quietHoursStart: body.quiet_hours_start} : {}),
+      ...(Number.isInteger(body.quiet_hours_end) ? {quietHoursEnd: body.quiet_hours_end} : {})
     }, actor);
     return json({...saved, live_email: false, delivery_guaranteed: false}, saved.idempotent ? 200 : 201);
   }
@@ -708,7 +728,7 @@ async function handleRosary(DB, request, url) {
       creatorAccountId: account.account_id,
       publicSlug: body.public_slug,
       displayName: body.display_name,
-      groupKind: 'PRIVATE'
+      groupKind: body.group_kind === 'ORGANIZATION' ? 'ORGANIZATION' : 'PRIVATE'
     }, actor);
     return json({...created, hardware: false}, created.idempotent ? 200 : 201);
   }
@@ -844,7 +864,7 @@ async function handleMyWorks(DB, request, url) {
       requesterSubject: actor.subject,
       category: body.category,
       forSelf: body.for_self !== false,
-      authorityNote: body.authority_note,
+      authorityNote: body.for_self === false ? body.authority_note : undefined,
       summary: body.summary
     }, actor);
     return json({...created, dispatch: false, routing: 'HUMAN'}, created.idempotent ? 200 : 201);
@@ -918,7 +938,7 @@ async function handleParish(DB, request, url, seedData) {
       categoryId: body.category_id || seedData.category.category_id,
       requesterSubject: actor.subject,
       forSelf: body.for_self !== false,
-      authorityNote: body.authority_note,
+      authorityNote: body.for_self === false ? body.authority_note : undefined,
       summary: body.summary
     }, actor);
     return json({...created, emergency: false, live_email: false}, created.idempotent ? 200 : 201);
@@ -996,10 +1016,34 @@ async function handleParish(DB, request, url, seedData) {
   if (request.method === 'POST' && confirm) {
     const actor = memberActor(request);
     const body = await readObject(request);
-    return json(await confirmParishAppointment(DB, {
+    const confirmed = await confirmParishAppointment(DB, {
       requestId: body.request_id,
       appointmentId: decodeURIComponent(confirm[1])
-    }, actor));
+    }, actor);
+    if (!confirmed.idempotent && confirmed.request_id) {
+      try {
+        await recordParishRequestStatus(DB, {
+          requestId: `${body.request_id}-scheduled`,
+          assistanceRequestId: confirmed.request_id,
+          toStatus: 'SCHEDULED',
+          note: 'Human coordinator recorded a scheduled visit. No availability promise.'
+        }, LOCAL_OWNER);
+      } catch {
+        // Status may already be past ASSIGNED on later confirms.
+      }
+    }
+    return json({...confirmed, live_email: false});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/status') {
+    memberActor(request);
+    const body = await readObject(request);
+    const recorded = await recordParishRequestStatus(DB, {
+      requestId: body.request_id,
+      assistanceRequestId: body.assistance_request_id,
+      toStatus: body.to_status,
+      note: body.note || 'Human coordinator recorded a status. No availability promise.'
+    }, LOCAL_OWNER);
+    return json({...recorded, live_email: false, emergency: false}, recorded.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/accessibility') {
     const parishId = url.searchParams.get('parish_id') || seedData.parish.parish_id;

@@ -33,10 +33,17 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     searchTestimonies(query = 'mercy') {
       return json(`/api/myworks/testimonies?q=${encodeURIComponent(query)}`);
     },
-    createRequest({requestId, category, summary}) {
+    createRequest({requestId, category, summary, forSelf = true, authorityNote}) {
+      const body = {
+        request_id: requestId,
+        category,
+        summary,
+        for_self: forSelf !== false
+      };
+      if (forSelf === false && authorityNote) body.authority_note = authorityNote;
       return json('/api/myworks/requests', {
         method: 'POST',
-        body: JSON.stringify({request_id: requestId, category, summary, for_self: true})
+        body: JSON.stringify(body)
       });
     },
     listRequests() {

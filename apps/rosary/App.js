@@ -102,6 +102,7 @@ export default function App() {
             ))}
             <Field label="Group name" value={view.groupName} onChangeText={(value) => setView({...shell.setGroupName(value)})} />
             <PrimaryButton label="Create private group" onPress={() => run(() => shell.createGroup())} />
+            <PrimaryButton label="Create organization group" onPress={() => run(() => shell.createOrganizationGroup())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -115,6 +116,8 @@ export default function App() {
               meta={`Channel: ${view.reminders?.channel || 'NONE'} · guaranteed: false`}
             />
             <PrimaryButton label="Save delivery-off preferences" onPress={() => run(() => shell.saveRemindersOff())} />
+            <PrimaryButton label="Save quiet hours" onPress={() => run(() => shell.saveQuietHours())} />
+            <PrimaryButton label="Refuse push reminders" onPress={() => run(() => shell.refusePushReminder())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

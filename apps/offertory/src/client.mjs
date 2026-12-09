@@ -91,31 +91,33 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
       return json('/api/offertory/recurring-plans');
     },
     createRecurringPlan({requestId, fundId, amountCents, cadence, startDate, monthDay, weekday}) {
+      const body = {
+        request_id: requestId,
+        fund_id: fundId,
+        amount_cents: amountCents,
+        cadence,
+        start_date: startDate
+      };
+      if (monthDay != null) body.month_day = monthDay;
+      if (weekday != null) body.weekday = weekday;
       return json('/api/offertory/recurring-plans', {
         method: 'POST',
-        body: JSON.stringify({
-          request_id: requestId,
-          fund_id: fundId,
-          amount_cents: amountCents,
-          cadence,
-          start_date: startDate,
-          month_day: monthDay,
-          weekday
-        })
+        body: JSON.stringify(body)
       });
     },
     changeRecurringPlan({requestId, planId, expectedVersion, action, amountCents, effectiveFrom, weekday, monthDay}) {
+      const body = {
+        request_id: requestId,
+        expected_version: expectedVersion,
+        action
+      };
+      if (amountCents != null) body.amount_cents = amountCents;
+      if (effectiveFrom != null) body.effective_from = effectiveFrom;
+      if (weekday != null) body.weekday = weekday;
+      if (monthDay != null) body.month_day = monthDay;
       return json(`/api/offertory/recurring-plans/${encodeURIComponent(planId)}/change`, {
         method: 'POST',
-        body: JSON.stringify({
-          request_id: requestId,
-          expected_version: expectedVersion,
-          action,
-          amount_cents: amountCents,
-          effective_from: effectiveFrom,
-          weekday,
-          month_day: monthDay
-        })
+        body: JSON.stringify(body)
       });
     },
     listIntents() {

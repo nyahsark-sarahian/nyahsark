@@ -49,13 +49,13 @@ Same Expo steps in `apps/rosary`, `apps/myworks`, or `apps/parish-assistance`.
 
 Copy `apps/.env.example` if you need a different origin. Do not point this at production.
 
-Offertory: local sign-in stub, parish directory with country filter, Mass/confession times, announcements and dated events, campaigns, home parish, saved parishes, annual statement (not a receipt), anonymous and named uncharged intents, uncharged budget, uncharged monthly/weekly plans with pause/resume/amount/schedule/cancel.
+Offertory: local sign-in stub, parish directory with country and query filters including listed-only parishes, Mass/confession times, announcements and dated events, campaigns, home parish, saved parishes, annual statement (not a receipt), anonymous and named uncharged intents, uncharged budget by year, uncharged daily/weekly/monthly plans with pause/resume/amount/schedule/cancel.
 
-Rosary: member prayer account reload, 59-bead Worker session, parish group join, coordinated prayer counts, lighting-off device record, delivery-off reminders. Hardware, lighting, and crucifix counts stay unavailable.
+Rosary: member prayer account reload, 59-bead Worker session, parish and organization groups, coordinated prayer counts, lighting-off device record, delivery-off reminders with quiet hours. Hardware, lighting, and crucifix counts stay unavailable.
 
-MyWorks: lay profile reload, church directory/detail with city/region, testimonies, request list, private intentions, mercy signup with category filter, learn. Pastoral requests stay SUBMITTED for **human** priest routing. No dispatch.
+MyWorks: lay profile reload, church directory/detail with city/region/country, testimonies, request list including on-behalf and hospital-visit categories, private intentions, mercy signup with category filter, learn (guide and article). Pastoral requests stay SUBMITTED for **human** priest routing. No dispatch.
 
-Parish assistance: request intake, minister queue, accept/decline, status events, proposed/confirmed appointments, accessibility facts, captioned media, accommodation requests, human triage and consent-gated referral, in-app notice plus `EMAIL_QUEUED` (not sent).
+Parish assistance: request intake including on-behalf, minister queue, accept/decline, cancel/status events, in-person/phone/video appointments, accessibility facts, captioned media, accommodation requests, human triage and consent-gated referral (approve/decline/withdraw), in-app notice plus `EMAIL_QUEUED` (not sent).
 
 ## Website
 

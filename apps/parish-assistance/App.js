@@ -94,6 +94,7 @@ export default function App() {
             ))}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Submit request" onPress={() => run(() => shell.submitRequest())} />
+            <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitOnBehalf())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -154,6 +155,24 @@ export default function App() {
               <PrimaryButton
                 label="Propose in-person appointment"
                 onPress={() => run(() => shell.proposeAppointment(view.selected.request_id, accepted.assignment_id))}
+              />
+            ) : null}
+            {accepted ? (
+              <PrimaryButton
+                label="Propose phone appointment"
+                onPress={() => run(() => shell.proposeAppointment(
+                  view.selected.request_id,
+                  accepted.assignment_id,
+                  'PHONE',
+                  1_900_020_000,
+                  1_900_023_600
+                ))}
+              />
+            ) : null}
+            {view.selected?.status_events?.some((item) => item.to_status === 'ASSIGNED') ? null : view.selected?.request_id ? (
+              <PrimaryButton
+                label="Cancel this request"
+                onPress={() => run(() => shell.cancelRequest(view.selected.request_id))}
               />
             ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
@@ -218,6 +237,7 @@ export default function App() {
               <>
                 <PrimaryButton label="Approve referral" onPress={() => run(() => shell.approveReferral())} />
                 <PrimaryButton label="Decline referral" onPress={() => run(() => shell.declineReferral())} />
+                <PrimaryButton label="Withdraw referral" onPress={() => run(() => shell.withdrawReferral())} />
               </>
             ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />

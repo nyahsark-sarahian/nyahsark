@@ -132,6 +132,42 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Submitted for a human minister. Not emergency dispatch.';
       });
     },
+    async submitOnBehalf() {
+      return run(async () => {
+        const text = String(notes || '').trim();
+        if (!text) throw new Error('Describe the request before submitting.');
+        if (!categoryId) throw new Error('Choose a category.');
+        await client.createRequest({
+          requestId: newRequestId('pas'),
+          categoryId,
+          summary: text,
+          forSelf: false,
+          authorityNote: 'Requesting for a household member with their consent. No live email.'
+        });
+        notes = '';
+        const mine = await client.listMine();
+        requests = Array.isArray(mine.items) ? mine.items : [];
+        route = 'home';
+        phase = 'success';
+        status = 'Submitted on behalf of another person. Notices stay queued.';
+      });
+    },
+    async cancelRequest(assistanceRequestId) {
+      return run(async () => {
+        await client.recordStatus({
+          requestId: newRequestId('pas'),
+          assistanceRequestId,
+          toStatus: 'CANCELLED',
+          note: 'Requester cancelled before assignment. No availability promise.'
+        });
+        const mine = await client.listMine();
+        requests = Array.isArray(mine.items) ? mine.items : [];
+        selected = await client.getRequest(assistanceRequestId);
+        route = 'notices';
+        phase = 'success';
+        status = 'Request cancelled. Notices stay queued. No live email.';
+      });
+    },
     async openMine() {
       return run(async () => {
         const mine = await client.listMine();
@@ -206,7 +242,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         phase = 'success';
         status = contactMode === 'VIDEO'
           ? 'Video appointment proposed. No live email.'
-          : 'Appointment proposed. No live email.';
+          : contactMode === 'PHONE'
+            ? 'Phone appointment proposed. No live email.'
+            : 'Appointment proposed. No live email.';
       });
     },
     async confirmAppointment(appointmentId, assistanceRequestId) {
@@ -222,9 +260,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Appointment confirmed in-app. No live email.';
       });
     },
-    async openAccessibility() {
+    async openAccessibility(parishId) {
       return run(async () => {
-        const payload = await client.listAccessibility();
+        const payload = await client.listAccessibility(parishId);
         accessibilityFacts = Array.isArray(payload.items) ? payload.items : [];
         route = 'accessibility';
         phase = accessibilityFacts.length ? 'success' : 'empty';
@@ -331,6 +369,22 @@ export function createParishAssistanceShell({session, client} = {}) {
         route = 'triage';
         phase = 'success';
         status = 'Referral declined. No aid promised.';
+      });
+    },
+    async withdrawReferral() {
+      return run(async () => {
+        if (!referral?.referral_id) throw new Error('Create a referral first.');
+        referral = await client.decideReferral({
+          requestId: newRequestId('pas'),
+          referralId: referral.referral_id,
+          decision: 'WITHDRAWN'
+        });
+        if (referral.aid_promised || referral.emergency) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        route = 'triage';
+        phase = 'success';
+        status = 'Referral withdrawn. No aid promised.';
       });
     },
     async openAccessibleMedia(mediaPublicId = 'acc-pub-media-0001') {

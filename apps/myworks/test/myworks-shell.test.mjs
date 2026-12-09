@@ -33,6 +33,8 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(church.route, 'church');
     assert.equal(church.selectedChurch.public_slug, 'local-sandbox-church');
     assert.equal(church.selectedChurch.directory_status, 'DIRECTORY_VERIFIED');
+    const missingChurch = await shell.openChurch('no-such-church');
+    assert.equal(missingChurch.phase, 'error');
     shell.setCity('zzzz-no-such-city');
     const emptyCity = await shell.openChurches();
     assert.equal(emptyCity.phase, 'empty');
@@ -79,6 +81,18 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(queue.priestQueue[0].immediate_availability_promised, false);
     assert.equal(queue.dispatch, false);
     assert.equal(queue.routing, 'HUMAN');
+    shell.setCategory('HOSPITAL_VISIT');
+    shell.setNotes('Hospital visit when a priest is available.');
+    const hospital = await shell.submitRequest();
+    assert.equal(hospital.phase, 'success');
+    assert.ok(hospital.requests.some((item) => item.category === 'HOSPITAL_VISIT' && item.dispatch === false));
+    shell.setNotes('Homebound Communion for a household member when a priest is available.');
+    const onBehalf = await shell.submitOnBehalf();
+    assert.equal(onBehalf.phase, 'success');
+    assert.ok(onBehalf.requests.some((item) => item.category === 'HOMEBOUND_COMMUNION' && item.for_self === false));
+    const refusedUrgent = await shell.refuseUrgentDispatch();
+    assert.equal(refusedUrgent.phase, 'error');
+    assert.match(refusedUrgent.error, /dispatch/i);
   } finally {
     api.close();
   }
@@ -107,7 +121,8 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     assert.equal(signed.dispatch, false);
     const learn = await shell.openLearn();
     assert.equal(learn.phase, 'success');
-    assert.ok(learn.learn.some((item) => item.public_slug === 'local-sandbox-guide'));
+    assert.ok(learn.learn.some((item) => item.public_slug === 'local-sandbox-guide' && item.resource_kind === 'GUIDE'));
+    assert.ok(learn.learn.some((item) => item.public_slug === 'local-sandbox-article' && item.resource_kind === 'ARTICLE'));
   } finally {
     api.close();
   }

@@ -303,6 +303,38 @@ export function createOffertoryShell({client, session} = {}) {
         status = 'Uncharged weekly plan. Scheduled charge stays disabled.';
       });
     },
+    async createDailyPlan() {
+      return run(async () => {
+        if (!selectedFundId) throw new Error('Choose a parish fund.');
+        const amountCents = parseAmountToCents(amountText);
+        if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
+        rejectCharged(await client.createRecurringPlan({
+          requestId: newRequestId('ofr'),
+          fundId: selectedFundId,
+          amountCents,
+          cadence: 'DAILY',
+          startDate: '2026-12-08'
+        }));
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = 'Uncharged daily plan. Scheduled charge stays disabled.';
+      });
+    },
+    async openBudgetYear(year = 2026) {
+      return run(async () => {
+        budget = await client.getBudget(year);
+        route = 'budget';
+        phase = budget.empty || !budget.budget_id ? 'empty' : 'success';
+        status = budget.charged
+          ? 'Budget refused because it claimed a charge.'
+          : year === 2026
+            ? 'Annual budget compares recorded intents, not payments.'
+            : `No uncharged budget is recorded for ${year}.`;
+        if (budget.charged) throw new Error('Offertory app refused a charged budget.');
+      });
+    },
     async openPlans() {
       return run(async () => {
         const listed = await client.listRecurringPlans();
@@ -422,6 +454,23 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'plans';
         phase = plans.length ? 'success' : 'empty';
         status = 'Plan schedule changed. Nothing was charged.';
+      });
+    },
+    async changePlanWeekday(planId, expectedVersion, weekday, effectiveFrom = '2026-12-15') {
+      return run(async () => {
+        rejectCharged(await client.changeRecurringPlan({
+          requestId: newRequestId('ofr'),
+          planId,
+          expectedVersion,
+          action: 'CHANGE_SCHEDULE',
+          weekday,
+          effectiveFrom
+        }));
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = 'Weekly plan weekday changed. Nothing was charged.';
       });
     },
     async cancelPlan(planId, expectedVersion) {

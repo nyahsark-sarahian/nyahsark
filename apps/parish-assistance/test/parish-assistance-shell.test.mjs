@@ -56,6 +56,7 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(confirmed.selected.appointments[0].state, 'CONFIRMED');
     assert.equal(confirmed.appointment.state, 'CONFIRMED');
     assert.equal(confirmed.live_email, false);
+    assert.ok(confirmed.selected.status_events.some((item) => item.to_status === 'SCHEDULED'));
     const video = await shell.proposeAppointment(
       notices.selected.request_id,
       acceptedAssignment.assignment_id,
@@ -65,6 +66,15 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     );
     assert.ok(video.selected.appointments.some((item) => item.contact_mode === 'VIDEO' && item.state === 'PROPOSED'));
     assert.equal(video.live_email, false);
+    const phone = await shell.proposeAppointment(
+      notices.selected.request_id,
+      acceptedAssignment.assignment_id,
+      'PHONE',
+      1_900_020_000,
+      1_900_023_600
+    );
+    assert.ok(phone.selected.appointments.some((item) => item.contact_mode === 'PHONE' && item.state === 'PROPOSED'));
+    assert.equal(phone.live_email, false);
   } finally {
     api.close();
   }
@@ -84,6 +94,14 @@ test('Parish assistance minister can decline a proposed assignment', async () =>
     assert.equal(declined.queue.proposed_assignments.length, 0);
     assert.match(declined.status, /declined/i);
     assert.equal(declined.live_email, false);
+    const cancelled = await shell.cancelRequest(queue.queue.open_requests[0].request_id);
+    assert.ok(cancelled.selected.status_events.some((item) => item.to_status === 'CANCELLED'));
+    assert.equal(cancelled.live_email, false);
+    shell.openRequest();
+    shell.setNotes('On behalf of a household member when a minister is available.');
+    const onBehalf = await shell.submitOnBehalf();
+    assert.equal(onBehalf.phase, 'success');
+    assert.equal(onBehalf.live_email, false);
   } finally {
     api.close();
   }
@@ -98,6 +116,8 @@ test('Parish assistance accessibility and human triage never promise aid', async
     assert.equal(facts.route, 'accessibility');
     assert.equal(facts.phase, 'success');
     assert.ok(facts.accessibilityFacts.some((item) => item.feature_category === 'ENTRANCE'));
+    const emptyParish = await shell.openAccessibility('parish-zz-00000001');
+    assert.equal(emptyParish.phase, 'empty');
     const blankNeed = await shell.submitAccommodation();
     assert.equal(blankNeed.phase, 'error');
     shell.setNotes('Need a ramp description for a fixture parish.');
@@ -128,6 +148,8 @@ test('Parish assistance accessibility and human triage never promise aid', async
     const media = await shell.openAccessibleMedia();
     assert.equal(media.accessibleMedia.caption_status, 'PUBLISHED');
     assert.equal(media.accessibleMedia.media_public_id, 'acc-pub-media-0001');
+    const missingMedia = await shell.openAccessibleMedia('acc-missing-0001');
+    assert.equal(missingMedia.phase, 'error');
     shell.setNotes('Second triage for a declined referral when a minister is available.');
     await shell.submitTriage();
     await shell.decideTriage();
@@ -136,6 +158,14 @@ test('Parish assistance accessibility and human triage never promise aid', async
     assert.equal(declinedReferral.referral.status, 'DECLINED');
     assert.equal(declinedReferral.referral.aid_promised, false);
     assert.equal(declinedReferral.emergency, false);
+    shell.setNotes('Third triage for a withdrawn referral when a minister is available.');
+    await shell.submitTriage();
+    await shell.decideTriage();
+    await shell.createReferral();
+    const withdrawn = await shell.withdrawReferral();
+    assert.equal(withdrawn.referral.status, 'WITHDRAWN');
+    assert.equal(withdrawn.referral.aid_promised, false);
+    assert.equal(withdrawn.emergency, false);
   } finally {
     api.close();
   }

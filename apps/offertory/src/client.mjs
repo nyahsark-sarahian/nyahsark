@@ -126,6 +126,9 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     listIntents() {
       return json('/api/offertory/intents');
     },
+    getIntent(intentId) {
+      return json(`/api/offertory/intents/${encodeURIComponent(intentId)}`);
+    },
     createNamedIntent({requestId, fundId, amountCents}) {
       return json('/api/offertory/intents', {
         method: 'POST',

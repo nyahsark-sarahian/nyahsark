@@ -140,7 +140,7 @@ export default function App() {
                 key={group.group_id}
                 title={group.display_name}
                 meta={`${group.group_kind} · ${group.role} · hardware: false`}
-                onPress={() => setView({...shell.openGroup(group.group_id)})}
+                onPress={() => run(() => shell.openGroup(group.group_id))}
                 accessibilityHint="Open prayer group"
               />
             ))}
@@ -168,6 +168,13 @@ export default function App() {
               title={view.selectedGroup?.display_name || 'Prayer group'}
               meta={`${view.selectedGroup?.group_kind || 'PRIVATE'} · hardware: false`}
             />
+            {view.selectedGroup?.group_id ? (
+              <PrimaryButton
+                label="Reload group"
+                onPress={() => run(() => shell.openGroup(view.selectedGroup.group_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             {view.selectedGroup?.group_id && !(view.groups || []).some((item) => item.group_id === view.selectedGroup.group_id) ? (
               <PrimaryButton
                 label="Join this group"
@@ -202,11 +209,35 @@ export default function App() {
               <Card
                 key={item.session_id}
                 title={item.title}
-                meta={`${item.mystery_set} · ${item.participant_count} joined · ${(view.joinedLiveIds || []).includes(item.session_id) ? 'joined · tap to refresh' : 'tap to join'} · individuals not listed`}
-                onPress={() => run(() => shell.joinLiveSession(item.session_id))}
-                accessibilityHint={(view.joinedLiveIds || []).includes(item.session_id) ? 'Refresh joined coordinated prayer' : 'Join coordinated prayer'}
+                meta={`${item.mystery_set} · ${item.participant_count} joined · ${(view.joinedLiveIds || []).includes(item.session_id) ? 'joined · tap to open' : 'tap to join'} · individuals not listed`}
+                onPress={() => run(() => (view.joinedLiveIds || []).includes(item.session_id)
+                  ? shell.openLiveSession(item.session_id)
+                  : shell.joinLiveSession(item.session_id))}
+                accessibilityHint={(view.joinedLiveIds || []).includes(item.session_id) ? 'Open joined coordinated prayer' : 'Join coordinated prayer'}
               />
             ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'live-session' ? (
+          <>
+            <Body>Coordinated prayer. Counts only. Individuals are not listed.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedLiveSession ? (
+              <Card
+                title={view.selectedLiveSession.title}
+                meta={`${view.selectedLiveSession.mystery_set} · ${view.selectedLiveSession.participant_count} joined · individuals not listed · hardware: false`}
+              />
+            ) : null}
+            {view.selectedLiveSession?.session_id ? (
+              <PrimaryButton
+                label="Reload coordinated prayer"
+                onPress={() => run(() => shell.openLiveSession(view.selectedLiveSession.session_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All coordinated prayer" onPress={() => run(() => shell.openLiveSessions())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

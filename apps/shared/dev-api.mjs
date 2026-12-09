@@ -627,6 +627,31 @@ async function handleOffertory(DB, request, url) {
     const actor = memberActor(request);
     return json(await listOffertoryDonationIntents(DB, actor.subject), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
+  const intentGet = /^\/api\/offertory\/intents\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && intentGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,parish_id,fund_id,donor_reference,visibility,amount_cents,currency_code,cadence,status,
+              payment_attempted,commerce_checkout,created_at
+       FROM offertory_donation_intents WHERE id=? AND donor_subject=?`
+    ).bind(decodeURIComponent(intentGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Donation intent not found');
+    return json({
+      intent_id: row.id,
+      parish_id: row.parish_id,
+      fund_id: row.fund_id,
+      donor_reference: row.donor_reference,
+      visibility: row.visibility,
+      amount_cents: Number(row.amount_cents),
+      currency_code: row.currency_code,
+      cadence: row.cadence,
+      status: row.status,
+      payment_attempted: Number(row.payment_attempted) === 1,
+      charged: false,
+      commerce_checkout: Number(row.commerce_checkout) === 1,
+      created_at: Number(row.created_at)
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   if (request.method === 'POST' && url.pathname === '/api/offertory/intents') {
     const actor = memberActor(request);
     const body = await readObject(request);
@@ -779,6 +804,23 @@ async function handleRosary(DB, request, url) {
       }))
     });
   }
+  const groupGet = /^\/api\/rosary\/groups\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && groupGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,public_slug,display_name,group_kind,status FROM rosary_groups WHERE id=? AND status='ACTIVE'`
+    ).bind(decodeURIComponent(groupGet[1])).first();
+    if (!row) throw new HttpError(404, 'Prayer group not found');
+    return json({
+      group_id: row.id,
+      public_slug: row.public_slug,
+      display_name: row.display_name,
+      group_kind: row.group_kind,
+      status: row.status,
+      hardware: false,
+      faith_scope: 'CATHOLIC'
+    });
+  }
   if (request.method === 'POST' && url.pathname === '/api/rosary/groups') {
     const actor = memberActor(request);
     const body = await readObject(request);
@@ -863,6 +905,27 @@ async function handleRosary(DB, request, url) {
       ...await listLiveRosaryParticipation(DB),
       hardware: false,
       individual_enumeration: false
+    });
+  }
+  const liveGet = /^\/api\/rosary\/live-sessions\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && liveGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,public_slug,title,mystery_set,status,starts_at,participant_count
+       FROM rosary_coordinated_sessions WHERE id=?`
+    ).bind(decodeURIComponent(liveGet[1])).first();
+    if (!row) throw new HttpError(404, 'Coordinated prayer session not found');
+    return json({
+      session_id: row.id,
+      public_slug: row.public_slug,
+      title: row.title,
+      mystery_set: row.mystery_set,
+      status: row.status,
+      starts_at: Number(row.starts_at),
+      participant_count: Number(row.participant_count),
+      individual_enumeration: false,
+      hardware: false,
+      faith_scope: 'CATHOLIC'
     });
   }
   const joinLive = /^\/api\/rosary\/live-sessions\/([^/]+)\/join$/.exec(url.pathname);
@@ -990,6 +1053,27 @@ async function handleMyWorks(DB, request, url) {
       workCategory: url.searchParams.get('work_category') || undefined
     }));
   }
+  const opportunityGet = /^\/api\/myworks\/opportunities\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && opportunityGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,public_slug,title,work_category,summary,status,capacity,signup_count
+       FROM myworks_mercy_opportunities WHERE id=? AND status='OPEN'`
+    ).bind(decodeURIComponent(opportunityGet[1])).first();
+    if (!row) throw new HttpError(404, 'Opportunity not found');
+    return json({
+      opportunity_id: row.id,
+      public_slug: row.public_slug,
+      title: row.title,
+      work_category: row.work_category,
+      summary: row.summary,
+      status: row.status,
+      capacity: Number(row.capacity),
+      signup_count: Number(row.signup_count),
+      dispatch: false,
+      faith_scope: 'CATHOLIC'
+    });
+  }
   const signup = /^\/api\/myworks\/opportunities\/([^/]+)\/signup$/.exec(url.pathname);
   if (request.method === 'POST' && signup) {
     const actor = memberActor(request);
@@ -1021,6 +1105,41 @@ async function handleMyWorks(DB, request, url) {
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/learn') {
     return json(await listMyWorksEducationalResources(DB));
+  }
+  const learnGet = /^\/api\/myworks\/learn\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && learnGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,public_slug,title,summary,resource_kind FROM myworks_educational_resources
+       WHERE id=? AND status='PUBLISHED' AND faith_scope='CATHOLIC'`
+    ).bind(decodeURIComponent(learnGet[1])).first();
+    if (!row) throw new HttpError(404, 'Educational resource not found');
+    return json({
+      resource_id: row.id,
+      public_slug: row.public_slug,
+      title: row.title,
+      summary: row.summary,
+      resource_kind: row.resource_kind,
+      dispatch: false
+    });
+  }
+  const testimonyGet = /^\/api\/myworks\/testimonies\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && testimonyGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,public_slug,title,subject_tags,speaker_role,media_ref FROM myworks_testimonies
+       WHERE id=? AND status='PUBLISHED' AND faith_scope='CATHOLIC'`
+    ).bind(decodeURIComponent(testimonyGet[1])).first();
+    if (!row) throw new HttpError(404, 'Testimony not found');
+    return json({
+      testimony_id: row.id,
+      public_slug: row.public_slug,
+      title: row.title,
+      subject_tags: typeof row.subject_tags === 'string' ? JSON.parse(row.subject_tags) : row.subject_tags,
+      speaker_role: row.speaker_role,
+      media_ref: row.media_ref,
+      dispatch: false
+    });
   }
   return null;
 }
@@ -1168,6 +1287,28 @@ async function handleParish(DB, request, url, seedData) {
     }, actor);
     return json({...created, live_email: false, availability_promised: false}, created.idempotent ? 200 : 201);
   }
+  const accommodationGet = /^\/api\/parish-assistance\/accommodation\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && accommodationGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,parish_public_id,requester_subject,need_summary,preferred_contact,consent_version,status,faith_scope,content_hash
+       FROM accommodation_requests WHERE id=? AND requester_subject=?`
+    ).bind(decodeURIComponent(accommodationGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Accommodation request not found');
+    return json({
+      accommodation_id: row.id,
+      parish_public_id: row.parish_public_id,
+      requester_subject: row.requester_subject,
+      need_summary: row.need_summary,
+      preferred_contact: row.preferred_contact,
+      consent_version: row.consent_version,
+      status: row.status,
+      faith_scope: row.faith_scope || 'CATHOLIC',
+      content_hash: row.content_hash,
+      availability_promised: false,
+      live_email: false
+    });
+  }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/triage') {
     const actor = memberActor(request);
     const body = await readObject(request);
@@ -1179,6 +1320,29 @@ async function handleParish(DB, request, url, seedData) {
       riskScreen: 'CLEAR'
     }, actor);
     return json({...created, emergency: false, aid_promised: false, live_email: false}, created.idempotent ? 200 : 201);
+  }
+  const triageGet = /^\/api\/parish-assistance\/triage\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && triageGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,requester_subject,parish_id,need_summary,safe_contact_preference,risk_screen,status,faith_scope,content_hash
+       FROM assistance_triage_requests WHERE id=? AND requester_subject=?`
+    ).bind(decodeURIComponent(triageGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Assistance triage request not found');
+    return json({
+      triage_request_id: row.id,
+      requester_subject: row.requester_subject,
+      parish_id: row.parish_id,
+      need_summary: row.need_summary,
+      safe_contact_preference: row.safe_contact_preference,
+      risk_screen: row.risk_screen,
+      status: row.status,
+      aid_promised: false,
+      emergency: false,
+      live_email: false,
+      faith_scope: row.faith_scope || 'CATHOLIC',
+      content_hash: row.content_hash
+    });
   }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/triage/decide') {
     memberActor(request);

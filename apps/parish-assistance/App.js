@@ -266,6 +266,35 @@ export default function App() {
             <Field label="Accommodation need" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Open captioned media" onPress={() => run(() => shell.openAccessibleMedia())} />
             <PrimaryButton label="Submit accommodation request" onPress={() => run(() => shell.submitAccommodation())} />
+            {view.accommodation?.accommodation_id ? (
+              <PrimaryButton
+                label="Open accommodation request"
+                onPress={() => run(() => shell.openAccommodation(view.accommodation.accommodation_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'accommodation' ? (
+          <>
+            <Body>Accommodation request. Availability is not promised.</Body>
+            <Muted>{view.status}</Muted>
+            {view.accommodation?.accommodation_id ? (
+              <Card
+                title={view.accommodation.status || 'Submitted'}
+                meta={`${view.accommodation.need_summary || ''} · promised: false`}
+              />
+            ) : null}
+            {view.accommodation?.accommodation_id ? (
+              <PrimaryButton
+                label="Reload accommodation"
+                onPress={() => run(() => shell.openAccommodation(view.accommodation.accommodation_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Accessibility facts" onPress={() => run(() => shell.openAccessibility())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
@@ -346,7 +375,14 @@ export default function App() {
             <Field label="Need summary" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Submit for human triage" onPress={() => run(() => shell.submitTriage())} />
             {view.triage?.triage_request_id ? (
-              <PrimaryButton label="Record human decision" onPress={() => run(() => shell.decideTriage())} />
+              <>
+                <PrimaryButton
+                  label="Reload triage"
+                  onPress={() => run(() => shell.reloadTriage(view.triage.triage_request_id))}
+                  disabled={view.phase === 'loading'}
+                />
+                <PrimaryButton label="Record human decision" onPress={() => run(() => shell.decideTriage())} />
+              </>
             ) : null}
             {view.triage?.decision ? (
               <PrimaryButton label="Create human referral" onPress={() => run(() => shell.createReferral())} />

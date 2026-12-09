@@ -322,7 +322,7 @@ export default function App() {
                 key={plan.plan_id}
                 title={`${plan.cadence} · ${(plan.amount_cents / 100).toFixed(2)}`}
                 meta={`${plan.status} · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))}`}
-                onPress={() => setView({...shell.openPlan(plan.plan_id)})}
+                onPress={() => run(() => shell.openPlan(plan.plan_id))}
                 accessibilityHint="Open uncharged plan"
               />
             ))}
@@ -420,6 +420,28 @@ export default function App() {
           </>
         ) : null}
 
+        {view.route === 'intent' ? (
+          <>
+            <Body>Named uncharged intent. Nothing was charged.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedIntent ? (
+              <Card
+                title={view.selectedIntent.donor_reference}
+                meta={`${view.selectedIntent.visibility} · ${(Number(view.selectedIntent.amount_cents || 0) / 100).toFixed(2)} ${view.selectedIntent.currency_code || 'USD'} · charged: false`}
+              />
+            ) : null}
+            {view.selectedIntent?.intent_id ? (
+              <PrimaryButton
+                label="Reload named intent"
+                onPress={() => run(() => shell.openIntent(view.selectedIntent.intent_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All named intents" onPress={() => run(() => shell.openIntents())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
         {view.route === 'intents' || view.route === 'history' ? (
           <>
             <Body>{view.route === 'history' ? 'Giving history' : 'Named uncharged intents'}</Body>
@@ -437,8 +459,8 @@ export default function App() {
                 key={item.intent_id}
                 title={item.donor_reference}
                 meta={`${item.visibility} · ${(item.amount_cents / 100).toFixed(2)} · charged: ${String(Boolean(item.charged))}`}
-                onPress={() => run(() => shell.openHistoryItem(item))}
-                accessibilityHint="Open recorded intent"
+                onPress={() => run(() => view.route === 'intents' ? shell.openIntent(item.intent_id) : shell.openHistoryItem(item))}
+                accessibilityHint={view.route === 'intents' ? 'Open named uncharged intent' : 'Open recorded intent'}
               />
             ))}
             {view.confirmation?.donor_reference || (view.intents || []).length ? (

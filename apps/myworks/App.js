@@ -126,7 +126,7 @@ export default function App() {
                 key={item.testimony_id}
                 title={item.title}
                 meta={`${item.speaker_role} · ${(item.subject_tags || []).join(', ')}`}
-                onPress={() => setView({...shell.openTestimony(item.testimony_id)})}
+                onPress={() => run(() => shell.openTestimony(item.testimony_id))}
                 accessibilityHint="Open published testimony"
               />
             ))}
@@ -279,7 +279,7 @@ export default function App() {
                 key={item.opportunity_id}
                 title={item.title}
                 meta={`${item.work_category} · ${item.signup_count}/${item.capacity} · tap to open`}
-                onPress={() => setView({...shell.openOpportunity(item.opportunity_id)})}
+                onPress={() => run(() => shell.openOpportunity(item.opportunity_id))}
                 accessibilityHint="Open mercy opportunity"
               />
             ))}
@@ -296,7 +296,7 @@ export default function App() {
                 key={item.resource_id}
                 title={item.title}
                 meta={`${item.resource_kind} · ${item.summary}`}
-                onPress={() => setView({...shell.openLearnDetail(item.resource_id)})}
+                onPress={() => run(() => shell.openLearnDetail(item.resource_id))}
                 accessibilityHint="Open published resource"
               />
             ))}
@@ -313,11 +313,18 @@ export default function App() {
               meta={`${view.selectedOpportunity?.work_category || ''} · ${view.selectedOpportunity?.signup_count || 0}/${view.selectedOpportunity?.capacity || 0} · dispatch: false`}
             />
             {view.selectedOpportunity?.opportunity_id ? (
-              <PrimaryButton
-                label="Request volunteer signup"
-                onPress={() => run(() => shell.signupOpportunity(view.selectedOpportunity.opportunity_id))}
-                disabled={view.phase === 'loading'}
-              />
+              <>
+                <PrimaryButton
+                  label="Request volunteer signup"
+                  onPress={() => run(() => shell.signupOpportunity(view.selectedOpportunity.opportunity_id))}
+                  disabled={view.phase === 'loading'}
+                />
+                <PrimaryButton
+                  label="Reload opportunity"
+                  onPress={() => run(() => shell.openOpportunity(view.selectedOpportunity.opportunity_id))}
+                  disabled={view.phase === 'loading'}
+                />
+              </>
             ) : null}
             <PrimaryButton label="All opportunities" onPress={() => run(() => shell.openOpportunities())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
@@ -344,7 +351,7 @@ export default function App() {
             {view.selectedOpportunity?.opportunity_id ? (
               <PrimaryButton
                 label="Back to opportunity"
-                onPress={() => setView({...shell.openOpportunity(view.selectedOpportunity.opportunity_id)})}
+                onPress={() => run(() => shell.openOpportunity(view.selectedOpportunity.opportunity_id))}
               />
             ) : null}
             <PrimaryButton label="All opportunities" onPress={() => run(() => shell.openOpportunities())} />
@@ -360,6 +367,13 @@ export default function App() {
               title={view.selectedLearn?.title || 'Resource'}
               meta={`${view.selectedLearn?.resource_kind || ''} · ${view.selectedLearn?.summary || ''} · dispatch: false`}
             />
+            {view.selectedLearn?.resource_id ? (
+              <PrimaryButton
+                label="Reload resource"
+                onPress={() => run(() => shell.openLearnDetail(view.selectedLearn.resource_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All resources" onPress={() => run(() => shell.openLearn())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
@@ -373,6 +387,13 @@ export default function App() {
               title={view.selectedTestimony?.title || 'Testimony'}
               meta={`${view.selectedTestimony?.speaker_role || ''} · ${(view.selectedTestimony?.subject_tags || []).join(', ')}`}
             />
+            {view.selectedTestimony?.testimony_id ? (
+              <PrimaryButton
+                label="Reload testimony"
+                onPress={() => run(() => shell.openTestimony(view.selectedTestimony.testimony_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All testimonies" onPress={() => run(() => shell.openTestimonies())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>

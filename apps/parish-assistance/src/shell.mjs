@@ -45,6 +45,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'accessibility-fact': return 'Choose an accessibility fact first.';
       case 'media': return 'Choose published captioned media first.';
       case 'notice': return 'Choose a queued notice first.';
+      case 'accommodation': return 'Submit an accommodation request first.';
       case 'triage': return 'Submit a need for human triage. No aid promised.';
       case 'referral': return 'Create a human referral first.';
       default: return 'Nothing to show yet.';
@@ -395,49 +396,112 @@ export function createParishAssistanceShell({session, client} = {}) {
       return run(async () => {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the accommodation need.');
-        accommodation = await client.submitAccommodation({
+        route = 'accommodation';
+        const created = await client.submitAccommodation({
           requestId: newRequestId('pas'),
           needSummary: text,
           preferredContact: 'in-app'
         });
-        if (accommodation.availability_promised || accommodation.live_email) {
+        if (created.availability_promised || created.live_email) {
           throw new Error('Parish assistance app refused an availability promise.');
         }
         notes = '';
-        route = 'accessibility';
+        accommodation = await client.getAccommodation(created.accommodation_id);
+        if (accommodation.availability_promised || accommodation.live_email) {
+          throw new Error('Parish assistance app refused an availability promise.');
+        }
+        route = 'accommodation';
         phase = 'success';
         status = 'Accommodation request submitted. Availability is not promised.';
+      });
+    },
+    async openAccommodation(accommodationId) {
+      return run(async () => {
+        route = 'accommodation';
+        const value = accommodationId == null
+          ? String(accommodation?.accommodation_id || '').trim()
+          : String(accommodationId || '').trim();
+        if (!value) {
+          accommodation = null;
+          phase = 'empty';
+          status = 'Submit an accommodation request first.';
+          return;
+        }
+        accommodation = await client.getAccommodation(value);
+        if (accommodation.availability_promised || accommodation.live_email) {
+          throw new Error('Parish assistance app refused an availability promise.');
+        }
+        route = 'accommodation';
+        phase = accommodation?.accommodation_id ? 'success' : 'empty';
+        status = accommodation?.accommodation_id
+          ? 'Accommodation request submitted. Availability is not promised.'
+          : 'Submit an accommodation request first.';
       });
     },
     async submitTriage() {
       return run(async () => {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the need before triage.');
-        triage = await client.submitTriage({
+        route = 'triage';
+        const created = await client.submitTriage({
           requestId: newRequestId('pas'),
           needSummary: text,
           safeContactPreference: 'in-app'
         });
-        if (triage.aid_promised || triage.emergency) {
+        if (created.aid_promised || created.emergency) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         notes = '';
+        triage = await client.getTriage(created.triage_request_id);
+        if (triage.aid_promised || triage.emergency) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         route = 'triage';
         phase = 'success';
         status = 'Triage submitted for a human coordinator. No aid promised.';
       });
     },
+    async reloadTriage(triageRequestId) {
+      return run(async () => {
+        route = 'triage';
+        const value = triageRequestId == null
+          ? String(triage?.triage_request_id || '').trim()
+          : String(triageRequestId || '').trim();
+        if (!value) {
+          triage = null;
+          phase = 'empty';
+          status = 'Submit a need for human triage. No aid promised.';
+          return;
+        }
+        const decision = triage?.decision || null;
+        triage = await client.getTriage(value);
+        if (triage.aid_promised || triage.emergency) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        if (decision) triage = {...triage, decision};
+        route = 'triage';
+        phase = triage?.triage_request_id ? 'success' : 'empty';
+        status = triage?.triage_request_id
+          ? 'Triage submitted for a human coordinator. No aid promised.'
+          : 'Submit a need for human triage. No aid promised.';
+      });
+    },
     async decideTriage() {
       return run(async () => {
         if (!triage?.triage_request_id) throw new Error('Submit triage first.');
+        route = 'triage';
+        const decision = await client.decideTriage({
+          requestId: newRequestId('pas'),
+          triageRequestId: triage.triage_request_id,
+          rationale: 'Human coordinator recorded a triage decision. No aid promised.'
+        });
         triage = {
-          ...triage,
-          decision: await client.decideTriage({
-            requestId: newRequestId('pas'),
-            triageRequestId: triage.triage_request_id,
-            rationale: 'Human coordinator recorded a triage decision. No aid promised.'
-          })
+          ...await client.getTriage(triage.triage_request_id),
+          decision
         };
+        if (triage.aid_promised || triage.emergency) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         route = 'triage';
         phase = 'success';
         status = 'Human triage recorded. Autonomous finalization is refused.';

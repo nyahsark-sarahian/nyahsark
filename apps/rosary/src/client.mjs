@@ -72,6 +72,9 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     listOpenGroups() {
       return json('/api/rosary/groups/open');
     },
+    getGroup(groupId) {
+      return json(`/api/rosary/groups/${encodeURIComponent(groupId)}`);
+    },
     joinGroup({requestId, groupId}) {
       return json(`/api/rosary/groups/${encodeURIComponent(groupId)}/join`, {
         method: 'POST',
@@ -97,6 +100,9 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     },
     listLiveSessions() {
       return json('/api/rosary/live-sessions');
+    },
+    getLiveSession(sessionId) {
+      return json(`/api/rosary/live-sessions/${encodeURIComponent(sessionId)}`);
     },
     joinLiveSession({requestId, sessionId}) {
       return json(`/api/rosary/live-sessions/${encodeURIComponent(sessionId)}/join`, {

@@ -439,15 +439,26 @@ export function createMyWorksShell({session, client} = {}) {
           : 'No open mercy opportunity yet.';
       });
     },
-    openOpportunity(opportunityId) {
-      selectedOpportunity = opportunities.find((item) => item.opportunity_id === opportunityId) || null;
-      route = 'opportunity';
-      phase = selectedOpportunity ? 'success' : 'empty';
-      error = null;
-      status = selectedOpportunity
-        ? 'Mercy opportunity. Signup is requested, not dispatched.'
-        : 'Choose a mercy opportunity first.';
-      return view();
+    async openOpportunity(opportunityId) {
+      return run(async () => {
+        route = 'opportunity';
+        const value = opportunityId == null
+          ? String(selectedOpportunity?.opportunity_id || '').trim()
+          : String(opportunityId || '').trim();
+        if (!value) {
+          selectedOpportunity = null;
+          phase = 'empty';
+          status = 'Choose a mercy opportunity first.';
+          return;
+        }
+        selectedOpportunity = await client.getOpportunity(value);
+        if (selectedOpportunity.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        route = 'opportunity';
+        phase = selectedOpportunity?.opportunity_id ? 'success' : 'empty';
+        status = selectedOpportunity?.opportunity_id
+          ? 'Mercy opportunity. Signup is requested, not dispatched.'
+          : 'Choose a mercy opportunity first.';
+      });
     },
     async signupOpportunity(opportunityId) {
       return run(async () => {
@@ -458,7 +469,8 @@ export function createMyWorksShell({session, client} = {}) {
         if (created.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
         const payload = await client.listOpportunities({workCategory});
         opportunities = Array.isArray(payload.items) ? payload.items : [];
-        selectedOpportunity = opportunities.find((item) => item.opportunity_id === opportunityId) || selectedOpportunity;
+        selectedOpportunity = await client.getOpportunity(opportunityId);
+        if (selectedOpportunity.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
         selectedSignup = created.signup_id ? await client.getSignup(created.signup_id) : created;
         if (selectedSignup.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
         route = 'signup';
@@ -498,25 +510,47 @@ export function createMyWorksShell({session, client} = {}) {
           : 'No published resource yet.';
       });
     },
-    openLearnDetail(resourceId) {
-      selectedLearn = learn.find((item) => item.resource_id === resourceId) || null;
-      route = 'learn-detail';
-      phase = selectedLearn ? 'success' : 'empty';
-      error = null;
-      status = selectedLearn
-        ? 'Published educational resource. Not dispatched.'
-        : 'Choose a published resource first.';
-      return view();
+    async openLearnDetail(resourceId) {
+      return run(async () => {
+        route = 'learn-detail';
+        const value = resourceId == null
+          ? String(selectedLearn?.resource_id || '').trim()
+          : String(resourceId || '').trim();
+        if (!value) {
+          selectedLearn = null;
+          phase = 'empty';
+          status = 'Choose a published resource first.';
+          return;
+        }
+        selectedLearn = await client.getLearn(value);
+        if (selectedLearn.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        route = 'learn-detail';
+        phase = selectedLearn?.resource_id ? 'success' : 'empty';
+        status = selectedLearn?.resource_id
+          ? 'Published educational resource. Not dispatched.'
+          : 'Choose a published resource first.';
+      });
     },
-    openTestimony(testimonyId) {
-      selectedTestimony = testimonies.find((item) => item.testimony_id === testimonyId) || null;
-      route = 'testimony';
-      phase = selectedTestimony ? 'success' : 'empty';
-      error = null;
-      status = selectedTestimony
-        ? 'Published lay testimony. Not dispatched.'
-        : 'Choose a published testimony first.';
-      return view();
+    async openTestimony(testimonyId) {
+      return run(async () => {
+        route = 'testimony';
+        const value = testimonyId == null
+          ? String(selectedTestimony?.testimony_id || '').trim()
+          : String(testimonyId || '').trim();
+        if (!value) {
+          selectedTestimony = null;
+          phase = 'empty';
+          status = 'Choose a published testimony first.';
+          return;
+        }
+        selectedTestimony = await client.getTestimony(value);
+        if (selectedTestimony.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        route = 'testimony';
+        phase = selectedTestimony?.testimony_id ? 'success' : 'empty';
+        status = selectedTestimony?.testimony_id
+          ? 'Published lay testimony. Not dispatched.'
+          : 'Choose a published testimony first.';
+      });
     },
     async refreshProfile() {
       return run(async () => {

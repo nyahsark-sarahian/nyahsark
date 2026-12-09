@@ -72,6 +72,9 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
       const suffix = value ? `?work_category=${encodeURIComponent(value)}` : '';
       return json(`/api/myworks/opportunities${suffix}`);
     },
+    getOpportunity(opportunityId) {
+      return json(`/api/myworks/opportunities/${encodeURIComponent(opportunityId)}`);
+    },
     signupOpportunity({requestId, opportunityId}) {
       return json(`/api/myworks/opportunities/${encodeURIComponent(opportunityId)}/signup`, {
         method: 'POST',
@@ -83,6 +86,12 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     },
     listLearn() {
       return json('/api/myworks/learn');
+    },
+    getLearn(resourceId) {
+      return json(`/api/myworks/learn/${encodeURIComponent(resourceId)}`);
+    },
+    getTestimony(testimonyId) {
+      return json(`/api/myworks/testimonies/${encodeURIComponent(testimonyId)}`);
     }
   };
 }

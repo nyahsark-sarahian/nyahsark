@@ -97,6 +97,7 @@ export function createRosaryShell({session, client} = {}) {
   let openGroups = [];
   let selectedGroup = null;
   let liveSessions = [];
+  let selectedLiveSession = null;
   let joinedLiveIds = [];
   let devices = [];
   let capabilities = [];
@@ -114,6 +115,7 @@ export function createRosaryShell({session, client} = {}) {
       case 'group': return 'Choose a prayer group first.';
       case 'reminders': return 'Reminder delivery stays off.';
       case 'live': return 'No coordinated prayer session is listed yet.';
+      case 'live-session': return 'Choose a coordinated prayer session first.';
       case 'devices': return 'No supported hardware matrix is recorded.';
       case 'capabilities': return 'No lighting-off capability is recorded.';
       case 'device': return 'Choose a recorded device first.';
@@ -144,6 +146,7 @@ export function createRosaryShell({session, client} = {}) {
       openGroups,
       selectedGroup,
       liveSessions,
+      selectedLiveSession,
       joinedLiveIds,
       devices,
       capabilities,
@@ -373,60 +376,76 @@ export function createRosaryShell({session, client} = {}) {
       return run(async () => {
         const name = String(groupName || '').trim();
         if (!name) throw new Error('Enter a group name.');
-        await client.createGroup({
+        route = 'group';
+        const created = await client.createGroup({
           requestId: newRequestId('ros'),
           publicSlug: slugFromName(name),
           displayName: name
         });
+        if (created.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
         const payload = await client.listGroups();
         groups = Array.isArray(payload.items) ? payload.items : [];
-        route = 'groups';
-        phase = groups.length ? 'success' : 'empty';
+        selectedGroup = await client.getGroup(created.group_id);
+        if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        route = 'group';
+        phase = 'success';
         status = 'Private group created. Hardware stays unavailable.';
       });
     },
     async createOrganizationGroup() {
       return run(async () => {
         const name = String(groupName || '').trim() || 'Local organization circle';
-        await client.createGroup({
+        route = 'group';
+        const created = await client.createGroup({
           requestId: newRequestId('ros'),
           publicSlug: `${slugFromName(name)}-org`,
           displayName: `${name} org`,
           groupKind: 'ORGANIZATION'
         });
+        if (created.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
         const payload = await client.listGroups();
         groups = Array.isArray(payload.items) ? payload.items : [];
-        selectedGroup = groups.find((item) => item.group_kind === 'ORGANIZATION') || groups[0] || null;
-        route = selectedGroup ? 'group' : 'groups';
-        phase = selectedGroup || groups.length ? 'success' : 'empty';
+        selectedGroup = await client.getGroup(created.group_id);
+        if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        route = 'group';
+        phase = 'success';
         status = 'Organization group created. Hardware stays unavailable.';
       });
     },
-    openGroup(groupId) {
-      selectedGroup = groups.find((item) => item.group_id === groupId)
-        || openGroups.find((item) => item.group_id === groupId)
-        || null;
-      route = 'group';
-      phase = selectedGroup ? 'success' : 'empty';
-      error = null;
-      status = selectedGroup
-        ? `${selectedGroup.display_name}. Hardware stays unavailable.`
-        : 'Choose a prayer group first.';
-      return view();
+    async openGroup(groupId) {
+      return run(async () => {
+        route = 'group';
+        const value = groupId == null
+          ? String(selectedGroup?.group_id || '').trim()
+          : String(groupId || '').trim();
+        if (!value) {
+          selectedGroup = null;
+          phase = 'empty';
+          status = 'Choose a prayer group first.';
+          return;
+        }
+        selectedGroup = await client.getGroup(value);
+        if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        route = 'group';
+        phase = selectedGroup?.group_id ? 'success' : 'empty';
+        status = selectedGroup?.group_id
+          ? `${selectedGroup.display_name}. Hardware stays unavailable.`
+          : 'Choose a prayer group first.';
+      });
     },
     async joinOpenGroup(groupId) {
       return run(async () => {
+        route = 'group';
         await client.joinGroup({
           requestId: newRequestId('ros'),
           groupId
         });
         const payload = await client.listGroups();
         groups = Array.isArray(payload.items) ? payload.items : [];
-        selectedGroup = groups.find((item) => item.group_id === groupId)
-          || openGroups.find((item) => item.group_id === groupId)
-          || null;
-        route = selectedGroup ? 'group' : 'groups';
-        phase = selectedGroup || groups.length ? 'success' : 'empty';
+        selectedGroup = await client.getGroup(groupId);
+        if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        route = 'group';
+        phase = 'success';
         status = 'Joined a parish prayer group. Hardware stays unavailable.';
       });
     },
@@ -442,33 +461,58 @@ export function createRosaryShell({session, client} = {}) {
         if (payload.individual_enumeration) throw new Error('Rosary app refused individual enumeration.');
       });
     },
-    async joinLiveSession(sessionId) {
+    async openLiveSession(sessionId) {
       return run(async () => {
-        route = 'live';
-        if (joinedLiveIds.includes(sessionId)) {
-          const payload = await client.listLiveSessions();
-          liveSessions = Array.isArray(payload.items) ? payload.items : [];
-          phase = 'success';
-          status = 'Already joined. Counts are coarse. Individuals are not listed.';
+        route = 'live-session';
+        const value = sessionId == null
+          ? String(selectedLiveSession?.session_id || '').trim()
+          : String(sessionId || '').trim();
+        if (!value) {
+          selectedLiveSession = null;
+          phase = 'empty';
+          status = 'Choose a coordinated prayer session first.';
           return;
         }
-        try {
-          const joined = await client.joinLiveSession({
-            requestId: newRequestId('ros'),
-            sessionId
-          });
-          if (joined.individual_enumeration || joined.hardware) {
-            throw new Error('Rosary app refused a hardware or enumeration claim.');
-          }
-        } catch (caught) {
-          if (!/already joined/i.test(caught.message || '')) throw caught;
+        selectedLiveSession = await client.getLiveSession(value);
+        if (selectedLiveSession.individual_enumeration || selectedLiveSession.hardware) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
-        if (!joinedLiveIds.includes(sessionId)) joinedLiveIds = [...joinedLiveIds, sessionId];
+        route = 'live-session';
+        phase = selectedLiveSession?.session_id ? 'success' : 'empty';
+        status = selectedLiveSession?.session_id
+          ? 'Coordinated prayer. Participant counts only. Individuals are not listed.'
+          : 'Choose a coordinated prayer session first.';
+      });
+    },
+    async joinLiveSession(sessionId) {
+      return run(async () => {
+        route = 'live-session';
+        const alreadyJoined = joinedLiveIds.includes(sessionId);
+        if (!alreadyJoined) {
+          try {
+            const joined = await client.joinLiveSession({
+              requestId: newRequestId('ros'),
+              sessionId
+            });
+            if (joined.individual_enumeration || joined.hardware) {
+              throw new Error('Rosary app refused a hardware or enumeration claim.');
+            }
+          } catch (caught) {
+            if (!/already joined/i.test(caught.message || '')) throw caught;
+          }
+          if (!joinedLiveIds.includes(sessionId)) joinedLiveIds = [...joinedLiveIds, sessionId];
+        }
         const payload = await client.listLiveSessions();
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
-        route = 'live';
+        selectedLiveSession = await client.getLiveSession(sessionId);
+        if (selectedLiveSession.individual_enumeration || selectedLiveSession.hardware) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        route = 'live-session';
         phase = 'success';
-        status = 'Joined coordinated prayer. Participant counts only. Individuals are not listed.';
+        status = alreadyJoined
+          ? 'Already joined. Counts are coarse. Individuals are not listed.'
+          : 'Joined coordinated prayer. Participant counts only. Individuals are not listed.';
       });
     },
     async openDevices() {

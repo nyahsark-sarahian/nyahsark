@@ -83,6 +83,12 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
         })
       });
     },
+    getAccommodation(accommodationId) {
+      return json(`/api/parish-assistance/accommodation/${encodeURIComponent(accommodationId)}`);
+    },
+    getTriage(triageRequestId) {
+      return json(`/api/parish-assistance/triage/${encodeURIComponent(triageRequestId)}`);
+    },
     submitTriage({requestId, parishId, needSummary, safeContactPreference}) {
       return json('/api/parish-assistance/triage', {
         method: 'POST',

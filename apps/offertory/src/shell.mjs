@@ -37,6 +37,7 @@ export function createOffertoryShell({client, session} = {}) {
   let confirmation = null;
   let statement = null;
   let intents = [];
+  let selectedIntent = null;
   let postsFrom = '';
   let error = null;
   let status = APP_NOTICE;
@@ -59,6 +60,7 @@ export function createOffertoryShell({client, session} = {}) {
       case 'plans': return 'No uncharged recurring plan yet.';
       case 'plan': return 'Choose a recorded plan first.';
       case 'intents': return 'No named uncharged intent yet.';
+      case 'intent': return 'Choose a named uncharged intent first.';
       case 'history': return 'No recorded give-intent or named intent yet.';
       case 'statement': return 'No recorded intents for this year.';
       case 'confirmation': return 'Record a give-intent to see this confirmation.';
@@ -105,6 +107,7 @@ export function createOffertoryShell({client, session} = {}) {
         || null,
       statement,
       intents,
+      selectedIntent,
       canOpenLastConfirmation: Boolean(confirmation?.donor_reference),
       emptyLabel: emptyLabel(),
       error,
@@ -420,7 +423,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (!selectedFundId) throw new Error('Choose a parish fund.');
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        rejectCharged(await client.createRecurringPlan({
+        const created = rejectCharged(await client.createRecurringPlan({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents,
@@ -429,9 +432,10 @@ export function createOffertoryShell({client, session} = {}) {
           weekday: 0
         }));
         const listed = await client.listRecurringPlans();
-        plans = Array.isArray(listed.items) ? listed.items : [];
-        route = 'plans';
-        phase = plans.length ? 'success' : 'empty';
+        plans = Array.isArray(listed.items) ? listed.items : [created];
+        selectedPlan = rejectCharged(await client.getRecurringPlan(created.plan_id));
+        route = 'plan';
+        phase = 'success';
         status = 'Uncharged weekly plan. Scheduled charge stays disabled.';
       });
     },
@@ -440,7 +444,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (!selectedFundId) throw new Error('Choose a parish fund.');
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        rejectCharged(await client.createRecurringPlan({
+        const created = rejectCharged(await client.createRecurringPlan({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents,
@@ -448,9 +452,10 @@ export function createOffertoryShell({client, session} = {}) {
           startDate: '2026-12-08'
         }));
         const listed = await client.listRecurringPlans();
-        plans = Array.isArray(listed.items) ? listed.items : [];
-        route = 'plans';
-        phase = plans.length ? 'success' : 'empty';
+        plans = Array.isArray(listed.items) ? listed.items : [created];
+        selectedPlan = rejectCharged(await client.getRecurringPlan(created.plan_id));
+        route = 'plan';
+        phase = 'success';
         status = 'Uncharged daily plan. Scheduled charge stays disabled.';
       });
     },
@@ -481,20 +486,23 @@ export function createOffertoryShell({client, session} = {}) {
           : 'No uncharged recurring plan yet.';
       });
     },
-    openPlan(planId) {
-      selectedPlan = plans.find((item) => item.plan_id === planId) || null;
-      if (!selectedPlan) {
+    async openPlan(planId) {
+      return run(async () => {
+        const value = planId == null
+          ? String(selectedPlan?.plan_id || '').trim()
+          : String(planId || '').trim();
         route = 'plan';
-        phase = 'empty';
-        error = null;
-        status = 'Choose a recorded plan first.';
-        return view();
-      }
-      route = 'plan';
-      phase = 'success';
-      error = null;
-      status = `${selectedPlan.cadence} plan. Scheduled charge stays disabled. Nothing was charged.`;
-      return view();
+        if (!value) {
+          selectedPlan = null;
+          phase = 'empty';
+          status = 'Choose a recorded plan first.';
+          return;
+        }
+        selectedPlan = rejectCharged(await client.getRecurringPlan(value));
+        route = 'plan';
+        phase = 'success';
+        status = `${selectedPlan.cadence} plan. Scheduled charge stays disabled. Nothing was charged.`;
+      });
     },
     async reloadPlan(planId) {
       return run(async () => {
@@ -651,6 +659,7 @@ export function createOffertoryShell({client, session} = {}) {
     async openIntents() {
       return run(async () => {
         route = 'intents';
+        selectedIntent = null;
         const listed = await client.listIntents();
         intents = Array.isArray(listed.items) ? listed.items : [];
         if (intents.some((item) => item.charged || item.payment_attempted)) {
@@ -710,13 +719,34 @@ export function createOffertoryShell({client, session} = {}) {
         }
       });
     },
+    async openIntent(intentId) {
+      return run(async () => {
+        route = 'intent';
+        const value = intentId == null
+          ? String(selectedIntent?.intent_id || '').trim()
+          : String(intentId || '').trim();
+        if (!value) {
+          selectedIntent = null;
+          phase = 'empty';
+          status = 'Choose a named uncharged intent first.';
+          return;
+        }
+        selectedIntent = rejectCharged(await client.getIntent(value));
+        route = 'intent';
+        phase = selectedIntent?.intent_id ? 'success' : 'empty';
+        status = selectedIntent?.intent_id
+          ? 'Named uncharged intent. Anonymous give-intents stay separate. Nothing was charged.'
+          : 'Choose a named uncharged intent first.';
+      });
+    },
     async submitNamedIntent() {
       return run(async () => {
         if (!session.getSession()) throw new Error('Sign in to record a named give-intent.');
         if (!selectedFundId) throw new Error('Choose a parish fund.');
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        rejectCharged(await client.createNamedIntent({
+        route = 'intent';
+        const created = rejectCharged(await client.createNamedIntent({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents
@@ -726,8 +756,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (intents.some((item) => item.charged || item.payment_attempted)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        route = 'intents';
-        phase = intents.length ? 'success' : 'empty';
+        selectedIntent = rejectCharged(await client.getIntent(created.intent_id));
+        route = 'intent';
+        phase = 'success';
         status = 'Named uncharged intent recorded. Named intents stay separate from anonymous give-intents.';
       });
     },

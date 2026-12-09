@@ -56,6 +56,8 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Last confirmation/);
   assert.match(app, /Give again/);
   assert.match(app, /openPlan/);
+  assert.match(app, /openIntent/);
+  assert.match(app, /Reload named intent/);
   assert.match(app, /Reload plan/);
   assert.match(app, /reloadPlan/);
   assert.match(app, /Pause plan/);
@@ -94,6 +96,9 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Select mystery/);
   assert.match(rosary, /Open prayer group/);
   assert.match(rosary, /Join coordinated prayer/);
+  assert.match(rosary, /openLiveSession/);
+  assert.match(rosary, /Reload coordinated prayer/);
+  assert.match(rosary, /Reload group/);
   assert.match(rosary, /Save quiet hours/);
   assert.match(rosary, /Create organization group/);
   assert.match(rosary, /refreshAccount/);
@@ -109,6 +114,9 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /Request volunteer signup/);
   assert.match(myworks, /openSignup/);
   assert.match(myworks, /openLearnDetail/);
+  assert.match(myworks, /Reload opportunity/);
+  assert.match(myworks, /Reload resource/);
+  assert.match(myworks, /Reload testimony/);
   assert.match(myworks, /Open pastoral request/);
   assert.match(myworks, /Open participating church/);
   assert.match(myworks, /openIntention/);
@@ -132,6 +140,9 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /openNotice/);
   assert.match(parish, /openReferral/);
   assert.match(parish, /Reload referral/);
+  assert.match(parish, /openAccommodation/);
+  assert.match(parish, /Reload accommodation/);
+  assert.match(parish, /Reload triage/);
   assert.match(parish, /Open queued notice/);
   assert.equal(parish.includes('shell.openHome()'), false);
   assert.match(parish, /Propose appointment/);

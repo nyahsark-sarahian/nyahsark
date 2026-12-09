@@ -59,6 +59,46 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     },
     getRequest(id) {
       return json(`/api/parish-assistance/requests/${encodeURIComponent(id)}`);
+    },
+    listAccessibility(parishId) {
+      const suffix = parishId ? `?parish_id=${encodeURIComponent(parishId)}` : '';
+      return json(`/api/parish-assistance/accessibility${suffix}`);
+    },
+    submitAccommodation({requestId, parishId, needSummary, preferredContact}) {
+      return json('/api/parish-assistance/accommodation', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          parish_id: parishId,
+          need_summary: needSummary,
+          preferred_contact: preferredContact,
+          consent_version: 'local-v1'
+        })
+      });
+    },
+    submitTriage({requestId, parishId, needSummary, safeContactPreference}) {
+      return json('/api/parish-assistance/triage', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          parish_id: parishId,
+          need_summary: needSummary,
+          safe_contact_preference: safeContactPreference
+        })
+      });
+    },
+    decideTriage({requestId, triageRequestId, rationale}) {
+      return json('/api/parish-assistance/triage/decide', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          triage_request_id: triageRequestId,
+          rationale
+        })
+      });
+    },
+    getAppointment(id) {
+      return json(`/api/parish-assistance/appointments/${encodeURIComponent(id)}`);
     }
   };
 }

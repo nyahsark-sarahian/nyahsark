@@ -12,6 +12,10 @@ export function createParishAssistanceShell({session, client} = {}) {
   let requests = [];
   let queue = {open_requests: [], proposed_assignments: []};
   let selected = null;
+  let accessibilityFacts = [];
+  let accommodation = null;
+  let triage = null;
+  let appointment = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -27,6 +31,10 @@ export function createParishAssistanceShell({session, client} = {}) {
       requests,
       queue,
       selected,
+      accessibilityFacts,
+      accommodation,
+      triage,
+      appointment,
       error,
       status,
       session: session.getSession(),
@@ -86,6 +94,10 @@ export function createParishAssistanceShell({session, client} = {}) {
       requests = [];
       queue = {open_requests: [], proposed_assignments: []};
       selected = null;
+      accessibilityFacts = [];
+      accommodation = null;
+      triage = null;
+      appointment = null;
       error = null;
       status = APP_NOTICE;
       return view();
@@ -196,9 +208,73 @@ export function createParishAssistanceShell({session, client} = {}) {
           appointmentId
         });
         selected = await client.getRequest(assistanceRequestId);
+        appointment = await client.getAppointment(appointmentId);
         route = 'notices';
         phase = 'success';
         status = 'Appointment confirmed in-app. No live email.';
+      });
+    },
+    async openAccessibility() {
+      return run(async () => {
+        const payload = await client.listAccessibility();
+        accessibilityFacts = Array.isArray(payload.items) ? payload.items : [];
+        route = 'accessibility';
+        phase = accessibilityFacts.length ? 'success' : 'empty';
+        status = accessibilityFacts.length
+          ? 'Published accessibility facts. Fixture data is not a live survey.'
+          : 'No accessibility fact is published yet.';
+      });
+    },
+    async submitAccommodation() {
+      return run(async () => {
+        const text = String(notes || '').trim();
+        if (!text) throw new Error('Describe the accommodation need.');
+        accommodation = await client.submitAccommodation({
+          requestId: newRequestId('pas'),
+          needSummary: text,
+          preferredContact: 'in-app'
+        });
+        if (accommodation.availability_promised || accommodation.live_email) {
+          throw new Error('Parish assistance app refused an availability promise.');
+        }
+        notes = '';
+        route = 'accessibility';
+        phase = 'success';
+        status = 'Accommodation request submitted. Availability is not promised.';
+      });
+    },
+    async submitTriage() {
+      return run(async () => {
+        const text = String(notes || '').trim();
+        if (!text) throw new Error('Describe the need before triage.');
+        triage = await client.submitTriage({
+          requestId: newRequestId('pas'),
+          needSummary: text,
+          safeContactPreference: 'in-app'
+        });
+        if (triage.aid_promised || triage.emergency) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        notes = '';
+        route = 'triage';
+        phase = 'success';
+        status = 'Triage submitted for a human coordinator. No aid promised.';
+      });
+    },
+    async decideTriage() {
+      return run(async () => {
+        if (!triage?.triage_request_id) throw new Error('Submit triage first.');
+        triage = {
+          ...triage,
+          decision: await client.decideTriage({
+            requestId: newRequestId('pas'),
+            triageRequestId: triage.triage_request_id,
+            rationale: 'Human coordinator recorded a triage decision. No aid promised.'
+          })
+        };
+        route = 'triage';
+        phase = 'success';
+        status = 'Human triage recorded. Autonomous finalization is refused.';
       });
     },
     async openNotices(requestId) {

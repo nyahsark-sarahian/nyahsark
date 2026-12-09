@@ -75,6 +75,13 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     const reloaded = await shell.reloadConfirmation();
     assert.equal(reloaded.confirmation.charged, false);
     assert.equal(reloaded.confirmation.donor_reference, confirmation.confirmation.donor_reference);
+    const statement = await shell.openStatement();
+    assert.equal(statement.route, 'statement');
+    assert.equal(statement.phase, 'success');
+    assert.equal(statement.statement.charged, false);
+    assert.equal(statement.statement.is_payment_receipt, false);
+    assert.equal(statement.statement.is_tax_substantiation, false);
+    assert.ok(statement.statement.intent_count >= 1);
     shell.setAmountText('0.50');
     const invalid = await shell.submitGiveIntent();
     assert.equal(invalid.phase, 'error');
@@ -112,6 +119,16 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(plan.plans[0].charged, false);
     assert.equal(plan.plans[0].scheduled_charge_enabled, false);
     assert.equal(plan.plans[0].payment_attempted, false);
+    const paused = await shell.pausePlan(plan.plans[0].plan_id, plan.plans[0].version);
+    assert.equal(paused.phase, 'success');
+    assert.equal(paused.plans[0].status, 'PAUSED');
+    assert.equal(paused.plans[0].scheduled_charge_enabled, false);
+    const cleared = await shell.clearHomeParish();
+    assert.equal(cleared.homeParish.home_parish_id, null);
+    assert.equal(cleared.homeParish.canonical_registration, false);
+    const removed = await shell.removeSavedParish(cleared.savedParishes[0].parish_id);
+    assert.equal(removed.savedParishes.length, 0);
+    assert.equal(removed.phase, 'empty');
   } finally {
     api.close();
   }

@@ -75,6 +75,8 @@ export default function App() {
             <PrimaryButton label="Refresh my requests" onPress={() => run(() => shell.openMine())} />
             <PrimaryButton label="New assistance request" onPress={() => setView({...shell.openRequest()})} />
             <PrimaryButton label="Minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
+            <PrimaryButton label="Accessibility" onPress={() => run(() => shell.openAccessibility())} />
+            <PrimaryButton label="Human triage" onPress={() => setView({...shell.openRequest(), route: 'triage'})} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -153,6 +155,48 @@ export default function App() {
                 label="Propose in-person appointment"
                 onPress={() => run(() => shell.proposeAppointment(view.selected.request_id, accepted.assignment_id))}
               />
+            ) : null}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'accessibility' ? (
+          <>
+            <Body>Accessibility facts. Availability is not promised.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.accessibilityFacts || []).map((item) => (
+              <Card
+                key={item.fact_id}
+                title={item.feature_category}
+                meta={`${item.fact_summary} · promised: false`}
+              />
+            ))}
+            <Field label="Accommodation need" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
+            <PrimaryButton label="Submit accommodation request" onPress={() => run(() => shell.submitAccommodation())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'triage' ? (
+          <>
+            <Body>Human triage. No aid is promised. This is not 911.</Body>
+            <Muted>{view.status}</Muted>
+            {view.triage?.triage_request_id ? (
+              <Card
+                title={view.triage.status || 'Submitted'}
+                meta={`${view.triage.need_summary || view.triage.summary || ''} · aid promised: false`}
+              />
+            ) : null}
+            {view.triage?.decision ? (
+              <Card
+                title={view.triage.decision.decision || 'Human decision'}
+                meta={view.triage.decision.rationale}
+              />
+            ) : null}
+            <Field label="Need summary" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
+            <PrimaryButton label="Submit for human triage" onPress={() => run(() => shell.submitTriage())} />
+            {view.triage?.triage_request_id ? (
+              <PrimaryButton label="Record human decision" onPress={() => run(() => shell.decideTriage())} />
             ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>

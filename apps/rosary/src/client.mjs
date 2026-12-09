@@ -60,6 +60,27 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
           display_name: displayName
         })
       });
+    },
+    listOpenGroups() {
+      return json('/api/rosary/groups/open');
+    },
+    joinGroup({requestId, groupId}) {
+      return json(`/api/rosary/groups/${encodeURIComponent(groupId)}/join`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
+    listDevices() {
+      return json('/api/rosary/devices');
+    },
+    listLiveSessions() {
+      return json('/api/rosary/live-sessions');
+    },
+    joinLiveSession({requestId, sessionId}) {
+      return json(`/api/rosary/live-sessions/${encodeURIComponent(sessionId)}/join`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
     }
   };
 }

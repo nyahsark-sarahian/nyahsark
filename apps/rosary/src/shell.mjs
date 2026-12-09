@@ -30,6 +30,9 @@ export function createRosaryShell({session, client} = {}) {
   let prayer = null;
   let reminders = null;
   let groups = [];
+  let openGroups = [];
+  let liveSessions = [];
+  let devices = [];
   let groupName = 'Local prayer circle';
   let error = null;
   let status = APP_NOTICE;
@@ -48,6 +51,9 @@ export function createRosaryShell({session, client} = {}) {
       totalBeads: TOTAL_BEADS,
       reminders,
       groups,
+      openGroups,
+      liveSessions,
+      devices,
       groupName,
       hardware: {
         available: false,
@@ -109,6 +115,9 @@ export function createRosaryShell({session, client} = {}) {
       prayer = null;
       reminders = null;
       groups = [];
+      openGroups = [];
+      liveSessions = [];
+      devices = [];
       error = null;
       status = APP_NOTICE;
       return view();
@@ -194,18 +203,20 @@ export function createRosaryShell({session, client} = {}) {
     async openGroups() {
       return run(async () => {
         const payload = await client.listGroups();
+        const open = await client.listOpenGroups();
         groups = Array.isArray(payload.items) ? payload.items : [];
+        openGroups = Array.isArray(open.items) ? open.items : [];
         route = 'groups';
-        phase = groups.length ? 'success' : 'empty';
-        status = groups.length
-          ? 'Private prayer groups. No hardware pairing.'
+        phase = groups.length || openGroups.length ? 'success' : 'empty';
+        status = groups.length || openGroups.length
+          ? 'Prayer groups. No hardware pairing.'
           : 'No prayer group yet.';
       });
     },
     async createGroup() {
-      const name = String(groupName || '').trim();
-      if (!name) throw new Error('Enter a group name.');
       return run(async () => {
+        const name = String(groupName || '').trim();
+        if (!name) throw new Error('Enter a group name.');
         await client.createGroup({
           requestId: newRequestId('ros'),
           publicSlug: slugFromName(name),
@@ -218,11 +229,58 @@ export function createRosaryShell({session, client} = {}) {
         status = 'Private group created. Hardware stays unavailable.';
       });
     },
-    openDevices() {
-      route = 'devices';
-      phase = 'empty';
-      status = 'No supported hardware matrix is recorded. Lighting and crucifix counts stay unavailable.';
-      return view();
+    async joinOpenGroup(groupId) {
+      return run(async () => {
+        await client.joinGroup({
+          requestId: newRequestId('ros'),
+          groupId
+        });
+        const payload = await client.listGroups();
+        groups = Array.isArray(payload.items) ? payload.items : [];
+        route = 'groups';
+        phase = groups.length ? 'success' : 'empty';
+        status = 'Joined a parish prayer group. Hardware stays unavailable.';
+      });
+    },
+    async openLiveSessions() {
+      return run(async () => {
+        const payload = await client.listLiveSessions();
+        liveSessions = Array.isArray(payload.items) ? payload.items : [];
+        route = 'live';
+        phase = liveSessions.length ? 'success' : 'empty';
+        status = payload.individual_enumeration
+          ? 'Refused individual enumeration.'
+          : 'Coordinated prayer. Counts only. No hardware.';
+        if (payload.individual_enumeration) throw new Error('Rosary app refused individual enumeration.');
+      });
+    },
+    async joinLiveSession(sessionId) {
+      return run(async () => {
+        const joined = await client.joinLiveSession({
+          requestId: newRequestId('ros'),
+          sessionId
+        });
+        if (joined.individual_enumeration || joined.hardware) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        const payload = await client.listLiveSessions();
+        liveSessions = Array.isArray(payload.items) ? payload.items : [];
+        route = 'live';
+        phase = 'success';
+        status = 'Joined coordinated prayer. Participant counts only.';
+      });
+    },
+    async openDevices() {
+      return run(async () => {
+        const payload = await client.listDevices();
+        devices = Array.isArray(payload.items) ? payload.items : [];
+        route = 'devices';
+        phase = devices.length ? 'success' : 'empty';
+        status = 'No supported hardware matrix is recorded. Lighting and crucifix counts stay unavailable.';
+        if (payload.hardware || payload.lighting || payload.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+      });
     },
     openHome() {
       route = 'home';

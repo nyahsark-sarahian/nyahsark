@@ -179,6 +179,13 @@ export default function App() {
                 onPress={() => run(() => shell.openParish(parish.public_slug))}
               />
             ))}
+            <PrimaryButton label="Clear home parish" onPress={() => run(() => shell.clearHomeParish())} />
+            {view.savedParishes[0] ? (
+              <PrimaryButton
+                label="Remove saved parish"
+                onPress={() => run(() => shell.removeSavedParish(view.savedParishes[0].parish_id))}
+              />
+            ) : null}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}
@@ -212,9 +219,22 @@ export default function App() {
               <Card
                 key={plan.plan_id}
                 title={`${plan.cadence} · ${(plan.amount_cents / 100).toFixed(2)}`}
-                meta={`${plan.status} · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))}`}
+                meta={`${plan.status} · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))} · tap to pause`}
+                onPress={plan.status === 'ACTIVE' ? () => run(() => shell.pausePlan(plan.plan_id, plan.version)) : undefined}
               />
             ))}
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'statement' ? (
+          <>
+            <Body>Annual statement</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.statement?.donor_reference || 'No statement'}
+              meta={`Receipt: ${String(Boolean(view.statement?.is_payment_receipt))} · tax: ${String(Boolean(view.statement?.is_tax_substantiation))} · charged: false`}
+            />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}
@@ -232,6 +252,7 @@ export default function App() {
               ].filter(Boolean).join('\n')}
             />
             <PrimaryButton label="Reload confirmation" onPress={() => run(() => shell.reloadConfirmation())} />
+            <PrimaryButton label="Annual statement" onPress={() => run(() => shell.openStatement())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

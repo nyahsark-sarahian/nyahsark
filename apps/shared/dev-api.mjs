@@ -5,6 +5,7 @@ import {createOffertoryParish, getPublicOffertoryParish, listPublicOffertoryPari
 import {createOffertoryFund} from '../../admin/src/offertory-donation-intent-service.js';
 import {
   createAnonymousOffertoryDonationIntent,
+  getAnnualContributionStatement,
   getPublicDonationConfirmation,
   listPublicOffertoryFunds
 } from '../../admin/src/offertory-anonymous-giving-service.js';
@@ -16,14 +17,16 @@ import {
   getPublicParishSchedule
 } from '../../admin/src/offertory-parish-content-service.js';
 import {
+  clearOffertoryHomeParish,
   getOffertoryHomeParish,
   listOffertorySavedParishes,
+  removeOffertorySavedParish,
   saveOffertoryParish,
   setOffertoryHomeParish
 } from '../../admin/src/offertory-home-parish-service.js';
 import {changeOffertoryCampaign, createOffertoryCampaign, listPublicOffertoryCampaigns} from '../../admin/src/offertory-campaign-service.js';
 import {getOffertoryGivingBudget, setOffertoryGivingBudget} from '../../admin/src/offertory-giving-budget-service.js';
-import {createOffertoryRecurringPlan, listOffertoryRecurringPlans} from '../../admin/src/offertory-recurring-plan-service.js';
+import {changeOffertoryRecurringPlan, createOffertoryRecurringPlan, listOffertoryRecurringPlans} from '../../admin/src/offertory-recurring-plan-service.js';
 import {createRosaryAccount, getRosaryAccount} from '../../admin/src/rosary-account-service.js';
 import {
   advanceRosaryPrayerSession,
@@ -31,9 +34,15 @@ import {
   startRosaryPrayerSession
 } from '../../admin/src/rosary-prayer-service.js';
 import {getRosaryReminderPreferences, upsertRosaryReminderPreferences} from '../../admin/src/rosary-reminder-service.js';
-import {createRosaryGroup, listRosaryGroupsForAccount} from '../../admin/src/rosary-group-service.js';
+import {createRosaryGroup, joinRosaryGroup, listRosaryGroupsForAccount} from '../../admin/src/rosary-group-service.js';
+import {
+  createRosaryCoordinatedSession,
+  joinRosaryCoordinatedSession,
+  listLiveRosaryParticipation
+} from '../../admin/src/rosary-coordinated-session-service.js';
+import {listRosaryDevices} from '../../admin/src/rosary-device-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from '../../admin/src/myworks-profile-service.js';
-import {createMyWorksParticipatingChurch, listPublicMyWorksChurches} from '../../admin/src/myworks-church-service.js';
+import {createMyWorksParticipatingChurch, getPublicMyWorksChurch, listPublicMyWorksChurches} from '../../admin/src/myworks-church-service.js';
 import {
   createMyWorksPastoralRequest,
   getMyWorksPastoralRequest,
@@ -45,7 +54,12 @@ import {
   createMyWorksVolunteerSignup,
   listMyWorksMercyOpportunities
 } from '../../admin/src/myworks-mercy-opportunity-service.js';
-import {createMyWorksEducationalResource, listMyWorksEducationalResources} from '../../admin/src/myworks-learn-service.js';
+import {
+  createMyWorksEducationalResource,
+  createMyWorksTestimony,
+  listMyWorksEducationalResources,
+  searchMyWorksTestimonies
+} from '../../admin/src/myworks-learn-service.js';
 import {createParishServiceCategory, listParishServiceCategories} from '../../admin/src/parish-assistance-category-service.js';
 import {createParishAssistanceRequest, getParishAssistanceRequest} from '../../admin/src/parish-assistance-request-service.js';
 import {
@@ -59,7 +73,17 @@ import {
   recordParishNotificationDelivery
 } from '../../admin/src/parish-assistance-notification-service.js';
 import {listParishRequestStatusEvents, recordParishRequestStatus} from '../../admin/src/parish-assistance-status-service.js';
-import {confirmParishAppointment, proposeParishAppointment} from '../../admin/src/parish-assistance-appointment-service.js';
+import {confirmParishAppointment, getParishAppointment, proposeParishAppointment} from '../../admin/src/parish-assistance-appointment-service.js';
+import {
+  publishMinistryProfile,
+  recordTriageDecision,
+  submitAssistanceTriageRequest
+} from '../../admin/src/parish-assistance-triage-service.js';
+import {
+  listAccessibilityFactsForParish,
+  publishAccessibilityFact,
+  submitAccommodationRequest
+} from '../../admin/src/parish-accessibility-service.js';
 import {LOCAL_OWNER, LOCAL_PRIEST_SUBJECT, openMemoryD1} from './local-d1.mjs';
 import {CORS, fail, json, listenHandle, memberActor, readObject} from './local-http.mjs';
 
@@ -154,6 +178,34 @@ async function seed(DB) {
     title: 'Local sandbox guide (not live)',
     summary: 'Local fixture. Not a published pastoral letter.'
   }, actor);
+  await createMyWorksTestimony(DB, {
+    requestId: 'myworks-testimony-native-0001',
+    publicSlug: 'local-sandbox-mercy-story',
+    title: 'Local sandbox testimony (not live)',
+    speakerRole: 'LAY',
+    subjectTags: ['mercy'],
+    mediaRef: 'local-sandbox-media-ref'
+  }, actor);
+  const host = await createRosaryAccount(DB, {
+    requestId: 'rosary-host-native-0001',
+    accountSubject: 'rosary-host-0001',
+    displayName: 'Local sandbox host',
+    preferredLanguage: 'en'
+  }, actor);
+  const joinableGroup = await createRosaryGroup(DB, {
+    requestId: 'rosary-group-native-0001',
+    creatorAccountId: host.account_id,
+    publicSlug: 'local-sandbox-circle',
+    displayName: 'Local sandbox prayer circle',
+    groupKind: 'PARISH'
+  }, actor);
+  const liveSession = await createRosaryCoordinatedSession(DB, {
+    requestId: 'rosary-live-native-0001',
+    publicSlug: 'local-sandbox-live',
+    title: 'Local sandbox coordinated Rosary (not live)',
+    mysterySet: 'JOYFUL',
+    startsAt: 1_900_000_000
+  }, actor);
   const category = await createParishServiceCategory(DB, {
     requestId: 'parish-cat-native-0001',
     publicCode: 'homebound',
@@ -166,7 +218,24 @@ async function seed(DB) {
     role: 'PRIEST',
     organizationLabel: 'Local sandbox parish (not live)'
   }, actor);
-  return {parish, fund, church, category, responder, campaign};
+  await publishAccessibilityFact(DB, {
+    requestId: 'parish-acc-fact-native-0001',
+    parishPublicId: parish.parish_id,
+    featureCategory: 'ENTRANCE',
+    factSummary: 'Local sandbox ramp note. Not a live parish survey.',
+    limitationsNote: 'Fixture only.',
+    verifiedOnDate: '2026-12-01'
+  }, actor);
+  const ministry = await publishMinistryProfile(DB, {
+    requestId: 'parish-min-native-0001',
+    parishId: parish.parish_id,
+    publicSlug: 'local-sandbox-ministry',
+    displayName: 'Local sandbox ministry (not live)',
+    serviceArea: 'Brooklyn sandbox',
+    capacityNote: 'Human review only. No aid is promised.',
+    verifiedAt: 1_900_000_000
+  }, actor);
+  return {parish, fund, church, category, responder, campaign, host, joinableGroup, liveSession, ministry};
 }
 
 async function listSubmittedPastoral(DB) {
@@ -416,6 +485,49 @@ async function handleOffertory(DB, request, url) {
       'X-Offertory-Scope': 'CATHOLIC'
     });
   }
+  const planChange = /^\/api\/offertory\/recurring-plans\/([^/]+)\/change$/.exec(url.pathname);
+  if (request.method === 'POST' && planChange) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const changed = await changeOffertoryRecurringPlan(DB, {
+      requestId: body.request_id,
+      planId: decodeURIComponent(planChange[1]),
+      expectedVersion: body.expected_version,
+      action: body.action
+    }, actor);
+    return json({...changed, charged: false, payment_attempted: false, scheduled_charge_enabled: false}, 200, {
+      'X-Offertory-Scope': 'CATHOLIC'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/home-parish/clear') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    return json(await clearOffertoryHomeParish(DB, {requestId: body.request_id}, actor), 200, {
+      'X-Offertory-Scope': 'CATHOLIC'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/saved-parishes/remove') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    return json(await removeOffertorySavedParish(DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id
+    }, actor), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const statementMatch = /^\/api\/offertory\/statements\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && statementMatch) {
+    const year = Number(url.searchParams.get('year') || 2026);
+    try {
+      return json(await getAnnualContributionStatement(DB, decodeURIComponent(statementMatch[1]), year), 200, {
+        'X-Offertory-Scope': 'CATHOLIC'
+      });
+    } catch (error) {
+      if (error.status === 404) {
+        return json({empty: true, charged: false, is_payment_receipt: false, is_tax_substantiation: false, items: []}, 200);
+      }
+      throw error;
+    }
+  }
   return null;
 }
 
@@ -500,6 +612,24 @@ async function handleRosary(DB, request, url) {
     const account = await getRosaryAccount(DB, actor.subject);
     return json(await listRosaryGroupsForAccount(DB, account.account_id, actor));
   }
+  if (request.method === 'GET' && url.pathname === '/api/rosary/groups/open') {
+    memberActor(request);
+    const rows = await DB.prepare(
+      `SELECT id,public_slug,display_name,group_kind,status FROM rosary_groups
+       WHERE status='ACTIVE' AND group_kind='PARISH' ORDER BY display_name LIMIT 50`
+    ).all();
+    return json({
+      items: (rows?.results || []).map((row) => ({
+        group_id: row.id,
+        public_slug: row.public_slug,
+        display_name: row.display_name,
+        group_kind: row.group_kind,
+        status: row.status,
+        hardware: false,
+        faith_scope: 'CATHOLIC'
+      }))
+    });
+  }
   if (request.method === 'POST' && url.pathname === '/api/rosary/groups') {
     const actor = memberActor(request);
     const body = await readObject(request);
@@ -512,6 +642,50 @@ async function handleRosary(DB, request, url) {
       groupKind: 'PRIVATE'
     }, actor);
     return json({...created, hardware: false}, created.idempotent ? 200 : 201);
+  }
+  const joinGroup = /^\/api\/rosary\/groups\/([^/]+)\/join$/.exec(url.pathname);
+  if (request.method === 'POST' && joinGroup) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const joined = await joinRosaryGroup(DB, {
+      requestId: body.request_id,
+      groupId: decodeURIComponent(joinGroup[1]),
+      accountId: account.account_id
+    }, actor);
+    return json({...joined, hardware: false}, joined.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/rosary/devices') {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const listed = await listRosaryDevices(DB, account.account_id);
+    return json({
+      ...listed,
+      hardware: false,
+      lighting: false,
+      crucifix_counts: false,
+      illuminated: false
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/rosary/live-sessions') {
+    memberActor(request);
+    return json({
+      ...await listLiveRosaryParticipation(DB),
+      hardware: false,
+      individual_enumeration: false
+    });
+  }
+  const joinLive = /^\/api\/rosary\/live-sessions\/([^/]+)\/join$/.exec(url.pathname);
+  if (request.method === 'POST' && joinLive) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const joined = await joinRosaryCoordinatedSession(DB, {
+      requestId: body.request_id,
+      sessionId: decodeURIComponent(joinLive[1]),
+      accountId: account.account_id
+    }, actor);
+    return json({...joined, hardware: false, individual_enumeration: false}, joined.idempotent ? 200 : 201);
   }
   return null;
 }
@@ -543,6 +717,14 @@ async function handleMyWorks(DB, request, url) {
       region: url.searchParams.get('region') || '',
       countryCode: url.searchParams.get('country') || ''
     }));
+  }
+  const churchMatch = /^\/api\/myworks\/churches\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && churchMatch) {
+    return json(await getPublicMyWorksChurch(DB, decodeURIComponent(churchMatch[1])));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/testimonies') {
+    const query = url.searchParams.get('q') || 'mercy';
+    return json(await searchMyWorksTestimonies(DB, query));
   }
   if (request.method === 'POST' && url.pathname === '/api/myworks/requests') {
     const actor = memberActor(request);
@@ -706,6 +888,50 @@ async function handleParish(DB, request, url, seedData) {
       requestId: body.request_id,
       appointmentId: decodeURIComponent(confirm[1])
     }, actor));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/parish-assistance/accessibility') {
+    const parishId = url.searchParams.get('parish_id') || seedData.parish.parish_id;
+    return json(await listAccessibilityFactsForParish(DB, parishId));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/accommodation') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const created = await submitAccommodationRequest(DB, {
+      requestId: body.request_id,
+      parishPublicId: body.parish_id || seedData.parish.parish_id,
+      needSummary: body.need_summary,
+      preferredContact: body.preferred_contact || 'in-app',
+      consentVersion: body.consent_version || 'local-v1'
+    }, actor);
+    return json({...created, live_email: false, availability_promised: false}, created.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/triage') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const created = await submitAssistanceTriageRequest(DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id || seedData.parish.parish_id,
+      needSummary: body.need_summary,
+      safeContactPreference: body.safe_contact_preference || 'in-app',
+      riskScreen: 'CLEAR'
+    }, actor);
+    return json({...created, emergency: false, aid_promised: false, live_email: false}, created.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/triage/decide') {
+    memberActor(request);
+    const body = await readObject(request);
+    const decided = await recordTriageDecision(DB, {
+      requestId: body.request_id,
+      triageRequestId: body.triage_request_id,
+      ministryId: body.ministry_id || seedData.ministry.ministry_id,
+      rationale: body.rationale || 'Human coordinator recorded a triage decision. No aid promised.'
+    }, LOCAL_OWNER);
+    return json({...decided, autonomous: false, live_email: false}, decided.idempotent ? 200 : 201);
+  }
+  const appointmentGet = /^\/api\/parish-assistance\/appointments\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && appointmentGet) {
+    const actor = memberActor(request);
+    return json(await getParishAppointment(DB, decodeURIComponent(appointmentGet[1]), actor));
   }
   const requestMatch = /^\/api\/parish-assistance\/requests\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && requestMatch) {

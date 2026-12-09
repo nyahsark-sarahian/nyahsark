@@ -44,25 +44,33 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(completed.phase, 'success');
     assert.equal(completed.prayer.status, 'COMPLETED');
     assert.equal(completed.hardware.lighting, false);
-    const devices = shell.openDevices();
+    const devices = await shell.openDevices();
     assert.equal(devices.phase, 'empty');
+    assert.equal(devices.devices.length, 0);
+    assert.equal(devices.hardware.available, false);
+    assert.equal(devices.hardware.lighting, false);
     assert.match(devices.status, /hardware matrix/i);
   } finally {
     api.close();
   }
 });
 
-test('Rosary groups start empty and reminders refuse live email', async () => {
+test('Rosary groups, coordinated prayer, and reminders refuse live email', async () => {
   const {api, shell} = await live();
   try {
     shell.setDisplayName('Maria');
     await shell.signIn();
-    const emptyGroups = await shell.openGroups();
-    assert.equal(emptyGroups.phase, 'empty');
+    const listed = await shell.openGroups();
+    assert.equal(listed.phase, 'success');
+    assert.equal(listed.groups.length, 0);
+    assert.ok(listed.openGroups.some((item) => item.public_slug === 'local-sandbox-circle'));
+    const joined = await shell.joinOpenGroup(listed.openGroups[0].group_id);
+    assert.ok(joined.groups.some((item) => item.public_slug === 'local-sandbox-circle'));
+    assert.equal(joined.hardware.available, false);
     shell.setGroupName('Local prayer circle');
     const created = await shell.createGroup();
     assert.equal(created.phase, 'success');
-    assert.equal(created.groups[0].group_kind, 'PRIVATE');
+    assert.ok(created.groups.some((item) => item.group_kind === 'PRIVATE'));
     assert.equal(created.hardware.available, false);
     const reminders = await shell.openReminders();
     assert.equal(reminders.reminders.channel, 'NONE');
@@ -73,6 +81,15 @@ test('Rosary groups start empty and reminders refuse live email', async () => {
     const refused = await shell.refuseEmailReminder();
     assert.equal(refused.phase, 'error');
     assert.match(refused.error, /refus/i);
+    const liveListed = await shell.openLiveSessions();
+    assert.equal(liveListed.route, 'live');
+    assert.equal(liveListed.phase, 'success');
+    assert.ok(liveListed.liveSessions.some((item) => item.public_slug === 'local-sandbox-live'));
+    assert.equal(liveListed.liveSessions[0].individual_enumeration, false);
+    const joinedLive = await shell.joinLiveSession(liveListed.liveSessions[0].session_id);
+    assert.equal(joinedLive.phase, 'success');
+    assert.ok(joinedLive.liveSessions[0].participant_count >= 1);
+    assert.equal(joinedLive.hardware.available, false);
   } finally {
     api.close();
   }

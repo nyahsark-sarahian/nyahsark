@@ -99,6 +99,31 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
           weekday
         })
       });
+    },
+    changeRecurringPlan({requestId, planId, expectedVersion, action}) {
+      return json(`/api/offertory/recurring-plans/${encodeURIComponent(planId)}/change`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          expected_version: expectedVersion,
+          action
+        })
+      });
+    },
+    clearHomeParish({requestId}) {
+      return json('/api/offertory/home-parish/clear', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
+    removeSavedParish({requestId, parishId}) {
+      return json('/api/offertory/saved-parishes/remove', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId, parish_id: parishId})
+      });
+    },
+    getStatement(reference, year = 2026) {
+      return json(`/api/offertory/statements/${encodeURIComponent(reference)}?year=${encodeURIComponent(String(year))}`);
     }
   };
 }

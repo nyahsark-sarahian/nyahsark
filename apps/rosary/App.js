@@ -67,8 +67,9 @@ export default function App() {
             ))}
             <PrimaryButton label="Start prayer session" onPress={() => run(() => shell.startPray())} />
             <PrimaryButton label="Prayer groups" onPress={() => run(() => shell.openGroups())} />
+            <PrimaryButton label="Coordinated prayer" onPress={() => run(() => shell.openLiveSessions())} />
             <PrimaryButton label="Reminders" onPress={() => run(() => shell.openReminders())} />
-            <PrimaryButton label="Devices" onPress={() => setView({...shell.openDevices()})} />
+            <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -90,6 +91,14 @@ export default function App() {
             {view.groups.map((group) => (
               <Card key={group.group_id} title={group.display_name} meta={`${group.group_kind} · ${group.role} · hardware: false`} />
             ))}
+            {(view.openGroups || []).filter((group) => !(view.groups || []).some((mine) => mine.group_id === group.group_id)).map((group) => (
+              <Card
+                key={group.group_id}
+                title={group.display_name}
+                meta="Parish group · tap to join"
+                onPress={() => run(() => shell.joinOpenGroup(group.group_id))}
+              />
+            ))}
             <Field label="Group name" value={view.groupName} onChangeText={(value) => setView({...shell.setGroupName(value)})} />
             <PrimaryButton label="Create private group" onPress={() => run(() => shell.createGroup())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
@@ -109,10 +118,33 @@ export default function App() {
           </>
         ) : null}
 
+        {view.route === 'live' ? (
+          <>
+            <Body>Coordinated prayer</Body>
+            <Muted>{view.status}</Muted>
+            {(view.liveSessions || []).map((item) => (
+              <Card
+                key={item.session_id}
+                title={item.title}
+                meta={`${item.mystery_set} · ${item.participant_count} joined · tap to join`}
+                onPress={() => run(() => shell.joinLiveSession(item.session_id))}
+              />
+            ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
         {view.route === 'devices' ? (
           <>
             <Body>{view.hardware.reason}</Body>
             <Muted>Lighting: unavailable. Crucifix counts: unavailable.</Muted>
+            {(view.devices || []).map((item) => (
+              <Card
+                key={item.device_id}
+                title={item.display_name || item.device_id}
+                meta={`Paired: ${String(Boolean(item.paired))} · hardware claims: refused`}
+              />
+            ))}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

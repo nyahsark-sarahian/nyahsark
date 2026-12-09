@@ -17,7 +17,10 @@ export function createMyWorksShell({session, client} = {}) {
   let category = 'PRIEST_ASSISTANCE';
   let notes = '';
   let intentionText = '';
+  let city = '';
   let churches = [];
+  let selectedChurch = null;
+  let testimonies = [];
   let requests = [];
   let selectedRequest = null;
   let priestQueue = [];
@@ -38,7 +41,10 @@ export function createMyWorksShell({session, client} = {}) {
       categories: PASTORAL_CATEGORIES,
       notes,
       intentionText,
+      city,
       churches,
+      selectedChurch,
+      testimonies,
       requests,
       selectedRequest,
       priestQueue,
@@ -88,6 +94,10 @@ export function createMyWorksShell({session, client} = {}) {
       intentionText = value;
       return view();
     },
+    setCity(value) {
+      city = value;
+      return view();
+    },
     async signIn() {
       return run(async () => {
         session.signIn({displayName});
@@ -106,6 +116,9 @@ export function createMyWorksShell({session, client} = {}) {
       phase = 'empty';
       profile = null;
       churches = [];
+      selectedChurch = null;
+      testimonies = [];
+      city = '';
       requests = [];
       selectedRequest = null;
       priestQueue = [];
@@ -120,13 +133,32 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openChurches() {
       return run(async () => {
-        const payload = await client.listChurches();
+        const payload = await client.listChurches({city});
         churches = Array.isArray(payload.items) ? payload.items : [];
         route = 'churches';
         phase = churches.length ? 'success' : 'empty';
         status = churches.length
           ? 'Directory-verified Catholic churches only.'
           : 'No verified participating church is listed yet.';
+      });
+    },
+    async openChurch(slug) {
+      return run(async () => {
+        selectedChurch = await client.getChurch(slug);
+        route = 'church';
+        phase = 'success';
+        status = selectedChurch.source_label || 'Directory-verified Catholic church.';
+      });
+    },
+    async openTestimonies() {
+      return run(async () => {
+        const payload = await client.searchTestimonies('mercy');
+        testimonies = Array.isArray(payload.items) ? payload.items : [];
+        route = 'testimonies';
+        phase = testimonies.length ? 'success' : 'empty';
+        status = testimonies.length
+          ? 'Published lay testimonies. Not dispatched.'
+          : 'No published testimony matches this search.';
       });
     },
     openRequest() {
@@ -196,9 +228,9 @@ export function createMyWorksShell({session, client} = {}) {
       });
     },
     async submitIntention() {
-      const text = String(intentionText || '').trim();
-      if (!text) throw new Error('Write an intention before saving.');
       return run(async () => {
+        const text = String(intentionText || '').trim();
+        if (!text) throw new Error('Write an intention before saving.');
         await client.createIntention({
           requestId: newRequestId('myw'),
           intentionText: text

@@ -72,6 +72,7 @@ export default function App() {
             ))}
             <PrimaryButton label="My requests" onPress={() => run(() => shell.openMyRequests())} />
             <PrimaryButton label="Churches" onPress={() => run(() => shell.openChurches())} />
+            <PrimaryButton label="Testimonies" onPress={() => run(() => shell.openTestimonies())} />
             <PrimaryButton label="Request priest assistance" onPress={() => setView({...shell.openRequest()})} />
             <PrimaryButton label="Priest human queue" onPress={() => run(() => shell.openPriestQueue())} />
             <PrimaryButton label="Prayer intentions" onPress={() => run(() => shell.openIntentions())} />
@@ -85,8 +86,35 @@ export default function App() {
           <>
             <Body>Participating churches</Body>
             <Muted>{view.status}</Muted>
+            <Field label="City" value={view.city} onChangeText={(value) => setView({...shell.setCity(value)})} />
+            <PrimaryButton label="Search churches" onPress={() => run(() => shell.openChurches())} />
             {view.churches.map((church) => (
-              <Card key={church.church_id} title={church.display_name} meta={`${church.city}, ${church.region} · ${church.source_label}`} />
+              <Card
+                key={church.church_id}
+                title={church.display_name}
+                meta={`${church.city}, ${church.region} · ${church.source_label}`}
+                onPress={() => run(() => shell.openChurch(church.public_slug))}
+              />
+            ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'church' ? (
+          <>
+            <Body>{view.selectedChurch?.display_name}</Body>
+            <Muted>{view.status}</Muted>
+            <Card title={view.selectedChurch?.city} meta={view.selectedChurch?.source_label} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'testimonies' ? (
+          <>
+            <Body>Testimonies</Body>
+            <Muted>{view.status}</Muted>
+            {(view.testimonies || []).map((item) => (
+              <Card key={item.testimony_id} title={item.title} meta={`${item.speaker_role} · ${(item.subject_tags || []).join(', ')}`} />
             ))}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>

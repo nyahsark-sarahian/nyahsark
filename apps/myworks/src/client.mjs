@@ -16,8 +16,18 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     me() {
       return json('/api/myworks/profiles/me');
     },
-    listChurches() {
-      return json('/api/myworks/churches');
+    listChurches({city = ''} = {}) {
+      const params = new URLSearchParams();
+      const value = String(city || '').trim();
+      if (value) params.set('city', value);
+      const suffix = params.toString() ? `?${params}` : '';
+      return json(`/api/myworks/churches${suffix}`);
+    },
+    getChurch(slug) {
+      return json(`/api/myworks/churches/${encodeURIComponent(slug)}`);
+    },
+    searchTestimonies(query = 'mercy') {
+      return json(`/api/myworks/testimonies?q=${encodeURIComponent(query)}`);
     },
     createRequest({requestId, category, summary}) {
       return json('/api/myworks/requests', {

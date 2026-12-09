@@ -54,6 +54,7 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
       notices.selected.request_id
     );
     assert.equal(confirmed.selected.appointments[0].state, 'CONFIRMED');
+    assert.equal(confirmed.appointment.state, 'CONFIRMED');
     assert.equal(confirmed.live_email, false);
   } finally {
     api.close();
@@ -74,6 +75,40 @@ test('Parish assistance minister can decline a proposed assignment', async () =>
     assert.equal(declined.queue.proposed_assignments.length, 0);
     assert.match(declined.status, /declined/i);
     assert.equal(declined.live_email, false);
+  } finally {
+    api.close();
+  }
+});
+
+test('Parish assistance accessibility and human triage never promise aid', async () => {
+  const {api, shell} = await live();
+  try {
+    shell.setDisplayName('Pat');
+    await shell.signIn();
+    const facts = await shell.openAccessibility();
+    assert.equal(facts.route, 'accessibility');
+    assert.equal(facts.phase, 'success');
+    assert.ok(facts.accessibilityFacts.some((item) => item.feature_category === 'ENTRANCE'));
+    const blankNeed = await shell.submitAccommodation();
+    assert.equal(blankNeed.phase, 'error');
+    shell.setNotes('Need a ramp description for a fixture parish.');
+    const accommodation = await shell.submitAccommodation();
+    assert.equal(accommodation.phase, 'success');
+    assert.equal(accommodation.accommodation.availability_promised, false);
+    assert.equal(accommodation.live_email, false);
+    const blankTriage = await shell.submitTriage();
+    assert.equal(blankTriage.phase, 'error');
+    shell.setNotes('Need a human coordinator review when a minister is available.');
+    const triage = await shell.submitTriage();
+    assert.equal(triage.phase, 'success');
+    assert.equal(triage.triage.aid_promised, false);
+    assert.equal(triage.triage.emergency, false);
+    assert.equal(triage.emergency, false);
+    const decided = await shell.decideTriage();
+    assert.equal(decided.phase, 'success');
+    assert.equal(decided.triage.decision.autonomous, false);
+    assert.equal(decided.triage.decision.status, 'RECORDED');
+    assert.equal(decided.live_email, false);
   } finally {
     api.close();
   }

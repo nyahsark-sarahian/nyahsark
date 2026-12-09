@@ -29,6 +29,7 @@ export function createOffertoryShell({client, session} = {}) {
   let budgetText = '1000.00';
   let plans = [];
   let confirmation = null;
+  let statement = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -54,6 +55,7 @@ export function createOffertoryShell({client, session} = {}) {
       budgetText,
       plans,
       confirmation,
+      statement,
       error,
       status,
       session: session.getSession(),
@@ -127,6 +129,7 @@ export function createOffertoryShell({client, session} = {}) {
       budget = null;
       plans = [];
       confirmation = null;
+      statement = null;
       error = null;
       status = APP_NOTICE;
       return view();
@@ -293,6 +296,58 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'confirmation';
         phase = 'success';
         status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
+      });
+    },
+    async openStatement() {
+      return run(async () => {
+        if (!confirmation?.donor_reference) throw new Error('Record a give-intent first.');
+        statement = rejectCharged(await client.getStatement(confirmation.donor_reference, 2026));
+        if (statement.is_payment_receipt || statement.is_tax_substantiation) {
+          throw new Error('Offertory app refused a payment receipt or tax substantiation.');
+        }
+        route = 'statement';
+        phase = statement.empty || !statement.intent_count ? 'empty' : 'success';
+        status = statement.disclaimer || 'Recorded intents only. Not a payment receipt.';
+      });
+    },
+    async clearHomeParish() {
+      return run(async () => {
+        await client.clearHomeParish({requestId: newRequestId('ofr')});
+        homeParish = await client.getHomeParish();
+        const saved = await client.listSavedParishes();
+        savedParishes = Array.isArray(saved.items) ? saved.items : [];
+        route = 'saved';
+        phase = savedParishes.length ? 'success' : 'empty';
+        status = 'Home parish cleared. This is not canonical registration.';
+      });
+    },
+    async removeSavedParish(parishId) {
+      return run(async () => {
+        await client.removeSavedParish({
+          requestId: newRequestId('ofr'),
+          parishId
+        });
+        homeParish = await client.getHomeParish();
+        const saved = await client.listSavedParishes();
+        savedParishes = Array.isArray(saved.items) ? saved.items : [];
+        route = 'saved';
+        phase = savedParishes.length || homeParish?.home_parish_id ? 'success' : 'empty';
+        status = 'Saved parish removed.';
+      });
+    },
+    async pausePlan(planId, expectedVersion) {
+      return run(async () => {
+        rejectCharged(await client.changeRecurringPlan({
+          requestId: newRequestId('ofr'),
+          planId,
+          expectedVersion,
+          action: 'PAUSE'
+        }));
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = 'Plan paused. Scheduled charge stays disabled.';
       });
     },
     backToDirectory() {

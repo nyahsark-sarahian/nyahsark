@@ -99,6 +99,25 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     },
     getAppointment(id) {
       return json(`/api/parish-assistance/appointments/${encodeURIComponent(id)}`);
+    },
+    createReferral({requestId, triageRequestId, sharedFields}) {
+      return json('/api/parish-assistance/referrals', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          triage_request_id: triageRequestId,
+          shared_fields: sharedFields
+        })
+      });
+    },
+    decideReferral({requestId, referralId, decision}) {
+      return json(`/api/parish-assistance/referrals/${encodeURIComponent(referralId)}/decide`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId, decision})
+      });
+    },
+    getAccessibleMedia(mediaPublicId) {
+      return json(`/api/parish-assistance/accessible-media/${encodeURIComponent(mediaPublicId)}`);
     }
   };
 }

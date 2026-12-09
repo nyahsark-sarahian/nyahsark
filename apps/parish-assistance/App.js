@@ -172,6 +172,13 @@ export default function App() {
               />
             ))}
             <Field label="Accommodation need" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
+            <PrimaryButton label="Open captioned media" onPress={() => run(() => shell.openAccessibleMedia())} />
+            {view.accessibleMedia?.title ? (
+              <Card
+                title={view.accessibleMedia.title}
+                meta={`Captions: ${view.accessibleMedia.caption_status} · transcript: ${view.accessibleMedia.transcript_status}`}
+              />
+            ) : null}
             <PrimaryButton label="Submit accommodation request" onPress={() => run(() => shell.submitAccommodation())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
@@ -189,14 +196,26 @@ export default function App() {
             ) : null}
             {view.triage?.decision ? (
               <Card
-                title={view.triage.decision.decision || 'Human decision'}
+                title={view.triage.decision.status || 'Human decision'}
                 meta={view.triage.decision.rationale}
+              />
+            ) : null}
+            {view.referral?.referral_id ? (
+              <Card
+                title={`Referral ${view.referral.status}`}
+                meta={`Aid promised: ${String(Boolean(view.referral.aid_promised))}`}
               />
             ) : null}
             <Field label="Need summary" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Submit for human triage" onPress={() => run(() => shell.submitTriage())} />
             {view.triage?.triage_request_id ? (
               <PrimaryButton label="Record human decision" onPress={() => run(() => shell.decideTriage())} />
+            ) : null}
+            {view.triage?.decision ? (
+              <PrimaryButton label="Create human referral" onPress={() => run(() => shell.createReferral())} />
+            ) : null}
+            {view.referral?.referral_id && view.referral.status === 'PENDING_CONSENT' ? (
+              <PrimaryButton label="Approve referral" onPress={() => run(() => shell.approveReferral())} />
             ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>

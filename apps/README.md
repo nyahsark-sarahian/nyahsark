@@ -49,13 +49,13 @@ Same Expo steps in `apps/rosary`, `apps/myworks`, or `apps/parish-assistance`.
 
 Copy `apps/.env.example` if you need a different origin. Do not point this at production.
 
-Offertory: local sign-in stub, parish directory, Mass/confession times, announcements, campaigns, home parish, saved parishes, annual statement (not a receipt), uncharged give-intent, uncharged budget, uncharged recurring plan with pause.
+Offertory: local sign-in stub, parish directory, Mass/confession times, announcements, campaigns, home parish, saved parishes, annual statement (not a receipt), anonymous and named uncharged intents, uncharged budget, uncharged recurring plan with pause/resume/amount/cancel.
 
-Rosary: member prayer account and 59-bead Worker session, parish group join, coordinated prayer counts, delivery-off reminders. Hardware, lighting, and crucifix counts stay unavailable.
+Rosary: member prayer account reload, 59-bead Worker session, parish group join, coordinated prayer counts, lighting-off device record, delivery-off reminders. Hardware, lighting, and crucifix counts stay unavailable.
 
-MyWorks: lay profile, church directory and church detail, testimonies, request list, private intentions, mercy signup, learn. Pastoral requests stay SUBMITTED for **human** priest routing. No dispatch.
+MyWorks: lay profile reload, church directory/detail with city/region, testimonies, request list, private intentions, mercy signup with category filter, learn. Pastoral requests stay SUBMITTED for **human** priest routing. No dispatch.
 
-Parish assistance: request intake, minister queue, accept/decline, status events, proposed/confirmed appointments, accessibility facts, accommodation requests, human triage, in-app notice plus `EMAIL_QUEUED` (not sent).
+Parish assistance: request intake, minister queue, accept/decline, status events, proposed/confirmed appointments, accessibility facts, captioned media, accommodation requests, human triage and consent-gated referral, in-app notice plus `EMAIL_QUEUED` (not sent).
 
 ## Website
 

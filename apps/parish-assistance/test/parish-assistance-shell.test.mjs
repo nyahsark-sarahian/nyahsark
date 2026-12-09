@@ -109,6 +109,16 @@ test('Parish assistance accessibility and human triage never promise aid', async
     assert.equal(decided.triage.decision.autonomous, false);
     assert.equal(decided.triage.decision.status, 'RECORDED');
     assert.equal(decided.live_email, false);
+    const referred = await shell.createReferral();
+    assert.equal(referred.referral.status, 'PENDING_CONSENT');
+    assert.equal(referred.referral.aid_promised, false);
+    const approved = await shell.approveReferral();
+    assert.equal(approved.referral.status, 'APPROVED');
+    assert.equal(approved.referral.aid_promised, false);
+    assert.equal(approved.emergency, false);
+    const media = await shell.openAccessibleMedia();
+    assert.equal(media.accessibleMedia.caption_status, 'PUBLISHED');
+    assert.equal(media.accessibleMedia.media_public_id, 'acc-pub-media-0001');
   } finally {
     api.close();
   }

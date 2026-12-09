@@ -70,8 +70,22 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         body: JSON.stringify({request_id: requestId})
       });
     },
+    listCapabilities() {
+      return json('/api/rosary/capabilities');
+    },
     listDevices() {
       return json('/api/rosary/devices');
+    },
+    registerDevice({requestId, capabilityId, publicLabel, serialToken}) {
+      return json('/api/rosary/devices', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          capability_id: capabilityId,
+          public_label: publicLabel,
+          serial_token: serialToken
+        })
+      });
     },
     listLiveSessions() {
       return json('/api/rosary/live-sessions');

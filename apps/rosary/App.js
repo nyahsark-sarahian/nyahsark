@@ -69,6 +69,7 @@ export default function App() {
             <PrimaryButton label="Prayer groups" onPress={() => run(() => shell.openGroups())} />
             <PrimaryButton label="Coordinated prayer" onPress={() => run(() => shell.openLiveSessions())} />
             <PrimaryButton label="Reminders" onPress={() => run(() => shell.openReminders())} />
+            <PrimaryButton label="Reload account" onPress={() => run(() => shell.refreshAccount())} />
             <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
@@ -145,6 +146,7 @@ export default function App() {
                 meta={`Paired: ${String(Boolean(item.paired))} · hardware claims: refused`}
               />
             ))}
+            <PrimaryButton label="Record lighting-off device" onPress={() => run(() => shell.pairDevice())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

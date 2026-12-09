@@ -16,6 +16,8 @@ export function createParishAssistanceShell({session, client} = {}) {
   let accommodation = null;
   let triage = null;
   let appointment = null;
+  let referral = null;
+  let accessibleMedia = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -35,6 +37,8 @@ export function createParishAssistanceShell({session, client} = {}) {
       accommodation,
       triage,
       appointment,
+      referral,
+      accessibleMedia,
       error,
       status,
       session: session.getSession(),
@@ -98,6 +102,8 @@ export function createParishAssistanceShell({session, client} = {}) {
       accommodation = null;
       triage = null;
       appointment = null;
+      referral = null;
+      accessibleMedia = null;
       error = null;
       status = APP_NOTICE;
       return view();
@@ -275,6 +281,46 @@ export function createParishAssistanceShell({session, client} = {}) {
         route = 'triage';
         phase = 'success';
         status = 'Human triage recorded. Autonomous finalization is refused.';
+      });
+    },
+    async createReferral() {
+      return run(async () => {
+        if (!triage?.triage_request_id) throw new Error('Submit triage first.');
+        referral = await client.createReferral({
+          requestId: newRequestId('pas'),
+          triageRequestId: triage.triage_request_id,
+          sharedFields: ['need_summary', 'safe_contact_preference']
+        });
+        if (referral.aid_promised || referral.emergency || referral.live_email) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        route = 'triage';
+        phase = 'success';
+        status = 'Human referral pending consent. No aid promised.';
+      });
+    },
+    async approveReferral() {
+      return run(async () => {
+        if (!referral?.referral_id) throw new Error('Create a referral first.');
+        referral = await client.decideReferral({
+          requestId: newRequestId('pas'),
+          referralId: referral.referral_id,
+          decision: 'APPROVED'
+        });
+        if (referral.aid_promised || referral.emergency) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        route = 'triage';
+        phase = 'success';
+        status = 'Referral approved by the requester. No aid promised.';
+      });
+    },
+    async openAccessibleMedia(mediaPublicId = 'acc-pub-media-0001') {
+      return run(async () => {
+        accessibleMedia = await client.getAccessibleMedia(mediaPublicId);
+        route = 'accessibility';
+        phase = 'success';
+        status = 'Published captions. This is not a live parish recording.';
       });
     },
     async openNotices(requestId) {

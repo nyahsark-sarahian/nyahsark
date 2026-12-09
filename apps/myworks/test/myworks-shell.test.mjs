@@ -41,6 +41,15 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(testimonies.phase, 'success');
     assert.ok(testimonies.testimonies.some((item) => item.public_slug === 'local-sandbox-mercy-story'));
     assert.equal(testimonies.dispatch, false);
+    shell.setTestimonyQuery('zzzz-no-such-tag');
+    const emptyTestimony = await shell.openTestimonies();
+    assert.equal(emptyTestimony.phase, 'empty');
+    shell.setRegion('ZZ');
+    const emptyRegion = await shell.openChurches();
+    assert.equal(emptyRegion.phase, 'empty');
+    const reloaded = await shell.refreshProfile();
+    assert.equal(reloaded.profile.storefront_inferred, false);
+    assert.equal(reloaded.dispatch, false);
     shell.openRequest();
     const blank = await shell.submitRequest();
     assert.equal(blank.phase, 'error');
@@ -78,6 +87,10 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     const saved = await shell.submitIntention();
     assert.equal(saved.phase, 'success');
     assert.equal(saved.intentions[0].privacy_scope, 'PRIVATE');
+    shell.setWorkCategory('SPIRITUAL');
+    const emptySpiritual = await shell.openOpportunities();
+    assert.equal(emptySpiritual.phase, 'empty');
+    shell.setWorkCategory('CORPORAL');
     const opportunities = await shell.openOpportunities();
     assert.equal(opportunities.phase, 'success');
     const signed = await shell.signupOpportunity(opportunities.opportunities[0].opportunity_id);

@@ -77,6 +77,7 @@ export default function App() {
             <PrimaryButton label="Priest human queue" onPress={() => run(() => shell.openPriestQueue())} />
             <PrimaryButton label="Prayer intentions" onPress={() => run(() => shell.openIntentions())} />
             <PrimaryButton label="Mercy opportunities" onPress={() => run(() => shell.openOpportunities())} />
+            <PrimaryButton label="Reload profile" onPress={() => run(() => shell.refreshProfile())} />
             <PrimaryButton label="Learn" onPress={() => run(() => shell.openLearn())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
@@ -87,6 +88,7 @@ export default function App() {
             <Body>Participating churches</Body>
             <Muted>{view.status}</Muted>
             <Field label="City" value={view.city} onChangeText={(value) => setView({...shell.setCity(value)})} />
+            <Field label="Region" value={view.region} onChangeText={(value) => setView({...shell.setRegion(value)})} />
             <PrimaryButton label="Search churches" onPress={() => run(() => shell.openChurches())} />
             {view.churches.map((church) => (
               <Card
@@ -113,6 +115,8 @@ export default function App() {
           <>
             <Body>Testimonies</Body>
             <Muted>{view.status}</Muted>
+            <Field label="Subject" value={view.testimonyQuery} onChangeText={(value) => setView({...shell.setTestimonyQuery(value)})} />
+            <PrimaryButton label="Search testimonies" onPress={() => run(() => shell.openTestimonies())} />
             {(view.testimonies || []).map((item) => (
               <Card key={item.testimony_id} title={item.title} meta={`${item.speaker_role} · ${(item.subject_tags || []).join(', ')}`} />
             ))}
@@ -177,6 +181,8 @@ export default function App() {
           <>
             <Body>Mercy opportunities</Body>
             <Muted>{view.status}</Muted>
+            <Field label="Work category" value={view.workCategory} onChangeText={(value) => setView({...shell.setWorkCategory(value)})} placeholder="CORPORAL or SPIRITUAL" />
+            <PrimaryButton label="Filter opportunities" onPress={() => run(() => shell.openOpportunities())} />
             {view.opportunities.map((item) => (
               <Card
                 key={item.opportunity_id}

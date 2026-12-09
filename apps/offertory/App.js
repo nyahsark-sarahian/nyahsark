@@ -71,6 +71,7 @@ export default function App() {
             <PrimaryButton label="Saved parishes" onPress={() => run(() => shell.openSaved())} />
             <PrimaryButton label="Annual budget" onPress={() => run(() => shell.openBudget())} />
             <PrimaryButton label="Recurring plans" onPress={() => run(() => shell.openPlans())} />
+            <PrimaryButton label="Named intents" onPress={() => run(() => shell.openIntents())} />
             <Muted>{view.status}</Muted>
             {view.parishes.map((parish) => (
               <Card
@@ -116,6 +117,7 @@ export default function App() {
                   accessibilityHint="Uncharged intent only"
                 />
                 <PrimaryButton label="Record uncharged give-intent" onPress={() => run(() => shell.submitGiveIntent())} />
+                <PrimaryButton label="Record named uncharged intent" onPress={() => run(() => shell.submitNamedIntent())} />
                 <PrimaryButton label="Record uncharged monthly plan" onPress={() => run(() => shell.createRecurringPlan())} />
               </>
             ) : null}
@@ -219,8 +221,32 @@ export default function App() {
               <Card
                 key={plan.plan_id}
                 title={`${plan.cadence} · ${(plan.amount_cents / 100).toFixed(2)}`}
-                meta={`${plan.status} · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))} · tap to pause`}
-                onPress={plan.status === 'ACTIVE' ? () => run(() => shell.pausePlan(plan.plan_id, plan.version)) : undefined}
+                meta={`${plan.status} · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))}`}
+                onPress={plan.status === 'ACTIVE' ? () => run(() => shell.pausePlan(plan.plan_id, plan.version)) : plan.status === 'PAUSED' ? () => run(() => shell.resumePlan(plan.plan_id, plan.version)) : undefined}
+              />
+            ))}
+            {view.plans.some((plan) => plan.status === 'ACTIVE' || plan.status === 'PAUSED') ? (
+              <PrimaryButton
+                label="Cancel first open plan"
+                onPress={() => {
+                  const plan = view.plans.find((item) => item.status === 'ACTIVE' || item.status === 'PAUSED');
+                  return run(() => shell.cancelPlan(plan.plan_id, plan.version));
+                }}
+              />
+            ) : null}
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'intents' ? (
+          <>
+            <Body>Named uncharged intents</Body>
+            <Muted>{view.status}</Muted>
+            {(view.intents || []).map((item) => (
+              <Card
+                key={item.intent_id}
+                title={item.donor_reference}
+                meta={`${item.visibility} · ${(item.amount_cents / 100).toFixed(2)} · charged: ${String(Boolean(item.charged))}`}
               />
             ))}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />

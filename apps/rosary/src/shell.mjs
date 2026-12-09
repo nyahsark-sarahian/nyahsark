@@ -282,6 +282,39 @@ export function createRosaryShell({session, client} = {}) {
         }
       });
     },
+    async refreshAccount() {
+      return run(async () => {
+        account = await client.me();
+        if (account.storefront_inferred) throw new Error('Rosary app refused a storefront inference.');
+        route = 'home';
+        phase = 'success';
+        status = 'Member prayer account reloaded. Hardware pairing is unavailable.';
+      });
+    },
+    async pairDevice() {
+      return run(async () => {
+        const caps = await client.listCapabilities();
+        const cap = (caps.items || []).find((item) => item.pairing_supported && !item.lighting_supported);
+        if (!cap) throw new Error('No lighting-off capability is recorded.');
+        const registered = await client.registerDevice({
+          requestId: newRequestId('ros'),
+          capabilityId: cap.capability_id,
+          publicLabel: 'Local sandbox bead (not live)',
+          serialToken: 'sandbox-bead-serial1'
+        });
+        if (registered.hardware_claim_verified || registered.lighting || registered.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        const payload = await client.listDevices();
+        devices = Array.isArray(payload.items) ? payload.items : [];
+        route = 'devices';
+        phase = devices.length ? 'success' : 'empty';
+        status = 'Device recorded. Lighting and crucifix counts stay unavailable.';
+        if (payload.hardware || payload.lighting || payload.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+      });
+    },
     openHome() {
       route = 'home';
       phase = account ? 'success' : 'empty';

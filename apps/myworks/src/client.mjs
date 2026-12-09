@@ -16,10 +16,12 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     me() {
       return json('/api/myworks/profiles/me');
     },
-    listChurches({city = ''} = {}) {
+    listChurches({city = '', region = ''} = {}) {
       const params = new URLSearchParams();
-      const value = String(city || '').trim();
-      if (value) params.set('city', value);
+      const cityValue = String(city || '').trim();
+      const regionValue = String(region || '').trim();
+      if (cityValue) params.set('city', cityValue);
+      if (regionValue) params.set('region', regionValue);
       const suffix = params.toString() ? `?${params}` : '';
       return json(`/api/myworks/churches${suffix}`);
     },
@@ -53,8 +55,10 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
         body: JSON.stringify({request_id: requestId, intention_text: intentionText})
       });
     },
-    listOpportunities() {
-      return json('/api/myworks/opportunities');
+    listOpportunities({workCategory = ''} = {}) {
+      const value = String(workCategory || '').trim();
+      const suffix = value ? `?work_category=${encodeURIComponent(value)}` : '';
+      return json(`/api/myworks/opportunities${suffix}`);
     },
     signupOpportunity({requestId, opportunityId}) {
       return json(`/api/myworks/opportunities/${encodeURIComponent(opportunityId)}/signup`, {

@@ -100,13 +100,28 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
         })
       });
     },
-    changeRecurringPlan({requestId, planId, expectedVersion, action}) {
+    changeRecurringPlan({requestId, planId, expectedVersion, action, amountCents, effectiveFrom}) {
       return json(`/api/offertory/recurring-plans/${encodeURIComponent(planId)}/change`, {
         method: 'POST',
         body: JSON.stringify({
           request_id: requestId,
           expected_version: expectedVersion,
-          action
+          action,
+          amount_cents: amountCents,
+          effective_from: effectiveFrom
+        })
+      });
+    },
+    listIntents() {
+      return json('/api/offertory/intents');
+    },
+    createNamedIntent({requestId, fundId, amountCents}) {
+      return json('/api/offertory/intents', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          fund_id: fundId,
+          amount_cents: amountCents
         })
       });
     },

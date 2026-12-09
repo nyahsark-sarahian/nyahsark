@@ -30,6 +30,7 @@ export function createOffertoryShell({client, session} = {}) {
   let plans = [];
   let confirmation = null;
   let statement = null;
+  let intents = [];
   let error = null;
   let status = APP_NOTICE;
 
@@ -56,6 +57,7 @@ export function createOffertoryShell({client, session} = {}) {
       plans,
       confirmation,
       statement,
+      intents,
       error,
       status,
       session: session.getSession(),
@@ -130,6 +132,7 @@ export function createOffertoryShell({client, session} = {}) {
       plans = [];
       confirmation = null;
       statement = null;
+      intents = [];
       error = null;
       status = APP_NOTICE;
       return view();
@@ -348,6 +351,85 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'plans';
         phase = plans.length ? 'success' : 'empty';
         status = 'Plan paused. Scheduled charge stays disabled.';
+      });
+    },
+    async resumePlan(planId, expectedVersion, effectiveFrom = '2026-12-15') {
+      return run(async () => {
+        rejectCharged(await client.changeRecurringPlan({
+          requestId: newRequestId('ofr'),
+          planId,
+          expectedVersion,
+          action: 'RESUME',
+          effectiveFrom
+        }));
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = 'Plan resumed. Scheduled charge stays disabled.';
+      });
+    },
+    async changePlanAmount(planId, expectedVersion, amountCents) {
+      return run(async () => {
+        rejectCharged(await client.changeRecurringPlan({
+          requestId: newRequestId('ofr'),
+          planId,
+          expectedVersion,
+          action: 'CHANGE_AMOUNT',
+          amountCents
+        }));
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = 'Plan amount changed. Nothing was charged.';
+      });
+    },
+    async cancelPlan(planId, expectedVersion) {
+      return run(async () => {
+        rejectCharged(await client.changeRecurringPlan({
+          requestId: newRequestId('ofr'),
+          planId,
+          expectedVersion,
+          action: 'CANCEL'
+        }));
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = 'Plan cancelled. Nothing was charged.';
+      });
+    },
+    async openIntents() {
+      return run(async () => {
+        const listed = await client.listIntents();
+        intents = Array.isArray(listed.items) ? listed.items : [];
+        if (intents.some((item) => item.charged || item.payment_attempted)) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        route = 'intents';
+        phase = intents.length ? 'success' : 'empty';
+        status = intents.length
+          ? 'Named uncharged intents only. Anonymous give-intents stay separate.'
+          : 'No named uncharged intent yet.';
+      });
+    },
+    async submitNamedIntent() {
+      return run(async () => {
+        if (!session.getSession()) throw new Error('Sign in to record a named give-intent.');
+        if (!selectedFundId) throw new Error('Choose a parish fund.');
+        const amountCents = parseAmountToCents(amountText);
+        if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
+        rejectCharged(await client.createNamedIntent({
+          requestId: newRequestId('ofr'),
+          fundId: selectedFundId,
+          amountCents
+        }));
+        const listed = await client.listIntents();
+        intents = Array.isArray(listed.items) ? listed.items : [];
+        route = 'intents';
+        phase = intents.length ? 'success' : 'empty';
+        status = 'Named uncharged intent recorded. No payment was attempted.';
       });
     },
     backToDirectory() {

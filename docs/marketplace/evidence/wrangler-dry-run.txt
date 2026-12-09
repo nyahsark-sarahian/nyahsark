@@ -1,0 +1,12 @@
+COMMAND
+$env:WRANGLER_SEND_METRICS='false'
+npm run deploy:dry
+
+OBSERVED RESULT
+Wrangler 4.165.0 read 24 files from the existing public assets directory, prepared a 5.51 KiB / 1.89 KiB gzip bundle, reported only the repository's existing Worker/assets/public-origin bindings, and printed:
+
+--dry-run: exiting now.
+
+Exit code: 0
+
+No upload or deployment occurred. This file is a concise retained record, not a claim that production deployment configuration was approved.

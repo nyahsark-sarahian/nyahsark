@@ -1,0 +1,15 @@
+# Domain schema and migrations
+
+Migration `marketplace/migrations/0001_marketplace.sql` creates the local marketplace database. `0001_marketplace_rollback.sql` drops it. `schema_migrations` makes a second apply a no-op until rollback.
+
+The schema is not applied to the catalog database. Money is integer cents. Commission is integer basis points plus an optional integer flat fee. There is no floating-point money column and no `images[]` array. Media rows live in `listing_media`.
+
+Included tables cover users, role grants, role-change events, sessions, MFA enrollment state, maker profiles, capability snapshots, agreement acceptances, balances, commission policies and overrides, listings, compliance, state events, orders, suborders, immutable snapshots, encrypted shipping envelopes, address lifecycle events, carts and cart lines, inventory reservation requests, reservations, quotes, blocked checkout attempts, provider order bindings and reconciliations, payment, transfer, refund, dispute, and fee-estimate ledgers, webhook receipts, double-entry ledger lines, Connect mock-onboarding tokens, one-use listing-activation authorizations, fulfillments, return cases, a disabled notification outbox, versioned tax rules, synthetic tax rates, tax facts, and audit events.
+
+`feature_gates.enabled` is checked to `0` and updates are aborted. `orders.checkout_activated` and `catalog_exported` are checked to `0`. Transfer and refund rows are checked to `adapter='local_mock'` and `executed=0`. Notification rows are checked to `delivery_state='disabled'`. User labels cannot contain `@`. Connect references must match `fixture_*` or be null.
+
+There is no `onboarding_complete` column. Sale eligibility is derived from maker country, approval, the current draft agreement version, the latest verified capability snapshot, compliance, publication, media, price, and dimensions. A trigger aborts `available_to_buy` when those conditions are absent. Inserting that sale state directly is also aborted, so media and compliance have to exist before the transition.
+
+Every table declared append-only by this module has database triggers rejecting both `UPDATE` and `DELETE`. That includes snapshots, agreements, capability rows, quotes, address lifecycle events, audit rows, financial and double-entry ledgers, webhook receipts, role-change events, commission policies/overrides, provider bindings/reconciliations, and other immutable evidence. Lifecycle tables remain narrowly mutable only where the tested state machine requires it.
+
+The synthetic fixture commission row is version 1, 800 basis points, zero flat fee, bearer `maker`, calculation base `merchandise_plus_shipping`, rounding `half_up`, and status `fixture_effective_not_approved`. It exists so exact arithmetic and snapshots can be tested; it is not an owner, counsel, tax, or accounting approval and is not a production rate. The tax rule row leaves thresholds null and shipping taxability `unresolved`. The California 800 basis-point tax row is marked `fixture_not_a_registration`.

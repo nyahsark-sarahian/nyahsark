@@ -1,0 +1,24 @@
+Initial pre-remediation browser walkthrough
+
+Local preview: http://127.0.0.1:8791
+Date: 2026-11-26
+Preview process was the marketplace local-preview script. No deployment.
+
+Observed:
+- Home showed "Art that carries meaning.", the preserved contact line, and the synthetic-preview banner.
+- Collection sorted by price low to high and filtered to available showed Fixture Rosary at $28.00, Fixture Icon at $120.00, and Fixture Painting at $640.00. Fixture Statue was not in that filter.
+- Unfiltered Sarah's order showed Fixture Icon (Available to buy), Fixture Statue (Display only), Fixture Print (Sold out), Fixture Rosary, Fixture Painting, and Fixture Vessel (Display only).
+- Fixture Icon page showed Synthetic Studio Olive, CA, Available to buy, $120.00, devotional notes, quantity, and Add to Cart. The HTML response also contained 120 × 80 × 40 mm.
+- Fixture Statue HTML contained "Inquire About Piece".
+- Cart after adding the icon showed shipping $8.00, fixture tax $10.24, commission $18.00, payout estimate $110.00, total $138.24, and fee bearer unassigned_pending_approval. This arithmetic is historical evidence from before commission-policy remediation; current arithmetic is covered by the 41-test marketplace suite and must not be inferred from this old walkthrough.
+- Checkout without a session returned unauthorized.
+- A synthetic buyer session has no password field. Orders then showed ord_multi split across Olive and Willow, a tracking link, itemized shipping and tax, the delayed order, and the manual-review order. The other buyer's dispute order was not listed.
+- Olive's maker studio showed capability charges 1, payouts 1, requirements blocked 0, and stated that a return URL is not proof and no account-link URL is stored.
+- Olive's maker page showed California, approved, and the three listing labels.
+- Admin queue showed Cedar pending and the other studios. Approval of mk_cedar at aal1 returned aal2_required.
+- Checkout with the buyer session returned "Checkout is not activated" and a blocked_checkout_gate attempt. No charge was made.
+- Phone viewport innerWidth was 390. Gallery images loaded with alt text.
+
+Tool note: pointer clicks focused links and buttons but did not activate them. Enter and the page's own form submit did. The embedded form navigation omitted Origin; same-origin fetch from the page succeeded. The server now accepts a missing Origin only for non-JSON posts on 127.0.0.1 and still rejects a foreign Origin.
+
+The preview was stopped after evidence capture. Independent verification confirmed that port 8791 was closed. The four PNGs record the synthetic home, filtered collection, artwork, and fixture-session pages; the no-script two-maker cart and maker/admin workflows are additionally covered at the request level by `browser-workflow-regressions.test.mjs`.

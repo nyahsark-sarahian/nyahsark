@@ -267,7 +267,18 @@ test('sale output requires membership, revision column, and revision snapshot to
   assert.equal(saleItem.offered_for_sale, true);
   assert.equal(saleItem.sale_ready, true);
   assert.equal(saleItem.base_price_cents, 2000);
-  assert.equal((await getPublicArtwork(DB, 'revision-and-membership-sale')).sale_ready, true);
+  assert.equal(typeof saleItem.membership_id, 'string');
+  assert.equal(typeof saleItem.artwork_id, 'string');
+  assert.equal(typeof saleItem.membership_content_hash, 'string');
+  assert.equal(typeof saleItem.artwork_revision_hash, 'string');
+  const saleDetail = await getPublicArtwork(DB, 'revision-and-membership-sale');
+  assert.equal(saleDetail.sale_ready, true);
+  assert.equal(saleDetail.membership_id, saleItem.membership_id);
+  for (const stable of ['column-display-snapshot-sale', 'column-sale-snapshot-display']) {
+    const displayOnly = listed.items.find((item) => item.id === stable);
+    assert.equal(displayOnly.membership_id, undefined);
+    assert.equal(displayOnly.artwork_id, undefined);
+  }
 
   assert.deepEqual((await listPublicCatalog(DB, {availability: 'in_stock'})).items.map((item) => item.id), [
     'revision-and-membership-sale'

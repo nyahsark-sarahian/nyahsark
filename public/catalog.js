@@ -5,6 +5,9 @@ const CART_STOREFRONTS = Object.freeze({
   'catholic-christian': 'nyahsark.cart.v1.catholic-christian',
   'hebrew-jewish': 'nyahsark.cart.v1.hebrew-jewish'
 });
+const PUBLICATION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+const MEMBERSHIP_HASH = /^[a-f0-9]{64}$/;
+const REVISION_HASH = /^[A-Za-z0-9._:-]{16,128}$/;
 const BIDI_CONTROLS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 const CATALOG_SORTS = Object.freeze({store: 'store', price_asc: 'price_asc', price_desc: 'price_desc'});
 const CATALOG_AVAILABILITY = Object.freeze({
@@ -301,8 +304,61 @@ export function normalizeArtwork(raw, storefront = '') {
     photos,
     configurations: enabled,
     store_position: integer(raw.store_position) ? raw.store_position : null,
-    seo: normalizeSeoProjection(raw.seo)
+    seo: normalizeSeoProjection(raw.seo),
+    artwork_id: PUBLICATION_ID.test(text(raw.artwork_id)) ? raw.artwork_id : null,
+    membership_id: PUBLICATION_ID.test(text(raw.membership_id)) ? raw.membership_id : null,
+    membership_content_version: integer(raw.membership_content_version, 1) ? raw.membership_content_version : null,
+    membership_content_hash: MEMBERSHIP_HASH.test(text(raw.membership_content_hash)) ? raw.membership_content_hash : null,
+    artwork_revision_id: PUBLICATION_ID.test(text(raw.revision_id || raw.artwork_revision_id)) ? (raw.revision_id || raw.artwork_revision_id) : null,
+    artwork_revision_hash: REVISION_HASH.test(text(raw.artwork_revision_hash)) ? raw.artwork_revision_hash : null
   };
+}
+
+export function cartOfferFromArtwork(artwork) {
+  if (!artwork || artwork.offered_for_sale !== true || artwork.sale_ready !== true) return null;
+  if (!PUBLICATION_ID.test(text(artwork.artwork_id))) return null;
+  if (!PUBLICATION_ID.test(text(artwork.membership_id))) return null;
+  if (!integer(artwork.membership_content_version, 1)) return null;
+  if (!MEMBERSHIP_HASH.test(text(artwork.membership_content_hash))) return null;
+  if (!PUBLICATION_ID.test(text(artwork.artwork_revision_id || artwork.revision_id))) return null;
+  if (!REVISION_HASH.test(text(artwork.artwork_revision_hash))) return null;
+  return {
+    artwork_id: artwork.artwork_id,
+    membership_id: artwork.membership_id,
+    membership_content_version: artwork.membership_content_version,
+    membership_content_hash: artwork.membership_content_hash,
+    artwork_revision_id: artwork.artwork_revision_id || artwork.revision_id,
+    artwork_revision_hash: artwork.artwork_revision_hash
+  };
+}
+
+export function cartCapabilityStorageKey(storefrontSlug) {
+  return Object.hasOwn(CART_STOREFRONTS, storefrontSlug)
+    ? `nyahsark.cart.capability.v1.${storefrontSlug}`
+    : '';
+}
+
+export function cartSessionStorageKey(storefrontSlug) {
+  return Object.hasOwn(CART_STOREFRONTS, storefrontSlug)
+    ? `nyahsark.cart.session.v1.${storefrontSlug}`
+    : '';
+}
+
+export function encodeGuestCartCapability(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length !== 32) return '';
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+export function serverCartPath(storefrontSlug, cartId = '', action = '') {
+  if (!Object.hasOwn(CART_STOREFRONTS, storefrontSlug)) return '';
+  const base = `/api/storefronts/${storefrontSlug}/cart`;
+  if (!cartId) return base;
+  const encoded = encodeURIComponent(cartId);
+  if (action === 'quote') return `${base}/${encoded}/quote`;
+  if (action === 'lines') return `${base}/${encoded}/lines`;
+  return `${base}/${encoded}`;
 }
 
 export function configurationPrice(artwork, configuration) {
@@ -341,6 +397,57 @@ export function cartStorageKey(storefrontSlug) {
   return Object.hasOwn(CART_STOREFRONTS, storefrontSlug)
     ? CART_STOREFRONTS[storefrontSlug]
     : CART_STOREFRONTS['catholic-christian'];
+}
+
+function readCartSession(storefrontSlug) {
+  const key = cartSessionStorageKey(storefrontSlug);
+  if (!key) return null;
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || 'null');
+    if (!raw || typeof raw !== 'object') return null;
+    if (!PUBLICATION_ID.test(text(raw.cart_id))) return null;
+    const version = Number(raw.version);
+    return {
+      cart_id: raw.cart_id,
+      version: integer(version, 1) ? version : 1
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCartSession(storefrontSlug, session) {
+  const key = cartSessionStorageKey(storefrontSlug);
+  if (!key || !session?.cart_id) return;
+  try {
+    localStorage.setItem(key, JSON.stringify({
+      cart_id: session.cart_id,
+      version: integer(session.version, 1) ? session.version : 1
+    }));
+  } catch { /* storage can be unavailable */ }
+}
+
+function guestCartCapability(storefrontSlug) {
+  const key = cartCapabilityStorageKey(storefrontSlug);
+  if (!key) return '';
+  try {
+    const existing = localStorage.getItem(key);
+    if (typeof existing === 'string' && /^[A-Za-z0-9_-]{43}$/.test(existing)) return existing;
+    const bytes = new Uint8Array(32);
+    if (!globalThis.crypto?.getRandomValues) return '';
+    globalThis.crypto.getRandomValues(bytes);
+    const encoded = encodeGuestCartCapability(bytes);
+    if (!encoded) return '';
+    localStorage.setItem(key, encoded);
+    return encoded;
+  } catch {
+    return '';
+  }
+}
+
+function serverCartHeaders(storefrontSlug) {
+  const capability = guestCartCapability(storefrontSlug);
+  return capability ? { 'X-Nyahsark-Cart-Capability': capability } : {};
 }
 
 function activeCartStorefront() {
@@ -386,12 +493,63 @@ function updateCartCount(cart, storefrontSlug = activeCartStorefront()) {
   document.querySelectorAll('.cart-count').forEach(node => { node.textContent = String(count); node.setAttribute('aria-label', `${count} item${count === 1 ? '' : 's'} in cart`); });
 }
 
-function addToCart(artworkId, configurationId, storefrontSlug = activeCartStorefront()) {
+function addToCart(artwork, configurationId, storefrontSlug = activeCartStorefront()) {
+  const artworkId = typeof artwork === 'string' ? artwork : artwork?.id;
   const cart = readCart(storefrontSlug);
   const existing = cart.find(item => item.artwork_id === artworkId && item.configuration_id === configurationId);
   if (existing) existing.quantity = Math.min(MAX_LINE_QUANTITY, existing.quantity + 1);
   else cart.push({ artwork_id: artworkId, configuration_id: configurationId, quantity: 1 });
   writeCart(cart, storefrontSlug);
+  if (storefrontSlug === 'catholic-christian' && artwork && typeof artwork === 'object') {
+    syncCatholicServerCartLine(artwork, configurationId).catch(() => {});
+  }
+}
+
+async function ensureCatholicServerCart() {
+  const slug = 'catholic-christian';
+  const existing = readCartSession(slug);
+  if (existing) return existing;
+  const opened = await api(serverCartPath(slug), {
+    method: 'POST',
+    headers: serverCartHeaders(slug),
+    body: JSON.stringify({ idempotency_key: `open-${slug}` })
+  });
+  const session = {
+    cart_id: opened.cart_id,
+    version: integer(opened.version, 1) ? opened.version : 1
+  };
+  writeCartSession(slug, session);
+  return session;
+}
+
+async function syncCatholicServerCartLine(artwork, configurationId) {
+  const offer = cartOfferFromArtwork(artwork);
+  if (!offer || !PUBLICATION_ID.test(text(configurationId))) return null;
+  const session = await ensureCatholicServerCart();
+  const lineId = `line-${artwork.id}-${configurationId}`.replace(/[^A-Za-z0-9._:-]/g, '-').slice(0, 80);
+  if (!PUBLICATION_ID.test(lineId)) return null;
+  const result = await api(serverCartPath('catholic-christian', session.cart_id, 'lines'), {
+    method: 'POST',
+    headers: serverCartHeaders('catholic-christian'),
+    body: JSON.stringify({
+      idempotency_key: `add-${lineId}`,
+      expected_version: session.version,
+      line_id: lineId,
+      artwork_id: offer.artwork_id,
+      membership_id: offer.membership_id,
+      membership_content_version: offer.membership_content_version,
+      membership_content_hash: offer.membership_content_hash,
+      artwork_revision_id: offer.artwork_revision_id,
+      artwork_revision_hash: offer.artwork_revision_hash,
+      configuration_id: configurationId,
+      quantity: 1
+    })
+  });
+  writeCartSession('catholic-christian', {
+    cart_id: result.cart_id || session.cart_id,
+    version: integer(result.version, 1) ? result.version : session.version
+  });
+  return result;
 }
 
 function mainPhoto(artwork) {
@@ -451,7 +609,7 @@ function purchaseControls(artwork, context = LEGACY_CATHOLIC_ARTWORK) {
   select.addEventListener('change', updatePrice);
   label.append(select); container.append(label, priceLine);
   const add = element('button', 'Add to cart', { type: 'button', className: 'button' });
-  add.addEventListener('click', () => { addToCart(artwork.id, select.value, context.slug); add.textContent = 'Added'; setTimeout(() => { add.textContent = 'Add to cart'; }, 1200); });
+  add.addEventListener('click', () => { addToCart(artwork, select.value, context.slug); add.textContent = 'Added'; setTimeout(() => { add.textContent = 'Add to cart'; }, 1200); });
   container.append(add); updatePrice();
   return container;
 }
@@ -798,6 +956,22 @@ function renderQuote(payload) {
 }
 
 async function requestQuote(address = null, serviceId = null) {
+  const slug = activeCartStorefront();
+  if (slug === 'catholic-christian') {
+    const session = readCartSession(slug);
+    if (session) {
+      return api(serverCartPath(slug, session.cart_id, 'quote'), {
+        method: 'POST',
+        headers: serverCartHeaders(slug),
+        body: JSON.stringify({
+          idempotency_key: `quote-${session.cart_id}`,
+          expected_version: session.version,
+          delivery_address: address,
+          shipping_service_id: serviceId || null
+        })
+      });
+    }
+  }
   const items = cartPayload();
   if (!items.length) return null;
   return api('/api/cart/quote', { method: 'POST', body: JSON.stringify({ items, delivery_address: address, shipping_service_id: serviceId || null }) });

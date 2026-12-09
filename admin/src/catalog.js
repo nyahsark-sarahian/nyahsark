@@ -686,6 +686,21 @@ async function hydratePublic(database, row, loaded = null, {includeStorefrontMet
   };
   if (membership) {
     item.storefront_slug = membership.storefront_slug;
+    if (
+      saleReady
+      && typeof row.id === 'string'
+      && typeof row.membership_id === 'string'
+      && Number.isInteger(Number(row.membership_content_version))
+      && Number(row.membership_content_version) >= 1
+      && typeof row.membership_content_hash === 'string'
+      && typeof row.artwork_revision_hash === 'string'
+    ) {
+      item.artwork_id = row.id;
+      item.membership_id = row.membership_id;
+      item.membership_content_version = Number(row.membership_content_version);
+      item.membership_content_hash = row.membership_content_hash;
+      item.artwork_revision_hash = row.artwork_revision_hash;
+    }
     if (row.seo_title != null || row.meta_description != null) {
       const seoTitle = publicSeoText(row.seo_title, {required: true, maximumCodePoints: 160, maximumBytes: 512});
       const metaDescription = publicSeoText(row.meta_description, {maximumCodePoints: 320, maximumBytes: 2048});

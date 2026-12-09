@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { configurationPrice, formatEighths, idempotencyKeyForQuote, money, normalizeArtwork, sanitizeCart, catholicCatalogListAllowed } from '../../public/catalog.js';
+import {
+  cartCapabilityStorageKey,
+  cartOfferFromArtwork,
+  cartSessionStorageKey,
+  cartStorageKey,
+  configurationPrice,
+  encodeGuestCartCapability,
+  formatEighths,
+  idempotencyKeyForQuote,
+  money,
+  normalizeArtwork,
+  sanitizeCart,
+  catholicCatalogListAllowed,
+  serverCartPath
+} from '../../public/catalog.js';
 
 test('cart persistence contains references and quantities only', () => {
   const cart = sanitizeCart([
@@ -70,12 +84,39 @@ test('Catholic scoped listings are sale-ready only with price, stock, and packin
     offered_for_sale: true,
     base_price_cents: 5000,
     available_quantity: 4,
+    artwork_id: '10000000-0000-5000-8000-000000000001',
+    membership_id: 'membership-sale-001',
+    membership_content_version: 1,
+    membership_content_hash: 'a'.repeat(64),
+    revision_id: '10000000-0000-5001-8000-000000000001',
+    artwork_revision_hash: 'revision-hash-value-01',
     configurations: [{
       id: 'frame_a', label: 'Frame', enabled: true, price_add_on_cents: 0, packing_profile_id: 'pack_a'
     }]
   }, 'catholic-christian');
   assert.equal(art.offered_for_sale, true);
   assert.equal(art.sale_ready, true);
+  const offer = cartOfferFromArtwork(art);
+  assert.equal(offer.artwork_id, art.artwork_id);
+  assert.equal(offer.membership_id, art.membership_id);
+  assert.equal(cartOfferFromArtwork({...art, offered_for_sale: false}), null);
+});
+
+test('guest cart storage and server-cart paths stay separate by storefront', () => {
+  assert.notEqual(cartStorageKey('catholic-christian'), cartStorageKey('hebrew-jewish'));
+  assert.notEqual(cartCapabilityStorageKey('catholic-christian'), cartCapabilityStorageKey('hebrew-jewish'));
+  assert.notEqual(cartSessionStorageKey('catholic-christian'), cartSessionStorageKey('hebrew-jewish'));
+  assert.equal(cartCapabilityStorageKey('invented-store'), '');
+  assert.equal(serverCartPath('catholic-christian'), '/api/storefronts/catholic-christian/cart');
+  assert.equal(
+    serverCartPath('catholic-christian', 'cart-00000001', 'quote'),
+    '/api/storefronts/catholic-christian/cart/cart-00000001/quote'
+  );
+  assert.equal(serverCartPath('hebrew-jewish', 'cart-00000002', 'lines'), '/api/storefronts/hebrew-jewish/cart/cart-00000002/lines');
+  assert.equal(serverCartPath('invented-store'), '');
+  const capability = encodeGuestCartCapability(new Uint8Array(32).fill(7));
+  assert.equal(capability.length, 43);
+  assert.match(capability, /^[A-Za-z0-9_-]{43}$/);
 });
 
 test('an explicit main photo is not overridden by sequence order', () => {

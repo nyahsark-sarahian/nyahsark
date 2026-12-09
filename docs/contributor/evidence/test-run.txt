@@ -1,0 +1,49 @@
+START 2026-11-26T17:42:56.1977523-05:00
+✔ AES-256-GCM round-trips JSON and uses a fresh 96-bit IV for every encryption (6.6282ms)
+✔ missing, malformed, or wrong-length secret configuration fails closed without exposing material (0.6612ms)
+✔ wrong key, AAD changes, and envelope tampering fail AES-GCM authentication (1.8923ms)
+✔ the authenticated envelope binds the key ID even when two IDs contain identical key material (0.6718ms)
+✔ key IDs permit rotation while retained old keys continue to decrypt old records (0.8619ms)
+✔ health exposes immutable disabled switches and no remote calls (19.8882ms)
+✔ real registration is closed and a labeled synthetic draft does not verify anyone (12.2934ms)
+✔ bootstrap prepares a local handoff without recording the password (4.1258ms)
+✔ pre-change admin session cannot read applications and client role claims are ignored (8.5665ms)
+✔ Sarah keeps no contributor privilege and an unknown subject is denied (3.6632ms)
+✔ motivation stays sealed from skills review and prohibited decisions do not reject (8.0034ms)
+✔ another applicant cannot read this application and project managers see no vetting list (4.7162ms)
+✔ identity webhook rejects replay, stale events, and provider failure does not reject the applicant (5.2319ms)
+✔ uploads reject active content and keep bytes out of D1 (4.5387ms)
+✔ skill suggestions stay unverified and ignore prohibited fields and prompt injection (0.332ms)
+✔ agreement and adverse-action engines fail closed without counsel approval (0.1918ms)
+✔ sandbox teams stay isolated and productive assignment grants no access (4.5334ms)
+✔ fresh install and rollback leave no contributor tables (7.1308ms)
+✔ schema has no prohibited plaintext columns and productive assignment cannot be active (2.8498ms)
+✔ illegal application transition and last superadmin are enforced by the database (2.9926ms)
+✔ public and applicant pages expose accessible structure and no tracking (20.7986ms)
+✔ contributor source does not call the network or embed a credential (1.7526ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 155.7444
+EXIT 0
+END 2026-11-26T17:42:56.4176851-05:00
+DIFFCHECK 0
+{"status":"blocked","reason":"production_provisioning_disabled","loginType":"email","displayAlias":"mark.grishaj","temporaryPasswordGenerated":false,"remoteAccountCreated":false,"passwordAbsentFromReport":true}
+BOOTSTRAP_PRODUCTION_EXIT 2
+{"status":"blocked","reason":"login_identifier_missing","loginType":"email","displayAlias":"mark.grishaj","temporaryPasswordGenerated":false,"remoteAccountCreated":false,"passwordAbsentFromReport":true}
+BOOTSTRAP_MISSING_EMAIL_EXIT 0
+ M .gitignore
+ M admin/package.json
+ M package.json
+?? admin/src/sensitive-data.js
+?? admin/test/sensitive-data.test.mjs
+?? contribute/
+?? docs/contributor/
+653f187e9017c6dc0d46d4ead25cbfb55d23555e
+feature/contributor-qualification-portal-20261126
+SBOM_EXIT 1
+SBOM_BYTES 0

@@ -6,4 +6,7 @@ node_modules/
 .local/
 coverage/
 test-results/
+*.handoff
+*.dpapi
+contribute/local-handoff/
 

@@ -1,0 +1,12 @@
+{
+  "name": "nyahsark-contribute-local",
+  "main": "src/server.js",
+  "compatibility_date": "2026-11-26",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "EXECUTION_ENVIRONMENT": "local",
+    "CONTRIBUTOR_ORIGIN": "http://127.0.0.1:8787",
+    "LOCAL_SYNTHETIC_DEMO": "no"
+  }
+}

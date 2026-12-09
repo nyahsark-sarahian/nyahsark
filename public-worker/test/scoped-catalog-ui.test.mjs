@@ -135,6 +135,7 @@ test('scoped normalization never falls back to nested shared-revision customer d
   assert.equal(scoped.description, '');
   assert.equal(scoped.category, null);
   assert.equal(scoped.offered_for_sale, false);
+  assert.equal(scoped.sale_ready, false);
   assert.equal(scoped.base_price_cents, null);
   assert.equal(scoped.width_eighths, null);
   assert.equal(scoped.height_eighths, null);
@@ -294,4 +295,35 @@ test('COM-05-03 Jewish catalog keeps cart, checkout, and Offertory out of that s
   assert.match(cart, /data-page="cart" data-storefront="catholic-christian"/);
   assert.equal(cart.includes('hebrew-jewish'), false);
   assert.equal(cart.includes('/offertory'), false);
+});
+
+test('storefront kind shells stay empty-honest and never invent Hebrew merchandise', () => {
+  const jewish = [
+    text('public/jewish/index.html'),
+    text('public/jewish/artwork.html'),
+    text('public/jewish/subjects/index.html'),
+    text('public/jewish/price-browse/index.html')
+  ];
+  for (const html of jewish) {
+    assert.equal(html.includes('/cart'), false);
+    assert.equal(html.includes('/checkout'), false);
+    assert.equal(html.includes('/offertory'), false);
+    assert.equal(/SKU|Buy now|Add to cart/i.test(html), false);
+  }
+  assert.match(text('public/jewish/subjects/index.html'), /truthfully empty/);
+  assert.match(text('public/catalog.js'), /No approved merchandise is published in this storefront/);
+
+  for (const path of [
+    'public/catholic/originals/index.html',
+    'public/catholic/rosaries/index.html',
+    'public/catholic/jewelry/index.html',
+    'public/catholic/statues/index.html',
+    'public/catholic/reproductions/index.html'
+  ]) {
+    const html = text(path);
+    assert.match(html, /empty result means none are currently published/i);
+    assert.equal(/distinct SKUs|actual specifications/.test(html), false);
+    assert.equal(html.includes('/offertory'), false);
+    assert.match(html, /Hebrew\/Jewish/);
+  }
 });

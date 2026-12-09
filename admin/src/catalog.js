@@ -1,4 +1,5 @@
 import {buildBaselineReconciliation} from './baseline.js';
+import {publicCatalogScope} from './catalog-scope.js';
 import {HttpError, assertText} from './http.js';
 import {MEDIA_LIMITS, mediaCapabilities} from './media.js';
 import {
@@ -605,22 +606,72 @@ export async function saveStoreOrder(database, payload, actor) {
   return {saved: true, version: payload.expected_version + 1, ordered_artwork_ids: ordered};
 }
 
-async function hydratePublic(database, row, loaded = null) {
+function publicLocale(value) {
+  if (typeof value !== 'string') return null;
+  const locale = value.trim();
+  return locale.length >= 2 && locale.length <= 16 && /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test(locale) ? locale : null;
+}
+
+function publicDirection(value) {
+  return value === 'ltr' || value === 'rtl' ? value : null;
+}
+
+function publicStorefrontSlug(value) {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(value) ? value : null;
+}
+
+const UNSAFE_PUBLIC_SEO = /[\p{Cc}\p{Cs}]|[\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]|[\u{110bd}\u{110cd}\u{13430}-\u{1343f}\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}]/u;
+
+function publicSeoText(value, {required = false, maximumCodePoints, maximumBytes}) {
+  if (typeof value !== 'string') return null;
+  let normalized;
+  try { normalized = value.normalize('NFKC'); } catch { return null; }
+  if (normalized !== value || (required && !normalized.trim()) || UNSAFE_PUBLIC_SEO.test(normalized)) return null;
+  if (Array.from(normalized).length > maximumCodePoints || new TextEncoder().encode(normalized).byteLength > maximumBytes) return null;
+  return normalized;
+}
+
+async function hydratePublic(database, row, loaded = null, {includeStorefrontMetadata = false} = {}) {
   const {snapshot} = loaded || await revisionData(database, row.published_revision_id, 'public');
-  const assessment = snapshot.offered_for_sale ? await getActiveAssessment(database, row.published_revision_id) : null;
-  const saleAllowed = !snapshot.offered_for_sale || ['allow', 'human_approved'].includes(assessment?.effective_decision);
-  const offeredForSale = snapshot.offered_for_sale && saleAllowed;
+  const membership = row.public_title == null ? null : {
+    storefront_slug: publicStorefrontSlug(row.storefront_slug),
+    title: row.public_title,
+    description: row.public_description || '',
+    category: row.taxonomy_label,
+    offeredForSale: row.membership_offered_for_sale === 1 || row.membership_offered_for_sale === true,
+    locale: publicLocale(row.membership_locale),
+    direction: publicDirection(row.membership_direction)
+  };
+  // A storefront membership may narrow a published revision to display-only, but it
+  // must never elevate a display-only revision into a sale listing. Both layers are
+  // independently reviewed and the shared revision remains the source of the sale
+  // prerequisites (price, dimensions, stock, configuration, and compliance).
+  const saleSource = asBool(row.revision_offered_for_sale)
+    && asBool(snapshot.offered_for_sale)
+    && (!membership || membership.offeredForSale);
+  const assessment = saleSource ? await getActiveAssessment(database, row.published_revision_id) : null;
+  const saleAllowed = !saleSource || ['allow', 'human_approved'].includes(assessment?.effective_decision);
+  const offeredForSale = Boolean(saleSource && saleAllowed);
   const available = offeredForSale && row.physical_stock != null ? row.physical_stock - row.reserved_stock : null;
-  return {
+  const saleReady = offeredForSale
+    && Number.isInteger(snapshot.base_price_cents) && snapshot.base_price_cents >= 1
+    && Number.isInteger(available) && available >= 1
+    && snapshot.configurations.some((configuration) =>
+      configuration.enabled
+      && configuration.packing_profile_id
+      && (Number.isInteger(configuration.price_add_on_cents)
+        || (Number.isInteger(configuration.full_price_cents) && configuration.full_price_cents >= 1)));
+  const item = {
     id: row.stable_id,
     revision_id: row.published_revision_id,
-    title: snapshot.title,
-    description: snapshot.description,
-    category: snapshot.category,
+    title: membership ? membership.title : snapshot.title,
+    description: membership ? membership.description : snapshot.description,
+    category: membership ? membership.category : snapshot.category,
     base_price_cents: offeredForSale ? snapshot.base_price_cents : null,
     width_eighths: snapshot.width_eighths,
     height_eighths: snapshot.height_eighths,
     offered_for_sale: offeredForSale,
+    sale_ready: saleReady,
     available_quantity: available,
     sold_out: offeredForSale && available === 0,
     store_position: row.store_position == null ? null : row.store_position + 1,
@@ -633,6 +684,25 @@ async function hydratePublic(database, row, loaded = null) {
       merchandise_price_cents: !offeredForSale || snapshot.base_price_cents == null ? null : snapshot.base_price_cents + configuration.price_add_on_cents
     }))
   };
+  if (membership) {
+    item.storefront_slug = membership.storefront_slug;
+    if (row.seo_title != null || row.meta_description != null) {
+      const seoTitle = publicSeoText(row.seo_title, {required: true, maximumCodePoints: 160, maximumBytes: 512});
+      const metaDescription = publicSeoText(row.meta_description, {maximumCodePoints: 320, maximumBytes: 2048});
+      if (!membership.storefront_slug || !membership.locale || !membership.direction || seoTitle == null || metaDescription == null) {
+        throw new HttpError(503, 'Catalog temporarily unavailable');
+      }
+      item.seo = {
+        title: seoTitle,
+        meta_description: metaDescription
+      };
+    }
+    if (includeStorefrontMetadata) {
+      item.locale = membership.locale;
+      item.direction = membership.direction;
+    }
+  }
+  return item;
 }
 
 const publicSaleAllowedSql = `(EXISTS(
@@ -650,63 +720,575 @@ const publicSaleAllowedSql = `(EXISTS(
    AND e.effective_decision IN ('allow','human_approved')
  ))`;
 
+const revisionSaleAgreementSql = `(r.offered_for_sale=1
+  AND coalesce(json_extract(r.snapshot_json,'$.offered_for_sale'),0)=1)`;
+
+function membershipSearchClause(query) {
+  const q = typeof query === 'string' ? query.trim().slice(0, 160) : '';
+  if (!q) return {sql: '1=1', values: []};
+  return {
+    sql: `(instr(lower(m.public_title),lower(?))>0 OR instr(lower(m.public_description),lower(?))>0 OR instr(lower(coalesce(m.taxonomy_label,'')),lower(?))>0)`,
+    values: [q, q, q]
+  };
+}
+
+function approvedStorefrontMediaSql(requireSeo = false) {
+  const seoJoins = requireSeo ? `
+  JOIN catalog_membership_seo_bindings sb ON sb.membership_id=m.id
+    AND sb.storefront_id=m.storefront_id
+    AND sb.membership_content_version=m.content_version
+    AND sb.membership_content_hash=m.content_hash
+  JOIN catalog_membership_seo_versions sv ON sv.membership_id=sb.membership_id
+    AND sv.storefront_id=sb.storefront_id
+    AND sv.membership_content_version=sb.membership_content_version
+    AND sv.membership_content_hash=sb.membership_content_hash
+    AND sv.seo_version=sb.seo_version
+    AND sv.seo_hash=sb.seo_hash` : '';
+  return `EXISTS (
+  SELECT 1 FROM catalog_membership_media mm
+  JOIN catalog_memberships m ON m.id=mm.membership_id
+  JOIN catalog_artwork_heads h ON h.artwork_id=m.artwork_id
+    AND h.archived_at IS NULL
+    AND h.published_revision_id IS NOT NULL
+  JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id
+    AND r.artwork_id=m.artwork_id
+  JOIN catalog_membership_revision_bindings b ON b.membership_id=m.id
+    AND b.storefront_id=m.storefront_id
+    AND b.membership_content_version=m.content_version
+    AND b.membership_content_hash=m.content_hash
+    AND b.artwork_revision_id=h.published_revision_id
+    AND b.artwork_revision_hash=r.content_hash${seoJoins}
+  WHERE mm.media_asset_id=a.id
+    AND m.artwork_id=a.artwork_id
+    AND m.storefront_id=?
+    AND m.publication_state='PUBLISHED'
+    AND mm.approval_ref IS NOT NULL
+    AND length(trim(mm.approval_ref))>=8
+)`;
+}
+
+async function storefrontSeoSchemaAvailable(database) {
+  try {
+    const row = await one(database.prepare(`SELECT
+      (SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN (
+        'catalog_membership_seo_migration_state','catalog_membership_seo_versions','catalog_membership_seo_bindings'
+      )) AS table_count,
+      (SELECT count(*) FROM sqlite_master WHERE type='index' AND name='catalog_membership_seo_schema_v1') AS sentinel_count,
+      (SELECT candidates_captured FROM catalog_membership_seo_migration_state
+        WHERE id='storefront-membership-seo-v1') AS candidates_captured`));
+    return Number(row?.table_count) === 3 && Number(row?.sentinel_count) === 1 && Number(row?.candidates_captured) === 1;
+  } catch (error) {
+    throw new HttpError(503, 'Catalog temporarily unavailable');
+  }
+}
+
+async function requireStorefrontSeoPublicReady(database, scope) {
+  const available = await storefrontSeoSchemaAvailable(database);
+  if (!available) throw new HttpError(503, 'Catalog temporarily unavailable');
+  try {
+    const row = await one(database.prepare(`SELECT count(*) AS invalid_count
+      FROM catalog_memberships m
+      LEFT JOIN catalog_artwork_heads h
+        ON h.artwork_id=m.artwork_id
+        AND h.archived_at IS NULL
+        AND h.published_revision_id IS NOT NULL
+      LEFT JOIN catalog_artwork_revisions r
+        ON r.id=h.published_revision_id AND r.artwork_id=m.artwork_id
+      LEFT JOIN catalog_membership_revision_bindings b
+        ON b.membership_id=m.id
+        AND b.storefront_id=m.storefront_id
+        AND b.membership_content_version=m.content_version
+        AND b.membership_content_hash=m.content_hash
+        AND b.artwork_revision_id=h.published_revision_id
+        AND b.artwork_revision_hash=r.content_hash
+      LEFT JOIN catalog_membership_seo_bindings sb
+        ON sb.membership_id=m.id
+        AND sb.storefront_id=m.storefront_id
+        AND sb.membership_content_version=m.content_version
+        AND sb.membership_content_hash=m.content_hash
+      LEFT JOIN catalog_membership_seo_versions sv
+        ON sv.membership_id=sb.membership_id
+        AND sv.storefront_id=sb.storefront_id
+        AND sv.membership_content_version=sb.membership_content_version
+        AND sv.membership_content_hash=sb.membership_content_hash
+        AND sv.seo_version=sb.seo_version
+        AND sv.seo_hash=sb.seo_hash
+      WHERE m.storefront_id=?
+        AND m.publication_state IN ('CATALOG_APPROVED','PUBLISHED')
+        AND (h.artwork_id IS NULL OR r.id IS NULL OR b.membership_id IS NULL OR sb.membership_id IS NULL OR sv.membership_id IS NULL)`).bind(scope.storefront_id));
+    if (Number(row?.invalid_count) !== 0) throw new HttpError(503, 'Catalog temporarily unavailable');
+    return true;
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(503, 'Catalog temporarily unavailable');
+  }
+}
+
+async function revalidateStorefrontPublicRows(database, scope, rows) {
+  if (!rows.length) return;
+  const ids = rows.map((row) => row.membership_id);
+  if (ids.some((id) => typeof id !== 'string' || !id)) throw new HttpError(503, 'Catalog temporarily unavailable');
+  const placeholders = ids.map(() => '?').join(',');
+  let current;
+  try {
+    current = await all(database.prepare(`SELECT
+        m.id AS membership_id,m.content_version AS membership_content_version,
+        m.content_hash AS membership_content_hash,h.published_revision_id,
+        r.content_hash AS artwork_revision_hash,sb.seo_version,sb.seo_hash
+      FROM catalog_memberships m
+      JOIN catalog_artwork_heads h ON h.artwork_id=m.artwork_id
+        AND h.archived_at IS NULL AND h.published_revision_id IS NOT NULL
+      JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id AND r.artwork_id=m.artwork_id
+      JOIN catalog_membership_revision_bindings b ON b.membership_id=m.id
+        AND b.storefront_id=m.storefront_id
+        AND b.membership_content_version=m.content_version
+        AND b.membership_content_hash=m.content_hash
+        AND b.artwork_revision_id=h.published_revision_id
+        AND b.artwork_revision_hash=r.content_hash
+      JOIN catalog_membership_seo_bindings sb ON sb.membership_id=m.id
+        AND sb.storefront_id=m.storefront_id
+        AND sb.membership_content_version=m.content_version
+        AND sb.membership_content_hash=m.content_hash
+      JOIN catalog_membership_seo_versions sv ON sv.membership_id=sb.membership_id
+        AND sv.storefront_id=sb.storefront_id
+        AND sv.membership_content_version=sb.membership_content_version
+        AND sv.membership_content_hash=sb.membership_content_hash
+        AND sv.seo_version=sb.seo_version AND sv.seo_hash=sb.seo_hash
+      WHERE m.storefront_id=? AND m.publication_state='PUBLISHED'
+        AND m.id IN (${placeholders})`).bind(scope.storefront_id, ...ids));
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(503, 'Catalog temporarily unavailable');
+  }
+  if (current.length !== rows.length) throw new HttpError(503, 'Catalog changed during request');
+  const byId = new Map(current.map((row) => [row.membership_id, row]));
+  for (const original of rows) {
+    const row = byId.get(original.membership_id);
+    if (!row ||
+      Number(row.membership_content_version) !== Number(original.membership_content_version) ||
+      row.membership_content_hash !== original.membership_content_hash ||
+      row.published_revision_id !== original.published_revision_id ||
+      row.artwork_revision_hash !== original.artwork_revision_hash ||
+      Number(row.seo_version) !== Number(original.seo_version) ||
+      row.seo_hash !== original.seo_hash
+    ) throw new HttpError(503, 'Catalog changed during request');
+  }
+}
+
+async function requireStorefrontPublicationSchema(database) {
+  const memberships = await one(database.prepare(`SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='catalog_memberships'`));
+  const media = await one(database.prepare(`SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='catalog_membership_media'`));
+  const bindings = await one(database.prepare(`SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='catalog_membership_revision_bindings'`));
+  if (!memberships?.ok || !media?.ok || !bindings?.ok) throw new HttpError(503, 'Catalog temporarily unavailable');
+}
+
+async function requireStorefrontMembershipOrdering(database, scope, expectedVersion = null) {
+  const objects = await all(database.prepare(`SELECT name FROM sqlite_master
+    WHERE type='table' AND name IN ('catalog_storefront_membership_order_state','catalog_storefront_membership_order')`));
+  const names = new Set(objects.map((row) => row.name));
+  if (!names.has('catalog_storefront_membership_order_state') || !names.has('catalog_storefront_membership_order')) {
+    throw new HttpError(503, 'Catalog temporarily unavailable');
+  }
+  try {
+    const states = await all(database.prepare(`SELECT version FROM catalog_storefront_membership_order_state
+      WHERE storefront_id=?`).bind(scope.storefront_id));
+    if (states.length !== 1 || !Number.isSafeInteger(Number(states[0]?.version)) || Number(states[0].version) < 0) {
+      throw new HttpError(503, 'Catalog temporarily unavailable');
+    }
+    const version = Number(states[0].version);
+    const stats = await one(database.prepare(`SELECT
+      (SELECT count(*) FROM catalog_memberships WHERE storefront_id=?) AS membership_count,
+      (SELECT count(*) FROM catalog_storefront_membership_order WHERE storefront_id=?) AS order_count,
+      (SELECT count(DISTINCT position) FROM catalog_storefront_membership_order WHERE storefront_id=?) AS distinct_positions,
+      (SELECT min(position) FROM catalog_storefront_membership_order WHERE storefront_id=?) AS minimum_position,
+      (SELECT max(position) FROM catalog_storefront_membership_order WHERE storefront_id=?) AS maximum_position,
+      (SELECT count(*) FROM catalog_storefront_membership_order o
+        LEFT JOIN catalog_memberships m ON m.id=o.membership_id
+        WHERE o.storefront_id=? AND (m.id IS NULL OR m.storefront_id<>o.storefront_id)) AS ownership_mismatches`).bind(
+      scope.storefront_id,
+      scope.storefront_id,
+      scope.storefront_id,
+      scope.storefront_id,
+      scope.storefront_id,
+      scope.storefront_id
+    ));
+    const membershipCount = Number(stats?.membership_count ?? -1);
+    const orderCount = Number(stats?.order_count ?? -1);
+    const distinctPositions = Number(stats?.distinct_positions ?? -1);
+    const ownershipMismatches = Number(stats?.ownership_mismatches ?? -1);
+    const contiguous = orderCount === 0
+      ? stats?.minimum_position == null && stats?.maximum_position == null
+      : Number(stats?.minimum_position) === 0 && Number(stats?.maximum_position) === orderCount - 1;
+    if (membershipCount < 0 || orderCount !== membershipCount || distinctPositions !== orderCount || ownershipMismatches !== 0 || !contiguous) {
+      throw new HttpError(503, 'Catalog temporarily unavailable');
+    }
+    if (expectedVersion != null) {
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0) throw new HttpError(400, 'Catalog order version is invalid');
+      if (expectedVersion !== version) {
+        throw new HttpError(409, 'Catalog order changed', {code: 'STOREFRONT_ORDER_CONFLICT', order_version: version});
+      }
+    }
+    return version;
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(503, 'Catalog temporarily unavailable');
+  }
+}
+
+const UNSAFE_SUBJECT = /[\p{Cc}\p{Cs}]|[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/u;
+
+function publicSubjectKey(value) {
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string') throw new HttpError(400, 'Subject filter is invalid');
+  let text;
+  try { text = value.normalize('NFKC').trim().replace(/\s+/g, ' '); } catch { throw new HttpError(400, 'Subject filter is invalid'); }
+  const key = text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  if (!text || Array.from(text).length > 80 || key.length > 80 || UNSAFE_SUBJECT.test(text)) throw new HttpError(400, 'Subject filter is invalid');
+  return key;
+}
+
+function publicPriceBound(value) {
+  if (value == null || value === '') return null;
+  const text = typeof value === 'number' ? String(value) : value;
+  if (typeof text !== 'string' || !/^\d{1,9}$/.test(text)) throw new HttpError(400, 'Price filter is invalid');
+  const number = Number(text);
+  if (!Number.isSafeInteger(number) || number > 100_000_000) throw new HttpError(400, 'Price filter is invalid');
+  return number;
+}
+
 function publicWhere(options) {
   const clauses = ['h.archived_at IS NULL', 'h.published_revision_id IS NOT NULL'];
   const values = [];
-  const search = searchClause(options.q);
+  const search = options.membershipScope ? membershipSearchClause(options.q) : searchClause(options.q);
   clauses.push(search.sql); values.push(...search.values);
-  if (typeof options.category === 'string' && options.category.trim()) { clauses.push('r.category=?'); values.push(options.category.trim().slice(0,100)); }
-  if (options.availability === 'in_stock') clauses.push(`r.offered_for_sale=1 AND ${publicSaleAllowedSql} AND i.physical_stock IS NOT NULL AND i.physical_stock-i.reserved_stock>0`);
-  else if (options.availability === 'sold_out') clauses.push(`r.offered_for_sale=1 AND ${publicSaleAllowedSql} AND i.physical_stock IS NOT NULL AND i.physical_stock-i.reserved_stock<=0`);
-  else if (options.availability === 'display_only') clauses.push(`(r.offered_for_sale=0 OR NOT ${publicSaleAllowedSql})`);
+  if (typeof options.category === 'string' && options.category.trim()) {
+    clauses.push(options.membershipScope ? 'm.taxonomy_label=?' : 'r.category=?');
+    values.push(options.category.trim().slice(0, 100));
+  }
+  const offered = options.membershipScope
+    ? `(m.offered_for_sale=1 AND ${revisionSaleAgreementSql})`
+    : revisionSaleAgreementSql;
+  if (options.availability === 'in_stock') clauses.push(`${offered} AND ${publicSaleAllowedSql} AND i.physical_stock IS NOT NULL AND i.physical_stock-i.reserved_stock>0`);
+  else if (options.availability === 'sold_out') clauses.push(`${offered} AND ${publicSaleAllowedSql} AND i.physical_stock IS NOT NULL AND i.physical_stock-i.reserved_stock<=0`);
+  else if (options.availability === 'display_only') clauses.push(`(NOT ${offered} OR NOT ${publicSaleAllowedSql})`);
+  const priceMin = publicPriceBound(options.price_min);
+  const priceMax = publicPriceBound(options.price_max);
+  if (priceMin != null && priceMax != null && priceMin > priceMax) throw new HttpError(400, 'Price filter is invalid');
+  if (priceMin != null || priceMax != null) {
+    clauses.push(`${offered} AND ${publicSaleAllowedSql} AND r.base_price_cents IS NOT NULL`);
+    if (priceMin != null) { clauses.push('r.base_price_cents>=?'); values.push(priceMin); }
+    if (priceMax != null) { clauses.push('r.base_price_cents<=?'); values.push(priceMax); }
+  }
+  const subject = publicSubjectKey(options.subject);
+  if (subject) {
+    if (!options.membershipScope) throw new HttpError(404, 'Catalog not found');
+    clauses.push(`EXISTS(
+      SELECT 1 FROM catalog_membership_subject_tags tag
+      WHERE tag.membership_id=m.id AND tag.storefront_id=m.storefront_id
+        AND tag.membership_content_version=m.content_version
+        AND tag.membership_content_hash=m.content_hash
+        AND tag.tag_key=?
+    )`);
+    values.push(subject);
+  }
   return {sql: clauses.join(' AND '), values};
 }
 
-export async function listPublicCatalog(database, options = {}) {
+async function storefrontMembershipGalleries(database, artworkIds, scope, {scopedMedia = false} = {}) {
+  const ids = [...new Set(artworkIds.filter((id) => typeof id === 'string' && id))];
+  const galleries = new Map();
+  if (!ids.length) return galleries;
+  const placeholders = ids.map(() => '?').join(',');
+  const rows = await all(database.prepare(`SELECT m.artwork_id,mm.media_asset_id,mm.alt_text,mm.sort_order,mm.is_primary,
+      a.source_kind,a.legacy_path,a.mime_type,a.width,a.height,a.byte_size,a.state
+    FROM catalog_membership_media mm
+    JOIN catalog_memberships m ON m.id=mm.membership_id
+    JOIN catalog_artwork_heads h ON h.artwork_id=m.artwork_id
+      AND h.archived_at IS NULL
+      AND h.published_revision_id IS NOT NULL
+    JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id
+      AND r.artwork_id=m.artwork_id
+    JOIN catalog_membership_revision_bindings b ON b.membership_id=m.id
+      AND b.storefront_id=m.storefront_id
+      AND b.membership_content_version=m.content_version
+      AND b.membership_content_hash=m.content_hash
+      AND b.artwork_revision_id=h.published_revision_id
+      AND b.artwork_revision_hash=r.content_hash
+    JOIN catalog_media_assets a ON a.id=mm.media_asset_id
+    WHERE m.artwork_id IN (${placeholders})
+      AND m.storefront_id=?
+      AND m.publication_state='PUBLISHED'
+      AND mm.approval_ref IS NOT NULL
+      AND length(trim(mm.approval_ref))>=8
+      AND a.state='ready'
+      AND EXISTS (
+        SELECT 1 FROM catalog_revision_photos rp
+        JOIN catalog_artwork_heads ph ON ph.published_revision_id=rp.revision_id
+        WHERE rp.asset_id=mm.media_asset_id AND ph.artwork_id=m.artwork_id AND ph.archived_at IS NULL
+      )
+    ORDER BY m.artwork_id,mm.sort_order,mm.media_asset_id`).bind(...ids, scope.storefront_id));
+  for (const row of rows) {
+    if (!galleries.has(row.artwork_id)) galleries.set(row.artwork_id, []);
+    const legacy = row.source_kind === 'legacy_public';
+    galleries.get(row.artwork_id).push({
+      asset_id: row.media_asset_id,
+      position: row.sort_order,
+      is_main: asBool(row.is_primary),
+      alt: row.alt_text,
+      source_kind: row.source_kind,
+      mime_type: row.mime_type,
+      width: row.width,
+      height: row.height,
+      byte_size: row.byte_size,
+      state: row.state,
+      url: legacy ? row.legacy_path : `/catalog-media/${scopedMedia ? `${scope.slug}/` : ''}${row.media_asset_id}/display`,
+      thumbnail_url: legacy ? row.legacy_path : `/catalog-media/${scopedMedia ? `${scope.slug}/` : ''}${row.media_asset_id}/thumb`
+    });
+  }
+  return galleries;
+}
+
+function requirePublicCatalogScope(storefrontSlug) {
+  const scope = publicCatalogScope(storefrontSlug);
+  if (!scope) throw new HttpError(404, 'Catalog not found');
+  return scope;
+}
+
+async function queryCatalog(database, options, {scope = null, scopedMedia = false, rankMode = 'global'} = {}) {
+  const membershipScope = Boolean(scope);
+  if (rankMode !== 'global' && rankMode !== 'membership') throw new HttpError(500, 'Catalog request failed');
+  if (rankMode === 'membership' && !membershipScope) throw new HttpError(500, 'Catalog request failed');
+  const seoReady = membershipScope ? await requireStorefrontSeoPublicReady(database, scope) : false;
+  const orderVersion = rankMode === 'membership'
+    ? await requireStorefrontMembershipOrdering(database, scope, options.order_version)
+    : null;
+  const subjectReady = membershipScope
+    ? Boolean((await one(database.prepare(`SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='catalog_membership_subject_tags'`)))?.ok)
+    : false;
+  if (publicSubjectKey(options.subject) && !subjectReady) throw new HttpError(503, 'Catalog temporarily unavailable');
   const page = Number.isSafeInteger(options.page) && options.page > 0 ? options.page : 1;
   const size = Number.isSafeInteger(options.page_size) && options.page_size >= 1 && options.page_size <= 48 ? options.page_size : PUBLIC_PAGE_SIZE;
-  const where = publicWhere(options);
-  const from = `FROM catalog_artworks a JOIN catalog_artwork_heads h ON h.artwork_id=a.id
-    JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id JOIN catalog_inventory i ON i.artwork_id=a.id
-    LEFT JOIN catalog_store_order o ON o.artwork_id=a.id`;
-  const total = Number((await one(database.prepare(`SELECT count(*) AS n ${from} WHERE ${where.sql}`).bind(...where.values)))?.n ?? 0);
+  const where = publicWhere({...options, membershipScope});
+  const baseFrom = `FROM catalog_artworks a JOIN catalog_artwork_heads h ON h.artwork_id=a.id
+    JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id JOIN catalog_inventory i ON i.artwork_id=a.id`;
+  const globalOrderJoin = ' LEFT JOIN catalog_store_order o ON o.artwork_id=a.id';
+  const membershipOrderJoin = ` JOIN catalog_storefront_membership_order mo
+    ON mo.membership_id=m.id AND mo.storefront_id=m.storefront_id`;
+  const seoJoin = seoReady ? ` JOIN catalog_membership_seo_bindings sb
+        ON sb.membership_id=m.id
+        AND sb.storefront_id=m.storefront_id
+        AND sb.membership_content_version=m.content_version
+        AND sb.membership_content_hash=m.content_hash
+      JOIN catalog_membership_seo_versions sv
+        ON sv.membership_id=sb.membership_id
+        AND sv.storefront_id=sb.storefront_id
+        AND sv.membership_content_version=sb.membership_content_version
+        AND sv.membership_content_hash=sb.membership_content_hash
+        AND sv.seo_version=sb.seo_version
+        AND sv.seo_hash=sb.seo_hash` : '';
+  const from = membershipScope
+    ? `${baseFrom} JOIN catalog_memberships m ON m.artwork_id=a.id AND m.storefront_id=? AND m.publication_state='PUBLISHED'
+      JOIN catalog_membership_revision_bindings b ON b.membership_id=m.id
+        AND b.storefront_id=m.storefront_id
+        AND b.membership_content_version=m.content_version
+        AND b.membership_content_hash=m.content_hash
+        AND b.artwork_revision_id=h.published_revision_id
+        AND b.artwork_revision_hash=r.content_hash${seoJoin}${rankMode === 'membership' ? membershipOrderJoin : globalOrderJoin}`
+    : `${baseFrom}${globalOrderJoin}`;
+  const scopeBind = membershipScope ? [scope.storefront_id] : [];
+  const total = Number((await one(database.prepare(`SELECT count(*) AS n ${from} WHERE ${where.sql}`).bind(...scopeBind, ...where.values)))?.n ?? 0);
   const pages = Math.max(1, Math.ceil(total / size));
   const effective = Math.min(page, pages);
-  let order = 'CASE WHEN o.position IS NULL THEN 1 ELSE 0 END,o.position,a.stable_id';
-  if (options.sort === 'price_asc') order = `(r.offered_for_sale=0 OR NOT ${publicSaleAllowedSql} OR r.base_price_cents IS NULL),r.base_price_cents ASC,a.stable_id`;
-  else if (options.sort === 'price_desc') order = `(r.offered_for_sale=0 OR NOT ${publicSaleAllowedSql} OR r.base_price_cents IS NULL),r.base_price_cents DESC,a.stable_id`;
-  const rows = await all(database.prepare(`SELECT a.id,a.stable_id,h.published_revision_id,i.physical_stock,i.reserved_stock,o.position AS store_position
-    ${from} WHERE ${where.sql} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...where.values, size, (effective - 1) * size));
-  const categories = (await all(database.prepare(`SELECT DISTINCT r.category ${from} WHERE h.archived_at IS NULL AND h.published_revision_id IS NOT NULL AND r.category IS NOT NULL ORDER BY r.category`)))
+  const unpriced = membershipScope
+    ? `(m.offered_for_sale=0 OR NOT ${revisionSaleAgreementSql} OR NOT ${publicSaleAllowedSql} OR r.base_price_cents IS NULL)`
+    : `(NOT ${revisionSaleAgreementSql} OR NOT ${publicSaleAllowedSql} OR r.base_price_cents IS NULL)`;
+  const rank = rankMode === 'membership' ? 'mo.position' : 'o.position';
+  let order = rankMode === 'membership'
+    ? `${rank},a.stable_id`
+    : `CASE WHEN ${rank} IS NULL THEN 1 ELSE 0 END,${rank},a.stable_id`;
+  if (options.sort === 'price_asc') order = rankMode === 'membership'
+    ? `${unpriced},r.base_price_cents ASC,${rank},a.stable_id`
+    : `${unpriced},r.base_price_cents ASC,a.stable_id`;
+  else if (options.sort === 'price_desc') order = rankMode === 'membership'
+    ? `${unpriced},r.base_price_cents DESC,${rank},a.stable_id`
+    : `${unpriced},r.base_price_cents DESC,a.stable_id`;
+  const membershipColumns = membershipScope
+    ? `,m.storefront_slug,m.public_title,m.public_description,m.taxonomy_label,
+      m.offered_for_sale AS membership_offered_for_sale,m.locale AS membership_locale,m.direction AS membership_direction,
+      m.id AS membership_id,m.content_version AS membership_content_version,m.content_hash AS membership_content_hash,
+      r.content_hash AS artwork_revision_hash${seoReady ? ',sv.seo_title,sv.meta_description,sv.seo_version,sv.seo_hash' : ''}`
+    : '';
+  const rows = await all(database.prepare(`SELECT a.id,a.stable_id,h.published_revision_id,r.offered_for_sale AS revision_offered_for_sale,
+      i.physical_stock,i.reserved_stock,${rank} AS store_position${membershipColumns}
+    ${from} WHERE ${where.sql} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...scopeBind, ...where.values, size, (effective - 1) * size));
+  const categoryFrom = membershipScope ? from : baseFrom;
+  const categorySql = membershipScope
+    ? `SELECT DISTINCT m.taxonomy_label AS category ${categoryFrom} WHERE h.archived_at IS NULL AND h.published_revision_id IS NOT NULL AND m.taxonomy_label IS NOT NULL ORDER BY m.taxonomy_label`
+    : `SELECT DISTINCT r.category AS category ${categoryFrom} WHERE h.archived_at IS NULL AND h.published_revision_id IS NOT NULL AND r.category IS NOT NULL ORDER BY r.category`;
+  const categoryStatement = database.prepare(categorySql);
+  const categories = (await all(membershipScope ? categoryStatement.bind(scope.storefront_id) : categoryStatement))
     .map((row) => row.category);
+  const subjectSql = subjectReady ? `SELECT DISTINCT tag.tag_label AS subject ${from}
+    JOIN catalog_membership_subject_tags tag
+      ON tag.membership_id=m.id AND tag.storefront_id=m.storefront_id
+      AND tag.membership_content_version=m.content_version
+      AND tag.membership_content_hash=m.content_hash
+    WHERE h.archived_at IS NULL AND h.published_revision_id IS NOT NULL
+    ORDER BY tag.tag_label` : '';
+  const subjects = subjectReady
+    ? (await all(database.prepare(subjectSql).bind(scope.storefront_id))).map((row) => row.subject)
+    : [];
   const loaded = await revisionDataMany(database, rows.map((row) => row.published_revision_id), 'public');
-  return {currency: 'USD', page: effective, page_size: size, total, pages, categories, items: await Promise.all(rows.map((row) => hydratePublic(database, row, loaded.get(row.published_revision_id))))};
+  const galleries = membershipScope ? await storefrontMembershipGalleries(database, rows.map((row) => row.id), scope, {scopedMedia}) : null;
+  const items = await Promise.all(rows.map(async (row) => {
+    const item = await hydratePublic(database, row, loaded.get(row.published_revision_id), {includeStorefrontMetadata: scopedMedia});
+    if (!galleries) return item;
+    return {...item, storefront_key: scope.storefront_key, photos: galleries.get(row.id) || []};
+  }));
+  if (membershipScope) {
+    const endingTotal = Number((await one(database.prepare(`SELECT count(*) AS n ${from} WHERE ${where.sql}`).bind(...scopeBind, ...where.values)))?.n ?? -1);
+    const endingCategories = (await all(database.prepare(categorySql).bind(scope.storefront_id))).map((row) => row.category);
+    const endingSubjects = subjectReady
+      ? (await all(database.prepare(subjectSql).bind(scope.storefront_id))).map((row) => row.subject)
+      : [];
+    if (endingTotal !== total || JSON.stringify(endingCategories) !== JSON.stringify(categories) || JSON.stringify(endingSubjects) !== JSON.stringify(subjects)) {
+      throw new HttpError(503, 'Catalog changed during request');
+    }
+    if (rankMode === 'membership') await requireStorefrontMembershipOrdering(database, scope, orderVersion);
+    await revalidateStorefrontPublicRows(database, scope, rows);
+  }
+  return {
+    currency: 'USD',
+    page: effective,
+    page_size: size,
+    total,
+    pages,
+    categories,
+    ...(membershipScope ? {subjects} : {}),
+    ...(rankMode === 'membership' ? {order_version: orderVersion} : {}),
+    items
+  };
+}
+
+export async function listNonPublicLegacyCatalog(database, options = {}) {
+  return queryCatalog(database, options);
+}
+
+export async function listPublicCatalog(database, options = {}) {
+  await requireStorefrontPublicationSchema(database);
+  return queryCatalog(database, options, {scope: requirePublicCatalogScope('catholic-christian')});
+}
+
+export async function listStorefrontPublicCatalog(database, storefrontSlug, options = {}) {
+  await requireStorefrontPublicationSchema(database);
+  return queryCatalog(database, options, {scope: requirePublicCatalogScope(storefrontSlug), scopedMedia: true, rankMode: 'membership'});
+}
+
+async function queryArtwork(database, stableId, {scope = null, scopedMedia = false, rankMode = 'global'} = {}) {
+  const membershipScope = Boolean(scope);
+  if (rankMode !== 'global' && rankMode !== 'membership') throw new HttpError(500, 'Catalog request failed');
+  if (rankMode === 'membership' && !membershipScope) throw new HttpError(500, 'Catalog request failed');
+  const seoReady = membershipScope ? await requireStorefrontSeoPublicReady(database, scope) : false;
+  const orderVersion = rankMode === 'membership' ? await requireStorefrontMembershipOrdering(database, scope) : null;
+  const membershipColumns = membershipScope
+    ? `,m.storefront_slug,m.public_title,m.public_description,m.taxonomy_label,
+      m.offered_for_sale AS membership_offered_for_sale,m.locale AS membership_locale,m.direction AS membership_direction,
+      m.id AS membership_id,m.content_version AS membership_content_version,m.content_hash AS membership_content_hash,
+      r.content_hash AS artwork_revision_hash${seoReady ? ',sv.seo_title,sv.meta_description,sv.seo_version,sv.seo_hash' : ''}`
+    : '';
+  const seoJoin = seoReady ? `
+    JOIN catalog_membership_seo_bindings sb
+      ON sb.membership_id=m.id
+      AND sb.storefront_id=m.storefront_id
+      AND sb.membership_content_version=m.content_version
+      AND sb.membership_content_hash=m.content_hash
+    JOIN catalog_membership_seo_versions sv
+      ON sv.membership_id=sb.membership_id
+      AND sv.storefront_id=sb.storefront_id
+      AND sv.membership_content_version=sb.membership_content_version
+      AND sv.membership_content_hash=sb.membership_content_hash
+      AND sv.seo_version=sb.seo_version
+      AND sv.seo_hash=sb.seo_hash` : '';
+  const join = membershipScope ? ` JOIN catalog_memberships m ON m.artwork_id=a.id AND m.storefront_id=? AND m.publication_state='PUBLISHED'
+    JOIN catalog_membership_revision_bindings b ON b.membership_id=m.id
+      AND b.storefront_id=m.storefront_id
+      AND b.membership_content_version=m.content_version
+      AND b.membership_content_hash=m.content_hash
+      AND b.artwork_revision_id=h.published_revision_id
+      AND b.artwork_revision_hash=r.content_hash${seoJoin}` : '';
+  const rankJoin = rankMode === 'membership'
+    ? ` JOIN catalog_storefront_membership_order mo ON mo.membership_id=m.id AND mo.storefront_id=m.storefront_id`
+    : ` LEFT JOIN catalog_store_order o ON o.artwork_id=a.id`;
+  const rank = rankMode === 'membership' ? 'mo.position' : 'o.position';
+  const identity = membershipScope ? '(a.stable_id=? OR m.storefront_slug=?)' : 'a.stable_id=?';
+  const statement = database.prepare(`SELECT a.id,a.stable_id,h.published_revision_id,r.offered_for_sale AS revision_offered_for_sale,
+      i.physical_stock,i.reserved_stock,${rank} AS store_position${membershipColumns}
+    FROM catalog_artworks a JOIN catalog_artwork_heads h ON h.artwork_id=a.id
+    JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id JOIN catalog_inventory i ON i.artwork_id=a.id
+    ${join}${rankJoin}
+    WHERE ${identity} AND h.archived_at IS NULL AND h.published_revision_id IS NOT NULL`);
+  const row = await one(membershipScope ? statement.bind(scope.storefront_id, stableId, stableId) : statement.bind(stableId));
+  if (!row) throw new HttpError(404, 'Artwork not found');
+  const item = await hydratePublic(database, row, null, {includeStorefrontMetadata: scopedMedia});
+  if (!membershipScope) return item;
+  const photos = (await storefrontMembershipGalleries(database, [row.id], scope, {scopedMedia})).get(row.id) || [];
+  if (rankMode === 'membership') await requireStorefrontMembershipOrdering(database, scope, orderVersion);
+  await revalidateStorefrontPublicRows(database, scope, [row]);
+  return {...item, storefront_key: scope.storefront_key, photos};
+}
+
+export async function getNonPublicLegacyArtwork(database, stableId) {
+  return queryArtwork(database, stableId);
 }
 
 export async function getPublicArtwork(database, stableId) {
-  const row = await one(database.prepare(`SELECT a.id,a.stable_id,h.published_revision_id,i.physical_stock,i.reserved_stock,o.position AS store_position
-    FROM catalog_artworks a JOIN catalog_artwork_heads h ON h.artwork_id=a.id JOIN catalog_inventory i ON i.artwork_id=a.id
-    LEFT JOIN catalog_store_order o ON o.artwork_id=a.id
-    WHERE a.stable_id=? AND h.archived_at IS NULL AND h.published_revision_id IS NOT NULL`).bind(stableId));
-  if (!row) throw new HttpError(404, 'Artwork not found');
-  return hydratePublic(database, row);
+  await requireStorefrontPublicationSchema(database);
+  return queryArtwork(database, stableId, {scope: requirePublicCatalogScope('catholic-christian')});
+}
+
+export async function getStorefrontPublicArtwork(database, storefrontSlug, stableId) {
+  await requireStorefrontPublicationSchema(database);
+  return queryArtwork(database, stableId, {scope: requirePublicCatalogScope(storefrontSlug), scopedMedia: true, rankMode: 'membership'});
+}
+
+async function getMediaAssetForScope(database, assetId, scope) {
+  await requireStorefrontPublicationSchema(database);
+  const seoReady = await requireStorefrontSeoPublicReady(database, scope);
+  const guard = `AND EXISTS(SELECT 1 FROM catalog_revision_photos rp JOIN catalog_artwork_heads h ON h.published_revision_id=rp.revision_id
+    WHERE rp.asset_id=a.id AND h.artwork_id=a.artwork_id AND h.archived_at IS NULL)`;
+  const statement = database.prepare(`SELECT a.* FROM catalog_media_assets a WHERE a.id=? AND a.state='ready' ${guard} AND ${approvedStorefrontMediaSql(seoReady)}`);
+  const asset = await one(statement.bind(assetId, scope.storefront_id));
+  if (!asset) throw new HttpError(404, 'Photo not found');
+  return asset;
 }
 
 export async function getMediaAsset(database, assetId, {publicOnly = false} = {}) {
-  const guard = publicOnly ? `AND EXISTS(SELECT 1 FROM catalog_revision_photos rp JOIN catalog_artwork_heads h ON h.published_revision_id=rp.revision_id
-    WHERE rp.asset_id=a.id AND h.archived_at IS NULL)` : '';
-  const asset = await one(database.prepare(`SELECT a.* FROM catalog_media_assets a WHERE a.id=? AND a.state='ready' ${guard}`).bind(assetId));
+  if (publicOnly) return getMediaAssetForScope(database, assetId, requirePublicCatalogScope('catholic-christian'));
+  const asset = await one(database.prepare(`SELECT a.* FROM catalog_media_assets a WHERE a.id=? AND a.state='ready'`).bind(assetId));
   if (!asset) throw new HttpError(404, 'Photo not found');
   return asset;
+}
+
+async function managedMediaForAsset(database, asset, assetId, role) {
+  if (asset.source_kind !== 'managed') return {legacy_path: asset.legacy_path, content_type: asset.mime_type};
+  const object = await one(database.prepare('SELECT content_type,body FROM catalog_media_objects WHERE asset_id=? AND role=?').bind(assetId, role));
+  if (!object) throw new HttpError(404, 'Photo not found');
+  return {body: bytes(object.body), content_type: object.content_type};
 }
 
 export async function getManagedMedia(database, assetId, role, {publicOnly = false} = {}) {
   if (!['master','display','thumbnail'].includes(role) || (publicOnly && role === 'master')) throw new HttpError(404, 'Photo not found');
   const asset = await getMediaAsset(database, assetId, {publicOnly});
-  if (asset.source_kind !== 'managed') return {legacy_path: asset.legacy_path, content_type: asset.mime_type};
-  const object = await one(database.prepare('SELECT content_type,body FROM catalog_media_objects WHERE asset_id=? AND role=?').bind(assetId, role));
-  if (!object) throw new HttpError(404, 'Photo not found');
-  return {body: bytes(object.body), content_type: object.content_type};
+  return managedMediaForAsset(database, asset, assetId, role);
+}
+
+export async function getStorefrontManagedMedia(database, storefrontSlug, assetId, role) {
+  if (!['display','thumbnail'].includes(role)) throw new HttpError(404, 'Photo not found');
+  const scope = requirePublicCatalogScope(storefrontSlug);
+  const asset = await getMediaAssetForScope(database, assetId, scope);
+  const result = await managedMediaForAsset(database, asset, assetId, role);
+  await getMediaAssetForScope(database, assetId, scope);
+  return result;
 }
 
 export async function allocateUpload(database, payload) {

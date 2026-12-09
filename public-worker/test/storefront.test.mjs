@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { configurationPrice, formatEighths, idempotencyKeyForQuote, money, normalizeArtwork, sanitizeCart } from '../../public/catalog.js';
+import { configurationPrice, formatEighths, idempotencyKeyForQuote, money, normalizeArtwork, sanitizeCart, catholicCatalogListAllowed } from '../../public/catalog.js';
 
 test('cart persistence contains references and quantities only', () => {
   const cart = sanitizeCart([
@@ -45,8 +45,49 @@ test('sale readiness stays false without inventory or packing data', () => {
   assert.equal(art.available_quantity, null);
 });
 
+test('Hebrew/Jewish scoped listings never become sale-ready even if a payload claims a sale', () => {
+  const art = normalizeArtwork({
+    id: 'jewish-art-001',
+    storefront_slug: 'jewish-art-001',
+    title: 'Display only',
+    offered_for_sale: true,
+    base_price_cents: 5000,
+    available_quantity: 4,
+    sale_ready: true,
+    configurations: [{
+      id: 'frame_a', label: 'Frame', enabled: true, price_add_on_cents: 0, packing_profile_id: 'pack_a'
+    }]
+  }, 'hebrew-jewish');
+  assert.equal(art.offered_for_sale, false);
+  assert.equal(art.sale_ready, false);
+});
+
+test('Catholic scoped listings are sale-ready only with price, stock, and packing', () => {
+  const art = normalizeArtwork({
+    id: 'catholic-art-001',
+    storefront_slug: 'catholic-art-001',
+    title: 'Offered',
+    offered_for_sale: true,
+    base_price_cents: 5000,
+    available_quantity: 4,
+    configurations: [{
+      id: 'frame_a', label: 'Frame', enabled: true, price_add_on_cents: 0, packing_profile_id: 'pack_a'
+    }]
+  }, 'catholic-christian');
+  assert.equal(art.offered_for_sale, true);
+  assert.equal(art.sale_ready, true);
+});
+
 test('an explicit main photo is not overridden by sequence order', () => {
   const art = normalizeArtwork({ id: 'art-002', title: 'Views', photos: [{ path: '/one.jpg', is_main: false }, { path: '/two.jpg', is_main: true }] });
   assert.equal(art.photos[0].is_main, false);
   assert.equal(art.photos[1].is_main, true);
+});
+
+test('the catalog list runs only for the Catholic storefront page', () => {
+  assert.equal(catholicCatalogListAllowed('catalog', 'catholic-christian'), true);
+  assert.equal(catholicCatalogListAllowed('catalog', 'hebrew-jewish'), false);
+  assert.equal(catholicCatalogListAllowed('catalog', undefined), false);
+  assert.equal(catholicCatalogListAllowed('artwork', 'catholic-christian'), false);
+  assert.equal(catholicCatalogListAllowed('storefront-shell', 'hebrew-jewish'), false);
 });

@@ -1,15 +1,10 @@
 import {setAuth} from '../session.js';
+import {normalizeAdminEmail} from './email-only-login.js';
 
 const status = document.getElementById('auth-message');
 const form = document.getElementById('sign-in');
 let client = null;
 let access = '';
-
-function loginEmail(value) {
-  const normalized = String(value || '').trim();
-  if (/^SarahDeCicco$/i.test(normalized)) return 'nyahsark@gmail.com';
-  return normalized;
-}
 
 function configuration() {
   const config = window.NYAH_PUBLIC_CONFIG;
@@ -65,7 +60,9 @@ form?.addEventListener('submit', async event => {
   try {
     const config = configuration();
     client ||= supabase.createClient(config.url, config.publishableKey, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
-    const {data, error} = await client.auth.signInWithPassword({email: loginEmail(form.elements.email.value), password: form.elements.password.value});
+    const email = normalizeAdminEmail(form.elements.email.value);
+    if (!email) throw new Error();
+    const {data, error} = await client.auth.signInWithPassword({email, password: form.elements.password.value});
     if (error || data?.user?.id !== config.subject || !data?.session?.access_token) throw new Error();
     access = data.session.access_token;
     const response = await authorizedFetch('/api/admin/artworks?page=1&status=all');

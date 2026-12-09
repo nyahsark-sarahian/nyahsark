@@ -68,6 +68,13 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(started.prayerComplete, false);
     assert.equal(started.canResume, true);
     assert.equal(started.offlineCheckpoint, true);
+    const reloadedPray = await shell.reloadPray(started.prayer.session_id);
+    assert.equal(reloadedPray.route, 'pray');
+    assert.equal(reloadedPray.prayer.session_id, started.prayer.session_id);
+    assert.equal(reloadedPray.prayer.bead_index, 0);
+    assert.equal(reloadedPray.prayer.illuminated, false);
+    const missingPray = await shell.reloadPray('missing-session-0001');
+    assert.equal(missingPray.phase, 'error');
     const tooSoon = await shell.completePray();
     assert.equal(tooSoon.phase, 'error');
     assert.match(tooSoon.error, /incomplete/i);

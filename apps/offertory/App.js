@@ -408,6 +408,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedPlan?.plan_id ? (
+              <PrimaryButton
+                label="Reload plan"
+                onPress={() => run(() => shell.reloadPlan(view.selectedPlan.plan_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All plans" onPress={() => run(() => shell.openPlans())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>

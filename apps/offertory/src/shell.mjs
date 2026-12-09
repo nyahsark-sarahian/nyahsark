@@ -134,11 +134,12 @@ export function createOffertoryShell({client, session} = {}) {
     const listed = await client.listRecurringPlans();
     plans = Array.isArray(listed.items) ? listed.items : [];
     const keepId = preferPlanId || selectedPlan?.plan_id;
-    selectedPlan = keepId ? plans.find((item) => item.plan_id === keepId) || null : null;
-    if (selectedPlan) {
+    if (keepId) {
+      selectedPlan = rejectCharged(await client.getRecurringPlan(keepId));
       route = 'plan';
       phase = 'success';
     } else {
+      selectedPlan = null;
       route = 'plans';
       phase = plans.length ? 'success' : 'empty';
     }
@@ -408,8 +409,9 @@ export function createOffertoryShell({client, session} = {}) {
         }));
         const listed = await client.listRecurringPlans();
         plans = Array.isArray(listed.items) ? listed.items : [created];
-        route = 'plans';
-        phase = plans.length ? 'success' : 'empty';
+        selectedPlan = rejectCharged(await client.getRecurringPlan(created.plan_id));
+        route = 'plan';
+        phase = 'success';
         status = 'Uncharged recurring plan. Scheduled charge stays disabled.';
       });
     },
@@ -493,6 +495,22 @@ export function createOffertoryShell({client, session} = {}) {
       error = null;
       status = `${selectedPlan.cadence} plan. Scheduled charge stays disabled. Nothing was charged.`;
       return view();
+    },
+    async reloadPlan(planId) {
+      return run(async () => {
+        const value = String(planId || selectedPlan?.plan_id || '').trim();
+        route = 'plan';
+        if (!value) {
+          selectedPlan = null;
+          phase = 'empty';
+          status = 'Choose a recorded plan first.';
+          return;
+        }
+        selectedPlan = rejectCharged(await client.getRecurringPlan(value));
+        route = 'plan';
+        phase = 'success';
+        status = `${selectedPlan.cadence} plan. Scheduled charge stays disabled. Nothing was charged.`;
+      });
     },
     async reloadConfirmation() {
       return run(async () => {
@@ -736,11 +754,12 @@ export function createOffertoryShell({client, session} = {}) {
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
         route = 'confirmation';
-        confirmation = rejectCharged(await client.createDonationIntent({
+        const created = rejectCharged(await client.createDonationIntent({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents
         }));
+        confirmation = rejectCharged(await client.getConfirmation(created.donor_reference));
         phase = 'success';
         status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
       });

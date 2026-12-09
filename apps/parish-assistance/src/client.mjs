@@ -123,6 +123,9 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
         body: JSON.stringify({request_id: requestId, decision})
       });
     },
+    getReferral(referralId) {
+      return json(`/api/parish-assistance/referrals/${encodeURIComponent(referralId)}`);
+    },
     getAccessibleMedia(mediaPublicId) {
       return json(`/api/parish-assistance/accessible-media/${encodeURIComponent(mediaPublicId)}`);
     },

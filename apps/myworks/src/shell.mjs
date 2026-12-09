@@ -256,8 +256,12 @@ export function createMyWorksShell({session, client} = {}) {
         notes = '';
         const listed = await client.listRequests();
         requests = Array.isArray(listed.items) ? listed.items : [created];
+        selectedRequest = await client.getRequest(created.request_id);
+        if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = {
-          ...created,
+          ...selectedRequest,
           dispatch: false,
           routing: 'HUMAN',
           immediate_availability_promised: false
@@ -284,8 +288,12 @@ export function createMyWorksShell({session, client} = {}) {
         notes = '';
         const listed = await client.listRequests();
         requests = Array.isArray(listed.items) ? listed.items : [created];
+        selectedRequest = await client.getRequest(created.request_id);
+        if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised || selectedRequest.for_self) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = {
-          ...created,
+          ...selectedRequest,
           dispatch: false,
           routing: 'HUMAN',
           immediate_availability_promised: false
@@ -382,30 +390,40 @@ export function createMyWorksShell({session, client} = {}) {
         status = 'Private prayer intentions. Consent is recorded. No live email.';
       });
     },
-    openIntention(intentionId) {
-      selectedIntention = intentions.find((item) => item.intention_id === intentionId) || null;
-      route = 'intention';
-      phase = selectedIntention ? 'success' : 'empty';
-      error = null;
-      status = selectedIntention
-        ? 'Private prayer intention. Not dispatched.'
-        : 'Choose a prayer intention first.';
-      return view();
+    async openIntention(intentionId) {
+      return run(async () => {
+        route = 'intention';
+        const value = String(intentionId || '').trim();
+        if (!value) {
+          selectedIntention = null;
+          phase = 'empty';
+          status = 'Choose a prayer intention first.';
+          return;
+        }
+        selectedIntention = await client.getIntention(value);
+        if (selectedIntention.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        phase = selectedIntention?.intention_id ? 'success' : 'empty';
+        status = selectedIntention?.intention_id
+          ? 'Private prayer intention. Not dispatched.'
+          : 'Choose a prayer intention first.';
+      });
     },
     async submitIntention() {
       return run(async () => {
         const text = String(intentionText || '').trim();
         if (!text) throw new Error('Write an intention before saving.');
-        await client.createIntention({
+        const created = await client.createIntention({
           requestId: newRequestId('myw'),
           intentionText: text
         });
+        if (created.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
         intentionText = '';
         const payload = await client.listIntentions();
         intentions = Array.isArray(payload.items) ? payload.items : [];
-        selectedIntention = intentions.find((item) => item.intention_text === text) || intentions[0] || null;
-        route = selectedIntention ? 'intention' : 'intentions';
-        phase = selectedIntention || intentions.length ? 'success' : 'empty';
+        selectedIntention = await client.getIntention(created.intention_id);
+        if (selectedIntention.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        route = 'intention';
+        phase = 'success';
         status = 'Private intention saved. Not dispatched.';
       });
     },

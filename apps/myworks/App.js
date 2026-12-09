@@ -196,6 +196,13 @@ export default function App() {
               title={view.selectedRequest?.status}
               meta={`${view.selectedRequest?.summary} · dispatch: false`}
             />
+            {view.selectedRequest?.request_id ? (
+              <PrimaryButton
+                label="Reload request"
+                onPress={() => run(() => shell.openRequestDetail(view.selectedRequest.request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="Back to my requests" onPress={() => run(() => shell.openMyRequests())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
@@ -231,7 +238,7 @@ export default function App() {
                 key={item.intention_id}
                 title={item.privacy_scope}
                 meta={item.intention_text}
-                onPress={() => setView({...shell.openIntention(item.intention_id)})}
+                onPress={() => run(() => shell.openIntention(item.intention_id))}
                 accessibilityHint="Open private prayer intention"
               />
             ))}
@@ -249,6 +256,13 @@ export default function App() {
               title={view.selectedIntention?.privacy_scope || 'PRIVATE'}
               meta={`${view.selectedIntention?.intention_text || ''} · dispatch: false`}
             />
+            {view.selectedIntention?.intention_id ? (
+              <PrimaryButton
+                label="Reload intention"
+                onPress={() => run(() => shell.openIntention(view.selectedIntention.intention_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All intentions" onPress={() => run(() => shell.openIntentions())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>

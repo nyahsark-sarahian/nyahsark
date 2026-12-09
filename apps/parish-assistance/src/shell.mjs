@@ -46,6 +46,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'media': return 'Choose published captioned media first.';
       case 'notice': return 'Choose a queued notice first.';
       case 'triage': return 'Submit a need for human triage. No aid promised.';
+      case 'referral': return 'Create a human referral first.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -445,31 +446,61 @@ export function createParishAssistanceShell({session, client} = {}) {
     async createReferral() {
       return run(async () => {
         if (!triage?.triage_request_id) throw new Error('Submit triage first.');
-        referral = await client.createReferral({
+        const created = await client.createReferral({
           requestId: newRequestId('pas'),
           triageRequestId: triage.triage_request_id,
           sharedFields: ['need_summary', 'safe_contact_preference']
         });
+        if (created.aid_promised || created.emergency || created.live_email) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        referral = await client.getReferral(created.referral_id);
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
-        route = 'triage';
+        route = 'referral';
         phase = 'success';
         status = 'Human referral pending consent. No aid promised.';
+      });
+    },
+    async openReferral(referralId) {
+      return run(async () => {
+        route = 'referral';
+        const value = referralId == null
+          ? String(referral?.referral_id || '').trim()
+          : String(referralId || '').trim();
+        if (!value) {
+          referral = null;
+          phase = 'empty';
+          status = 'Create a human referral first.';
+          return;
+        }
+        referral = await client.getReferral(value);
+        if (referral.aid_promised || referral.emergency || referral.live_email) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        phase = 'success';
+        status = referral.status === 'PENDING_CONSENT'
+          ? 'Human referral pending consent. No aid promised.'
+          : `Referral ${String(referral.status).toLowerCase()}. No aid promised.`;
       });
     },
     async approveReferral() {
       return run(async () => {
         if (!referral?.referral_id) throw new Error('Create a referral first.');
-        referral = await client.decideReferral({
+        const decided = await client.decideReferral({
           requestId: newRequestId('pas'),
           referralId: referral.referral_id,
           decision: 'APPROVED'
         });
+        if (decided.aid_promised || decided.emergency) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        referral = await client.getReferral(referral.referral_id);
         if (referral.aid_promised || referral.emergency) {
           throw new Error('Parish assistance app refused automated aid.');
         }
-        route = 'triage';
+        route = 'referral';
         phase = 'success';
         status = 'Referral approved by the requester. No aid promised.';
       });
@@ -477,15 +508,19 @@ export function createParishAssistanceShell({session, client} = {}) {
     async declineReferral() {
       return run(async () => {
         if (!referral?.referral_id) throw new Error('Create a referral first.');
-        referral = await client.decideReferral({
+        const decided = await client.decideReferral({
           requestId: newRequestId('pas'),
           referralId: referral.referral_id,
           decision: 'DECLINED'
         });
+        if (decided.aid_promised || decided.emergency) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        referral = await client.getReferral(referral.referral_id);
         if (referral.aid_promised || referral.emergency) {
           throw new Error('Parish assistance app refused automated aid.');
         }
-        route = 'triage';
+        route = 'referral';
         phase = 'success';
         status = 'Referral declined. No aid promised.';
       });
@@ -493,15 +528,19 @@ export function createParishAssistanceShell({session, client} = {}) {
     async withdrawReferral() {
       return run(async () => {
         if (!referral?.referral_id) throw new Error('Create a referral first.');
-        referral = await client.decideReferral({
+        const decided = await client.decideReferral({
           requestId: newRequestId('pas'),
           referralId: referral.referral_id,
           decision: 'WITHDRAWN'
         });
+        if (decided.aid_promised || decided.emergency) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        referral = await client.getReferral(referral.referral_id);
         if (referral.aid_promised || referral.emergency) {
           throw new Error('Parish assistance app refused automated aid.');
         }
-        route = 'triage';
+        route = 'referral';
         phase = 'success';
         status = 'Referral withdrawn. No aid promised.';
       });

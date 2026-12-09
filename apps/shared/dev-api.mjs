@@ -545,6 +545,35 @@ async function handleOffertory(DB, request, url) {
     const actor = memberActor(request);
     return json(await listOffertoryRecurringPlans(DB, actor.subject), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
+  const planGet = /^\/api\/offertory\/recurring-plans\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && planGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,parish_id,fund_id,donor_subject,amount_cents,currency_code,cadence,weekday,month_day,
+              next_due_date,status,version
+       FROM offertory_recurring_plans WHERE id=? AND donor_subject=?`
+    ).bind(decodeURIComponent(planGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Recurring plan not found');
+    return json({
+      plan_id: row.id,
+      parish_id: row.parish_id,
+      fund_id: row.fund_id,
+      donor_subject: row.donor_subject,
+      amount_cents: Number(row.amount_cents),
+      currency_code: row.currency_code,
+      cadence: row.cadence,
+      weekday: row.weekday == null ? null : Number(row.weekday),
+      month_day: row.month_day == null ? null : Number(row.month_day),
+      next_due_date: row.next_due_date,
+      status: row.status,
+      version: Number(row.version),
+      charged: false,
+      payment_attempted: false,
+      payment_method_attached: false,
+      scheduled_charge_enabled: false,
+      faith_scope: 'CATHOLIC'
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   if (request.method === 'POST' && url.pathname === '/api/offertory/recurring-plans') {
     const actor = memberActor(request);
     const body = await readObject(request);
@@ -660,6 +689,27 @@ async function handleRosary(DB, request, url) {
       offlineCheckpoint: true
     }, actor);
     return json({...started, illuminated: false, hardware: false}, started.idempotent ? 200 : 201);
+  }
+  const prayerGet = /^\/api\/rosary\/prayer-sessions\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && prayerGet) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const row = await DB.prepare(
+      `SELECT id,account_id,mystery_set,status,bead_index,illuminated,offline_checkpoint,content_version
+       FROM rosary_prayer_sessions WHERE id=? AND account_id=?`
+    ).bind(decodeURIComponent(prayerGet[1]), account.account_id).first();
+    if (!row) throw new HttpError(404, 'Prayer session not found');
+    return json({
+      session_id: row.id,
+      account_id: row.account_id,
+      mystery_set: row.mystery_set,
+      status: row.status,
+      bead_index: Number(row.bead_index),
+      illuminated: false,
+      hardware: false,
+      offline_checkpoint: Number(row.offline_checkpoint) === 1,
+      content_version: Number(row.content_version)
+    });
   }
   const advance = /^\/api\/rosary\/prayer-sessions\/([^/]+)\/advance$/.exec(url.pathname);
   if (request.method === 'POST' && advance) {
@@ -914,6 +964,26 @@ async function handleMyWorks(DB, request, url) {
     }, actor);
     return json({...created, dispatch: false}, created.idempotent ? 200 : 201);
   }
+  const intentionGet = /^\/api\/myworks\/intentions\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && intentionGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,owner_subject,intention_text,privacy_scope,moderation_state,consent_recorded,faith_scope,created_at
+       FROM myworks_prayer_intentions WHERE id=? AND owner_subject=?`
+    ).bind(decodeURIComponent(intentionGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Prayer intention not found');
+    return json({
+      intention_id: row.id,
+      owner_subject: row.owner_subject,
+      intention_text: row.intention_text,
+      privacy_scope: row.privacy_scope,
+      moderation_state: row.moderation_state,
+      consent_recorded: row.consent_recorded === 1,
+      faith_scope: 'CATHOLIC',
+      created_at: Number(row.created_at),
+      dispatch: false
+    });
+  }
   if (request.method === 'GET' && url.pathname === '/api/myworks/opportunities') {
     memberActor(request);
     return json(await listMyWorksMercyOpportunities(DB, {
@@ -1132,6 +1202,28 @@ async function handleParish(DB, request, url, seedData) {
       consentVersion: body.consent_version || 'local-v1'
     }, LOCAL_OWNER);
     return json({...created, aid_promised: false, live_email: false, emergency: false}, created.idempotent ? 200 : 201);
+  }
+  const referralGet = /^\/api\/parish-assistance\/referrals\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && referralGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,request_id,ministry_id,consent_version,shared_fields_json,status,faith_scope,content_hash
+       FROM assistance_triage_referrals WHERE id=?`
+    ).bind(decodeURIComponent(referralGet[1])).first();
+    if (!row) throw new HttpError(404, 'Assistance referral not found');
+    return json({
+      referral_id: row.id,
+      triage_request_id: row.request_id,
+      ministry_id: row.ministry_id,
+      consent_version: row.consent_version,
+      shared_fields: JSON.parse(row.shared_fields_json),
+      status: row.status,
+      aid_promised: false,
+      live_email: false,
+      emergency: false,
+      faith_scope: row.faith_scope || 'CATHOLIC',
+      content_hash: row.content_hash
+    });
   }
   const referralDecide = /^\/api\/parish-assistance\/referrals\/([^/]+)\/decide$/.exec(url.pathname);
   if (request.method === 'POST' && referralDecide) {

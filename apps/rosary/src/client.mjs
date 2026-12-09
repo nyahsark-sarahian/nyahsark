@@ -34,6 +34,9 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         body: JSON.stringify({request_id: requestId})
       });
     },
+    getPrayer(sessionId) {
+      return json(`/api/rosary/prayer-sessions/${encodeURIComponent(sessionId)}`);
+    },
     getReminders() {
       return json('/api/rosary/reminders');
     },

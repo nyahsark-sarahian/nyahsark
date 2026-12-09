@@ -64,6 +64,9 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
         body: JSON.stringify({request_id: requestId, intention_text: intentionText})
       });
     },
+    getIntention(intentionId) {
+      return json(`/api/myworks/intentions/${encodeURIComponent(intentionId)}`);
+    },
     listOpportunities({workCategory = ''} = {}) {
       const value = String(workCategory || '').trim();
       const suffix = value ? `?work_category=${encodeURIComponent(value)}` : '';

@@ -120,6 +120,13 @@ export default function App() {
             {view.prayerComplete ? (
               <PrimaryButton label="Pray again" onPress={() => run(() => shell.startPray())} disabled={view.phase === 'loading'} />
             ) : null}
+            {view.prayer?.session_id ? (
+              <PrimaryButton
+                label="Reload session"
+                onPress={() => run(() => shell.reloadPray(view.prayer.session_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshAccount())} />
           </>
         ) : null}

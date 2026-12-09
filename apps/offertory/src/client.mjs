@@ -90,6 +90,9 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     listRecurringPlans() {
       return json('/api/offertory/recurring-plans');
     },
+    getRecurringPlan(planId) {
+      return json(`/api/offertory/recurring-plans/${encodeURIComponent(planId)}`);
+    },
     createRecurringPlan({requestId, fundId, amountCents, cadence, startDate, monthDay, weekday}) {
       const body = {
         request_id: requestId,

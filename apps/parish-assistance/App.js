@@ -339,6 +339,8 @@ export default function App() {
               <Card
                 title={`Referral ${view.referral.status}`}
                 meta={`Aid promised: ${String(Boolean(view.referral.aid_promised))}`}
+                onPress={() => run(() => shell.openReferral(view.referral.referral_id))}
+                accessibilityHint="Open human referral"
               />
             ) : null}
             <Field label="Need summary" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
@@ -356,6 +358,35 @@ export default function App() {
                 <PrimaryButton label="Withdraw referral" onPress={() => run(() => shell.withdrawReferral())} disabled={view.phase === 'loading'} />
               </>
             ) : null}
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'referral' ? (
+          <>
+            <Body>Human referral. No aid is promised.</Body>
+            <Muted>{view.status}</Muted>
+            {view.referral?.referral_id ? (
+              <Card
+                title={`Referral ${view.referral.status}`}
+                meta={`Aid promised: ${String(Boolean(view.referral.aid_promised))} · live email: false`}
+              />
+            ) : null}
+            {view.referral?.referral_id && view.referral.status === 'PENDING_CONSENT' ? (
+              <>
+                <PrimaryButton label="Approve referral" onPress={() => run(() => shell.approveReferral())} disabled={view.phase === 'loading'} />
+                <PrimaryButton label="Decline referral" onPress={() => run(() => shell.declineReferral())} disabled={view.phase === 'loading'} />
+                <PrimaryButton label="Withdraw referral" onPress={() => run(() => shell.withdrawReferral())} disabled={view.phase === 'loading'} />
+              </>
+            ) : null}
+            {view.referral?.referral_id ? (
+              <PrimaryButton
+                label="Reload referral"
+                onPress={() => run(() => shell.openReferral(view.referral.referral_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Back to triage" onPress={() => setView({...shell.openTriage()})} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}

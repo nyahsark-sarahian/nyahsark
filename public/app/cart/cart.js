@@ -1,4 +1,4 @@
-import {authorizedJson, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
 
 const checkoutForm = document.getElementById('checkout-form');
 const quoteForm = document.getElementById('quote-form');
@@ -161,28 +161,32 @@ async function loadSidePanels() {
         const recorded = item.created_at ? new Date(item.created_at * 1000).toLocaleString() : 'recorded';
         const ready = item.checkout_ready ? 'ready' : 'empty cart';
         button.textContent = `${item.status} · ${ready} · charged no · lines ${item.line_count} · ${recorded}`;
-        button.addEventListener('click', async () => {
-          const detail = await authorizedJson(
-            `/api/app/checkout?checkout_id=${encodeURIComponent(item.checkout_id)}`
-          );
-          const node = document.getElementById('checkout-detail');
-          if (!node) return;
-          node.hidden = false;
-          if (!detail.response.ok) {
-            node.textContent = detail.payload?.error || 'Checkout could not be loaded.';
-            return;
-          }
-          const titles = (detail.payload.lines || [])
-            .map((line) => line.title || line.membership_id)
-            .filter(Boolean)
-            .join(', ');
-          node.textContent = `${detail.payload.status} · charged no · live payment no · Hebrew inventory no · ${detail.payload.checkout_ready ? 'ready' : 'empty cart'}. ${titles || 'No catalog titles recorded.'}`;
-        });
+        button.addEventListener('click', () => openReceipt(item.checkout_id));
         row.append(button);
         return row;
       }
     );
   }
+}
+
+function receiptCopy(payload) {
+  const titles = (payload.lines || []).map((line) => line.title || line.membership_id).filter(Boolean).join(', ');
+  const recorded = payload.recorded_at ? new Date(payload.recorded_at * 1000).toLocaleString() : 'recorded';
+  return `${payload.status} · charged no · live payment no · Hebrew inventory no · ${payload.checkout_ready ? 'ready' : 'empty cart'} · ${payload.line_count} lines · ${recorded}. ${titles || 'No catalog titles recorded.'}`;
+}
+
+async function openReceipt(checkoutId) {
+  const panel = document.getElementById('checkout-receipt');
+  paintSurface(panel, 'loading', 'Loading sandbox receipt…');
+  const detail = await authorizedJson(
+    `/api/app/checkout?checkout_id=${encodeURIComponent(checkoutId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Checkout receipt could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', receiptCopy(detail.payload));
 }
 
 async function loadCart() {
@@ -219,6 +223,8 @@ async function loadCart() {
     heading.textContent = 'Catholic cart';
     node.append(heading, lineList(payload.lines || []));
   });
+  const wanted = new URLSearchParams(location.search).get('checkout_id');
+  if (wanted) await openReceipt(wanted);
 }
 
 quoteForm?.addEventListener('submit', async (event) => {
@@ -262,19 +268,14 @@ checkoutForm?.addEventListener('submit', async (event) => {
     });
     if (!requireSession(response, payload)) return;
     if (!response.ok) {
+      paintSurface(document.getElementById('checkout-receipt'), 'error', payload?.error || 'Sandbox checkout was not recorded.');
       renderJourneyState('error', payload?.error || 'Sandbox checkout was not recorded.');
       return;
     }
     await loadCart();
-    const titles = (payload.lines || []).map((line) => line.title).filter(Boolean).join(', ');
-    renderJourneyState('ready', 'Sandbox checkout recorded. No payment taken.', (node) => {
-      const heading = document.createElement('h2');
-      heading.textContent = payload.checkout_ready ? 'Sandbox checkout recorded' : 'Sandbox checkout recorded with an empty cart';
-      const copy = document.createElement('p');
-      copy.textContent = `Charged: no. Live payment: no. Hebrew inventory: no. Lines: ${payload.line_count}. ${titles || 'No catalog titles.'}`;
-      node.append(heading, copy);
-    });
+    if (payload.checkout_id) await openReceipt(payload.checkout_id);
   } catch {
+    paintSurface(document.getElementById('checkout-receipt'), 'error', 'Sandbox checkout was not recorded.');
     renderJourneyState('error', 'Sandbox checkout was not recorded.');
   } finally {
     button.disabled = false;

@@ -1,4 +1,4 @@
-import {authorizedJson, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
 
 async function respond(assignmentId, action) {
   const {response, payload} = await authorizedJson('/api/app/artisan/assignments/respond', {
@@ -40,6 +40,24 @@ function assignmentActions(item) {
     row.append(button);
   }
   return row;
+}
+
+async function openSubmission(submissionId) {
+  const panel = document.getElementById('submission-history');
+  paintSurface(panel, 'loading', 'Loading sandbox submission…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/submission?submission_id=${encodeURIComponent(submissionId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Submission could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.status} v${detail.payload.version}${detail.payload.note ? `: ${detail.payload.note}` : ''}. Identity verification stays disabled.`
+  );
 }
 
 async function loadWorkspace() {
@@ -90,7 +108,12 @@ async function loadWorkspace() {
     const submissions = document.createElement('ul');
     for (const item of payload.submissions || []) {
       const row = document.createElement('li');
-      row.textContent = `${item.status} v${item.version}${item.note ? `: ${item.note}` : ''}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button light';
+      button.textContent = `${item.status} v${item.version}${item.note ? `: ${item.note}` : ''}`;
+      button.addEventListener('click', () => openSubmission(item.submission_id));
+      row.append(button);
       submissions.append(row);
     }
     if (!submissions.children.length) {
@@ -143,10 +166,11 @@ async function loadWorkspace() {
           });
           if (!requireSession(response, result)) return;
           if (!response.ok) {
-            renderJourneyState('error', result?.error || 'The submission could not be saved.');
+            paintSurface(document.getElementById('submission-history'), 'error', result?.error || 'The submission could not be saved.');
             return;
           }
           await loadWorkspace();
+          if (result.submission_id) await openSubmission(result.submission_id);
         } finally {
           submit.disabled = false;
         }
@@ -156,6 +180,8 @@ async function loadWorkspace() {
     }
     node.append(heading, copy, assignmentHeading, list, submissionHeading, submissions, timeHeading, times);
   });
+  const wanted = new URLSearchParams(location.search).get('submission_id');
+  if (wanted) await openSubmission(wanted);
 }
 
 loadWorkspace();

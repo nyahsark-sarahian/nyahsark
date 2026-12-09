@@ -43,6 +43,14 @@ export function requestId(prefix) {
   return `${prefix}-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
 }
 
+export function paintSurface(root, kind, message) {
+  if (!root) return;
+  root.hidden = false;
+  root.dataset.state = kind;
+  const copy = root.querySelector('[data-surface-copy]');
+  if (copy && typeof message === 'string') copy.textContent = message;
+}
+
 export function requireSession(response, payload) {
   if (response.status === 401) {
     window.location.assign('/app');

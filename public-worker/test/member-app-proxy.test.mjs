@@ -114,6 +114,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /\/api\/app\/cart\/lines\/quantity/);
   assert.match(cart, /\/api\/app\/cart\/lines\/remove/);
   assert.match(cart, /checkout-history/);
+  assert.match(cart, /checkout-receipt/);
+  assert.match(cart, /data-state="empty"/);
+  assert.match(cart, /checkout_id/);
   assert.match(family, /\/app\/family/);
   assert.match(family, /id="family-picker"/);
   assert.match(family, /\/api\/app\/family\/people/);
@@ -134,17 +137,56 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /REQUEST_HELP/);
   assert.match(artisan, /support_needed/);
   assert.match(artisan, /time_entries/);
+  assert.match(artisan, /submission-history/);
+  assert.match(artisan, /\/api\/app\/artisan\/submission/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(market, /\/api\/app\/marketplace\/listing/);
   assert.match(market, /\/api\/app\/marketplace\/interest/);
   assert.match(market, /can_write/);
   assert.match(market, /interests/);
+  assert.match(market, /listing-detail/);
+  assert.match(market, /data-state="empty"/);
+  assert.match(market, /storefront_key/);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
   assert.match(vault, /folder_id/);
   assert.match(vault, /\/api\/app\/vault\/document/);
+  assert.match(vault, /\/api\/app\/vault\/folder/);
+  assert.match(vault, /folder-result/);
+  assert.match(vault, /document-result/);
   assert.equal(/role['"]?\s*:/.test(js), false);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(site), false);
+});
+
+test('member listing, folder, and submission searches fail closed except exact TEST_ONLY listing storefront', async () => {
+  let observed;
+  const env = environment(async (req) => {
+    observed = req;
+    return Response.json({ok: true});
+  });
+  const hebrew = await proxyPublicRequest(
+    request('/api/app/marketplace/listing?listing_id=mkt-test-listing-00000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrew.status, 200);
+  assert.equal(new URL(observed.url).search, '?listing_id=mkt-test-listing-00000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(
+    request('/api/app/marketplace/listing?listing_id=mkt-test-listing-00000001&storefront_key=UNKNOWN'),
+    env
+  )).status, 404);
+  const folder = await proxyPublicRequest(
+    request('/api/app/vault/folder?folder_id=vault-fld-folder-000000001'),
+    env
+  );
+  assert.equal(folder.status, 200);
+  assert.equal(new URL(observed.url).search, '?folder_id=vault-fld-folder-000000001');
+  const submission = await proxyPublicRequest(
+    request('/api/app/artisan/submission?submission_id=artisan-sub-00000000000001'),
+    env
+  );
+  assert.equal(submission.status, 200);
+  assert.equal(new URL(observed.url).search, '?submission_id=artisan-sub-00000000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/folder?folder_id=bad'), env)).status, 404);
 });

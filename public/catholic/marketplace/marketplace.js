@@ -1,20 +1,29 @@
-import {authorizedJson, renderJourneyState, requestId, requireSession} from '/app/journey.js';
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '/app/journey.js';
 
 const listingDetail = document.getElementById('listing-detail');
 const listingDetailCopy = document.getElementById('listing-detail-copy');
 
 async function showListing(listingId) {
-  const {response, payload} = await authorizedJson(
-    `/api/app/marketplace/listing?listing_id=${encodeURIComponent(listingId)}`
-  );
+  if (!listingDetail) return;
+  paintSurface(listingDetail, 'loading', 'Loading TEST_ONLY listing…');
+  const params = new URLSearchParams(location.search);
+  const storefront = params.get('storefront_key') || params.get('storefront');
+  let path = `/api/app/marketplace/listing?listing_id=${encodeURIComponent(listingId)}`;
+  if (storefront) path += `&storefront_key=${encodeURIComponent(storefront)}`;
+  const {response, payload} = await authorizedJson(path);
   if (!requireSession(response, payload)) return;
-  if (!listingDetail || !listingDetailCopy) return;
-  listingDetail.hidden = false;
+  if (!listingDetailCopy) return;
   if (!response.ok) {
-    listingDetailCopy.textContent = payload?.error || 'That listing could not be loaded.';
+    const interest = listingDetail.querySelector('[data-interest]');
+    if (interest) interest.hidden = true;
+    paintSurface(listingDetail, 'error', payload?.error || 'That listing could not be loaded.');
     return;
   }
-  listingDetailCopy.textContent = `${payload.title} · ${payload.status}. Payments off. Live selling off. Hebrew/Jewish goods are not invented. Test interest: ${payload.interest_count || 0}.`;
+  paintSurface(
+    listingDetail,
+    'ready',
+    `${payload.title} · ${payload.status}. Payments off. Live selling off. Hebrew/Jewish goods are not invented. Test interest: ${payload.interest_count || 0}.`
+  );
   let interest = listingDetail.querySelector('[data-interest]');
   if (!interest) {
     interest = document.createElement('button');
@@ -37,7 +46,7 @@ async function showListing(listingId) {
       });
       if (!requireSession(recorded.response, recorded.payload)) return;
       if (!recorded.response.ok) {
-        listingDetailCopy.textContent = recorded.payload?.error || 'Test interest could not be recorded.';
+        paintSurface(listingDetail, 'error', recorded.payload?.error || 'Test interest could not be recorded.');
         return;
       }
       await showListing(payload.listing_id);
@@ -92,6 +101,8 @@ async function loadMarketplace() {
   const listingForm = document.getElementById('listing-form');
   if (listingForm) listingForm.hidden = payload.can_write !== true;
   renderListings(payload);
+  const listingId = new URLSearchParams(location.search).get('listing_id');
+  if (listingId) await showListing(listingId);
 }
 
 document.getElementById('listing-form')?.addEventListener('submit', async (event) => {

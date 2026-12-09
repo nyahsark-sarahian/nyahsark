@@ -148,6 +148,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/workspace': ['GET'],
       '/api/app/artisan/assignments/respond': ['POST'],
       '/api/app/artisan/submissions': ['POST'],
+      '/api/app/artisan/submission': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -155,6 +156,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault': ['GET'],
       '/api/app/vault/folders': ['POST'],
       '/api/app/vault/documents': ['POST'],
+      '/api/app/vault/folder': ['GET'],
       '/api/app/vault/document': ['GET']
     };
     return memberMethods[pathname]?.includes(method) ? {kind: 'member-app'} : null;
@@ -523,7 +525,10 @@ function sanitizedMemberAppSearch(url) {
   if (url.search.length > 256) return null;
   if (url.pathname === '/api/app/home' || url.pathname === '/api/app/session') return '';
   const params = new URLSearchParams(url.search);
-  if (params.has('storefront') || params.has('storefront_key') || params.has('role')) return null;
+  if (params.has('role')) return null;
+  if ((params.has('storefront') || params.has('storefront_key')) && url.pathname !== '/api/app/marketplace/listing') {
+    return null;
+  }
   if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum'].includes(url.pathname)) {
     const familyId = params.get('family_id');
     if (!familyId || params.getAll('family_id').length !== 1) return null;
@@ -534,6 +539,13 @@ function sanitizedMemberAppSearch(url) {
     const listingId = params.get('listing_id');
     if (!listingId || params.getAll('listing_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(listingId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?listing_id=${encodeURIComponent(listingId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
     return `?listing_id=${encodeURIComponent(listingId)}`;
   }
   if (url.pathname === '/api/app/catalog/item') {
@@ -553,6 +565,18 @@ function sanitizedMemberAppSearch(url) {
     if (!documentId || params.getAll('document_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(documentId)) return null;
     return `?document_id=${encodeURIComponent(documentId)}`;
+  }
+  if (url.pathname === '/api/app/vault/folder') {
+    const folderId = params.get('folder_id');
+    if (!folderId || params.getAll('folder_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(folderId)) return null;
+    return `?folder_id=${encodeURIComponent(folderId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/submission') {
+    const submissionId = params.get('submission_id');
+    if (!submissionId || params.getAll('submission_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(submissionId)) return null;
+    return `?submission_id=${encodeURIComponent(submissionId)}`;
   }
   return null;
 }

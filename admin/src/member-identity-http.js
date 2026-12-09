@@ -26,6 +26,7 @@ import {
   createMemberVaultDocument,
   createMemberVaultFolder,
   declineMemberFamilyInvitation,
+  getMemberArtisanSubmission,
   getMemberArtisanWorkspace,
   getMemberCartSwitchPolicy,
   getMemberCatholicCart,
@@ -37,6 +38,7 @@ import {
   getMemberMarketplaceListing,
   getMemberSandboxCheckout,
   getMemberVaultDocument,
+  getMemberVaultFolder,
   listMemberCatholicCatalog,
   listMemberFamily,
   listMemberSandboxCheckouts,
@@ -80,6 +82,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/workspace',
   '/api/app/artisan/assignments/respond',
   '/api/app/artisan/submissions',
+  '/api/app/artisan/submission',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -87,6 +90,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/vault',
   '/api/app/vault/folders',
   '/api/app/vault/documents',
+  '/api/app/vault/folder',
   '/api/app/vault/document'
 ]);
 const SEARCH_PATHS = new Set([
@@ -98,6 +102,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/marketplace/listing',
   '/api/app/catalog/item',
   '/api/app/checkout',
+  '/api/app/artisan/submission',
+  '/api/app/vault/folder',
   '/api/app/vault/document'
 ]);
 
@@ -136,9 +142,14 @@ async function dispatchMember(request, env, url) {
     throw new HttpError(404, 'Not found');
   }
   if (url.searchParams.has('storefront') || url.searchParams.has('storefront_key') || url.searchParams.has('role')) {
-    if (url.pathname !== '/api/app/home' && url.pathname !== '/api/app/session') {
+    if (url.pathname !== '/api/app/home'
+      && url.pathname !== '/api/app/session'
+      && url.pathname !== '/api/app/marketplace/listing') {
       throw new HttpError(404, 'Not found');
     }
+  }
+  if (url.pathname === '/api/app/marketplace/listing' && url.searchParams.has('role')) {
+    throw new HttpError(404, 'Not found');
   }
   if (WRITE.has(request.method)) requireOrigin(request, env.STOREFRONT_ORIGIN);
   if (request.method === 'POST' && url.pathname === '/api/app/bootstrap') {
@@ -441,6 +452,10 @@ async function dispatchMember(request, env, url) {
     });
     return publicJson(result, result.idempotent ? 200 : 201);
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/submission') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanSubmission(env.DB, principal, url.searchParams.get('submission_id')));
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/marketplace') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberMarketplace(env.DB, principal), 200, {
@@ -461,7 +476,12 @@ async function dispatchMember(request, env, url) {
   }
   if (request.method === 'GET' && url.pathname === '/api/app/marketplace/listing') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
-    return publicJson(await getMemberMarketplaceListing(env.DB, principal, url.searchParams.get('listing_id')), 200, {
+    return publicJson(await getMemberMarketplaceListing(
+      env.DB,
+      principal,
+      url.searchParams.get('listing_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
@@ -480,6 +500,10 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/vault') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberVault(env.DB, principal));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/folder') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVaultFolder(env.DB, principal, url.searchParams.get('folder_id')));
   }
   if (request.method === 'GET' && url.pathname === '/api/app/vault/document') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

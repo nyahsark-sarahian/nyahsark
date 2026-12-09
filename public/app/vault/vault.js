@@ -1,4 +1,4 @@
-import {authorizedJson, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
 
 const folderForm = document.getElementById('folder-form');
 const documentForm = document.getElementById('document-form');
@@ -32,6 +32,46 @@ function bindProjects(items) {
     display_name: `${project.display_name}: ${folder.display_name}`
   })));
   fillSelect(documentForm?.elements.folder_id, folders, 'folder_id', 'display_name', 'No folder');
+}
+
+async function openFolder(folderId) {
+  const panel = document.getElementById('folder-result');
+  paintSurface(panel, 'loading', 'Loading folder metadata…');
+  const detail = await authorizedJson(
+    `/api/app/vault/folder?folder_id=${encodeURIComponent(folderId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Folder metadata could not be loaded.');
+    return;
+  }
+  const names = (detail.payload.documents || []).map((item) => item.title).filter(Boolean).join(', ');
+  const kind = detail.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? `${detail.payload.display_name} is empty. No file is uploaded. Faith is never inferred.`
+      : `${detail.payload.display_name} · ${detail.payload.project_name} · ${names}. No file is uploaded.`
+  );
+}
+
+async function openDocument(documentId) {
+  const panel = document.getElementById('document-result');
+  paintSurface(panel, 'loading', 'Loading document metadata…');
+  const detail = await authorizedJson(
+    `/api/app/vault/document?document_id=${encodeURIComponent(documentId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Document metadata could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title} · ${detail.payload.project_name} · ${detail.payload.folder_name || 'no folder'} · ${detail.payload.approval_state} v${detail.payload.current_version} · ${detail.payload.mime_type}. No file is uploaded.`
+  );
 }
 
 async function loadVault() {
@@ -70,34 +110,29 @@ async function loadVault() {
       const copy = document.createElement('p');
       copy.textContent = `${item.display_name} (${item.role}) · ${folders} · ${documents}`;
       row.append(copy);
+      for (const folder of item.folders || []) {
+        const openFolderButton = document.createElement('button');
+        openFolderButton.type = 'button';
+        openFolderButton.className = 'button light';
+        openFolderButton.textContent = `Open ${folder.display_name}`;
+        openFolderButton.addEventListener('click', () => openFolder(folder.folder_id));
+        row.append(openFolderButton);
+      }
       for (const doc of item.documents || []) {
         const open = document.createElement('button');
         open.type = 'button';
         open.className = 'button light';
         open.textContent = `Open ${doc.title}`;
-        open.addEventListener('click', async () => {
-          const detail = await authorizedJson(
-            `/api/app/vault/document?document_id=${encodeURIComponent(doc.document_id)}`
-          );
-          if (!requireSession(detail.response, detail.payload)) return;
-          if (!detail.response.ok) {
-            renderJourneyState('error', detail.payload?.error || 'Document metadata could not be loaded.');
-            return;
-          }
-          renderJourneyState('ready', 'Private document metadata loaded.', (node) => {
-            const heading = document.createElement('h2');
-            heading.textContent = detail.payload.title;
-            const meta = document.createElement('p');
-            meta.textContent = `${detail.payload.project_name} · ${detail.payload.folder_name || 'no folder'} · ${detail.payload.approval_state} v${detail.payload.current_version} · ${detail.payload.mime_type}. No file is uploaded.`;
-            node.append(heading, meta);
-          });
-        });
+        open.addEventListener('click', () => openDocument(doc.document_id));
         row.append(open);
       }
       list.append(row);
     }
     node.append(heading, list);
   });
+  const params = new URLSearchParams(location.search);
+  if (params.get('folder_id')) await openFolder(params.get('folder_id'));
+  if (params.get('document_id')) await openDocument(params.get('document_id'));
 }
 
 documentForm?.addEventListener('submit', async (event) => {
@@ -116,11 +151,12 @@ documentForm?.addEventListener('submit', async (event) => {
     });
     if (!requireSession(response, payload)) return;
     if (!response.ok) {
-      renderJourneyState('error', payload?.error || 'The document metadata could not be saved.');
+      paintSurface(document.getElementById('document-result'), 'error', payload?.error || 'The document metadata could not be saved.');
       return;
     }
     documentForm.elements.title.value = '';
     await loadVault();
+    if (payload.document_id) await openDocument(payload.document_id);
   } finally {
     button.disabled = false;
   }
@@ -141,11 +177,12 @@ folderForm?.addEventListener('submit', async (event) => {
     });
     if (!requireSession(response, payload)) return;
     if (!response.ok) {
-      renderJourneyState('error', payload?.error || 'The folder could not be saved.');
+      paintSurface(document.getElementById('folder-result'), 'error', payload?.error || 'The folder could not be saved.');
       return;
     }
     folderForm.elements.display_name.value = '';
     await loadVault();
+    if (payload.folder_id) await openFolder(payload.folder_id);
   } finally {
     button.disabled = false;
   }

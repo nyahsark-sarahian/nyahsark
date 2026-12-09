@@ -36,6 +36,14 @@
       <label>Folder name<input name="display_name" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Save folder</button>
     </form>
+    <section id="folder-result" class="panel" data-state="empty">
+      <h2>Folder</h2>
+      <p id="folder-result-copy" data-surface-copy>No folder is open. No file is uploaded.</p>
+    </section>
+    <section id="document-result" class="panel" data-state="empty">
+      <h2>Document</h2>
+      <p id="document-result-copy" data-surface-copy>No document is open. No file is uploaded.</p>
+    </section>
     <form id="document-form" class="panel" hidden>
       <h2>Add private document metadata</h2>
       <p>Sandbox metadata only. No file is uploaded.</p>

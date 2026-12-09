@@ -178,11 +178,16 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(checkout.response.status, 201);
   assert.equal(checkout.payload.charged, false);
   assert.equal(checkout.payload.live_payment, false);
+  assert.equal(checkout.payload.receipt, true);
   const checkoutDetail = await call(env, `/api/app/checkout?checkout_id=${checkout.payload.checkout_id}`, {
     token: buyer.token
   });
   assert.equal(checkoutDetail.response.status, 200);
   assert.equal(checkoutDetail.payload.hebrew_inventory, false);
+  assert.equal(checkoutDetail.payload.receipt, true);
+  assert.equal(typeof checkoutDetail.payload.recorded_at, 'number');
+  assert.equal((await call(env, '/api/app/checkout', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/checkout?checkout_id=sbx-chk-missing-checkout-0001', {token: buyer.token})).response.status, 404);
   const missingItem = await call(env, '/api/app/catalog/item?membership_id=membership-missing-0001', {
     token: buyer.token
   });
@@ -270,6 +275,15 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(detail.response.status, 200);
   assert.equal(detail.payload.payments_enabled, false);
   assert.equal(detail.payload.hebrew_invented, false);
+  const hebrewListing = await call(
+    env,
+    `/api/app/marketplace/listing?listing_id=${listed.payload.listing_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  );
+  assert.equal(hebrewListing.response.status, 403);
+  assert.equal(hebrewListing.payload.details.code, 'STOREFRONT_COMMERCE_UNAVAILABLE');
+  assert.equal((await call(env, '/api/app/marketplace/listing', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/listing?listing_id=mkt-test-missing-listing-0001', {token: buyer.token})).response.status, 404);
   const interest = await call(env, '/api/app/marketplace/interest', {
     method: 'POST',
     token: buyer.token,
@@ -558,6 +572,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(submitted.response.status, 201);
   assert.equal(submitted.payload.status, 'RECEIVED');
+  const submissionDetail = await call(
+    env,
+    `/api/app/artisan/submission?submission_id=${submitted.payload.submission_id}`,
+    {token: maker.token}
+  );
+  assert.equal(submissionDetail.response.status, 200);
+  assert.equal(submissionDetail.payload.note, 'HTTP sandbox note');
+  assert.equal(submissionDetail.payload.identity_verification.enabled, false);
+  assert.equal((await call(env, '/api/app/artisan/submission?submission_id=artisan-sub-missing-submission01', {token: maker.token})).response.status, 404);
 
   await createVaultProject(env.DB, {
     requestId: 'http-vault-create-0001',
@@ -579,6 +602,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(folder.response.status, 201);
   assert.equal(folder.payload.display_name, 'HTTP folder');
+  const emptyFolder = await call(env, `/api/app/vault/folder?folder_id=${folder.payload.folder_id}`, {
+    token: contributor.token
+  });
+  assert.equal(emptyFolder.response.status, 200);
+  assert.equal(emptyFolder.payload.state, 'empty');
+  assert.equal(emptyFolder.payload.file_uploaded, false);
   const document = await call(env, '/api/app/vault/documents', {
     method: 'POST',
     token: contributor.token,
@@ -598,6 +627,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(documentDetail.payload.title, 'HTTP notes');
   assert.equal(documentDetail.payload.approval_state, 'DRAFT');
   assert.equal(documentDetail.payload.faith_inferred, false);
+  assert.equal(documentDetail.payload.file_uploaded, false);
+  const folderDetail = await call(env, `/api/app/vault/folder?folder_id=${folder.payload.folder_id}`, {
+    token: contributor.token
+  });
+  assert.equal(folderDetail.response.status, 200);
+  assert.equal(folderDetail.payload.state, 'ready');
+  assert.equal(folderDetail.payload.file_uploaded, false);
+  assert.equal((await call(env, '/api/app/vault/folder?folder_id=vault-fld-missing-folder-00001', {token: contributor.token})).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

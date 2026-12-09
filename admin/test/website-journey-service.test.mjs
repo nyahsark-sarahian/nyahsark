@@ -29,6 +29,7 @@ import {
   createMemberVaultDocument,
   createMemberVaultFolder,
   declineMemberFamilyInvitation,
+  getMemberArtisanSubmission,
   getMemberArtisanWorkspace,
   getMemberCartSwitchPolicy,
   getMemberCatholicCart,
@@ -40,6 +41,7 @@ import {
   getMemberMarketplaceListing,
   getMemberSandboxCheckout,
   getMemberVaultDocument,
+  getMemberVaultFolder,
   listMemberCatholicCatalog,
   listMemberFamily,
   listMemberSandboxCheckouts,
@@ -253,18 +255,31 @@ test('Catholic member cart is server-owned and sandbox checkout never charges or
   assert.equal(quote.lines[0].title, 'Journey print');
   const filledCheckout = await sandboxMemberCheckout(DB, buyer, env, {requestId: 'journey-sandbox-checkout-2'});
   assert.equal(filledCheckout.checkout_ready, true);
+  assert.equal(filledCheckout.receipt, true);
   assert.equal(filledCheckout.line_count, 1);
   assert.equal(filledCheckout.lines[0].title, 'Journey print');
   const history = await listMemberSandboxCheckouts(DB, buyer);
   assert.equal(history.state, 'ready');
+  assert.equal(history.receipt, true);
   assert.equal(history.items[0].charged, false);
+  assert.equal(history.items[0].receipt, true);
   assert.equal(history.items[0].checkout_ready, true);
   assert.equal(history.items[0].lines[0].title, 'Journey print');
   const checkoutDetail = await getMemberSandboxCheckout(DB, buyer, filledCheckout.checkout_id);
   assert.equal(checkoutDetail.charged, false);
   assert.equal(checkoutDetail.live_payment, false);
   assert.equal(checkoutDetail.hebrew_inventory, false);
+  assert.equal(checkoutDetail.receipt, true);
+  assert.equal(typeof checkoutDetail.recorded_at, 'number');
   assert.equal(checkoutDetail.lines[0].title, 'Journey print');
+  await assert.rejects(
+    () => getMemberSandboxCheckout(DB, buyer, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberSandboxCheckout(DB, buyer, 'sbx-chk-missing-checkout-0001'),
+    (error) => error.status === 404
+  );
   const removed = await removeMemberCatholicCartLine(DB, buyer, env, {
     requestId: 'journey-cart-rm-line-0001',
     lineId: added.line_id
@@ -610,6 +625,14 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(submitted.status, 'RECEIVED');
   const withSubmission = await getMemberArtisanWorkspace(DB, maker);
   assert.equal(withSubmission.submissions[0].note, 'Sandbox work note');
+  const submissionDetail = await getMemberArtisanSubmission(DB, maker, submitted.submission_id);
+  assert.equal(submissionDetail.status, 'RECEIVED');
+  assert.equal(submissionDetail.note, 'Sandbox work note');
+  assert.equal(submissionDetail.identity_verification.enabled, false);
+  await assert.rejects(
+    () => getMemberArtisanSubmission(DB, maker, 'artisan-sub-missing-submission01'),
+    (error) => error.status === 404
+  );
   await assert.rejects(
     () => respondMemberArtisanAssignment(DB, contributor, {
       requestId: 'journey-artisan-steal-0001',
@@ -707,6 +730,14 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
     () => getMemberMarketplaceListing(DB, buyer, 'mkt-test-missing-listing-0001'),
     (error) => error.status === 404
   );
+  await assert.rejects(
+    () => getMemberMarketplaceListing(DB, buyer, created.listing_id, 'HEBREW_JEWISH'),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => getMemberMarketplaceListing(DB, buyer, null),
+    (error) => error.status === 400
+  );
 
   const contributor = await member(DB, env, ownerReady, {
     handle: 'journey-vault-user',
@@ -728,6 +759,10 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
     displayName: 'Private folder'
   });
   assert.equal(folder.display_name, 'Private folder');
+  const emptyFolder = await getMemberVaultFolder(DB, contributor, folder.folder_id);
+  assert.equal(emptyFolder.state, 'empty');
+  assert.equal(emptyFolder.file_uploaded, false);
+  assert.equal(emptyFolder.faith_inferred, false);
   const document = await createMemberVaultDocument(DB, contributor, {
     requestId: 'journey-vault-doc-000001',
     projectId,
@@ -741,8 +776,17 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   assert.equal(documentDetail.approval_state, 'DRAFT');
   assert.equal(documentDetail.folder_id, folder.folder_id);
   assert.equal(documentDetail.faith_inferred, false);
+  assert.equal(documentDetail.file_uploaded, false);
+  const folderDetail = await getMemberVaultFolder(DB, contributor, folder.folder_id);
+  assert.equal(folderDetail.state, 'ready');
+  assert.equal(folderDetail.file_uploaded, false);
+  assert.equal(folderDetail.documents[0].title, 'Private notes');
   await assert.rejects(
     () => getMemberVaultDocument(DB, contributor, 'vault-doc-missing-document-01'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberVaultFolder(DB, contributor, 'vault-fld-missing-folder-00001'),
     (error) => error.status === 404
   );
   const vault = await listMemberVault(DB, contributor);

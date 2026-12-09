@@ -314,16 +314,19 @@ export async function sandboxMemberCheckout(database, principal, env, input) {
     return {...JSON.parse(prior.result_json), idempotent: true};
   }
   const checkoutId = `sbx-chk-${(await sha256Hex(`${idValue}\ncheckout`)).slice(0, 32)}`;
+  const recordedAt = Math.floor(Date.now() / 1000);
   const result = {
     checkout_id: checkoutId,
     cart_id: cart.cart_id,
     storefront_key: 'CATHOLIC_CHRISTIAN',
     status: 'SANDBOX_RECORDED',
+    receipt: true,
     charged: false,
     live_payment: false,
     hebrew_inventory: false,
     line_count: lines.length,
     checkout_ready: lines.length > 0,
+    recorded_at: recordedAt,
     lines
   };
   await database.prepare(
@@ -405,10 +408,12 @@ export async function getMemberSandboxCheckout(database, principal, checkoutId) 
     cart_id: row.cart_id,
     storefront_key: 'CATHOLIC_CHRISTIAN',
     status: row.status,
+    receipt: true,
     charged: false,
     live_payment: false,
     hebrew_inventory: false,
     line_count: Number(row.line_count),
+    recorded_at: Number(row.created_at),
     created_at: Number(row.created_at)
   };
 }
@@ -474,19 +479,23 @@ export async function listMemberSandboxCheckouts(database, principal) {
       cart_id: row.cart_id,
       storefront_key: row.storefront_key,
       status: row.status,
+      receipt: true,
       charged: false,
       live_payment: false,
       hebrew_inventory: false,
       line_count: Number(row.line_count),
       checkout_ready: recorded.checkout_ready === true,
       lines: Array.isArray(recorded.lines) ? recorded.lines : [],
+      recorded_at: Number(row.created_at),
       created_at: Number(row.created_at)
     };
   });
   return {
     state: items.length ? 'ready' : 'empty',
+    receipt: true,
     charged: false,
     live_payment: false,
+    hebrew_inventory: false,
     items
   };
 }
@@ -963,6 +972,20 @@ export async function respondMemberArtisanAssignment(database, principal, input)
   return {...result, idempotent: false};
 }
 
+export async function getMemberArtisanSubmission(database, principal, submissionId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const wanted = idValue(submissionId, 'Submission');
+  const found = (workspace.submissions || []).find((item) => item.submission_id === wanted);
+  if (!found) fail(404, 'Submission not found');
+  return {
+    state: 'ready',
+    identity_verification: workspace.identity_verification,
+    ...found
+  };
+}
+
 export async function createMemberArtisanSubmission(database, principal, input) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:artisan:workspace');
@@ -1066,9 +1089,10 @@ export async function createMemberMarketplaceListing(database, principal, input)
   };
 }
 
-export async function getMemberMarketplaceListing(database, principal, listingId) {
+export async function getMemberMarketplaceListing(database, principal, listingId, storefrontKey) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
   const row = await database.prepare(
     `SELECT id,title,status FROM marketplace_test_listings
      WHERE id=? AND storefront_key='CATHOLIC_CHRISTIAN' AND status='TEST_ONLY' AND hebrew_invented=0`
@@ -1175,6 +1199,28 @@ export async function listMemberVault(database, principal) {
   };
 }
 
+export async function getMemberVaultFolder(database, principal, folderId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const listed = await listMemberVault(database, principal);
+  const wanted = idValue(folderId, 'Folder');
+  for (const project of listed.items || []) {
+    const folder = (project.folders || []).find((item) => item.folder_id === wanted);
+    if (!folder) continue;
+    const documents = (project.documents || []).filter((item) => item.folder_id === wanted);
+    return {
+      state: documents.length ? 'ready' : 'empty',
+      faith_inferred: false,
+      file_uploaded: false,
+      project_id: project.project_id,
+      project_name: project.display_name,
+      ...folder,
+      documents
+    };
+  }
+  fail(404, 'Vault folder not found');
+}
+
 export async function getMemberVaultDocument(database, principal, documentId) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:vault:read');
@@ -1187,6 +1233,7 @@ export async function getMemberVaultDocument(database, principal, documentId) {
     return {
       state: 'ready',
       faith_inferred: false,
+      file_uploaded: false,
       project_id: project.project_id,
       project_name: project.display_name,
       folder_id: document.folder_id,

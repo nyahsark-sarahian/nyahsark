@@ -66,6 +66,8 @@ export default function App() {
               <Card key={name} title={name} meta={name === view.mystery ? 'Selected mystery' : 'Tap to select'} onPress={() => setView({...shell.selectMystery(name)})} />
             ))}
             <PrimaryButton label="Start prayer session" onPress={() => run(() => shell.startPray())} />
+            <PrimaryButton label="Prayer groups" onPress={() => run(() => shell.openGroups())} />
+            <PrimaryButton label="Reminders" onPress={() => run(() => shell.openReminders())} />
             <PrimaryButton label="Devices" onPress={() => setView({...shell.openDevices()})} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
@@ -77,6 +79,32 @@ export default function App() {
             <Muted>Illuminated beads: no. Hardware: unavailable.</Muted>
             <PrimaryButton label="Advance bead" onPress={() => run(() => shell.advanceBead())} />
             <PrimaryButton label="Complete session" onPress={() => run(() => shell.completePray())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'groups' ? (
+          <>
+            <Body>Private prayer groups</Body>
+            <Muted>{view.status}</Muted>
+            {view.groups.map((group) => (
+              <Card key={group.group_id} title={group.display_name} meta={`${group.group_kind} · ${group.role} · hardware: false`} />
+            ))}
+            <Field label="Group name" value={view.groupName} onChangeText={(value) => setView({...shell.setGroupName(value)})} />
+            <PrimaryButton label="Create private group" onPress={() => run(() => shell.createGroup())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'reminders' ? (
+          <>
+            <Body>Reminder delivery stays off.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.reminders?.enabled ? 'Enabled' : 'Delivery off'}
+              meta={`Channel: ${view.reminders?.channel || 'NONE'} · guaranteed: false`}
+            />
+            <PrimaryButton label="Save delivery-off preferences" onPress={() => run(() => shell.saveRemindersOff())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

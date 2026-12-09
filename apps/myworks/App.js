@@ -63,11 +63,20 @@ export default function App() {
             <Body>Signed in as {view.profile?.display_name || view.session?.display_name}.</Body>
             <Muted>{view.status}</Muted>
             {view.requests.map((item) => (
-              <Card key={item.request_id} title={item.category} meta={`${item.status} · dispatch: false · ${item.summary}`} />
+              <Card
+                key={item.request_id}
+                title={item.category}
+                meta={`${item.status} · dispatch: false · ${item.summary}`}
+                onPress={() => run(() => shell.openRequestDetail(item.request_id))}
+              />
             ))}
+            <PrimaryButton label="My requests" onPress={() => run(() => shell.openMyRequests())} />
             <PrimaryButton label="Churches" onPress={() => run(() => shell.openChurches())} />
             <PrimaryButton label="Request priest assistance" onPress={() => setView({...shell.openRequest()})} />
             <PrimaryButton label="Priest human queue" onPress={() => run(() => shell.openPriestQueue())} />
+            <PrimaryButton label="Prayer intentions" onPress={() => run(() => shell.openIntentions())} />
+            <PrimaryButton label="Mercy opportunities" onPress={() => run(() => shell.openOpportunities())} />
+            <PrimaryButton label="Learn" onPress={() => run(() => shell.openLearn())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -95,12 +104,69 @@ export default function App() {
           </>
         ) : null}
 
-        {view.route === 'priest-queue' ? (
+        {view.route === 'requests' || view.route === 'priest-queue' ? (
           <>
-            <Body>Priest queue. Review is human. Nothing is dispatched.</Body>
+            <Body>{view.route === 'priest-queue' ? 'Priest queue. Review is human. Nothing is dispatched.' : 'Your pastoral requests'}</Body>
             <Muted>{view.status}</Muted>
-            {view.priestQueue.map((item) => (
-              <Card key={item.request_id} title={item.category} meta={`${item.urgency} · ${item.status} · availability promised: false`} />
+            {(view.route === 'priest-queue' ? view.priestQueue : view.requests).map((item) => (
+              <Card
+                key={item.request_id}
+                title={item.category}
+                meta={`${item.status} · availability promised: false`}
+                onPress={view.route === 'requests' ? () => run(() => shell.openRequestDetail(item.request_id)) : undefined}
+              />
+            ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'request-detail' ? (
+          <>
+            <Body>{view.selectedRequest?.category}</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedRequest?.status}
+              meta={`${view.selectedRequest?.summary} · dispatch: false`}
+            />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'intentions' ? (
+          <>
+            <Body>Private prayer intentions</Body>
+            <Muted>{view.status}</Muted>
+            {view.intentions.map((item) => (
+              <Card key={item.intention_id} title={item.privacy_scope} meta={item.intention_text} />
+            ))}
+            <Field label="Intention" value={view.intentionText} onChangeText={(value) => setView({...shell.setIntentionText(value)})} />
+            <PrimaryButton label="Save private intention" onPress={() => run(() => shell.submitIntention())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'opportunities' ? (
+          <>
+            <Body>Mercy opportunities</Body>
+            <Muted>{view.status}</Muted>
+            {view.opportunities.map((item) => (
+              <Card
+                key={item.opportunity_id}
+                title={item.title}
+                meta={`${item.work_category} · ${item.signup_count}/${item.capacity} · tap to request signup`}
+                onPress={() => run(() => shell.signupOpportunity(item.opportunity_id))}
+              />
+            ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'learn' ? (
+          <>
+            <Body>Learn</Body>
+            <Muted>{view.status}</Muted>
+            {view.learn.map((item) => (
+              <Card key={item.resource_id} title={item.title} meta={`${item.resource_kind} · ${item.summary}`} />
             ))}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>

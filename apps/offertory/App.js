@@ -20,15 +20,15 @@ import {createOffertoryApi} from './src/client.mjs';
 import {createOffertoryShell} from './src/shell.mjs';
 
 export default function App() {
-  const shell = useMemo(() => createOffertoryShell({
-    session: createLocalSession({appId: 'offertory', storage: memoryStorage()}),
-    client: createOffertoryApi({
-      baseUrl: resolveApiBase({
-        env: typeof process !== 'undefined' ? process.env : {},
-        platform: Platform.OS
-      })
-    })
-  }), []);
+  const session = useMemo(() => createLocalSession({appId: 'offertory', storage: memoryStorage()}), []);
+  const client = useMemo(() => createOffertoryApi({
+    baseUrl: resolveApiBase({
+      env: typeof process !== 'undefined' ? process.env : {},
+      platform: Platform.OS
+    }),
+    getSubject: () => session.getSession()?.subject
+  }), [session]);
+  const shell = useMemo(() => createOffertoryShell({client, session}), [client, session]);
   const [view, setView] = useState(() => shell.getView());
 
   async function run(action) {
@@ -68,6 +68,9 @@ export default function App() {
             <Field label="Parish or city" value={view.query} onChangeText={(value) => setView({...shell.setQuery(value)})} />
             <Field label="Country" value={view.country} onChangeText={(value) => setView({...shell.setCountry(value)})} placeholder="US" />
             <PrimaryButton label="Search directory" onPress={() => run(() => shell.searchParishes())} />
+            <PrimaryButton label="Saved parishes" onPress={() => run(() => shell.openSaved())} />
+            <PrimaryButton label="Annual budget" onPress={() => run(() => shell.openBudget())} />
+            <PrimaryButton label="Recurring plans" onPress={() => run(() => shell.openPlans())} />
             <Muted>{view.status}</Muted>
             {view.parishes.map((parish) => (
               <Card
@@ -93,6 +96,8 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <PrimaryButton label="Mass and confession times" onPress={() => run(() => shell.openSchedule())} />
             <PrimaryButton label="Announcements" onPress={() => run(() => shell.openPosts())} />
+            <PrimaryButton label="Campaigns" onPress={() => run(() => shell.openCampaigns())} />
+            <PrimaryButton label="Save as home parish" onPress={() => run(() => shell.saveCurrentParish())} />
             {view.route === 'give' ? (
               <>
                 {view.funds.map((fund) => (
@@ -111,6 +116,7 @@ export default function App() {
                   accessibilityHint="Uncharged intent only"
                 />
                 <PrimaryButton label="Record uncharged give-intent" onPress={() => run(() => shell.submitGiveIntent())} />
+                <PrimaryButton label="Record uncharged monthly plan" onPress={() => run(() => shell.createRecurringPlan())} />
               </>
             ) : null}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
@@ -143,6 +149,76 @@ export default function App() {
           </>
         ) : null}
 
+        {view.route === 'campaigns' ? (
+          <>
+            <Body>Campaigns</Body>
+            <Muted>{view.status}</Muted>
+            {view.campaigns.map((campaign) => (
+              <Card
+                key={campaign.campaign_id}
+                title={campaign.title}
+                meta={`Goal ${(campaign.goal_cents / 100).toFixed(2)} · pledged intents ${(campaign.pledged_cents / 100).toFixed(2)} · received 0.00`}
+              />
+            ))}
+            <PrimaryButton label="Back" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'saved' ? (
+          <>
+            <Body>Saved parishes</Body>
+            <Muted>{view.status}</Muted>
+            {view.homeParish?.parish_name ? (
+              <Card title={`Home: ${view.homeParish.parish_name}`} meta="Private preference. Not canonical registration." />
+            ) : null}
+            {view.savedParishes.map((parish) => (
+              <Card
+                key={parish.parish_id}
+                title={parish.display_name}
+                meta={parish.is_home ? 'Saved · home' : 'Saved'}
+                onPress={() => run(() => shell.openParish(parish.public_slug))}
+              />
+            ))}
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'budget' ? (
+          <>
+            <Body>Annual giving budget</Body>
+            <Muted>{view.status}</Muted>
+            <Field
+              label="Budget in US dollars"
+              value={view.budgetText}
+              onChangeText={(value) => setView({...shell.setBudgetText(value)})}
+              keyboardType="decimal-pad"
+            />
+            <PrimaryButton label="Save uncharged budget" onPress={() => run(() => shell.saveBudget())} />
+            {view.budget?.budget_id ? (
+              <Card
+                title={`${(view.budget.annual_budget_cents / 100).toFixed(2)} USD`}
+                meta={`Planned intents ${(view.budget.planned_total_cents || 0) / 100} · charged: false`}
+              />
+            ) : null}
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'plans' ? (
+          <>
+            <Body>Uncharged recurring plans</Body>
+            <Muted>{view.status}</Muted>
+            {view.plans.map((plan) => (
+              <Card
+                key={plan.plan_id}
+                title={`${plan.cadence} · ${(plan.amount_cents / 100).toFixed(2)}`}
+                meta={`${plan.status} · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))}`}
+              />
+            ))}
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
         {view.route === 'confirmation' ? (
           <>
             <Body>Give-intent recorded. This is not a payment receipt and not tax substantiation.</Body>
@@ -155,6 +231,7 @@ export default function App() {
                 view.confirmation?.notice
               ].filter(Boolean).join('\n')}
             />
+            <PrimaryButton label="Reload confirmation" onPress={() => run(() => shell.reloadConfirmation())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

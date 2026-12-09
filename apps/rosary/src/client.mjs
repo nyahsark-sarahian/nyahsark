@@ -33,6 +33,33 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         method: 'POST',
         body: JSON.stringify({request_id: requestId})
       });
+    },
+    getReminders() {
+      return json('/api/rosary/reminders');
+    },
+    saveReminders({requestId, localHour, timezone, channel}) {
+      return json('/api/rosary/reminders', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          local_hour: localHour,
+          timezone,
+          channel
+        })
+      });
+    },
+    listGroups() {
+      return json('/api/rosary/groups');
+    },
+    createGroup({requestId, publicSlug, displayName}) {
+      return json('/api/rosary/groups', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          public_slug: publicSlug,
+          display_name: displayName
+        })
+      });
     }
   };
 }

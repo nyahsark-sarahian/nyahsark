@@ -2,7 +2,7 @@ import {APP_NOTICE} from '../../shared/theme.mjs';
 import {newRequestId, parseAmountToCents} from '../../shared/ids.mjs';
 
 function rejectCharged(payload) {
-  if (payload?.charged || payload?.payment_attempted || payload?.live_email || payload?.email_sent) {
+  if (payload?.charged || payload?.payment_attempted || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return payload;
@@ -22,6 +22,12 @@ export function createOffertoryShell({client, session} = {}) {
   let amountText = '25.00';
   let schedule = null;
   let posts = [];
+  let campaigns = [];
+  let homeParish = null;
+  let savedParishes = [];
+  let budget = null;
+  let budgetText = '1000.00';
+  let plans = [];
   let confirmation = null;
   let error = null;
   let status = APP_NOTICE;
@@ -41,6 +47,12 @@ export function createOffertoryShell({client, session} = {}) {
       amountText,
       schedule,
       posts,
+      campaigns,
+      homeParish,
+      savedParishes,
+      budget,
+      budgetText,
+      plans,
       confirmation,
       error,
       status,
@@ -83,6 +95,10 @@ export function createOffertoryShell({client, session} = {}) {
       amountText = value;
       return view();
     },
+    setBudgetText(value) {
+      budgetText = value;
+      return view();
+    },
     selectFund(fundId) {
       selectedFundId = fundId;
       return view();
@@ -105,6 +121,11 @@ export function createOffertoryShell({client, session} = {}) {
       selectedFundId = '';
       schedule = null;
       posts = [];
+      campaigns = [];
+      homeParish = null;
+      savedParishes = [];
+      budget = null;
+      plans = [];
       confirmation = null;
       error = null;
       status = APP_NOTICE;
@@ -129,6 +150,7 @@ export function createOffertoryShell({client, session} = {}) {
         confirmation = null;
         schedule = null;
         posts = [];
+        campaigns = [];
         if (selectedParish.giving_eligible) {
           const payload = await client.listFunds(slug);
           funds = Array.isArray(payload.items) ? payload.items : [];
@@ -161,6 +183,118 @@ export function createOffertoryShell({client, session} = {}) {
         status = 'Published announcements only. No live email.';
       });
     },
+    async openCampaigns() {
+      if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
+      return run(async () => {
+        route = 'campaigns';
+        const payload = await client.getCampaigns(selectedParish.public_slug);
+        campaigns = Array.isArray(payload.items) ? payload.items : [];
+        phase = campaigns.length ? 'success' : 'empty';
+        status = payload.payments_processed
+          ? 'Campaign listing refused because payments were processed.'
+          : 'Active campaigns. Progress is pledged intents, not payments.';
+        if (payload.payments_processed) throw new Error('Offertory app refused a charged campaign listing.');
+      });
+    },
+    async saveCurrentParish() {
+      if (!session.getSession()) throw new Error('Sign in to save a parish.');
+      if (!selectedParish?.parish_id) throw new Error('Choose a parish first.');
+      return run(async () => {
+        await client.saveParish({
+          requestId: newRequestId('ofr'),
+          parishId: selectedParish.parish_id
+        });
+        await client.setHomeParish({
+          requestId: newRequestId('ofr'),
+          parishId: selectedParish.parish_id
+        });
+        homeParish = await client.getHomeParish();
+        const saved = await client.listSavedParishes();
+        savedParishes = Array.isArray(saved.items) ? saved.items : [];
+        route = 'saved';
+        phase = savedParishes.length ? 'success' : 'empty';
+        status = 'Home parish is a private preference. It is not canonical registration.';
+      });
+    },
+    async openSaved() {
+      return run(async () => {
+        homeParish = await client.getHomeParish();
+        const saved = await client.listSavedParishes();
+        savedParishes = Array.isArray(saved.items) ? saved.items : [];
+        route = 'saved';
+        phase = savedParishes.length || homeParish?.home_parish_id ? 'success' : 'empty';
+        status = savedParishes.length
+          ? 'Saved parishes are private to this local session.'
+          : 'No saved parish yet.';
+      });
+    },
+    async openBudget() {
+      return run(async () => {
+        budget = await client.getBudget(2026);
+        route = 'budget';
+        phase = budget.empty || !budget.budget_id ? 'empty' : 'success';
+        status = budget.charged
+          ? 'Budget refused because it claimed a charge.'
+          : 'Annual budget compares recorded intents, not payments.';
+        if (budget.charged) throw new Error('Offertory app refused a charged budget.');
+      });
+    },
+    async saveBudget() {
+      return run(async () => {
+        const annualBudgetCents = parseAmountToCents(budgetText);
+        if (annualBudgetCents == null) throw new Error('Enter a budget of at least $1.00.');
+        const current = await client.getBudget(2026);
+        budget = rejectCharged(await client.setBudget({
+          requestId: newRequestId('ofr'),
+          budgetYear: 2026,
+          annualBudgetCents,
+          expectedVersion: current.budget_id ? Number(current.version || 0) : 0
+        }));
+        route = 'budget';
+        phase = 'success';
+        status = 'Budget saved. Nothing was charged.';
+      });
+    },
+    async createRecurringPlan() {
+      return run(async () => {
+        if (!selectedFundId) throw new Error('Choose a parish fund.');
+        const amountCents = parseAmountToCents(amountText);
+        if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
+        const created = rejectCharged(await client.createRecurringPlan({
+          requestId: newRequestId('ofr'),
+          fundId: selectedFundId,
+          amountCents,
+          cadence: 'MONTHLY',
+          startDate: '2026-12-01',
+          monthDay: 1
+        }));
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [created];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = 'Uncharged recurring plan. Scheduled charge stays disabled.';
+      });
+    },
+    async openPlans() {
+      return run(async () => {
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = plans.length
+          ? 'Recorded plans only. No scheduled charge is enabled.'
+          : 'No uncharged recurring plan yet.';
+      });
+    },
+    async reloadConfirmation() {
+      if (!confirmation?.donor_reference) throw new Error('Record a give-intent first.');
+      return run(async () => {
+        confirmation = rejectCharged(await client.getConfirmation(confirmation.donor_reference));
+        route = 'confirmation';
+        phase = 'success';
+        status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
+      });
+    },
     backToDirectory() {
       route = 'directory';
       phase = parishes.length ? 'success' : 'empty';
@@ -169,11 +303,11 @@ export function createOffertoryShell({client, session} = {}) {
       return view();
     },
     async submitGiveIntent() {
-      if (!session.getSession()) throw new Error('Sign in to record a local give-intent.');
-      if (!selectedFundId) throw new Error('Choose a parish fund.');
-      const amountCents = parseAmountToCents(amountText);
-      if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
       return run(async () => {
+        if (!session.getSession()) throw new Error('Sign in to record a local give-intent.');
+        if (!selectedFundId) throw new Error('Choose a parish fund.');
+        const amountCents = parseAmountToCents(amountText);
+        if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
         route = 'confirmation';
         confirmation = rejectCharged(await client.createDonationIntent({
           requestId: newRequestId('ofr'),

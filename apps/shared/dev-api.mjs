@@ -15,18 +15,37 @@ import {
   getPublicParishPosts,
   getPublicParishSchedule
 } from '../../admin/src/offertory-parish-content-service.js';
+import {
+  getOffertoryHomeParish,
+  listOffertorySavedParishes,
+  saveOffertoryParish,
+  setOffertoryHomeParish
+} from '../../admin/src/offertory-home-parish-service.js';
+import {changeOffertoryCampaign, createOffertoryCampaign, listPublicOffertoryCampaigns} from '../../admin/src/offertory-campaign-service.js';
+import {getOffertoryGivingBudget, setOffertoryGivingBudget} from '../../admin/src/offertory-giving-budget-service.js';
+import {createOffertoryRecurringPlan, listOffertoryRecurringPlans} from '../../admin/src/offertory-recurring-plan-service.js';
 import {createRosaryAccount, getRosaryAccount} from '../../admin/src/rosary-account-service.js';
 import {
   advanceRosaryPrayerSession,
   completeRosaryPrayerSession,
   startRosaryPrayerSession
 } from '../../admin/src/rosary-prayer-service.js';
+import {getRosaryReminderPreferences, upsertRosaryReminderPreferences} from '../../admin/src/rosary-reminder-service.js';
+import {createRosaryGroup, listRosaryGroupsForAccount} from '../../admin/src/rosary-group-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from '../../admin/src/myworks-profile-service.js';
 import {createMyWorksParticipatingChurch, listPublicMyWorksChurches} from '../../admin/src/myworks-church-service.js';
 import {
   createMyWorksPastoralRequest,
+  getMyWorksPastoralRequest,
   listMyWorksPastoralRequests
 } from '../../admin/src/myworks-pastoral-request-service.js';
+import {createMyWorksPrayerIntention, listMyWorksPrayerIntentions} from '../../admin/src/myworks-prayer-intention-service.js';
+import {
+  createMyWorksMercyOpportunity,
+  createMyWorksVolunteerSignup,
+  listMyWorksMercyOpportunities
+} from '../../admin/src/myworks-mercy-opportunity-service.js';
+import {createMyWorksEducationalResource, listMyWorksEducationalResources} from '../../admin/src/myworks-learn-service.js';
 import {createParishServiceCategory, listParishServiceCategories} from '../../admin/src/parish-assistance-category-service.js';
 import {createParishAssistanceRequest, getParishAssistanceRequest} from '../../admin/src/parish-assistance-request-service.js';
 import {
@@ -39,6 +58,8 @@ import {
   listParishNotificationDeliveries,
   recordParishNotificationDelivery
 } from '../../admin/src/parish-assistance-notification-service.js';
+import {listParishRequestStatusEvents, recordParishRequestStatus} from '../../admin/src/parish-assistance-status-service.js';
+import {confirmParishAppointment, proposeParishAppointment} from '../../admin/src/parish-assistance-appointment-service.js';
 import {LOCAL_OWNER, LOCAL_PRIEST_SUBJECT, openMemoryD1} from './local-d1.mjs';
 import {CORS, fail, json, listenHandle, memberActor, readObject} from './local-http.mjs';
 
@@ -94,6 +115,19 @@ async function seed(DB) {
     expectedVersion: 1,
     action: 'PUBLISH'
   }, actor);
+  const campaign = await createOffertoryCampaign(DB, {
+    requestId: 'offertory-campaign-native-0001',
+    fundId: fund.fund_id,
+    publicCode: 'sandbox-roof',
+    title: 'Local sandbox campaign (not live)',
+    goalCents: 10_000
+  }, actor);
+  await changeOffertoryCampaign(DB, {
+    requestId: 'offertory-campaign-native-act-0001',
+    campaignId: campaign.campaign_id,
+    expectedVersion: 1,
+    action: 'ACTIVATE'
+  }, actor);
   const church = await createMyWorksParticipatingChurch(DB, {
     requestId: 'myworks-church-native-0001',
     publicSlug: 'local-sandbox-church',
@@ -104,6 +138,21 @@ async function seed(DB) {
     directoryStatus: 'DIRECTORY_VERIFIED',
     sourceLabel: 'Local sandbox fixture. Not a live church.',
     sourceAsOf: 1_900_000_000
+  }, actor);
+  await createMyWorksMercyOpportunity(DB, {
+    requestId: 'myworks-mercy-native-0001',
+    publicSlug: 'local-sandbox-mercy',
+    title: 'Local sandbox corporal work (not live)',
+    workCategory: 'CORPORAL',
+    summary: 'Local fixture. Volunteer signup is requested, not dispatched.',
+    capacity: 10
+  }, actor);
+  await createMyWorksEducationalResource(DB, {
+    requestId: 'myworks-learn-native-0001',
+    publicSlug: 'local-sandbox-guide',
+    resourceKind: 'GUIDE',
+    title: 'Local sandbox guide (not live)',
+    summary: 'Local fixture. Not a published pastoral letter.'
   }, actor);
   const category = await createParishServiceCategory(DB, {
     requestId: 'parish-cat-native-0001',
@@ -117,7 +166,7 @@ async function seed(DB) {
     role: 'PRIEST',
     organizationLabel: 'Local sandbox parish (not live)'
   }, actor);
-  return {parish, fund, church, category, responder};
+  return {parish, fund, church, category, responder, campaign};
 }
 
 async function listSubmittedPastoral(DB) {
@@ -172,6 +221,41 @@ async function listMinisterQueue(DB) {
       responder_role: row.responder_role,
       state: row.state,
       reason: row.reason,
+      created_at: Number(row.created_at)
+    }))
+  };
+}
+
+async function listAppointmentsForRequest(DB, assistanceRequestId) {
+  const rows = await DB.prepare(
+    `SELECT id,assignment_id,starts_at,ends_at,timezone,contact_mode,state,version
+     FROM parish_appointments WHERE request_id=?
+     ORDER BY starts_at ASC,id ASC`
+  ).bind(assistanceRequestId).all();
+  return (rows?.results || []).map((row) => ({
+    appointment_id: row.id,
+    assignment_id: row.assignment_id,
+    starts_at: Number(row.starts_at),
+    ends_at: Number(row.ends_at),
+    timezone: row.timezone,
+    contact_mode: row.contact_mode,
+    state: row.state,
+    version: Number(row.version)
+  }));
+}
+
+async function listMineAssistance(DB, subject) {
+  const rows = await DB.prepare(
+    `SELECT id,category_id,summary,status,created_at
+     FROM parish_assistance_requests WHERE requester_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 50`
+  ).bind(subject).all();
+  return {
+    items: (rows?.results || []).map((row) => ({
+      request_id: row.id,
+      category_id: row.category_id,
+      summary: row.summary,
+      status: row.status,
       created_at: Number(row.created_at)
     }))
   };
@@ -241,6 +325,13 @@ async function handleOffertory(DB, request, url) {
       from: url.searchParams.get('from') || ''
     }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
+  const campaignsMatch = /^\/api\/offertory\/parishes\/([^/]+)\/campaigns$/.exec(url.pathname);
+  if (request.method === 'GET' && campaignsMatch) {
+    if (url.search) throw new HttpError(404, 'Not found');
+    return json(await listPublicOffertoryCampaigns(DB, decodeURIComponent(campaignsMatch[1])), 200, {
+      'X-Offertory-Scope': 'CATHOLIC'
+    });
+  }
   if (request.method === 'POST' && url.pathname === '/api/offertory/donation-intents') {
     if (url.search) throw new HttpError(404, 'Not found');
     const body = await readObject(request);
@@ -257,6 +348,71 @@ async function handleOffertory(DB, request, url) {
   if (request.method === 'GET' && confirmationMatch) {
     if (url.search) throw new HttpError(404, 'Not found');
     return json(await getPublicDonationConfirmation(DB, decodeURIComponent(confirmationMatch[1])), 200, {
+      'X-Offertory-Scope': 'CATHOLIC'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/home-parish') {
+    const actor = memberActor(request);
+    return json(await getOffertoryHomeParish(DB, actor.subject), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/home-parish') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    return json(await setOffertoryHomeParish(DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      privacyVisibility: 'PRIVATE'
+    }, actor), 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/saved-parishes') {
+    const actor = memberActor(request);
+    return json(await listOffertorySavedParishes(DB, actor.subject), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/saved-parishes') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    return json(await saveOffertoryParish(DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id
+    }, actor), 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/budget') {
+    const actor = memberActor(request);
+    const year = Number(url.searchParams.get('year') || 2026);
+    try {
+      return json(await getOffertoryGivingBudget(DB, actor.subject, year, actor), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+    } catch (error) {
+      if (error.status === 404) return json({empty: true, charged: false, budget_year: year, items: []}, 200);
+      throw error;
+    }
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/budget') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    return json(await setOffertoryGivingBudget(DB, {
+      requestId: body.request_id,
+      budgetYear: body.budget_year,
+      annualBudgetCents: body.annual_budget_cents,
+      expectedVersion: body.expected_version
+    }, actor), 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/recurring-plans') {
+    const actor = memberActor(request);
+    return json(await listOffertoryRecurringPlans(DB, actor.subject), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/recurring-plans') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const created = await createOffertoryRecurringPlan(DB, {
+      requestId: body.request_id,
+      fundId: body.fund_id,
+      amountCents: body.amount_cents,
+      cadence: body.cadence,
+      startDate: body.start_date,
+      monthDay: body.month_day,
+      weekday: body.weekday
+    }, actor);
+    return json({...created, charged: false, payment_attempted: false, scheduled_charge_enabled: false}, created.idempotent ? 200 : 201, {
       'X-Offertory-Scope': 'CATHOLIC'
     });
   }
@@ -314,6 +470,49 @@ async function handleRosary(DB, request, url) {
       sessionId: decodeURIComponent(complete[1])
     }, actor));
   }
+  if (request.method === 'GET' && url.pathname === '/api/rosary/reminders') {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    return json({
+      ...await getRosaryReminderPreferences(DB, account.account_id),
+      live_email: false,
+      delivery_guaranteed: false
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/rosary/reminders') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.channel && body.channel !== 'NONE') throw new HttpError(400, 'Rosary app refuses live reminder channels');
+    const account = await getRosaryAccount(DB, actor.subject);
+    const saved = await upsertRosaryReminderPreferences(DB, {
+      requestId: body.request_id,
+      accountId: account.account_id,
+      enabled: false,
+      cadence: 'CUSTOM_OFF',
+      localHour: Number.isInteger(body.local_hour) ? body.local_hour : 8,
+      timezone: body.timezone || 'America/New_York',
+      channel: 'NONE'
+    }, actor);
+    return json({...saved, live_email: false, delivery_guaranteed: false}, saved.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/rosary/groups') {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    return json(await listRosaryGroupsForAccount(DB, account.account_id, actor));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/rosary/groups') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const created = await createRosaryGroup(DB, {
+      requestId: body.request_id,
+      creatorAccountId: account.account_id,
+      publicSlug: body.public_slug,
+      displayName: body.display_name,
+      groupKind: 'PRIVATE'
+    }, actor);
+    return json({...created, hardware: false}, created.idempotent ? 200 : 201);
+  }
   return null;
 }
 
@@ -331,7 +530,7 @@ async function handleMyWorks(DB, request, url) {
       }, actor);
       return json({...created, dispatch: false}, created.idempotent ? 200 : 201);
     } catch (error) {
-      if (error.status === 409) return json(await getMyWorksProfile(DB, actor.subject));
+      if (error.status === 409) return json(await getMyWorksProfile(DB, actor.subject), 200);
       throw error;
     }
   }
@@ -360,11 +559,55 @@ async function handleMyWorks(DB, request, url) {
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/requests') {
     const actor = memberActor(request);
-    return json(await listMyWorksPastoralRequests(DB, actor.subject, actor));
+    const listed = await listMyWorksPastoralRequests(DB, actor.subject, actor);
+    return json({
+      ...listed,
+      dispatch: false,
+      routing: 'HUMAN',
+      items: listed.items.map((item) => ({...item, dispatch: false, routing: 'HUMAN'}))
+    });
+  }
+  const requestMatch = /^\/api\/myworks\/requests\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && requestMatch) {
+    const actor = memberActor(request);
+    const record = await getMyWorksPastoralRequest(DB, decodeURIComponent(requestMatch[1]), actor);
+    return json({...record, dispatch: false, routing: 'HUMAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/priest-queue') {
     memberActor(request);
     return json(await listSubmittedPastoral(DB));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/intentions') {
+    const actor = memberActor(request);
+    return json(await listMyWorksPrayerIntentions(DB, actor.subject, actor));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/myworks/intentions') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const created = await createMyWorksPrayerIntention(DB, {
+      requestId: body.request_id,
+      intentionText: body.intention_text,
+      consentRecorded: true,
+      privacyScope: 'PRIVATE'
+    }, actor);
+    return json({...created, dispatch: false}, created.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/opportunities') {
+    memberActor(request);
+    return json(await listMyWorksMercyOpportunities(DB));
+  }
+  const signup = /^\/api\/myworks\/opportunities\/([^/]+)\/signup$/.exec(url.pathname);
+  if (request.method === 'POST' && signup) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const created = await createMyWorksVolunteerSignup(DB, {
+      requestId: body.request_id,
+      opportunityId: decodeURIComponent(signup[1])
+    }, actor);
+    return json({...created, dispatch: false, status: created.status || 'REQUESTED'}, created.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/learn') {
+    return json(await listMyWorksEducationalResources(DB));
   }
   return null;
 }
@@ -385,6 +628,10 @@ async function handleParish(DB, request, url, seedData) {
       summary: body.summary
     }, actor);
     return json({...created, emergency: false, live_email: false}, created.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/parish-assistance/mine') {
+    const actor = memberActor(request);
+    return json(await listMineAssistance(DB, actor.subject));
   }
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/queue') {
     memberActor(request);
@@ -417,6 +664,14 @@ async function handleParish(DB, request, url, seedData) {
       templateCode: 'ASSIGNMENT_NOTICE',
       safeCopy: 'Queued notice only. No live email was sent.'
     }, LOCAL_OWNER);
+    if (!assignment.idempotent) {
+      await recordParishRequestStatus(DB, {
+        requestId: `${body.request_id}-status`,
+        assistanceRequestId: body.assistance_request_id,
+        toStatus: 'ASSIGNED',
+        note: 'Human coordinator recorded assignment. No availability promise.'
+      }, LOCAL_OWNER);
+    }
     return json({...assignment, live_email: false}, assignment.idempotent ? 200 : 201);
   }
   const decide = /^\/api\/parish-assistance\/assignments\/([^/]+)\/decide$/.exec(url.pathname);
@@ -429,6 +684,29 @@ async function handleParish(DB, request, url, seedData) {
       decision: body.decision
     }, priest));
   }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/appointments') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const created = await proposeParishAppointment(DB, {
+      requestId: body.request_id,
+      assistanceRequestId: body.assistance_request_id,
+      assignmentId: body.assignment_id,
+      startsAt: body.starts_at,
+      endsAt: body.ends_at,
+      contactMode: body.contact_mode || 'IN_PERSON',
+      timezone: 'America/New_York'
+    }, actor);
+    return json({...created, live_email: false}, created.idempotent ? 200 : 201);
+  }
+  const confirm = /^\/api\/parish-assistance\/appointments\/([^/]+)\/confirm$/.exec(url.pathname);
+  if (request.method === 'POST' && confirm) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    return json(await confirmParishAppointment(DB, {
+      requestId: body.request_id,
+      appointmentId: decodeURIComponent(confirm[1])
+    }, actor));
+  }
   const requestMatch = /^\/api\/parish-assistance\/requests\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && requestMatch) {
     const actor = memberActor(request);
@@ -440,7 +718,16 @@ async function handleParish(DB, request, url, seedData) {
     }
     const assignments = await listParishAssignmentsForRequest(DB, id, LOCAL_OWNER);
     const notices = await listParishNotificationDeliveries(DB, id, LOCAL_OWNER);
-    return json({...record, assignments: assignments.items, notices: notices.items, live_email: false});
+    const statusEvents = await listParishRequestStatusEvents(DB, id, LOCAL_OWNER);
+    const appointments = await listAppointmentsForRequest(DB, id);
+    return json({
+      ...record,
+      assignments: assignments.items,
+      notices: notices.items,
+      status_events: statusEvents.items || statusEvents.events || [],
+      appointments,
+      live_email: false
+    });
   }
   return null;
 }

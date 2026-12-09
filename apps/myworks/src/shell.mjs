@@ -16,9 +16,14 @@ export function createMyWorksShell({session, client} = {}) {
   let profile = null;
   let category = 'PRIEST_ASSISTANCE';
   let notes = '';
+  let intentionText = '';
   let churches = [];
   let requests = [];
+  let selectedRequest = null;
   let priestQueue = [];
+  let intentions = [];
+  let opportunities = [];
+  let learn = [];
   let error = null;
   let status = APP_NOTICE;
 
@@ -32,9 +37,14 @@ export function createMyWorksShell({session, client} = {}) {
       category,
       categories: PASTORAL_CATEGORIES,
       notes,
+      intentionText,
       churches,
       requests,
+      selectedRequest,
       priestQueue,
+      intentions,
+      opportunities,
+      learn,
       error,
       status,
       session: session.getSession(),
@@ -74,6 +84,10 @@ export function createMyWorksShell({session, client} = {}) {
       notes = value;
       return view();
     },
+    setIntentionText(value) {
+      intentionText = value;
+      return view();
+    },
     async signIn() {
       return run(async () => {
         session.signIn({displayName});
@@ -93,8 +107,13 @@ export function createMyWorksShell({session, client} = {}) {
       profile = null;
       churches = [];
       requests = [];
+      selectedRequest = null;
       priestQueue = [];
+      intentions = [];
+      opportunities = [];
+      learn = [];
       notes = '';
+      intentionText = '';
       error = null;
       status = APP_NOTICE;
       return view();
@@ -117,9 +136,9 @@ export function createMyWorksShell({session, client} = {}) {
       return view();
     },
     async submitRequest() {
-      const text = String(notes || '').trim();
-      if (!text) throw new Error('Describe the request before submitting.');
       return run(async () => {
+        const text = String(notes || '').trim();
+        if (!text) throw new Error('Describe the request before submitting.');
         const created = await client.createRequest({
           requestId: newRequestId('myw'),
           category,
@@ -129,10 +148,33 @@ export function createMyWorksShell({session, client} = {}) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         notes = '';
-        requests = [created, ...requests];
+        const listed = await client.listRequests();
+        requests = Array.isArray(listed.items) ? listed.items : [created];
         route = 'home';
         phase = 'success';
         status = created.emergency_guidance || 'Submitted for human priest routing. Not dispatched.';
+      });
+    },
+    async openMyRequests() {
+      return run(async () => {
+        const listed = await client.listRequests();
+        requests = Array.isArray(listed.items) ? listed.items : [];
+        route = 'requests';
+        phase = requests.length ? 'success' : 'empty';
+        status = requests.length
+          ? 'Your requests stay SUBMITTED until a human priest reviews them.'
+          : 'No pastoral request yet.';
+      });
+    },
+    async openRequestDetail(id) {
+      return run(async () => {
+        selectedRequest = await client.getRequest(id);
+        if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'request-detail';
+        phase = 'success';
+        status = 'Human routing. No priest is promised.';
       });
     },
     async openPriestQueue() {
@@ -142,6 +184,67 @@ export function createMyWorksShell({session, client} = {}) {
         route = 'priest-queue';
         phase = priestQueue.length ? 'success' : 'empty';
         status = 'Human review queue. MyWorks never promises a priest will be available.';
+      });
+    },
+    async openIntentions() {
+      return run(async () => {
+        const payload = await client.listIntentions();
+        intentions = Array.isArray(payload.items) ? payload.items : [];
+        route = 'intentions';
+        phase = intentions.length ? 'success' : 'empty';
+        status = 'Private prayer intentions. Consent is recorded. No live email.';
+      });
+    },
+    async submitIntention() {
+      const text = String(intentionText || '').trim();
+      if (!text) throw new Error('Write an intention before saving.');
+      return run(async () => {
+        await client.createIntention({
+          requestId: newRequestId('myw'),
+          intentionText: text
+        });
+        intentionText = '';
+        const payload = await client.listIntentions();
+        intentions = Array.isArray(payload.items) ? payload.items : [];
+        route = 'intentions';
+        phase = intentions.length ? 'success' : 'empty';
+        status = 'Private intention saved. Not dispatched.';
+      });
+    },
+    async openOpportunities() {
+      return run(async () => {
+        const payload = await client.listOpportunities();
+        opportunities = Array.isArray(payload.items) ? payload.items : [];
+        route = 'opportunities';
+        phase = opportunities.length ? 'success' : 'empty';
+        status = opportunities.length
+          ? 'Mercy opportunities. Signup is requested, not dispatched.'
+          : 'No open mercy opportunity yet.';
+      });
+    },
+    async signupOpportunity(opportunityId) {
+      return run(async () => {
+        const created = await client.signupOpportunity({
+          requestId: newRequestId('myw'),
+          opportunityId
+        });
+        if (created.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        const payload = await client.listOpportunities();
+        opportunities = Array.isArray(payload.items) ? payload.items : [];
+        route = 'opportunities';
+        phase = 'success';
+        status = 'Volunteer signup requested. A human still reviews it.';
+      });
+    },
+    async openLearn() {
+      return run(async () => {
+        const payload = await client.listLearn();
+        learn = Array.isArray(payload.items) ? payload.items : [];
+        route = 'learn';
+        phase = learn.length ? 'success' : 'empty';
+        status = learn.length
+          ? 'Published educational resources only.'
+          : 'No published resource yet.';
       });
     },
     openHome() {

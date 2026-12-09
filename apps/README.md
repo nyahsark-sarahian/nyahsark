@@ -49,13 +49,13 @@ Same Expo steps in `apps/rosary`, `apps/myworks`, or `apps/parish-assistance`.
 
 Copy `apps/.env.example` if you need a different origin. Do not point this at production.
 
-Offertory: local sign-in stub, parish directory, Mass/confession times, announcements, uncharged give-intent.
+Offertory: local sign-in stub, parish directory, Mass/confession times, announcements, campaigns, home parish, uncharged give-intent, uncharged budget, uncharged recurring plan.
 
-Rosary: member prayer account and 59-bead Worker session. Hardware, lighting, and crucifix counts stay unavailable.
+Rosary: member prayer account and 59-bead Worker session, private groups, delivery-off reminders. Hardware, lighting, and crucifix counts stay unavailable.
 
-MyWorks: lay profile, church directory, pastoral request submitted for **human** priest routing. No dispatch.
+MyWorks: lay profile, church directory, request list, private intentions, mercy signup, learn. Pastoral requests stay SUBMITTED for **human** priest routing. No dispatch.
 
-Parish assistance: request intake, minister queue, human assignment, in-app notice plus `EMAIL_QUEUED` (not sent).
+Parish assistance: request intake, minister queue, accept/decline, status events, proposed appointments, in-app notice plus `EMAIL_QUEUED` (not sent).
 
 ## Website
 

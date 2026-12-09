@@ -10,6 +10,16 @@ const MYSTERY_SET = {
 };
 export const TOTAL_BEADS = 59;
 
+function slugFromName(value) {
+  const slug = String(value || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return slug.length >= 2 ? slug : 'local-prayer-circle';
+}
+
 export function createRosaryShell({session, client} = {}) {
   if (!session || !client) throw new Error('Rosary session and client are required');
   let route = session.getSession() ? 'home' : 'sign-in';
@@ -18,6 +28,9 @@ export function createRosaryShell({session, client} = {}) {
   let account = null;
   let mystery = 'Joyful';
   let prayer = null;
+  let reminders = null;
+  let groups = [];
+  let groupName = 'Local prayer circle';
   let error = null;
   let status = APP_NOTICE;
 
@@ -33,6 +46,9 @@ export function createRosaryShell({session, client} = {}) {
       prayer,
       bead: prayer?.bead_index ?? 0,
       totalBeads: TOTAL_BEADS,
+      reminders,
+      groups,
+      groupName,
       hardware: {
         available: false,
         lighting: false,
@@ -69,6 +85,10 @@ export function createRosaryShell({session, client} = {}) {
       displayName = value;
       return view();
     },
+    setGroupName(value) {
+      groupName = value;
+      return view();
+    },
     async signIn() {
       return run(async () => {
         session.signIn({displayName});
@@ -87,6 +107,8 @@ export function createRosaryShell({session, client} = {}) {
       phase = 'empty';
       account = null;
       prayer = null;
+      reminders = null;
+      groups = [];
       error = null;
       status = APP_NOTICE;
       return view();
@@ -132,6 +154,68 @@ export function createRosaryShell({session, client} = {}) {
         route = 'pray';
         phase = prayer.status === 'COMPLETED' ? 'success' : 'error';
         status = 'Prayer session completed on the Worker. Nothing was emailed.';
+      });
+    },
+    async openReminders() {
+      return run(async () => {
+        reminders = await client.getReminders();
+        route = 'reminders';
+        phase = 'success';
+        status = 'Reminder delivery stays off. No live email or push.';
+      });
+    },
+    async saveRemindersOff() {
+      return run(async () => {
+        reminders = await client.saveReminders({
+          requestId: newRequestId('ros'),
+          localHour: 8,
+          timezone: 'America/New_York',
+          channel: 'NONE'
+        });
+        if (reminders.live_email || reminders.enabled || reminders.channel !== 'NONE') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        route = 'reminders';
+        phase = 'success';
+        status = 'Preferences saved with delivery off.';
+      });
+    },
+    async refuseEmailReminder() {
+      return run(async () => {
+        await client.saveReminders({
+          requestId: newRequestId('ros'),
+          localHour: 8,
+          timezone: 'America/New_York',
+          channel: 'EMAIL'
+        });
+        throw new Error('Rosary app refused a live reminder channel.');
+      });
+    },
+    async openGroups() {
+      return run(async () => {
+        const payload = await client.listGroups();
+        groups = Array.isArray(payload.items) ? payload.items : [];
+        route = 'groups';
+        phase = groups.length ? 'success' : 'empty';
+        status = groups.length
+          ? 'Private prayer groups. No hardware pairing.'
+          : 'No prayer group yet.';
+      });
+    },
+    async createGroup() {
+      const name = String(groupName || '').trim();
+      if (!name) throw new Error('Enter a group name.');
+      return run(async () => {
+        await client.createGroup({
+          requestId: newRequestId('ros'),
+          publicSlug: slugFromName(name),
+          displayName: name
+        });
+        const payload = await client.listGroups();
+        groups = Array.isArray(payload.items) ? payload.items : [];
+        route = 'groups';
+        phase = groups.length ? 'success' : 'empty';
+        status = 'Private group created. Hardware stays unavailable.';
       });
     },
     openDevices() {

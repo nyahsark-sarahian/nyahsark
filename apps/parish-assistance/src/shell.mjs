@@ -97,20 +97,32 @@ export function createParishAssistanceShell({session, client} = {}) {
       return view();
     },
     async submitRequest() {
-      const text = String(notes || '').trim();
-      if (!text) throw new Error('Describe the request before submitting.');
-      if (!categoryId) throw new Error('Choose a category.');
       return run(async () => {
-        const created = await client.createRequest({
+        const text = String(notes || '').trim();
+        if (!text) throw new Error('Describe the request before submitting.');
+        if (!categoryId) throw new Error('Choose a category.');
+        await client.createRequest({
           requestId: newRequestId('pas'),
           categoryId,
           summary: text
         });
         notes = '';
-        requests = [created, ...requests];
+        const mine = await client.listMine();
+        requests = Array.isArray(mine.items) ? mine.items : [];
         route = 'home';
         phase = 'success';
         status = 'Submitted for a human minister. Not emergency dispatch.';
+      });
+    },
+    async openMine() {
+      return run(async () => {
+        const mine = await client.listMine();
+        requests = Array.isArray(mine.items) ? mine.items : [];
+        route = 'home';
+        phase = requests.length ? 'success' : 'empty';
+        status = requests.length
+          ? 'Your assistance requests. Notices stay queued.'
+          : 'No assistance request yet.';
       });
     },
     async openMinisterQueue() {
@@ -148,12 +160,53 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Minister accepted. Still not a live email.';
       });
     },
+    async rejectAssignment(assignmentId) {
+      return run(async () => {
+        await client.decide({
+          requestId: newRequestId('pas'),
+          assignmentId,
+          decision: 'REJECTED'
+        });
+        queue = await client.ministerQueue();
+        route = 'queue';
+        phase = queue.open_requests?.length || queue.proposed_assignments?.length ? 'success' : 'empty';
+        status = 'Minister declined. The request stays in human routing.';
+      });
+    },
+    async proposeAppointment(assistanceRequestId, assignmentId) {
+      return run(async () => {
+        await client.proposeAppointment({
+          requestId: newRequestId('pas'),
+          assistanceRequestId,
+          assignmentId,
+          startsAt: 1_900_000_000,
+          endsAt: 1_900_003_600,
+          contactMode: 'IN_PERSON'
+        });
+        selected = await client.getRequest(assistanceRequestId);
+        route = 'notices';
+        phase = 'success';
+        status = 'Appointment proposed. No live email.';
+      });
+    },
+    async confirmAppointment(appointmentId, assistanceRequestId) {
+      return run(async () => {
+        await client.confirmAppointment({
+          requestId: newRequestId('pas'),
+          appointmentId
+        });
+        selected = await client.getRequest(assistanceRequestId);
+        route = 'notices';
+        phase = 'success';
+        status = 'Appointment confirmed in-app. No live email.';
+      });
+    },
     async openNotices(requestId) {
       return run(async () => {
         selected = await client.getRequest(requestId);
         route = 'notices';
         const notices = selected.notices || [];
-        phase = notices.length ? 'success' : 'empty';
+        phase = notices.length || selected.appointments?.length || selected.status_events?.length ? 'success' : 'empty';
         status = notices.some((item) => item.channel === 'EMAIL_QUEUED')
           ? 'Notices include EMAIL_QUEUED. No live email was sent.'
           : 'No queued notices yet.';

@@ -30,6 +30,8 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(churches.phase, 'success');
     assert.ok(churches.churches.some((item) => item.public_slug === 'local-sandbox-church'));
     shell.openRequest();
+    const blank = await shell.submitRequest();
+    assert.equal(blank.phase, 'error');
     shell.setCategory('PRIEST_ASSISTANCE');
     shell.setNotes('Please visit when a priest is available.');
     const submitted = await shell.submitRequest();
@@ -37,12 +39,42 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(submitted.requests[0].status, 'SUBMITTED');
     assert.equal(submitted.requests[0].immediate_availability_promised, false);
     assert.equal(submitted.requests[0].dispatch, false);
+    const listed = await shell.openMyRequests();
+    assert.equal(listed.route, 'requests');
+    assert.ok(listed.requests.length >= 1);
+    const detail = await shell.openRequestDetail(listed.requests[0].request_id);
+    assert.equal(detail.selectedRequest.dispatch, false);
     const queue = await shell.openPriestQueue();
     assert.equal(queue.route, 'priest-queue');
     assert.ok(queue.priestQueue.length >= 1);
     assert.equal(queue.priestQueue[0].immediate_availability_promised, false);
     assert.equal(queue.dispatch, false);
     assert.equal(queue.routing, 'HUMAN');
+  } finally {
+    api.close();
+  }
+});
+
+test('MyWorks intentions, mercy signup, and learn stay undispatched', async () => {
+  const {api, shell} = await live();
+  try {
+    shell.setDisplayName('Pat');
+    await shell.signIn();
+    const emptyIntentions = await shell.openIntentions();
+    assert.equal(emptyIntentions.phase, 'empty');
+    shell.setIntentionText('For the sick of the parish.');
+    const saved = await shell.submitIntention();
+    assert.equal(saved.phase, 'success');
+    assert.equal(saved.intentions[0].privacy_scope, 'PRIVATE');
+    const opportunities = await shell.openOpportunities();
+    assert.equal(opportunities.phase, 'success');
+    const signed = await shell.signupOpportunity(opportunities.opportunities[0].opportunity_id);
+    assert.equal(signed.phase, 'success');
+    assert.match(signed.status, /requested/i);
+    assert.equal(signed.dispatch, false);
+    const learn = await shell.openLearn();
+    assert.equal(learn.phase, 'success');
+    assert.ok(learn.learn.some((item) => item.public_slug === 'local-sandbox-guide'));
   } finally {
     api.close();
   }

@@ -28,8 +28,32 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     listRequests() {
       return json('/api/myworks/requests');
     },
+    getRequest(id) {
+      return json(`/api/myworks/requests/${encodeURIComponent(id)}`);
+    },
     priestQueue() {
       return json('/api/myworks/priest-queue');
+    },
+    listIntentions() {
+      return json('/api/myworks/intentions');
+    },
+    createIntention({requestId, intentionText}) {
+      return json('/api/myworks/intentions', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId, intention_text: intentionText})
+      });
+    },
+    listOpportunities() {
+      return json('/api/myworks/opportunities');
+    },
+    signupOpportunity({requestId, opportunityId}) {
+      return json(`/api/myworks/opportunities/${encodeURIComponent(opportunityId)}/signup`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
+    listLearn() {
+      return json('/api/myworks/learn');
     }
   };
 }

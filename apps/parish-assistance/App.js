@@ -40,6 +40,8 @@ export default function App() {
     }
   }
 
+  const accepted = (view.selected?.assignments || []).find((item) => item.state === 'ACCEPTED');
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="dark" />
@@ -70,6 +72,7 @@ export default function App() {
                 onPress={() => run(() => shell.openNotices(item.request_id))}
               />
             ))}
+            <PrimaryButton label="Refresh my requests" onPress={() => run(() => shell.openMine())} />
             <PrimaryButton label="New assistance request" onPress={() => setView({...shell.openRequest()})} />
             <PrimaryButton label="Minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
@@ -109,7 +112,7 @@ export default function App() {
               <Card
                 key={item.assignment_id}
                 title={`${item.responder_role} ${item.state}`}
-                meta={item.reason}
+                meta={`${item.reason} · tap to accept`}
                 onPress={() => run(() => shell.acceptAssignment(item.assignment_id))}
               />
             ))}
@@ -119,7 +122,7 @@ export default function App() {
 
         {view.route === 'notices' ? (
           <>
-            <Body>Queued notices</Body>
+            <Body>Queued notices, status, and appointments</Body>
             <Muted>{view.status}</Muted>
             {(view.selected?.notices || []).map((item) => (
               <Card
@@ -128,6 +131,29 @@ export default function App() {
                 meta={item.safe_copy}
               />
             ))}
+            {(view.selected?.status_events || []).map((item) => (
+              <Card
+                key={item.event_id}
+                title={`${item.from_status} → ${item.to_status}`}
+                meta={item.note}
+              />
+            ))}
+            {(view.selected?.appointments || []).map((item) => (
+              <Card
+                key={item.appointment_id}
+                title={`${item.state} · ${item.contact_mode}`}
+                meta="Tap to confirm if proposed"
+                onPress={item.state === 'PROPOSED'
+                  ? () => run(() => shell.confirmAppointment(item.appointment_id, view.selected.request_id))
+                  : undefined}
+              />
+            ))}
+            {accepted && !(view.selected?.appointments || []).length ? (
+              <PrimaryButton
+                label="Propose in-person appointment"
+                onPress={() => run(() => shell.proposeAppointment(view.selected.request_id, accepted.assignment_id))}
+              />
+            ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

@@ -7,11 +7,12 @@ import {createLocalOffertoryApi} from '../dev-api.mjs';
 
 async function liveShell() {
   const api = await createLocalOffertoryApi();
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   const client = createOffertoryApi({
     baseUrl: 'http://offertory.local',
-    fetchImpl: (url, init) => api.handle(new Request(url, init))
+    fetchImpl: (url, init) => api.handle(new Request(url, init)),
+    getSubject: () => session.getSession()?.subject
   });
-  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   const shell = createOffertoryShell({client, session});
   return {api, shell};
 }
@@ -40,6 +41,8 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     shell.setQuery('zzzz-no-such-parish');
     const empty = await shell.searchParishes();
     assert.equal(empty.phase, 'empty');
+    const missing = await shell.openParish('no-such-parish');
+    assert.equal(missing.phase, 'error');
   } finally {
     api.close();
   }
@@ -69,6 +72,46 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(confirmation.phase, 'success');
     assert.equal(confirmation.confirmation.charged, false);
     assert.equal(confirmation.confirmation.email_sent, false);
+    const reloaded = await shell.reloadConfirmation();
+    assert.equal(reloaded.confirmation.charged, false);
+    assert.equal(reloaded.confirmation.donor_reference, confirmation.confirmation.donor_reference);
+    shell.setAmountText('0.50');
+    const invalid = await shell.submitGiveIntent();
+    assert.equal(invalid.phase, 'error');
+  } finally {
+    api.close();
+  }
+});
+
+test('Offertory home parish, campaigns, budget, and uncharged recurring plan', async () => {
+  const {api, shell} = await liveShell();
+  try {
+    shell.setDisplayName('Pat Donor');
+    shell.signIn();
+    const directory = await shell.searchParishes();
+    const parish = directory.parishes.find((item) => item.public_slug === 'local-sandbox-parish');
+    await shell.openParish(parish.public_slug);
+    const campaigns = await shell.openCampaigns();
+    assert.equal(campaigns.phase, 'success');
+    assert.ok(campaigns.campaigns.some((item) => item.public_code === 'sandbox-roof'));
+    assert.equal(campaigns.campaigns[0].received_cents, 0);
+    const saved = await shell.saveCurrentParish();
+    assert.equal(saved.route, 'saved');
+    assert.equal(saved.homeParish.canonical_registration, false);
+    assert.ok(saved.savedParishes.length >= 1);
+    const emptyBudget = await shell.openBudget();
+    assert.equal(emptyBudget.phase, 'empty');
+    shell.setBudgetText('1000.00');
+    const budget = await shell.saveBudget();
+    assert.equal(budget.phase, 'success');
+    assert.equal(budget.budget.charged, false);
+    await shell.openParish(parish.public_slug);
+    const plan = await shell.createRecurringPlan();
+    assert.equal(plan.route, 'plans');
+    assert.equal(plan.phase, 'success');
+    assert.equal(plan.plans[0].charged, false);
+    assert.equal(plan.plans[0].scheduled_charge_enabled, false);
+    assert.equal(plan.plans[0].payment_attempted, false);
   } finally {
     api.close();
   }

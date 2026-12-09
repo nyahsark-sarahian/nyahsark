@@ -2,8 +2,12 @@ import {createJsonClient} from '../../shared/http-client.mjs';
 
 const ALLOWED_INTENT_FIELDS = ['request_id', 'fund_id', 'amount_cents'];
 
-export function createOffertoryApi({baseUrl, fetchImpl = fetch} = {}) {
-  const {json} = createJsonClient({baseUrl, fetchImpl});
+export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
+  const inner = createJsonClient({baseUrl, fetchImpl});
+  function json(path, init = {}) {
+    const subject = getSubject?.();
+    return inner.json(path, init, subject ? {'X-Nyahsark-App-Subject': subject} : {});
+  }
 
   return {
     async listParishes({query = '', country = ''} = {}) {
@@ -27,6 +31,9 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch} = {}) {
     getPosts(slug) {
       return json(`/api/offertory/parishes/${encodeURIComponent(slug)}/posts`);
     },
+    getCampaigns(slug) {
+      return json(`/api/offertory/parishes/${encodeURIComponent(slug)}/campaigns`);
+    },
     createDonationIntent({requestId, fundId, amountCents}) {
       const body = {
         request_id: requestId,
@@ -43,6 +50,55 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch} = {}) {
     },
     getConfirmation(reference) {
       return json(`/api/offertory/confirmations/${encodeURIComponent(reference)}`);
+    },
+    getHomeParish() {
+      return json('/api/offertory/home-parish');
+    },
+    setHomeParish({requestId, parishId}) {
+      return json('/api/offertory/home-parish', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId, parish_id: parishId})
+      });
+    },
+    listSavedParishes() {
+      return json('/api/offertory/saved-parishes');
+    },
+    saveParish({requestId, parishId}) {
+      return json('/api/offertory/saved-parishes', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId, parish_id: parishId})
+      });
+    },
+    getBudget(year = 2026) {
+      return json(`/api/offertory/budget?year=${encodeURIComponent(String(year))}`);
+    },
+    setBudget({requestId, budgetYear, annualBudgetCents, expectedVersion}) {
+      return json('/api/offertory/budget', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          budget_year: budgetYear,
+          annual_budget_cents: annualBudgetCents,
+          expected_version: expectedVersion
+        })
+      });
+    },
+    listRecurringPlans() {
+      return json('/api/offertory/recurring-plans');
+    },
+    createRecurringPlan({requestId, fundId, amountCents, cadence, startDate, monthDay, weekday}) {
+      return json('/api/offertory/recurring-plans', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          fund_id: fundId,
+          amount_cents: amountCents,
+          cadence,
+          start_date: startDate,
+          month_day: monthDay,
+          weekday
+        })
+      });
     }
   };
 }

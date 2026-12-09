@@ -32,6 +32,9 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(started.prayer.mystery_set, 'LUMINOUS');
     assert.equal(started.prayer.illuminated, false);
     assert.equal(started.prayer.bead_index, 0);
+    const tooSoon = await shell.completePray();
+    assert.equal(tooSoon.phase, 'error');
+    assert.match(tooSoon.error, /incomplete/i);
     const advanced = await shell.advanceBead();
     assert.equal(advanced.prayer.bead_index, 1);
     for (let bead = advanced.prayer.bead_index; bead < TOTAL_BEADS; bead += 1) {
@@ -44,6 +47,32 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     const devices = shell.openDevices();
     assert.equal(devices.phase, 'empty');
     assert.match(devices.status, /hardware matrix/i);
+  } finally {
+    api.close();
+  }
+});
+
+test('Rosary groups start empty and reminders refuse live email', async () => {
+  const {api, shell} = await live();
+  try {
+    shell.setDisplayName('Maria');
+    await shell.signIn();
+    const emptyGroups = await shell.openGroups();
+    assert.equal(emptyGroups.phase, 'empty');
+    shell.setGroupName('Local prayer circle');
+    const created = await shell.createGroup();
+    assert.equal(created.phase, 'success');
+    assert.equal(created.groups[0].group_kind, 'PRIVATE');
+    assert.equal(created.hardware.available, false);
+    const reminders = await shell.openReminders();
+    assert.equal(reminders.reminders.channel, 'NONE');
+    assert.equal(reminders.reminders.delivery_guaranteed, false);
+    const saved = await shell.saveRemindersOff();
+    assert.equal(saved.reminders.enabled, false);
+    assert.equal(saved.reminders.live_email, false);
+    const refused = await shell.refuseEmailReminder();
+    assert.equal(refused.phase, 'error');
+    assert.match(refused.error, /refus/i);
   } finally {
     api.close();
   }

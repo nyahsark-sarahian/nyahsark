@@ -310,6 +310,34 @@ export default function App() {
           </>
         ) : null}
 
+        {view.route === 'signup' ? (
+          <>
+            <Body>Volunteer signup requested. A human still reviews it.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedSignup ? (
+              <Card
+                title={view.selectedSignup.signup_id || 'Signup'}
+                meta={`${view.selectedSignup.status || 'REQUESTED'} · dispatch: ${String(Boolean(view.selectedSignup.dispatch))}`}
+              />
+            ) : null}
+            {view.selectedSignup?.signup_id ? (
+              <PrimaryButton
+                label="Reload signup"
+                onPress={() => run(() => shell.openSignup(view.selectedSignup.signup_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedOpportunity?.opportunity_id ? (
+              <PrimaryButton
+                label="Back to opportunity"
+                onPress={() => setView({...shell.openOpportunity(view.selectedOpportunity.opportunity_id)})}
+              />
+            ) : null}
+            <PrimaryButton label="All opportunities" onPress={() => run(() => shell.openOpportunities())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
         {view.route === 'learn-detail' ? (
           <>
             <Body>Published educational resource</Body>

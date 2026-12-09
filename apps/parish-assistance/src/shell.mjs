@@ -21,6 +21,7 @@ export function createParishAssistanceShell({session, client} = {}) {
   let appointment = null;
   let referral = null;
   let accessibleMedia = null;
+  let selectedNotice = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -42,6 +43,8 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'appointment': return 'Choose an appointment first.';
       case 'accessibility': return 'No accessibility fact is published yet.';
       case 'accessibility-fact': return 'Choose an accessibility fact first.';
+      case 'media': return 'Choose published captioned media first.';
+      case 'notice': return 'Choose a queued notice first.';
       case 'triage': return 'Submit a need for human triage. No aid promised.';
       default: return 'Nothing to show yet.';
     }
@@ -69,6 +72,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       appointment,
       referral,
       accessibleMedia,
+      selectedNotice,
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -145,6 +149,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       appointment = null;
       referral = null;
       accessibleMedia = null;
+      selectedNotice = null;
       error = null;
       status = APP_NOTICE;
       return view();
@@ -503,11 +508,22 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async openAccessibleMedia(mediaPublicId = 'acc-pub-media-0001') {
       return run(async () => {
+        route = 'media';
         accessibleMedia = await client.getAccessibleMedia(mediaPublicId);
-        route = 'accessibility';
+        route = 'media';
         phase = 'success';
         status = 'Published captions. This is not a live parish recording.';
       });
+    },
+    openNotice(deliveryId) {
+      selectedNotice = (selected?.notices || []).find((item) => item.delivery_id === deliveryId) || null;
+      route = 'notice';
+      phase = selectedNotice ? 'success' : 'empty';
+      error = null;
+      status = selectedNotice
+        ? 'Queued notice. No live email was sent.'
+        : 'Choose a queued notice first.';
+      return view();
     },
     async openNotices(requestId, {fromQueue} = {}) {
       return run(async () => {

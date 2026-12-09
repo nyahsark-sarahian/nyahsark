@@ -150,7 +150,7 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(opened.confirmation.charged, false);
     assert.equal(opened.confirmation.email_sent, false);
     const named = await shell.submitNamedIntent();
-    assert.equal(named.route, 'history');
+    assert.equal(named.route, 'intents');
     assert.equal(named.phase, 'success');
     assert.equal(named.intents[0].visibility, 'NAMED');
     assert.equal(named.intents[0].charged, false);
@@ -195,6 +195,14 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(saved.route, 'saved');
     assert.equal(saved.homeParish.canonical_registration, false);
     assert.ok(saved.savedParishes.length >= 1);
+    const missingSaved = shell.openSavedParish('missing-parish');
+    assert.equal(missingSaved.route, 'saved-parish');
+    assert.equal(missingSaved.phase, 'empty');
+    assert.match(missingSaved.emptyLabel, /saved parish first/i);
+    const openedSaved = shell.openSavedParish(saved.savedParishes[0].parish_id);
+    assert.equal(openedSaved.route, 'saved-parish');
+    assert.equal(openedSaved.phase, 'success');
+    assert.equal(openedSaved.selectedSavedParish.parish_id, saved.savedParishes[0].parish_id);
     const emptyBudget = await shell.openBudget();
     assert.equal(emptyBudget.phase, 'empty');
     assert.match(emptyBudget.emptyLabel, /budget/i);

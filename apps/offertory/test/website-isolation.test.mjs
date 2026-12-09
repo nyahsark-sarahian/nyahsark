@@ -50,6 +50,8 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Apply date filter/);
   assert.match(app, /Change first active plan amount/);
   assert.match(app, /Giving history/);
+  assert.match(app, /Named intents/);
+  assert.match(app, /openSavedParish/);
   assert.match(app, /statement\?\.items/);
   assert.match(app, /Last confirmation/);
   assert.match(app, /Give again/);
@@ -93,11 +95,15 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Save quiet hours/);
   assert.match(rosary, /Create organization group/);
   assert.match(rosary, /refreshAccount/);
+  assert.match(rosary, /openCapabilities/);
+  assert.match(rosary, /Supported matrix/);
+  assert.match(rosary, /openDevice/);
   assert.match(myworks, /openPriestReview/);
   assert.match(myworks, /Back to priest queue/);
   assert.match(myworks, /Submit on behalf of another person/);
   assert.match(myworks, /openOpportunity/);
   assert.match(myworks, /Request volunteer signup/);
+  assert.match(myworks, /openSignup/);
   assert.match(myworks, /openLearnDetail/);
   assert.match(myworks, /Open pastoral request/);
   assert.match(myworks, /Open participating church/);
@@ -117,6 +123,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Withdraw referral/);
   assert.match(parish, /openAccessibilityFact/);
   assert.match(parish, /Open published accessibility fact/);
+  assert.match(parish, /openNotice/);
+  assert.match(parish, /Open queued notice/);
   assert.equal(parish.includes('shell.openHome()'), false);
   assert.match(parish, /Propose appointment/);
   assert.equal(/itunes\.apple\.com|play\.google\.com/.test(rosary + myworks + parish), false);

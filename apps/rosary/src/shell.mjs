@@ -99,6 +99,8 @@ export function createRosaryShell({session, client} = {}) {
   let liveSessions = [];
   let joinedLiveIds = [];
   let devices = [];
+  let capabilities = [];
+  let selectedDevice = null;
   let groupName = 'Local prayer circle';
   let error = null;
   let status = APP_NOTICE;
@@ -113,6 +115,8 @@ export function createRosaryShell({session, client} = {}) {
       case 'reminders': return 'Reminder delivery stays off.';
       case 'live': return 'No coordinated prayer session is listed yet.';
       case 'devices': return 'No supported hardware matrix is recorded.';
+      case 'capabilities': return 'No lighting-off capability is recorded.';
+      case 'device': return 'Choose a recorded device first.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -142,6 +146,8 @@ export function createRosaryShell({session, client} = {}) {
       liveSessions,
       joinedLiveIds,
       devices,
+      capabilities,
+      selectedDevice,
       groupName,
       emptyLabel: emptyLabel(),
       hardware: {
@@ -209,6 +215,8 @@ export function createRosaryShell({session, client} = {}) {
       liveSessions = [];
       joinedLiveIds = [];
       devices = [];
+      capabilities = [];
+      selectedDevice = null;
       error = null;
       status = APP_NOTICE;
       return view();
@@ -479,13 +487,38 @@ export function createRosaryShell({session, client} = {}) {
         }
         const payload = await client.listDevices();
         devices = Array.isArray(payload.items) ? payload.items : [];
-        route = 'devices';
-        phase = devices.length ? 'success' : 'empty';
+        selectedDevice = devices.find((item) => item.device_id === registered.device_id) || devices[0] || null;
+        route = selectedDevice ? 'device' : 'devices';
+        phase = selectedDevice || devices.length ? 'success' : 'empty';
         status = 'Device recorded. Lighting and crucifix counts stay unavailable.';
         if (payload.hardware || payload.lighting || payload.illuminated) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
       });
+    },
+    async openCapabilities() {
+      return run(async () => {
+        route = 'capabilities';
+        const payload = await client.listCapabilities();
+        capabilities = Array.isArray(payload.items) ? payload.items : [];
+        if (payload.hardware || payload.lighting || payload.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        phase = capabilities.length ? 'success' : 'empty';
+        status = capabilities.length
+          ? 'Supported hardware matrix. Lighting stays unavailable.'
+          : 'No lighting-off capability is recorded.';
+      });
+    },
+    openDevice(deviceId) {
+      selectedDevice = devices.find((item) => item.device_id === deviceId) || null;
+      route = 'device';
+      phase = selectedDevice ? 'success' : 'empty';
+      error = null;
+      status = selectedDevice
+        ? 'Recorded lighting-off device. Hardware claims stay refused.'
+        : 'Choose a recorded device first.';
+      return view();
     },
     async refuseLightingPair() {
       return run(async () => {

@@ -75,6 +75,9 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
         body: JSON.stringify({request_id: requestId})
       });
     },
+    getSignup(signupId) {
+      return json(`/api/myworks/volunteer-signups/${encodeURIComponent(signupId)}`);
+    },
     listLearn() {
       return json('/api/myworks/learn');
     }

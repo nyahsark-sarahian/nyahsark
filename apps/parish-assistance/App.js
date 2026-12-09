@@ -165,6 +165,8 @@ export default function App() {
                 key={item.delivery_id}
                 title={`${item.channel} · ${item.delivery_state}`}
                 meta={item.safe_copy}
+                onPress={() => setView({...shell.openNotice(item.delivery_id)})}
+                accessibilityHint="Open queued notice"
               />
             ))}
             {(view.selected?.status_events || []).map((item) => (
@@ -263,12 +265,6 @@ export default function App() {
             ))}
             <Field label="Accommodation need" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Open captioned media" onPress={() => run(() => shell.openAccessibleMedia())} />
-            {view.accessibleMedia?.title ? (
-              <Card
-                title={view.accessibleMedia.title}
-                meta={`Captions: ${view.accessibleMedia.caption_status} · transcript: ${view.accessibleMedia.transcript_status}`}
-              />
-            ) : null}
             <PrimaryButton label="Submit accommodation request" onPress={() => run(() => shell.submitAccommodation())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
@@ -283,6 +279,42 @@ export default function App() {
               meta={`${view.selectedFact?.fact_summary || ''} · promised: false`}
             />
             <PrimaryButton label="All facts" onPress={() => run(() => shell.openAccessibility())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'media' ? (
+          <>
+            <Body>Published captions. This is not a live parish recording.</Body>
+            <Muted>{view.status}</Muted>
+            {view.accessibleMedia?.title ? (
+              <Card
+                title={view.accessibleMedia.title}
+                meta={`Captions: ${view.accessibleMedia.caption_status} · transcript: ${view.accessibleMedia.transcript_status}`}
+              />
+            ) : null}
+            <PrimaryButton label="Accessibility facts" onPress={() => run(() => shell.openAccessibility())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'notice' ? (
+          <>
+            <Body>Queued notice. No live email was sent.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedNotice ? (
+              <Card
+                title={`${view.selectedNotice.channel} · ${view.selectedNotice.delivery_state}`}
+                meta={view.selectedNotice.safe_copy}
+              />
+            ) : null}
+            {view.selected?.request_id ? (
+              <PrimaryButton
+                label="Back to notices"
+                onPress={() => run(() => shell.openNotices(view.selected.request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}

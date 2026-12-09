@@ -71,6 +71,7 @@ export default function App() {
             <PrimaryButton label="Saved parishes" onPress={() => run(() => shell.openSaved())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Annual budget" onPress={() => run(() => shell.openBudget())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Recurring plans" onPress={() => run(() => shell.openPlans())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Named intents" onPress={() => run(() => shell.openIntents())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Giving history" onPress={() => run(() => shell.openHistory())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
@@ -245,17 +246,40 @@ export default function App() {
                 key={parish.parish_id}
                 title={parish.display_name}
                 meta={parish.is_home ? 'Saved · home' : 'Saved'}
-                onPress={() => run(() => shell.openParish(parish.public_slug))}
-                accessibilityHint="Open saved parish"
+                onPress={() => setView({...shell.openSavedParish(parish.parish_id)})}
+                accessibilityHint="Open saved parish preference"
               />
             ))}
             <PrimaryButton label="Clear home parish" onPress={() => run(() => shell.clearHomeParish())} />
-            {view.savedParishes[0] ? (
-              <PrimaryButton
-                label="Remove saved parish"
-                onPress={() => run(() => shell.removeSavedParish(view.savedParishes[0].parish_id))}
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'saved-parish' ? (
+          <>
+            <Body>Saved parish preference. Not canonical registration.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedSavedParish ? (
+              <Card
+                title={view.selectedSavedParish.display_name}
+                meta={view.selectedSavedParish.is_home ? 'Saved · home' : 'Saved'}
               />
             ) : null}
+            {view.selectedSavedParish?.public_slug ? (
+              <PrimaryButton
+                label="Open parish record"
+                onPress={() => run(() => shell.openParish(view.selectedSavedParish.public_slug))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedSavedParish?.parish_id ? (
+              <PrimaryButton
+                label="Remove this parish"
+                onPress={() => run(() => shell.removeSavedParish(view.selectedSavedParish.parish_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All saved parishes" onPress={() => run(() => shell.openSaved())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

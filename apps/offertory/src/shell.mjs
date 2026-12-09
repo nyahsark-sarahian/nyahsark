@@ -28,6 +28,7 @@ export function createOffertoryShell({client, session} = {}) {
   let selectedCampaign = null;
   let homeParish = null;
   let savedParishes = [];
+  let selectedSavedParish = null;
   let budget = null;
   let budgetText = '1000.00';
   let budgetYearText = '2026';
@@ -53,6 +54,7 @@ export function createOffertoryShell({client, session} = {}) {
       case 'campaigns': return 'No active campaign yet.';
       case 'campaign': return 'Choose a campaign first.';
       case 'saved': return 'No saved parish yet.';
+      case 'saved-parish': return 'Choose a saved parish first.';
       case 'budget': return 'No uncharged budget is recorded for this year.';
       case 'plans': return 'No uncharged recurring plan yet.';
       case 'plan': return 'Choose a recorded plan first.';
@@ -91,6 +93,7 @@ export function createOffertoryShell({client, session} = {}) {
       selectedCampaign,
       homeParish,
       savedParishes,
+      selectedSavedParish,
       budget,
       budgetText,
       budgetYearText,
@@ -205,6 +208,7 @@ export function createOffertoryShell({client, session} = {}) {
       selectedCampaign = null;
       homeParish = null;
       savedParishes = [];
+      selectedSavedParish = null;
       budget = null;
       plans = [];
       selectedPlan = null;
@@ -347,6 +351,16 @@ export function createOffertoryShell({client, session} = {}) {
           ? 'Saved parishes are private to this local session.'
           : 'No saved parish yet.';
       });
+    },
+    openSavedParish(parishId) {
+      selectedSavedParish = savedParishes.find((item) => item.parish_id === parishId) || null;
+      route = 'saved-parish';
+      phase = selectedSavedParish ? 'success' : 'empty';
+      error = null;
+      status = selectedSavedParish
+        ? 'Saved parish preference. Not canonical registration.'
+        : 'Choose a saved parish first.';
+      return view();
     },
     async openBudget() {
       return run(async () => {
@@ -522,6 +536,7 @@ export function createOffertoryShell({client, session} = {}) {
         homeParish = await client.getHomeParish();
         const saved = await client.listSavedParishes();
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
+        selectedSavedParish = savedParishes.find((item) => item.parish_id === parishId) || null;
         route = 'saved';
         phase = savedParishes.length || homeParish?.home_parish_id ? 'success' : 'empty';
         status = 'Saved parish removed.';
@@ -690,9 +705,12 @@ export function createOffertoryShell({client, session} = {}) {
         }));
         const listed = await client.listIntents();
         intents = Array.isArray(listed.items) ? listed.items : [];
-        route = 'history';
-        phase = confirmation || intents.length ? 'success' : 'empty';
-        status = 'Named uncharged intent recorded. Giving history is not a payment receipt.';
+        if (intents.some((item) => item.charged || item.payment_attempted)) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        route = 'intents';
+        phase = intents.length ? 'success' : 'empty';
+        status = 'Named uncharged intent recorded. Named intents stay separate from anonymous give-intents.';
       });
     },
     backToGive() {

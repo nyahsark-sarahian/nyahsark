@@ -930,6 +930,25 @@ async function handleMyWorks(DB, request, url) {
     }, actor);
     return json({...created, dispatch: false, status: created.status || 'REQUESTED'}, created.idempotent ? 200 : 201);
   }
+  const signupGet = /^\/api\/myworks\/volunteer-signups\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && signupGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,opportunity_id,volunteer_subject,status,accommodation_note,content_hash
+       FROM myworks_volunteer_signups WHERE id=? AND volunteer_subject=?`
+    ).bind(decodeURIComponent(signupGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Volunteer signup not found');
+    return json({
+      signup_id: row.id,
+      opportunity_id: row.opportunity_id,
+      volunteer_subject: row.volunteer_subject,
+      status: row.status,
+      accommodation_note: row.accommodation_note,
+      content_hash: row.content_hash,
+      dispatch: false,
+      faith_scope: 'CATHOLIC'
+    });
+  }
   if (request.method === 'GET' && url.pathname === '/api/myworks/learn') {
     return json(await listMyWorksEducationalResources(DB));
   }

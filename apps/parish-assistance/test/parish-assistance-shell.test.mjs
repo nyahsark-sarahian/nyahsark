@@ -69,6 +69,15 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(accepted.returnRoute, 'queue');
     assert.ok(accepted.queue.accepted_assignments.length >= 1);
     const notices = accepted;
+    const openedNotice = shell.openNotice(notices.selected.notices[0].delivery_id);
+    assert.equal(openedNotice.route, 'notice');
+    assert.equal(openedNotice.phase, 'success');
+    assert.equal(openedNotice.selectedNotice.delivery_id, notices.selected.notices[0].delivery_id);
+    assert.equal(openedNotice.live_email, false);
+    const missingNotice = shell.openNotice('missing-notice');
+    assert.equal(missingNotice.route, 'notice');
+    assert.equal(missingNotice.phase, 'empty');
+    assert.match(missingNotice.emptyLabel, /queued notice/i);
     assert.ok(notices.selected.notices.some((item) => item.channel === 'IN_APP'));
     assert.ok(notices.selected.notices.some((item) => item.channel === 'EMAIL_QUEUED' && item.delivery_state === 'QUEUED'));
     assert.ok(notices.selected.status_events.some((item) => item.to_status === 'ASSIGNED'));
@@ -192,9 +201,12 @@ test('Parish assistance accessibility and human triage never promise aid', async
     assert.equal(approved.referral.aid_promised, false);
     assert.equal(approved.emergency, false);
     const media = await shell.openAccessibleMedia();
+    assert.equal(media.route, 'media');
+    assert.equal(media.phase, 'success');
     assert.equal(media.accessibleMedia.caption_status, 'PUBLISHED');
     assert.equal(media.accessibleMedia.media_public_id, 'acc-pub-media-0001');
     const missingMedia = await shell.openAccessibleMedia('acc-missing-0001');
+    assert.equal(missingMedia.route, 'media');
     assert.equal(missingMedia.phase, 'error');
     shell.setNotes('Second triage for a declined referral when a minister is available.');
     await shell.submitTriage();

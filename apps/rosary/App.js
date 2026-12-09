@@ -79,6 +79,7 @@ export default function App() {
             <PrimaryButton label="Coordinated prayer" onPress={() => run(() => shell.openLiveSessions())} />
             <PrimaryButton label="Reminders" onPress={() => run(() => shell.openReminders())} />
             <PrimaryButton label="Reload account" onPress={() => run(() => shell.refreshAccount())} />
+            <PrimaryButton label="Supported matrix" onPress={() => run(() => shell.openCapabilities())} />
             <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
@@ -210,12 +211,46 @@ export default function App() {
             {(view.devices || []).map((item) => (
               <Card
                 key={item.device_id}
-                title={item.display_name || item.device_id}
+                title={item.display_name || item.public_label || item.device_id}
                 meta={`Paired: ${String(Boolean(item.paired))} · hardware claims: refused`}
+                onPress={() => setView({...shell.openDevice(item.device_id)})}
+                accessibilityHint="Open recorded lighting-off device"
               />
             ))}
             <PrimaryButton label="Record lighting-off device" onPress={() => run(() => shell.pairDevice())} />
             <PrimaryButton label="Refuse lighted hardware" onPress={() => run(() => shell.refuseLightingPair())} />
+            <PrimaryButton label="Supported matrix" onPress={() => run(() => shell.openCapabilities())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'capabilities' ? (
+          <>
+            <Body>Supported hardware matrix. Lighting stays unavailable.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.capabilities || []).map((item) => (
+              <Card
+                key={item.capability_id}
+                title={item.display_name || item.model_code}
+                meta={`Pairing: ${String(Boolean(item.pairing_supported))} · lighting: ${String(Boolean(item.lighting_supported))} · illuminated: ${String(Boolean(item.illuminated))}`}
+              />
+            ))}
+            <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'device' ? (
+          <>
+            <Body>Recorded lighting-off device. Hardware claims stay refused.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedDevice ? (
+              <Card
+                title={view.selectedDevice.display_name || view.selectedDevice.public_label || view.selectedDevice.device_id}
+                meta={`Paired: ${String(Boolean(view.selectedDevice.paired))} · lighting: false · hardware claims: refused`}
+              />
+            ) : null}
+            <PrimaryButton label="All devices" onPress={() => run(() => shell.openDevices())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

@@ -103,13 +103,27 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(devices.hardware.available, false);
     assert.equal(devices.hardware.lighting, false);
     assert.match(devices.status, /hardware matrix/i);
+    const missingDevice = shell.openDevice('missing-device');
+    assert.equal(missingDevice.route, 'device');
+    assert.equal(missingDevice.phase, 'empty');
+    assert.match(missingDevice.emptyLabel, /recorded device/i);
+    const capabilities = await shell.openCapabilities();
+    assert.equal(capabilities.route, 'capabilities');
+    assert.equal(capabilities.phase, 'success');
+    assert.ok(capabilities.capabilities.some((item) => item.pairing_supported && !item.lighting_supported));
+    assert.equal(capabilities.hardware.lighting, false);
     const reloaded = await shell.refreshAccount();
     assert.equal(reloaded.account.storefront_inferred, false);
     const paired = await shell.pairDevice();
     assert.equal(paired.phase, 'success');
+    assert.equal(paired.route, 'device');
+    assert.equal(paired.selectedDevice.hardware_claim_verified, false);
     assert.equal(paired.devices[0].hardware_claim_verified, false);
     assert.equal(paired.hardware.lighting, false);
     assert.equal(paired.hardware.illuminated, false);
+    const openedDevice = shell.openDevice(paired.selectedDevice.device_id);
+    assert.equal(openedDevice.route, 'device');
+    assert.equal(openedDevice.phase, 'success');
     const refusedLight = await shell.refuseLightingPair();
     assert.equal(refusedLight.phase, 'error');
     assert.match(refusedLight.error, /lighting/i);
@@ -181,6 +195,25 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
   } finally {
     api.close();
   }
+});
+
+test('Rosary capabilities screen shows loading then success', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false}; },
+    async listCapabilities() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const listed = shell.openCapabilities();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'capabilities');
+  pending.resolve({items: [], hardware: false, lighting: false, illuminated: false});
+  const done = await listed;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /lighting-off capability/i);
 });
 
 test('Rosary groups screen shows loading then success', async () => {

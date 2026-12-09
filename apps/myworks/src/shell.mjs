@@ -32,6 +32,7 @@ export function createMyWorksShell({session, client} = {}) {
   let selectedIntention = null;
   let opportunities = [];
   let selectedOpportunity = null;
+  let selectedSignup = null;
   let learn = [];
   let selectedLearn = null;
   let selectedTestimony = null;
@@ -54,6 +55,7 @@ export function createMyWorksShell({session, client} = {}) {
       case 'intention': return 'Choose a prayer intention first.';
       case 'opportunities': return 'No open mercy opportunity yet.';
       case 'opportunity': return 'Choose a mercy opportunity first.';
+      case 'signup': return 'Request volunteer signup first.';
       case 'learn': return 'No published resource yet.';
       case 'learn-detail': return 'Choose a published resource first.';
       case 'testimony': return 'Choose a published testimony first.';
@@ -87,6 +89,7 @@ export function createMyWorksShell({session, client} = {}) {
       selectedIntention,
       opportunities,
       selectedOpportunity,
+      selectedSignup,
       learn,
       selectedLearn,
       selectedTestimony,
@@ -186,6 +189,7 @@ export function createMyWorksShell({session, client} = {}) {
       selectedIntention = null;
       opportunities = [];
       selectedOpportunity = null;
+      selectedSignup = null;
       learn = [];
       selectedLearn = null;
       selectedTestimony = null;
@@ -437,9 +441,31 @@ export function createMyWorksShell({session, client} = {}) {
         const payload = await client.listOpportunities({workCategory});
         opportunities = Array.isArray(payload.items) ? payload.items : [];
         selectedOpportunity = opportunities.find((item) => item.opportunity_id === opportunityId) || selectedOpportunity;
-        route = 'opportunity';
+        selectedSignup = created.signup_id ? await client.getSignup(created.signup_id) : created;
+        if (selectedSignup.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        route = 'signup';
         phase = 'success';
         status = 'Volunteer signup requested. A human still reviews it.';
+      });
+    },
+    async openSignup(signupId) {
+      return run(async () => {
+        route = 'signup';
+        const value = signupId == null
+          ? String(selectedSignup?.signup_id || '').trim()
+          : String(signupId || '').trim();
+        if (!value) {
+          selectedSignup = null;
+          phase = 'empty';
+          status = 'Request volunteer signup first.';
+          return;
+        }
+        selectedSignup = await client.getSignup(value);
+        if (selectedSignup.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        phase = selectedSignup?.signup_id ? 'success' : 'empty';
+        status = selectedSignup?.signup_id
+          ? 'Volunteer signup requested. A human still reviews it.'
+          : 'Request volunteer signup first.';
       });
     },
     async openLearn() {

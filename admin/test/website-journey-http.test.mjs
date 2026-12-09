@@ -291,6 +291,19 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(interest.response.status, 201);
   assert.equal(interest.payload.payments_enabled, false);
+  const interestDetail = await call(env, `/api/app/marketplace/interest?interest_id=${interest.payload.interest_id}`, {
+    token: buyer.token
+  });
+  assert.equal(interestDetail.response.status, 200);
+  assert.equal(interestDetail.payload.hebrew_invented, false);
+  const hebrewInterest = await call(
+    env,
+    `/api/app/marketplace/interest?interest_id=${interest.payload.interest_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  );
+  assert.equal(hebrewInterest.response.status, 403);
+  assert.equal(hebrewInterest.payload.details.code, 'STOREFRONT_COMMERCE_UNAVAILABLE');
+  assert.equal((await call(env, '/api/app/marketplace/interest?interest_id=mkt-int-missing-interest-0001', {token: buyer.token})).response.status, 404);
   const switched = await call(env, '/api/app/cart/switch', {token: buyer.token});
   assert.equal(switched.response.status, 200);
   assert.equal(switched.payload.merge_performed, false);
@@ -368,6 +381,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(stealInvite.response.status, 403);
   const inviteeList = await call(env, '/api/app/family', {token: invitee.token});
   assert.equal(inviteeList.payload.pending[0].invitation_id, sent.payload.invitation_id);
+  const outgoingInvite = await call(env, `/api/app/family/invitation?invitation_id=${sent.payload.invitation_id}`, {
+    token: ownerToken
+  });
+  assert.equal(outgoingInvite.response.status, 200);
+  assert.equal(outgoingInvite.payload.invitation_token, undefined);
+  const pendingInvite = await call(env, `/api/app/family/invitation?invitation_id=${sent.payload.invitation_id}`, {
+    token: invitee.token
+  });
+  assert.equal(pendingInvite.response.status, 200);
+  assert.equal((await call(env, `/api/app/family/invitation?invitation_id=${sent.payload.invitation_id}`, {token: contributor.token})).response.status, 404);
   const familyTwo = await createFamilySpace(env.DB, {
     requestId: 'http-family-create-0002',
     displayName: 'HTTP declined family'
@@ -404,6 +427,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(person.response.status, 201);
+  const personDetail = await call(env, `/api/app/family/person?person_id=${person.payload.person_id}`, {
+    token: contributor.token
+  });
+  assert.equal(personDetail.response.status, 200);
+  assert.equal(personDetail.payload.faith_inferred, false);
+  assert.equal((await call(env, '/api/app/family/person?person_id=family-person-missing-000001', {token: contributor.token})).response.status, 404);
   const event = await call(env, '/api/app/family/calendar', {
     method: 'POST',
     token: contributor.token,
@@ -415,6 +444,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(event.response.status, 201);
+  const eventDetail = await call(env, `/api/app/family/event?event_id=${event.payload.event_id}`, {
+    token: contributor.token
+  });
+  assert.equal(eventDetail.response.status, 200);
+  assert.equal(eventDetail.payload.title, 'HTTP gathering');
   const forumEmpty = await call(env, `/api/app/family/forum?family_id=${family.family_id}`, {
     token: contributor.token
   });
@@ -431,6 +465,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(post.response.status, 201);
+  const postDetail = await call(env, `/api/app/family/post?post_id=${post.payload.post_id}`, {
+    token: contributor.token
+  });
+  assert.equal(postDetail.response.status, 200);
+  assert.equal(postDetail.payload.title, 'HTTP welcome');
   const rsvp = await call(env, '/api/app/family/rsvp', {
     method: 'POST',
     token: contributor.token,
@@ -532,6 +571,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(assignmentAccepted.response.status, 200);
   assert.equal(assignmentAccepted.payload.status, 'ACCEPTED');
   assert.equal(assignmentAccepted.payload.identity_verification.enabled, false);
+  const assignmentDetail = await call(
+    env,
+    `/api/app/artisan/assignment?assignment_id=${assigned.payload.assignments[0].assignment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(assignmentDetail.response.status, 200);
+  assert.equal(assignmentDetail.payload.title, 'HTTP supported task');
+  assert.equal((await call(env, '/api/app/artisan/assignment?assignment_id=artisan-asg-missing-assignment01', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/time?time_entry_id=artisan-time-missing-entry-0001', {token: maker.token})).response.status, 404);
   const helped = await call(env, '/api/app/artisan/assignments/respond', {
     method: 'POST',
     token: maker.token,
@@ -628,6 +676,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(documentDetail.payload.approval_state, 'DRAFT');
   assert.equal(documentDetail.payload.faith_inferred, false);
   assert.equal(documentDetail.payload.file_uploaded, false);
+  const versions = await call(env, `/api/app/vault/document/versions?document_id=${document.payload.document_id}`, {
+    token: contributor.token
+  });
+  assert.equal(versions.response.status, 200);
+  assert.equal(versions.payload.file_uploaded, false);
+  assert.equal(versions.payload.versions[0].file_uploaded, false);
   const folderDetail = await call(env, `/api/app/vault/folder?folder_id=${folder.payload.folder_id}`, {
     token: contributor.token
   });

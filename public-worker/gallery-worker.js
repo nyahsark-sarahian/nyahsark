@@ -140,6 +140,10 @@ function publicRoute(pathname, method) {
       '/api/app/family/invitations/decline': ['POST'],
       '/api/app/family/tree': ['GET'],
       '/api/app/family/calendar': ['GET', 'POST'],
+      '/api/app/family/invitation': ['GET'],
+      '/api/app/family/person': ['GET'],
+      '/api/app/family/event': ['GET'],
+      '/api/app/family/post': ['GET'],
       '/api/app/family/people': ['POST'],
       '/api/app/family/relationships': ['POST'],
       '/api/app/family/forum': ['GET', 'POST'],
@@ -149,15 +153,18 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/assignments/respond': ['POST'],
       '/api/app/artisan/submissions': ['POST'],
       '/api/app/artisan/submission': ['GET'],
+      '/api/app/artisan/assignment': ['GET'],
+      '/api/app/artisan/time': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['POST'],
       '/api/app/marketplace/listing': ['GET'],
-      '/api/app/marketplace/interest': ['POST'],
+      '/api/app/marketplace/interest': ['GET', 'POST'],
       '/api/app/vault': ['GET'],
       '/api/app/vault/folders': ['POST'],
       '/api/app/vault/documents': ['POST'],
       '/api/app/vault/folder': ['GET'],
-      '/api/app/vault/document': ['GET']
+      '/api/app/vault/document': ['GET'],
+      '/api/app/vault/document/versions': ['GET']
     };
     return memberMethods[pathname]?.includes(method) ? {kind: 'member-app'} : null;
   }
@@ -526,7 +533,9 @@ function sanitizedMemberAppSearch(url) {
   if (url.pathname === '/api/app/home' || url.pathname === '/api/app/session') return '';
   const params = new URLSearchParams(url.search);
   if (params.has('role')) return null;
-  if ((params.has('storefront') || params.has('storefront_key')) && url.pathname !== '/api/app/marketplace/listing') {
+  if ((params.has('storefront') || params.has('storefront_key'))
+    && url.pathname !== '/api/app/marketplace/listing'
+    && url.pathname !== '/api/app/marketplace/interest') {
     return null;
   }
   if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum'].includes(url.pathname)) {
@@ -547,6 +556,19 @@ function sanitizedMemberAppSearch(url) {
       return `?listing_id=${encodeURIComponent(listingId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?listing_id=${encodeURIComponent(listingId)}`;
+  }
+  if (url.pathname === '/api/app/marketplace/interest') {
+    const interestId = params.get('interest_id');
+    if (!interestId || params.getAll('interest_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(interestId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?interest_id=${encodeURIComponent(interestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?interest_id=${encodeURIComponent(interestId)}`;
   }
   if (url.pathname === '/api/app/catalog/item') {
     const membershipId = params.get('membership_id');
@@ -577,6 +599,48 @@ function sanitizedMemberAppSearch(url) {
     if (!submissionId || params.getAll('submission_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(submissionId)) return null;
     return `?submission_id=${encodeURIComponent(submissionId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/assignment') {
+    const assignmentId = params.get('assignment_id');
+    if (!assignmentId || params.getAll('assignment_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(assignmentId)) return null;
+    return `?assignment_id=${encodeURIComponent(assignmentId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/time') {
+    const timeEntryId = params.get('time_entry_id');
+    if (!timeEntryId || params.getAll('time_entry_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(timeEntryId)) return null;
+    return `?time_entry_id=${encodeURIComponent(timeEntryId)}`;
+  }
+  if (url.pathname === '/api/app/family/invitation') {
+    const invitationId = params.get('invitation_id');
+    if (!invitationId || params.getAll('invitation_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(invitationId)) return null;
+    return `?invitation_id=${encodeURIComponent(invitationId)}`;
+  }
+  if (url.pathname === '/api/app/family/person') {
+    const personId = params.get('person_id');
+    if (!personId || params.getAll('person_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(personId)) return null;
+    return `?person_id=${encodeURIComponent(personId)}`;
+  }
+  if (url.pathname === '/api/app/family/event') {
+    const eventId = params.get('event_id');
+    if (!eventId || params.getAll('event_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(eventId)) return null;
+    return `?event_id=${encodeURIComponent(eventId)}`;
+  }
+  if (url.pathname === '/api/app/family/post') {
+    const postId = params.get('post_id');
+    if (!postId || params.getAll('post_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(postId)) return null;
+    return `?post_id=${encodeURIComponent(postId)}`;
+  }
+  if (url.pathname === '/api/app/vault/document/versions') {
+    const documentId = params.get('document_id');
+    if (!documentId || params.getAll('document_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(documentId)) return null;
+    return `?document_id=${encodeURIComponent(documentId)}`;
   }
   return null;
 }

@@ -56,6 +56,27 @@ async function showListing(listingId) {
   };
 }
 
+async function showInterest(interestId) {
+  const panel = document.getElementById('interest-detail');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading TEST_ONLY interest…');
+  const params = new URLSearchParams(location.search);
+  const storefront = params.get('storefront_key') || params.get('storefront');
+  let path = `/api/app/marketplace/interest?interest_id=${encodeURIComponent(interestId)}`;
+  if (storefront) path += `&storefront_key=${encodeURIComponent(storefront)}`;
+  const {response, payload} = await authorizedJson(path);
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That interest could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.title} · ${payload.status}. Payments off. Live selling off. Hebrew/Jewish goods are not invented.`
+  );
+}
+
 function renderListings(payload) {
   const kind = payload.state === 'ready' ? 'ready' : 'empty';
   renderJourneyState(kind, kind === 'empty' ? 'No test-mode marketplace listings yet.' : 'Marketplace test listings loaded.', (node) => {
@@ -82,7 +103,12 @@ function renderListings(payload) {
       const interests = document.createElement('ul');
       for (const item of payload.interests) {
         const row = document.createElement('li');
-        row.textContent = `${item.title} · ${item.status} · payments off · live no`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button light';
+        button.textContent = `${item.title} · ${item.status} · payments off · live no`;
+        button.addEventListener('click', () => showInterest(item.interest_id));
+        row.append(button);
         interests.append(row);
       }
       node.append(interestHeading, interests);
@@ -101,8 +127,9 @@ async function loadMarketplace() {
   const listingForm = document.getElementById('listing-form');
   if (listingForm) listingForm.hidden = payload.can_write !== true;
   renderListings(payload);
-  const listingId = new URLSearchParams(location.search).get('listing_id');
-  if (listingId) await showListing(listingId);
+  const query = new URLSearchParams(location.search);
+  if (query.get('listing_id')) await showListing(query.get('listing_id'));
+  if (query.get('interest_id')) await showInterest(query.get('interest_id'));
 }
 
 document.getElementById('listing-form')?.addEventListener('submit', async (event) => {

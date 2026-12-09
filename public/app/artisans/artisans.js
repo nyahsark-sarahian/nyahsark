@@ -42,6 +42,43 @@ function assignmentActions(item) {
   return row;
 }
 
+async function openAssignment(assignmentId) {
+  const panel = document.getElementById('assignment-history');
+  paintSurface(panel, 'loading', 'Loading assignment…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/assignment?assignment_id=${encodeURIComponent(assignmentId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Assignment could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title} (${detail.payload.status}${detail.payload.support_needed ? ', help requested' : ''}). Identity verification stays disabled.`
+  );
+}
+
+async function openTimeEntry(timeEntryId) {
+  const panel = document.getElementById('time-history');
+  paintSurface(panel, 'loading', 'Loading time entry…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/time?time_entry_id=${encodeURIComponent(timeEntryId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Time entry could not be loaded.');
+    return;
+  }
+  const ended = detail.payload.ended_at ? new Date(detail.payload.ended_at * 1000).toLocaleString() : 'open';
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.status} · ${new Date(detail.payload.started_at * 1000).toLocaleString()} → ${ended}. Identity verification stays disabled.`
+  );
+}
+
 async function openSubmission(submissionId) {
   const panel = document.getElementById('submission-history');
   paintSurface(panel, 'loading', 'Loading sandbox submission…');
@@ -95,7 +132,12 @@ async function loadWorkspace() {
       const row = document.createElement('li');
       const title = document.createElement('p');
       title.textContent = `${item.title} (${item.status}${item.support_needed ? ', help requested' : ''})`;
-      row.append(title, assignmentActions(item));
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'button light';
+      open.textContent = 'Open assignment';
+      open.addEventListener('click', () => openAssignment(item.assignment_id));
+      row.append(title, open, assignmentActions(item));
       list.append(row);
     }
     if (!list.children.length) {
@@ -127,7 +169,12 @@ async function loadWorkspace() {
     for (const item of payload.time_entries || []) {
       const row = document.createElement('li');
       const ended = item.ended_at ? new Date(item.ended_at * 1000).toLocaleString() : 'open';
-      row.textContent = `${item.status} · ${new Date(item.started_at * 1000).toLocaleString()} → ${ended}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button light';
+      button.textContent = `${item.status} · ${new Date(item.started_at * 1000).toLocaleString()} → ${ended}`;
+      button.addEventListener('click', () => openTimeEntry(item.time_entry_id));
+      row.append(button);
       times.append(row);
     }
     if (!times.children.length) {
@@ -180,8 +227,10 @@ async function loadWorkspace() {
     }
     node.append(heading, copy, assignmentHeading, list, submissionHeading, submissions, timeHeading, times);
   });
-  const wanted = new URLSearchParams(location.search).get('submission_id');
-  if (wanted) await openSubmission(wanted);
+  const params = new URLSearchParams(location.search);
+  if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
+  if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
+  if (params.get('submission_id')) await openSubmission(params.get('submission_id'));
 }
 
 loadWorkspace();

@@ -47,6 +47,22 @@
       <label>Invitee handle<input name="invitee_handle" type="text" required minlength="3" maxlength="48" autocomplete="off"></label>
       <button class="button" type="submit">Send invitation</button>
     </form>
+    <section id="invitation-result" class="panel" data-state="empty">
+      <h2>Invitation</h2>
+      <p id="invitation-result-copy" data-surface-copy>No invitation is open. The token is never shown here.</p>
+    </section>
+    <section id="person-result" class="panel" data-state="empty">
+      <h2>Person</h2>
+      <p id="person-result-copy" data-surface-copy>No family person is open. Faith is never inferred.</p>
+    </section>
+    <section id="event-result" class="panel" data-state="empty">
+      <h2>Event</h2>
+      <p id="event-result-copy" data-surface-copy>No family event is open.</p>
+    </section>
+    <section id="post-result" class="panel" data-state="empty">
+      <h2>Forum post</h2>
+      <p id="post-result-copy" data-surface-copy>No family post is open.</p>
+    </section>
     <form id="person-form" class="panel" hidden>
       <h2>Add a family person</h2>
       <input type="hidden" name="family_id">

@@ -72,6 +72,31 @@ async function openDocument(documentId) {
     'ready',
     `${detail.payload.title} · ${detail.payload.project_name} · ${detail.payload.folder_name || 'no folder'} · ${detail.payload.approval_state} v${detail.payload.current_version} · ${detail.payload.mime_type}. No file is uploaded.`
   );
+  await openVersions(documentId);
+}
+
+async function openVersions(documentId) {
+  const panel = document.getElementById('version-result');
+  paintSurface(panel, 'loading', 'Loading version metadata…');
+  const detail = await authorizedJson(
+    `/api/app/vault/document/versions?document_id=${encodeURIComponent(documentId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Version metadata could not be loaded.');
+    return;
+  }
+  const versions = (detail.payload.versions || [])
+    .map((item) => `v${item.version_number} ${item.approval_state}`)
+    .join(', ');
+  const kind = detail.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? `${detail.payload.title} has no version metadata. No file is uploaded.`
+      : `${detail.payload.title}: ${versions}. No file is uploaded.`
+  );
 }
 
 async function loadVault() {

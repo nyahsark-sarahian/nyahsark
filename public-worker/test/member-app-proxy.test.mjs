@@ -130,6 +130,14 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/invitations/);
   assert.match(family, /invitee_handle/);
   assert.match(family, /outgoing/);
+  assert.match(family, /\/api\/app\/family\/person/);
+  assert.match(family, /\/api\/app\/family\/event/);
+  assert.match(family, /\/api\/app\/family\/post/);
+  assert.match(family, /\/api\/app\/family\/invitation/);
+  assert.match(family, /person-result/);
+  assert.match(family, /event-result/);
+  assert.match(family, /post-result/);
+  assert.match(family, /invitation-result/);
   assert.match(artisan, /Identity verification stays disabled/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments\/respond/);
   assert.match(artisan, /\/api\/app\/artisan\/submissions/);
@@ -139,6 +147,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /time_entries/);
   assert.match(artisan, /submission-history/);
   assert.match(artisan, /\/api\/app\/artisan\/submission/);
+  assert.match(artisan, /\/api\/app\/artisan\/assignment/);
+  assert.match(artisan, /\/api\/app\/artisan\/time/);
+  assert.match(artisan, /assignment-history/);
+  assert.match(artisan, /time-history/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(market, /\/api\/app\/marketplace\/listing/);
@@ -148,6 +160,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(market, /listing-detail/);
   assert.match(market, /data-state="empty"/);
   assert.match(market, /storefront_key/);
+  assert.match(market, /interest-detail/);
+  assert.match(market, /interest_id/);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -156,6 +170,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /\/api\/app\/vault\/folder/);
   assert.match(vault, /folder-result/);
   assert.match(vault, /document-result/);
+  assert.match(vault, /version-result/);
+  assert.match(vault, /\/api\/app\/vault\/document\/versions/);
   assert.equal(/role['"]?\s*:/.test(js), false);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(site), false);
 });
@@ -188,5 +204,22 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(submission.status, 200);
   assert.equal(new URL(observed.url).search, '?submission_id=artisan-sub-00000000000001');
+  const person = await proxyPublicRequest(
+    request('/api/app/family/person?person_id=family-person-0000000001'),
+    env
+  );
+  assert.equal(person.status, 200);
+  assert.equal(new URL(observed.url).search, '?person_id=family-person-0000000001');
+  const versions = await proxyPublicRequest(
+    request('/api/app/vault/document/versions?document_id=vault-doc-document-0000001'),
+    env
+  );
+  assert.equal(versions.status, 200);
+  const interest = await proxyPublicRequest(
+    request('/api/app/marketplace/interest?interest_id=mkt-int-interest-000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(interest.status, 200);
+  assert.equal(new URL(observed.url).search, '?interest_id=mkt-int-interest-000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/vault/folder?folder_id=bad'), env)).status, 404);
 });

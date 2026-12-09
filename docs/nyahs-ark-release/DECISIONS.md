@@ -326,3 +326,7 @@ Local sandbox only. Signed-in Catholic carts can set line quantity 1–99 and ad
 ## DEC-041 — Member journeys add Catholic checkout receipts, vault folder states, artisan submission history, and TEST_ONLY listing failures
 
 Local sandbox only. `/app/cart` shows a dedicated sandbox receipt and checkout history with `receipt: true`, `recorded_at`, charged/live/Hebrew no, and `?checkout_id=` open. Missing checkout id is 400; unknown checkout is 404. Vault folder and document surfaces keep empty/error/success metadata and never upload a file. Artisan workspace opens a sandbox submission history record. Marketplace listing detail fails closed for Hebrew `storefront_key`, missing id, and unknown TEST_ONLY listings. Mixed catalog is later. Hebrew/Jewish goods are not invented. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-042 — Member journeys open FamilyTies, artisan, vault versions, and TEST_ONLY interest by id
+
+Local sandbox only. Mixed catalog stays later because it would invent Hebrew/Jewish goods. FamilyTies now opens person, event, post, and invitation records for the signed-in member without returning invitation tokens. Artisan workspace opens assignment and time-entry records with IDV still disabled. Vault lists document version metadata only and still does not upload a file. Marketplace opens the signed-in member's TEST_ONLY interest; Hebrew `storefront_key` remains `STOREFRONT_COMMERCE_UNAVAILABLE`. Unknown ids are 404. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.

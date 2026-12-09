@@ -1,4 +1,4 @@
-import {authorizedJson, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
 
 const personForm = document.getElementById('person-form');
 const calendarForm = document.getElementById('calendar-form');
@@ -75,6 +75,58 @@ function rsvpButtons(familyId, eventId, existing = []) {
   return row;
 }
 
+async function openFamilyRecord(kind, id) {
+  const panels = {
+    invitation: document.getElementById('invitation-result'),
+    person: document.getElementById('person-result'),
+    event: document.getElementById('event-result'),
+    post: document.getElementById('post-result')
+  };
+  const panel = panels[kind];
+  if (!panel) return;
+  const paths = {
+    invitation: `/api/app/family/invitation?invitation_id=${encodeURIComponent(id)}`,
+    person: `/api/app/family/person?person_id=${encodeURIComponent(id)}`,
+    event: `/api/app/family/event?event_id=${encodeURIComponent(id)}`,
+    post: `/api/app/family/post?post_id=${encodeURIComponent(id)}`
+  };
+  paintSurface(panel, 'loading', `Loading family ${kind}…`);
+  const detail = await authorizedJson(paths[kind]);
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || `Family ${kind} could not be loaded.`);
+    return;
+  }
+  if (kind === 'invitation') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.display_name} → ${detail.payload.invitee_handle || 'this account'} (pending). Token is not shown. Faith is never inferred.`
+    );
+    return;
+  }
+  if (kind === 'person') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.display_name} · ${detail.payload.living_status || 'UNKNOWN'} · ${detail.payload.privacy_level || 'FAMILY_ONLY'}. Faith is never inferred.`
+    );
+    return;
+  }
+  if (kind === 'event') {
+    const when = detail.payload.starts_at ? new Date(detail.payload.starts_at * 1000).toLocaleString() : 'unscheduled';
+    const rsvpText = (detail.payload.rsvps || []).map((entry) => entry.response).join(', ') || 'no RSVPs';
+    paintSurface(panel, 'ready', `${detail.payload.title} · ${when} · ${rsvpText}. Faith is never inferred.`);
+    return;
+  }
+  const comments = (detail.payload.comments || []).map((item) => item.body_text).filter(Boolean).join(' / ');
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title}: ${detail.payload.body_text}${comments ? ` · ${comments}` : ''}. Faith is never inferred.`
+  );
+}
+
 async function renderMemberSurfaces(familyId, node) {
   if (!familyId) return;
   const tree = await authorizedJson(`/api/app/family/tree?family_id=${encodeURIComponent(familyId)}`);
@@ -91,7 +143,12 @@ async function renderMemberSurfaces(familyId, node) {
   const people = document.createElement('ul');
   for (const person of tree.payload?.people || []) {
     const row = document.createElement('li');
-    row.textContent = person.display_name;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button light';
+    button.textContent = person.display_name;
+    button.addEventListener('click', () => openFamilyRecord('person', person.person_id));
+    row.append(button);
     people.append(row);
   }
   if (!people.children.length) {
@@ -123,7 +180,12 @@ async function renderMemberSurfaces(familyId, node) {
     const title = document.createElement('p');
     const rsvpText = (item.rsvps || []).map((entry) => entry.response).join(', ') || 'no RSVPs';
     title.textContent = `${item.title} · ${rsvpText}`;
-    row.append(title, rsvpButtons(familyId, item.event_id, item.rsvps || []));
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'button light';
+    open.textContent = 'Open event';
+    open.addEventListener('click', () => openFamilyRecord('event', item.event_id));
+    row.append(title, open, rsvpButtons(familyId, item.event_id, item.rsvps || []));
     events.append(row);
   }
   if (!events.children.length) {
@@ -138,13 +200,18 @@ async function renderMemberSurfaces(familyId, node) {
     const row = document.createElement('li');
     const title = document.createElement('p');
     title.textContent = `${item.title}: ${item.body_text}`;
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'button light';
+    open.textContent = 'Open post';
+    open.addEventListener('click', () => openFamilyRecord('post', item.post_id));
     const comments = document.createElement('ul');
     for (const comment of item.comments || []) {
       const commentRow = document.createElement('li');
       commentRow.textContent = comment.body_text;
       comments.append(commentRow);
     }
-    row.append(title, comments);
+    row.append(title, open, comments);
     posts.append(row);
   }
   if (!posts.children.length) {
@@ -242,7 +309,12 @@ function renderSpaces(payload, kind) {
       const outgoing = document.createElement('ul');
       for (const item of payload.outgoing) {
         const row = document.createElement('li');
-        row.textContent = `${item.display_name} → ${item.invitee_handle || 'member'} (pending)`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button light';
+        button.textContent = `${item.display_name} → ${item.invitee_handle || 'member'} (pending)`;
+        button.addEventListener('click', () => openFamilyRecord('invitation', item.invitation_id));
+        row.append(button);
         outgoing.append(row);
       }
       node.append(outgoingHeading, outgoing);
@@ -271,6 +343,11 @@ async function loadFamily() {
     return;
   }
   renderSpaces(payload, payload.state === 'ready' ? 'ready' : 'empty');
+  const params = new URLSearchParams(location.search);
+  if (params.get('invitation_id')) await openFamilyRecord('invitation', params.get('invitation_id'));
+  if (params.get('person_id')) await openFamilyRecord('person', params.get('person_id'));
+  if (params.get('event_id')) await openFamilyRecord('event', params.get('event_id'));
+  if (params.get('post_id')) await openFamilyRecord('post', params.get('post_id'));
 }
 
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
@@ -316,11 +393,12 @@ inviteForm?.addEventListener('submit', async (event) => {
     });
     if (!requireSession(response, payload)) return;
     if (!response.ok) {
-      renderJourneyState('error', payload?.error || 'The invitation could not be sent.');
+      paintSurface(document.getElementById('invitation-result'), 'error', payload?.error || 'The invitation could not be sent.');
       return;
     }
     inviteForm.elements.invitee_handle.value = '';
     await loadFamily();
+    if (payload.invitation_id) await openFamilyRecord('invitation', payload.invitation_id);
   } finally {
     button.disabled = false;
   }

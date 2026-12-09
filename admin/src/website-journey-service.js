@@ -833,6 +833,86 @@ export async function createMemberFamilyRelationship(database, principal, input)
   }, memberActor(principal));
 }
 
+export async function getMemberFamilyInvitation(database, principal, invitationId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(invitationId, 'Invitation');
+  const listed = await listMemberFamily(database, principal);
+  const found = [...(listed.pending || []), ...(listed.outgoing || [])]
+    .find((item) => item.invitation_id === wanted);
+  if (!found) fail(404, 'Family invitation not found');
+  return {
+    state: 'ready',
+    faith_inferred: false,
+    invitation_only: true,
+    invitation_token: undefined,
+    ...found
+  };
+}
+
+export async function getMemberFamilyPerson(database, principal, personId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(personId, 'Person');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const tree = await getMemberFamilyTree(database, principal, space.family_id);
+    const person = (tree.people || []).find((item) => item.person_id === wanted);
+    if (!person) continue;
+    return {
+      state: 'ready',
+      faith_inferred: false,
+      family_id: space.family_id,
+      family_name: space.display_name,
+      ...person,
+      relationships: (tree.relationships || []).filter((item) => (
+        item.person_a_id === wanted || item.person_b_id === wanted
+      ))
+    };
+  }
+  fail(404, 'Person not found');
+}
+
+export async function getMemberFamilyEvent(database, principal, eventId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(eventId, 'Event');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const calendar = await getMemberFamilyCalendar(database, principal, space.family_id);
+    const event = (calendar.items || []).find((item) => item.event_id === wanted);
+    if (!event) continue;
+    return {
+      state: 'ready',
+      faith_inferred: false,
+      family_id: space.family_id,
+      family_name: space.display_name,
+      ...event
+    };
+  }
+  fail(404, 'Event not found');
+}
+
+export async function getMemberFamilyPost(database, principal, postId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(postId, 'Post');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const forum = await getMemberFamilyForum(database, principal, space.family_id);
+    const post = (forum.items || []).find((item) => item.post_id === wanted);
+    if (!post) continue;
+    return {
+      state: 'ready',
+      faith_inferred: false,
+      family_id: space.family_id,
+      family_name: space.display_name,
+      ...post
+    };
+  }
+  fail(404, 'Post not found');
+}
+
 export async function getMemberCartSwitchPolicy(database, principal) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:cart:read');
@@ -970,6 +1050,34 @@ export async function respondMemberArtisanAssignment(database, principal, input)
     ).bind(commandId, assignment.id, idValueRequest, requestHash, action, JSON.stringify(result))
   ]);
   return {...result, idempotent: false};
+}
+
+export async function getMemberArtisanAssignment(database, principal, assignmentId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const wanted = idValue(assignmentId, 'Assignment');
+  const found = (workspace.assignments || []).find((item) => item.assignment_id === wanted);
+  if (!found) fail(404, 'Assignment not found');
+  return {
+    state: 'ready',
+    identity_verification: workspace.identity_verification,
+    ...found
+  };
+}
+
+export async function getMemberArtisanTimeEntry(database, principal, timeEntryId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const wanted = idValue(timeEntryId, 'Time entry');
+  const found = (workspace.time_entries || []).find((item) => item.time_entry_id === wanted);
+  if (!found) fail(404, 'Time entry not found');
+  return {
+    state: 'ready',
+    identity_verification: workspace.identity_verification,
+    ...found
+  };
 }
 
 export async function getMemberArtisanSubmission(database, principal, submissionId) {
@@ -1118,6 +1226,23 @@ export async function getMemberMarketplaceListing(database, principal, listingId
   };
 }
 
+export async function getMemberMarketplaceInterest(database, principal, interestId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(interestId, 'Interest');
+  const market = await getMemberMarketplace(database, principal);
+  const found = (market.interests || []).find((item) => item.interest_id === wanted);
+  if (!found) fail(404, 'Interest not found');
+  return {
+    state: 'ready',
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    ...found
+  };
+}
+
 export async function createMemberMarketplaceInterest(database, principal, input) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:marketplace:read');
@@ -1242,6 +1367,32 @@ export async function getMemberVaultDocument(database, principal, documentId) {
     };
   }
   fail(404, 'Vault document not found');
+}
+
+export async function listMemberVaultDocumentVersions(database, principal, documentId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const document = await getMemberVaultDocument(database, principal, documentId);
+  const rows = await database.prepare(
+    `SELECT version_number,mime_type,byte_size,approval_state,created_at
+     FROM vault_document_versions WHERE document_id=? ORDER BY version_number`
+  ).bind(document.document_id).all();
+  const versions = (rows.results || []).map((row) => ({
+    version_number: Number(row.version_number),
+    mime_type: row.mime_type || 'text/plain',
+    byte_size: Number(row.byte_size || 0),
+    approval_state: row.approval_state || 'DRAFT',
+    recorded_at: Number(row.created_at),
+    file_uploaded: false
+  }));
+  return {
+    state: versions.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    document_id: document.document_id,
+    title: document.title,
+    versions
+  };
 }
 
 export async function createMemberVaultFolder(database, principal, input) {

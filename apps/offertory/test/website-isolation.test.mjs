@@ -55,6 +55,9 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Give again/);
   assert.match(app, /openPlan/);
   assert.match(app, /Pause plan/);
+  assert.match(app, /Change plan schedule/);
+  assert.match(app, /Change plan weekday/);
+  assert.match(app, /Select uncharged fund/);
   assert.match(notice, /not listed, linked, or advertised on nyahsark.com/);
   assert.equal(/itunes\.apple\.com|play\.google\.com|eas submit/.test(app + json), false);
   const config = JSON.parse(json);
@@ -76,18 +79,27 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Resume prayer/);
   assert.match(rosary, /joinedLiveIds/);
   assert.match(rosary, /Tap to select next mystery/);
+  assert.match(rosary, /openGroup/);
+  assert.match(rosary, /Select mystery/);
+  assert.match(rosary, /Open prayer group/);
+  assert.match(rosary, /Join coordinated prayer/);
   assert.match(myworks, /openPriestReview/);
   assert.match(myworks, /Back to priest queue/);
   assert.match(myworks, /Submit on behalf of another person/);
   assert.match(myworks, /openOpportunity/);
   assert.match(myworks, /Request volunteer signup/);
   assert.match(myworks, /openLearnDetail/);
+  assert.match(myworks, /Open pastoral request/);
+  assert.match(myworks, /Open participating church/);
   assert.match(parish, /Decline first proposed assignment/);
   assert.match(parish, /Assign first open request/);
   assert.match(parish, /acceptAndOpen/);
   assert.match(parish, /accepted_assignments/);
   assert.match(parish, /Mark request completed/);
   assert.match(parish, /requestCompleted/);
+  assert.match(parish, /Open request notices/);
+  assert.match(parish, /Confirm proposed appointment/);
+  assert.match(parish, /Select appointment contact/);
   assert.match(parish, /Propose appointment/);
   assert.equal(/itunes\.apple\.com|play\.google\.com/.test(rosary + myworks + parish), false);
 });
@@ -99,7 +111,9 @@ test('reported app paths exist on this machine', () => {
     'apps/rosary',
     'apps/myworks',
     'apps/parish-assistance',
-    'apps/shared'
+    'apps/shared',
+    'apps/shared/NativeChrome.js',
+    'apps/shared/test/native-chrome-a11y.test.mjs'
   ]) {
     assert.equal(existsSync(new URL(rel, repo)), true, `${root}${rel}`);
   }

@@ -115,6 +115,7 @@ export default function App() {
                     title={fund.display_name}
                     meta={`${fund.public_code} · ${view.selectedFundId === fund.fund_id ? 'Selected' : 'Tap to select'}`}
                     onPress={() => setView({...shell.selectFund(fund.fund_id)})}
+                    accessibilityHint="Select uncharged fund"
                   />
                 ))}
                 <Field
@@ -195,6 +196,7 @@ export default function App() {
                 title={parish.display_name}
                 meta={parish.is_home ? 'Saved · home' : 'Saved'}
                 onPress={() => run(() => shell.openParish(parish.public_slug))}
+                accessibilityHint="Open saved parish"
               />
             ))}
             <PrimaryButton label="Clear home parish" onPress={() => run(() => shell.clearHomeParish())} />
@@ -291,6 +293,20 @@ export default function App() {
               <PrimaryButton
                 label="Change plan amount"
                 onPress={() => run(() => shell.changeFirstPlanAmount())}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedPlan?.status === 'ACTIVE' && view.selectedPlan?.cadence !== 'WEEKLY' ? (
+              <PrimaryButton
+                label="Change plan schedule"
+                onPress={() => run(() => shell.changePlanSchedule(view.selectedPlan.plan_id, view.selectedPlan.version, 15))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedPlan?.status === 'ACTIVE' && view.selectedPlan?.cadence === 'WEEKLY' ? (
+              <PrimaryButton
+                label="Change plan weekday"
+                onPress={() => run(() => shell.changePlanWeekday(view.selectedPlan.plan_id, view.selectedPlan.version, 3))}
                 disabled={view.phase === 'loading'}
               />
             ) : null}

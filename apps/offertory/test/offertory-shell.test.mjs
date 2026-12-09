@@ -196,7 +196,11 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     const openedPlan = shell.openPlan(plan.plans[0].plan_id);
     assert.equal(openedPlan.route, 'plan');
     assert.equal(openedPlan.selectedPlan.scheduled_charge_enabled, false);
+    const missingPlan = shell.openPlan('missing-plan');
+    assert.equal(missingPlan.phase, 'empty');
+    assert.match(missingPlan.emptyLabel, /recorded plan/i);
     const scheduled = await shell.changePlanSchedule(plan.plans[0].plan_id, plan.plans[0].version, 15);
+    assert.equal(scheduled.route, 'plan');
     assert.equal(scheduled.plans[0].month_day, 15);
     assert.equal(scheduled.plans[0].charged, false);
     const paused = await shell.pausePlan(scheduled.plans[0].plan_id, scheduled.plans[0].version);

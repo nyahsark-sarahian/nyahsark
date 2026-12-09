@@ -72,6 +72,7 @@ export default function App() {
                 title={item.status}
                 meta={`${item.category_id || 'Request'} · ${item.summary}`}
                 onPress={() => run(() => shell.openNotices(item.request_id))}
+                accessibilityHint="Open request notices"
               />
             ))}
             <PrimaryButton label="Refresh my requests" onPress={() => run(() => shell.openMine())} />
@@ -92,6 +93,7 @@ export default function App() {
                 title={category.display_name}
                 meta={category.category_id === view.categoryId ? 'Selected' : 'Tap to select'}
                 onPress={() => setView({...shell.setCategoryId(category.category_id)})}
+                accessibilityHint="Select assistance category"
               />
             ))}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
@@ -180,6 +182,7 @@ export default function App() {
                 onPress={item.state === 'PROPOSED'
                   ? () => run(() => shell.confirmAppointment(item.appointment_id, view.selected.request_id))
                   : () => run(() => shell.openAppointment(item.appointment_id))}
+                accessibilityHint={item.state === 'PROPOSED' ? 'Confirm proposed appointment' : 'Open appointment'}
               />
             ))}
             {accepted && !requestCompleted && !requestCancelled ? (
@@ -191,6 +194,7 @@ export default function App() {
                     title={mode.replace('_', ' ')}
                     meta={mode === view.appointmentMode ? 'Selected' : 'Tap to select'}
                     onPress={() => setView({...shell.setAppointmentMode(mode)})}
+                    accessibilityHint="Select appointment contact"
                   />
                 ))}
                 <PrimaryButton

@@ -95,6 +95,7 @@ export function createRosaryShell({session, client} = {}) {
   let reminders = null;
   let groups = [];
   let openGroups = [];
+  let selectedGroup = null;
   let liveSessions = [];
   let joinedLiveIds = [];
   let devices = [];
@@ -108,6 +109,7 @@ export function createRosaryShell({session, client} = {}) {
       case 'home': return 'Sign in to pray. Hardware is unavailable.';
       case 'pray': return 'Start a prayer session first.';
       case 'groups': return 'No prayer group yet.';
+      case 'group': return 'Choose a prayer group first.';
       case 'reminders': return 'Reminder delivery stays off.';
       case 'live': return 'No coordinated prayer session is listed yet.';
       case 'devices': return 'No supported hardware matrix is recorded.';
@@ -136,6 +138,7 @@ export function createRosaryShell({session, client} = {}) {
       reminders,
       groups,
       openGroups,
+      selectedGroup,
       liveSessions,
       joinedLiveIds,
       devices,
@@ -202,6 +205,7 @@ export function createRosaryShell({session, client} = {}) {
       reminders = null;
       groups = [];
       openGroups = [];
+      selectedGroup = null;
       liveSessions = [];
       joinedLiveIds = [];
       devices = [];
@@ -368,6 +372,18 @@ export function createRosaryShell({session, client} = {}) {
         status = 'Organization group created. Hardware stays unavailable.';
       });
     },
+    openGroup(groupId) {
+      selectedGroup = groups.find((item) => item.group_id === groupId)
+        || openGroups.find((item) => item.group_id === groupId)
+        || null;
+      route = 'group';
+      phase = selectedGroup ? 'success' : 'empty';
+      error = null;
+      status = selectedGroup
+        ? `${selectedGroup.display_name}. Hardware stays unavailable.`
+        : 'Choose a prayer group first.';
+      return view();
+    },
     async joinOpenGroup(groupId) {
       return run(async () => {
         await client.joinGroup({
@@ -376,8 +392,11 @@ export function createRosaryShell({session, client} = {}) {
         });
         const payload = await client.listGroups();
         groups = Array.isArray(payload.items) ? payload.items : [];
-        route = 'groups';
-        phase = groups.length ? 'success' : 'empty';
+        selectedGroup = groups.find((item) => item.group_id === groupId)
+          || openGroups.find((item) => item.group_id === groupId)
+          || null;
+        route = selectedGroup ? 'group' : 'groups';
+        phase = selectedGroup || groups.length ? 'success' : 'empty';
         status = 'Joined a parish prayer group. Hardware stays unavailable.';
       });
     },

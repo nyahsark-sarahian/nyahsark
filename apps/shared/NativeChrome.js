@@ -17,21 +17,21 @@ export function Screen({children}) {
 }
 
 export function Heading({children}) {
-  return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>;
+  return <Text accessibilityRole="header" allowFontScaling style={styles.heading}>{children}</Text>;
 }
 
 export function Body({children}) {
-  return <Text style={styles.body}>{children}</Text>;
+  return <Text allowFontScaling style={styles.body}>{children}</Text>;
 }
 
 export function Muted({children}) {
-  return <Text style={styles.muted}>{children}</Text>;
+  return <Text allowFontScaling style={styles.muted}>{children}</Text>;
 }
 
 export function Notice({children}) {
   return (
-    <View style={styles.notice} accessibilityRole="text">
-      <Text style={styles.noticeText}>{children}</Text>
+    <View style={styles.notice} accessible accessibilityRole="text">
+      <Text allowFontScaling style={styles.noticeText}>{children}</Text>
     </View>
   );
 }
@@ -39,7 +39,14 @@ export function Notice({children}) {
 export function ErrorText({children}) {
   if (!children) return null;
   return (
-    <Text accessibilityLiveRegion="polite" style={styles.error}>{children}</Text>
+    <Text
+      accessibilityRole="alert"
+      accessibilityLiveRegion="assertive"
+      allowFontScaling
+      style={styles.error}
+    >
+      {children}
+    </Text>
   );
 }
 
@@ -52,8 +59,10 @@ export function PhaseBanner({phase, emptyLabel = 'Nothing to show yet.'}) {
   }[phase] || phase;
   return (
     <Text
-      accessibilityLiveRegion="polite"
+      accessibilityRole={phase === 'error' ? 'alert' : 'status'}
+      accessibilityLiveRegion={phase === 'error' ? 'assertive' : 'polite'}
       accessibilityLabel={`Status: ${label}`}
+      allowFontScaling
       style={phase === 'error' ? styles.error : styles.muted}
     >
       {label}
@@ -64,7 +73,7 @@ export function PhaseBanner({phase, emptyLabel = 'Nothing to show yet.'}) {
 export function Field({label, value, onChangeText, placeholder, keyboardType, accessibilityHint}) {
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      <Text allowFontScaling style={styles.label}>{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -73,6 +82,7 @@ export function Field({label, value, onChangeText, placeholder, keyboardType, ac
         keyboardType={keyboardType}
         autoCapitalize="none"
         autoCorrect={false}
+        allowFontScaling
         style={styles.input}
         accessibilityLabel={label}
         accessibilityHint={accessibilityHint}
@@ -95,24 +105,31 @@ export function PrimaryButton({label, onPress, disabled}) {
         pressed && !disabled ? styles.buttonPressed : null
       ]}
     >
-      <Text style={styles.buttonLabel}>{label}</Text>
+      <Text allowFontScaling style={styles.buttonLabel}>{label}</Text>
     </Pressable>
   );
 }
 
 export function Card({title, meta, onPress, accessibilityHint}) {
+  const spoken = [title, meta].filter(Boolean).join('. ');
   const inner = (
     <>
-      <Text style={styles.cardTitle}>{title}</Text>
-      {meta ? <Text style={styles.cardMeta}>{meta}</Text> : null}
+      <Text allowFontScaling style={styles.cardTitle}>{title}</Text>
+      {meta ? <Text allowFontScaling style={styles.cardMeta}>{meta}</Text> : null}
     </>
   );
-  if (!onPress) return <View style={styles.card}>{inner}</View>;
+  if (!onPress) {
+    return (
+      <View accessible accessibilityRole="text" accessibilityLabel={spoken} style={styles.card}>
+        {inner}
+      </View>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={spoken}
       accessibilityHint={accessibilityHint}
       style={({pressed}) => [styles.card, pressed ? styles.cardPressed : null]}
     >

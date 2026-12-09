@@ -63,7 +63,13 @@ export default function App() {
             <Body>Signed in as {view.session?.display_name}.</Body>
             <Muted>{view.status}</Muted>
             {view.mysteries.map((name) => (
-              <Card key={name} title={name} meta={name === view.mystery ? 'Selected mystery' : 'Tap to select'} onPress={() => setView({...shell.selectMystery(name)})} />
+              <Card
+                key={name}
+                title={name}
+                meta={name === view.mystery ? 'Selected mystery' : 'Tap to select'}
+                onPress={() => setView({...shell.selectMystery(name)})}
+                accessibilityHint="Select mystery"
+              />
             ))}
             {view.canResume ? (
               <PrimaryButton label="Resume prayer" onPress={() => setView({...shell.resumePray()})} />
@@ -92,7 +98,13 @@ export default function App() {
             </Muted>
             <Muted>Illuminated beads: no. Hardware: unavailable. Offline checkpoint: {view.offlineCheckpoint ? 'yes' : 'no'}.</Muted>
             {view.prayerComplete ? view.mysteries.map((name) => (
-              <Card key={name} title={name} meta={name === view.mystery ? 'Selected mystery' : 'Tap to select next mystery'} onPress={() => setView({...shell.selectMystery(name)})} />
+              <Card
+                key={name}
+                title={name}
+                meta={name === view.mystery ? 'Selected mystery' : 'Tap to select next mystery'}
+                onPress={() => setView({...shell.selectMystery(name)})}
+                accessibilityHint="Select next mystery"
+              />
             )) : null}
             <PrimaryButton
               label="Advance bead"
@@ -116,7 +128,13 @@ export default function App() {
             <Body>Private prayer groups</Body>
             <Muted>{view.status}</Muted>
             {view.groups.map((group) => (
-              <Card key={group.group_id} title={group.display_name} meta={`${group.group_kind} · ${group.role} · hardware: false`} />
+              <Card
+                key={group.group_id}
+                title={group.display_name}
+                meta={`${group.group_kind} · ${group.role} · hardware: false`}
+                onPress={() => setView({...shell.openGroup(group.group_id)})}
+                accessibilityHint="Open prayer group"
+              />
             ))}
             {(view.openGroups || []).filter((group) => !(view.groups || []).some((mine) => mine.group_id === group.group_id)).map((group) => (
               <Card
@@ -124,10 +142,31 @@ export default function App() {
                 title={group.display_name}
                 meta="Parish group · tap to join"
                 onPress={() => run(() => shell.joinOpenGroup(group.group_id))}
+                accessibilityHint="Join parish prayer group"
               />
             ))}
             <Field label="Group name" value={view.groupName} onChangeText={(value) => setView({...shell.setGroupName(value)})} />
             <PrimaryButton label="Create private group" onPress={() => run(() => shell.createGroup())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'group' ? (
+          <>
+            <Body>{view.selectedGroup?.display_name || 'Prayer group'}</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedGroup?.display_name || 'Prayer group'}
+              meta={`${view.selectedGroup?.group_kind || 'PRIVATE'} · hardware: false`}
+            />
+            {view.selectedGroup?.group_id && !(view.groups || []).some((item) => item.group_id === view.selectedGroup.group_id) ? (
+              <PrimaryButton
+                label="Join this group"
+                onPress={() => run(() => shell.joinOpenGroup(view.selectedGroup.group_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All groups" onPress={() => run(() => shell.openGroups())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -155,6 +194,7 @@ export default function App() {
                 title={item.title}
                 meta={`${item.mystery_set} · ${item.participant_count} joined · ${(view.joinedLiveIds || []).includes(item.session_id) ? 'joined · tap to refresh' : 'tap to join'} · individuals not listed`}
                 onPress={() => run(() => shell.joinLiveSession(item.session_id))}
+                accessibilityHint={(view.joinedLiveIds || []).includes(item.session_id) ? 'Refresh joined coordinated prayer' : 'Join coordinated prayer'}
               />
             ))}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />

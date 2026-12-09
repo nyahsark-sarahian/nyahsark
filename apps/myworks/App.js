@@ -68,6 +68,7 @@ export default function App() {
                 title={item.category}
                 meta={`${item.status} · dispatch: false · ${item.summary}`}
                 onPress={() => run(() => shell.openRequestDetail(item.request_id))}
+                accessibilityHint="Open pastoral request"
               />
             ))}
             <PrimaryButton label="My requests" onPress={() => run(() => shell.openMyRequests())} />
@@ -97,6 +98,7 @@ export default function App() {
                 title={church.display_name}
                 meta={`${church.city}, ${church.region} · ${church.source_label}`}
                 onPress={() => run(() => shell.openChurch(church.public_slug))}
+                accessibilityHint="Open participating church"
               />
             ))}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
@@ -136,7 +138,13 @@ export default function App() {
           <>
             <Body>Human routing only. Call 911 for an emergency. No priest is promised.</Body>
             {view.categories.map((name) => (
-              <Card key={name} title={name} meta={name === view.category ? 'Selected' : 'Tap to select'} onPress={() => setView({...shell.setCategory(name)})} />
+              <Card
+                key={name}
+                title={name}
+                meta={name === view.category ? 'Selected' : 'Tap to select'}
+                onPress={() => setView({...shell.setCategory(name)})}
+                accessibilityHint="Select request category"
+              />
             ))}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Submit for human routing" onPress={() => run(() => shell.submitRequest())} disabled={view.phase === 'loading'} />
@@ -155,6 +163,7 @@ export default function App() {
                 title={item.category}
                 meta={`${item.status} · availability promised: false`}
                 onPress={() => run(() => shell.openRequestDetail(item.request_id))}
+                accessibilityHint="Open pastoral request"
               />
             ))}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />

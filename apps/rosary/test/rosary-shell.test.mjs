@@ -130,7 +130,15 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.ok(listed.openGroups.some((item) => item.public_slug === 'local-sandbox-circle'));
     const joined = await shell.joinOpenGroup(listed.openGroups[0].group_id);
     assert.ok(joined.groups.some((item) => item.public_slug === 'local-sandbox-circle'));
+    assert.equal(joined.route, 'group');
+    assert.equal(joined.selectedGroup.public_slug, 'local-sandbox-circle');
     assert.equal(joined.hardware.available, false);
+    const openedGroup = shell.openGroup(joined.selectedGroup.group_id);
+    assert.equal(openedGroup.route, 'group');
+    assert.equal(openedGroup.phase, 'success');
+    const missingGroup = shell.openGroup('missing-group');
+    assert.equal(missingGroup.phase, 'empty');
+    assert.match(missingGroup.emptyLabel, /prayer group/i);
     shell.setGroupName('Local prayer circle');
     const created = await shell.createGroup();
     assert.equal(created.phase, 'success');

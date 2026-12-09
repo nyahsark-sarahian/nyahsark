@@ -149,6 +149,10 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     assert.equal(opportunities.phase, 'success');
     const openedOpportunity = shell.openOpportunity(opportunities.opportunities[0].opportunity_id);
     assert.equal(openedOpportunity.route, 'opportunity');
+    const missingOpportunity = shell.openOpportunity('missing-opportunity');
+    assert.equal(missingOpportunity.phase, 'empty');
+    assert.match(missingOpportunity.emptyLabel, /mercy opportunity/i);
+    shell.openOpportunity(opportunities.opportunities[0].opportunity_id);
     const signed = await shell.signupOpportunity(opportunities.opportunities[0].opportunity_id);
     assert.equal(signed.phase, 'success');
     assert.equal(signed.route, 'opportunity');

@@ -154,6 +154,13 @@ test('Parish assistance accessibility and human triage never promise aid', async
     assert.equal(facts.route, 'accessibility');
     assert.equal(facts.phase, 'success');
     assert.ok(facts.accessibilityFacts.some((item) => item.feature_category === 'ENTRANCE'));
+    const entrance = facts.accessibilityFacts.find((item) => item.feature_category === 'ENTRANCE');
+    const openedFact = shell.openAccessibilityFact(entrance.fact_id);
+    assert.equal(openedFact.route, 'accessibility-fact');
+    assert.equal(openedFact.selectedFact.feature_category, 'ENTRANCE');
+    const missingFact = shell.openAccessibilityFact('missing-fact');
+    assert.equal(missingFact.phase, 'empty');
+    assert.match(missingFact.emptyLabel, /accessibility fact/i);
     const emptyParish = await shell.openAccessibility('parish-zz-00000001');
     assert.equal(emptyParish.phase, 'empty');
     assert.match(emptyParish.emptyLabel, /accessibility fact/i);

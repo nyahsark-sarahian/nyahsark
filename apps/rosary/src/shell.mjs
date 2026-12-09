@@ -367,8 +367,9 @@ export function createRosaryShell({session, client} = {}) {
         });
         const payload = await client.listGroups();
         groups = Array.isArray(payload.items) ? payload.items : [];
-        route = 'groups';
-        phase = groups.length ? 'success' : 'empty';
+        selectedGroup = groups.find((item) => item.group_kind === 'ORGANIZATION') || groups[0] || null;
+        route = selectedGroup ? 'group' : 'groups';
+        phase = selectedGroup || groups.length ? 'success' : 'empty';
         status = 'Organization group created. Hardware stays unavailable.';
       });
     },

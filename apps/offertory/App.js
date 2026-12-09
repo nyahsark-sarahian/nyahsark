@@ -145,9 +145,24 @@ export default function App() {
                 key={item.service_time_id}
                 title={item.kind}
                 meta={`Weekday ${item.weekday} · minute ${item.start_minute} · ${item.language_code}`}
+                onPress={() => setView({...shell.openService(item.service_time_id)})}
+                accessibilityHint="Open Mass or confession time"
               />
             ))}
             <PrimaryButton label="Back" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'service' ? (
+          <>
+            <Body>Mass or confession time. Not parish-confirmed.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedService?.kind || 'Service'}
+              meta={`Weekday ${view.selectedService?.weekday ?? ''} · minute ${view.selectedService?.start_minute ?? ''} · ${view.selectedService?.language_code || ''} · confirmed: false`}
+            />
+            <PrimaryButton label="All times" onPress={() => run(() => shell.openSchedule())} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}
 
@@ -250,6 +265,14 @@ export default function App() {
             <Body>Annual giving budget</Body>
             <Muted>{view.status}</Muted>
             <Field
+              label="Budget year"
+              value={view.budgetYearText}
+              onChangeText={(value) => setView({...shell.setBudgetYearText(value)})}
+              keyboardType="number-pad"
+              accessibilityHint="Uncharged budget year only"
+            />
+            <PrimaryButton label="Open budget year" onPress={() => run(() => shell.openBudgetYear())} disabled={view.phase === 'loading'} />
+            <Field
               label="Budget in US dollars"
               value={view.budgetText}
               onChangeText={(value) => setView({...shell.setBudgetText(value)})}
@@ -325,11 +348,20 @@ export default function App() {
               />
             ) : null}
             {view.selectedPlan?.status === 'ACTIVE' ? (
-              <PrimaryButton
-                label="Change plan amount"
-                onPress={() => run(() => shell.changeFirstPlanAmount())}
-                disabled={view.phase === 'loading'}
-              />
+              <>
+                <Field
+                  label="Amount in US dollars"
+                  value={view.amountText}
+                  onChangeText={(value) => setView({...shell.setAmountText(value)})}
+                  keyboardType="decimal-pad"
+                  accessibilityHint="Uncharged plan amount only"
+                />
+                <PrimaryButton
+                  label="Change plan amount"
+                  onPress={() => run(() => shell.changeFirstPlanAmount())}
+                  disabled={view.phase === 'loading'}
+                />
+              </>
             ) : null}
             {view.selectedPlan?.status === 'ACTIVE' && view.selectedPlan?.cadence !== 'WEEKLY' ? (
               <PrimaryButton

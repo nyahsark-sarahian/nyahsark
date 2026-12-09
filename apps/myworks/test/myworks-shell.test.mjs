@@ -36,6 +36,9 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(home.phase, 'success');
     assert.equal(home.profile.faith_scope, 'CATHOLIC');
     assert.equal(home.dispatch, false);
+    const refreshed = await shell.refreshHome();
+    assert.equal(refreshed.route, 'home');
+    assert.equal(refreshed.dispatch, false);
     const churches = await shell.openChurches();
     assert.equal(churches.phase, 'success');
     assert.ok(churches.churches.some((item) => item.public_slug === 'local-sandbox-church'));

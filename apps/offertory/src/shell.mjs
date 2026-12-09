@@ -21,6 +21,7 @@ export function createOffertoryShell({client, session} = {}) {
   let selectedFundId = '';
   let amountText = '25.00';
   let schedule = null;
+  let selectedService = null;
   let posts = [];
   let selectedPost = null;
   let campaigns = [];
@@ -29,6 +30,7 @@ export function createOffertoryShell({client, session} = {}) {
   let savedParishes = [];
   let budget = null;
   let budgetText = '1000.00';
+  let budgetYearText = '2026';
   let plans = [];
   let selectedPlan = null;
   let confirmation = null;
@@ -45,6 +47,7 @@ export function createOffertoryShell({client, session} = {}) {
       case 'parish': return 'This parish is listed and is not giving-eligible.';
       case 'give': return 'Choose a fund to record an uncharged give-intent.';
       case 'schedule': return 'No Mass or confession times are published yet.';
+      case 'service': return 'Choose a Mass or confession time first.';
       case 'posts': return 'No published announcements or events yet.';
       case 'post': return 'Choose an announcement first.';
       case 'campaigns': return 'No active campaign yet.';
@@ -61,6 +64,11 @@ export function createOffertoryShell({client, session} = {}) {
     }
   }
 
+  function parsedBudgetYear() {
+    const year = Number(String(budgetYearText || '').trim());
+    return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : 2026;
+  }
+
   function view() {
     return {
       app: 'offertory',
@@ -75,6 +83,7 @@ export function createOffertoryShell({client, session} = {}) {
       selectedFundId,
       amountText,
       schedule,
+      selectedService,
       posts,
       selectedPost,
       postsFrom,
@@ -84,6 +93,7 @@ export function createOffertoryShell({client, session} = {}) {
       savedParishes,
       budget,
       budgetText,
+      budgetYearText,
       plans,
       selectedPlan,
       confirmation,
@@ -154,6 +164,10 @@ export function createOffertoryShell({client, session} = {}) {
       budgetText = value;
       return view();
     },
+    setBudgetYearText(value) {
+      budgetYearText = value;
+      return view();
+    },
     setPostsFrom(value) {
       postsFrom = value;
       return view();
@@ -184,6 +198,7 @@ export function createOffertoryShell({client, session} = {}) {
       funds = [];
       selectedFundId = '';
       schedule = null;
+      selectedService = null;
       posts = [];
       selectedPost = null;
       campaigns = [];
@@ -236,10 +251,21 @@ export function createOffertoryShell({client, session} = {}) {
       return run(async () => {
         if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
         route = 'schedule';
+        selectedService = null;
         schedule = await client.getSchedule(selectedParish.public_slug);
         phase = schedule.items?.length ? 'success' : 'empty';
         status = schedule.notice || 'Times are owner-entered and not parish-confirmed.';
       });
+    },
+    openService(serviceTimeId) {
+      selectedService = (schedule?.items || []).find((item) => item.service_time_id === serviceTimeId) || null;
+      route = 'service';
+      phase = selectedService ? 'success' : 'empty';
+      error = null;
+      status = selectedService
+        ? 'Owner-entered time. Not parish-confirmed. No live email.'
+        : 'Choose a Mass or confession time first.';
+      return view();
     },
     async openPosts(from = postsFrom) {
       return run(async () => {
@@ -324,29 +350,33 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async openBudget() {
       return run(async () => {
+        const year = parsedBudgetYear();
         route = 'budget';
-        budget = await client.getBudget(2026);
+        budget = await client.getBudget(year);
         phase = budget.empty || !budget.budget_id ? 'empty' : 'success';
         status = budget.charged
           ? 'Budget refused because it claimed a charge.'
-          : 'Annual budget compares recorded intents, not payments.';
+          : year === 2026
+            ? 'Annual budget compares recorded intents, not payments.'
+            : `No uncharged budget is recorded for ${year}.`;
         if (budget.charged) throw new Error('Offertory app refused a charged budget.');
       });
     },
     async saveBudget() {
       return run(async () => {
+        const year = parsedBudgetYear();
         const annualBudgetCents = parseAmountToCents(budgetText);
         if (annualBudgetCents == null) throw new Error('Enter a budget of at least $1.00.');
-        const current = await client.getBudget(2026);
+        const current = await client.getBudget(year);
         budget = rejectCharged(await client.setBudget({
           requestId: newRequestId('ofr'),
-          budgetYear: 2026,
+          budgetYear: year,
           annualBudgetCents,
           expectedVersion: current.budget_id ? Number(current.version || 0) : 0
         }));
         route = 'budget';
         phase = 'success';
-        status = 'Budget saved. Nothing was charged.';
+        status = `Budget saved for ${year}. Nothing was charged.`;
       });
     },
     async createRecurringPlan() {
@@ -408,16 +438,18 @@ export function createOffertoryShell({client, session} = {}) {
         status = 'Uncharged daily plan. Scheduled charge stays disabled.';
       });
     },
-    async openBudgetYear(year = 2026) {
+    async openBudgetYear(year = parsedBudgetYear()) {
+      budgetYearText = String(year);
       return run(async () => {
-        budget = await client.getBudget(year);
+        const resolved = parsedBudgetYear();
+        budget = await client.getBudget(resolved);
         route = 'budget';
         phase = budget.empty || !budget.budget_id ? 'empty' : 'success';
         status = budget.charged
           ? 'Budget refused because it claimed a charge.'
-          : year === 2026
+          : resolved === 2026
             ? 'Annual budget compares recorded intents, not payments.'
-            : `No uncharged budget is recorded for ${year}.`;
+            : `No uncharged budget is recorded for ${resolved}.`;
         if (budget.charged) throw new Error('Offertory app refused a charged budget.');
       });
     },

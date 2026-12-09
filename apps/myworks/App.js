@@ -101,7 +101,7 @@ export default function App() {
                 accessibilityHint="Open participating church"
               />
             ))}
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -111,7 +111,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card title={view.selectedChurch?.city} meta={view.selectedChurch?.source_label} />
             <PrimaryButton label="Request assistance here" onPress={() => setView({...shell.openRequestFromChurch()})} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -130,7 +130,7 @@ export default function App() {
                 accessibilityHint="Open published testimony"
               />
             ))}
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -149,7 +149,7 @@ export default function App() {
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Submit for human routing" onPress={() => run(() => shell.submitRequest())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitOnBehalf())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -166,7 +166,7 @@ export default function App() {
                 accessibilityHint="Open pastoral request"
               />
             ))}
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -184,7 +184,7 @@ export default function App() {
               />
             ))}
             <PrimaryButton label="Refresh queue" onPress={() => run(() => shell.openPriestQueue())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -197,7 +197,7 @@ export default function App() {
               meta={`${view.selectedRequest?.summary} · dispatch: false`}
             />
             <PrimaryButton label="Back to my requests" onPress={() => run(() => shell.openMyRequests())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -218,7 +218,7 @@ export default function App() {
               ].filter(Boolean).join('\n')}
             />
             <PrimaryButton label="Back to priest queue" onPress={() => run(() => shell.openPriestQueue())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -237,7 +237,7 @@ export default function App() {
             ))}
             <Field label="Intention" value={view.intentionText} onChangeText={(value) => setView({...shell.setIntentionText(value)})} />
             <PrimaryButton label="Save private intention" onPress={() => run(() => shell.submitIntention())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -250,7 +250,7 @@ export default function App() {
               meta={`${view.selectedIntention?.intention_text || ''} · dispatch: false`}
             />
             <PrimaryButton label="All intentions" onPress={() => run(() => shell.openIntentions())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -269,7 +269,7 @@ export default function App() {
                 accessibilityHint="Open mercy opportunity"
               />
             ))}
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -286,7 +286,7 @@ export default function App() {
                 accessibilityHint="Open published resource"
               />
             ))}
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -306,7 +306,7 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All opportunities" onPress={() => run(() => shell.openOpportunities())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -319,7 +319,7 @@ export default function App() {
               meta={`${view.selectedLearn?.resource_kind || ''} · ${view.selectedLearn?.summary || ''} · dispatch: false`}
             />
             <PrimaryButton label="All resources" onPress={() => run(() => shell.openLearn())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 
@@ -332,7 +332,7 @@ export default function App() {
               meta={`${view.selectedTestimony?.speaker_role || ''} · ${(view.selectedTestimony?.subject_tags || []).join(', ')}`}
             />
             <PrimaryButton label="All testimonies" onPress={() => run(() => shell.openTestimonies())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
       </Screen>

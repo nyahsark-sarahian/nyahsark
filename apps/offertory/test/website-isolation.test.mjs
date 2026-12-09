@@ -62,6 +62,9 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /openPost/);
   assert.match(app, /openCampaign/);
   assert.match(app, /Open published announcement/);
+  assert.match(app, /openService/);
+  assert.match(app, /Open budget year/);
+  assert.match(app, /Open Mass or confession time/);
   assert.match(notice, /not listed, linked, or advertised on nyahsark.com/);
   assert.equal(/itunes\.apple\.com|play\.google\.com|eas submit/.test(app + json), false);
   const config = JSON.parse(json);
@@ -88,6 +91,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Open prayer group/);
   assert.match(rosary, /Join coordinated prayer/);
   assert.match(rosary, /Save quiet hours/);
+  assert.match(rosary, /Create organization group/);
+  assert.match(rosary, /refreshAccount/);
   assert.match(myworks, /openPriestReview/);
   assert.match(myworks, /Back to priest queue/);
   assert.match(myworks, /Submit on behalf of another person/);
@@ -98,6 +103,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /Open participating church/);
   assert.match(myworks, /openIntention/);
   assert.match(myworks, /Open private prayer intention/);
+  assert.match(myworks, /refreshHome/);
+  assert.equal(myworks.includes('shell.openHome()'), false);
   assert.match(parish, /Decline first proposed assignment/);
   assert.match(parish, /Assign first open request/);
   assert.match(parish, /acceptAndOpen/);
@@ -108,6 +115,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Confirm proposed appointment/);
   assert.match(parish, /Select appointment contact/);
   assert.match(parish, /Withdraw referral/);
+  assert.match(parish, /openAccessibilityFact/);
+  assert.match(parish, /Open published accessibility fact/);
   assert.equal(parish.includes('shell.openHome()'), false);
   assert.match(parish, /Propose appointment/);
   assert.equal(/itunes\.apple\.com|play\.google\.com/.test(rosary + myworks + parish), false);

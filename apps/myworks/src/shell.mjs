@@ -485,6 +485,20 @@ export function createMyWorksShell({session, client} = {}) {
         status = 'Lay Catholic profile reloaded. Priest routing stays human.';
       });
     },
+    async refreshHome() {
+      return run(async () => {
+        route = 'home';
+        profile = await client.me();
+        if (profile.storefront_inferred || profile.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        const listed = await client.listRequests();
+        requests = Array.isArray(listed.items) ? listed.items : [];
+        route = 'home';
+        phase = 'success';
+        status = 'Lay Catholic profile. Priest routing stays human. No dispatch.';
+      });
+    },
     openHome() {
       route = 'home';
       phase = profile ? 'success' : 'empty';

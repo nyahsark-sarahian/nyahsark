@@ -257,6 +257,8 @@ export default function App() {
                 key={item.fact_id}
                 title={item.feature_category}
                 meta={`${item.fact_summary} · promised: false`}
+                onPress={() => setView({...shell.openAccessibilityFact(item.fact_id)})}
+                accessibilityHint="Open published accessibility fact"
               />
             ))}
             <Field label="Accommodation need" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
@@ -268,6 +270,19 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Submit accommodation request" onPress={() => run(() => shell.submitAccommodation())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'accessibility-fact' ? (
+          <>
+            <Body>Published accessibility fact. Availability is not promised.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedFact?.feature_category || 'Accessibility'}
+              meta={`${view.selectedFact?.fact_summary || ''} · promised: false`}
+            />
+            <PrimaryButton label="All facts" onPress={() => run(() => shell.openAccessibility())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}

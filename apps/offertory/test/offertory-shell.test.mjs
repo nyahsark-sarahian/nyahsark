@@ -91,6 +91,13 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.ok(schedule.schedule.items.some((item) => item.kind === 'MASS'));
     assert.ok(schedule.schedule.items.some((item) => item.kind === 'CONFESSION'));
     assert.equal(schedule.schedule.parish_confirmed, false);
+    const mass = schedule.schedule.items.find((item) => item.kind === 'MASS');
+    const openedService = shell.openService(mass.service_time_id);
+    assert.equal(openedService.route, 'service');
+    assert.equal(openedService.selectedService.kind, 'MASS');
+    const missingService = shell.openService('missing-service');
+    assert.equal(missingService.phase, 'empty');
+    assert.match(missingService.emptyLabel, /mass or confession/i);
     const posts = await shell.openPosts();
     assert.ok(posts.posts.length >= 1);
     assert.ok(posts.posts.some((item) => item.post_type === 'ANNOUNCEMENT'));
@@ -191,8 +198,10 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     const emptyBudget = await shell.openBudget();
     assert.equal(emptyBudget.phase, 'empty');
     assert.match(emptyBudget.emptyLabel, /budget/i);
-    const emptyYear = await shell.openBudgetYear(2027);
+    shell.setBudgetYearText('2027');
+    const emptyYear = await shell.openBudgetYear();
     assert.equal(emptyYear.phase, 'empty');
+    assert.equal(emptyYear.budgetYearText, '2027');
     assert.equal(emptyYear.budget.charged, false);
     shell.setBudgetText('1000.00');
     const budget = await shell.saveBudget();

@@ -15,6 +15,7 @@ export function createParishAssistanceShell({session, client} = {}) {
   let appointmentMode = 'IN_PERSON';
   let selected = null;
   let accessibilityFacts = [];
+  let selectedFact = null;
   let accommodation = null;
   let triage = null;
   let appointment = null;
@@ -40,6 +41,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'notices': return 'No queued notices yet.';
       case 'appointment': return 'Choose an appointment first.';
       case 'accessibility': return 'No accessibility fact is published yet.';
+      case 'accessibility-fact': return 'Choose an accessibility fact first.';
       case 'triage': return 'Submit a need for human triage. No aid promised.';
       default: return 'Nothing to show yet.';
     }
@@ -61,6 +63,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       contactModes: ['IN_PERSON', 'PHONE', 'VIDEO'],
       selected,
       accessibilityFacts,
+      selectedFact,
       accommodation,
       triage,
       appointment,
@@ -136,6 +139,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       appointmentMode = 'IN_PERSON';
       selected = null;
       accessibilityFacts = [];
+      selectedFact = null;
       accommodation = null;
       triage = null;
       appointment = null;
@@ -361,6 +365,7 @@ export function createParishAssistanceShell({session, client} = {}) {
     async openAccessibility(parishId) {
       return run(async () => {
         route = 'accessibility';
+        selectedFact = null;
         const payload = await client.listAccessibility(parishId);
         accessibilityFacts = Array.isArray(payload.items) ? payload.items : [];
         route = 'accessibility';
@@ -369,6 +374,16 @@ export function createParishAssistanceShell({session, client} = {}) {
           ? 'Published accessibility facts. Fixture data is not a live survey.'
           : 'No accessibility fact is published yet.';
       });
+    },
+    openAccessibilityFact(factId) {
+      selectedFact = accessibilityFacts.find((item) => item.fact_id === factId) || null;
+      route = 'accessibility-fact';
+      phase = selectedFact ? 'success' : 'empty';
+      error = null;
+      status = selectedFact
+        ? 'Published accessibility fact. Availability is not promised.'
+        : 'Choose an accessibility fact first.';
+      return view();
     },
     async submitAccommodation() {
       return run(async () => {

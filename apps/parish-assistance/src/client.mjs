@@ -71,6 +71,12 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
       const suffix = parishId ? `?parish_id=${encodeURIComponent(parishId)}` : '';
       return json(`/api/parish-assistance/accessibility${suffix}`);
     },
+    getAccessibilityFact(factId) {
+      return json(`/api/parish-assistance/accessibility/${encodeURIComponent(factId)}`);
+    },
+    getNotice(deliveryId) {
+      return json(`/api/parish-assistance/notices/${encodeURIComponent(deliveryId)}`);
+    },
     submitAccommodation({requestId, parishId, needSummary, preferredContact}) {
       return json('/api/parish-assistance/accommodation', {
         method: 'POST',

@@ -28,6 +28,18 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     getSchedule(slug) {
       return json(`/api/offertory/parishes/${encodeURIComponent(slug)}/schedule`);
     },
+    getServiceTime(serviceTimeId) {
+      return json(`/api/offertory/service-times/${encodeURIComponent(serviceTimeId)}`);
+    },
+    getPost(postId) {
+      return json(`/api/offertory/posts/${encodeURIComponent(postId)}`);
+    },
+    getCampaign(campaignId) {
+      return json(`/api/offertory/campaigns/${encodeURIComponent(campaignId)}`);
+    },
+    getSavedParish(parishId) {
+      return json(`/api/offertory/saved-parishes/${encodeURIComponent(parishId)}`);
+    },
     getPosts(slug, from = '') {
       const params = new URLSearchParams();
       const value = String(from || '').trim();

@@ -265,15 +265,26 @@ export function createOffertoryShell({client, session} = {}) {
         status = schedule.notice || 'Times are owner-entered and not parish-confirmed.';
       });
     },
-    openService(serviceTimeId) {
-      selectedService = (schedule?.items || []).find((item) => item.service_time_id === serviceTimeId) || null;
-      route = 'service';
-      phase = selectedService ? 'success' : 'empty';
-      error = null;
-      status = selectedService
-        ? 'Owner-entered time. Not parish-confirmed. No live email.'
-        : 'Choose a Mass or confession time first.';
-      return view();
+    async openService(serviceTimeId) {
+      return run(async () => {
+        route = 'service';
+        const value = serviceTimeId == null
+          ? String(selectedService?.service_time_id || '').trim()
+          : String(serviceTimeId || '').trim();
+        if (!value) {
+          selectedService = null;
+          phase = 'empty';
+          status = 'Choose a Mass or confession time first.';
+          return;
+        }
+        selectedService = await client.getServiceTime(value);
+        if (selectedService.parish_confirmed) throw new Error('Offertory app refused a parish-confirmed schedule claim.');
+        route = 'service';
+        phase = selectedService?.service_time_id ? 'success' : 'empty';
+        status = selectedService?.service_time_id
+          ? 'Owner-entered time. Not parish-confirmed. No live email.'
+          : 'Choose a Mass or confession time first.';
+      });
     },
     async openPosts(from = postsFrom) {
       return run(async () => {
@@ -289,15 +300,26 @@ export function createOffertoryShell({client, session} = {}) {
           : 'Published announcements and events. No live email.';
       });
     },
-    openPost(postId) {
-      selectedPost = posts.find((item) => item.post_id === postId) || null;
-      route = 'post';
-      phase = selectedPost ? 'success' : 'empty';
-      error = null;
-      status = selectedPost
-        ? 'Published announcement. No live email.'
-        : 'Choose an announcement first.';
-      return view();
+    async openPost(postId) {
+      return run(async () => {
+        route = 'post';
+        const value = postId == null
+          ? String(selectedPost?.post_id || '').trim()
+          : String(postId || '').trim();
+        if (!value) {
+          selectedPost = null;
+          phase = 'empty';
+          status = 'Choose an announcement first.';
+          return;
+        }
+        selectedPost = await client.getPost(value);
+        if (selectedPost.live_email) throw new Error('Offertory app refused a charged or emailed response');
+        route = 'post';
+        phase = selectedPost?.post_id ? 'success' : 'empty';
+        status = selectedPost?.post_id
+          ? 'Published announcement. No live email.'
+          : 'Choose an announcement first.';
+      });
     },
     async openCampaigns() {
       return run(async () => {
@@ -313,15 +335,28 @@ export function createOffertoryShell({client, session} = {}) {
         if (payload.payments_processed) throw new Error('Offertory app refused a charged campaign listing.');
       });
     },
-    openCampaign(campaignId) {
-      selectedCampaign = campaigns.find((item) => item.campaign_id === campaignId) || null;
-      route = 'campaign';
-      phase = selectedCampaign ? 'success' : 'empty';
-      error = null;
-      status = selectedCampaign
-        ? 'Campaign progress is pledged intents, not payments. Received stays 0.00.'
-        : 'Choose a campaign first.';
-      return view();
+    async openCampaign(campaignId) {
+      return run(async () => {
+        route = 'campaign';
+        const value = campaignId == null
+          ? String(selectedCampaign?.campaign_id || '').trim()
+          : String(campaignId || '').trim();
+        if (!value) {
+          selectedCampaign = null;
+          phase = 'empty';
+          status = 'Choose a campaign first.';
+          return;
+        }
+        selectedCampaign = rejectCharged(await client.getCampaign(value));
+        if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0) {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
+        route = 'campaign';
+        phase = selectedCampaign?.campaign_id ? 'success' : 'empty';
+        status = selectedCampaign?.campaign_id
+          ? 'Campaign progress is pledged intents, not payments. Received stays 0.00.'
+          : 'Choose a campaign first.';
+      });
     },
     async saveCurrentParish() {
       return run(async () => {
@@ -338,6 +373,9 @@ export function createOffertoryShell({client, session} = {}) {
         homeParish = await client.getHomeParish();
         const saved = await client.listSavedParishes();
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
+        selectedSavedParish = selectedParish?.parish_id
+          ? await client.getSavedParish(selectedParish.parish_id)
+          : savedParishes[0] || null;
         route = 'saved';
         phase = savedParishes.length ? 'success' : 'empty';
         status = 'Home parish is a private preference. It is not canonical registration.';
@@ -356,15 +394,28 @@ export function createOffertoryShell({client, session} = {}) {
           : 'No saved parish yet.';
       });
     },
-    openSavedParish(parishId) {
-      selectedSavedParish = savedParishes.find((item) => item.parish_id === parishId) || null;
-      route = 'saved-parish';
-      phase = selectedSavedParish ? 'success' : 'empty';
-      error = null;
-      status = selectedSavedParish
-        ? 'Saved parish preference. Not canonical registration.'
-        : 'Choose a saved parish first.';
-      return view();
+    async openSavedParish(parishId) {
+      return run(async () => {
+        route = 'saved-parish';
+        const value = parishId == null
+          ? String(selectedSavedParish?.parish_id || '').trim()
+          : String(parishId || '').trim();
+        if (!value) {
+          selectedSavedParish = null;
+          phase = 'empty';
+          status = 'Choose a saved parish first.';
+          return;
+        }
+        selectedSavedParish = await client.getSavedParish(value);
+        if (selectedSavedParish.grants_staff_access || selectedSavedParish.canonical_registration) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
+        route = 'saved-parish';
+        phase = selectedSavedParish?.parish_id ? 'success' : 'empty';
+        status = selectedSavedParish?.parish_id
+          ? 'Saved parish preference. Not canonical registration.'
+          : 'Choose a saved parish first.';
+      });
     },
     async openBudget() {
       return run(async () => {

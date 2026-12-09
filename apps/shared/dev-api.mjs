@@ -463,6 +463,25 @@ async function handleOffertory(DB, request, url) {
     if (url.search) throw new HttpError(404, 'Not found');
     return json(await getPublicParishSchedule(DB, decodeURIComponent(scheduleMatch[1])), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
+  const serviceGet = /^\/api\/offertory\/service-times\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && serviceGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,kind,weekday,start_minute,duration_minutes,language_code,location_note,parish_confirmed
+       FROM offertory_parish_service_times WHERE id=? AND status='ACTIVE'`
+    ).bind(decodeURIComponent(serviceGet[1])).first();
+    if (!row) throw new HttpError(404, 'Service time not found');
+    return json({
+      service_time_id: row.id,
+      kind: row.kind,
+      weekday: Number(row.weekday),
+      start_minute: Number(row.start_minute),
+      duration_minutes: row.duration_minutes == null ? null : Number(row.duration_minutes),
+      language_code: row.language_code,
+      location_note: row.location_note ?? null,
+      parish_confirmed: Number(row.parish_confirmed) === 1
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   const postsMatch = /^\/api\/offertory\/parishes\/([^/]+)\/posts$/.exec(url.pathname);
   if (request.method === 'GET' && postsMatch) {
     if ([...url.searchParams.keys()].some((key) => key !== 'from')) throw new HttpError(404, 'Not found');
@@ -470,12 +489,58 @@ async function handleOffertory(DB, request, url) {
       from: url.searchParams.get('from') || ''
     }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
+  const postGet = /^\/api\/offertory\/posts\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && postGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,post_type,title,body,event_date,start_minute
+       FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
+    ).bind(decodeURIComponent(postGet[1])).first();
+    if (!row) throw new HttpError(404, 'Announcement not found');
+    return json({
+      post_id: row.id,
+      post_type: row.post_type,
+      title: row.title,
+      body: row.body,
+      event_date: row.event_date ?? null,
+      start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      live_email: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   const campaignsMatch = /^\/api\/offertory\/parishes\/([^/]+)\/campaigns$/.exec(url.pathname);
   if (request.method === 'GET' && campaignsMatch) {
     if (url.search) throw new HttpError(404, 'Not found');
     return json(await listPublicOffertoryCampaigns(DB, decodeURIComponent(campaignsMatch[1])), 200, {
       'X-Offertory-Scope': 'CATHOLIC'
     });
+  }
+  const campaignGet = /^\/api\/offertory\/campaigns\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && campaignGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,parish_id,fund_id,public_code,title,goal_cents,status,version
+       FROM offertory_campaigns WHERE id=? AND status='ACTIVE'`
+    ).bind(decodeURIComponent(campaignGet[1])).first();
+    if (!row) throw new HttpError(404, 'Campaign not found');
+    const totals = await DB.prepare(
+      `SELECT COALESCE(SUM(amount_cents),0) AS pledged_cents,COUNT(*) AS intent_count
+       FROM offertory_donation_intents WHERE fund_id=? AND status='INTENT_RECORDED'`
+    ).bind(row.fund_id).first();
+    const pledged = Number(totals?.pledged_cents ?? 0);
+    const goalCents = Number(row.goal_cents);
+    return json({
+      campaign_id: row.id,
+      public_code: row.public_code,
+      title: row.title,
+      goal_cents: goalCents,
+      pledged_cents: pledged,
+      intent_count: Number(totals?.intent_count ?? 0),
+      percent_pledged: Math.floor((pledged * 100) / goalCents),
+      received_cents: 0,
+      received_basis: 'NO_PAYMENTS_PROCESSED',
+      payments_processed: false,
+      charged: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/donation-intents') {
     if (url.search) throw new HttpError(404, 'Not found');
@@ -512,6 +577,30 @@ async function handleOffertory(DB, request, url) {
   if (request.method === 'GET' && url.pathname === '/api/offertory/saved-parishes') {
     const actor = memberActor(request);
     return json(await listOffertorySavedParishes(DB, actor.subject), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const savedParishGet = /^\/api\/offertory\/saved-parishes\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && savedParishGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT s.parish_id,s.is_home,s.created_at,p.public_slug,p.display_name,p.city,p.region,p.country_code,p.directory_status
+       FROM offertory_saved_parishes s
+       JOIN offertory_parishes p ON p.id=s.parish_id
+       WHERE s.parish_id=? AND s.account_subject=?`
+    ).bind(decodeURIComponent(savedParishGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Saved parish not found');
+    return json({
+      parish_id: row.parish_id,
+      is_home: Number(row.is_home) === 1,
+      public_slug: row.public_slug,
+      display_name: row.display_name,
+      city: row.city,
+      region: row.region,
+      country_code: row.country_code,
+      directory_status: row.directory_status,
+      created_at: Number(row.created_at),
+      canonical_registration: false,
+      grants_staff_access: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/saved-parishes') {
     const actor = memberActor(request);
@@ -899,6 +988,38 @@ async function handleRosary(DB, request, url) {
       illuminated: false
     });
   }
+  const deviceGet = /^\/api\/rosary\/devices\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && deviceGet) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const row = await DB.prepare(
+      `SELECT d.id,d.account_id,d.capability_id,d.public_label,d.serial_token,d.connection_status,d.created_at,
+              c.model_code,c.display_name,c.pairing_supported,c.lighting_supported
+       FROM rosary_devices d
+       JOIN rosary_supported_capabilities c ON c.id=d.capability_id
+       WHERE d.id=? AND d.account_id=?`
+    ).bind(decodeURIComponent(deviceGet[1]), account.account_id).first();
+    if (!row) throw new HttpError(404, 'Recorded device not found');
+    return json({
+      device_id: row.id,
+      account_id: row.account_id,
+      capability_id: row.capability_id,
+      model_code: row.model_code,
+      model_name: row.display_name,
+      display_name: row.display_name,
+      public_label: row.public_label,
+      serial_token: row.serial_token,
+      connection_status: row.connection_status,
+      pairing_supported: Number(row.pairing_supported) === 1,
+      lighting_supported: Number(row.lighting_supported) === 1,
+      paired: true,
+      hardware_claim_verified: false,
+      hardware: false,
+      lighting: false,
+      illuminated: false,
+      created_at: Number(row.created_at)
+    });
+  }
   if (request.method === 'GET' && url.pathname === '/api/rosary/live-sessions') {
     memberActor(request);
     return json({
@@ -1274,6 +1395,51 @@ async function handleParish(DB, request, url, seedData) {
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/accessibility') {
     const parishId = url.searchParams.get('parish_id') || seedData.parish.parish_id;
     return json(await listAccessibilityFactsForParish(DB, parishId));
+  }
+  const factGet = /^\/api\/parish-assistance\/accessibility\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && factGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id AS fact_id,parish_public_id,feature_category,fact_summary,limitations_note,verified_on_date,status,faith_scope
+       FROM accessibility_facts WHERE id=? AND status='PUBLISHED'`
+    ).bind(decodeURIComponent(factGet[1])).first();
+    if (!row) throw new HttpError(404, 'Accessibility fact not found');
+    return json({
+      fact_id: row.fact_id,
+      parish_public_id: row.parish_public_id,
+      feature_category: row.feature_category,
+      fact_summary: row.fact_summary,
+      limitations_note: row.limitations_note,
+      verified_on_date: row.verified_on_date,
+      status: row.status,
+      faith_scope: row.faith_scope || 'CATHOLIC',
+      availability_promised: false
+    });
+  }
+  const noticeGet = /^\/api\/parish-assistance\/notices\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && noticeGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT d.id,d.request_id,d.template_code,d.channel,d.delivery_state,d.safe_copy,d.created_at,
+              d.recipient_subject,r.requester_subject
+       FROM parish_notification_deliveries d
+       JOIN parish_assistance_requests r ON r.id=d.request_id
+       WHERE d.id=?`
+    ).bind(decodeURIComponent(noticeGet[1])).first();
+    if (!row) throw new HttpError(404, 'Queued notice not found');
+    if (actor.subject !== row.recipient_subject && actor.subject !== row.requester_subject) {
+      throw new HttpError(403, 'Parish notification authorization required');
+    }
+    return json({
+      delivery_id: row.id,
+      request_id: row.request_id,
+      template_code: row.template_code,
+      channel: row.channel,
+      delivery_state: row.delivery_state,
+      safe_copy: row.safe_copy,
+      created_at: Number(row.created_at),
+      live_email: false
+    });
   }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/accommodation') {
     const actor = memberActor(request);

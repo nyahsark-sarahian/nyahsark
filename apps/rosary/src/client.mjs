@@ -87,6 +87,9 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     listDevices() {
       return json('/api/rosary/devices');
     },
+    getDevice(deviceId) {
+      return json(`/api/rosary/devices/${encodeURIComponent(deviceId)}`);
+    },
     registerDevice({requestId, capabilityId, publicLabel, serialToken}) {
       return json('/api/rosary/devices', {
         method: 'POST',

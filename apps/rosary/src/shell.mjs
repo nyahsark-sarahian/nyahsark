@@ -552,9 +552,12 @@ export function createRosaryShell({session, client} = {}) {
         }
         const payload = await client.listDevices();
         devices = Array.isArray(payload.items) ? payload.items : [];
-        selectedDevice = devices.find((item) => item.device_id === registered.device_id) || devices[0] || null;
-        route = selectedDevice ? 'device' : 'devices';
-        phase = selectedDevice || devices.length ? 'success' : 'empty';
+        selectedDevice = await client.getDevice(registered.device_id);
+        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        route = 'device';
+        phase = 'success';
         status = 'Device recorded. Lighting and crucifix counts stay unavailable.';
         if (payload.hardware || payload.lighting || payload.illuminated) {
           throw new Error('Rosary app refused a hardware lighting claim.');
@@ -575,15 +578,28 @@ export function createRosaryShell({session, client} = {}) {
           : 'No lighting-off capability is recorded.';
       });
     },
-    openDevice(deviceId) {
-      selectedDevice = devices.find((item) => item.device_id === deviceId) || null;
-      route = 'device';
-      phase = selectedDevice ? 'success' : 'empty';
-      error = null;
-      status = selectedDevice
-        ? 'Recorded lighting-off device. Hardware claims stay refused.'
-        : 'Choose a recorded device first.';
-      return view();
+    async openDevice(deviceId) {
+      return run(async () => {
+        route = 'device';
+        const value = deviceId == null
+          ? String(selectedDevice?.device_id || '').trim()
+          : String(deviceId || '').trim();
+        if (!value) {
+          selectedDevice = null;
+          phase = 'empty';
+          status = 'Choose a recorded device first.';
+          return;
+        }
+        selectedDevice = await client.getDevice(value);
+        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        route = 'device';
+        phase = selectedDevice?.device_id ? 'success' : 'empty';
+        status = selectedDevice?.device_id
+          ? 'Recorded lighting-off device. Hardware claims stay refused.'
+          : 'Choose a recorded device first.';
+      });
     },
     async refuseLightingPair() {
       return run(async () => {

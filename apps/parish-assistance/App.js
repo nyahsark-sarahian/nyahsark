@@ -165,7 +165,7 @@ export default function App() {
                 key={item.delivery_id}
                 title={`${item.channel} · ${item.delivery_state}`}
                 meta={item.safe_copy}
-                onPress={() => setView({...shell.openNotice(item.delivery_id)})}
+                onPress={() => run(() => shell.openNotice(item.delivery_id))}
                 accessibilityHint="Open queued notice"
               />
             ))}
@@ -259,7 +259,7 @@ export default function App() {
                 key={item.fact_id}
                 title={item.feature_category}
                 meta={`${item.fact_summary} · promised: false`}
-                onPress={() => setView({...shell.openAccessibilityFact(item.fact_id)})}
+                onPress={() => run(() => shell.openAccessibilityFact(item.fact_id))}
                 accessibilityHint="Open published accessibility fact"
               />
             ))}
@@ -307,6 +307,13 @@ export default function App() {
               title={view.selectedFact?.feature_category || 'Accessibility'}
               meta={`${view.selectedFact?.fact_summary || ''} · promised: false`}
             />
+            {view.selectedFact?.fact_id ? (
+              <PrimaryButton
+                label="Reload accessibility fact"
+                onPress={() => run(() => shell.openAccessibilityFact(view.selectedFact.fact_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All facts" onPress={() => run(() => shell.openAccessibility())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
@@ -335,6 +342,13 @@ export default function App() {
               <Card
                 title={`${view.selectedNotice.channel} · ${view.selectedNotice.delivery_state}`}
                 meta={view.selectedNotice.safe_copy}
+              />
+            ) : null}
+            {view.selectedNotice?.delivery_id ? (
+              <PrimaryButton
+                label="Reload notice"
+                onPress={() => run(() => shell.openNotice(view.selectedNotice.delivery_id))}
+                disabled={view.phase === 'loading'}
               />
             ) : null}
             {view.selected?.request_id ? (

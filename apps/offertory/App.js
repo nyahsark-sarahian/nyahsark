@@ -146,7 +146,7 @@ export default function App() {
                 key={item.service_time_id}
                 title={item.kind}
                 meta={`Weekday ${item.weekday} · minute ${item.start_minute} · ${item.language_code}`}
-                onPress={() => setView({...shell.openService(item.service_time_id)})}
+                onPress={() => run(() => shell.openService(item.service_time_id))}
                 accessibilityHint="Open Mass or confession time"
               />
             ))}
@@ -162,6 +162,13 @@ export default function App() {
               title={view.selectedService?.kind || 'Service'}
               meta={`Weekday ${view.selectedService?.weekday ?? ''} · minute ${view.selectedService?.start_minute ?? ''} · ${view.selectedService?.language_code || ''} · confirmed: false`}
             />
+            {view.selectedService?.service_time_id ? (
+              <PrimaryButton
+                label="Reload service time"
+                onPress={() => run(() => shell.openService(view.selectedService.service_time_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All times" onPress={() => run(() => shell.openSchedule())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
@@ -183,7 +190,7 @@ export default function App() {
                 key={post.post_id}
                 title={post.title}
                 meta={post.body}
-                onPress={() => setView({...shell.openPost(post.post_id)})}
+                onPress={() => run(() => shell.openPost(post.post_id))}
                 accessibilityHint="Open published announcement"
               />
             ))}
@@ -200,7 +207,7 @@ export default function App() {
                 key={campaign.campaign_id}
                 title={campaign.title}
                 meta={`Goal ${(campaign.goal_cents / 100).toFixed(2)} · pledged intents ${(campaign.pledged_cents / 100).toFixed(2)} · received 0.00`}
-                onPress={() => setView({...shell.openCampaign(campaign.campaign_id)})}
+                onPress={() => run(() => shell.openCampaign(campaign.campaign_id))}
                 accessibilityHint="Open uncharged campaign"
               />
             ))}
@@ -216,6 +223,13 @@ export default function App() {
               title={view.selectedPost?.title || 'Announcement'}
               meta={`${view.selectedPost?.post_type || ''} · ${view.selectedPost?.body || ''} · email: false`}
             />
+            {view.selectedPost?.post_id ? (
+              <PrimaryButton
+                label="Reload announcement"
+                onPress={() => run(() => shell.openPost(view.selectedPost.post_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All announcements" onPress={() => run(() => shell.openPosts())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
@@ -229,6 +243,13 @@ export default function App() {
               title={view.selectedCampaign?.title || 'Campaign'}
               meta={`Goal ${(Number(view.selectedCampaign?.goal_cents || 0) / 100).toFixed(2)} · pledged ${(Number(view.selectedCampaign?.pledged_cents || 0) / 100).toFixed(2)} · received 0.00 · charged: false`}
             />
+            {view.selectedCampaign?.campaign_id ? (
+              <PrimaryButton
+                label="Reload campaign"
+                onPress={() => run(() => shell.openCampaign(view.selectedCampaign.campaign_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All campaigns" onPress={() => run(() => shell.openCampaigns())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
@@ -246,7 +267,7 @@ export default function App() {
                 key={parish.parish_id}
                 title={parish.display_name}
                 meta={parish.is_home ? 'Saved · home' : 'Saved'}
-                onPress={() => setView({...shell.openSavedParish(parish.parish_id)})}
+                onPress={() => run(() => shell.openSavedParish(parish.parish_id))}
                 accessibilityHint="Open saved parish preference"
               />
             ))}
@@ -273,11 +294,18 @@ export default function App() {
               />
             ) : null}
             {view.selectedSavedParish?.parish_id ? (
-              <PrimaryButton
-                label="Remove this parish"
-                onPress={() => run(() => shell.removeSavedParish(view.selectedSavedParish.parish_id))}
-                disabled={view.phase === 'loading'}
-              />
+              <>
+                <PrimaryButton
+                  label="Reload saved parish"
+                  onPress={() => run(() => shell.openSavedParish(view.selectedSavedParish.parish_id))}
+                  disabled={view.phase === 'loading'}
+                />
+                <PrimaryButton
+                  label="Remove this parish"
+                  onPress={() => run(() => shell.removeSavedParish(view.selectedSavedParish.parish_id))}
+                  disabled={view.phase === 'loading'}
+                />
+              </>
             ) : null}
             <PrimaryButton label="All saved parishes" onPress={() => run(() => shell.openSaved())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />

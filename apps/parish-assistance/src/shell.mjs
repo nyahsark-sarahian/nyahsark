@@ -382,15 +382,28 @@ export function createParishAssistanceShell({session, client} = {}) {
           : 'No accessibility fact is published yet.';
       });
     },
-    openAccessibilityFact(factId) {
-      selectedFact = accessibilityFacts.find((item) => item.fact_id === factId) || null;
-      route = 'accessibility-fact';
-      phase = selectedFact ? 'success' : 'empty';
-      error = null;
-      status = selectedFact
-        ? 'Published accessibility fact. Availability is not promised.'
-        : 'Choose an accessibility fact first.';
-      return view();
+    async openAccessibilityFact(factId) {
+      return run(async () => {
+        route = 'accessibility-fact';
+        const value = factId == null
+          ? String(selectedFact?.fact_id || '').trim()
+          : String(factId || '').trim();
+        if (!value) {
+          selectedFact = null;
+          phase = 'empty';
+          status = 'Choose an accessibility fact first.';
+          return;
+        }
+        selectedFact = await client.getAccessibilityFact(value);
+        if (selectedFact.availability_promised) {
+          throw new Error('Parish assistance app refused an availability promise.');
+        }
+        route = 'accessibility-fact';
+        phase = selectedFact?.fact_id ? 'success' : 'empty';
+        status = selectedFact?.fact_id
+          ? 'Published accessibility fact. Availability is not promised.'
+          : 'Choose an accessibility fact first.';
+      });
     },
     async submitAccommodation() {
       return run(async () => {
@@ -618,15 +631,26 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Published captions. This is not a live parish recording.';
       });
     },
-    openNotice(deliveryId) {
-      selectedNotice = (selected?.notices || []).find((item) => item.delivery_id === deliveryId) || null;
-      route = 'notice';
-      phase = selectedNotice ? 'success' : 'empty';
-      error = null;
-      status = selectedNotice
-        ? 'Queued notice. No live email was sent.'
-        : 'Choose a queued notice first.';
-      return view();
+    async openNotice(deliveryId) {
+      return run(async () => {
+        route = 'notice';
+        const value = deliveryId == null
+          ? String(selectedNotice?.delivery_id || '').trim()
+          : String(deliveryId || '').trim();
+        if (!value) {
+          selectedNotice = null;
+          phase = 'empty';
+          status = 'Choose a queued notice first.';
+          return;
+        }
+        selectedNotice = await client.getNotice(value);
+        if (selectedNotice.live_email) throw new Error('Parish assistance app refused live email.');
+        route = 'notice';
+        phase = selectedNotice?.delivery_id ? 'success' : 'empty';
+        status = selectedNotice?.delivery_id
+          ? 'Queued notice. No live email was sent.'
+          : 'Choose a queued notice first.';
+      });
     },
     async openNotices(requestId, {fromQueue} = {}) {
       return run(async () => {

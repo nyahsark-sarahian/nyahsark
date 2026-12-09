@@ -251,7 +251,7 @@ export default function App() {
                 key={item.device_id}
                 title={item.display_name || item.public_label || item.device_id}
                 meta={`Paired: ${String(Boolean(item.paired))} · hardware claims: refused`}
-                onPress={() => setView({...shell.openDevice(item.device_id)})}
+                onPress={() => run(() => shell.openDevice(item.device_id))}
                 accessibilityHint="Open recorded lighting-off device"
               />
             ))}
@@ -286,6 +286,13 @@ export default function App() {
               <Card
                 title={view.selectedDevice.display_name || view.selectedDevice.public_label || view.selectedDevice.device_id}
                 meta={`Paired: ${String(Boolean(view.selectedDevice.paired))} · lighting: false · hardware claims: refused`}
+              />
+            ) : null}
+            {view.selectedDevice?.device_id ? (
+              <PrimaryButton
+                label="Reload device"
+                onPress={() => run(() => shell.openDevice(view.selectedDevice.device_id))}
+                disabled={view.phase === 'loading'}
               />
             ) : null}
             <PrimaryButton label="All devices" onPress={() => run(() => shell.openDevices())} />

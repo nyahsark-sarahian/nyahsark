@@ -21,6 +21,19 @@ export function createParishAssistanceShell({session, client} = {}) {
   let error = null;
   let status = APP_NOTICE;
 
+  function emptyLabel() {
+    switch (route) {
+      case 'sign-in': return 'Sign in to request help or open the minister queue.';
+      case 'home': return 'No assistance request yet.';
+      case 'request': return 'Describe the request before submitting.';
+      case 'queue': return 'No open requests or proposed assignments.';
+      case 'notices': return 'No queued notices yet.';
+      case 'accessibility': return 'No accessibility fact is published yet.';
+      case 'triage': return 'Submit a need for human triage. No aid promised.';
+      default: return 'Nothing to show yet.';
+    }
+  }
+
   function view() {
     return {
       app: 'parish-assistance',
@@ -39,6 +52,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       appointment,
       referral,
       accessibleMedia,
+      emptyLabel: emptyLabel(),
       error,
       status,
       session: session.getSession(),
@@ -181,9 +195,9 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async openMinisterQueue() {
       return run(async () => {
+        route = 'queue';
         queue = await client.ministerQueue();
         const openCount = queue.open_requests?.length || 0;
-        route = 'queue';
         phase = openCount || queue.proposed_assignments?.length ? 'success' : 'empty';
         status = 'Minister queue. Assignment is human. Email stays EMAIL_QUEUED.';
       });
@@ -262,6 +276,7 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async openAccessibility(parishId) {
       return run(async () => {
+        route = 'accessibility';
         const payload = await client.listAccessibility(parishId);
         accessibilityFacts = Array.isArray(payload.items) ? payload.items : [];
         route = 'accessibility';
@@ -397,14 +412,21 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async openNotices(requestId) {
       return run(async () => {
-        selected = await client.getRequest(requestId);
         route = 'notices';
+        selected = await client.getRequest(requestId);
         const notices = selected.notices || [];
         phase = notices.length || selected.appointments?.length || selected.status_events?.length ? 'success' : 'empty';
         status = notices.some((item) => item.channel === 'EMAIL_QUEUED')
           ? 'Notices include EMAIL_QUEUED. No live email was sent.'
           : 'No queued notices yet.';
       });
+    },
+    openTriage() {
+      route = 'triage';
+      phase = triage ? 'success' : 'empty';
+      error = null;
+      status = 'Human triage. No aid is promised. This is not 911.';
+      return view();
     },
     openHome() {
       route = 'home';

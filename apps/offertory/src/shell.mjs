@@ -31,8 +31,28 @@ export function createOffertoryShell({client, session} = {}) {
   let confirmation = null;
   let statement = null;
   let intents = [];
+  let postsFrom = '';
   let error = null;
   let status = APP_NOTICE;
+
+  function emptyLabel() {
+    switch (route) {
+      case 'sign-in': return 'Enter a display name to start a local session.';
+      case 'directory': return 'Search the parish directory to begin.';
+      case 'parish': return 'This parish is listed and is not giving-eligible.';
+      case 'give': return 'Choose a fund to record an uncharged give-intent.';
+      case 'schedule': return 'No Mass or confession times are published yet.';
+      case 'posts': return 'No published announcements or events yet.';
+      case 'campaigns': return 'No active campaign yet.';
+      case 'saved': return 'No saved parish yet.';
+      case 'budget': return 'No uncharged budget is recorded for this year.';
+      case 'plans': return 'No uncharged recurring plan yet.';
+      case 'intents': return 'No named uncharged intent yet.';
+      case 'statement': return 'No recorded intents for this year.';
+      case 'confirmation': return 'Record a give-intent to see this confirmation.';
+      default: return 'Nothing to show yet.';
+    }
+  }
 
   function view() {
     return {
@@ -49,6 +69,7 @@ export function createOffertoryShell({client, session} = {}) {
       amountText,
       schedule,
       posts,
+      postsFrom,
       campaigns,
       homeParish,
       savedParishes,
@@ -58,6 +79,7 @@ export function createOffertoryShell({client, session} = {}) {
       confirmation,
       statement,
       intents,
+      emptyLabel: emptyLabel(),
       error,
       status,
       session: session.getSession(),
@@ -103,16 +125,25 @@ export function createOffertoryShell({client, session} = {}) {
       budgetText = value;
       return view();
     },
+    setPostsFrom(value) {
+      postsFrom = value;
+      return view();
+    },
     selectFund(fundId) {
       selectedFundId = fundId;
       return view();
     },
     signIn() {
-      error = null;
-      session.signIn({displayName});
-      route = 'directory';
-      phase = 'empty';
-      status = 'Local session stub only. Website identity is not used.';
+      try {
+        session.signIn({displayName});
+        route = 'directory';
+        phase = 'empty';
+        error = null;
+        status = 'Local session stub only. Website identity is not used.';
+      } catch (caught) {
+        phase = 'error';
+        error = caught.message;
+      }
       return view();
     },
     signOut() {
@@ -171,18 +202,19 @@ export function createOffertoryShell({client, session} = {}) {
       });
     },
     async openSchedule() {
-      if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
       return run(async () => {
+        if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
         route = 'schedule';
         schedule = await client.getSchedule(selectedParish.public_slug);
         phase = schedule.items?.length ? 'success' : 'empty';
         status = schedule.notice || 'Times are owner-entered and not parish-confirmed.';
       });
     },
-    async openPosts(from = '') {
-      if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
+    async openPosts(from = postsFrom) {
       return run(async () => {
+        if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
         route = 'posts';
+        postsFrom = from;
         const payload = await client.getPosts(selectedParish.public_slug, from);
         posts = Array.isArray(payload.items) ? payload.items : [];
         phase = posts.length ? 'success' : 'empty';
@@ -192,8 +224,8 @@ export function createOffertoryShell({client, session} = {}) {
       });
     },
     async openCampaigns() {
-      if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
       return run(async () => {
+        if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
         route = 'campaigns';
         const payload = await client.getCampaigns(selectedParish.public_slug);
         campaigns = Array.isArray(payload.items) ? payload.items : [];
@@ -205,9 +237,9 @@ export function createOffertoryShell({client, session} = {}) {
       });
     },
     async saveCurrentParish() {
-      if (!session.getSession()) throw new Error('Sign in to save a parish.');
-      if (!selectedParish?.parish_id) throw new Error('Choose a parish first.');
       return run(async () => {
+        if (!session.getSession()) throw new Error('Sign in to save a parish.');
+        if (!selectedParish?.parish_id) throw new Error('Choose a parish first.');
         await client.saveParish({
           requestId: newRequestId('ofr'),
           parishId: selectedParish.parish_id
@@ -226,6 +258,7 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async openSaved() {
       return run(async () => {
+        route = 'saved';
         homeParish = await client.getHomeParish();
         const saved = await client.listSavedParishes();
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
@@ -238,8 +271,8 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async openBudget() {
       return run(async () => {
-        budget = await client.getBudget(2026);
         route = 'budget';
+        budget = await client.getBudget(2026);
         phase = budget.empty || !budget.budget_id ? 'empty' : 'success';
         status = budget.charged
           ? 'Budget refused because it claimed a charge.'
@@ -337,9 +370,9 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async openPlans() {
       return run(async () => {
+        route = 'plans';
         const listed = await client.listRecurringPlans();
         plans = Array.isArray(listed.items) ? listed.items : [];
-        route = 'plans';
         phase = plans.length ? 'success' : 'empty';
         status = plans.length
           ? 'Recorded plans only. No scheduled charge is enabled.'
@@ -347,8 +380,8 @@ export function createOffertoryShell({client, session} = {}) {
       });
     },
     async reloadConfirmation() {
-      if (!confirmation?.donor_reference) throw new Error('Record a give-intent first.');
       return run(async () => {
+        if (!confirmation?.donor_reference) throw new Error('Record a give-intent first.');
         confirmation = rejectCharged(await client.getConfirmation(confirmation.donor_reference));
         route = 'confirmation';
         phase = 'success';
@@ -439,6 +472,26 @@ export function createOffertoryShell({client, session} = {}) {
         status = 'Plan amount changed. Nothing was charged.';
       });
     },
+    async changeFirstPlanAmount() {
+      return run(async () => {
+        const plan = plans.find((item) => item.status === 'ACTIVE');
+        if (!plan) throw new Error('No active plan.');
+        const amountCents = parseAmountToCents(amountText);
+        if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
+        rejectCharged(await client.changeRecurringPlan({
+          requestId: newRequestId('ofr'),
+          planId: plan.plan_id,
+          expectedVersion: plan.version,
+          action: 'CHANGE_AMOUNT',
+          amountCents
+        }));
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = 'Plan amount changed. Nothing was charged.';
+      });
+    },
     async changePlanSchedule(planId, expectedVersion, monthDay, effectiveFrom = '2026-12-15') {
       return run(async () => {
         rejectCharged(await client.changeRecurringPlan({
@@ -490,6 +543,7 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async openIntents() {
       return run(async () => {
+        route = 'intents';
         const listed = await client.listIntents();
         intents = Array.isArray(listed.items) ? listed.items : [];
         if (intents.some((item) => item.charged || item.payment_attempted)) {

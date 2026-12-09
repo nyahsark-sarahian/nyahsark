@@ -47,7 +47,7 @@ export default function App() {
         <Muted>Catholic only · Concept 03 native app</Muted>
         <Heading>MyWorks</Heading>
         <Notice>{APP_NOTICE}</Notice>
-        <PhaseBanner phase={view.phase} emptyLabel="Create a lay profile to continue." />
+        <PhaseBanner phase={view.phase} emptyLabel={view.emptyLabel} />
         <ErrorText>{view.error}</ErrorText>
 
         {view.route === 'sign-in' ? (
@@ -132,8 +132,7 @@ export default function App() {
               <Card key={name} title={name} meta={name === view.category ? 'Selected' : 'Tap to select'} onPress={() => setView({...shell.setCategory(name)})} />
             ))}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
-            <PrimaryButton label="Submit for human routing" onPress={() => run(() => shell.submitRequest())} />
-            <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitOnBehalf())} />
+            <PrimaryButton label="Submit for human routing" onPress={() => run(() => shell.submitRequest())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

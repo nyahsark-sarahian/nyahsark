@@ -17,6 +17,12 @@ async function liveShell() {
   return {api, shell};
 }
 
+function deferred() {
+  let resolve;
+  const promise = new Promise((ok) => { resolve = ok; });
+  return {promise, resolve};
+}
+
 test('Offertory local session stub never uses website identity', () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   assert.equal(session.getSession(), null);
@@ -32,9 +38,17 @@ test('Offertory local session stub never uses website identity', () => {
 test('Offertory directory has empty, loading, success, and error phases', async () => {
   const {api, shell} = await liveShell();
   try {
+    const blank = shell.signIn();
+    assert.equal(blank.phase, 'error');
+    assert.match(blank.error, /display name/i);
+    assert.match(blank.emptyLabel, /display name/i);
     shell.setDisplayName('Pat Donor');
     const signedIn = shell.signIn();
     assert.equal(signedIn.phase, 'empty');
+    assert.match(signedIn.emptyLabel, /directory/i);
+    const noParish = await shell.openSchedule();
+    assert.equal(noParish.phase, 'error');
+    assert.match(noParish.error, /parish first/i);
     const directory = await shell.searchParishes();
     assert.equal(directory.phase, 'success');
     assert.ok(directory.parishes.length >= 1);
@@ -51,6 +65,7 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     shell.setQuery('zzzz-no-such-parish');
     const empty = await shell.searchParishes();
     assert.equal(empty.phase, 'empty');
+    assert.match(empty.emptyLabel, /directory/i);
     shell.setQuery('sandbox');
     const matched = await shell.searchParishes();
     assert.equal(matched.phase, 'success');
@@ -83,7 +98,9 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     const later = await shell.openPosts('2027-01-01');
     assert.ok(later.posts.some((item) => item.post_type === 'ANNOUNCEMENT'));
     assert.equal(later.posts.some((item) => item.post_type === 'EVENT'), false);
-    const onEventDate = await shell.openPosts('2026-12-20');
+    shell.setPostsFrom('2026-12-20');
+    const onEventDate = await shell.openPosts();
+    assert.equal(onEventDate.postsFrom, '2026-12-20');
     assert.ok(onEventDate.posts.some((item) => item.post_type === 'EVENT'));
     await shell.openParish(parish.public_slug);
     shell.setAmountText('25.00');
@@ -104,6 +121,7 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.ok(statement.statement.intent_count >= 1);
     const emptyNamed = await shell.openIntents();
     assert.equal(emptyNamed.phase, 'empty');
+    assert.match(emptyNamed.emptyLabel, /named uncharged intent/i);
     const named = await shell.submitNamedIntent();
     assert.equal(named.route, 'intents');
     assert.equal(named.phase, 'success');
@@ -136,6 +154,7 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.ok(saved.savedParishes.length >= 1);
     const emptyBudget = await shell.openBudget();
     assert.equal(emptyBudget.phase, 'empty');
+    assert.match(emptyBudget.emptyLabel, /budget/i);
     const emptyYear = await shell.openBudgetYear(2027);
     assert.equal(emptyYear.phase, 'empty');
     assert.equal(emptyYear.budget.charged, false);
@@ -160,7 +179,8 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     const resumed = await shell.resumePlan(paused.plans[0].plan_id, paused.plans[0].version);
     assert.equal(resumed.plans[0].status, 'ACTIVE');
     assert.equal(resumed.plans[0].scheduled_charge_enabled, false);
-    const changed = await shell.changePlanAmount(resumed.plans[0].plan_id, resumed.plans[0].version, 4000);
+    shell.setAmountText('40.00');
+    const changed = await shell.changeFirstPlanAmount();
     assert.equal(changed.plans[0].amount_cents, 4000);
     assert.equal(changed.plans[0].charged, false);
     const cancelled = await shell.cancelPlan(changed.plans[0].plan_id, changed.plans[0].version);
@@ -229,4 +249,21 @@ test('Offertory shell records a charged API response as an error phase', async (
   const failed = await shell.submitGiveIntent();
   assert.equal(failed.phase, 'error');
   assert.match(failed.error, /refused a charged/);
+});
+
+test('Offertory directory search shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async listParishes() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const search = shell.searchParishes();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'directory');
+  pending.resolve({items: []});
+  const done = await search;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /directory/i);
 });

@@ -37,6 +37,19 @@ export function createRosaryShell({session, client} = {}) {
   let error = null;
   let status = APP_NOTICE;
 
+  function emptyLabel() {
+    switch (route) {
+      case 'sign-in': return 'Enter a display name to pray. Hardware is unavailable.';
+      case 'home': return 'Sign in to pray. Hardware is unavailable.';
+      case 'pray': return 'Start a prayer session first.';
+      case 'groups': return 'No prayer group yet.';
+      case 'reminders': return 'Reminder delivery stays off.';
+      case 'live': return 'No coordinated prayer session is listed yet.';
+      case 'devices': return 'No supported hardware matrix is recorded.';
+      default: return 'Nothing to show yet.';
+    }
+  }
+
   function view() {
     return {
       app: 'rosary',
@@ -55,6 +68,7 @@ export function createRosaryShell({session, client} = {}) {
       liveSessions,
       devices,
       groupName,
+      emptyLabel: emptyLabel(),
       hardware: {
         available: false,
         lighting: false,
@@ -129,6 +143,7 @@ export function createRosaryShell({session, client} = {}) {
     },
     async startPray() {
       return run(async () => {
+        route = 'pray';
         prayer = await client.startPrayer({
           requestId: newRequestId('ros'),
           mysterySet: MYSTERY_SET[mystery]
@@ -140,8 +155,8 @@ export function createRosaryShell({session, client} = {}) {
       });
     },
     async advanceBead() {
-      if (!prayer?.session_id) throw new Error('Start a prayer session first.');
       return run(async () => {
+        if (!prayer?.session_id) throw new Error('Start a prayer session first.');
         prayer = await client.advancePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayer.session_id
@@ -154,8 +169,8 @@ export function createRosaryShell({session, client} = {}) {
       });
     },
     async completePray() {
-      if (!prayer?.session_id) throw new Error('Start a prayer session first.');
       return run(async () => {
+        if (!prayer?.session_id) throw new Error('Start a prayer session first.');
         prayer = await client.completePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayer.session_id
@@ -167,8 +182,8 @@ export function createRosaryShell({session, client} = {}) {
     },
     async openReminders() {
       return run(async () => {
-        reminders = await client.getReminders();
         route = 'reminders';
+        reminders = await client.getReminders();
         phase = 'success';
         status = 'Reminder delivery stays off. No live email or push.';
       });
@@ -231,6 +246,7 @@ export function createRosaryShell({session, client} = {}) {
     },
     async openGroups() {
       return run(async () => {
+        route = 'groups';
         const payload = await client.listGroups();
         const open = await client.listOpenGroups();
         groups = Array.isArray(payload.items) ? payload.items : [];
@@ -289,9 +305,9 @@ export function createRosaryShell({session, client} = {}) {
     },
     async openLiveSessions() {
       return run(async () => {
+        route = 'live';
         const payload = await client.listLiveSessions();
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
-        route = 'live';
         phase = liveSessions.length ? 'success' : 'empty';
         status = payload.individual_enumeration
           ? 'Refused individual enumeration.'
@@ -317,9 +333,9 @@ export function createRosaryShell({session, client} = {}) {
     },
     async openDevices() {
       return run(async () => {
+        route = 'devices';
         const payload = await client.listDevices();
         devices = Array.isArray(payload.items) ? payload.items : [];
-        route = 'devices';
         phase = devices.length ? 'success' : 'empty';
         status = 'No supported hardware matrix is recorded. Lighting and crucifix counts stay unavailable.';
         if (payload.hardware || payload.lighting || payload.illuminated) {

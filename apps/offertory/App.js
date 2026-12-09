@@ -47,7 +47,7 @@ export default function App() {
         <Muted>Catholic only · Concept 01 native app</Muted>
         <Heading>Offertory</Heading>
         <Notice>{APP_NOTICE}</Notice>
-        <PhaseBanner phase={view.phase} emptyLabel="Search the parish directory to begin." />
+        <PhaseBanner phase={view.phase} emptyLabel={view.emptyLabel} />
         <ErrorText>{view.error}</ErrorText>
 
         {view.route === 'sign-in' ? (
@@ -58,7 +58,7 @@ export default function App() {
               value={view.displayName}
               onChangeText={(value) => setView({...shell.setDisplayName(value)})}
             />
-            <PrimaryButton label="Start local session" onPress={() => run(() => shell.signIn())} />
+            <PrimaryButton label="Start local session" onPress={() => setView({...shell.signIn()})} disabled={view.phase === 'loading'} />
           </>
         ) : null}
 
@@ -67,11 +67,11 @@ export default function App() {
             <Body>Signed in as {view.session?.display_name}.</Body>
             <Field label="Parish or city" value={view.query} onChangeText={(value) => setView({...shell.setQuery(value)})} />
             <Field label="Country" value={view.country} onChangeText={(value) => setView({...shell.setCountry(value)})} placeholder="US" />
-            <PrimaryButton label="Search directory" onPress={() => run(() => shell.searchParishes())} />
-            <PrimaryButton label="Saved parishes" onPress={() => run(() => shell.openSaved())} />
-            <PrimaryButton label="Annual budget" onPress={() => run(() => shell.openBudget())} />
-            <PrimaryButton label="Recurring plans" onPress={() => run(() => shell.openPlans())} />
-            <PrimaryButton label="Named intents" onPress={() => run(() => shell.openIntents())} />
+            <PrimaryButton label="Search directory" onPress={() => run(() => shell.searchParishes())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Saved parishes" onPress={() => run(() => shell.openSaved())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Annual budget" onPress={() => run(() => shell.openBudget())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Recurring plans" onPress={() => run(() => shell.openPlans())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Named intents" onPress={() => run(() => shell.openIntents())} disabled={view.phase === 'loading'} />
             <Muted>{view.status}</Muted>
             {view.parishes.map((parish) => (
               <Card
@@ -95,10 +95,10 @@ export default function App() {
           <>
             <Body>{view.selectedParish?.display_name}</Body>
             <Muted>{view.status}</Muted>
-            <PrimaryButton label="Mass and confession times" onPress={() => run(() => shell.openSchedule())} />
-            <PrimaryButton label="Announcements" onPress={() => run(() => shell.openPosts())} />
-            <PrimaryButton label="Campaigns" onPress={() => run(() => shell.openCampaigns())} />
-            <PrimaryButton label="Save as home parish" onPress={() => run(() => shell.saveCurrentParish())} />
+            <PrimaryButton label="Mass and confession times" onPress={() => run(() => shell.openSchedule())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Announcements" onPress={() => run(() => shell.openPosts())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Campaigns" onPress={() => run(() => shell.openCampaigns())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Save as home parish" onPress={() => run(() => shell.saveCurrentParish())} disabled={view.phase === 'loading'} />
             {view.route === 'give' ? (
               <>
                 {view.funds.map((fund) => (
@@ -116,11 +116,10 @@ export default function App() {
                   keyboardType="decimal-pad"
                   accessibilityHint="Uncharged intent only"
                 />
-                <PrimaryButton label="Record uncharged give-intent" onPress={() => run(() => shell.submitGiveIntent())} />
-                <PrimaryButton label="Record named uncharged intent" onPress={() => run(() => shell.submitNamedIntent())} />
-                <PrimaryButton label="Record uncharged monthly plan" onPress={() => run(() => shell.createRecurringPlan())} />
-                <PrimaryButton label="Record uncharged weekly plan" onPress={() => run(() => shell.createWeeklyPlan())} />
-                <PrimaryButton label="Record uncharged daily plan" onPress={() => run(() => shell.createDailyPlan())} />
+                <PrimaryButton label="Record uncharged give-intent" onPress={() => run(() => shell.submitGiveIntent())} disabled={view.phase === 'loading'} />
+                <PrimaryButton label="Record named uncharged intent" onPress={() => run(() => shell.submitNamedIntent())} disabled={view.phase === 'loading'} />
+                <PrimaryButton label="Record uncharged monthly plan" onPress={() => run(() => shell.createRecurringPlan())} disabled={view.phase === 'loading'} />
+                <PrimaryButton label="Record uncharged weekly plan" onPress={() => run(() => shell.createWeeklyPlan())} disabled={view.phase === 'loading'} />
               </>
             ) : null}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
@@ -146,6 +145,13 @@ export default function App() {
           <>
             <Body>Announcements</Body>
             <Muted>{view.status}</Muted>
+            <Field
+              label="Show events from date"
+              value={view.postsFrom}
+              onChangeText={(value) => setView({...shell.setPostsFrom(value)})}
+              placeholder="YYYY-MM-DD"
+            />
+            <PrimaryButton label="Apply date filter" onPress={() => run(() => shell.openPosts())} disabled={view.phase === 'loading'} />
             {view.posts.map((post) => (
               <Card key={post.post_id} title={post.title} meta={post.body} />
             ))}
@@ -227,6 +233,13 @@ export default function App() {
                 onPress={plan.status === 'ACTIVE' ? () => run(() => shell.pausePlan(plan.plan_id, plan.version)) : plan.status === 'PAUSED' ? () => run(() => shell.resumePlan(plan.plan_id, plan.version)) : undefined}
               />
             ))}
+            {view.plans.some((plan) => plan.status === 'ACTIVE') ? (
+              <PrimaryButton
+                label="Change first active plan amount"
+                onPress={() => run(() => shell.changeFirstPlanAmount())}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             {view.plans.some((plan) => plan.status === 'ACTIVE' || plan.status === 'PAUSED') ? (
               <PrimaryButton
                 label="Cancel first open plan"
@@ -234,6 +247,7 @@ export default function App() {
                   const plan = view.plans.find((item) => item.status === 'ACTIVE' || item.status === 'PAUSED');
                   return run(() => shell.cancelPlan(plan.plan_id, plan.version));
                 }}
+                disabled={view.phase === 'loading'}
               />
             ) : null}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />

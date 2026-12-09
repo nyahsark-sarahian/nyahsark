@@ -46,12 +46,27 @@ test('Offertory app source does not submit to stores or charge', () => {
   const notice = readFileSync(new URL('../../shared/theme.mjs', import.meta.url), 'utf8');
   assert.match(app, /uncharged give-intent/i);
   assert.match(app, /APP_NOTICE/);
+  assert.match(app, /emptyLabel=\{view\.emptyLabel\}/);
+  assert.match(app, /Apply date filter/);
+  assert.match(app, /Change first active plan amount/);
   assert.match(notice, /not listed, linked, or advertised on nyahsark.com/);
   assert.equal(/itunes\.apple\.com|play\.google\.com|eas submit/.test(app + json), false);
   const config = JSON.parse(json);
   assert.equal(config.expo.extra.appStoreSubmit, false);
   assert.equal(config.expo.extra.liveCharges, false);
   assert.equal(config.expo.extra.liveEmail, false);
+});
+
+test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay off the website', () => {
+  const rosary = readFileSync(new URL('../../rosary/App.js', import.meta.url), 'utf8');
+  const myworks = readFileSync(new URL('../../myworks/App.js', import.meta.url), 'utf8');
+  const parish = readFileSync(new URL('../../parish-assistance/App.js', import.meta.url), 'utf8');
+  assert.match(rosary, /emptyLabel=\{view\.emptyLabel\}/);
+  assert.match(myworks, /emptyLabel=\{view\.emptyLabel\}/);
+  assert.match(parish, /emptyLabel=\{view\.emptyLabel\}/);
+  assert.match(parish, /openTriage/);
+  assert.match(parish, /Decline first proposed assignment/);
+  assert.equal(/itunes\.apple\.com|play\.google\.com/.test(rosary + myworks + parish), false);
 });
 
 test('reported app paths exist on this machine', () => {

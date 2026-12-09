@@ -17,10 +17,20 @@ async function live() {
   return {api, shell};
 }
 
+function deferred() {
+  let resolve;
+  const promise = new Promise((ok) => { resolve = ok; });
+  return {promise, resolve};
+}
+
 test('MyWorks creates a lay profile and routes priest requests as human', async () => {
   const {api, shell} = await live();
   try {
     assert.equal(shell.getView().phase, 'empty');
+    assert.match(shell.getView().emptyLabel, /lay profile/i);
+    const blankSignIn = await shell.signIn();
+    assert.equal(blankSignIn.phase, 'error');
+    assert.match(blankSignIn.error, /display name/i);
     shell.setDisplayName('Pat');
     const home = await shell.signIn();
     assert.equal(home.phase, 'success');
@@ -105,6 +115,7 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     await shell.signIn();
     const emptyIntentions = await shell.openIntentions();
     assert.equal(emptyIntentions.phase, 'empty');
+    assert.match(emptyIntentions.emptyLabel, /intention/i);
     shell.setIntentionText('For the sick of the parish.');
     const saved = await shell.submitIntention();
     assert.equal(saved.phase, 'success');
@@ -112,6 +123,7 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     shell.setWorkCategory('SPIRITUAL');
     const emptySpiritual = await shell.openOpportunities();
     assert.equal(emptySpiritual.phase, 'empty');
+    assert.match(emptySpiritual.emptyLabel, /mercy opportunity/i);
     shell.setWorkCategory('CORPORAL');
     const opportunities = await shell.openOpportunities();
     assert.equal(opportunities.phase, 'success');
@@ -126,4 +138,23 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
   } finally {
     api.close();
   }
+});
+
+test('MyWorks churches screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC'}; },
+    async listChurches() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const listed = shell.openChurches();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'churches');
+  pending.resolve({items: []});
+  const done = await listed;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /church/i);
 });

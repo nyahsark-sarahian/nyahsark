@@ -17,10 +17,23 @@ async function live() {
   return {api, shell};
 }
 
+function deferred() {
+  let resolve;
+  const promise = new Promise((ok) => { resolve = ok; });
+  return {promise, resolve};
+}
+
 test('Rosary member prayer UI uses Worker sessions and never claims hardware', async () => {
   const {api, shell} = await live();
   try {
     assert.equal(shell.getView().phase, 'empty');
+    assert.match(shell.getView().emptyLabel, /display name/i);
+    const tooSoonAdvance = await shell.advanceBead();
+    assert.equal(tooSoonAdvance.phase, 'error');
+    assert.match(tooSoonAdvance.error, /prayer session first/i);
+    const blank = await shell.signIn();
+    assert.equal(blank.phase, 'error');
+    assert.match(blank.error, /display name/i);
     shell.setDisplayName('Maria');
     const home = await shell.signIn();
     assert.equal(home.phase, 'success');
@@ -47,6 +60,7 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     const devices = await shell.openDevices();
     assert.equal(devices.phase, 'empty');
     assert.equal(devices.devices.length, 0);
+    assert.match(devices.emptyLabel, /hardware matrix/i);
     assert.equal(devices.hardware.available, false);
     assert.equal(devices.hardware.lighting, false);
     assert.match(devices.status, /hardware matrix/i);
@@ -73,6 +87,7 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     const listed = await shell.openGroups();
     assert.equal(listed.phase, 'success');
     assert.equal(listed.groups.length, 0);
+    assert.match(listed.emptyLabel, /prayer group/i);
     assert.ok(listed.openGroups.some((item) => item.public_slug === 'local-sandbox-circle'));
     const joined = await shell.joinOpenGroup(listed.openGroups[0].group_id);
     assert.ok(joined.groups.some((item) => item.public_slug === 'local-sandbox-circle'));
@@ -113,4 +128,24 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
   } finally {
     api.close();
   }
+});
+
+test('Rosary groups screen shows loading then success', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false}; },
+    async listGroups() { return pending.promise; },
+    async listOpenGroups() { return {items: []}; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const listed = shell.openGroups();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'groups');
+  pending.resolve({items: []});
+  const done = await listed;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /prayer group/i);
 });

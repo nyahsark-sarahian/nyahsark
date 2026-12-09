@@ -34,6 +34,24 @@ export function createMyWorksShell({session, client} = {}) {
   let error = null;
   let status = APP_NOTICE;
 
+  function emptyLabel() {
+    switch (route) {
+      case 'sign-in': return 'Create a lay profile to continue.';
+      case 'home': return 'Lay Catholic profile. Priest routing stays human.';
+      case 'churches': return 'No verified participating church is listed yet.';
+      case 'church': return 'Choose a church first.';
+      case 'testimonies': return 'No published testimony matches this search.';
+      case 'request': return 'Describe the request before submitting.';
+      case 'requests': return 'No pastoral request yet.';
+      case 'priest-queue': return 'No request is waiting for human priest review.';
+      case 'request-detail': return 'Choose a request first.';
+      case 'intentions': return 'No private prayer intention yet.';
+      case 'opportunities': return 'No open mercy opportunity yet.';
+      case 'learn': return 'No published resource yet.';
+      default: return 'Nothing to show yet.';
+    }
+  }
+
   function view() {
     return {
       app: 'myworks',
@@ -59,6 +77,7 @@ export function createMyWorksShell({session, client} = {}) {
       intentions,
       opportunities,
       learn,
+      emptyLabel: emptyLabel(),
       error,
       status,
       session: session.getSession(),
@@ -161,6 +180,7 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openChurches() {
       return run(async () => {
+        route = 'churches';
         const payload = await client.listChurches({city, region, country});
         churches = Array.isArray(payload.items) ? payload.items : [];
         route = 'churches';
@@ -172,14 +192,15 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openChurch(slug) {
       return run(async () => {
-        selectedChurch = await client.getChurch(slug);
         route = 'church';
+        selectedChurch = await client.getChurch(slug);
         phase = 'success';
         status = selectedChurch.source_label || 'Directory-verified Catholic church.';
       });
     },
     async openTestimonies() {
       return run(async () => {
+        route = 'testimonies';
         const query = String(testimonyQuery || '').trim() || 'mercy';
         const payload = await client.searchTestimonies(query);
         testimonies = Array.isArray(payload.items) ? payload.items : [];
@@ -253,6 +274,7 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openMyRequests() {
       return run(async () => {
+        route = 'requests';
         const listed = await client.listRequests();
         requests = Array.isArray(listed.items) ? listed.items : [];
         route = 'requests';
@@ -264,6 +286,7 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openRequestDetail(id) {
       return run(async () => {
+        route = 'request-detail';
         selectedRequest = await client.getRequest(id);
         if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised) {
           throw new Error('MyWorks app refused a dispatch promise.');
@@ -275,6 +298,7 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openPriestQueue() {
       return run(async () => {
+        route = 'priest-queue';
         const payload = await client.priestQueue();
         priestQueue = Array.isArray(payload.items) ? payload.items : [];
         route = 'priest-queue';
@@ -284,6 +308,7 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openIntentions() {
       return run(async () => {
+        route = 'intentions';
         const payload = await client.listIntentions();
         intentions = Array.isArray(payload.items) ? payload.items : [];
         route = 'intentions';
@@ -309,6 +334,7 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openOpportunities() {
       return run(async () => {
+        route = 'opportunities';
         const payload = await client.listOpportunities({workCategory});
         opportunities = Array.isArray(payload.items) ? payload.items : [];
         route = 'opportunities';
@@ -334,6 +360,7 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openLearn() {
       return run(async () => {
+        route = 'learn';
         const payload = await client.listLearn();
         learn = Array.isArray(payload.items) ? payload.items : [];
         route = 'learn';

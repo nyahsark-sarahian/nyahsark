@@ -49,7 +49,7 @@ export default function App() {
         <Muted>Catholic only · Concept 08 native app</Muted>
         <Heading>Parish assistance</Heading>
         <Notice>{APP_NOTICE}</Notice>
-        <PhaseBanner phase={view.phase} emptyLabel="Sign in to request help or open the minister queue." />
+        <PhaseBanner phase={view.phase} emptyLabel={view.emptyLabel} />
         <ErrorText>{view.error}</ErrorText>
 
         {view.route === 'sign-in' ? (
@@ -76,7 +76,7 @@ export default function App() {
             <PrimaryButton label="New assistance request" onPress={() => setView({...shell.openRequest()})} />
             <PrimaryButton label="Minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
             <PrimaryButton label="Accessibility" onPress={() => run(() => shell.openAccessibility())} />
-            <PrimaryButton label="Human triage" onPress={() => setView({...shell.openRequest(), route: 'triage'})} />
+            <PrimaryButton label="Human triage" onPress={() => setView({...shell.openTriage()})} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -93,8 +93,7 @@ export default function App() {
               />
             ))}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
-            <PrimaryButton label="Submit request" onPress={() => run(() => shell.submitRequest())} />
-            <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitOnBehalf())} />
+            <PrimaryButton label="Submit request" onPress={() => run(() => shell.submitRequest())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -119,6 +118,13 @@ export default function App() {
                 onPress={() => run(() => shell.acceptAssignment(item.assignment_id))}
               />
             ))}
+            {view.queue.proposed_assignments?.[0] ? (
+              <PrimaryButton
+                label="Decline first proposed assignment"
+                onPress={() => run(() => shell.rejectAssignment(view.queue.proposed_assignments[0].assignment_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -157,22 +163,11 @@ export default function App() {
                 onPress={() => run(() => shell.proposeAppointment(view.selected.request_id, accepted.assignment_id))}
               />
             ) : null}
-            {accepted ? (
-              <PrimaryButton
-                label="Propose phone appointment"
-                onPress={() => run(() => shell.proposeAppointment(
-                  view.selected.request_id,
-                  accepted.assignment_id,
-                  'PHONE',
-                  1_900_020_000,
-                  1_900_023_600
-                ))}
-              />
-            ) : null}
-            {view.selected?.status_events?.some((item) => item.to_status === 'ASSIGNED') ? null : view.selected?.request_id ? (
+            {view.selected?.request_id && !view.selected?.status_events?.some((item) => item.to_status === 'ASSIGNED') ? (
               <PrimaryButton
                 label="Cancel this request"
                 onPress={() => run(() => shell.cancelRequest(view.selected.request_id))}
+                disabled={view.phase === 'loading'}
               />
             ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
@@ -235,9 +230,8 @@ export default function App() {
             ) : null}
             {view.referral?.referral_id && view.referral.status === 'PENDING_CONSENT' ? (
               <>
-                <PrimaryButton label="Approve referral" onPress={() => run(() => shell.approveReferral())} />
-                <PrimaryButton label="Decline referral" onPress={() => run(() => shell.declineReferral())} />
-                <PrimaryButton label="Withdraw referral" onPress={() => run(() => shell.withdrawReferral())} />
+                <PrimaryButton label="Approve referral" onPress={() => run(() => shell.approveReferral())} disabled={view.phase === 'loading'} />
+                <PrimaryButton label="Decline referral" onPress={() => run(() => shell.declineReferral())} disabled={view.phase === 'loading'} />
               </>
             ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />

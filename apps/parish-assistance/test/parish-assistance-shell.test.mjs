@@ -17,14 +17,34 @@ async function live() {
   return {api, shell};
 }
 
+function deferred() {
+  let resolve;
+  const promise = new Promise((ok) => { resolve = ok; });
+  return {promise, resolve};
+}
+
 test('Parish assistance minister queue assigns a priest and queues notices', async () => {
   const {api, shell} = await live();
   try {
     assert.equal(shell.getView().phase, 'empty');
+    assert.match(shell.getView().emptyLabel, /minister queue/i);
+    const blankSignIn = await shell.signIn();
+    assert.equal(blankSignIn.phase, 'error');
+    assert.match(blankSignIn.error, /display name/i);
     shell.setDisplayName('Pat');
     const home = await shell.signIn();
     assert.equal(home.emergency, false);
     assert.ok(home.categories.length >= 1);
+    const mine = await shell.openMine();
+    assert.equal(mine.phase, 'empty');
+    assert.match(mine.emptyLabel, /assistance request/i);
+    const triageScreen = shell.openTriage();
+    assert.equal(triageScreen.route, 'triage');
+    assert.equal(triageScreen.phase, 'empty');
+    assert.match(triageScreen.emptyLabel, /triage/i);
+    const tooSoon = await shell.decideTriage();
+    assert.equal(tooSoon.phase, 'error');
+    assert.match(tooSoon.error, /triage first/i);
     shell.openRequest();
     const blank = await shell.submitRequest();
     assert.equal(blank.phase, 'error');
@@ -118,6 +138,7 @@ test('Parish assistance accessibility and human triage never promise aid', async
     assert.ok(facts.accessibilityFacts.some((item) => item.feature_category === 'ENTRANCE'));
     const emptyParish = await shell.openAccessibility('parish-zz-00000001');
     assert.equal(emptyParish.phase, 'empty');
+    assert.match(emptyParish.emptyLabel, /accessibility fact/i);
     const blankNeed = await shell.submitAccommodation();
     assert.equal(blankNeed.phase, 'error');
     shell.setNotes('Need a ramp description for a fixture parish.');
@@ -169,4 +190,23 @@ test('Parish assistance accessibility and human triage never promise aid', async
   } finally {
     api.close();
   }
+});
+
+test('Parish assistance mine screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async listMine() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const mine = shell.openMine();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'home');
+  pending.resolve({items: []});
+  const done = await mine;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /assistance request/i);
 });

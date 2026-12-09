@@ -322,6 +322,9 @@ async function listSubmittedPastoral(DB) {
       urgency: row.urgency,
       status: row.status,
       immediate_availability_promised: false,
+      dispatch: false,
+      routing: 'HUMAN',
+      emergency_guidance: 'If this is a medical or safety emergency, call 911 or your local emergency number. MyWorks never promises immediate priest availability.',
       created_at: Number(row.created_at)
     }))
   };
@@ -338,6 +341,20 @@ async function listMinisterQueue(DB) {
      FROM parish_request_assignments WHERE state='PROPOSED'
      ORDER BY created_at DESC,id ASC LIMIT 50`
   ).all();
+  const accepted = await DB.prepare(
+    `SELECT id,request_id,responder_subject,responder_role,state,reason,created_at
+     FROM parish_request_assignments WHERE state='ACCEPTED'
+     ORDER BY created_at DESC,id ASC LIMIT 50`
+  ).all();
+  const mapAssignment = (row) => ({
+    assignment_id: row.id,
+    request_id: row.request_id,
+    responder_subject: row.responder_subject,
+    responder_role: row.responder_role,
+    state: row.state,
+    reason: row.reason,
+    created_at: Number(row.created_at)
+  });
   return {
     routing: 'HUMAN',
     emergency: false,
@@ -349,15 +366,8 @@ async function listMinisterQueue(DB) {
       status: row.status,
       created_at: Number(row.created_at)
     })),
-    proposed_assignments: (proposed?.results || []).map((row) => ({
-      assignment_id: row.id,
-      request_id: row.request_id,
-      responder_subject: row.responder_subject,
-      responder_role: row.responder_role,
-      state: row.state,
-      reason: row.reason,
-      created_at: Number(row.created_at)
-    }))
+    proposed_assignments: (proposed?.results || []).map(mapAssignment),
+    accepted_assignments: (accepted?.results || []).map(mapAssignment)
   };
 }
 

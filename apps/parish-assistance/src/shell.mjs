@@ -10,7 +10,8 @@ export function createParishAssistanceShell({session, client} = {}) {
   let categoryId = '';
   let notes = '';
   let requests = [];
-  let queue = {open_requests: [], proposed_assignments: []};
+  let queue = {open_requests: [], proposed_assignments: [], accepted_assignments: []};
+  let returnRoute = 'home';
   let selected = null;
   let accessibilityFacts = [];
   let accommodation = null;
@@ -21,12 +22,20 @@ export function createParishAssistanceShell({session, client} = {}) {
   let error = null;
   let status = APP_NOTICE;
 
+  function queueHasWork(value = queue) {
+    return Boolean(
+      value?.open_requests?.length
+      || value?.proposed_assignments?.length
+      || value?.accepted_assignments?.length
+    );
+  }
+
   function emptyLabel() {
     switch (route) {
       case 'sign-in': return 'Sign in to request help or open the minister queue.';
       case 'home': return 'No assistance request yet.';
       case 'request': return 'Describe the request before submitting.';
-      case 'queue': return 'No open requests or proposed assignments.';
+      case 'queue': return 'No open requests, proposed assignments, or accepted work.';
       case 'notices': return 'No queued notices yet.';
       case 'accessibility': return 'No accessibility fact is published yet.';
       case 'triage': return 'Submit a need for human triage. No aid promised.';
@@ -45,6 +54,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       notes,
       requests,
       queue,
+      returnRoute,
       selected,
       accessibilityFacts,
       accommodation,
@@ -110,7 +120,8 @@ export function createParishAssistanceShell({session, client} = {}) {
       categoryId = '';
       notes = '';
       requests = [];
-      queue = {open_requests: [], proposed_assignments: []};
+      queue = {open_requests: [], proposed_assignments: [], accepted_assignments: []};
+      returnRoute = 'home';
       selected = null;
       accessibilityFacts = [];
       accommodation = null;
@@ -196,9 +207,10 @@ export function createParishAssistanceShell({session, client} = {}) {
     async openMinisterQueue() {
       return run(async () => {
         route = 'queue';
+        returnRoute = 'queue';
         queue = await client.ministerQueue();
-        const openCount = queue.open_requests?.length || 0;
-        phase = openCount || queue.proposed_assignments?.length ? 'success' : 'empty';
+        if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        phase = queueHasWork() ? 'success' : 'empty';
         status = 'Minister queue. Assignment is human. Email stays EMAIL_QUEUED.';
       });
     },
@@ -210,8 +222,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           reason: 'Human coordinator assigned a verified priest. No availability promise.'
         });
         queue = await client.ministerQueue();
+        if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        returnRoute = 'queue';
         route = 'queue';
-        phase = 'success';
+        phase = queueHasWork() ? 'success' : 'empty';
         status = 'Assigned. In-app notice recorded. Email queued, not sent.';
       });
     },
@@ -223,9 +237,33 @@ export function createParishAssistanceShell({session, client} = {}) {
           decision: 'ACCEPTED'
         });
         queue = await client.ministerQueue();
+        if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        returnRoute = 'queue';
         route = 'queue';
-        phase = 'success';
-        status = 'Minister accepted. Still not a live email.';
+        phase = queueHasWork() ? 'success' : 'empty';
+        status = 'Minister accepted. Open accepted work to propose an appointment. Email stays queued.';
+      });
+    },
+    async acceptAndOpen(assignmentId) {
+      return run(async () => {
+        const listed = [...(queue.proposed_assignments || []), ...(queue.accepted_assignments || [])];
+        const current = listed.find((item) => item.assignment_id === assignmentId);
+        await client.decide({
+          requestId: newRequestId('pas'),
+          assignmentId,
+          decision: 'ACCEPTED'
+        });
+        queue = await client.ministerQueue();
+        if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        const requestId = current?.request_id
+          || queue.accepted_assignments.find((item) => item.assignment_id === assignmentId)?.request_id;
+        if (!requestId) throw new Error('Accepted assignment is missing a request.');
+        returnRoute = 'queue';
+        route = 'notices';
+        selected = await client.getRequest(requestId);
+        const notices = selected.notices || [];
+        phase = notices.length || selected.appointments?.length || selected.status_events?.length ? 'success' : 'empty';
+        status = 'Minister accepted. Propose an appointment from this request. Email stays queued.';
       });
     },
     async rejectAssignment(assignmentId) {
@@ -236,8 +274,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           decision: 'REJECTED'
         });
         queue = await client.ministerQueue();
+        if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        returnRoute = 'queue';
         route = 'queue';
-        phase = queue.open_requests?.length || queue.proposed_assignments?.length ? 'success' : 'empty';
+        phase = queueHasWork() ? 'success' : 'empty';
         status = 'Minister declined. The request stays in human routing.';
       });
     },
@@ -410,8 +450,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Published captions. This is not a live parish recording.';
       });
     },
-    async openNotices(requestId) {
+    async openNotices(requestId, {fromQueue} = {}) {
       return run(async () => {
+        returnRoute = fromQueue ? 'queue' : 'home';
         route = 'notices';
         selected = await client.getRequest(requestId);
         const notices = selected.notices || [];
@@ -419,6 +460,18 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = notices.some((item) => item.channel === 'EMAIL_QUEUED')
           ? 'Notices include EMAIL_QUEUED. No live email was sent.'
           : 'No queued notices yet.';
+      });
+    },
+    async openQueueRequest(requestId) {
+      return run(async () => {
+        returnRoute = 'queue';
+        route = 'notices';
+        selected = await client.getRequest(requestId);
+        const notices = selected.notices || [];
+        phase = notices.length || selected.appointments?.length || selected.status_events?.length ? 'success' : 'empty';
+        status = notices.some((item) => item.channel === 'EMAIL_QUEUED')
+          ? 'Notices include EMAIL_QUEUED. No live email was sent.'
+          : 'Open request. Assign from the queue. Email stays queued.';
       });
     },
     openTriage() {
@@ -429,6 +482,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       return view();
     },
     openHome() {
+      returnRoute = 'home';
       route = 'home';
       phase = categories.length ? 'success' : 'empty';
       return view();

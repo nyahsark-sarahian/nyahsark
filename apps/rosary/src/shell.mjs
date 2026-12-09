@@ -10,6 +10,70 @@ const MYSTERY_SET = {
 };
 export const TOTAL_BEADS = 59;
 
+export const DECADE_TITLES = {
+  Joyful: [
+    'The Annunciation',
+    'The Visitation',
+    'The Nativity',
+    'The Presentation',
+    'The Finding in the Temple'
+  ],
+  Sorrowful: [
+    'The Agony in the Garden',
+    'The Scourging at the Pillar',
+    'The Crowning with Thorns',
+    'The Carrying of the Cross',
+    'The Crucifixion'
+  ],
+  Glorious: [
+    'The Resurrection',
+    'The Ascension',
+    'The Descent of the Holy Spirit',
+    'The Assumption',
+    'The Coronation of Mary'
+  ],
+  Luminous: [
+    'The Baptism in the Jordan',
+    'The Wedding at Cana',
+    'The Proclamation of the Kingdom',
+    'The Transfiguration',
+    'The Institution of the Eucharist'
+  ]
+};
+
+export function describeBead(beadIndex, mysteryName = 'Joyful') {
+  const index = Number(beadIndex) || 0;
+  const titles = DECADE_TITLES[mysteryName] || DECADE_TITLES.Joyful;
+  if (index <= 0) {
+    return {prayerName: 'Sign of the Cross', decade: 0, decadeName: 'Introduction', mysteryTitle: mysteryName, positionInDecade: 0};
+  }
+  if (index === 1) {
+    return {prayerName: 'Our Father', decade: 0, decadeName: 'Introduction', mysteryTitle: mysteryName, positionInDecade: 1};
+  }
+  if (index >= 2 && index <= 4) {
+    return {prayerName: 'Hail Mary', decade: 0, decadeName: 'Introduction', mysteryTitle: mysteryName, positionInDecade: index};
+  }
+  if (index === 5) {
+    return {prayerName: 'Glory Be', decade: 0, decadeName: 'Introduction', mysteryTitle: mysteryName, positionInDecade: 5};
+  }
+  const ranges = [[6, 16], [17, 27], [28, 38], [39, 49], [50, 59]];
+  let decade = 4;
+  for (let i = 0; i < ranges.length; i += 1) {
+    if (index >= ranges[i][0] && index <= ranges[i][1]) {
+      decade = i;
+      break;
+    }
+  }
+  const positionInDecade = index - ranges[decade][0];
+  return {
+    prayerName: positionInDecade === 0 ? 'Our Father' : 'Hail Mary',
+    decade: decade + 1,
+    decadeName: `Decade ${decade + 1}`,
+    mysteryTitle: titles[decade],
+    positionInDecade
+  };
+}
+
 function slugFromName(value) {
   const slug = String(value || '')
     .normalize('NFKC')
@@ -62,6 +126,10 @@ export function createRosaryShell({session, client} = {}) {
       prayer,
       bead: prayer?.bead_index ?? 0,
       totalBeads: TOTAL_BEADS,
+      beadGuide: describeBead(prayer?.bead_index ?? 0, mystery),
+      canAdvance: Boolean(prayer?.session_id) && prayer?.status !== 'COMPLETED' && Number(prayer?.bead_index || 0) < TOTAL_BEADS,
+      canComplete: Boolean(prayer?.session_id) && prayer?.status !== 'COMPLETED' && Number(prayer?.bead_index || 0) >= TOTAL_BEADS,
+      prayerComplete: prayer?.status === 'COMPLETED',
       reminders,
       groups,
       openGroups,
@@ -151,33 +219,38 @@ export function createRosaryShell({session, client} = {}) {
         if (prayer.illuminated) throw new Error('Rosary app refused a hardware lighting claim.');
         route = 'pray';
         phase = 'success';
-        status = `${mystery} mysteries. Bead ${prayer.bead_index} of ${TOTAL_BEADS}. No hardware.`;
+        const startedGuide = describeBead(prayer.bead_index, mystery);
+        status = `${mystery}: ${startedGuide.prayerName}. ${startedGuide.decadeName}. Bead ${prayer.bead_index} of ${TOTAL_BEADS}. No hardware.`;
       });
     },
     async advanceBead() {
       return run(async () => {
         if (!prayer?.session_id) throw new Error('Start a prayer session first.');
+        if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');
+        if (Number(prayer.bead_index) >= TOTAL_BEADS) throw new Error('Final bead reached. Complete this session.');
         prayer = await client.advancePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayer.session_id
         });
         route = 'pray';
         phase = 'success';
-        status = prayer.bead_index >= TOTAL_BEADS
-          ? `${mystery} complete. You may finish this session.`
-          : `${mystery} bead ${prayer.bead_index} of ${TOTAL_BEADS}.`;
+        const guide = describeBead(prayer.bead_index, mystery);
+        status = Number(prayer.bead_index) >= TOTAL_BEADS
+          ? `${mystery}: ${guide.mysteryTitle}. Final bead. You may complete this session.`
+          : `${mystery}: ${guide.mysteryTitle}. ${guide.prayerName}. ${guide.decadeName}. Bead ${prayer.bead_index} of ${TOTAL_BEADS}.`;
       });
     },
     async completePray() {
       return run(async () => {
         if (!prayer?.session_id) throw new Error('Start a prayer session first.');
+        if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');
         prayer = await client.completePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayer.session_id
         });
         route = 'pray';
         phase = prayer.status === 'COMPLETED' ? 'success' : 'error';
-        status = 'Prayer session completed on the Worker. Nothing was emailed.';
+        status = 'Prayer completed. Hardware stays off. Nothing was emailed.';
       });
     },
     async openReminders() {

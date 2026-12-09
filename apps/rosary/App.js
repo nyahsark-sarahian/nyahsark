@@ -77,10 +77,27 @@ export default function App() {
 
         {view.route === 'pray' ? (
           <>
-            <Body>{view.mystery} · bead {view.bead} of {view.totalBeads}</Body>
+            <Body>
+              {view.prayerComplete
+                ? `${view.mystery} mysteries completed.`
+                : `${view.mystery}: ${view.beadGuide?.mysteryTitle || view.mystery}`}
+            </Body>
+            <Muted>
+              {view.prayerComplete
+                ? 'Hardware stays off. Nothing was emailed.'
+                : `${view.beadGuide?.decadeName || 'Introduction'} · ${view.beadGuide?.prayerName || 'Sign of the Cross'} · bead ${view.bead} of ${view.totalBeads}`}
+            </Muted>
             <Muted>Illuminated beads: no. Hardware: unavailable.</Muted>
-            <PrimaryButton label="Advance bead" onPress={() => run(() => shell.advanceBead())} />
-            <PrimaryButton label="Complete session" onPress={() => run(() => shell.completePray())} />
+            <PrimaryButton
+              label="Advance bead"
+              onPress={() => run(() => shell.advanceBead())}
+              disabled={view.phase === 'loading' || !view.canAdvance}
+            />
+            <PrimaryButton
+              label="Complete session"
+              onPress={() => run(() => shell.completePray())}
+              disabled={view.phase === 'loading' || !view.canComplete}
+            />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

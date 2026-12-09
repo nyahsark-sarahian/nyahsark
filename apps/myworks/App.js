@@ -137,18 +137,36 @@ export default function App() {
           </>
         ) : null}
 
-        {view.route === 'requests' || view.route === 'priest-queue' ? (
+        {view.route === 'requests' ? (
           <>
-            <Body>{view.route === 'priest-queue' ? 'Priest queue. Review is human. Nothing is dispatched.' : 'Your pastoral requests'}</Body>
+            <Body>Your pastoral requests</Body>
             <Muted>{view.status}</Muted>
-            {(view.route === 'priest-queue' ? view.priestQueue : view.requests).map((item) => (
+            {view.requests.map((item) => (
               <Card
                 key={item.request_id}
                 title={item.category}
                 meta={`${item.status} · availability promised: false`}
-                onPress={view.route === 'requests' ? () => run(() => shell.openRequestDetail(item.request_id)) : undefined}
+                onPress={() => run(() => shell.openRequestDetail(item.request_id))}
               />
             ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'priest-queue' ? (
+          <>
+            <Body>Priest human queue. Call 911 for an emergency. Review is human. Nothing is dispatched.</Body>
+            <Muted>{view.status}</Muted>
+            {view.priestQueue.map((item) => (
+              <Card
+                key={item.request_id}
+                title={item.category}
+                meta={`${item.status} · ${item.urgency || 'ROUTINE'} · dispatch: false · tap to review`}
+                onPress={() => run(() => shell.openPriestReview(item.request_id))}
+                accessibilityHint="Open human priest review"
+              />
+            ))}
+            <PrimaryButton label="Refresh queue" onPress={() => run(() => shell.openPriestQueue())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -161,6 +179,27 @@ export default function App() {
               title={view.selectedRequest?.status}
               meta={`${view.selectedRequest?.summary} · dispatch: false`}
             />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'priest-review' ? (
+          <>
+            <Body>Human priest review. Call 911 for an emergency. No dispatch.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedRequest?.category || 'Pastoral request'}
+              meta={[
+                view.selectedRequest?.summary,
+                `Status: ${view.selectedRequest?.status || 'SUBMITTED'}`,
+                `Urgency: ${view.selectedRequest?.urgency || 'ROUTINE'}`,
+                `Routing: ${view.selectedRequest?.routing || 'HUMAN'}`,
+                `Dispatch: ${String(Boolean(view.selectedRequest?.dispatch))}`,
+                `Availability promised: ${String(Boolean(view.selectedRequest?.immediate_availability_promised))}`,
+                view.selectedRequest?.emergency_guidance
+              ].filter(Boolean).join('\n')}
+            />
+            <PrimaryButton label="Back to priest queue" onPress={() => run(() => shell.openPriestQueue())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

@@ -71,7 +71,7 @@ export default function App() {
             <PrimaryButton label="Saved parishes" onPress={() => run(() => shell.openSaved())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Annual budget" onPress={() => run(() => shell.openBudget())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Recurring plans" onPress={() => run(() => shell.openPlans())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Named intents" onPress={() => run(() => shell.openIntents())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Giving history" onPress={() => run(() => shell.openHistory())} disabled={view.phase === 'loading'} />
             <Muted>{view.status}</Muted>
             {view.parishes.map((parish) => (
               <Card
@@ -254,29 +254,52 @@ export default function App() {
           </>
         ) : null}
 
-        {view.route === 'intents' ? (
+        {view.route === 'intents' || view.route === 'history' ? (
           <>
-            <Body>Named uncharged intents</Body>
+            <Body>{view.route === 'history' ? 'Giving history' : 'Named uncharged intents'}</Body>
             <Muted>{view.status}</Muted>
+            {view.route === 'history' && view.confirmation?.donor_reference ? (
+              <Card
+                title={view.confirmation.donor_reference}
+                meta={`Confirmation · ${(Number(view.confirmation.amount_cents || 0) / 100).toFixed(2)} ${view.confirmation.currency_code || 'USD'} · charged: false · email: false`}
+                onPress={() => run(() => shell.openConfirmation(view.confirmation.donor_reference))}
+                accessibilityHint="Open in-app confirmation"
+              />
+            ) : null}
             {(view.intents || []).map((item) => (
               <Card
                 key={item.intent_id}
                 title={item.donor_reference}
                 meta={`${item.visibility} · ${(item.amount_cents / 100).toFixed(2)} · charged: ${String(Boolean(item.charged))}`}
+                onPress={() => run(() => shell.openHistoryItem(item))}
+                accessibilityHint="Open recorded intent"
               />
             ))}
+            {view.confirmation?.donor_reference || (view.intents || []).length ? (
+              <PrimaryButton label="Annual statement" onPress={() => run(() => shell.openStatement())} disabled={view.phase === 'loading'} />
+            ) : null}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}
 
         {view.route === 'statement' ? (
           <>
-            <Body>Annual statement</Body>
+            <Body>Annual statement. Recorded intents only. Not a payment receipt.</Body>
             <Muted>{view.status}</Muted>
             <Card
               title={view.statement?.donor_reference || 'No statement'}
-              meta={`Receipt: ${String(Boolean(view.statement?.is_payment_receipt))} · tax: ${String(Boolean(view.statement?.is_tax_substantiation))} · charged: false`}
+              meta={`Year ${view.statement?.statement_year || 2026} · ${view.statement?.intent_count || 0} intents · ${(Number(view.statement?.recorded_amount_cents || 0) / 100).toFixed(2)} USD · receipt: false · tax: false`}
             />
+            {(view.statement?.items || []).map((item) => (
+              <Card
+                key={item.intent_id}
+                title={`${item.kind} · ${(item.amount_cents / 100).toFixed(2)} ${item.currency_code || 'USD'}`}
+                meta={`${item.status} · charged: ${String(Boolean(item.charged))} · ${item.cadence || 'ONCE'}`}
+                onPress={() => run(() => shell.openHistoryItem(item))}
+                accessibilityHint="Open this recorded intent"
+              />
+            ))}
+            <PrimaryButton label="Giving history" onPress={() => run(() => shell.openHistory())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}
@@ -288,6 +311,9 @@ export default function App() {
               title={view.confirmation?.donor_reference || 'No reference'}
               meta={[
                 `Amount: ${(Number(view.confirmation?.amount_cents || 0) / 100).toFixed(2)} ${view.confirmation?.currency_code || 'USD'}`,
+                view.confirmation?.parish_id ? `Parish: ${view.confirmation.parish_id}` : null,
+                view.confirmation?.fund_id ? `Fund: ${view.confirmation.fund_id}` : null,
+                `Channel: ${view.confirmation?.channel || 'IN_APP'}`,
                 `Charged: ${String(Boolean(view.confirmation?.charged))}`,
                 `Email sent: ${String(Boolean(view.confirmation?.email_sent || view.confirmation?.live_email))}`,
                 view.confirmation?.notice
@@ -295,6 +321,7 @@ export default function App() {
             />
             <PrimaryButton label="Reload confirmation" onPress={() => run(() => shell.reloadConfirmation())} />
             <PrimaryButton label="Annual statement" onPress={() => run(() => shell.openStatement())} />
+            <PrimaryButton label="Giving history" onPress={() => run(() => shell.openHistory())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

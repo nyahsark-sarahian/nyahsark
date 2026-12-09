@@ -91,6 +91,16 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(queue.priestQueue[0].immediate_availability_promised, false);
     assert.equal(queue.dispatch, false);
     assert.equal(queue.routing, 'HUMAN');
+    assert.match(queue.status, /911/i);
+    const review = await shell.openPriestReview(queue.priestQueue[0].request_id);
+    assert.equal(review.route, 'priest-review');
+    assert.equal(review.selectedRequest.dispatch, false);
+    assert.equal(review.selectedRequest.routing, 'HUMAN');
+    assert.equal(review.selectedRequest.immediate_availability_promised, false);
+    assert.match(review.status, /911|human priest/i);
+    const backToQueue = await shell.openPriestQueue();
+    assert.equal(backToQueue.route, 'priest-queue');
+    assert.ok(backToQueue.priestQueue.length >= 1);
     shell.setCategory('HOSPITAL_VISIT');
     shell.setNotes('Hospital visit when a priest is available.');
     const hospital = await shell.submitRequest();

@@ -100,22 +100,33 @@ export default function App() {
 
         {view.route === 'queue' ? (
           <>
-            <Body>Minister queue. Human assignment only.</Body>
+            <Body>Minister queue. Human assignment only. Not 911.</Body>
             <Muted>{view.status}</Muted>
+            <Body>Open requests</Body>
             {(view.queue.open_requests || []).map((item) => (
               <Card
                 key={item.request_id}
                 title={item.summary}
-                meta={`${item.status} · tap to assign the sandbox priest`}
-                onPress={() => run(() => shell.assignOpen(item.request_id))}
+                meta={`${item.status} · tap to review before assigning`}
+                onPress={() => run(() => shell.openQueueRequest(item.request_id))}
+                accessibilityHint="Open request from the minister queue"
               />
             ))}
+            {view.queue.open_requests?.[0] ? (
+              <PrimaryButton
+                label="Assign first open request"
+                onPress={() => run(() => shell.assignOpen(view.queue.open_requests[0].request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <Body>Proposed assignments</Body>
             {(view.queue.proposed_assignments || []).map((item) => (
               <Card
                 key={item.assignment_id}
                 title={`${item.responder_role} ${item.state}`}
-                meta={`${item.reason} · tap to accept`}
-                onPress={() => run(() => shell.acceptAssignment(item.assignment_id))}
+                meta={`${item.reason} · tap to accept and open notices`}
+                onPress={() => run(() => shell.acceptAndOpen(item.assignment_id))}
+                accessibilityHint="Accept assignment and open notices"
               />
             ))}
             {view.queue.proposed_assignments?.[0] ? (
@@ -125,6 +136,17 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            <Body>Accepted work</Body>
+            {(view.queue.accepted_assignments || []).map((item) => (
+              <Card
+                key={item.assignment_id}
+                title={`${item.responder_role} ${item.state}`}
+                meta="Tap to open notices and propose an appointment"
+                onPress={() => run(() => shell.openQueueRequest(item.request_id))}
+                accessibilityHint="Open accepted assignment"
+              />
+            ))}
+            <PrimaryButton label="Refresh queue" onPress={() => run(() => shell.openMinisterQueue())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -169,6 +191,9 @@ export default function App() {
                 onPress={() => run(() => shell.cancelRequest(view.selected.request_id))}
                 disabled={view.phase === 'loading'}
               />
+            ) : null}
+            {view.returnRoute === 'queue' ? (
+              <PrimaryButton label="Back to minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
             ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>

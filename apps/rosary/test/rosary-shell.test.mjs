@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
 import {createLocalNativeApi} from '../../shared/dev-api.mjs';
 import {createRosaryApi} from '../src/client.mjs';
-import {createRosaryShell, TOTAL_BEADS} from '../src/shell.mjs';
+import {createRosaryShell, describeBead, TOTAL_BEADS} from '../src/shell.mjs';
 
 async function live() {
   const api = await createLocalNativeApi();
@@ -22,6 +22,22 @@ function deferred() {
   const promise = new Promise((ok) => { resolve = ok; });
   return {promise, resolve};
 }
+
+test('Rosary bead loop labels decades without hardware claims', () => {
+  const intro = describeBead(0, 'Joyful');
+  assert.equal(intro.prayerName, 'Sign of the Cross');
+  assert.equal(intro.decadeName, 'Introduction');
+  const firstDecade = describeBead(6, 'Joyful');
+  assert.equal(firstDecade.prayerName, 'Our Father');
+  assert.equal(firstDecade.decade, 1);
+  assert.equal(firstDecade.mysteryTitle, 'The Annunciation');
+  const luminous = describeBead(17, 'Luminous');
+  assert.equal(luminous.decade, 2);
+  assert.equal(luminous.mysteryTitle, 'The Wedding at Cana');
+  const last = describeBead(TOTAL_BEADS, 'Sorrowful');
+  assert.equal(last.decade, 5);
+  assert.equal(last.mysteryTitle, 'The Crucifixion');
+});
 
 test('Rosary member prayer UI uses Worker sessions and never claims hardware', async () => {
   const {api, shell} = await live();
@@ -45,6 +61,11 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(started.prayer.mystery_set, 'LUMINOUS');
     assert.equal(started.prayer.illuminated, false);
     assert.equal(started.prayer.bead_index, 0);
+    assert.equal(started.beadGuide.prayerName, 'Sign of the Cross');
+    assert.equal(started.beadGuide.decadeName, 'Introduction');
+    assert.equal(started.canAdvance, true);
+    assert.equal(started.canComplete, false);
+    assert.equal(started.prayerComplete, false);
     const tooSoon = await shell.completePray();
     assert.equal(tooSoon.phase, 'error');
     assert.match(tooSoon.error, /incomplete/i);
@@ -53,10 +74,20 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     for (let bead = advanced.prayer.bead_index; bead < TOTAL_BEADS; bead += 1) {
       await shell.advanceBead();
     }
+    const lastBead = shell.getView();
+    assert.equal(lastBead.prayer.bead_index, TOTAL_BEADS);
+    assert.equal(lastBead.canAdvance, false);
+    assert.equal(lastBead.canComplete, true);
     const completed = await shell.completePray();
     assert.equal(completed.phase, 'success');
     assert.equal(completed.prayer.status, 'COMPLETED');
+    assert.equal(completed.prayerComplete, true);
+    assert.equal(completed.canAdvance, false);
+    assert.equal(completed.canComplete, false);
     assert.equal(completed.hardware.lighting, false);
+    const afterComplete = await shell.advanceBead();
+    assert.equal(afterComplete.phase, 'error');
+    assert.match(afterComplete.error, /already completed/i);
     const devices = await shell.openDevices();
     assert.equal(devices.phase, 'empty');
     assert.equal(devices.devices.length, 0);

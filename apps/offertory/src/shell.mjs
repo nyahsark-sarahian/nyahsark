@@ -48,6 +48,7 @@ export function createOffertoryShell({client, session} = {}) {
       case 'budget': return 'No uncharged budget is recorded for this year.';
       case 'plans': return 'No uncharged recurring plan yet.';
       case 'intents': return 'No named uncharged intent yet.';
+      case 'history': return 'No recorded give-intent or named intent yet.';
       case 'statement': return 'No recorded intents for this year.';
       case 'confirmation': return 'Record a give-intent to see this confirmation.';
       default: return 'Nothing to show yet.';
@@ -184,7 +185,6 @@ export function createOffertoryShell({client, session} = {}) {
         selectedParish = await client.getParish(slug);
         funds = [];
         selectedFundId = '';
-        confirmation = null;
         schedule = null;
         posts = [];
         campaigns = [];
@@ -390,8 +390,9 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async openStatement() {
       return run(async () => {
-        if (!confirmation?.donor_reference) throw new Error('Record a give-intent first.');
-        statement = rejectCharged(await client.getStatement(confirmation.donor_reference, 2026));
+        const reference = confirmation?.donor_reference || intents[0]?.donor_reference;
+        if (!reference) throw new Error('Record a give-intent first.');
+        statement = rejectCharged(await client.getStatement(reference, 2026));
         if (statement.is_payment_receipt || statement.is_tax_substantiation) {
           throw new Error('Offertory app refused a payment receipt or tax substantiation.');
         }
@@ -556,6 +557,53 @@ export function createOffertoryShell({client, session} = {}) {
           : 'No named uncharged intent yet.';
       });
     },
+    async openHistory() {
+      return run(async () => {
+        route = 'history';
+        const listed = await client.listIntents();
+        intents = Array.isArray(listed.items) ? listed.items : [];
+        if (intents.some((item) => item.charged || item.payment_attempted)) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (confirmation?.donor_reference) {
+          confirmation = rejectCharged(await client.getConfirmation(confirmation.donor_reference));
+        }
+        route = 'history';
+        phase = confirmation || intents.length ? 'success' : 'empty';
+        status = confirmation || intents.length
+          ? 'Giving history. Uncharged intents and in-app confirmation. Not a payment receipt.'
+          : 'No recorded give-intent or named intent yet.';
+      });
+    },
+    async openConfirmation(reference) {
+      return run(async () => {
+        const value = String(reference || confirmation?.donor_reference || '').trim();
+        if (!value) throw new Error('Record a give-intent first.');
+        route = 'confirmation';
+        confirmation = rejectCharged(await client.getConfirmation(value));
+        route = 'confirmation';
+        phase = 'success';
+        status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
+      });
+    },
+    async openHistoryItem(item) {
+      return run(async () => {
+        const value = String(item?.donor_reference || '').trim();
+        if (!value) throw new Error('Choose a recorded intent first.');
+        route = 'confirmation';
+        try {
+          confirmation = rejectCharged(await client.getConfirmation(value));
+          route = 'confirmation';
+          phase = 'success';
+          status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
+        } catch (caught) {
+          if (!/not found/i.test(caught.message || '')) throw caught;
+          route = 'history';
+          phase = intents.length || confirmation ? 'success' : 'empty';
+          status = 'This named intent has no public confirmation outbox. It stays in giving history. Not a payment receipt.';
+        }
+      });
+    },
     async submitNamedIntent() {
       return run(async () => {
         if (!session.getSession()) throw new Error('Sign in to record a named give-intent.');
@@ -578,7 +626,6 @@ export function createOffertoryShell({client, session} = {}) {
       route = 'directory';
       phase = parishes.length ? 'success' : 'empty';
       error = null;
-      confirmation = null;
       return view();
     },
     async submitGiveIntent() {

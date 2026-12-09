@@ -44,6 +44,7 @@ export function createMyWorksShell({session, client} = {}) {
       case 'request': return 'Describe the request before submitting.';
       case 'requests': return 'No pastoral request yet.';
       case 'priest-queue': return 'No request is waiting for human priest review.';
+      case 'priest-review': return 'Choose a queue item first.';
       case 'request-detail': return 'Choose a request first.';
       case 'intentions': return 'No private prayer intention yet.';
       case 'opportunities': return 'No open mercy opportunity yet.';
@@ -303,7 +304,32 @@ export function createMyWorksShell({session, client} = {}) {
         priestQueue = Array.isArray(payload.items) ? payload.items : [];
         route = 'priest-queue';
         phase = priestQueue.length ? 'success' : 'empty';
-        status = 'Human review queue. MyWorks never promises a priest will be available.';
+        status = 'Human priest queue. Call 911 for an emergency. Nothing is dispatched.';
+      });
+    },
+    async openPriestReview(id) {
+      return run(async () => {
+        const queued = priestQueue.find((item) => item.request_id === id) || null;
+        route = 'priest-review';
+        try {
+          selectedRequest = await client.getRequest(id);
+        } catch (caught) {
+          if (!queued) throw caught;
+          selectedRequest = queued;
+        }
+        if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        selectedRequest = {
+          ...selectedRequest,
+          dispatch: false,
+          routing: 'HUMAN',
+          immediate_availability_promised: false
+        };
+        route = 'priest-review';
+        phase = 'success';
+        status = selectedRequest.emergency_guidance
+          || 'Human priest review. Call 911 for an emergency. No priest is promised.';
       });
     },
     async openIntentions() {

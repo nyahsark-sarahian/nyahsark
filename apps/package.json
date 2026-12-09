@@ -7,6 +7,7 @@
     "start:rosary": "npm start --prefix rosary",
     "start:myworks": "npm start --prefix myworks",
     "start:parish-assistance": "npm start --prefix parish-assistance",
-    "dev:offertory-api": "node ./offertory/dev-api.mjs"
+    "dev:offertory-api": "node ./offertory/dev-api.mjs",
+    "dev:api": "node ./shared/dev-api.mjs"
   }
 }

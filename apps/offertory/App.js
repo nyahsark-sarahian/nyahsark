@@ -12,6 +12,7 @@ import {
   Heading,
   Muted,
   Notice,
+  PhaseBanner,
   PrimaryButton,
   Screen
 } from '../shared/NativeChrome.js';
@@ -31,10 +32,11 @@ export default function App() {
   const [view, setView] = useState(() => shell.getView());
 
   async function run(action) {
+    setView({...shell.getView(), phase: 'loading', error: null});
     try {
       setView({...await action()});
     } catch (error) {
-      setView({...shell.getView(), error: error.message});
+      setView({...shell.getView(), phase: 'error', error: error.message});
     }
   }
 
@@ -45,11 +47,12 @@ export default function App() {
         <Muted>Catholic only · Concept 01 native app</Muted>
         <Heading>Offertory</Heading>
         <Notice>{APP_NOTICE}</Notice>
+        <PhaseBanner phase={view.phase} emptyLabel="Search the parish directory to begin." />
         <ErrorText>{view.error}</ErrorText>
 
         {view.route === 'sign-in' ? (
           <>
-            <Body>Local sign-in stub. This does not call website identity and does not create a production account.</Body>
+            <Body>Local sign-in stub. This does not call website identity.</Body>
             <Field
               label="Display name"
               value={view.displayName}
@@ -61,7 +64,7 @@ export default function App() {
 
         {view.route === 'directory' ? (
           <>
-            <Body>Signed in as {view.session?.display_name}. Search the Catholic parish directory.</Body>
+            <Body>Signed in as {view.session?.display_name}.</Body>
             <Field label="Parish or city" value={view.query} onChangeText={(value) => setView({...shell.setQuery(value)})} />
             <Field label="Country" value={view.country} onChangeText={(value) => setView({...shell.setCountry(value)})} placeholder="US" />
             <PrimaryButton label="Search directory" onPress={() => run(() => shell.searchParishes())} />
@@ -77,7 +80,7 @@ export default function App() {
                   parish.source_label ? `Source: ${parish.source_label}` : null
                 ].filter(Boolean).join(' · ')}
                 onPress={() => run(() => shell.openParish(parish.public_slug))}
-                accessibilityHint="Open parish and uncharged give-intent"
+                accessibilityHint="Open parish"
               />
             ))}
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
@@ -88,6 +91,8 @@ export default function App() {
           <>
             <Body>{view.selectedParish?.display_name}</Body>
             <Muted>{view.status}</Muted>
+            <PrimaryButton label="Mass and confession times" onPress={() => run(() => shell.openSchedule())} />
+            <PrimaryButton label="Announcements" onPress={() => run(() => shell.openPosts())} />
             {view.route === 'give' ? (
               <>
                 {view.funds.map((fund) => (
@@ -109,6 +114,32 @@ export default function App() {
               </>
             ) : null}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'schedule' ? (
+          <>
+            <Body>Mass and confession</Body>
+            <Muted>{view.status}</Muted>
+            {(view.schedule?.items || []).map((item) => (
+              <Card
+                key={item.service_time_id}
+                title={item.kind}
+                meta={`Weekday ${item.weekday} · minute ${item.start_minute} · ${item.language_code}`}
+              />
+            ))}
+            <PrimaryButton label="Back" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'posts' ? (
+          <>
+            <Body>Announcements</Body>
+            <Muted>{view.status}</Muted>
+            {view.posts.map((post) => (
+              <Card key={post.post_id} title={post.title} meta={post.body} />
+            ))}
+            <PrimaryButton label="Back" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}
 

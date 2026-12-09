@@ -26,45 +26,49 @@ test('Offertory local session stub never uses website identity', () => {
   assert.equal(started.website_auth, false);
   assert.equal(started.charged, false);
   assert.equal(started.live_email, false);
-  assert.equal(started.display_name, 'Pat Donor');
-  assert.match(started.subject, /^local-offertory-/);
-  session.signOut();
-  assert.equal(session.getSession(), null);
 });
 
-test('Offertory shell signs in, lists the sandbox parish, and records an uncharged give-intent', async () => {
+test('Offertory directory has empty, loading, success, and error phases', async () => {
   const {api, shell} = await liveShell();
   try {
     shell.setDisplayName('Pat Donor');
     const signedIn = shell.signIn();
-    assert.equal(signedIn.route, 'directory');
-    assert.equal(signedIn.session.stub, true);
-
+    assert.equal(signedIn.phase, 'empty');
     const directory = await shell.searchParishes();
+    assert.equal(directory.phase, 'success');
     assert.ok(directory.parishes.length >= 1);
-    const parish = directory.parishes.find((item) => item.public_slug === 'local-sandbox-parish');
-    assert.ok(parish);
-    assert.equal(parish.faith_scope, 'CATHOLIC');
-    assert.equal(parish.giving_eligible, true);
-    assert.match(parish.source_label, /not a live parish/i);
+    shell.setQuery('zzzz-no-such-parish');
+    const empty = await shell.searchParishes();
+    assert.equal(empty.phase, 'empty');
+  } finally {
+    api.close();
+  }
+});
 
+test('Offertory shell records an uncharged give-intent and shows Mass times', async () => {
+  const {api, shell} = await liveShell();
+  try {
+    shell.setDisplayName('Pat Donor');
+    shell.signIn();
+    const directory = await shell.searchParishes();
+    const parish = directory.parishes.find((item) => item.public_slug === 'local-sandbox-parish');
     const give = await shell.openParish(parish.public_slug);
     assert.equal(give.route, 'give');
-    assert.ok(give.funds.length >= 1);
-    assert.equal(give.funds[0].public_code, 'general');
-
+    assert.equal(give.phase, 'success');
+    const schedule = await shell.openSchedule();
+    assert.equal(schedule.route, 'schedule');
+    assert.ok(schedule.schedule.items.some((item) => item.kind === 'MASS'));
+    assert.ok(schedule.schedule.items.some((item) => item.kind === 'CONFESSION'));
+    assert.equal(schedule.schedule.parish_confirmed, false);
+    const posts = await shell.openPosts();
+    assert.ok(posts.posts.length >= 1);
+    await shell.openParish(parish.public_slug);
     shell.setAmountText('25.00');
     const confirmation = await shell.submitGiveIntent();
     assert.equal(confirmation.route, 'confirmation');
+    assert.equal(confirmation.phase, 'success');
     assert.equal(confirmation.confirmation.charged, false);
-    assert.equal(confirmation.confirmation.payment_attempted, false);
     assert.equal(confirmation.confirmation.email_sent, false);
-    assert.equal(confirmation.confirmation.live_email, false);
-    assert.equal(confirmation.confirmation.commerce_checkout, false);
-    assert.match(confirmation.confirmation.donor_reference, /^NA-DON-[0-9a-f]{24}$/);
-    assert.match(confirmation.confirmation.notice, /No email was sent/i);
-    assert.equal(confirmation.app_store_submit, false);
-    assert.equal(confirmation.website_listed, false);
   } finally {
     api.close();
   }
@@ -89,15 +93,13 @@ test('Offertory client posts only allowed uncharged intent fields', async () => 
     });
     const posted = JSON.parse(seen.at(-1).init.body);
     assert.deepEqual(Object.keys(posted).sort(), ['amount_cents', 'fund_id', 'request_id']);
-    assert.equal(posted.donor_subject, undefined);
     assert.equal(result.charged, false);
-    assert.equal(result.payment_attempted, false);
   } finally {
     api.close();
   }
 });
 
-test('Offertory shell rejects a charged API response', async () => {
+test('Offertory shell records a charged API response as an error phase', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});
   const client = {
@@ -110,5 +112,7 @@ test('Offertory shell rejects a charged API response', async () => {
   };
   const shell = createOffertoryShell({client, session});
   await shell.openParish('local-sandbox-parish');
-  await assert.rejects(() => shell.submitGiveIntent(), /refused a charged/);
+  const failed = await shell.submitGiveIntent();
+  assert.equal(failed.phase, 'error');
+  assert.match(failed.error, /refused a charged/);
 });

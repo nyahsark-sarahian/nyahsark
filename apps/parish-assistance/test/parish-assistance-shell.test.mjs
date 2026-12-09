@@ -1,25 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
+import {createLocalNativeApi} from '../../shared/dev-api.mjs';
+import {createParishAssistanceApi} from '../src/client.mjs';
 import {createParishAssistanceShell} from '../src/shell.mjs';
 
-test('Parish assistance shell saves a local draft and is not emergency routing', () => {
-  const shell = createParishAssistanceShell({
-    session: createLocalSession({appId: 'parish-assistance', storage: memoryStorage()})
+async function live() {
+  const api = await createLocalNativeApi();
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  const client = createParishAssistanceApi({
+    baseUrl: 'http://parish.local',
+    fetchImpl: (url, init) => api.handle(new Request(url, init)),
+    getSubject: () => session.getSession()?.subject
   });
-  shell.setDisplayName('Pat');
-  const home = shell.signIn();
-  assert.equal(home.emergency, false);
-  assert.match(home.status, /not 911/i);
-  shell.openRequest();
-  shell.setCategoryId('homebound');
-  shell.setNotes('Homebound Communion when a minister is available.');
-  const saved = shell.saveDraft();
-  assert.equal(saved.drafts[0].category_id, 'homebound');
-  assert.equal(saved.drafts[0].routed, false);
-  assert.equal(saved.drafts[0].emailed, false);
-  assert.equal(saved.charged, false);
-  assert.equal(saved.live_email, false);
-  assert.equal(saved.app_store_submit, false);
-  assert.equal(saved.website_listed, false);
+  const shell = createParishAssistanceShell({session, client});
+  return {api, shell};
+}
+
+test('Parish assistance minister queue assigns a priest and queues notices', async () => {
+  const {api, shell} = await live();
+  try {
+    assert.equal(shell.getView().phase, 'empty');
+    shell.setDisplayName('Pat');
+    const home = await shell.signIn();
+    assert.equal(home.emergency, false);
+    assert.ok(home.categories.length >= 1);
+    shell.openRequest();
+    shell.setNotes('Homebound Communion when a minister is available.');
+    const submitted = await shell.submitRequest();
+    assert.equal(submitted.phase, 'success');
+    assert.equal(submitted.requests[0].status, 'SUBMITTED');
+    const emptyQueueBeforeAssign = await shell.openMinisterQueue();
+    assert.ok(emptyQueueBeforeAssign.queue.open_requests.length >= 1);
+    const assigned = await shell.assignOpen(emptyQueueBeforeAssign.queue.open_requests[0].request_id);
+    assert.equal(assigned.phase, 'success');
+    assert.ok(assigned.queue.proposed_assignments.length >= 1);
+    const accepted = await shell.acceptAssignment(assigned.queue.proposed_assignments[0].assignment_id);
+    assert.equal(accepted.phase, 'success');
+    const notices = await shell.openNotices(submitted.requests[0].request_id);
+    assert.equal(notices.route, 'notices');
+    assert.ok(notices.selected.notices.some((item) => item.channel === 'IN_APP'));
+    assert.ok(notices.selected.notices.some((item) => item.channel === 'EMAIL_QUEUED' && item.delivery_state === 'QUEUED'));
+    assert.equal(notices.live_email, false);
+    assert.equal(notices.emergency, false);
+  } finally {
+    api.close();
+  }
 });

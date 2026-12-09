@@ -1,6 +1,7 @@
 import {StatusBar} from 'expo-status-bar';
 import {useMemo, useState} from 'react';
-import {SafeAreaView, StyleSheet} from 'react-native';
+import {Platform, SafeAreaView, StyleSheet} from 'react-native';
+import {resolveApiBase} from '../shared/api-base.mjs';
 import {createLocalSession, memoryStorage} from '../shared/session.mjs';
 import {APP_NOTICE, theme} from '../shared/theme.mjs';
 import {
@@ -11,22 +12,31 @@ import {
   Heading,
   Muted,
   Notice,
+  PhaseBanner,
   PrimaryButton,
   Screen
 } from '../shared/NativeChrome.js';
+import {createParishAssistanceApi} from './src/client.mjs';
 import {createParishAssistanceShell} from './src/shell.mjs';
 
 export default function App() {
-  const shell = useMemo(() => createParishAssistanceShell({
-    session: createLocalSession({appId: 'parish-assistance', storage: memoryStorage()})
-  }), []);
+  const session = useMemo(() => createLocalSession({appId: 'parish-assistance', storage: memoryStorage()}), []);
+  const client = useMemo(() => createParishAssistanceApi({
+    baseUrl: resolveApiBase({
+      env: typeof process !== 'undefined' ? process.env : {},
+      platform: Platform.OS
+    }),
+    getSubject: () => session.getSession()?.subject
+  }), [session]);
+  const shell = useMemo(() => createParishAssistanceShell({session, client}), [session, client]);
   const [view, setView] = useState(() => shell.getView());
 
-  function run(action) {
+  async function run(action) {
+    setView({...shell.getView(), phase: 'loading', error: null});
     try {
-      setView({...action()});
+      setView({...await action()});
     } catch (error) {
-      setView({...shell.getView(), error: error.message});
+      setView({...shell.getView(), phase: 'error', error: error.message});
     }
   }
 
@@ -37,11 +47,12 @@ export default function App() {
         <Muted>Catholic only · Concept 08 native app</Muted>
         <Heading>Parish assistance</Heading>
         <Notice>{APP_NOTICE}</Notice>
+        <PhaseBanner phase={view.phase} emptyLabel="Sign in to request help or open the minister queue." />
         <ErrorText>{view.error}</ErrorText>
 
         {view.route === 'sign-in' ? (
           <>
-            <Body>Local sign-in stub. Call local emergency services for immediate danger. This app is not 911.</Body>
+            <Body>Call local emergency services for immediate danger. Notices stay queued. No live email.</Body>
             <Field label="Display name" value={view.displayName} onChangeText={(value) => setView({...shell.setDisplayName(value)})} />
             <PrimaryButton label="Start local session" onPress={() => run(() => shell.signIn())} />
           </>
@@ -51,28 +62,73 @@ export default function App() {
           <>
             <Body>Signed in as {view.session?.display_name}.</Body>
             <Muted>{view.status}</Muted>
-            {view.drafts.map((draft) => (
-              <Card key={draft.draft_id} title={draft.category_id} meta={`${draft.status} · routed: ${String(draft.routed)}`} />
+            {view.requests.map((item) => (
+              <Card
+                key={item.request_id}
+                title={item.status}
+                meta={item.summary}
+                onPress={() => run(() => shell.openNotices(item.request_id))}
+              />
             ))}
-            <PrimaryButton label="New assistance request" onPress={() => run(() => shell.openRequest())} />
-            <PrimaryButton label="Sign out" onPress={() => run(() => shell.signOut())} />
+            <PrimaryButton label="New assistance request" onPress={() => setView({...shell.openRequest()})} />
+            <PrimaryButton label="Minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
+            <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
 
         {view.route === 'request' ? (
           <>
-            <Body>Local intake. Existing parish-assistance schema is not duplicated.</Body>
+            <Body>Existing parish-assistance schema. Not 911.</Body>
             {view.categories.map((category) => (
               <Card
-                key={category.id}
-                title={category.label}
-                meta={category.id === view.categoryId ? 'Selected' : 'Tap to select'}
-                onPress={() => run(() => shell.setCategoryId(category.id))}
+                key={category.category_id}
+                title={category.display_name}
+                meta={category.category_id === view.categoryId ? 'Selected' : 'Tap to select'}
+                onPress={() => setView({...shell.setCategoryId(category.category_id)})}
               />
             ))}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
-            <PrimaryButton label="Save local draft" onPress={() => run(() => shell.saveDraft())} />
-            <PrimaryButton label="Home" onPress={() => run(() => shell.openHome())} />
+            <PrimaryButton label="Submit request" onPress={() => run(() => shell.submitRequest())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'queue' ? (
+          <>
+            <Body>Minister queue. Human assignment only.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.queue.open_requests || []).map((item) => (
+              <Card
+                key={item.request_id}
+                title={item.summary}
+                meta={`${item.status} · tap to assign the sandbox priest`}
+                onPress={() => run(() => shell.assignOpen(item.request_id))}
+              />
+            ))}
+            {(view.queue.proposed_assignments || []).map((item) => (
+              <Card
+                key={item.assignment_id}
+                title={`${item.responder_role} ${item.state}`}
+                meta={item.reason}
+                onPress={() => run(() => shell.acceptAssignment(item.assignment_id))}
+              />
+            ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'notices' ? (
+          <>
+            <Body>Queued notices</Body>
+            <Muted>{view.status}</Muted>
+            {(view.selected?.notices || []).map((item) => (
+              <Card
+                key={item.delivery_id}
+                title={`${item.channel} · ${item.delivery_state}`}
+                meta={item.safe_copy}
+              />
+            ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
       </Screen>

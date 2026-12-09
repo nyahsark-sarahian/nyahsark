@@ -1,13 +1,24 @@
 import {APP_NOTICE} from '../../shared/theme.mjs';
 import {newRequestId} from '../../shared/ids.mjs';
 
-export function createMyWorksShell({session} = {}) {
-  if (!session) throw new Error('MyWorks session is required');
+export const PASTORAL_CATEGORIES = [
+  'PRIEST_ASSISTANCE',
+  'HOMEBOUND_COMMUNION',
+  'HOSPITAL_VISIT',
+  'NONEMERGENCY_APPOINTMENT'
+];
+
+export function createMyWorksShell({session, client} = {}) {
+  if (!session || !client) throw new Error('MyWorks session and client are required');
   let route = session.getSession() ? 'home' : 'sign-in';
+  let phase = 'empty';
   let displayName = session.getSession()?.display_name || '';
-  let category = 'pastoral';
+  let profile = null;
+  let category = 'PRIEST_ASSISTANCE';
   let notes = '';
-  let drafts = [];
+  let churches = [];
+  let requests = [];
+  let priestQueue = [];
   let error = null;
   let status = APP_NOTICE;
 
@@ -15,20 +26,38 @@ export function createMyWorksShell({session} = {}) {
     return {
       app: 'myworks',
       route,
+      phase,
       displayName,
+      profile,
       category,
+      categories: PASTORAL_CATEGORIES,
       notes,
-      drafts,
-      churches: [],
+      churches,
+      requests,
+      priestQueue,
       error,
       status,
       session: session.getSession(),
       charged: false,
       live_email: false,
       dispatch: false,
+      routing: 'HUMAN',
       app_store_submit: false,
       website_listed: false
     };
+  }
+
+  async function run(work) {
+    phase = 'loading';
+    error = null;
+    try {
+      await work();
+      return view();
+    } catch (caught) {
+      phase = 'error';
+      error = caught.message;
+      return view();
+    }
   }
 
   return {
@@ -45,51 +74,79 @@ export function createMyWorksShell({session} = {}) {
       notes = value;
       return view();
     },
-    signIn() {
-      error = null;
-      session.signIn({displayName});
-      route = 'home';
-      status = 'Local session stub only. Owner-only Worker APIs are not called.';
-      return view();
+    async signIn() {
+      return run(async () => {
+        session.signIn({displayName});
+        profile = await client.createProfile({
+          requestId: newRequestId('myw'),
+          displayName
+        });
+        route = 'home';
+        phase = 'success';
+        status = 'Lay Catholic profile. Priest routing stays human. No dispatch.';
+      });
     },
     signOut() {
       session.signOut();
       route = 'sign-in';
-      drafts = [];
+      phase = 'empty';
+      profile = null;
+      churches = [];
+      requests = [];
+      priestQueue = [];
       notes = '';
       error = null;
       status = APP_NOTICE;
       return view();
     },
-    openChurches() {
-      route = 'churches';
-      status = 'Participating churches stay on the existing Worker schema. This native shell does not call /api/admin.';
-      return view();
+    async openChurches() {
+      return run(async () => {
+        const payload = await client.listChurches();
+        churches = Array.isArray(payload.items) ? payload.items : [];
+        route = 'churches';
+        phase = churches.length ? 'success' : 'empty';
+        status = churches.length
+          ? 'Directory-verified Catholic churches only.'
+          : 'No verified participating church is listed yet.';
+      });
     },
     openRequest() {
       route = 'request';
-      status = 'Pastoral requests are local drafts. This is not emergency dispatch and not a live email.';
+      phase = 'empty';
+      status = 'Human priest routing. Not 911. No immediate availability.';
       return view();
     },
-    saveDraft() {
-      if (!session.getSession()) throw new Error('Sign in to save a local draft.');
+    async submitRequest() {
       const text = String(notes || '').trim();
-      if (!text) throw new Error('Describe the request before saving a local draft.');
-      drafts = [{
-        draft_id: newRequestId('myw'),
-        category,
-        notes: text,
-        status: 'LOCAL_DRAFT',
-        dispatched: false,
-        emailed: false
-      }, ...drafts];
-      notes = '';
-      status = 'Draft saved on this device only.';
-      route = 'home';
-      return view();
+      if (!text) throw new Error('Describe the request before submitting.');
+      return run(async () => {
+        const created = await client.createRequest({
+          requestId: newRequestId('myw'),
+          category,
+          summary: text
+        });
+        if (created.dispatch || created.immediate_availability_promised) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        notes = '';
+        requests = [created, ...requests];
+        route = 'home';
+        phase = 'success';
+        status = created.emergency_guidance || 'Submitted for human priest routing. Not dispatched.';
+      });
+    },
+    async openPriestQueue() {
+      return run(async () => {
+        const payload = await client.priestQueue();
+        priestQueue = Array.isArray(payload.items) ? payload.items : [];
+        route = 'priest-queue';
+        phase = priestQueue.length ? 'success' : 'empty';
+        status = 'Human review queue. MyWorks never promises a priest will be available.';
+      });
     },
     openHome() {
       route = 'home';
+      phase = profile ? 'success' : 'empty';
       return view();
     }
   };

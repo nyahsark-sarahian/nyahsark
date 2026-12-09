@@ -1,6 +1,7 @@
 import {StatusBar} from 'expo-status-bar';
 import {useMemo, useState} from 'react';
-import {SafeAreaView, StyleSheet} from 'react-native';
+import {Platform, SafeAreaView, StyleSheet} from 'react-native';
+import {resolveApiBase} from '../shared/api-base.mjs';
 import {createLocalSession, memoryStorage} from '../shared/session.mjs';
 import {APP_NOTICE, theme} from '../shared/theme.mjs';
 import {
@@ -11,22 +12,31 @@ import {
   Heading,
   Muted,
   Notice,
+  PhaseBanner,
   PrimaryButton,
   Screen
 } from '../shared/NativeChrome.js';
+import {createMyWorksApi} from './src/client.mjs';
 import {createMyWorksShell} from './src/shell.mjs';
 
 export default function App() {
-  const shell = useMemo(() => createMyWorksShell({
-    session: createLocalSession({appId: 'myworks', storage: memoryStorage()})
-  }), []);
+  const session = useMemo(() => createLocalSession({appId: 'myworks', storage: memoryStorage()}), []);
+  const client = useMemo(() => createMyWorksApi({
+    baseUrl: resolveApiBase({
+      env: typeof process !== 'undefined' ? process.env : {},
+      platform: Platform.OS
+    }),
+    getSubject: () => session.getSession()?.subject
+  }), [session]);
+  const shell = useMemo(() => createMyWorksShell({session, client}), [session, client]);
   const [view, setView] = useState(() => shell.getView());
 
-  function run(action) {
+  async function run(action) {
+    setView({...shell.getView(), phase: 'loading', error: null});
     try {
-      setView({...action()});
+      setView({...await action()});
     } catch (error) {
-      setView({...shell.getView(), error: error.message});
+      setView({...shell.getView(), phase: 'error', error: error.message});
     }
   }
 
@@ -37,44 +47,62 @@ export default function App() {
         <Muted>Catholic only · Concept 03 native app</Muted>
         <Heading>MyWorks</Heading>
         <Notice>{APP_NOTICE}</Notice>
+        <PhaseBanner phase={view.phase} emptyLabel="Create a lay profile to continue." />
         <ErrorText>{view.error}</ErrorText>
 
         {view.route === 'sign-in' ? (
           <>
-            <Body>Local sign-in stub. This is not priest dispatch and does not use website identity.</Body>
+            <Body>Lay Catholic profile. Priest routing is human. This is not dispatch.</Body>
             <Field label="Display name" value={view.displayName} onChangeText={(value) => setView({...shell.setDisplayName(value)})} />
-            <PrimaryButton label="Start local session" onPress={() => run(() => shell.signIn())} />
+            <PrimaryButton label="Create lay profile" onPress={() => run(() => shell.signIn())} />
           </>
         ) : null}
 
         {view.route === 'home' ? (
           <>
-            <Body>Signed in as {view.session?.display_name}.</Body>
+            <Body>Signed in as {view.profile?.display_name || view.session?.display_name}.</Body>
             <Muted>{view.status}</Muted>
-            {view.drafts.map((draft) => (
-              <Card key={draft.draft_id} title={`${draft.category} draft`} meta={`${draft.status} · dispatched: ${String(draft.dispatched)}`} />
+            {view.requests.map((item) => (
+              <Card key={item.request_id} title={item.category} meta={`${item.status} · dispatch: false · ${item.summary}`} />
             ))}
             <PrimaryButton label="Churches" onPress={() => run(() => shell.openChurches())} />
-            <PrimaryButton label="Request assistance" onPress={() => run(() => shell.openRequest())} />
-            <PrimaryButton label="Sign out" onPress={() => run(() => shell.signOut())} />
+            <PrimaryButton label="Request priest assistance" onPress={() => setView({...shell.openRequest()})} />
+            <PrimaryButton label="Priest human queue" onPress={() => run(() => shell.openPriestQueue())} />
+            <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
 
         {view.route === 'churches' ? (
           <>
-            <Body>No public church directory is called from this shell.</Body>
+            <Body>Participating churches</Body>
             <Muted>{view.status}</Muted>
-            <PrimaryButton label="Home" onPress={() => run(() => shell.openHome())} />
+            {view.churches.map((church) => (
+              <Card key={church.church_id} title={church.display_name} meta={`${church.city}, ${church.region} · ${church.source_label}`} />
+            ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
 
         {view.route === 'request' ? (
           <>
-            <Body>Local draft only. Not Anointing dispatch. Not a live email.</Body>
-            <Field label="Category" value={view.category} onChangeText={(value) => setView({...shell.setCategory(value)})} />
+            <Body>Human routing only. Call 911 for an emergency. No priest is promised.</Body>
+            {view.categories.map((name) => (
+              <Card key={name} title={name} meta={name === view.category ? 'Selected' : 'Tap to select'} onPress={() => setView({...shell.setCategory(name)})} />
+            ))}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
-            <PrimaryButton label="Save local draft" onPress={() => run(() => shell.saveDraft())} />
-            <PrimaryButton label="Home" onPress={() => run(() => shell.openHome())} />
+            <PrimaryButton label="Submit for human routing" onPress={() => run(() => shell.submitRequest())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'priest-queue' ? (
+          <>
+            <Body>Priest queue. Review is human. Nothing is dispatched.</Body>
+            <Muted>{view.status}</Muted>
+            {view.priestQueue.map((item) => (
+              <Card key={item.request_id} title={item.category} meta={`${item.urgency} · ${item.status} · availability promised: false`} />
+            ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
       </Screen>

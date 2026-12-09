@@ -1,0 +1,38 @@
+import {createJsonClient} from '../../shared/http-client.mjs';
+
+export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
+  const inner = createJsonClient({baseUrl, fetchImpl});
+  function json(path, init = {}) {
+    const subject = getSubject?.();
+    return inner.json(path, init, subject ? {'X-Nyahsark-App-Subject': subject} : {});
+  }
+  return {
+    createAccount({requestId, displayName}) {
+      return json('/api/rosary/accounts', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId, display_name: displayName})
+      });
+    },
+    me() {
+      return json('/api/rosary/accounts/me');
+    },
+    startPrayer({requestId, mysterySet}) {
+      return json('/api/rosary/prayer-sessions', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId, mystery_set: mysterySet})
+      });
+    },
+    advancePrayer({requestId, sessionId}) {
+      return json(`/api/rosary/prayer-sessions/${encodeURIComponent(sessionId)}/advance`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
+    completePrayer({requestId, sessionId}) {
+      return json(`/api/rosary/prayer-sessions/${encodeURIComponent(sessionId)}/complete`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    }
+  };
+}

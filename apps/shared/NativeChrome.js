@@ -43,6 +43,24 @@ export function ErrorText({children}) {
   );
 }
 
+export function PhaseBanner({phase, emptyLabel = 'Nothing to show yet.'}) {
+  const label = {
+    empty: emptyLabel,
+    loading: 'Loading…',
+    error: 'Something went wrong.',
+    success: 'Ready.'
+  }[phase] || phase;
+  return (
+    <Text
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={`Status: ${label}`}
+      style={phase === 'error' ? styles.error : styles.muted}
+    >
+      {label}
+    </Text>
+  );
+}
+
 export function Field({label, value, onChangeText, placeholder, keyboardType, accessibilityHint}) {
   return (
     <View style={styles.field}>

@@ -121,3 +121,30 @@ END;
 
 CREATE INDEX IF NOT EXISTS family_invitation_decline_invitation
  ON family_invitation_decline_commands(invitation_id);
+
+CREATE TABLE IF NOT EXISTS member_sandbox_cart_quantity_commands(
+ id TEXT PRIMARY KEY CHECK(length(id) BETWEEN 8 AND 80),
+ line_id TEXT NOT NULL CHECK(length(line_id) BETWEEN 8 AND 80),
+ account_id TEXT NOT NULL REFERENCES member_accounts(id) ON DELETE RESTRICT,
+ request_id TEXT NOT NULL CHECK(length(request_id) BETWEEN 8 AND 80),
+ request_hash TEXT NOT NULL CHECK(length(request_hash)=64 AND request_hash NOT GLOB '*[^0-9a-f]*'),
+ quantity INTEGER NOT NULL CHECK(typeof(quantity)='integer' AND quantity BETWEEN 1 AND 99),
+ result_json TEXT NOT NULL CHECK(json_valid(result_json) AND length(result_json)<=4000),
+ created_at INTEGER NOT NULL DEFAULT(unixepoch()),
+ UNIQUE(request_id)
+);
+
+CREATE TRIGGER IF NOT EXISTS member_sandbox_cart_quantity_command_immutable_update
+BEFORE UPDATE ON member_sandbox_cart_quantity_commands
+BEGIN
+  SELECT RAISE(ABORT,'MEMBER_SANDBOX_CART_QUANTITY_COMMAND_IMMUTABLE');
+END;
+
+CREATE TRIGGER IF NOT EXISTS member_sandbox_cart_quantity_command_immutable_delete
+BEFORE DELETE ON member_sandbox_cart_quantity_commands
+BEGIN
+  SELECT RAISE(ABORT,'MEMBER_SANDBOX_CART_QUANTITY_COMMAND_IMMUTABLE');
+END;
+
+CREATE INDEX IF NOT EXISTS member_sandbox_cart_quantity_line
+ ON member_sandbox_cart_quantity_commands(line_id,account_id);

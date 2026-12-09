@@ -40,6 +40,13 @@
       <label>Token<input name="invitation_token" type="text" required minlength="16" maxlength="120" autocomplete="off"></label>
       <button class="button" type="submit">Accept invitation token</button>
     </form>
+    <form id="invite-form" class="panel" hidden>
+      <h2>Invite a member</h2>
+      <p>Family administrators can invite a signed-in handle. Faith is never inferred. The invitation token is not shown here.</p>
+      <input type="hidden" name="family_id">
+      <label>Invitee handle<input name="invitee_handle" type="text" required minlength="3" maxlength="48" autocomplete="off"></label>
+      <button class="button" type="submit">Send invitation</button>
+    </form>
     <form id="person-form" class="panel" hidden>
       <h2>Add a family person</h2>
       <input type="hidden" name="family_id">

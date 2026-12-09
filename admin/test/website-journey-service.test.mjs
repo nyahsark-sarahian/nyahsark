@@ -16,6 +16,7 @@ import {createVaultProject} from '../src/vault-project-service.js';
 import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
+  createMemberFamilyInvitation,
   createMemberArtisanSubmission,
   createMemberFamilyCalendarEvent,
   createMemberFamilyComment,
@@ -46,7 +47,8 @@ import {
   quoteMemberCatholicCart,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
-  sandboxMemberCheckout
+  sandboxMemberCheckout,
+  setMemberCatholicCartLineQuantity
 } from '../src/website-journey-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
 
@@ -214,13 +216,24 @@ test('Catholic member cart is server-owned and sandbox checkout never charges or
     membershipId
   });
   assert.equal(replayedLine.idempotent, true);
-  await assert.rejects(
-    () => addMemberCatholicCartLine(DB, buyer, env, {
-      requestId: 'journey-cart-add-line-002',
-      membershipId
-    }),
-    (error) => error.status === 409
-  );
+  const increased = await addMemberCatholicCartLine(DB, buyer, env, {
+    requestId: 'journey-cart-add-line-002',
+    membershipId
+  });
+  assert.equal(increased.quantity, 2);
+  assert.equal(increased.line_id, added.line_id);
+  const setQuantity = await setMemberCatholicCartLineQuantity(DB, buyer, env, {
+    requestId: 'journey-cart-qty-line-001',
+    lineId: added.line_id,
+    quantity: 3
+  });
+  assert.equal(setQuantity.quantity, 3);
+  const replayedQuantity = await setMemberCatholicCartLineQuantity(DB, buyer, env, {
+    requestId: 'journey-cart-qty-line-001',
+    lineId: added.line_id,
+    quantity: 3
+  });
+  assert.equal(replayedQuantity.idempotent, true);
   await assert.rejects(
     () => addMemberCatholicCartLine(DB, buyer, env, {
       requestId: 'journey-cart-add-hebrew-1',
@@ -340,6 +353,32 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(listed.state, 'ready');
   assert.equal(listed.items[0].family_id, family.family_id);
   assert.equal(listed.pending.length, 0);
+  const invitee = await member(DB, env, ownerReady, {
+    handle: 'journey-invitee',
+    role: 'BUYER',
+    requestPrefix: 'journey-inv'
+  });
+  const sent = await createMemberFamilyInvitation(DB, ownerReady, {
+    requestId: 'journey-family-member-inv1',
+    familyId: family.family_id,
+    inviteeHandle: 'journey-invitee'
+  });
+  assert.equal(sent.status, 'PENDING');
+  assert.equal(sent.invitee_handle, 'journey-invitee');
+  assert.equal(sent.invitation_token, undefined);
+  const ownerListed = await listMemberFamily(DB, ownerReady);
+  assert.equal(ownerListed.outgoing[0].invitee_handle, 'journey-invitee');
+  assert.equal(ownerListed.outgoing[0].invitation_token, undefined);
+  await assert.rejects(
+    () => createMemberFamilyInvitation(DB, contributor, {
+      requestId: 'journey-family-member-inv2',
+      familyId: family.family_id,
+      inviteeHandle: 'journey-invitee'
+    }),
+    (error) => error.status === 403
+  );
+  const inviteePending = await listMemberFamily(DB, invitee);
+  assert.equal(inviteePending.pending[0].invitation_id, sent.invitation_id);
 
   const familyTwo = await createFamilySpace(DB, {
     requestId: 'journey-family-create-002',
@@ -509,6 +548,7 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(vacant.state, 'empty');
   assert.equal(vacant.identity_verification.enabled, false);
   assert.equal(vacant.identity_verification.status, 'DISABLED');
+  assert.deepEqual(vacant.time_entries, []);
   await createArtisanParticipantProfile(DB, {
     requestId: 'journey-artisan-profile-01',
     displayName: 'Private maker',
@@ -521,6 +561,7 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(workspace.identity_verification.enabled, false);
   assert.equal(workspace.participant.display_name, 'Private maker');
   assert.equal(workspace.assignments.length, 0);
+  assert.deepEqual(workspace.time_entries, []);
   await createArtisanAssignment(DB, {
     requestId: 'journey-artisan-asg-00001',
     participantId: workspace.participant.participant_id,
@@ -658,6 +699,10 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   const interested = await getMemberMarketplaceListing(DB, buyer, created.listing_id);
   assert.equal(interested.interested, true);
   assert.equal(interested.interest_count, 1);
+  const marketWithInterest = await getMemberMarketplace(DB, buyer);
+  assert.equal(marketWithInterest.interests[0].listing_id, created.listing_id);
+  assert.equal(marketWithInterest.interests[0].status, 'TEST_ONLY');
+  assert.equal(marketWithInterest.interests[0].payments_enabled, false);
   await assert.rejects(
     () => getMemberMarketplaceListing(DB, buyer, 'mkt-test-missing-listing-0001'),
     (error) => error.status === 404

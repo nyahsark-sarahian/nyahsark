@@ -214,6 +214,13 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(added.response.status, 201);
   assert.equal(added.payload.title, 'HTTP print');
+  const quantity = await call(env, '/api/app/cart/lines/quantity', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cart-qty-line-0001', line_id: added.payload.line_id, quantity: 2}
+  });
+  assert.equal(quantity.response.status, 200);
+  assert.equal(quantity.payload.quantity, 2);
   const filledCart = await call(env, '/api/app/cart', {token: buyer.token});
   assert.equal(filledCart.payload.state, 'ready');
   const filledCheckout = await call(env, '/api/app/checkout', {
@@ -318,6 +325,35 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(accepted.response.status, 200);
   assert.equal(accepted.payload.status, 'ACCEPTED');
   assert.equal(accepted.payload.invitation_id, invitation.invitation_id);
+  const invitee = await readyMember(env, ownerToken, {
+    handle: 'http-invitee',
+    role: 'BUYER',
+    prefix: 'http-inv'
+  });
+  const sent = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-family-invite-app-01',
+      family_id: family.family_id,
+      invitee_handle: 'http-invitee'
+    }
+  });
+  assert.equal(sent.response.status, 201);
+  assert.equal(sent.payload.invitee_handle, 'http-invitee');
+  assert.equal(sent.payload.invitation_token, undefined);
+  const stealInvite = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-invite-steal1',
+      family_id: family.family_id,
+      invitee_handle: 'http-invitee'
+    }
+  });
+  assert.equal(stealInvite.response.status, 403);
+  const inviteeList = await call(env, '/api/app/family', {token: invitee.token});
+  assert.equal(inviteeList.payload.pending[0].invitation_id, sent.payload.invitation_id);
   const familyTwo = await createFamilySpace(env.DB, {
     requestId: 'http-family-create-0002',
     displayName: 'HTTP declined family'

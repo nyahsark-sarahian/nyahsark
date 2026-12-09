@@ -14,6 +14,7 @@ import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
   createMemberArtisanSubmission,
+  createMemberFamilyInvitation,
   createMemberFamilyCalendarEvent,
   createMemberFamilyComment,
   createMemberFamilyPerson,
@@ -44,7 +45,8 @@ import {
   quoteMemberCatholicCart,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
-  sandboxMemberCheckout
+  sandboxMemberCheckout,
+  setMemberCatholicCartLineQuantity
 } from './website-journey-service.js';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -56,6 +58,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/password-change',
   '/api/app/cart',
   '/api/app/cart/lines',
+  '/api/app/cart/lines/quantity',
   '/api/app/cart/lines/remove',
   '/api/app/cart/quote',
   '/api/app/cart/switch',
@@ -64,6 +67,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/checkouts',
   '/api/app/checkout',
   '/api/app/family',
+  '/api/app/family/invitations',
   '/api/app/family/invitations/accept',
   '/api/app/family/invitations/decline',
   '/api/app/family/tree',
@@ -227,6 +231,18 @@ async function dispatchMember(request, env, url) {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/lines/quantity') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    return publicJson(await setMemberCatholicCartLineQuantity(env.DB, principal, env, {
+      requestId: body.request_id,
+      lineId: body.line_id,
+      quantity: body.quantity,
+      storefrontKey: body.storefront_key || body.storefront
+    }), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
   if (request.method === 'POST' && url.pathname === '/api/app/cart/lines/remove') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
@@ -282,6 +298,16 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/family') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberFamily(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/invitations') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyInvitation(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      inviteeHandle: body.invitee_handle
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
   }
   if (request.method === 'POST' && url.pathname === '/api/app/family/invitations/accept') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

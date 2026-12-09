@@ -4,7 +4,7 @@ import {
   getOrCreateStorefrontGuestCart,
   readStorefrontCartQuoteSnapshot
 } from './storefront-cart-service.js';
-import {acceptFamilyInvitation, listFamilySpacesForSubject} from './family-invitation-service.js';
+import {acceptFamilyInvitation, createFamilyInvitation, listFamilySpacesForSubject} from './family-invitation-service.js';
 import {createFamilyPerson, createFamilyRelationship, getFamilyTree} from './family-people-service.js';
 import {createFamilyCalendarEvent, createFamilyEventRsvp, listFamilyCalendarEvents} from './family-calendar-service.js';
 import {createFamilyPost, createFamilyPostComment, listFamilyPosts} from './family-forum-service.js';
@@ -16,6 +16,7 @@ import {createVaultDocument} from './vault-document-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
+const HANDLE_PATTERN = /^[a-z][a-z0-9-]{2,47}$/;
 const TITLE_UNSAFE = /[\p{Cc}\p{Cs}]|[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/u;
 
 function fail(status, message, details) {
@@ -174,6 +175,18 @@ export async function addMemberCatholicCartLine(database, principal, env, input)
       idempotent: true
     };
   }
+  const existingLine = await database.prepare(
+    'SELECT id,membership_id,title,quantity,cart_id FROM member_sandbox_cart_lines WHERE account_id=? AND membership_id=?'
+  ).bind(principal.accountId, item.membership_id).first();
+  if (existingLine) {
+    const nextQuantity = Number(existingLine.quantity) + 1;
+    if (nextQuantity > 99) fail(409, 'Catholic cart line quantity cannot exceed 99');
+    return setMemberCatholicCartLineQuantity(database, principal, env, {
+      requestId: addRequest,
+      lineId: existingLine.id,
+      quantity: nextQuantity
+    });
+  }
   const lineId = `sbx-line-${(await sha256Hex(`${addRequest}\nline`)).slice(0, 32)}`;
   try {
     await database.prepare(
@@ -197,6 +210,60 @@ export async function addMemberCatholicCartLine(database, principal, env, input)
     hebrew_inventory: false,
     idempotent: false
   };
+}
+
+export async function setMemberCatholicCartLineQuantity(database, principal, env, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  const quantityRequest = requestId(input?.requestId);
+  const lineId = idValue(input?.lineId, 'Line');
+  const quantity = Number(input?.quantity);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) fail(400, 'Quantity is invalid');
+  const cart = await getMemberCatholicCart(database, principal, env);
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.member-sandbox-cart-quantity.v1',
+    request_id: quantityRequest,
+    account_id: principal.accountId,
+    cart_id: cart.cart_id,
+    line_id: lineId,
+    quantity
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM member_sandbox_cart_quantity_commands WHERE request_id=?'
+  ).bind(quantityRequest).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) fail(409, 'Cart quantity retry conflicts with the original request');
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  const row = await database.prepare(
+    `SELECT id,membership_id,title,quantity,cart_id FROM member_sandbox_cart_lines
+     WHERE id=? AND account_id=? AND cart_id=?`
+  ).bind(lineId, principal.accountId, cart.cart_id).first();
+  if (!row) fail(404, 'Cart line not found');
+  const commandId = `sbx-qty-${(await sha256Hex(`${quantityRequest}\nqty`)).slice(0, 32)}`;
+  const result = {
+    line_id: row.id,
+    membership_id: row.membership_id,
+    title: row.title,
+    quantity,
+    cart_id: row.cart_id,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    charged: false,
+    live_payment: false,
+    hebrew_inventory: false
+  };
+  await database.batch([
+    database.prepare(
+      'UPDATE member_sandbox_cart_lines SET quantity=? WHERE id=? AND account_id=?'
+    ).bind(quantity, row.id, principal.accountId),
+    database.prepare(
+      `INSERT INTO member_sandbox_cart_quantity_commands(
+        id,line_id,account_id,request_id,request_hash,quantity,result_json
+      ) VALUES(?,?,?,?,?,?,?)`
+    ).bind(commandId, row.id, principal.accountId, quantityRequest, requestHash, quantity, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
 }
 
 export async function removeMemberCatholicCartLine(database, principal, env, input) {
@@ -442,6 +509,24 @@ export async function listMemberFamily(database, principal) {
     expires_at: Number(row.expires_at),
     invitation_only: true
   }));
+  const outgoingRows = await database.prepare(
+    `SELECT i.id,i.family_id,i.invitee_subject,i.expires_at,s.display_name,a.handle AS invitee_handle
+     FROM family_invitations i
+     JOIN family_spaces s ON s.id=i.family_id
+     JOIN family_memberships m ON m.family_id=i.family_id AND m.account_subject=? AND m.role='ADMIN' AND m.status='ACTIVE'
+     LEFT JOIN member_accounts a ON a.account_subject=i.invitee_subject
+     WHERE i.inviter_subject=? AND i.status='PENDING'
+     ORDER BY i.expires_at ASC LIMIT 20`
+  ).bind(principal.subject, principal.subject).all();
+  const outgoing = (outgoingRows.results || []).map((row) => ({
+    invitation_id: row.id,
+    family_id: row.family_id,
+    display_name: row.display_name,
+    invitee_handle: row.invitee_handle || null,
+    expires_at: Number(row.expires_at),
+    invitation_only: true,
+    invitation_token: undefined
+  }));
   const items = spaces.items || [];
   return {
     state: items.length ? 'ready' : 'empty',
@@ -449,7 +534,35 @@ export async function listMemberFamily(database, principal) {
     faith_inferred: false,
     pending_invitations: pending.length,
     pending,
+    outgoing_invitations: outgoing.length,
+    outgoing,
     items
+  };
+}
+
+export async function createMemberFamilyInvitation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const handle = typeof input?.inviteeHandle === 'string' ? input.inviteeHandle.trim().toLowerCase() : '';
+  if (!HANDLE_PATTERN.test(handle) || handle.includes('--')) fail(400, 'Invitee handle is invalid');
+  const invitee = await database.prepare(
+    'SELECT account_subject,handle FROM member_accounts WHERE handle=?'
+  ).bind(handle).first();
+  if (!invitee) fail(404, 'Invitee not found');
+  const created = await createFamilyInvitation(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    inviteeSubject: invitee.account_subject
+  }, memberActor(principal));
+  return {
+    invitation_id: created.invitation_id,
+    family_id: created.family_id,
+    invitee_handle: invitee.handle,
+    status: created.status,
+    expires_at: created.expires_at,
+    invitation_only: true,
+    faith_inferred: false,
+    idempotent: created.idempotent === true
   };
 }
 
@@ -740,13 +853,18 @@ export async function getMemberArtisanWorkspace(database, principal) {
       identity_verification: identityVerification,
       participant: null,
       assignments: [],
-      submissions: []
+      submissions: [],
+      time_entries: []
     };
   }
   const assignments = await listArtisanAssignments(database, row.id);
   const submissions = await database.prepare(
     `SELECT id,assignment_id,version,status,note,assisted,media_scan_state,created_at
      FROM artisan_submissions WHERE participant_id=? ORDER BY created_at DESC LIMIT 20`
+  ).bind(row.id).all();
+  const timeRows = await database.prepare(
+    `SELECT id,assignment_id,started_at,ended_at,break_seconds,status
+     FROM artisan_time_entries WHERE participant_id=? ORDER BY started_at DESC LIMIT 20`
   ).bind(row.id).all();
   return {
     state: 'ready',
@@ -769,6 +887,14 @@ export async function getMemberArtisanWorkspace(database, principal) {
       assisted: Number(item.assisted) === 1,
       media_scan_state: item.media_scan_state,
       created_at: Number(item.created_at)
+    })),
+    time_entries: (timeRows.results || []).map((item) => ({
+      time_entry_id: item.id,
+      assignment_id: item.assignment_id,
+      started_at: Number(item.started_at),
+      ended_at: item.ended_at == null ? null : Number(item.ended_at),
+      break_seconds: Number(item.break_seconds || 0),
+      status: item.status
     }))
   };
 }
@@ -872,15 +998,32 @@ export async function getMemberMarketplace(database, principal) {
     live: false,
     hebrew_invented: false
   }));
+  const interestRows = await database.prepare(
+    `SELECT i.id,i.listing_id,l.title,i.status
+     FROM marketplace_test_interests i
+     JOIN marketplace_test_listings l ON l.id=i.listing_id
+     WHERE i.account_id=? AND i.hebrew_invented=0
+     ORDER BY i.created_at DESC LIMIT 50`
+  ).bind(principal.accountId).all();
+  const interests = (interestRows.results || []).map((row) => ({
+    interest_id: row.id,
+    listing_id: row.listing_id,
+    title: row.title,
+    status: row.status,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false
+  }));
   return {
-    state: items.length ? 'ready' : 'empty',
+    state: items.length || interests.length ? 'ready' : 'empty',
     mode: 'TEST',
     payments_enabled: false,
     live: false,
     storefront_key: 'CATHOLIC_CHRISTIAN',
     hebrew_invented: false,
     can_write: principal.roles.includes('OWNER_SUPERADMIN') || principal.roles.includes('REVIEWER'),
-    items
+    items,
+    interests
   };
 }
 

@@ -67,6 +67,17 @@ function renderListings(payload) {
       list.append(row);
     }
     if (list.children.length) node.append(list);
+    if ((payload.interests || []).length) {
+      const interestHeading = document.createElement('h3');
+      interestHeading.textContent = 'Your TEST_ONLY interests';
+      const interests = document.createElement('ul');
+      for (const item of payload.interests) {
+        const row = document.createElement('li');
+        row.textContent = `${item.title} · ${item.status} · payments off · live no`;
+        interests.append(row);
+      }
+      node.append(interestHeading, interests);
+    }
   });
 }
 

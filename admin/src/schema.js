@@ -2150,7 +2150,8 @@ const websiteJourneyObjects = {
     'marketplace_test_listings',
     'marketplace_test_interests',
     'member_sandbox_cart_lines',
-    'family_invitation_decline_commands'
+    'family_invitation_decline_commands',
+    'member_sandbox_cart_quantity_commands'
   ],
   trigger: [
     'member_sandbox_checkout_immutable_update',
@@ -2158,7 +2159,9 @@ const websiteJourneyObjects = {
     'marketplace_test_interest_immutable_update',
     'marketplace_test_interest_immutable_delete',
     'family_invitation_decline_command_immutable_update',
-    'family_invitation_decline_command_immutable_delete'
+    'family_invitation_decline_command_immutable_delete',
+    'member_sandbox_cart_quantity_command_immutable_update',
+    'member_sandbox_cart_quantity_command_immutable_delete'
   ],
   index: [
     'member_sandbox_checkout_account',
@@ -2166,6 +2169,7 @@ const websiteJourneyObjects = {
     'marketplace_test_interest_listing',
     'member_sandbox_cart_line_account',
     'family_invitation_decline_invitation',
+    'member_sandbox_cart_quantity_line',
     'website_persona_journey_schema_v1'
   ]
 };

@@ -98,6 +98,20 @@ async function loadWorkspace() {
       row.textContent = 'No submissions yet.';
       submissions.append(row);
     }
+    const timeHeading = document.createElement('h3');
+    timeHeading.textContent = 'Time entries';
+    const times = document.createElement('ul');
+    for (const item of payload.time_entries || []) {
+      const row = document.createElement('li');
+      const ended = item.ended_at ? new Date(item.ended_at * 1000).toLocaleString() : 'open';
+      row.textContent = `${item.status} · ${new Date(item.started_at * 1000).toLocaleString()} → ${ended}`;
+      times.append(row);
+    }
+    if (!times.children.length) {
+      const row = document.createElement('li');
+      row.textContent = 'No time entries yet.';
+      times.append(row);
+    }
     const openAssignment = (payload.assignments || []).find((item) => item.status === 'ACCEPTED' || item.status === 'IN_PROGRESS');
     if (openAssignment) {
       const form = document.createElement('form');
@@ -137,10 +151,10 @@ async function loadWorkspace() {
           submit.disabled = false;
         }
       });
-      node.append(heading, copy, assignmentHeading, list, submissionHeading, submissions, form);
+      node.append(heading, copy, assignmentHeading, list, submissionHeading, submissions, timeHeading, times, form);
       return;
     }
-    node.append(heading, copy, assignmentHeading, list, submissionHeading, submissions);
+    node.append(heading, copy, assignmentHeading, list, submissionHeading, submissions, timeHeading, times);
   });
 }
 

@@ -112,6 +112,10 @@ test('guest cart storage and server-cart paths stay separate by storefront', () 
     serverCartPath('catholic-christian', 'cart-00000001', 'quote'),
     '/api/storefronts/catholic-christian/cart/cart-00000001/quote'
   );
+  assert.equal(
+    serverCartPath('catholic-christian', 'cart-00000001', 'quantity', 'line-00000001'),
+    '/api/storefronts/catholic-christian/cart/cart-00000001/lines/line-00000001/quantity'
+  );
   assert.equal(serverCartPath('hebrew-jewish', 'cart-00000002', 'lines'), '/api/storefronts/hebrew-jewish/cart/cart-00000002/lines');
   assert.equal(serverCartPath('invented-store'), '');
   const capability = encodeGuestCartCapability(new Uint8Array(32).fill(7));

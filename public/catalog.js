@@ -351,13 +351,16 @@ export function encodeGuestCartCapability(bytes) {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-export function serverCartPath(storefrontSlug, cartId = '', action = '') {
+export function serverCartPath(storefrontSlug, cartId = '', action = '', lineId = '') {
   if (!Object.hasOwn(CART_STOREFRONTS, storefrontSlug)) return '';
   const base = `/api/storefronts/${storefrontSlug}/cart`;
   if (!cartId) return base;
   const encoded = encodeURIComponent(cartId);
   if (action === 'quote') return `${base}/${encoded}/quote`;
-  if (action === 'lines') return `${base}/${encoded}/lines`;
+  if (action === 'lines' && !lineId) return `${base}/${encoded}/lines`;
+  if (lineId && (action === 'quantity' || action === 'remove')) {
+    return `${base}/${encoded}/lines/${encodeURIComponent(lineId)}/${action}`;
+  }
   return `${base}/${encoded}`;
 }
 
@@ -497,11 +500,14 @@ function addToCart(artwork, configurationId, storefrontSlug = activeCartStorefro
   const artworkId = typeof artwork === 'string' ? artwork : artwork?.id;
   const cart = readCart(storefrontSlug);
   const existing = cart.find(item => item.artwork_id === artworkId && item.configuration_id === configurationId);
+  const hadLine = Boolean(existing);
   if (existing) existing.quantity = Math.min(MAX_LINE_QUANTITY, existing.quantity + 1);
   else cart.push({ artwork_id: artworkId, configuration_id: configurationId, quantity: 1 });
   writeCart(cart, storefrontSlug);
   if (storefrontSlug === 'catholic-christian' && artwork && typeof artwork === 'object') {
-    syncCatholicServerCartLine(artwork, configurationId).catch(() => {});
+    const line = cart.find(item => item.artwork_id === artworkId && item.configuration_id === configurationId);
+    if (hadLine) syncCatholicServerCartQuantity(artwork, configurationId, line?.quantity || 1).catch(() => {});
+    else syncCatholicServerCartLine(artwork, configurationId).catch(() => {});
   }
 }
 
@@ -520,6 +526,31 @@ async function ensureCatholicServerCart() {
   };
   writeCartSession(slug, session);
   return session;
+}
+
+async function syncCatholicServerCartQuantity(artwork, configurationId, quantity) {
+  const offer = cartOfferFromArtwork(artwork);
+  if (!offer || !PUBLICATION_ID.test(text(configurationId)) || !integer(quantity, 1) || quantity > MAX_LINE_QUANTITY) {
+    return null;
+  }
+  const session = await ensureCatholicServerCart();
+  const lineId = `line-${artwork.id}-${configurationId}`.replace(/[^A-Za-z0-9._:-]/g, '-').slice(0, 80);
+  if (!PUBLICATION_ID.test(lineId)) return null;
+  const result = await api(serverCartPath('catholic-christian', session.cart_id, 'quantity', lineId), {
+    method: 'POST',
+    headers: serverCartHeaders('catholic-christian'),
+    body: JSON.stringify({
+      idempotency_key: `qty-${lineId}-${quantity}`,
+      expected_version: session.version,
+      line_id: lineId,
+      quantity
+    })
+  });
+  writeCartSession('catholic-christian', {
+    cart_id: result.cart_id || session.cart_id,
+    version: integer(result.version, 1) ? result.version : session.version
+  });
+  return result;
 }
 
 async function syncCatholicServerCartLine(artwork, configurationId) {

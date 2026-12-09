@@ -5,6 +5,7 @@ const calendarForm = document.getElementById('calendar-form');
 const forumForm = document.getElementById('forum-form');
 const commentForm = document.getElementById('comment-form');
 const relationshipForm = document.getElementById('relationship-form');
+const inviteForm = document.getElementById('invite-form');
 const familyPicker = document.getElementById('family-picker');
 let selectedFamilyId = '';
 let accountSubject = '';
@@ -22,10 +23,10 @@ function fillSelect(select, items, valueKey, labelKey) {
 
 function setFamilyId(familyId) {
   selectedFamilyId = familyId || '';
-  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm]) {
+  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm]) {
     if (!form) continue;
     form.hidden = !familyId;
-    form.elements.family_id.value = familyId || '';
+    if (form.elements.family_id) form.elements.family_id.value = familyId || '';
   }
   if (calendarForm?.elements.starts_at && !calendarForm.elements.starts_at.value) {
     const start = new Date(Date.now() + 86400 * 1000);
@@ -160,6 +161,8 @@ function renderSpaces(payload, kind) {
     selectedFamilyId = families[0]?.family_id || '';
   }
   setFamilyId(selectedFamilyId);
+  const selected = families.find((item) => item.family_id === selectedFamilyId);
+  if (inviteForm) inviteForm.hidden = selected?.role !== 'ADMIN';
   if (familyPicker) {
     familyPicker.hidden = families.length === 0;
     fillSelect(familyPicker.elements.family_id, families, 'family_id', 'display_name');
@@ -233,6 +236,17 @@ function renderSpaces(payload, kind) {
       }
       node.append(pendingHeading, pending);
     }
+    if ((payload.outgoing || []).length) {
+      const outgoingHeading = document.createElement('h3');
+      outgoingHeading.textContent = 'Invitations you sent';
+      const outgoing = document.createElement('ul');
+      for (const item of payload.outgoing) {
+        const row = document.createElement('li');
+        row.textContent = `${item.display_name} → ${item.invitee_handle || 'member'} (pending)`;
+        outgoing.append(row);
+      }
+      node.append(outgoingHeading, outgoing);
+    }
     if (families.length) {
       const list = document.createElement('ul');
       for (const item of families) {
@@ -282,6 +296,31 @@ document.getElementById('accept-form')?.addEventListener('submit', async (event)
     await loadFamily();
   } catch {
     renderJourneyState('error', 'The invitation could not be accepted.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+inviteForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = inviteForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/invitations', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-invite'),
+        family_id: inviteForm.elements.family_id.value,
+        invitee_handle: inviteForm.elements.invitee_handle.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'The invitation could not be sent.');
+      return;
+    }
+    inviteForm.elements.invitee_handle.value = '';
+    await loadFamily();
   } finally {
     button.disabled = false;
   }

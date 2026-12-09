@@ -14,6 +14,35 @@ function lineList(lines) {
     copy.textContent = `${line.title || line.artwork_id || line.line_id || 'Catholic line'} × ${line.quantity || 1}`;
     item.append(copy);
     if (line.line_id) {
+      const quantity = Number(line.quantity || 1);
+      if (quantity < 99) {
+        const raise = document.createElement('button');
+        raise.type = 'button';
+        raise.className = 'button light';
+        raise.textContent = 'Increase quantity';
+        raise.addEventListener('click', async () => {
+          raise.disabled = true;
+          try {
+            const {response, payload} = await authorizedJson('/api/app/cart/lines/quantity', {
+              method: 'POST',
+              body: JSON.stringify({
+                request_id: requestId('member-line-qty'),
+                line_id: line.line_id,
+                quantity: quantity + 1
+              })
+            });
+            if (!requireSession(response, payload)) return;
+            if (!response.ok) {
+              renderJourneyState('error', payload?.error || 'The cart quantity could not be updated.');
+              return;
+            }
+            await loadCart();
+          } finally {
+            raise.disabled = false;
+          }
+        });
+        item.append(raise);
+      }
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'button light';

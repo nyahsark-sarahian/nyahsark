@@ -1,0 +1,569 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
+import {handleMemberAppRequest} from '../src/member-identity-http.js';
+import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
+import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
+import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
+import {createVaultProject} from '../src/vault-project-service.js';
+
+const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
+  .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
+const migrationSql = Object.fromEntries(migrationNames.map((name) => [
+  name, readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8')
+]));
+
+const ORIGIN = 'https://nyahsark.com';
+const BOOTSTRAP = 'local-member-bootstrap-secret-32chars';
+const SESSION_PEPPER = 'local-member-session-pepper-32chars!!';
+
+function d1(sqlite) {
+  const statement = (sql, values = []) => ({
+    bind(...next) { return statement(sql, next); },
+    run() {
+      const meta = sqlite.prepare(sql).run(...values);
+      return {meta: {changes: Number(meta.changes), last_row_id: Number(meta.lastInsertRowid)}};
+    },
+    first() { return sqlite.prepare(sql).get(...values) ?? null; },
+    all() { return {results: sqlite.prepare(sql).all(...values)}; }
+  });
+  return {
+    prepare(sql) { return statement(sql); },
+    async batch(statements) {
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        const out = [];
+        for (const item of statements) out.push(await item.run());
+        sqlite.exec('COMMIT');
+        return out;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+    async exec(sql) { sqlite.exec(sql); return {count: 0}; }
+  };
+}
+
+async function fixture() {
+  const sqlite = new DatabaseSync(':memory:');
+  for (const name of migrationNames) sqlite.exec(migrationSql[name]);
+  sqlite.exec('PRAGMA foreign_keys=ON');
+  resetSchemaReadinessForTest();
+  const DB = d1(sqlite);
+  await ensureSchema(DB, ...migrationNames.slice(2).map((name) => migrationSql[name]));
+  return {
+    sqlite,
+    env: {
+      DB,
+      STOREFRONT_ORIGIN: ORIGIN,
+      MEMBER_BOOTSTRAP_SECRET: BOOTSTRAP,
+      MEMBER_SESSION_PEPPER: SESSION_PEPPER,
+      MEMBER_ARGON2_MEMORY: '8192',
+      MEMBER_ARGON2_PASSES: '1'
+    }
+  };
+}
+
+async function call(env, path, {method = 'GET', body, token, bootstrap, headers = {}} = {}) {
+  const requestHeaders = {Origin: ORIGIN, ...headers};
+  if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
+  if (token) requestHeaders.Authorization = `Bearer ${token}`;
+  if (bootstrap) requestHeaders['X-Nyahsark-Bootstrap'] = bootstrap;
+  const request = new Request(ORIGIN + path, {
+    method,
+    headers: requestHeaders,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const response = await handleMemberAppRequest(request, env, new URL(request.url));
+  let payload = null;
+  try { payload = await response.json(); } catch { payload = null; }
+  return {response, payload};
+}
+
+async function readyOwner(env) {
+  await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'journey-http-boot-0001', handle: 'sandbox-owner', password: 'CorrectHorseBattery-1'}
+  });
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'journey-http-login-0001', handle: 'sandbox-owner', password: 'CorrectHorseBattery-1'}
+  });
+  await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'journey-http-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  return login.payload.token;
+}
+
+async function readyMember(env, ownerToken, {handle, role, prefix}) {
+  await call(env, '/api/app/members', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: `${prefix}-create-0001`, handle, password: 'TemporaryPass-12', role}
+  });
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: `${prefix}-login-0001`, handle, password: 'TemporaryPass-12'}
+  });
+  await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: `${prefix}-pw-00000001`,
+      current_password: 'TemporaryPass-12',
+      next_password: `${role}-Passphrase-12`
+    }
+  });
+  const ready = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: `${prefix}-login-0002`, handle, password: `${role}-Passphrase-12`}
+  });
+  const session = await call(env, '/api/app/session', {token: ready.payload.token});
+  return {token: ready.payload.token, subject: session.payload.handle ? undefined : undefined, roles: session.payload.roles};
+}
+
+function seedPublishedCatholic(sqlite, suffix = 'http') {
+  const artworkId = `http-art-${suffix}`;
+  const membershipId = `http-mem-${suffix}`;
+  sqlite.prepare('INSERT INTO catalog_artworks(id,stable_id) VALUES(?,?)').run(artworkId, `hart-${suffix}`);
+  sqlite.prepare(`INSERT INTO catalog_memberships(
+    id,artwork_id,storefront_id,storefront_slug,public_title,public_description,publication_state,
+    offered_for_sale,locale,direction,content_version,content_hash,published_at
+  ) VALUES(?,?,?,?,?,'','PUBLISHED',1,'en','ltr',1,?,unixepoch())`).run(
+    membershipId,
+    artworkId,
+    '00000000-0000-5100-8000-000000000001',
+    `http-${suffix}`,
+    'HTTP print',
+    'd'.repeat(64)
+  );
+  return membershipId;
+}
+
+test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout unavailable', async () => {
+  const {env, sqlite} = await fixture();
+  assert.equal((await call(env, '/api/app/cart')).response.status, 401);
+  assert.equal((await call(env, '/api/app/cart', {
+    headers: {'X-Nyahsark-Role': 'OWNER_SUPERADMIN'}
+  })).response.status, 401);
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'http-buyer', role: 'BUYER', prefix: 'http-buyer'});
+  const cart = await call(env, '/api/app/cart', {token: buyer.token});
+  assert.equal(cart.response.status, 200);
+  assert.equal(cart.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(cart.payload.state, 'empty');
+  assert.equal(cart.payload.capability, undefined);
+  const hebrew = await call(env, '/api/app/checkout', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-hebrew-checkout-01', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(hebrew.payload.details.code, 'STOREFRONT_COMMERCE_UNAVAILABLE');
+  const checkout = await call(env, '/api/app/checkout', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-sandbox-checkout-01'}
+  });
+  assert.equal(checkout.response.status, 201);
+  assert.equal(checkout.payload.charged, false);
+  assert.equal(checkout.payload.live_payment, false);
+  const checkoutDetail = await call(env, `/api/app/checkout?checkout_id=${checkout.payload.checkout_id}`, {
+    token: buyer.token
+  });
+  assert.equal(checkoutDetail.response.status, 200);
+  assert.equal(checkoutDetail.payload.hebrew_inventory, false);
+  const missingItem = await call(env, '/api/app/catalog/item?membership_id=membership-missing-0001', {
+    token: buyer.token
+  });
+  assert.equal(missingItem.response.status, 404);
+  const maker = await readyMember(env, ownerToken, {handle: 'http-maker', role: 'MAKER', prefix: 'http-maker'});
+  assert.equal((await call(env, '/api/app/cart', {token: maker.token})).response.status, 403);
+  const market = await call(env, '/api/app/marketplace', {token: buyer.token});
+  assert.equal(market.response.status, 200);
+  assert.equal(market.payload.mode, 'TEST');
+  assert.equal(market.payload.hebrew_invented, false);
+  assert.equal(market.payload.can_write, false);
+  assert.equal(market.payload.state, 'empty');
+  const ownerMarket = await call(env, '/api/app/marketplace', {token: ownerToken});
+  assert.equal(ownerMarket.payload.can_write, true);
+  const catalog = await call(env, '/api/app/catalog', {token: buyer.token});
+  assert.equal(catalog.response.status, 200);
+  assert.equal(catalog.payload.hebrew_inventory, false);
+  const missingLine = await call(env, '/api/app/cart/lines', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cart-add-missing1', membership_id: 'membership-missing-0001'}
+  });
+  assert.equal(missingLine.response.status, 404);
+  const membershipId = seedPublishedCatholic(sqlite);
+  const added = await call(env, '/api/app/cart/lines', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cart-add-line-0001', membership_id: membershipId}
+  });
+  assert.equal(added.response.status, 201);
+  assert.equal(added.payload.title, 'HTTP print');
+  const filledCart = await call(env, '/api/app/cart', {token: buyer.token});
+  assert.equal(filledCart.payload.state, 'ready');
+  const filledCheckout = await call(env, '/api/app/checkout', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-sandbox-checkout-02'}
+  });
+  assert.equal(filledCheckout.response.status, 201);
+  assert.equal(filledCheckout.payload.checkout_ready, true);
+  assert.equal(filledCheckout.payload.lines[0].title, 'HTTP print');
+  const historyReady = await call(env, '/api/app/checkouts', {token: buyer.token});
+  assert.equal(historyReady.payload.items[0].checkout_ready, true);
+  const removed = await call(env, '/api/app/cart/lines/remove', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cart-rm-line-00001', line_id: added.payload.line_id}
+  });
+  assert.equal(removed.response.status, 200);
+  assert.equal(removed.payload.removed, true);
+  const quote = await call(env, '/api/app/cart/quote', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-sandbox-quote-00001'}
+  });
+  assert.equal(quote.response.status, 200);
+  assert.equal(quote.payload.charged, false);
+  const history = await call(env, '/api/app/checkouts', {token: buyer.token});
+  assert.equal(history.response.status, 200);
+  assert.equal(history.payload.items[0].live_payment, false);
+  const listingDenied = await call(env, '/api/app/marketplace/listings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-market-buyer-0001', title: 'Catholic test print'}
+  });
+  assert.equal(listingDenied.response.status, 403);
+  const listed = await call(env, '/api/app/marketplace/listings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-market-owner-0001', title: 'Catholic test print'}
+  });
+  assert.equal(listed.response.status, 201);
+  const ownerList = await call(env, '/api/app/marketplace', {token: ownerToken});
+  assert.equal(ownerList.payload.items[0].status, 'TEST_ONLY');
+  const detail = await call(env, `/api/app/marketplace/listing?listing_id=${listed.payload.listing_id}`, {
+    token: buyer.token
+  });
+  assert.equal(detail.response.status, 200);
+  assert.equal(detail.payload.payments_enabled, false);
+  assert.equal(detail.payload.hebrew_invented, false);
+  const interest = await call(env, '/api/app/marketplace/interest', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-market-int-00001', listing_id: listed.payload.listing_id}
+  });
+  assert.equal(interest.response.status, 201);
+  assert.equal(interest.payload.payments_enabled, false);
+  const switched = await call(env, '/api/app/cart/switch', {token: buyer.token});
+  assert.equal(switched.response.status, 200);
+  assert.equal(switched.payload.merge_performed, false);
+  assert.equal(switched.payload.discard_performed, false);
+  assert.equal((await call(env, '/api/app/cart/switch', {token: maker.token})).response.status, 403);
+});
+
+test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {
+  const {env, sqlite} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const contributor = await readyMember(env, ownerToken, {
+    handle: 'http-contributor',
+    role: 'CONTRIBUTOR',
+    prefix: 'http-fam'
+  });
+  const ownerSession = await call(env, '/api/app/session', {token: ownerToken});
+  const contribSession = await call(env, '/api/app/home', {token: contributor.token});
+  const ownerSubject = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='sandbox-owner'").get().account_subject;
+  const contributorSubject = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='http-contributor'").get().account_subject;
+  const family = await createFamilySpace(env.DB, {
+    requestId: 'http-family-create-0001',
+    displayName: 'HTTP family'
+  }, {subject: ownerSubject, ownerSubject});
+  const invitation = await createFamilyInvitation(env.DB, {
+    requestId: 'http-family-invite-0001',
+    familyId: family.family_id,
+    inviteeSubject: contributorSubject,
+    invitationToken: 'invtok-http-accept-0001'
+  }, {subject: ownerSubject, ownerSubject});
+  const listed = await call(env, '/api/app/family', {token: contributor.token});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.payload.pending_invitations, 1);
+  assert.equal(listed.payload.pending[0].invitation_id, invitation.invitation_id);
+  assert.equal(listed.payload.pending[0].display_name, 'HTTP family');
+  const steal = await call(env, '/api/app/family/invitations/accept', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-family-steal-id-001', invitation_id: invitation.invitation_id}
+  });
+  assert.equal(steal.response.status, 404);
+  const accepted = await call(env, '/api/app/family/invitations/accept', {
+    method: 'POST',
+    token: contributor.token,
+    body: {request_id: 'http-family-accept-0001', invitation_id: invitation.invitation_id}
+  });
+  assert.equal(accepted.response.status, 200);
+  assert.equal(accepted.payload.status, 'ACCEPTED');
+  assert.equal(accepted.payload.invitation_id, invitation.invitation_id);
+  const familyTwo = await createFamilySpace(env.DB, {
+    requestId: 'http-family-create-0002',
+    displayName: 'HTTP declined family'
+  }, {subject: ownerSubject, ownerSubject});
+  const invitationTwo = await createFamilyInvitation(env.DB, {
+    requestId: 'http-family-invite-0002',
+    familyId: familyTwo.family_id,
+    inviteeSubject: contributorSubject,
+    invitationToken: 'invtok-http-decline-0001'
+  }, {subject: ownerSubject, ownerSubject});
+  const stealDecline = await call(env, '/api/app/family/invitations/decline', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-family-steal-d-0001', invitation_id: invitationTwo.invitation_id}
+  });
+  assert.equal(stealDecline.response.status, 404);
+  const declinedInvite = await call(env, '/api/app/family/invitations/decline', {
+    method: 'POST',
+    token: contributor.token,
+    body: {request_id: 'http-family-decline-0001', invitation_id: invitationTwo.invitation_id}
+  });
+  assert.equal(declinedInvite.response.status, 200);
+  assert.equal(declinedInvite.payload.status, 'DECLINED');
+  const tree = await call(env, `/api/app/family/tree?family_id=${family.family_id}`, {token: contributor.token});
+  assert.equal(tree.response.status, 200);
+  assert.equal(tree.payload.state, 'empty');
+  const person = await call(env, '/api/app/family/people', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-person-0001',
+      family_id: family.family_id,
+      display_name: 'HTTP relative'
+    }
+  });
+  assert.equal(person.response.status, 201);
+  const event = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-event-00001',
+      family_id: family.family_id,
+      title: 'HTTP gathering',
+      starts_at: Math.floor(Date.now() / 1000) + 86400
+    }
+  });
+  assert.equal(event.response.status, 201);
+  const forumEmpty = await call(env, `/api/app/family/forum?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(forumEmpty.response.status, 200);
+  assert.equal(forumEmpty.payload.state, 'empty');
+  const post = await call(env, '/api/app/family/forum', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-forum-00001',
+      family_id: family.family_id,
+      title: 'HTTP welcome',
+      body_text: 'A private family note.'
+    }
+  });
+  assert.equal(post.response.status, 201);
+  const rsvp = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-rsvp-00001',
+      family_id: family.family_id,
+      event_id: event.payload.event_id,
+      response: 'YES'
+    }
+  });
+  assert.equal(rsvp.response.status, 201);
+  assert.equal(rsvp.payload.response, 'YES');
+  const secondEvent = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-event-00002',
+      family_id: family.family_id,
+      title: 'HTTP second gathering',
+      starts_at: Math.floor(Date.now() / 1000) + 172800
+    }
+  });
+  const rsvpNo = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-rsvp-00002',
+      family_id: family.family_id,
+      event_id: secondEvent.payload.event_id,
+      response: 'NO'
+    }
+  });
+  assert.equal(rsvpNo.response.status, 201);
+  assert.equal(rsvpNo.payload.response, 'NO');
+  const secondPerson = await call(env, '/api/app/family/people', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-person-0002',
+      family_id: family.family_id,
+      display_name: 'HTTP sibling'
+    }
+  });
+  const relationship = await call(env, '/api/app/family/relationships', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-rel-00001',
+      family_id: family.family_id,
+      person_a_id: person.payload.person_id,
+      person_b_id: secondPerson.payload.person_id,
+      relationship_type: 'SIBLING_OF'
+    }
+  });
+  assert.equal(relationship.response.status, 201);
+  const comment = await call(env, '/api/app/family/comments', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-cmt-00001',
+      family_id: family.family_id,
+      post_id: post.payload.post_id,
+      body_text: 'HTTP family reply'
+    }
+  });
+  assert.equal(comment.response.status, 201);
+
+  const workspace = await call(env, '/api/app/artisan/workspace', {token: contributor.token});
+  assert.equal(workspace.response.status, 403);
+  const maker = await readyMember(env, ownerToken, {handle: 'http-idd-maker', role: 'MAKER', prefix: 'http-idd'});
+  const artisan = await call(env, '/api/app/artisan/workspace', {token: maker.token});
+  assert.equal(artisan.response.status, 200);
+  assert.equal(artisan.payload.identity_verification.enabled, false);
+  assert.equal(artisan.payload.state, 'empty');
+  const makerSubject = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='http-idd-maker'").get().account_subject;
+  await createArtisanParticipantProfile(env.DB, {
+    requestId: 'http-artisan-profile-01',
+    displayName: 'HTTP maker',
+    preferredLanguage: 'en',
+    communicationPreference: 'email',
+    accountSubject: makerSubject
+  }, {subject: ownerSubject, ownerSubject});
+  const profiled = await call(env, '/api/app/artisan/workspace', {token: maker.token});
+  await createArtisanAssignment(env.DB, {
+    requestId: 'http-artisan-asg-00001',
+    participantId: profiled.payload.participant.participant_id,
+    title: 'HTTP supported task'
+  }, {subject: ownerSubject, ownerSubject});
+  const assigned = await call(env, '/api/app/artisan/workspace', {token: maker.token});
+  const assignmentAccepted = await call(env, '/api/app/artisan/assignments/respond', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-acc-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      action: 'ACCEPT'
+    }
+  });
+  assert.equal(assignmentAccepted.response.status, 200);
+  assert.equal(assignmentAccepted.payload.status, 'ACCEPTED');
+  assert.equal(assignmentAccepted.payload.identity_verification.enabled, false);
+  const helped = await call(env, '/api/app/artisan/assignments/respond', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-help-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      action: 'REQUEST_HELP'
+    }
+  });
+  assert.equal(helped.response.status, 200);
+  assert.equal(helped.payload.support_needed, true);
+  await createArtisanAssignment(env.DB, {
+    requestId: 'http-artisan-asg-00002',
+    participantId: profiled.payload.participant.participant_id,
+    title: 'HTTP declined task'
+  }, {subject: ownerSubject, ownerSubject});
+  const offeredAgain = await call(env, '/api/app/artisan/workspace', {token: maker.token});
+  const declinedOffer = offeredAgain.payload.assignments.find((item) => item.status === 'OFFERED');
+  const declined = await call(env, '/api/app/artisan/assignments/respond', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-dec-00001',
+      assignment_id: declinedOffer.assignment_id,
+      action: 'DECLINE'
+    }
+  });
+  assert.equal(declined.response.status, 200);
+  assert.equal(declined.payload.status, 'DECLINED');
+  const submitted = await call(env, '/api/app/artisan/submissions', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sub-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      note: 'HTTP sandbox note'
+    }
+  });
+  assert.equal(submitted.response.status, 201);
+  assert.equal(submitted.payload.status, 'RECEIVED');
+
+  await createVaultProject(env.DB, {
+    requestId: 'http-vault-create-0001',
+    publicSlug: 'http-private-vault',
+    displayName: 'HTTP vault',
+    ownerSubject: contributorSubject
+  }, {subject: contributorSubject, ownerSubject: contributorSubject});
+  const vault = await call(env, '/api/app/vault', {token: contributor.token});
+  assert.equal(vault.response.status, 200);
+  assert.equal(vault.payload.state, 'ready');
+  const folder = await call(env, '/api/app/vault/folders', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-folder-0001',
+      project_id: vault.payload.items[0].project_id,
+      display_name: 'HTTP folder'
+    }
+  });
+  assert.equal(folder.response.status, 201);
+  assert.equal(folder.payload.display_name, 'HTTP folder');
+  const document = await call(env, '/api/app/vault/documents', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-doc-000001',
+      project_id: vault.payload.items[0].project_id,
+      folder_id: folder.payload.folder_id,
+      title: 'HTTP notes'
+    }
+  });
+  assert.equal(document.response.status, 201);
+  assert.equal(document.payload.approval_state, 'DRAFT');
+  const documentDetail = await call(env, `/api/app/vault/document?document_id=${document.payload.document_id}`, {
+    token: contributor.token
+  });
+  assert.equal(documentDetail.response.status, 200);
+  assert.equal(documentDetail.payload.title, 'HTTP notes');
+  assert.equal(documentDetail.payload.approval_state, 'DRAFT');
+  assert.equal(documentDetail.payload.faith_inferred, false);
+  assert.equal(ownerSession.payload.handle, 'sandbox-owner');
+  assert.equal(typeof ownerSession.payload.account_subject, 'string');
+  assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);
+  assert.equal(contribSession.payload.state, 'empty');
+});

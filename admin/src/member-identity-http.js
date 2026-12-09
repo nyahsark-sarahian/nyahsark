@@ -1,0 +1,499 @@
+import {timingSafeEqual} from 'node:crypto';
+import {HttpError, publicJson, readJson, requireOrigin, routeError} from './http.js';
+import {
+  bootstrapOwner,
+  changeMemberPassword,
+  createMemberWithRole,
+  getAppHome,
+  parseSessionCookie,
+  revokeMemberSession,
+  signInLocal,
+  verifyMemberRequest
+} from './member-identity-service.js';
+import {
+  acceptMemberFamilyInvitation,
+  addMemberCatholicCartLine,
+  createMemberArtisanSubmission,
+  createMemberFamilyCalendarEvent,
+  createMemberFamilyComment,
+  createMemberFamilyPerson,
+  createMemberFamilyPost,
+  createMemberFamilyRelationship,
+  createMemberFamilyRsvp,
+  createMemberMarketplaceInterest,
+  createMemberMarketplaceListing,
+  createMemberVaultDocument,
+  createMemberVaultFolder,
+  declineMemberFamilyInvitation,
+  getMemberArtisanWorkspace,
+  getMemberCartSwitchPolicy,
+  getMemberCatholicCart,
+  getMemberCatholicCatalogItem,
+  getMemberFamilyCalendar,
+  getMemberFamilyForum,
+  getMemberFamilyTree,
+  getMemberMarketplace,
+  getMemberMarketplaceListing,
+  getMemberSandboxCheckout,
+  getMemberVaultDocument,
+  listMemberCatholicCatalog,
+  listMemberFamily,
+  listMemberSandboxCheckouts,
+  listMemberVault,
+  memberJourneyCards,
+  quoteMemberCatholicCart,
+  removeMemberCatholicCartLine,
+  respondMemberArtisanAssignment,
+  sandboxMemberCheckout
+} from './website-journey-service.js';
+
+const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const MEMBER_PATHS = new Set([
+  '/api/app/session',
+  '/api/app/home',
+  '/api/app/bootstrap',
+  '/api/app/members',
+  '/api/app/password-change',
+  '/api/app/cart',
+  '/api/app/cart/lines',
+  '/api/app/cart/lines/remove',
+  '/api/app/cart/quote',
+  '/api/app/cart/switch',
+  '/api/app/catalog',
+  '/api/app/catalog/item',
+  '/api/app/checkouts',
+  '/api/app/checkout',
+  '/api/app/family',
+  '/api/app/family/invitations/accept',
+  '/api/app/family/invitations/decline',
+  '/api/app/family/tree',
+  '/api/app/family/calendar',
+  '/api/app/family/people',
+  '/api/app/family/relationships',
+  '/api/app/family/forum',
+  '/api/app/family/comments',
+  '/api/app/family/rsvp',
+  '/api/app/artisan/workspace',
+  '/api/app/artisan/assignments/respond',
+  '/api/app/artisan/submissions',
+  '/api/app/marketplace',
+  '/api/app/marketplace/listings',
+  '/api/app/marketplace/listing',
+  '/api/app/marketplace/interest',
+  '/api/app/vault',
+  '/api/app/vault/folders',
+  '/api/app/vault/documents',
+  '/api/app/vault/document'
+]);
+const SEARCH_PATHS = new Set([
+  '/api/app/home',
+  '/api/app/session',
+  '/api/app/family/tree',
+  '/api/app/family/calendar',
+  '/api/app/family/forum',
+  '/api/app/marketplace/listing',
+  '/api/app/catalog/item',
+  '/api/app/checkout',
+  '/api/app/vault/document'
+]);
+
+function equalSecret(provided, expected) {
+  const left = Buffer.from(String(provided || ''), 'utf8');
+  const right = Buffer.from(String(expected || ''), 'utf8');
+  if (left.length !== right.length || !left.length) {
+    const dummy = Buffer.alloc(32, 0);
+    timingSafeEqual(dummy, dummy);
+    return false;
+  }
+  return timingSafeEqual(left, right);
+}
+
+function sessionCookie(token, maxAge) {
+  return `nyahsark_member_session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
+}
+
+function clearCookie() {
+  return 'nyahsark_member_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0';
+}
+
+function credentials(request) {
+  return {
+    authorization: request.headers.get('Authorization') || '',
+    cookieToken: parseSessionCookie(request.headers.get('Cookie') || ''),
+    requestedRole: new URL(request.url).searchParams.get('role'),
+    headers: {
+      'x-nyahsark-role': request.headers.get('X-Nyahsark-Role') || ''
+    }
+  };
+}
+
+async function dispatchMember(request, env, url) {
+  if (url.search && !SEARCH_PATHS.has(url.pathname)) {
+    throw new HttpError(404, 'Not found');
+  }
+  if (url.searchParams.has('storefront') || url.searchParams.has('storefront_key') || url.searchParams.has('role')) {
+    if (url.pathname !== '/api/app/home' && url.pathname !== '/api/app/session') {
+      throw new HttpError(404, 'Not found');
+    }
+  }
+  if (WRITE.has(request.method)) requireOrigin(request, env.STOREFRONT_ORIGIN);
+  if (request.method === 'POST' && url.pathname === '/api/app/bootstrap') {
+    const secret = env?.MEMBER_BOOTSTRAP_SECRET;
+    if (typeof secret !== 'string' || secret.length < 32) throw new HttpError(503, 'Member bootstrap secret is missing');
+    if (!equalSecret(request.headers.get('X-Nyahsark-Bootstrap'), secret)) {
+      throw new HttpError(401, 'Authentication required');
+    }
+    const body = await readJson(request, 8 * 1024);
+    const result = await bootstrapOwner(env.DB, {
+      requestId: body.request_id,
+      handle: body.handle,
+      password: body.password,
+      providerSubject: body.provider_subject
+    }, env);
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/session') {
+    const body = await readJson(request, 8 * 1024);
+    const result = await signInLocal(env.DB, {
+      requestId: body.request_id,
+      handle: body.handle,
+      password: body.password
+    }, env);
+    const maxAge = Math.max(1, Number(result.expires_at) - Math.floor(Date.now() / 1000));
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'Set-Cookie': sessionCookie(result.token, maxAge)
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/session') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson({
+      handle: principal.handle,
+      account_subject: principal.subject,
+      roles: principal.roles,
+      source: principal.source,
+      must_change_password: principal.mustChangePassword
+    });
+  }
+  if (request.method === 'DELETE' && url.pathname === '/api/app/session') {
+    const token = bearerTokenOrCookie(request);
+    const body = await readJson(request, 8 * 1024).catch(() => ({}));
+    const result = await revokeMemberSession(env.DB, {
+      requestId: body.request_id || `member-signout-${Date.now()}`,
+      token
+    }, env);
+    return publicJson(result, 200, {'Set-Cookie': clearCookie()});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/password-change') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await changeMemberPassword(env.DB, {
+      requestId: body.request_id,
+      currentPassword: body.current_password,
+      nextPassword: body.next_password
+    }, principal, env);
+    return publicJson(result);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/members') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberWithRole(env.DB, {
+      requestId: body.request_id,
+      handle: body.handle,
+      password: body.password,
+      role: body.role
+    }, principal, env);
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/home') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const home = await getAppHome(env.DB, principal);
+    return publicJson({...home, journeys: memberJourneyCards(principal)});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCatholicCart(env.DB, principal, env), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/lines') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberCatholicCartLine(env.DB, principal, env, {
+      requestId: body.request_id,
+      membershipId: body.membership_id,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/lines/remove') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    return publicJson(await removeMemberCatholicCartLine(env.DB, principal, env, {
+      requestId: body.request_id,
+      lineId: body.line_id
+    }), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catalog') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCatholicCatalog(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catalog/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCatholicCatalogItem(env.DB, principal, url.searchParams.get('membership_id')), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/quote') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    await readJson(request, 8 * 1024).catch(() => ({}));
+    return publicJson(await quoteMemberCatholicCart(env.DB, principal, env), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/checkouts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSandboxCheckouts(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/checkout') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await sandboxMemberCheckout(env.DB, principal, env, {
+      requestId: body.request_id,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/checkout') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSandboxCheckout(env.DB, principal, url.searchParams.get('checkout_id')), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamily(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/invitations/accept') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await acceptMemberFamilyInvitation(env.DB, principal, {
+      requestId: body.request_id,
+      invitationToken: body.invitation_token,
+      invitationId: body.invitation_id
+    });
+    return publicJson(result, result.idempotent ? 200 : 200);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/invitations/decline') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await declineMemberFamilyInvitation(env.DB, principal, {
+      requestId: body.request_id,
+      invitationId: body.invitation_id
+    });
+    return publicJson(result, result.idempotent ? 200 : 200);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/tree') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyTree(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/calendar') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyCalendar(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/people') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyPerson(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      displayName: body.display_name,
+      livingStatus: body.living_status,
+      privacyLevel: body.privacy_level
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/relationships') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyRelationship(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      personAId: body.person_a_id,
+      personBId: body.person_b_id,
+      relationshipType: body.relationship_type
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/calendar') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyCalendarEvent(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      title: body.title,
+      startsAt: body.starts_at,
+      timezone: body.timezone
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/forum') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyForum(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/forum') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyPost(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      title: body.title,
+      bodyText: body.body_text,
+      postKind: body.post_kind
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/comments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyComment(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      postId: body.post_id,
+      bodyText: body.body_text
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/rsvp') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyRsvp(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      eventId: body.event_id,
+      response: body.response
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/switch') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCartSwitchPolicy(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/workspace') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanWorkspace(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/assignments/respond') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await respondMemberArtisanAssignment(env.DB, principal, {
+      requestId: body.request_id,
+      assignmentId: body.assignment_id,
+      action: body.action
+    });
+    return publicJson(result, result.idempotent ? 200 : 200);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/submissions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberArtisanSubmission(env.DB, principal, {
+      requestId: body.request_id,
+      assignmentId: body.assignment_id,
+      note: body.note,
+      assisted: body.assisted
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/marketplace') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberMarketplace(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/marketplace/listings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberMarketplaceListing(env.DB, principal, {
+      requestId: body.request_id,
+      title: body.title,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/marketplace/listing') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberMarketplaceListing(env.DB, principal, url.searchParams.get('listing_id')), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/marketplace/interest') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberMarketplaceInterest(env.DB, principal, {
+      requestId: body.request_id,
+      listingId: body.listing_id,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVault(env.DB, principal));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/document') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVaultDocument(env.DB, principal, url.searchParams.get('document_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vault/folders') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberVaultFolder(env.DB, principal, {
+      requestId: body.request_id,
+      projectId: body.project_id,
+      displayName: body.display_name
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vault/documents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberVaultDocument(env.DB, principal, {
+      requestId: body.request_id,
+      projectId: body.project_id,
+      folderId: body.folder_id,
+      title: body.title
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  throw new HttpError(404, 'Not found');
+}
+
+function bearerTokenOrCookie(request) {
+  const authorization = request.headers.get('Authorization') || '';
+  const bearer = authorization.match(/^Bearer ([A-Za-z0-9._-]{1,16000})$/)?.[1];
+  return bearer || parseSessionCookie(request.headers.get('Cookie') || '');
+}
+
+export async function handleMemberAppRequest(request, env, url) {
+  if (!MEMBER_PATHS.has(url.pathname)) return null;
+  try {
+    return await dispatchMember(request, env, url);
+  } catch (error) {
+    return routeError(error);
+  }
+}

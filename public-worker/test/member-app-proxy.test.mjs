@@ -1,0 +1,144 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {proxyPublicRequest} from '../gallery-worker.js';
+
+const origin = 'https://nyahsark.com';
+
+function request(path, init = {}) {
+  return new Request(origin + path, init);
+}
+
+function environment(handler) {
+  return {
+    GALLERY_ORIGIN: origin,
+    CATALOG_PUBLIC_ORIGIN: origin,
+    CATHOLIC_STOREFRONT_MODE: 'active',
+    HEBREW_JEWISH_STOREFRONT_MODE: 'active',
+    PUBLISHED_CATALOG: {fetch: handler}
+  };
+}
+
+test('member app APIs forward session credentials and keep catalog credential stripping', async () => {
+  let observed;
+  const env = environment(async (req) => {
+    observed = req;
+    return Response.json({state: 'empty', roles: ['BUYER']}, {
+      headers: {'Set-Cookie': 'nyahsark_member_session=nya1.abc; HttpOnly; Secure; SameSite=Strict; Path=/'}
+    });
+  });
+  const response = await proxyPublicRequest(request('/api/app/home', {
+    headers: {
+      Authorization: 'Bearer nya1.local-session-token-value',
+      Cookie: 'nyahsark_member_session=nya1.local-session-token-value',
+      'X-Nyahsark-Role': 'OWNER_SUPERADMIN'
+    }
+  }), env);
+  assert.equal(response.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/home');
+  assert.equal(observed.headers.get('authorization'), 'Bearer nya1.local-session-token-value');
+  assert.equal(observed.headers.get('cookie'), 'nyahsark_member_session=nya1.local-session-token-value');
+  assert.equal(observed.headers.get('x-nyahsark-role'), null);
+  assert.match(response.headers.get('set-cookie') || '', /HttpOnly/i);
+
+  let catalogObserved;
+  const catalogEnv = environment(async (req) => {
+    catalogObserved = req;
+    return Response.json({items: []}, {headers: {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN', 'Set-Cookie': 'secret=bad'}});
+  });
+  const catalog = await proxyPublicRequest(request('/api/catalog', {
+    headers: {Authorization: 'Bearer secret', Cookie: 'private=yes'}
+  }), catalogEnv);
+  assert.equal(catalog.status, 200);
+  assert.equal(catalogObserved.headers.get('authorization'), null);
+  assert.equal(catalogObserved.headers.get('cookie'), null);
+  assert.equal(catalog.headers.get('set-cookie'), null);
+});
+
+test('member bootstrap and unknown member routes fail closed', async () => {
+  let observed;
+  const env = environment(async (req) => {
+    observed = req;
+    return Response.json({ok: true}, {status: 201});
+  });
+  const boot = await proxyPublicRequest(request('/api/app/bootstrap', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: origin,
+      'X-Nyahsark-Bootstrap': 'local-member-bootstrap-secret-32chars'
+    },
+    body: JSON.stringify({request_id: 'member-proxy-boot-0001', handle: 'sandbox-owner', password: 'CorrectHorseBattery-1'})
+  }), env);
+  assert.equal(boot.status, 201);
+  assert.equal(observed.headers.get('x-nyahsark-bootstrap'), 'local-member-bootstrap-secret-32chars');
+  assert.equal(observed.headers.get('origin'), origin);
+  assert.equal((await proxyPublicRequest(request('/api/app/unknown'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/admin/artworks'), env)).status, 404);
+  const cart = await proxyPublicRequest(request('/api/app/cart', {
+    headers: {Authorization: 'Bearer nya1.local-session-token-value'}
+  }), env);
+  assert.equal(cart.status, 201);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart');
+  assert.equal(observed.headers.get('authorization'), 'Bearer nya1.local-session-token-value');
+});
+
+test('member app HTML exposes empty, loading, error, and success states', () => {
+  const html = readFileSync(new URL('../../public/app/index.html', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../../public/app/app.js', import.meta.url), 'utf8');
+  const cart = readFileSync(new URL('../../public/app/cart/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/cart/cart.js', import.meta.url), 'utf8');
+  const family = readFileSync(new URL('../../public/app/family/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/family/family.js', import.meta.url), 'utf8');
+  const artisan = readFileSync(new URL('../../public/app/artisans/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/artisans/artisans.js', import.meta.url), 'utf8');
+  const market = readFileSync(new URL('../../public/catholic/marketplace/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/catholic/marketplace/marketplace.js', import.meta.url), 'utf8');
+  const vault = readFileSync(new URL('../../public/app/vault/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/vault/vault.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + market + vault;
+  assert.match(html, /data-app-state="empty"/);
+  assert.match(html, /data-app-state="loading"/);
+  assert.match(html, /data-app-state="error"/);
+  assert.match(html, /data-app-state="ready"/);
+  assert.match(html, /id="sign-in-form"/);
+  assert.match(js, /\/api\/app\/home/);
+  assert.match(js, /\/api\/app\/session/);
+  assert.match(cart, /\/api\/app\/cart/);
+  assert.match(cart, /\/api\/app\/checkout/);
+  assert.match(cart, /\/api\/app\/catalog/);
+  assert.match(cart, /\/api\/app\/cart\/quote/);
+  assert.match(cart, /\/api\/app\/cart\/switch/);
+  assert.match(cart, /\/api\/app\/catalog\/item/);
+  assert.match(cart, /\/api\/app\/cart\/lines/);
+  assert.match(cart, /\/api\/app\/cart\/lines\/remove/);
+  assert.match(cart, /checkout-history/);
+  assert.match(family, /\/app\/family/);
+  assert.match(family, /id="family-picker"/);
+  assert.match(family, /\/api\/app\/family\/people/);
+  assert.match(family, /\/api\/app\/family\/forum/);
+  assert.match(family, /\/api\/app\/family\/rsvp/);
+  assert.match(family, /\/api\/app\/family\/comments/);
+  assert.match(family, /\/api\/app\/family\/relationships/);
+  assert.match(family, /invitation_id/);
+  assert.match(family, /datetime-local/);
+  assert.match(family, /\/api\/app\/family\/invitations\/decline/);
+  assert.match(artisan, /Identity verification stays disabled/);
+  assert.match(artisan, /\/api\/app\/artisan\/assignments\/respond/);
+  assert.match(artisan, /\/api\/app\/artisan\/submissions/);
+  assert.match(artisan, /DECLINE/);
+  assert.match(artisan, /REQUEST_HELP/);
+  assert.match(artisan, /support_needed/);
+  assert.match(market, /Test mode/);
+  assert.match(market, /\/api\/app\/marketplace\/listings/);
+  assert.match(market, /\/api\/app\/marketplace\/listing/);
+  assert.match(market, /\/api\/app\/marketplace\/interest/);
+  assert.match(market, /can_write/);
+  assert.match(vault, /Private objects/);
+  assert.match(vault, /\/api\/app\/vault\/folders/);
+  assert.match(vault, /\/api\/app\/vault\/documents/);
+  assert.match(vault, /folder_id/);
+  assert.match(vault, /\/api\/app\/vault\/document/);
+  assert.equal(/role['"]?\s*:/.test(js), false);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(site), false);
+});

@@ -1,0 +1,428 @@
+import {authorizedJson, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+const personForm = document.getElementById('person-form');
+const calendarForm = document.getElementById('calendar-form');
+const forumForm = document.getElementById('forum-form');
+const commentForm = document.getElementById('comment-form');
+const relationshipForm = document.getElementById('relationship-form');
+const familyPicker = document.getElementById('family-picker');
+let selectedFamilyId = '';
+let accountSubject = '';
+
+function fillSelect(select, items, valueKey, labelKey) {
+  if (!select) return;
+  select.replaceChildren();
+  for (const item of items) {
+    const option = document.createElement('option');
+    option.value = item[valueKey];
+    option.textContent = item[labelKey];
+    select.append(option);
+  }
+}
+
+function setFamilyId(familyId) {
+  selectedFamilyId = familyId || '';
+  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm]) {
+    if (!form) continue;
+    form.hidden = !familyId;
+    form.elements.family_id.value = familyId || '';
+  }
+  if (calendarForm?.elements.starts_at && !calendarForm.elements.starts_at.value) {
+    const start = new Date(Date.now() + 86400 * 1000);
+    start.setMinutes(start.getMinutes() - start.getTimezoneOffset());
+    calendarForm.elements.starts_at.value = start.toISOString().slice(0, 16);
+  }
+}
+
+function rsvpButtons(familyId, eventId, existing = []) {
+  if (accountSubject && existing.some((entry) => entry.account_subject === accountSubject)) {
+    const note = document.createElement('p');
+    note.textContent = 'Your RSVP is recorded.';
+    return note;
+  }
+  const row = document.createElement('div');
+  row.className = 'action-row';
+  for (const response of ['YES', 'NO', 'MAYBE']) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button light';
+    button.textContent = `RSVP ${response}`;
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const {response: http, payload} = await authorizedJson('/api/app/family/rsvp', {
+          method: 'POST',
+          body: JSON.stringify({
+            request_id: requestId('family-rsvp'),
+            family_id: familyId,
+            event_id: eventId,
+            response
+          })
+        });
+        if (!requireSession(http, payload)) return;
+        if (!http.ok) {
+          renderJourneyState('error', payload?.error || 'The RSVP could not be saved.');
+          return;
+        }
+        await loadFamily();
+      } finally {
+        button.disabled = false;
+      }
+    });
+    row.append(button);
+  }
+  return row;
+}
+
+async function renderMemberSurfaces(familyId, node) {
+  if (!familyId) return;
+  const tree = await authorizedJson(`/api/app/family/tree?family_id=${encodeURIComponent(familyId)}`);
+  const calendar = await authorizedJson(`/api/app/family/calendar?family_id=${encodeURIComponent(familyId)}`);
+  const forum = await authorizedJson(`/api/app/family/forum?family_id=${encodeURIComponent(familyId)}`);
+  fillSelect(relationshipForm?.elements.person_a_id, tree.payload?.people || [], 'person_id', 'display_name');
+  fillSelect(relationshipForm?.elements.person_b_id, tree.payload?.people || [], 'person_id', 'display_name');
+  fillSelect(commentForm?.elements.post_id, forum.payload?.items || [], 'post_id', 'title');
+  if (relationshipForm) relationshipForm.hidden = !(tree.payload?.people || []).length;
+  if (commentForm) commentForm.hidden = !(forum.payload?.items || []).length;
+
+  const peopleHeading = document.createElement('h3');
+  peopleHeading.textContent = 'People';
+  const people = document.createElement('ul');
+  for (const person of tree.payload?.people || []) {
+    const row = document.createElement('li');
+    row.textContent = person.display_name;
+    people.append(row);
+  }
+  if (!people.children.length) {
+    const row = document.createElement('li');
+    row.textContent = 'No people yet.';
+    people.append(row);
+  }
+  const relationshipHeading = document.createElement('h3');
+  relationshipHeading.textContent = 'Relationships';
+  const relationships = document.createElement('ul');
+  const peopleById = new Map((tree.payload?.people || []).map((person) => [person.person_id, person.display_name]));
+  for (const item of tree.payload?.relationships || []) {
+    const row = document.createElement('li');
+    const left = peopleById.get(item.person_a_id) || item.person_a_id;
+    const right = peopleById.get(item.person_b_id) || item.person_b_id;
+    row.textContent = `${left} ${item.relationship_type} ${right} (${item.status})`;
+    relationships.append(row);
+  }
+  if (!relationships.children.length) {
+    const row = document.createElement('li');
+    row.textContent = 'No relationships yet.';
+    relationships.append(row);
+  }
+  const calendarHeading = document.createElement('h3');
+  calendarHeading.textContent = 'Calendar';
+  const events = document.createElement('ul');
+  for (const item of calendar.payload?.items || []) {
+    const row = document.createElement('li');
+    const title = document.createElement('p');
+    const rsvpText = (item.rsvps || []).map((entry) => entry.response).join(', ') || 'no RSVPs';
+    title.textContent = `${item.title} · ${rsvpText}`;
+    row.append(title, rsvpButtons(familyId, item.event_id, item.rsvps || []));
+    events.append(row);
+  }
+  if (!events.children.length) {
+    const row = document.createElement('li');
+    row.textContent = 'No scheduled events yet.';
+    events.append(row);
+  }
+  const forumHeading = document.createElement('h3');
+  forumHeading.textContent = 'Forum';
+  const posts = document.createElement('ul');
+  for (const item of forum.payload?.items || []) {
+    const row = document.createElement('li');
+    const title = document.createElement('p');
+    title.textContent = `${item.title}: ${item.body_text}`;
+    const comments = document.createElement('ul');
+    for (const comment of item.comments || []) {
+      const commentRow = document.createElement('li');
+      commentRow.textContent = comment.body_text;
+      comments.append(commentRow);
+    }
+    row.append(title, comments);
+    posts.append(row);
+  }
+  if (!posts.children.length) {
+    const row = document.createElement('li');
+    row.textContent = 'No family posts yet.';
+    posts.append(row);
+  }
+  node.append(peopleHeading, people, relationshipHeading, relationships, calendarHeading, events, forumHeading, posts);
+}
+
+function renderSpaces(payload, kind) {
+  const families = payload.items || [];
+  if (!families.some((item) => item.family_id === selectedFamilyId)) {
+    selectedFamilyId = families[0]?.family_id || '';
+  }
+  setFamilyId(selectedFamilyId);
+  if (familyPicker) {
+    familyPicker.hidden = families.length === 0;
+    fillSelect(familyPicker.elements.family_id, families, 'family_id', 'display_name');
+    if (selectedFamilyId) familyPicker.elements.family_id.value = selectedFamilyId;
+  }
+  renderJourneyState(kind, kind === 'empty' ? 'No family memberships yet.' : 'Family spaces loaded.', async (node) => {
+    const heading = document.createElement('h2');
+    heading.textContent = kind === 'empty' ? 'No family spaces' : 'Your family spaces';
+    const copy = document.createElement('p');
+    copy.textContent = `Pending invitations addressed to this account: ${payload.pending?.length || 0}.`;
+    node.append(heading, copy);
+    if ((payload.pending || []).length) {
+      const pendingHeading = document.createElement('h3');
+      pendingHeading.textContent = 'Invitations for this account';
+      const pending = document.createElement('ul');
+      for (const item of payload.pending) {
+        const row = document.createElement('li');
+        const label = document.createElement('p');
+        label.textContent = `${item.display_name} expires ${new Date(item.expires_at * 1000).toLocaleString()}`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button';
+        button.textContent = 'Accept invitation';
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          try {
+            const {response, payload: result} = await authorizedJson('/api/app/family/invitations/accept', {
+              method: 'POST',
+              body: JSON.stringify({
+                request_id: requestId('family-accept-id'),
+                invitation_id: item.invitation_id
+              })
+            });
+            if (!requireSession(response, result)) return;
+            if (!response.ok) {
+              renderJourneyState('error', result?.error || 'The invitation could not be accepted.');
+              return;
+            }
+            selectedFamilyId = result.family_id || selectedFamilyId;
+            await loadFamily();
+          } finally {
+            button.disabled = false;
+          }
+        });
+        const decline = document.createElement('button');
+        decline.type = 'button';
+        decline.className = 'button light';
+        decline.textContent = 'Decline invitation';
+        decline.addEventListener('click', async () => {
+          decline.disabled = true;
+          try {
+            const {response, payload: result} = await authorizedJson('/api/app/family/invitations/decline', {
+              method: 'POST',
+              body: JSON.stringify({
+                request_id: requestId('family-decline-id'),
+                invitation_id: item.invitation_id
+              })
+            });
+            if (!requireSession(response, result)) return;
+            if (!response.ok) {
+              renderJourneyState('error', result?.error || 'The invitation could not be declined.');
+              return;
+            }
+            await loadFamily();
+          } finally {
+            decline.disabled = false;
+          }
+        });
+        row.append(label, button, decline);
+        pending.append(row);
+      }
+      node.append(pendingHeading, pending);
+    }
+    if (families.length) {
+      const list = document.createElement('ul');
+      for (const item of families) {
+        const row = document.createElement('li');
+        row.textContent = `${item.display_name} (${item.role})`;
+        list.append(row);
+      }
+      node.append(list);
+      await renderMemberSurfaces(selectedFamilyId, node);
+    }
+  });
+}
+
+async function loadFamily() {
+  renderJourneyState('loading', 'Loading FamilyTies…');
+  const session = await authorizedJson('/api/app/session');
+  if (session.response.ok) accountSubject = session.payload.account_subject || '';
+  const {response, payload} = await authorizedJson('/api/app/family');
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    renderJourneyState('error', payload?.error || 'FamilyTies could not be loaded.');
+    return;
+  }
+  renderSpaces(payload, payload.state === 'ready' ? 'ready' : 'empty');
+}
+
+document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Accepting invitation…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/invitations/accept', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-accept'),
+        invitation_token: form.elements.invitation_token.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'The invitation could not be accepted.');
+      return;
+    }
+    form.reset();
+    await loadFamily();
+  } catch {
+    renderJourneyState('error', 'The invitation could not be accepted.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+personForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = personForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/people', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-person'),
+        family_id: personForm.elements.family_id.value,
+        display_name: personForm.elements.display_name.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'The person could not be saved.');
+      return;
+    }
+    personForm.elements.display_name.value = '';
+    await loadFamily();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+calendarForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = calendarForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/calendar', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-event'),
+        family_id: calendarForm.elements.family_id.value,
+        title: calendarForm.elements.title.value,
+        starts_at: Math.floor(new Date(calendarForm.elements.starts_at.value).getTime() / 1000),
+        timezone: 'America/New_York'
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'The event could not be saved.');
+      return;
+    }
+    calendarForm.elements.title.value = '';
+    await loadFamily();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+relationshipForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = relationshipForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/relationships', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-rel'),
+        family_id: relationshipForm.elements.family_id.value,
+        person_a_id: relationshipForm.elements.person_a_id.value,
+        person_b_id: relationshipForm.elements.person_b_id.value,
+        relationship_type: relationshipForm.elements.relationship_type.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'The relationship could not be saved.');
+      return;
+    }
+    await loadFamily();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+forumForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = forumForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/forum', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-forum'),
+        family_id: forumForm.elements.family_id.value,
+        title: forumForm.elements.title.value,
+        body_text: forumForm.elements.body_text.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'The family post could not be saved.');
+      return;
+    }
+    forumForm.elements.title.value = '';
+    forumForm.elements.body_text.value = '';
+    await loadFamily();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+commentForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = commentForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/comments', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-comment'),
+        family_id: commentForm.elements.family_id.value,
+        post_id: commentForm.elements.post_id.value,
+        body_text: commentForm.elements.body_text.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'The comment could not be saved.');
+      return;
+    }
+    commentForm.elements.body_text.value = '';
+    await loadFamily();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+familyPicker?.elements.family_id.addEventListener('change', async () => {
+  selectedFamilyId = familyPicker.elements.family_id.value;
+  const {response, payload} = await authorizedJson('/api/app/family');
+  if (!requireSession(response, payload) || !response.ok) return;
+  renderSpaces(payload, payload.state === 'ready' ? 'ready' : 'empty');
+});
+
+loadFamily();

@@ -1,4 +1,9 @@
 import {HttpError, assertInteger, assertText} from './http.js';
+import {CATHOLIC_STOREFRONT_ID} from './storefront.js';
+import {
+  CATHOLIC_COMMERCE_STOREFRONT_KEY,
+  exactExecutableCommerceStorefront
+} from './storefront-commerce-authority.js';
 
 const MAX_MONEY = 100_000_000_000;
 const QUOTE_TTL_SECONDS = 15 * 60;
@@ -33,6 +38,222 @@ function saleCompliancePredicate(revisionExpression = 'r.id') {
   )`;
 }
 
+function saleSnapshotAgreementPredicate(revisionAlias = 'r') {
+  return `${revisionAlias}.offered_for_sale=1
+    AND json_type(${revisionAlias}.snapshot_json,'$.offered_for_sale')='true'
+    AND json_type(${revisionAlias}.snapshot_json,'$.base_price_cents')='integer'
+    AND json_extract(${revisionAlias}.snapshot_json,'$.base_price_cents')=${revisionAlias}.base_price_cents
+    AND json_type(${revisionAlias}.snapshot_json,'$.width_eighths')='integer'
+    AND json_extract(${revisionAlias}.snapshot_json,'$.width_eighths')=${revisionAlias}.width_eighths
+    AND json_type(${revisionAlias}.snapshot_json,'$.height_eighths')='integer'
+    AND json_extract(${revisionAlias}.snapshot_json,'$.height_eighths')=${revisionAlias}.height_eighths`;
+}
+
+function listingChangedError(message = 'Catalog changed; request a fresh total') {
+  return new HttpError(409, message, {code: 'STOREFRONT_OFFER_CHANGED'});
+}
+
+function isListingChangedError(error) {
+  return error?.details?.code === 'COMPLIANCE_CHANGED' ||
+    error?.details?.code === 'STOREFRONT_OFFER_CHANGED' ||
+    String(error?.message || error).includes('COMPLIANCE_CHANGED') ||
+    String(error?.message || error).includes('STOREFRONT_OFFER_CHANGED');
+}
+
+function packingProfileSnapshot(value) {
+  if (!isObject(value)) return null;
+  const profile = {
+    id: value.id,
+    version: value.version,
+    label: value.label,
+    length_value: value.length_value,
+    width_value: value.width_value,
+    height_value: value.height_value,
+    dimension_unit: value.dimension_unit,
+    weight_value: value.weight_value,
+    weight_unit: value.weight_unit,
+    value_scale: value.value_scale
+  };
+  if (
+    typeof profile.id !== 'string' || !profile.id ||
+    !integer(profile.version, 1) ||
+    typeof profile.label !== 'string' || !profile.label ||
+    !integer(profile.length_value, 1) ||
+    !integer(profile.width_value, 1) ||
+    !integer(profile.height_value, 1) ||
+    !['in','cm'].includes(profile.dimension_unit) ||
+    !integer(profile.weight_value, 1) ||
+    !['oz','lb','g','kg'].includes(profile.weight_unit) ||
+    profile.value_scale !== 1000
+  ) return null;
+  return profile;
+}
+
+function quoteCatalogLine(line) {
+  return {
+    revision_id: line.revision_id,
+    content_hash: line.snapshot.content_hash,
+    membership_id: line.snapshot.membership_id,
+    membership_content_version: line.snapshot.membership_content_version,
+    membership_content_hash: line.snapshot.membership_content_hash,
+    configuration_id: line.configuration_id,
+    configuration_label: line.snapshot.configuration_label,
+    base_price_cents: line.snapshot.base_price_cents,
+    price_add_on_cents: line.snapshot.price_add_on_cents,
+    unit_price_cents: line.unit_price_cents,
+    quantity: line.quantity,
+    line_total_cents: line.line_total_cents,
+    inventory_version: line.snapshot.inventory_version,
+    packing_profile: packingProfileSnapshot(line.snapshot.packing_profile)
+  };
+}
+
+function quoteIntegrityError() {
+  return new HttpError(409, 'Quote changed; request a fresh total', {code: 'QUOTE_INTEGRITY_CHANGED'});
+}
+
+async function assertPersistedQuoteIntegrity(record) {
+  const {quote, lines} = record || {};
+  if (
+    !quote || !Array.isArray(lines) || lines.length < 1 ||
+    quote.currency !== 'USD' ||
+    !integer(quote.merchandise_cents, 0, MAX_MONEY) ||
+    !integer(quote.settings_version, 0) ||
+    !integer(quote.expires_at, 0) ||
+    !integer(quote.created_at, 0) ||
+    typeof quote.catalog_version !== 'string' || !quote.catalog_version
+  ) throw quoteIntegrityError();
+
+  let merchandise = 0;
+  for (const [index, line] of lines.entries()) {
+    if (
+      line.quote_id !== quote.id ||
+      line.line_number !== index ||
+      !isObject(line.snapshot) ||
+      !integer(line.quantity, 1, 99) ||
+      !integer(line.unit_price_cents, 0, MAX_MONEY) ||
+      !integer(line.line_total_cents, 0, MAX_MONEY)
+    ) throw quoteIntegrityError();
+    const expectedLineTotal = line.unit_price_cents * line.quantity;
+    if (!Number.isSafeInteger(expectedLineTotal) || expectedLineTotal > MAX_MONEY || line.line_total_cents !== expectedLineTotal) {
+      throw quoteIntegrityError();
+    }
+    merchandise += expectedLineTotal;
+    if (!Number.isSafeInteger(merchandise) || merchandise > MAX_MONEY) throw quoteIntegrityError();
+  }
+  if (merchandise !== quote.merchandise_cents) throw quoteIntegrityError();
+
+  const components = [quote.shipping_cents, quote.handling_cents, quote.tax_cents];
+  for (const value of components) {
+    if (value != null && !integer(value, 0, MAX_MONEY)) throw quoteIntegrityError();
+  }
+  if (quote.grand_total_cents == null) {
+    if (quote.status === 'ready') throw quoteIntegrityError();
+  } else {
+    if (!integer(quote.grand_total_cents, 0, MAX_MONEY) || components.some((value) => value == null)) {
+      throw quoteIntegrityError();
+    }
+    const expectedGrand = merchandise + quote.shipping_cents + quote.handling_cents + quote.tax_cents;
+    if (!Number.isSafeInteger(expectedGrand) || expectedGrand > MAX_MONEY || quote.grand_total_cents !== expectedGrand) {
+      throw quoteIntegrityError();
+    }
+  }
+
+  const version = await hash(lines.map(quoteCatalogLine));
+  if (version !== quote.catalog_version) throw quoteIntegrityError();
+}
+
+async function assertCatholicQuoteOffer(database, lines) {
+  for (const line of lines) {
+    const snapshot = line?.snapshot || {};
+    const packing = packingProfileSnapshot(snapshot.packing_profile);
+    if (
+      typeof snapshot.membership_id !== 'string' || !snapshot.membership_id ||
+      !integer(snapshot.membership_content_version, 1) ||
+      typeof snapshot.membership_content_hash !== 'string' || snapshot.membership_content_hash.length !== 64 ||
+      typeof snapshot.title !== 'string' || !snapshot.title ||
+      typeof snapshot.configuration_label !== 'string' || !snapshot.configuration_label ||
+      !integer(snapshot.base_price_cents, 1, MAX_MONEY) ||
+      !integer(snapshot.price_add_on_cents, 0, MAX_MONEY) ||
+      typeof line?.configuration_id !== 'string' || !line.configuration_id ||
+      !packing
+    ) throw listingChangedError();
+    const current = await database.prepare(
+      `SELECT 1 AS allowed
+       FROM catalog_artworks a
+       JOIN catalog_memberships m
+        ON m.artwork_id=a.id
+        AND m.storefront_id=?
+        AND m.publication_state='PUBLISHED'
+        AND m.offered_for_sale=1
+       JOIN commerce_storefronts storefront
+        ON storefront.id=m.storefront_id
+        AND storefront.storefront_key='CATHOLIC_CHRISTIAN'
+       JOIN catalog_artwork_heads h
+        ON h.artwork_id=a.id
+        AND h.archived_at IS NULL
+        AND h.published_revision_id=?
+       JOIN catalog_artwork_revisions r
+        ON r.id=h.published_revision_id
+        AND r.artwork_id=a.id
+       JOIN catalog_membership_revision_bindings b
+        ON b.membership_id=m.id
+        AND b.storefront_id=m.storefront_id
+        AND b.membership_content_version=m.content_version
+        AND b.membership_content_hash=m.content_hash
+        AND b.artwork_revision_id=r.id
+        AND b.artwork_revision_hash=r.content_hash
+       JOIN catalog_revision_configurations rc
+        ON rc.revision_id=r.id
+        AND rc.configuration_id=?
+        AND rc.enabled=1
+       JOIN catalog_packing_profiles p
+        ON p.id=rc.packing_profile_id
+        AND p.enabled=1
+       WHERE a.id=?
+        AND m.id=?
+        AND m.content_version=?
+        AND m.content_hash=?
+        AND m.public_title=?
+        AND r.base_price_cents=?
+        AND rc.label=?
+        AND rc.price_add_on_cents=?
+        AND p.id=?
+        AND p.version=?
+        AND p.label=?
+        AND p.length_value=?
+        AND p.width_value=?
+        AND p.height_value=?
+        AND p.dimension_unit=?
+        AND p.weight_value=?
+        AND p.weight_unit=?
+        AND ${saleSnapshotAgreementPredicate('r')}`
+    ).bind(
+      CATHOLIC_STOREFRONT_ID,
+      line.revision_id,
+      line.configuration_id,
+      line.artwork_id,
+      snapshot.membership_id,
+      snapshot.membership_content_version,
+      snapshot.membership_content_hash,
+      snapshot.title,
+      snapshot.base_price_cents,
+      snapshot.configuration_label,
+      snapshot.price_add_on_cents,
+      packing.id,
+      packing.version,
+      packing.label,
+      packing.length_value,
+      packing.width_value,
+      packing.height_value,
+      packing.dimension_unit,
+      packing.weight_value,
+      packing.weight_unit
+    ).first();
+    if (!current) throw listingChangedError();
+  }
+}
+
 async function saleComplianceAllowed(database, revisionIds) {
   const ids = [...new Set((Array.isArray(revisionIds) ? revisionIds : [])
     .filter((value) => typeof value === 'string' && value))];
@@ -51,14 +272,30 @@ async function assertSaleCompliance(database, revisionIds) {
   }
 }
 
-async function orderRevisionIds(database, orderId) {
-  const lines = await rows(database.prepare('SELECT snapshot_json FROM catalog_order_lines WHERE order_id=? ORDER BY line_number').bind(orderId));
-  const revisionIds = lines.map((line) => parseJson(line.snapshot_json, {})?.revision_id);
-  return revisionIds.length && revisionIds.every((value) => typeof value === 'string' && value) ? revisionIds : [];
+async function orderSaleLines(database, orderId) {
+  const lines = await rows(database.prepare(
+    'SELECT artwork_id,configuration_id,snapshot_json FROM catalog_order_lines WHERE order_id=? ORDER BY line_number'
+  ).bind(orderId));
+  return lines.map((line) => {
+    const snapshot = parseJson(line.snapshot_json, {});
+    return {...line, revision_id: snapshot.revision_id, snapshot};
+  });
 }
 
 async function assertOrderSaleCompliance(database, orderId) {
-  await assertSaleCompliance(database, await orderRevisionIds(database, orderId));
+  const lines = await orderSaleLines(database, orderId);
+  await assertSaleCompliance(database, lines.map((line) => line.revision_id));
+  await assertCatholicQuoteOffer(database, lines);
+}
+
+async function orderSaleAllowed(database, orderId) {
+  try {
+    await assertOrderSaleCompliance(database, orderId);
+    return true;
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 409 && isListingChangedError(error)) return false;
+    throw error;
+  }
 }
 
 function stableValue(value) {
@@ -74,6 +311,51 @@ async function hash(value) {
 }
 async function hashBytes(value) {
   return hex(await crypto.subtle.digest('SHA-256', value));
+}
+
+async function commerceOriginBindingId(resourceType, resourceId) {
+  const digest = await hash({resource_type: resourceType, resource_id: resourceId});
+  return `origin-${resourceType}-${digest.slice(0, 52)}`;
+}
+
+function commerceOriginError(resourceType) {
+  const label = resourceType === 'quote' ? 'Quote' : 'Order';
+  return new HttpError(409, `${label} origin is unavailable`, {code: 'COMMERCE_ORIGIN_UNSEALED'});
+}
+
+async function assertCommerceOriginSeal(database, resourceType, resourceId) {
+  const lineTable = resourceType === 'quote' ? 'catalog_quote_lines' : 'catalog_order_lines';
+  const originTable = resourceType === 'quote' ? 'commerce_quote_line_origins' : 'commerce_order_line_origins';
+  const foreignKey = resourceType === 'quote' ? 'quote_id' : 'order_id';
+  const sealed = await database.prepare(
+    `SELECT seal.evidence_hash
+     FROM commerce_resource_origin_seals seal
+     JOIN commerce_context_bindings context
+      ON context.id=seal.binding_id
+      AND context.resource_type=seal.resource_type
+      AND context.resource_id=seal.resource_id
+     JOIN commerce_storefronts storefront
+      ON storefront.id=context.storefront_id
+      AND storefront.storefront_key='CATHOLIC_CHRISTIAN'
+     WHERE seal.resource_type=? AND seal.resource_id=?
+      AND seal.line_count=(SELECT count(*) FROM ${lineTable} line WHERE line.${foreignKey}=seal.resource_id)
+      AND seal.line_count=(SELECT count(*) FROM ${originTable} origin WHERE origin.${foreignKey}=seal.resource_id)`
+  ).bind(resourceType, resourceId).first();
+  if (!sealed) throw commerceOriginError(resourceType);
+  return sealed;
+}
+
+function quoteOriginEvidenceLine(line, lineNumber) {
+  return {
+    line_number: lineNumber,
+    artwork_id: line.artwork_id,
+    revision_id: line.revision_id,
+    configuration_id: line.configuration_id,
+    quantity: line.quantity,
+    unit_price_cents: line.unit_price_cents,
+    line_total_cents: line.line_total_cents,
+    snapshot_json: typeof line.snapshot_json === 'string' ? line.snapshot_json : JSON.stringify(line.snapshot)
+  };
 }
 
 function requiredString(value, label, max = 200) {
@@ -367,18 +649,36 @@ async function loadMerchandise(database, requested) {
   for (const item of requested) {
     const row = await database.prepare(
       `SELECT a.id AS artwork_internal_id,a.stable_id,h.published_revision_id AS revision_id,
-              r.title,r.content_hash,r.base_price_cents,r.width_eighths,r.height_eighths,r.offered_for_sale,
+              m.id AS membership_id,m.content_version AS membership_content_version,
+              m.content_hash AS membership_content_hash,m.public_title AS title,
+              r.content_hash,r.base_price_cents,r.width_eighths,r.height_eighths,r.offered_for_sale,
               rc.configuration_id,rc.label AS configuration_label,rc.price_add_on_cents,rc.packing_profile_id,
-              p.label AS packing_label,p.length_value,p.width_value,p.height_value,p.dimension_unit,p.weight_value,p.weight_unit,
+              p.label AS packing_label,p.version AS packing_version,
+              p.length_value,p.width_value,p.height_value,p.dimension_unit,p.weight_value,p.weight_unit,
               i.physical_stock,i.reserved_stock,i.version AS inventory_version
        FROM catalog_artworks a
+       JOIN catalog_memberships m
+        ON m.artwork_id=a.id
+        AND m.storefront_id=?
+        AND m.publication_state='PUBLISHED'
+        AND m.offered_for_sale=1
+       JOIN commerce_storefronts storefront
+        ON storefront.id=m.storefront_id
+        AND storefront.storefront_key='CATHOLIC_CHRISTIAN'
        JOIN catalog_artwork_heads h ON h.artwork_id=a.id AND h.archived_at IS NULL AND h.published_revision_id IS NOT NULL
-       JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id AND r.offered_for_sale=1
+       JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id AND ${saleSnapshotAgreementPredicate('r')}
+       JOIN catalog_membership_revision_bindings b
+        ON b.membership_id=m.id
+        AND b.storefront_id=m.storefront_id
+        AND b.membership_content_version=m.content_version
+        AND b.membership_content_hash=m.content_hash
+        AND b.artwork_revision_id=r.id
+        AND b.artwork_revision_hash=r.content_hash
        JOIN catalog_revision_configurations rc ON rc.revision_id=r.id AND rc.enabled=1
        JOIN catalog_packing_profiles p ON p.id=rc.packing_profile_id AND p.enabled=1
        JOIN catalog_inventory i ON i.artwork_id=a.id
        WHERE a.stable_id=? AND rc.configuration_id=?`
-    ).bind(item.artwork_id, item.configuration_id).first();
+    ).bind(CATHOLIC_STOREFRONT_ID, item.artwork_id, item.configuration_id).first();
     if (!row || !integer(row.base_price_cents, 1, MAX_MONEY) || !integer(row.price_add_on_cents, 0, MAX_MONEY)) {
       throw new HttpError(409, 'An item or frame choice is no longer available');
     }
@@ -391,18 +691,27 @@ async function loadMerchandise(database, requested) {
     artworkTotals.set(row.artwork_internal_id, artworkQuantity);
     const available = row.physical_stock == null ? null : row.physical_stock - row.reserved_stock;
     if (!integer(available, 0, 1_000_000) || artworkQuantity > available) throw new HttpError(409, 'Insufficient shared artwork stock');
+    if (!integer(row.width_eighths, 1, 1_000_000) || !integer(row.height_eighths, 1, 1_000_000)) {
+      throw new HttpError(409, 'Artwork dimensions are no longer available');
+    }
     const snapshot = {
       stable_id: row.stable_id,
       title: row.title,
       revision_id: row.revision_id,
       content_hash: row.content_hash,
+      membership_id: row.membership_id,
+      membership_content_version: row.membership_content_version,
+      membership_content_hash: row.membership_content_hash,
       configuration_id: row.configuration_id,
       configuration_label: row.configuration_label,
+      width_eighths: row.width_eighths,
+      height_eighths: row.height_eighths,
+      dimension_unit: 'in',
       base_price_cents: row.base_price_cents,
       price_add_on_cents: row.price_add_on_cents,
       inventory_version: row.inventory_version,
       packing_profile: {
-        id: row.packing_profile_id,label: row.packing_label,
+        id: row.packing_profile_id,version: row.packing_version,label: row.packing_label,
         length_value: row.length_value,width_value: row.width_value,height_value: row.height_value,dimension_unit: row.dimension_unit,
         weight_value: row.weight_value,weight_unit: row.weight_unit,value_scale:1000
       }
@@ -433,6 +742,9 @@ function publicQuote(quote, lines, missing, checkoutEnabled = false, shippingSer
       configuration_id: line.configuration_id,
       title: line.snapshot.title,
       configuration_label: line.snapshot.configuration_label,
+      width_eighths: line.snapshot.width_eighths,
+      height_eighths: line.snapshot.height_eighths,
+      dimension_unit: line.snapshot.dimension_unit || 'in',
       quantity: line.quantity,
       unit_price_cents: line.unit_price_cents,
       line_total_cents: line.line_total_cents
@@ -464,22 +776,397 @@ async function idempotentResponse(database, scope, key, requestHash, now) {
   return response;
 }
 
+function cartQuoteSourceContext(value) {
+  if (value == null) return null;
+  const hashPattern = /^[0-9a-f]{64}$/;
+  if (!isObject(value) || value.storefrontId !== CATHOLIC_STOREFRONT_ID ||
+    typeof value.cartId !== 'string' || value.cartId.length < 8 || value.cartId.length > 80 ||
+    !integer(value.cartVersion,1) || typeof value.cartLastCommandId !== 'string' ||
+    !hashPattern.test(value.cartSnapshotHash) || !hashPattern.test(value.idempotencyScopeHash) ||
+    !hashPattern.test(value.idempotencyKeyHash) || !hashPattern.test(value.intentHash) ||
+    !hashPattern.test(value.requestHash) || !hashPattern.test(value.evidenceHash) || !integer(value.createdAt,0) ||
+    !Array.isArray(value.lines) || value.lines.length < 1 || value.lines.length > 50) {
+    throw new HttpError(500, 'Cart quote authority is invalid');
+  }
+  for (const [lineNumber,line] of value.lines.entries()) {
+    if (!isObject(line) || line.lineNumber !== lineNumber || typeof line.cartLineId !== 'string' ||
+      typeof line.cartLineLastCommandId !== 'string' || !integer(line.cartLineUpdatedVersion,2) ||
+      !integer(line.sourceQuantity,1,99) || !isObject(line.offer)) {
+      throw new HttpError(500, 'Cart quote authority is invalid');
+    }
+  }
+  return value;
+}
+
+function recordQuoteDisposition(context, idempotent) {
+  if (isObject(context?.quoteDisposition)) context.quoteDisposition.idempotent=idempotent;
+}
+
+function assertCartQuoteOfferAgreement(merchandise, source) {
+  if (!source || merchandise.lines.length !== source.lines.length) throw listingChangedError();
+  const identities = new Set();
+  for (const [index,line] of merchandise.lines.entries()) {
+    const expected = source.lines[index];
+    const offer = expected.offer;
+    const identity = `${offer.stable_id}\u0000${offer.configuration_id}`;
+    if (identities.has(identity)) throw listingChangedError('Cart lines cannot be quoted without review');
+    identities.add(identity);
+    if (line.artwork_id !== offer.artwork_id || line.stable_id !== offer.stable_id ||
+      line.revision_id !== offer.artwork_revision_id || line.configuration_id !== offer.configuration_id ||
+      line.quantity !== offer.quantity || line.snapshot.membership_id !== offer.membership_id ||
+      Number(line.snapshot.membership_content_version) !== Number(offer.membership_content_version) ||
+      line.snapshot.membership_content_hash !== offer.membership_content_hash ||
+      line.snapshot.content_hash !== offer.artwork_revision_hash) {
+      throw listingChangedError();
+    }
+  }
+}
+
+function cartQuoteSourceRequestFacts(source) {
+  if (!source) return null;
+  return {
+    storefrontId:source.storefrontId,
+    cartId:source.cartId,
+    cartVersion:source.cartVersion,
+    cartLastCommandId:source.cartLastCommandId,
+    cartSnapshotHash:source.cartSnapshotHash,
+    idempotencyScopeHash:source.idempotencyScopeHash,
+    idempotencyKeyHash:source.idempotencyKeyHash,
+    intentHash:source.intentHash,
+    lines:source.lines
+  };
+}
+
+function cartQuoteSourceEvidence(source) {
+  return {
+    format:'nyahsark-server-cart-quote-source-v1',
+    storefront_id:source.storefrontId,
+    cart_id:source.cartId,
+    cart_version:source.cartVersion,
+    cart_last_command_id:source.cartLastCommandId,
+    cart_snapshot_hash:source.cartSnapshotHash,
+    idempotency_scope_hash:source.idempotencyScopeHash,
+    idempotency_key_hash:source.idempotencyKeyHash,
+    intent_hash:source.intentHash,
+    request_hash:source.requestHash,
+    created_at:source.createdAt,
+    lines:source.lines
+  };
+}
+
+function cartQuoteProvenanceError() {
+  return new HttpError(503, 'Cart quote provenance is unavailable');
+}
+
+export async function readPersistedStorefrontCartQuoteSource(database, quoteId, {optional = false} = {}) {
+  let artifacts;
+  try {
+    artifacts=await database.prepare(`SELECT
+        EXISTS(SELECT 1 FROM commerce_server_cart_quote_sources WHERE quote_id=?) AS has_source,
+        EXISTS(SELECT 1 FROM commerce_server_cart_quote_source_lines WHERE quote_id=?) AS has_lines,
+        EXISTS(SELECT 1 FROM commerce_server_cart_quote_source_seals WHERE quote_id=?) AS has_seal`).bind(
+      quoteId,quoteId,quoteId
+    ).first();
+  } catch (error) {
+    if (optional && /no such table:\s*commerce_server_cart_quote_source(?:s|_lines|_seals)/i.test(String(error))) return null;
+    throw error;
+  }
+  const hasSource=Number(artifacts?.has_source)===1;
+  const hasLines=Number(artifacts?.has_lines)===1;
+  const hasSeal=Number(artifacts?.has_seal)===1;
+  if (!hasSource && !hasLines && !hasSeal) {
+    if (optional) return null;
+    throw new HttpError(409, 'Quote is not linked to a server cart');
+  }
+  if (!hasSource || !hasLines || !hasSeal) throw cartQuoteProvenanceError();
+
+  const header = await database.prepare(`SELECT source.*,
+      seal.quote_id AS seal_quote_id,seal.line_count,seal.evidence_hash,seal.created_at AS seal_created_at,
+      cart.id AS source_cart_id,cart.storefront_id AS source_cart_storefront_id,
+      cart.owner_key AS source_cart_owner_key,cart.status AS source_cart_status,
+      cart.expires_at AS source_cart_expires_at,storefront.storefront_key AS source_storefront_key,
+      CASE WHEN
+       cart.id=source.cart_id AND cart.storefront_id=source.storefront_id
+       AND cart.owner_key='g1:'||source.idempotency_scope_hash AND cart.status='active'
+       AND cart.expires_at>source.created_at
+       AND storefront.id=source.storefront_id AND storefront.storefront_key='CATHOLIC_CHRISTIAN'
+       AND last_command.id=source.cart_last_command_id
+       AND last_command.storefront_id=source.storefront_id AND last_command.cart_id=source.cart_id
+       AND last_command.owner_hash=source.idempotency_scope_hash
+       AND last_command.idempotency_scope_hash=source.idempotency_scope_hash
+       AND last_command.target_version=source.cart_version AND last_command.occurred_at<=source.created_at
+       AND last_event.command_id=last_command.id AND last_event.storefront_id=last_command.storefront_id
+       AND last_event.cart_id=last_command.cart_id AND last_event.operation=last_command.operation
+       AND last_event.request_hash=last_command.request_hash
+       AND last_event.from_version=last_command.expected_version
+       AND last_event.to_version=last_command.target_version
+       AND last_event.created_at=last_command.occurred_at
+       AND last_event.result_expires_at=cart.expires_at
+       AND (
+        (last_command.operation='OPEN_CART' AND last_event.result_line_id IS NULL
+         AND last_event.result_quantity IS NULL AND last_event.result_active IS NULL)
+        OR (last_command.operation IN ('ADD_LINE','SET_QUANTITY')
+         AND last_event.result_line_id=last_command.line_id
+         AND last_event.result_quantity=last_command.quantity AND last_event.result_active=1)
+        OR (last_command.operation='REMOVE_LINE' AND last_event.result_line_id=last_command.line_id
+         AND last_event.result_quantity IS NOT NULL AND last_event.result_active=0)
+       )
+      THEN 1 ELSE 0 END AS header_chain_valid
+    FROM commerce_server_cart_quote_sources source
+    LEFT JOIN commerce_server_cart_quote_source_seals seal ON seal.quote_id=source.quote_id
+    LEFT JOIN commerce_storefront_carts cart ON cart.id=source.cart_id
+    LEFT JOIN commerce_storefronts storefront ON storefront.id=source.storefront_id
+    LEFT JOIN commerce_server_cart_commands last_command ON last_command.id=source.cart_last_command_id
+    LEFT JOIN commerce_server_cart_events last_event ON last_event.command_id=last_command.id
+    WHERE source.quote_id=?`).bind(quoteId).first();
+  const hashPattern=/^[0-9a-f]{64}$/;
+  if (!header || header.seal_quote_id!==quoteId || Number(header.header_chain_valid)!==1 ||
+    Number(header.created_at)!==Number(header.seal_created_at) ||
+    !hashPattern.test(header.cart_snapshot_hash) || !hashPattern.test(header.idempotency_scope_hash) ||
+    !hashPattern.test(header.idempotency_key_hash) || !hashPattern.test(header.intent_hash) ||
+    !hashPattern.test(header.request_hash) || !hashPattern.test(header.evidence_hash)) {
+    throw cartQuoteProvenanceError();
+  }
+
+  const history=await database.prepare(`SELECT count(*) AS command_count,
+      count(DISTINCT command.target_version) AS version_count,
+      min(command.target_version) AS first_version,max(command.target_version) AS last_version,
+      sum(CASE WHEN
+       command.storefront_id=? AND command.owner_hash=? AND command.idempotency_scope_hash=?
+       AND command.target_version=command.expected_version+1 AND command.occurred_at<=?
+       AND event.command_id=command.id AND event.storefront_id=command.storefront_id
+       AND event.cart_id=command.cart_id AND event.operation=command.operation
+       AND event.request_hash=command.request_hash
+       AND event.from_version=command.expected_version AND event.to_version=command.target_version
+       AND event.created_at=command.occurred_at AND event.result_expires_at=?
+       AND (
+        (command.operation='OPEN_CART' AND command.expected_version=0 AND command.target_version=1
+         AND event.result_line_id IS NULL AND event.result_quantity IS NULL AND event.result_active IS NULL)
+        OR (command.operation IN ('ADD_LINE','SET_QUANTITY')
+         AND event.result_line_id=command.line_id AND event.result_quantity=command.quantity
+         AND event.result_active=1)
+        OR (command.operation='REMOVE_LINE' AND event.result_line_id=command.line_id
+         AND event.result_quantity=item.quantity AND event.result_active=0)
+       )
+      THEN 0 ELSE 1 END) AS invalid_count
+    FROM commerce_server_cart_commands command
+    LEFT JOIN commerce_server_cart_events event ON event.command_id=command.id
+    LEFT JOIN commerce_server_cart_items item
+      ON item.id=command.line_id AND item.cart_id=command.cart_id AND item.storefront_id=command.storefront_id
+    WHERE command.cart_id=? AND command.target_version<=?`).bind(
+    header.storefront_id,header.idempotency_scope_hash,header.idempotency_scope_hash,
+    Number(header.created_at),Number(header.source_cart_expires_at),header.cart_id,Number(header.cart_version)
+  ).first();
+  if (Number(history?.command_count)!==Number(header.cart_version) ||
+    Number(history?.version_count)!==Number(header.cart_version) || Number(history?.first_version)!==1 ||
+    Number(history?.last_version)!==Number(header.cart_version) || Number(history?.invalid_count)!==0) {
+    throw cartQuoteProvenanceError();
+  }
+
+  const lineRows = await rows(database.prepare(`SELECT source_line.*,
+      quote_line.artwork_id,quote_line.revision_id,quote_line.configuration_id,quote_line.quantity,
+      json_extract(quote_line.snapshot_json,'$.stable_id') AS stable_id,
+      origin.membership_id,origin.membership_content_version,origin.membership_content_hash,
+      origin.artwork_revision_id,origin.artwork_revision_hash,
+      item.created_version AS item_created_version,item.created_command_id AS item_created_command_id,
+      CASE WHEN
+       source.quote_id=source_line.quote_id AND source_line.created_at=source.created_at
+       AND item.id=source_line.cart_line_id AND item.cart_id=source.cart_id
+       AND item.storefront_id=source.storefront_id
+       AND item.artwork_id=quote_line.artwork_id AND item.stable_id=json_extract(quote_line.snapshot_json,'$.stable_id')
+       AND item.membership_id=origin.membership_id
+       AND item.membership_content_version=origin.membership_content_version
+       AND item.membership_content_hash=origin.membership_content_hash
+       AND item.artwork_revision_id=origin.artwork_revision_id
+       AND item.artwork_revision_hash=origin.artwork_revision_hash
+       AND item.artwork_revision_id=quote_line.revision_id
+       AND item.artwork_revision_hash=json_extract(quote_line.snapshot_json,'$.content_hash')
+       AND item.configuration_id=quote_line.configuration_id
+       AND quote_line.quantity=source_line.source_quantity
+       AND state_command.id=source_line.cart_line_last_command_id
+       AND state_command.storefront_id=source.storefront_id AND state_command.cart_id=source.cart_id
+       AND state_command.owner_hash=source.idempotency_scope_hash
+       AND state_command.idempotency_scope_hash=source.idempotency_scope_hash
+       AND state_command.line_id=source_line.cart_line_id
+       AND state_command.operation IN ('ADD_LINE','SET_QUANTITY')
+       AND state_command.quantity=source_line.source_quantity
+       AND state_command.target_version=source_line.cart_line_updated_version
+       AND state_command.target_version<=source.cart_version
+       AND state_command.occurred_at<=source.created_at
+       AND NOT EXISTS(
+        SELECT 1 FROM commerce_server_cart_commands later
+        WHERE later.cart_id=source.cart_id AND later.line_id=item.id
+         AND later.target_version>state_command.target_version AND later.target_version<=source.cart_version
+       )
+       AND EXISTS(
+        SELECT 1 FROM commerce_server_cart_commands created
+        WHERE created.id=item.created_command_id AND created.storefront_id=source.storefront_id
+         AND created.cart_id=source.cart_id AND created.owner_hash=source.idempotency_scope_hash
+         AND created.idempotency_scope_hash=source.idempotency_scope_hash
+         AND created.operation='ADD_LINE' AND created.line_id=item.id
+         AND created.target_version=item.created_version AND created.occurred_at=item.created_at
+         AND created.artwork_id=item.artwork_id AND created.stable_id=item.stable_id
+         AND created.membership_id=item.membership_id
+         AND created.membership_content_version=item.membership_content_version
+         AND created.membership_content_hash=item.membership_content_hash
+         AND created.artwork_revision_id=item.artwork_revision_id
+         AND created.artwork_revision_hash=item.artwork_revision_hash
+         AND created.configuration_id=item.configuration_id
+       )
+       AND state_event.command_id=state_command.id
+       AND state_event.storefront_id=state_command.storefront_id
+       AND state_event.cart_id=state_command.cart_id AND state_event.operation=state_command.operation
+       AND state_event.request_hash=state_command.request_hash
+       AND state_event.from_version=state_command.expected_version
+       AND state_event.to_version=state_command.target_version
+       AND state_event.result_line_id=state_command.line_id
+       AND state_event.result_quantity=state_command.quantity AND state_event.result_active=1
+       AND state_event.result_expires_at=cart.expires_at
+       AND state_event.created_at=state_command.occurred_at
+       AND (
+        (state_command.operation='ADD_LINE' AND item.created_command_id=state_command.id
+         AND item.created_version=state_command.target_version AND item.created_at=state_command.occurred_at
+         AND state_command.artwork_id=item.artwork_id AND state_command.stable_id=item.stable_id
+         AND state_command.membership_id=item.membership_id
+         AND state_command.membership_content_version=item.membership_content_version
+         AND state_command.membership_content_hash=item.membership_content_hash
+         AND state_command.artwork_revision_id=item.artwork_revision_id
+         AND state_command.artwork_revision_hash=item.artwork_revision_hash
+         AND state_command.configuration_id=item.configuration_id)
+        OR (state_command.operation='SET_QUANTITY' AND item.created_version<state_command.target_version
+         AND item.created_at<=state_command.occurred_at)
+       )
+      THEN 1 ELSE 0 END AS source_chain_valid
+    FROM commerce_server_cart_quote_source_lines source_line
+    LEFT JOIN commerce_server_cart_quote_sources source ON source.quote_id=source_line.quote_id
+    LEFT JOIN commerce_storefront_carts cart ON cart.id=source.cart_id AND cart.storefront_id=source.storefront_id
+    LEFT JOIN catalog_quote_lines quote_line
+      ON quote_line.quote_id=source_line.quote_id AND quote_line.line_number=source_line.line_number
+    LEFT JOIN commerce_quote_line_origins origin
+      ON origin.quote_id=source_line.quote_id AND origin.line_number=source_line.line_number
+    LEFT JOIN commerce_server_cart_items item ON item.id=source_line.cart_line_id
+    LEFT JOIN commerce_server_cart_commands state_command ON state_command.id=source_line.cart_line_last_command_id
+    LEFT JOIN commerce_server_cart_events state_event ON state_event.command_id=state_command.id
+    WHERE source_line.quote_id=? ORDER BY source_line.line_number`).bind(quoteId));
+  if (lineRows.length!==Number(header.line_count) || lineRows.length<1 || lineRows.length>50) {
+    throw cartQuoteProvenanceError();
+  }
+  const lines=lineRows.map((row,index) => {
+    if (Number(row.line_number)!==index || Number(row.source_chain_valid)!==1 ||
+      !integer(Number(row.item_created_version),2) || typeof row.item_created_command_id!=='string') {
+      throw cartQuoteProvenanceError();
+    }
+    return {
+      lineNumber:index,
+      cartLineId:row.cart_line_id,
+      cartLineLastCommandId:row.cart_line_last_command_id,
+      cartLineUpdatedVersion:Number(row.cart_line_updated_version),
+      sourceQuantity:Number(row.source_quantity),
+      offer:{
+        artwork_id:row.artwork_id,stable_id:row.stable_id,membership_id:row.membership_id,
+        membership_content_version:Number(row.membership_content_version),membership_content_hash:row.membership_content_hash,
+        artwork_revision_id:row.artwork_revision_id,artwork_revision_hash:row.artwork_revision_hash,
+        configuration_id:row.configuration_id,quantity:Number(row.quantity)
+      },
+      snapshotLine:{
+        line_id:row.cart_line_id,artwork_id:row.artwork_id,stable_id:row.stable_id,
+        membership_id:row.membership_id,membership_content_version:Number(row.membership_content_version),
+        membership_content_hash:row.membership_content_hash,artwork_revision_id:row.artwork_revision_id,
+        artwork_revision_hash:row.artwork_revision_hash,configuration_id:row.configuration_id,
+        quantity:Number(row.source_quantity),created_version:Number(row.item_created_version),
+        updated_version:Number(row.cart_line_updated_version),created_command_id:row.item_created_command_id,
+        last_command_id:row.cart_line_last_command_id
+      }
+    };
+  });
+  const historicalActive=await rows(database.prepare(`SELECT item.id
+    FROM commerce_server_cart_items item
+    WHERE item.cart_id=? AND item.storefront_id=? AND item.created_version<=?
+     AND (SELECT command.operation FROM commerce_server_cart_commands command
+          WHERE command.cart_id=item.cart_id AND command.line_id=item.id AND command.target_version<=?
+          ORDER BY command.target_version DESC LIMIT 1) IN ('ADD_LINE','SET_QUANTITY')
+    ORDER BY item.id`).bind(
+    header.cart_id,header.storefront_id,Number(header.cart_version),Number(header.cart_version)
+  ));
+  if (historicalActive.length!==lines.length ||
+    historicalActive.some((item,index)=>item.id!==lines[index].cartLineId)) {
+    throw cartQuoteProvenanceError();
+  }
+  const snapshotHash=await hashBytes(new TextEncoder().encode(JSON.stringify({
+    format:'nyahsark-server-cart-quote-snapshot-v1',storefront_key:CATHOLIC_COMMERCE_STOREFRONT_KEY,
+    cart_id:header.cart_id,version:Number(header.cart_version),last_command_id:header.cart_last_command_id,
+    lines:lines.map((line)=>line.snapshotLine)
+  })));
+  const source={
+    storefrontId:header.storefront_id,cartId:header.cart_id,cartVersion:Number(header.cart_version),
+    cartLastCommandId:header.cart_last_command_id,cartSnapshotHash:header.cart_snapshot_hash,
+    idempotencyScopeHash:header.idempotency_scope_hash,idempotencyKeyHash:header.idempotency_key_hash,
+    intentHash:header.intent_hash,requestHash:header.request_hash,createdAt:Number(header.created_at),
+    lines:lines.map(({snapshotLine,...line})=>line)
+  };
+  const evidenceHash=await hash(cartQuoteSourceEvidence(source));
+  if (snapshotHash!==source.cartSnapshotHash || evidenceHash!==header.evidence_hash) {
+    throw cartQuoteProvenanceError();
+  }
+  return {...source,evidenceHash,quoteId};
+}
+
+async function assertPersistedCartQuoteSource(database, quoteId, source) {
+  if (!source) return;
+  const persisted=await readPersistedStorefrontCartQuoteSource(database,quoteId);
+  if (persisted.storefrontId!==source.storefrontId || persisted.cartId!==source.cartId ||
+    persisted.cartVersion!==source.cartVersion || persisted.cartLastCommandId!==source.cartLastCommandId ||
+    persisted.cartSnapshotHash!==source.cartSnapshotHash || persisted.idempotencyScopeHash!==source.idempotencyScopeHash ||
+    persisted.idempotencyKeyHash!==source.idempotencyKeyHash || persisted.intentHash!==source.intentHash ||
+    persisted.requestHash!==source.requestHash || canonical(persisted.lines)!==canonical(source.lines)) {
+    throw cartQuoteProvenanceError();
+  }
+}
+
+export async function replayStorefrontQuote(
+  database, storefrontKey, idempotencyKey, requestHash, quoteId, context = {}
+) {
+  exactExecutableCommerceStorefront(storefrontKey);
+  const now = nowSeconds(context);
+  const response = await idempotentResponse(database,'quote',idempotencyKey,requestHash,now);
+  if (!response || response.quote_id !== quoteId) throw new HttpError(503, 'Stored idempotent response is invalid');
+  const record = await quoteRecord(database,quoteId);
+  await assertCommerceOriginSeal(database,'quote',quoteId);
+  await readPersistedStorefrontCartQuoteSource(database,quoteId,{optional:true});
+  await assertPersistedQuoteIntegrity(record);
+  await assertSaleCompliance(database,record.lines.map((line) => line.revision_id));
+  await assertCatholicQuoteOffer(database,record.lines);
+  return response;
+}
+
 export async function createQuote(database, input, env = {}, context = {}) {
   if (!isObject(input)) throw new HttpError(400, 'Quote request is invalid');
+  const cartQuoteSource = cartQuoteSourceContext(context.cartQuoteSource);
   const requested = normalizeItems(input.items);
   const idempotencyKey = input.idempotency_key == null ? null : requiredString(input.idempotency_key, 'Idempotency key', 160);
   if (idempotencyKey && idempotencyKey.length < 8) throw new HttpError(400, 'Idempotency key is invalid');
   const now = nowSeconds(context);
-  const requestHash = await hash(input);
+  const requestHash = await hash(cartQuoteSource ? {
+    input,cart_quote_source:cartQuoteSourceRequestFacts(cartQuoteSource)
+  } : input);
+  if (cartQuoteSource && cartQuoteSource.requestHash !== requestHash) {
+    throw new HttpError(500,'Cart quote authority is invalid');
+  }
   const prior = await idempotentResponse(database, 'quote', idempotencyKey, requestHash, now);
   if (prior) {
     const record = await quoteRecord(database, prior.quote_id);
+    await assertCommerceOriginSeal(database, 'quote', prior.quote_id);
+    await assertPersistedQuoteIntegrity(record);
     await assertSaleCompliance(database, record.lines.map((line) => line.revision_id));
+    await assertCatholicQuoteOffer(database, record.lines);
+    await assertPersistedCartQuoteSource(database,prior.quote_id,cartQuoteSource);
+    recordQuoteDisposition(context,true);
     return prior;
   }
 
   const settings = await getSettings(database);
   const merchandise = await loadMerchandise(database, requested);
+  if (cartQuoteSource) assertCartQuoteOfferAgreement(merchandise,cartQuoteSource);
   const address = input.delivery_address == null ? null : normalizeAddress(input.delivery_address, 'Delivery address');
   const serviceId = input.shipping_service_id == null ? null : requiredString(input.shipping_service_id, 'Shipping service', 80);
   const missing = [];
@@ -567,26 +1254,77 @@ export async function createQuote(database, input, env = {}, context = {}) {
 
   const ready = shipping != null && handling != null && tax != null && missing.length === 0;
   const grand = ready ? merchandise.merchandise_cents + shipping + handling + tax : null;
+  if (grand != null && !integer(grand, 0, MAX_MONEY)) throw new HttpError(400, 'Cart total is too large');
   const quote = {
     id: uuid(), status: ready ? 'ready' : 'incomplete', merchandise_cents: merchandise.merchandise_cents,
     shipping_cents: shipping, handling_cents: handling, tax_cents: tax, grand_total_cents: grand,
     service_reference: serviceReference, tax_breakdown: taxBreakdown,
     expires_at: now + (ready ? QUOTE_TTL_SECONDS : INCOMPLETE_QUOTE_TTL_SECONDS)
   };
-  const catalogVersion = await hash(merchandise.lines.map((line) => ({
-    revision_id: line.revision_id, content_hash: line.snapshot.content_hash,
-    configuration_id: line.configuration_id, unit_price_cents: line.unit_price_cents,
-    inventory_version: line.snapshot.inventory_version
-  })));
+  const catalogVersion = await hash(merchandise.lines.map(quoteCatalogLine));
   const checkoutEnabled = ready && paymentReady(settings, env);
   const response = publicQuote(quote, merchandise.lines, missing, checkoutEnabled, settings.shipping_services.filter((item) => item.enabled && item.provider_service_code));
-  const statements = [database.prepare(
+  const quoteBindingId = await commerceOriginBindingId('quote', quote.id);
+  const quoteEvidenceHash = await hash({
+    version: 1,
+    resource_type: 'quote',
+    resource_id: quote.id,
+    storefront_id: CATHOLIC_STOREFRONT_ID,
+    lines: merchandise.lines.map(quoteOriginEvidenceLine)
+  });
+  const statements = [
+    database.prepare(
+      `INSERT INTO commerce_context_bindings(id,resource_type,resource_id,storefront_id)
+       VALUES(?,'quote',?,?)`
+    ).bind(quoteBindingId, quote.id, CATHOLIC_STOREFRONT_ID),
+    database.prepare(
     `INSERT INTO catalog_quotes(id,idempotency_key,status,currency,merchandise_cents,shipping_cents,handling_cents,tax_cents,grand_total_cents,address_json,service_reference,tax_breakdown_json,catalog_version,settings_version,expires_at)
      VALUES(?,? ,?,'USD',?,?,?,?,?,?,?,?,?,?,?)`
-  ).bind(quote.id, idempotencyKey, quote.status, quote.merchandise_cents, shipping, handling, tax, grand, address ? JSON.stringify(address) : null, serviceReference, taxBreakdown ? JSON.stringify(taxBreakdown) : null, catalogVersion, settings.version, quote.expires_at)];
+    ).bind(quote.id, idempotencyKey, quote.status, quote.merchandise_cents, shipping, handling, tax, grand, address ? JSON.stringify(address) : null, serviceReference, taxBreakdown ? JSON.stringify(taxBreakdown) : null, catalogVersion, settings.version, quote.expires_at)
+  ];
   merchandise.lines.forEach((line, index) => statements.push(database.prepare(
     'INSERT INTO catalog_quote_lines(quote_id,line_number,artwork_id,revision_id,configuration_id,quantity,unit_price_cents,line_total_cents,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?)'
   ).bind(quote.id, index, line.artwork_id, line.revision_id, line.configuration_id, line.quantity, line.unit_price_cents, line.line_total_cents, JSON.stringify(line.snapshot))));
+  merchandise.lines.forEach((line, index) => statements.push(database.prepare(
+    `INSERT INTO commerce_quote_line_origins(
+      quote_id,line_number,membership_id,membership_content_version,membership_content_hash,
+      artwork_revision_id,artwork_revision_hash
+     ) VALUES(?,?,?,?,?,?,?)`
+  ).bind(
+    quote.id,
+    index,
+    line.snapshot.membership_id,
+    line.snapshot.membership_content_version,
+    line.snapshot.membership_content_hash,
+    line.revision_id,
+    line.snapshot.content_hash
+  )));
+  statements.push(database.prepare(
+    `INSERT INTO commerce_resource_origin_seals(
+      resource_type,resource_id,binding_id,source_kind,line_count,evidence_hash
+     ) VALUES('quote',?,?,'RUNTIME_EXACT',?,?)`
+  ).bind(quote.id, quoteBindingId, merchandise.lines.length, quoteEvidenceHash));
+  if (cartQuoteSource) {
+    statements.push(database.prepare(`INSERT INTO commerce_server_cart_quote_sources(
+      quote_id,storefront_id,cart_id,cart_version,cart_last_command_id,cart_snapshot_hash,
+      idempotency_scope_hash,idempotency_key_hash,intent_hash,request_hash,created_at
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?)`).bind(
+      quote.id,cartQuoteSource.storefrontId,cartQuoteSource.cartId,cartQuoteSource.cartVersion,
+      cartQuoteSource.cartLastCommandId,cartQuoteSource.cartSnapshotHash,cartQuoteSource.idempotencyScopeHash,
+      cartQuoteSource.idempotencyKeyHash,cartQuoteSource.intentHash,requestHash,cartQuoteSource.createdAt
+    ));
+    cartQuoteSource.lines.forEach((line) => statements.push(database.prepare(`INSERT INTO commerce_server_cart_quote_source_lines(
+      quote_id,line_number,cart_line_id,cart_line_last_command_id,cart_line_updated_version,source_quantity,created_at
+    ) VALUES(?,?,?,?,?,?,?)`).bind(
+      quote.id,line.lineNumber,line.cartLineId,line.cartLineLastCommandId,
+      line.cartLineUpdatedVersion,line.sourceQuantity,cartQuoteSource.createdAt
+    )));
+    statements.push(database.prepare(`INSERT INTO commerce_server_cart_quote_source_seals(
+      quote_id,line_count,evidence_hash,created_at
+    ) VALUES(?,?,?,?)`).bind(
+      quote.id,cartQuoteSource.lines.length,cartQuoteSource.evidenceHash,cartQuoteSource.createdAt
+    ));
+  }
   if (idempotencyKey) statements.push(database.prepare(
     'INSERT INTO catalog_idempotency_records(scope,idempotency_key,request_hash,status,response_json,expires_at) VALUES(?,?,?,?,?,?)'
   ).bind('quote', idempotencyKey, requestHash, 200, JSON.stringify(response), quote.expires_at));
@@ -596,17 +1334,37 @@ export async function createQuote(database, input, env = {}, context = {}) {
     if (String(error).includes('COMPLIANCE_CHANGED')) {
       throw new HttpError(409, 'Listing compliance changed; request a fresh total', {code: 'COMPLIANCE_CHANGED'});
     }
-    if (idempotencyKey && String(error).includes('UNIQUE')) {
+    const errorText = String(error);
+    if (cartQuoteSource && /(?:COMPLIANCE_REQUIRED|QUOTE_ORIGIN_(?:CONTEXT_REQUIRED|INCOMPLETE)|QUOTE_LINE_ORIGIN_INVALID)/.test(errorText)) {
+      throw listingChangedError();
+    }
+    if (/SERVER_CART_QUOTE_(SOURCE_CONTEXT|LINE_SOURCE_CONTEXT|SOURCE_INCOMPLETE)/.test(errorText)) {
+      throw listingChangedError();
+    }
+    if (idempotencyKey && (errorText.includes('UNIQUE') || errorText.includes('QUOTE_IMMUTABLE') ||
+      errorText.includes('SERVER_CART_QUOTE_SOURCE_COLLISION'))) {
       const concurrent = await idempotentResponse(database, 'quote', idempotencyKey, requestHash, now);
       if (concurrent) {
         const record = await quoteRecord(database, concurrent.quote_id);
+        await assertCommerceOriginSeal(database, 'quote', concurrent.quote_id);
+        await assertPersistedQuoteIntegrity(record);
         await assertSaleCompliance(database, record.lines.map((line) => line.revision_id));
+        await assertCatholicQuoteOffer(database, record.lines);
+        await assertPersistedCartQuoteSource(database,concurrent.quote_id,cartQuoteSource);
+        recordQuoteDisposition(context,true);
         return concurrent;
       }
     }
     throw error;
   }
+  await assertPersistedCartQuoteSource(database,quote.id,cartQuoteSource);
+  recordQuoteDisposition(context,false);
   return response;
+}
+
+export async function createStorefrontQuote(database, storefrontKey, input, env = {}, context = {}) {
+  exactExecutableCommerceStorefront(storefrontKey);
+  return createQuote(database, input, env, context);
 }
 
 async function quoteRecord(database, quoteId) {
@@ -618,31 +1376,62 @@ async function quoteRecord(database, quoteId) {
 
 async function assertQuoteCurrent(database, record, settings, now) {
   const {quote, lines} = record;
+  await assertCommerceOriginSeal(database, 'quote', quote.id);
+  await readPersistedStorefrontCartQuoteSource(database,quote.id,{optional:true});
   if (quote.status !== 'ready' || quote.expires_at <= now) throw new HttpError(409, 'Quote expired; request a fresh total');
   if (quote.settings_version !== settings.version) throw new HttpError(409, 'Store settings changed; request a fresh total');
+  await assertPersistedQuoteIntegrity(record);
   await assertSaleCompliance(database, lines.map((line) => line.revision_id));
-  const version = await hash(lines.map((line) => ({
-    revision_id: line.revision_id,
-    content_hash: line.snapshot.content_hash,
-    configuration_id: line.configuration_id,
-    unit_price_cents: line.unit_price_cents,
-    inventory_version: line.snapshot.inventory_version
-  })));
-  if (version !== quote.catalog_version) throw new HttpError(409, 'Catalog changed; request a fresh total');
+  await assertCatholicQuoteOffer(database, lines);
   const totals = new Map();
   for (const line of lines) {
     const current = await database.prepare(
       `SELECT h.published_revision_id,rc.price_add_on_cents,r.base_price_cents,i.physical_stock,i.reserved_stock,i.version AS inventory_version
-       FROM catalog_artwork_heads h JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id
+       FROM catalog_artworks a
+       JOIN catalog_memberships m
+        ON m.artwork_id=a.id
+        AND m.storefront_id=?
+        AND m.publication_state='PUBLISHED'
+        AND m.offered_for_sale=1
+       JOIN commerce_storefronts storefront
+        ON storefront.id=m.storefront_id
+        AND storefront.storefront_key='CATHOLIC_CHRISTIAN'
+       JOIN catalog_artwork_heads h ON h.artwork_id=a.id
+       JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id
+       JOIN catalog_membership_revision_bindings b
+        ON b.membership_id=m.id
+        AND b.storefront_id=m.storefront_id
+        AND b.membership_content_version=m.content_version
+        AND b.membership_content_hash=m.content_hash
+        AND b.artwork_revision_id=r.id
+        AND b.artwork_revision_hash=r.content_hash
        JOIN catalog_revision_configurations rc ON rc.revision_id=r.id AND rc.configuration_id=? AND rc.enabled=1
        JOIN catalog_inventory i ON i.artwork_id=h.artwork_id
-       WHERE h.artwork_id=? AND h.archived_at IS NULL AND h.published_revision_id=? AND r.offered_for_sale=1
+       WHERE h.artwork_id=? AND h.archived_at IS NULL AND h.published_revision_id=?
+         AND m.id=? AND m.content_version=? AND m.content_hash=? AND m.public_title=?
+         AND ${saleSnapshotAgreementPredicate('r')}
          AND ${saleCompliancePredicate('r.id')}`
-    ).bind(line.configuration_id, line.artwork_id, line.revision_id).first();
+    ).bind(
+      CATHOLIC_STOREFRONT_ID,
+      line.configuration_id,
+      line.artwork_id,
+      line.revision_id,
+      line.snapshot.membership_id,
+      line.snapshot.membership_content_version,
+      line.snapshot.membership_content_hash,
+      line.snapshot.title
+    ).first();
     if (!current || current.base_price_cents + current.price_add_on_cents !== line.unit_price_cents || current.inventory_version !== line.snapshot.inventory_version) throw new HttpError(409, 'Catalog changed; request a fresh total');
     totals.set(line.artwork_id, (totals.get(line.artwork_id) || 0) + line.quantity);
     if (current.physical_stock == null || current.physical_stock - current.reserved_stock < totals.get(line.artwork_id)) throw new HttpError(409, 'Inventory changed; request a fresh total');
   }
+}
+
+export async function assertStorefrontQuoteOrderIntegrity(database, storefrontKey, quoteId, context = {}) {
+  exactExecutableCommerceStorefront(storefrontKey);
+  const settings=await getSettings(database);
+  const record=await quoteRecord(database,quoteId);
+  await assertQuoteCurrent(database,record,settings,nowSeconds(context));
 }
 
 function paymentReady(settings, env) {
@@ -676,6 +1465,7 @@ async function cancelPaymentSession(binding, payload) {
 }
 
 async function checkoutReplay(database, row) {
+  await assertCommerceOriginSeal(database, 'order', row.id);
   const current = await database.prepare(`SELECT o.id,o.order_number,o.quote_id,o.payment_status,o.provider_reference,o.delivery_json,
       p.status AS attempt_status,p.provider_session_id
     FROM catalog_orders o
@@ -741,11 +1531,51 @@ async function expireComplianceBlockedCheckout(database, orderId, details = {}) 
   ).bind(reservation.id));
   statements.push(
     database.prepare("UPDATE catalog_orders SET payment_status='expired',provider_reference=NULL,delivery_json=json_remove(delivery_json,'$.checkout_url'),updated_at=unixepoch() WHERE id=? AND payment_status IN ('pending','session_uncertain')").bind(orderId),
-    database.prepare("UPDATE catalog_payment_attempts SET status='failed',updated_at=unixepoch() WHERE order_id=? AND status IN ('creating','ready')").bind(orderId),
+    database.prepare("UPDATE catalog_payment_attempts SET status='failed',updated_at=unixepoch() WHERE order_id=? AND status IN ('creating','ready','uncertain')").bind(orderId),
     database.prepare("INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json) VALUES(NULL,'system:compliance','compliance_checkout_blocked',?)")
       .bind(JSON.stringify({order_id: orderId, ...details}))
   );
   await database.batch(statements);
+}
+
+async function rejectExistingListingChange(database, orderId, env, error) {
+  if (!isListingChangedError(error)) throw error;
+  const current = await database.prepare(`SELECT o.payment_status,o.provider_reference,p.id AS attempt_id,p.provider_session_id
+    FROM catalog_orders o
+    LEFT JOIN catalog_payment_attempts p ON p.id=(
+      SELECT p2.id FROM catalog_payment_attempts p2 WHERE p2.order_id=o.id ORDER BY p2.created_at,p2.id LIMIT 1
+    )
+    WHERE o.id=?`).bind(orderId).first();
+  if (!current || !['pending','session_uncertain'].includes(current.payment_status)) throw error;
+  const providerSessionId = current.provider_session_id || current.provider_reference || null;
+  if (!providerSessionId) {
+    await expireComplianceBlockedCheckout(database, orderId, {reason: error.details?.code || 'listing_changed'});
+    throw error;
+  }
+  let cancelled = false;
+  try {
+    await cancelPaymentSession(env.PAYMENT_PROVIDER, {
+      session_id: providerSessionId,
+      order_id: orderId,
+      reason: error.details?.code === 'COMPLIANCE_CHANGED' ? 'listing_compliance_changed' : 'listing_offer_changed',
+      idempotency_key: `cancel:${current.attempt_id || orderId}`
+    });
+    cancelled = true;
+  } catch {
+    cancelled = false;
+  }
+  if (cancelled) {
+    await expireComplianceBlockedCheckout(database, orderId, {
+      provider_session_id: providerSessionId,
+      provider_cancelled: true,
+      reason: error.details?.code || 'listing_changed'
+    });
+    throw error;
+  }
+  await markHostedSessionUncertain(database, orderId, current.attempt_id, providerSessionId);
+  throw new HttpError(503, 'Checkout was withheld because the listing changed; the payment session requires manual cancellation review', {
+    code: 'PAYMENT_SESSION_REVIEW', order_id: orderId
+  });
 }
 
 async function markHostedSessionUncertain(database, orderId, attemptId, providerSessionId = null) {
@@ -763,7 +1593,12 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
   const existing = await database.prepare('SELECT id,order_number,quote_id,payment_status,provider_reference,delivery_json FROM catalog_orders WHERE idempotency_key=?').bind(idempotencyKey).first();
   if (existing) {
     if (existing.quote_id !== quoteId) throw new HttpError(409, 'Idempotency key was reused with a different quote');
-    await assertOrderSaleCompliance(database, existing.id);
+    await assertCommerceOriginSeal(database, 'order', existing.id);
+    try {
+      await assertOrderSaleCompliance(database, existing.id);
+    } catch (error) {
+      await rejectExistingListingChange(database, existing.id, env, error);
+    }
     return checkoutReplay(database, existing);
   }
   const settings = await getSettings(database);
@@ -780,10 +1615,24 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
   const stamp = new Date(now * 1000).toISOString().slice(0, 10).replaceAll('-', '');
   const orderNumber = `NYA-${stamp}-${orderId.slice(0, 8).toUpperCase()}`;
   const address = parseJson(quote.address_json, {});
-  const statements = [database.prepare(
+  const orderBindingId = await commerceOriginBindingId('order', orderId);
+  const orderEvidenceHash = await hash({
+    version: 1,
+    resource_type: 'order',
+    resource_id: orderId,
+    quote_id: quote.id,
+    storefront_id: CATHOLIC_STOREFRONT_ID,
+    lines: lines.map((line) => quoteOriginEvidenceLine(line, line.line_number))
+  });
+  const statements = [
+    database.prepare(
+      `INSERT INTO commerce_context_bindings(id,resource_type,resource_id,storefront_id)
+       VALUES(?,'order',?,?)`
+    ).bind(orderBindingId, orderId, CATHOLIC_STOREFRONT_ID),
+    database.prepare(
     `INSERT INTO catalog_orders(id,order_number,quote_id,idempotency_key,payment_status,fulfillment_status,currency,merchandise_cents,shipping_cents,handling_cents,tax_cents,grand_total_cents,delivery_json)
      VALUES(?,?,?,?,'pending','unfulfilled','USD',?,?,?,?,?,?)`
-  ).bind(orderId, orderNumber, quote.id, idempotencyKey, quote.merchandise_cents, quote.shipping_cents, quote.handling_cents, quote.tax_cents, quote.grand_total_cents, JSON.stringify({
+    ).bind(orderId, orderNumber, quote.id, idempotencyKey, quote.merchandise_cents, quote.shipping_cents, quote.handling_cents, quote.tax_cents, quote.grand_total_cents, JSON.stringify({
     address,
     service_reference: quote.service_reference,
     tax_breakdown: parseJson(quote.tax_breakdown_json),
@@ -792,10 +1641,21 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
       mode: settings.payment_mode,
       merchant_reference: settings.config.payment_merchant_reference
     }
-  }))];
+    }))
+  ];
   lines.forEach((line) => statements.push(database.prepare(
     'INSERT INTO catalog_order_lines(order_id,line_number,artwork_id,configuration_id,quantity,unit_price_cents,line_total_cents,snapshot_json) VALUES(?,?,?,?,?,?,?,?)'
   ).bind(orderId, line.line_number, line.artwork_id, line.configuration_id, line.quantity, line.unit_price_cents, line.line_total_cents, line.snapshot_json)));
+  lines.forEach((line) => statements.push(database.prepare(
+    `INSERT INTO commerce_order_line_origins(
+      order_id,line_number,quote_id,quote_line_number
+     ) VALUES(?,?,?,?)`
+  ).bind(orderId, line.line_number, quote.id, line.line_number)));
+  statements.push(database.prepare(
+    `INSERT INTO commerce_resource_origin_seals(
+      resource_type,resource_id,binding_id,source_kind,line_count,evidence_hash
+     ) VALUES('order',?,?,'RUNTIME_EXACT',?,?)`
+  ).bind(orderId, orderBindingId, lines.length, orderEvidenceHash));
   const reservations = new Map();
   for (const line of lines) reservations.set(line.artwork_id, (reservations.get(line.artwork_id) || 0) + line.quantity);
   for (const [artworkId, quantity] of reservations) statements.push(database.prepare(
@@ -812,13 +1672,21 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
       const concurrent = await database.prepare('SELECT id,order_number,quote_id,payment_status,provider_reference,delivery_json FROM catalog_orders WHERE idempotency_key=?').bind(idempotencyKey).first();
       if (concurrent) {
         if (concurrent.quote_id !== quoteId) throw new HttpError(409, 'Idempotency key was reused with a different quote');
-        await assertOrderSaleCompliance(database, concurrent.id);
+        await assertCommerceOriginSeal(database, 'order', concurrent.id);
+        try {
+          await assertOrderSaleCompliance(database, concurrent.id);
+        } catch (error) {
+          await rejectExistingListingChange(database, concurrent.id, env, error);
+        }
         return checkoutReplay(database, concurrent);
       }
       const consumed = await database.prepare('SELECT id FROM catalog_orders WHERE quote_id=?').bind(quoteId).first();
       if (consumed) throw new HttpError(409, 'Quote was already consumed by another checkout');
     }
     if (String(error).includes('INSUFFICIENT_STOCK')) throw new HttpError(409, 'Inventory changed; request a fresh total');
+    if (String(error).includes('SERVER_CART_QUOTE_CHECKOUT_SOURCE_INVALID')) {
+      throw new HttpError(409,'Quote changed; request a fresh total',{code:'QUOTE_INTEGRITY_CHANGED'});
+    }
     if (String(error).includes('COMPLIANCE_CHANGED')) {
       throw new HttpError(409, 'Listing compliance changed; request a fresh total', {code: 'COMPLIANCE_CHANGED'});
     }
@@ -868,14 +1736,14 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
     }
     await assertOrderSaleCompliance(database, orderId);
   } catch (error) {
-    const complianceChanged = error?.details?.code === 'COMPLIANCE_CHANGED' || String(error?.message || error).includes('COMPLIANCE_CHANGED');
-    if (complianceChanged) {
+    const listingChanged = isListingChangedError(error);
+    if (listingChanged) {
       let cancelled = false;
       try {
         await cancelPaymentSession(env.PAYMENT_PROVIDER, {
           session_id: result.session_id,
           order_id: orderId,
-          reason: 'listing_compliance_changed',
+          reason: error?.details?.code === 'COMPLIANCE_CHANGED' ? 'listing_compliance_changed' : 'listing_offer_changed',
           idempotency_key: `cancel:${attemptId}`
         });
         cancelled = true;
@@ -884,10 +1752,13 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
       }
       if (cancelled) {
         await expireComplianceBlockedCheckout(database, orderId, {provider_session_id: result.session_id, provider_cancelled: true});
-        throw new HttpError(409, 'Listing compliance changed; hosted checkout was cancelled', {code: 'COMPLIANCE_CHANGED'});
+        if (error?.details?.code === 'COMPLIANCE_CHANGED') {
+          throw new HttpError(409, 'Listing compliance changed; hosted checkout was cancelled', {code: 'COMPLIANCE_CHANGED'});
+        }
+        throw new HttpError(409, 'Storefront offer changed; hosted checkout was cancelled', {code: 'STOREFRONT_OFFER_CHANGED'});
       }
       await markHostedSessionUncertain(database, orderId, attemptId, result.session_id);
-      throw new HttpError(503, 'Checkout was withheld because listing compliance changed; the payment session requires manual cancellation review', {
+      throw new HttpError(503, 'Checkout was withheld because the listing changed; the payment session requires manual cancellation review', {
         code: 'PAYMENT_SESSION_REVIEW', order_id: orderId
       });
     }
@@ -919,6 +1790,11 @@ export async function beginCheckout(database, input, env = {}, context = {}) {
   return {order_id: orderId, order_number: orderNumber, payment_status: 'pending', checkout_url: result.hosted_url, hosted_url: result.hosted_url, provider_reference: result.session_id, idempotent: false};
 }
 
+export async function beginStorefrontCheckout(database, storefrontKey, input, env = {}, context = {}) {
+  exactExecutableCommerceStorefront(storefrontKey);
+  return beginCheckout(database, input, env, context);
+}
+
 function filteredWebhookHeaders(headers) {
   const output = new Headers();
   for (const [name, value] of headers) {
@@ -948,6 +1824,22 @@ async function verifiedWebhook(request, env) {
   return event;
 }
 
+function paymentEventCollision(error) {
+  const text = String(error);
+  return text.includes('UNIQUE') || text.includes('PAYMENT_EVENT_IMMUTABLE');
+}
+
+async function exactRecordedPaymentEvent(database, event, orderId) {
+  const prior = await database.prepare(
+    `SELECT order_id,event_type,verified,payload_hash,occurred_at
+     FROM catalog_payment_events WHERE provider=? AND provider_event_id=?`
+  ).bind(event.provider, event.event_id).first();
+  if (!prior) return false;
+  return prior.order_id === orderId && prior.event_type === event.event_type &&
+    Number(prior.verified) === 1 && prior.payload_hash === event.payload_hash &&
+    (!integer(event.occurred_at, 0) || Number(prior.occurred_at) === event.occurred_at);
+}
+
 async function recordComplianceRaceManualReview(database, event, order, context) {
   const occurredAt = integer(event.occurred_at, 0) ? event.occurred_at : nowSeconds(context);
   const statements = [
@@ -962,7 +1854,9 @@ async function recordComplianceRaceManualReview(database, event, order, context)
   try {
     await database.batch(statements);
   } catch (error) {
-    if (String(error).includes('UNIQUE')) return {accepted: true, duplicate: true};
+    if (paymentEventCollision(error) && await exactRecordedPaymentEvent(database, event, order.id)) {
+      return {accepted: true, duplicate: true};
+    }
     throw error;
   }
   return {accepted: true, duplicate: false, manual_review: true};
@@ -989,7 +1883,9 @@ async function recordPaymentStateRaceManualReview(database, event, order, contex
   try {
     await database.batch(statements);
   } catch (error) {
-    if (String(error).includes('UNIQUE')) return {accepted: true, duplicate: true};
+    if (paymentEventCollision(error) && await exactRecordedPaymentEvent(database, event, order.id)) {
+      return {accepted: true, duplicate: true};
+    }
     throw error;
   }
   return {accepted: true, duplicate: false, manual_review: true};
@@ -997,10 +1893,17 @@ async function recordPaymentStateRaceManualReview(database, event, order, contex
 
 export async function handlePaymentWebhook(database, request, env = {}, context = {}) {
   const event = await verifiedWebhook(request, env);
-  const duplicate = await database.prepare('SELECT provider_event_id FROM catalog_payment_events WHERE provider=? AND provider_event_id=?').bind(event.provider, event.event_id).first();
-  if (duplicate) return {accepted: true, duplicate: true};
+  const duplicate = await database.prepare('SELECT order_id FROM catalog_payment_events WHERE provider=? AND provider_event_id=?').bind(event.provider, event.event_id).first();
+  if (duplicate) {
+    if (!(await exactRecordedPaymentEvent(database, event, event.order_id))) {
+      throw new HttpError(409, 'Payment event identifier conflicts with prior evidence');
+    }
+    await assertCommerceOriginSeal(database, 'order', duplicate.order_id);
+    return {accepted: true, duplicate: true};
+  }
   const order = await database.prepare('SELECT * FROM catalog_orders WHERE id=?').bind(event.order_id).first();
   if (!order) throw new HttpError(404, 'Payment order not found');
+  await assertCommerceOriginSeal(database, 'order', order.id);
   const attempt = await database.prepare('SELECT provider,mode FROM catalog_payment_attempts WHERE order_id=? ORDER BY created_at,id LIMIT 1').bind(order.id).first();
   const paymentSnapshot = parseJson(order.delivery_json, {})?.payment;
   if (
@@ -1011,8 +1914,8 @@ export async function handlePaymentWebhook(database, request, env = {}, context 
     event.provider !== attempt.provider || event.provider !== paymentSnapshot.provider
   ) throw new HttpError(409, 'Payment event does not match the order');
   const reservations = await rows(database.prepare('SELECT id,state FROM catalog_inventory_reservations WHERE order_id=? ORDER BY id').bind(order.id));
-  const complianceAllowed = ['paid', 'authorized'].includes(event.status)
-    ? await saleComplianceAllowed(database, await orderRevisionIds(database, order.id))
+  const listingAllowed = ['paid', 'authorized'].includes(event.status)
+    ? await orderSaleAllowed(database, order.id)
     : true;
   const earlierRefund = event.status === 'paid' ? await database.prepare(`SELECT id FROM catalog_audit_events
     WHERE action='early_refund_manual_review' AND json_extract(details_json,'$.order_id')=?
@@ -1030,7 +1933,7 @@ export async function handlePaymentWebhook(database, request, env = {}, context 
         statements.push(database.prepare("UPDATE catalog_payment_attempts SET status='uncertain',updated_at=unixepoch() WHERE order_id=? AND status<>'complete'").bind(order.id));
         statements.push(database.prepare("INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json) VALUES(NULL,'payment-provider','payment_after_early_refund_manual_review',?)")
           .bind(JSON.stringify({order_id:order.id,event_id:event.event_id})));
-      } else if (!complianceAllowed) {
+      } else if (!listingAllowed) {
         manualReview = true;
         statements.push(database.prepare("UPDATE catalog_orders SET payment_status='session_uncertain',updated_at=unixepoch() WHERE id=?").bind(order.id));
         statements.push(database.prepare("UPDATE catalog_payment_attempts SET status='uncertain',updated_at=unixepoch() WHERE order_id=? AND status<>'complete'").bind(order.id));
@@ -1060,7 +1963,7 @@ export async function handlePaymentWebhook(database, request, env = {}, context 
     }
   } else if (event.status === 'authorized') {
     if (['pending','session_uncertain'].includes(order.payment_status)) {
-      if (complianceAllowed) {
+      if (listingAllowed) {
         statements.push(database.prepare("UPDATE catalog_orders SET payment_status='authorized',updated_at=unixepoch() WHERE id=?").bind(order.id));
       } else {
         manualReview = true;
@@ -1097,8 +2000,10 @@ export async function handlePaymentWebhook(database, request, env = {}, context 
   try {
     await database.batch(statements);
   } catch (error) {
-    if (String(error).includes('UNIQUE')) return {accepted: true, duplicate: true};
-    if (String(error).includes('COMPLIANCE_CHANGED') && ['paid','authorized'].includes(event.status)) {
+    if (paymentEventCollision(error) && await exactRecordedPaymentEvent(database, event, order.id)) {
+      return {accepted: true, duplicate: true};
+    }
+    if ((String(error).includes('COMPLIANCE_CHANGED') || String(error).includes('STOREFRONT_OFFER_CHANGED')) && ['paid','authorized'].includes(event.status)) {
       return recordComplianceRaceManualReview(database, event, order, context);
     }
     if (String(error).includes('PAYMENT_STATE_CONFLICT')) {
@@ -1124,14 +2029,42 @@ async function orderWithLines(database, order) {
   };
 }
 
+const ORDER_STOREFRONTS = new Set(['CATHOLIC_CHRISTIAN', 'HEBREW_JEWISH']);
+
 export async function listOrders(database, options = {}) {
   const page = integer(Number(options.page), 1, 1_000_000) ? Number(options.page) : 1;
   const allowed = ['pending','session_uncertain','authorized','paid','failed','expired','refunded'];
   const status = options.status && allowed.includes(options.status) ? options.status : null;
-  const where = status ? ' WHERE payment_status=?' : '';
-  const totalRow = await (status ? database.prepare(`SELECT count(*) AS total FROM catalog_orders${where}`).bind(status) : database.prepare('SELECT count(*) AS total FROM catalog_orders')).first();
-  const statement = database.prepare(`SELECT * FROM catalog_orders${where} ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`);
-  const selected = await rows(status ? statement.bind(status, ORDER_PAGE_SIZE, (page - 1) * ORDER_PAGE_SIZE) : statement.bind(ORDER_PAGE_SIZE, (page - 1) * ORDER_PAGE_SIZE));
+  const storefrontKey = options.storefront_key == null || options.storefront_key === '' ? null : options.storefront_key;
+  if (storefrontKey != null && !ORDER_STOREFRONTS.has(storefrontKey)) throw new HttpError(400, 'Storefront is invalid');
+  if (!storefrontKey) {
+    const where = status ? ' WHERE payment_status=?' : '';
+    const totalRow = await (status ? database.prepare(`SELECT count(*) AS total FROM catalog_orders${where}`).bind(status) : database.prepare('SELECT count(*) AS total FROM catalog_orders')).first();
+    const statement = database.prepare(`SELECT * FROM catalog_orders${where} ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`);
+    const selected = await rows(status ? statement.bind(status, ORDER_PAGE_SIZE, (page - 1) * ORDER_PAGE_SIZE) : statement.bind(ORDER_PAGE_SIZE, (page - 1) * ORDER_PAGE_SIZE));
+    const items = [];
+    for (const order of selected) items.push(await orderWithLines(database, order));
+    const total = Number(totalRow?.total || 0);
+    const pages = Math.max(1, Math.ceil(total / ORDER_PAGE_SIZE));
+    return {items, pagination: {page, page_size: ORDER_PAGE_SIZE, total, pages, total_pages: pages}};
+  }
+  const filters = ['storefront.storefront_key=?'];
+  const binds = [storefrontKey];
+  if (status) { filters.push('orders.payment_status=?'); binds.push(status); }
+  const from = `catalog_orders orders
+    JOIN commerce_context_bindings context
+      ON context.resource_type='order' AND context.resource_id=orders.id
+    JOIN commerce_storefronts storefront ON storefront.id=context.storefront_id
+    JOIN commerce_resource_origin_seals seal
+      ON seal.binding_id=context.id
+      AND seal.resource_type=context.resource_type
+      AND seal.resource_id=context.resource_id
+      AND seal.line_count=(SELECT count(*) FROM catalog_order_lines line WHERE line.order_id=orders.id)
+      AND seal.line_count=(SELECT count(*) FROM commerce_order_line_origins origin WHERE origin.order_id=orders.id)`;
+  const where = ` WHERE ${filters.join(' AND ')}`;
+  const totalRow = await database.prepare(`SELECT count(*) AS total FROM ${from}${where}`).bind(...binds).first();
+  const statement = database.prepare(`SELECT orders.* FROM ${from}${where} ORDER BY orders.created_at DESC,orders.id DESC LIMIT ? OFFSET ?`);
+  const selected = await rows(statement.bind(...binds, ORDER_PAGE_SIZE, (page - 1) * ORDER_PAGE_SIZE));
   const items = [];
   for (const order of selected) items.push(await orderWithLines(database, order));
   const total = Number(totalRow?.total || 0);
@@ -1150,6 +2083,7 @@ export async function updateTracking(database, id, input, actor = 'admin') {
   if (!isObject(input)) throw new HttpError(400, 'Tracking update is invalid');
   const existing = await database.prepare('SELECT id,fulfillment_status FROM catalog_orders WHERE id=?').bind(orderId).first();
   if (!existing) throw new HttpError(404, 'Order not found');
+  await assertCommerceOriginSeal(database, 'order', orderId);
   const status = input.fulfillment_status == null ? existing.fulfillment_status : (['unfulfilled','processing','shipped','delivered','cancelled'].includes(input.fulfillment_status) ? input.fulfillment_status : null);
   if (!status) throw new HttpError(400, 'Fulfillment status is invalid');
   const tracking = optionalString(input.tracking_reference ?? input.tracking, 'Tracking reference', 200);

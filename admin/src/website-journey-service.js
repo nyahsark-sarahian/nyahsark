@@ -1,0 +1,1101 @@
+import {HttpError} from './http.js';
+import {requirePermission} from './member-identity-service.js';
+import {
+  getOrCreateStorefrontGuestCart,
+  readStorefrontCartQuoteSnapshot
+} from './storefront-cart-service.js';
+import {acceptFamilyInvitation, listFamilySpacesForSubject} from './family-invitation-service.js';
+import {createFamilyPerson, createFamilyRelationship, getFamilyTree} from './family-people-service.js';
+import {createFamilyCalendarEvent, createFamilyEventRsvp, listFamilyCalendarEvents} from './family-calendar-service.js';
+import {createFamilyPost, createFamilyPostComment, listFamilyPosts} from './family-forum-service.js';
+import {listArtisanAssignments} from './artisan-assignment-service.js';
+import {createArtisanSubmission} from './artisan-submission-service.js';
+import {listVaultProjectsForSubject} from './vault-project-service.js';
+import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
+import {createVaultDocument} from './vault-document-service.js';
+
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
+const TITLE_UNSAFE = /[\p{Cc}\p{Cs}]|[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/u;
+
+function fail(status, message, details) {
+  throw new HttpError(status, message, details);
+}
+
+function requireDatabase(database) {
+  if (!database?.prepare) fail(503, 'Member journeys are temporarily unavailable');
+}
+
+function readyPrincipal(principal, permission) {
+  requirePermission(principal, permission);
+  if (principal.mustChangePassword) fail(403, 'Password change required', {code: 'PASSWORD_CHANGE_REQUIRED'});
+  return principal;
+}
+
+function sessionPepper(env) {
+  const pepper = env?.MEMBER_SESSION_PEPPER;
+  if (typeof pepper !== 'string' || pepper.length < 32) fail(503, 'Member session pepper is missing');
+  return pepper;
+}
+
+function requestId(value) {
+  if (typeof value !== 'string' || !ID_PATTERN.test(value)) fail(400, 'Request is invalid');
+  return value;
+}
+
+function familyIdValue(value) {
+  if (typeof value !== 'string' || !ID_PATTERN.test(value)) fail(400, 'Family is invalid');
+  return value;
+}
+
+function idValue(value, label) {
+  if (typeof value !== 'string' || !ID_PATTERN.test(value)) fail(400, `${label} is invalid`);
+  return value;
+}
+
+function bodyValue(value, label = 'Body', max = 2000) {
+  if (typeof value !== 'string') fail(400, `${label} is invalid`);
+  let text;
+  try { text = value.normalize('NFKC').trim(); }
+  catch { fail(400, `${label} is invalid`); }
+  if (!text || Array.from(text).length > max || TITLE_UNSAFE.test(text)) fail(400, `${label} is invalid`);
+  return text;
+}
+
+function titleValue(value, label = 'Title') {
+  if (typeof value !== 'string') fail(400, `${label} is invalid`);
+  let text;
+  try { text = value.normalize('NFKC').trim().replace(/\s+/g, ' '); }
+  catch { fail(400, `${label} is invalid`); }
+  if (!text || Array.from(text).length > 160 || TITLE_UNSAFE.test(text)) fail(400, `${label} is invalid`);
+  return text;
+}
+
+function memberActor(principal) {
+  return {
+    subject: principal.subject,
+    ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+  };
+}
+
+function rejectHebrewStorefront(value) {
+  if (value == null || value === '') return;
+  const normalized = String(value).trim();
+  if (normalized === 'CATHOLIC_CHRISTIAN' || normalized === 'catholic-christian') return;
+  fail(403, 'Hebrew/Jewish monetary commerce is unavailable', {code: 'STOREFRONT_COMMERCE_UNAVAILABLE'});
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function memberCatholicCartCapability(env, principal) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(sessionPepper(env)),
+    {name: 'HMAC', hash: 'SHA-256'},
+    false,
+    ['sign']
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign(
+    'HMAC',
+    key,
+    new TextEncoder().encode(`nyahsark.member-cart.v1:${principal.accountId}:CATHOLIC_CHRISTIAN`)
+  ));
+  let binary = '';
+  for (const byte of sig) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+export async function getMemberCatholicCart(database, principal, env) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  const capability = await memberCatholicCartCapability(env, principal);
+  const cart = await getOrCreateStorefrontGuestCart(database, 'CATHOLIC_CHRISTIAN', capability, {
+    now: Math.floor(Date.now() / 1000),
+    activeTtlSeconds: 86_400,
+    expirationPolicyVersion: 'member-cart-fixed-v1',
+    idempotencyKey: `member-cart-${principal.accountId}`
+  });
+  const overlay = await listSandboxCartLines(database, principal.accountId, cart.cart_id);
+  const commerceLines = Array.isArray(cart.lines) ? cart.lines : [];
+  const lines = overlay.length ? overlay : commerceLines;
+  return {
+    cart_id: cart.cart_id,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    version: cart.version,
+    expires_at: cart.expires_at,
+    lines,
+    state: lines.length ? 'ready' : 'empty',
+    charged: false,
+    live_payment: false,
+    hebrew_inventory: false
+  };
+}
+
+async function listSandboxCartLines(database, accountId, cartId) {
+  const rows = await database.prepare(
+    `SELECT id,membership_id,title,quantity FROM member_sandbox_cart_lines
+     WHERE account_id=? AND cart_id=?
+     ORDER BY created_at,id`
+  ).bind(accountId, cartId).all();
+  return (rows.results || []).map((row) => ({
+    line_id: row.id,
+    membership_id: row.membership_id,
+    title: row.title,
+    quantity: Number(row.quantity),
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    hebrew_inventory: false
+  }));
+}
+
+export async function addMemberCatholicCartLine(database, principal, env, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  const addRequest = requestId(input?.requestId);
+  const item = await getMemberCatholicCatalogItem(database, principal, input?.membershipId);
+  const cart = await getMemberCatholicCart(database, principal, env);
+  const prior = await database.prepare(
+    'SELECT id,membership_id,title,quantity,cart_id FROM member_sandbox_cart_lines WHERE request_id=?'
+  ).bind(addRequest).first();
+  if (prior) {
+    return {
+      line_id: prior.id,
+      membership_id: prior.membership_id,
+      title: prior.title,
+      quantity: Number(prior.quantity),
+      cart_id: prior.cart_id,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      charged: false,
+      live_payment: false,
+      hebrew_inventory: false,
+      idempotent: true
+    };
+  }
+  const lineId = `sbx-line-${(await sha256Hex(`${addRequest}\nline`)).slice(0, 32)}`;
+  try {
+    await database.prepare(
+      `INSERT INTO member_sandbox_cart_lines(
+        id,account_id,cart_id,membership_id,title,quantity,storefront_key,hebrew_inventory,request_id
+      ) VALUES(?,?,?,?,?,1,'CATHOLIC_CHRISTIAN',0,?)`
+    ).bind(lineId, principal.accountId, cart.cart_id, item.membership_id, item.public_title, addRequest).run();
+  } catch (error) {
+    if (String(error).includes('UNIQUE')) fail(409, 'Catalog item is already in this Catholic cart');
+    throw error;
+  }
+  return {
+    line_id: lineId,
+    membership_id: item.membership_id,
+    title: item.public_title,
+    quantity: 1,
+    cart_id: cart.cart_id,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    charged: false,
+    live_payment: false,
+    hebrew_inventory: false,
+    idempotent: false
+  };
+}
+
+export async function removeMemberCatholicCartLine(database, principal, env, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  const cart = await getMemberCatholicCart(database, principal, env);
+  const lineId = idValue(input?.lineId, 'Line');
+  const row = await database.prepare(
+    'SELECT id FROM member_sandbox_cart_lines WHERE id=? AND account_id=? AND cart_id=?'
+  ).bind(lineId, principal.accountId, cart.cart_id).first();
+  if (!row) fail(404, 'Cart line not found');
+  await database.prepare(
+    'DELETE FROM member_sandbox_cart_lines WHERE id=? AND account_id=?'
+  ).bind(lineId, principal.accountId).run();
+  return {
+    line_id: lineId,
+    cart_id: cart.cart_id,
+    removed: true,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    hebrew_inventory: false
+  };
+}
+
+export async function sandboxMemberCheckout(database, principal, env, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:checkout:sandbox');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  const idValue = requestId(input?.requestId);
+  const cart = await getMemberCatholicCart(database, principal, env);
+  const lines = (cart.lines || []).map((line) => ({
+    line_id: line.line_id || null,
+    membership_id: line.membership_id || null,
+    title: line.title || line.public_title || line.artwork_id || null,
+    quantity: Number(line.quantity || 1)
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.member-sandbox-checkout.v1',
+    request_id: idValue,
+    account_id: principal.accountId,
+    cart_id: cart.cart_id,
+    storefront_key: 'CATHOLIC_CHRISTIAN'
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM member_sandbox_checkouts WHERE request_id=?'
+  ).bind(idValue).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) fail(409, 'Sandbox checkout retry conflicts with the original request');
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  const checkoutId = `sbx-chk-${(await sha256Hex(`${idValue}\ncheckout`)).slice(0, 32)}`;
+  const result = {
+    checkout_id: checkoutId,
+    cart_id: cart.cart_id,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    status: 'SANDBOX_RECORDED',
+    charged: false,
+    live_payment: false,
+    hebrew_inventory: false,
+    line_count: lines.length,
+    checkout_ready: lines.length > 0,
+    lines
+  };
+  await database.prepare(
+    `INSERT INTO member_sandbox_checkouts(
+      id,account_id,cart_id,storefront_key,status,charged,live_payment,hebrew_inventory,line_count,
+      request_id,request_hash,result_json
+    ) VALUES(?,?,?,'CATHOLIC_CHRISTIAN','SANDBOX_RECORDED',0,0,0,?,?,?,?)`
+  ).bind(
+    checkoutId,
+    principal.accountId,
+    cart.cart_id,
+    cart.lines.length,
+    idValue,
+    requestHash,
+    JSON.stringify(result)
+  ).run();
+  return {...result, idempotent: false};
+}
+
+export async function quoteMemberCatholicCart(database, principal, env) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:checkout:sandbox');
+  const cart = await getMemberCatholicCart(database, principal, env);
+  if ((cart.lines || []).some((line) => line.membership_id && line.title)) {
+    return {
+      cart_id: cart.cart_id,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      state: cart.lines.length ? 'ready' : 'empty',
+      charged: false,
+      live_payment: false,
+      hebrew_inventory: false,
+      lines: cart.lines
+    };
+  }
+  if (!Number.isSafeInteger(cart.version) || cart.version < 1) {
+    return {
+      cart_id: cart.cart_id,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      state: 'empty',
+      charged: false,
+      live_payment: false,
+      hebrew_inventory: false,
+      lines: [],
+      snapshot_hash: null
+    };
+  }
+  const capability = await memberCatholicCartCapability(env, principal);
+  const snapshot = await readStorefrontCartQuoteSnapshot(
+    database,
+    'CATHOLIC_CHRISTIAN',
+    capability,
+    cart.cart_id,
+    cart.version,
+    {now: Math.floor(Date.now() / 1000)}
+  );
+  return {
+    ...snapshot,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    state: (snapshot.lines || []).length ? 'ready' : 'empty',
+    charged: false,
+    live_payment: false,
+    hebrew_inventory: false
+  };
+}
+
+export async function getMemberSandboxCheckout(database, principal, checkoutId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:checkout:sandbox');
+  const row = await database.prepare(
+    `SELECT id,cart_id,storefront_key,status,line_count,result_json,created_at
+     FROM member_sandbox_checkouts WHERE id=? AND account_id=?`
+  ).bind(idValue(checkoutId, 'Checkout'), principal.accountId).first();
+  if (!row) fail(404, 'Checkout not found');
+  const recorded = JSON.parse(row.result_json || '{}');
+  return {
+    ...recorded,
+    state: 'ready',
+    checkout_id: row.id,
+    cart_id: row.cart_id,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    status: row.status,
+    charged: false,
+    live_payment: false,
+    hebrew_inventory: false,
+    line_count: Number(row.line_count),
+    created_at: Number(row.created_at)
+  };
+}
+
+export async function getMemberCatholicCatalogItem(database, principal, membershipId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  const row = await database.prepare(
+    `SELECT m.id,m.public_title,m.public_description,m.storefront_slug,m.publication_state,s.storefront_key
+     FROM catalog_memberships m
+     JOIN commerce_storefronts s ON s.id=m.storefront_id
+     WHERE m.id=? AND s.storefront_key='CATHOLIC_CHRISTIAN' AND m.publication_state='PUBLISHED'`
+  ).bind(idValue(membershipId, 'Membership')).first();
+  if (!row) fail(404, 'Catalog item not found');
+  return {
+    state: 'ready',
+    membership_id: row.id,
+    public_title: row.public_title,
+    public_description: row.public_description || '',
+    storefront_slug: row.storefront_slug,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    hebrew_inventory: false
+  };
+}
+
+export async function listMemberCatholicCatalog(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  const rows = await database.prepare(
+    `SELECT m.id,m.public_title,m.storefront_slug,m.publication_state,s.storefront_key
+     FROM catalog_memberships m
+     JOIN commerce_storefronts s ON s.id=m.storefront_id
+     WHERE s.storefront_key='CATHOLIC_CHRISTIAN' AND m.publication_state='PUBLISHED'
+     ORDER BY m.public_title
+     LIMIT 24`
+  ).all();
+  const items = (rows.results || []).map((row) => ({
+    membership_id: row.id,
+    public_title: row.public_title,
+    storefront_slug: row.storefront_slug,
+    storefront_key: 'CATHOLIC_CHRISTIAN'
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    hebrew_inventory: false,
+    items
+  };
+}
+
+export async function listMemberSandboxCheckouts(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:checkout:sandbox');
+  const rows = await database.prepare(
+    `SELECT id,cart_id,storefront_key,status,line_count,result_json,created_at
+     FROM member_sandbox_checkouts WHERE account_id=?
+     ORDER BY created_at DESC LIMIT 20`
+  ).bind(principal.accountId).all();
+  const items = (rows.results || []).map((row) => {
+    const recorded = JSON.parse(row.result_json || '{}');
+    return {
+      checkout_id: row.id,
+      cart_id: row.cart_id,
+      storefront_key: row.storefront_key,
+      status: row.status,
+      charged: false,
+      live_payment: false,
+      hebrew_inventory: false,
+      line_count: Number(row.line_count),
+      checkout_ready: recorded.checkout_ready === true,
+      lines: Array.isArray(recorded.lines) ? recorded.lines : [],
+      created_at: Number(row.created_at)
+    };
+  });
+  return {
+    state: items.length ? 'ready' : 'empty',
+    charged: false,
+    live_payment: false,
+    items
+  };
+}
+
+export async function listMemberFamily(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const spaces = await listFamilySpacesForSubject(database, principal.subject, memberActor(principal));
+  const pendingRows = await database.prepare(
+    `SELECT i.id,i.family_id,i.expires_at,s.display_name
+     FROM family_invitations i
+     JOIN family_spaces s ON s.id=i.family_id
+     WHERE i.invitee_subject=? AND i.status='PENDING'
+     ORDER BY i.expires_at ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const pending = (pendingRows.results || []).map((row) => ({
+    invitation_id: row.id,
+    family_id: row.family_id,
+    display_name: row.display_name,
+    expires_at: Number(row.expires_at),
+    invitation_only: true
+  }));
+  const items = spaces.items || [];
+  return {
+    state: items.length ? 'ready' : 'empty',
+    invitation_only: true,
+    faith_inferred: false,
+    pending_invitations: pending.length,
+    pending,
+    items
+  };
+}
+
+async function acceptAddressedFamilyInvitation(database, principal, input) {
+  const invitationId = idValue(input?.invitationId, 'Invitation');
+  const acceptRequest = requestId(input?.requestId);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const invitation = await database.prepare(
+    `SELECT id,family_id,invitee_subject,status,expires_at FROM family_invitations WHERE id=?`
+  ).bind(invitationId).first();
+  if (!invitation || invitation.invitee_subject !== principal.subject) fail(404, 'Family invitation not found');
+  if (invitation.status === 'ACCEPTED') {
+    const priorAccepted = await database.prepare(
+      'SELECT request_hash,result_json FROM family_invitation_commands WHERE request_id=?'
+    ).bind(acceptRequest).first();
+    if (priorAccepted) return {...JSON.parse(priorAccepted.result_json), idempotent: true};
+  }
+  if (invitation.status !== 'PENDING') fail(409, 'Family invitation is not pending');
+  if (Number(invitation.expires_at) < nowSeconds) fail(409, 'Family invitation has expired');
+  const membershipHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.family-membership.v1',
+    family_id: invitation.family_id,
+    account_subject: principal.subject,
+    role: 'MEMBER',
+    status: 'ACTIVE'
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.family-invitation-accept.v1',
+    request_id: acceptRequest,
+    invitation_id: invitation.id,
+    acceptor_subject: principal.subject,
+    actor: principal.subject
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM family_invitation_commands WHERE request_id=?'
+  ).bind(acceptRequest).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) fail(409, 'Family invitation accept retry conflicts with the original request');
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  const membershipId = `family-mem-${(await sha256Hex(`${acceptRequest}\naccept`)).slice(0, 32)}`;
+  const commandId = `family-cmd-${(await sha256Hex(`${acceptRequest}\naccept`)).slice(0, 32)}`;
+  const result = {
+    invitation_id: invitation.id,
+    family_id: invitation.family_id,
+    membership_id: membershipId,
+    account_subject: principal.subject,
+    role: 'MEMBER',
+    status: 'ACCEPTED',
+    invitation_only: true
+  };
+  await database.batch([
+    database.prepare(
+      `UPDATE family_invitations SET status='ACCEPTED' WHERE id=? AND status='PENDING'`
+    ).bind(invitation.id),
+    database.prepare(
+      `INSERT INTO family_memberships(id,family_id,account_subject,role,status,content_hash)
+       VALUES(?,?,?,'MEMBER','ACTIVE',?)`
+    ).bind(membershipId, invitation.family_id, principal.subject, membershipHash),
+    database.prepare(
+      `INSERT INTO family_invitation_commands(id,family_id,invitation_id,request_id,request_hash,action,result_json)
+       VALUES(?,?,?,?,?,'ACCEPT_INVITATION',?)`
+    ).bind(commandId, invitation.family_id, invitation.id, acceptRequest, requestHash, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}
+
+export async function acceptMemberFamilyInvitation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  if (input?.invitationId) return acceptAddressedFamilyInvitation(database, principal, input);
+  if (typeof input?.invitationToken !== 'string' || !TOKEN_PATTERN.test(input.invitationToken)) {
+    fail(400, 'Invitation token is invalid');
+  }
+  return acceptFamilyInvitation(database, {
+    requestId: requestId(input?.requestId),
+    invitationToken: input.invitationToken,
+    acceptorSubject: principal.subject
+  }, memberActor(principal));
+}
+
+export async function declineMemberFamilyInvitation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const invitationId = idValue(input?.invitationId, 'Invitation');
+  const declineRequest = requestId(input?.requestId);
+  const invitation = await database.prepare(
+    `SELECT id,family_id,invitee_subject,status FROM family_invitations WHERE id=?`
+  ).bind(invitationId).first();
+  if (!invitation || invitation.invitee_subject !== principal.subject) fail(404, 'Family invitation not found');
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.family-invitation-decline.v1',
+    request_id: declineRequest,
+    invitation_id: invitation.id,
+    actor: principal.subject
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM family_invitation_decline_commands WHERE request_id=?'
+  ).bind(declineRequest).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) fail(409, 'Family invitation decline retry conflicts with the original request');
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  if (invitation.status === 'DECLINED') fail(409, 'Family invitation is not pending');
+  if (invitation.status !== 'PENDING') fail(409, 'Family invitation is not pending');
+  const commandId = `family-dcmd-${(await sha256Hex(`${declineRequest}\ndecline`)).slice(0, 32)}`;
+  const result = {
+    invitation_id: invitation.id,
+    family_id: invitation.family_id,
+    account_subject: principal.subject,
+    status: 'DECLINED',
+    invitation_only: true
+  };
+  await database.batch([
+    database.prepare(
+      `UPDATE family_invitations SET status='DECLINED' WHERE id=? AND status='PENDING'`
+    ).bind(invitation.id),
+    database.prepare(
+      `INSERT INTO family_invitation_decline_commands(
+        id,family_id,invitation_id,request_id,request_hash,action,result_json
+      ) VALUES(?,?,?,?,?,'DECLINE_INVITATION',?)`
+    ).bind(commandId, invitation.family_id, invitation.id, declineRequest, requestHash, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}
+
+export async function getMemberFamilyTree(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const tree = await getFamilyTree(database, familyIdValue(familyId), memberActor(principal));
+  return {
+    ...tree,
+    state: (tree.people || []).length ? 'ready' : 'empty'
+  };
+}
+
+export async function getMemberFamilyCalendar(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const id = familyIdValue(familyId);
+  const listed = await listFamilyCalendarEvents(database, id, memberActor(principal));
+  const rsvps = await database.prepare(
+    `SELECT event_id,account_subject,response FROM family_event_rsvps WHERE family_id=? ORDER BY created_at`
+  ).bind(id).all();
+  const byEvent = new Map();
+  for (const row of rsvps.results || []) {
+    const items = byEvent.get(row.event_id) || [];
+    items.push({account_subject: row.account_subject, response: row.response});
+    byEvent.set(row.event_id, items);
+  }
+  return {
+    ...listed,
+    items: (listed.items || []).map((item) => ({
+      ...item,
+      rsvps: byEvent.get(item.event_id) || []
+    })),
+    state: (listed.items || []).length ? 'ready' : 'empty'
+  };
+}
+
+export async function createMemberFamilyPerson(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  return createFamilyPerson(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    displayName: titleValue(input?.displayName, 'Display name'),
+    livingStatus: input?.livingStatus || 'UNKNOWN',
+    privacyLevel: input?.privacyLevel || 'FAMILY_ONLY'
+  }, memberActor(principal));
+}
+
+export async function createMemberFamilyCalendarEvent(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  return createFamilyCalendarEvent(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    title: titleValue(input?.title),
+    startsAt: input?.startsAt,
+    timezone: input?.timezone || 'America/New_York'
+  }, memberActor(principal));
+}
+
+export async function createMemberFamilyRsvp(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  return createFamilyEventRsvp(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    eventId: idValue(input?.eventId, 'Event'),
+    response: input?.response,
+    accountSubject: principal.subject
+  }, memberActor(principal));
+}
+
+export async function getMemberFamilyForum(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const id = familyIdValue(familyId);
+  const listed = await listFamilyPosts(database, id, memberActor(principal));
+  const comments = await database.prepare(
+    `SELECT id,post_id,author_subject,body_text FROM family_post_comments
+     WHERE family_id=? AND moderation_state='VISIBLE' ORDER BY created_at`
+  ).bind(id).all();
+  const byPost = new Map();
+  for (const row of comments.results || []) {
+    const items = byPost.get(row.post_id) || [];
+    items.push({
+      comment_id: row.id,
+      author_subject: row.author_subject,
+      body_text: row.body_text,
+      faith_inferred: false
+    });
+    byPost.set(row.post_id, items);
+  }
+  return {
+    ...listed,
+    items: (listed.items || []).map((item) => ({
+      ...item,
+      comments: byPost.get(item.post_id) || []
+    })),
+    state: (listed.items || []).length ? 'ready' : 'empty'
+  };
+}
+
+export async function createMemberFamilyPost(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  return createFamilyPost(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    title: titleValue(input?.title),
+    bodyText: bodyValue(input?.bodyText),
+    postKind: input?.postKind || 'DISCUSSION'
+  }, memberActor(principal));
+}
+
+export async function createMemberFamilyComment(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  return createFamilyPostComment(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    postId: idValue(input?.postId, 'Post'),
+    bodyText: bodyValue(input?.bodyText, 'Comment', 1000)
+  }, memberActor(principal));
+}
+
+export async function createMemberFamilyRelationship(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  return createFamilyRelationship(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    personAId: idValue(input?.personAId, 'Person A'),
+    personBId: idValue(input?.personBId, 'Person B'),
+    relationshipType: input?.relationshipType
+  }, memberActor(principal));
+}
+
+export async function getMemberCartSwitchPolicy(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return {
+    state: 'ready',
+    catholic_cart_preserved: true,
+    hebrew_cart_preserved: true,
+    merge_performed: false,
+    discard_performed: false,
+    hebrew_inventory: false,
+    charged: false,
+    notice: 'Switching storefronts preserves the other cart and never merges or discards it. Hebrew/Jewish goods are not invented here.'
+  };
+}
+
+export async function getMemberArtisanWorkspace(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const row = await database.prepare(
+    `SELECT id,display_name,preferred_language,communication_preference,privacy_level
+     FROM artisan_participants WHERE account_subject=? LIMIT 1`
+  ).bind(principal.subject).first();
+  const identityVerification = {enabled: false, status: 'DISABLED'};
+  if (!row) {
+    return {
+      state: 'empty',
+      identity_verification: identityVerification,
+      participant: null,
+      assignments: [],
+      submissions: []
+    };
+  }
+  const assignments = await listArtisanAssignments(database, row.id);
+  const submissions = await database.prepare(
+    `SELECT id,assignment_id,version,status,note,assisted,media_scan_state,created_at
+     FROM artisan_submissions WHERE participant_id=? ORDER BY created_at DESC LIMIT 20`
+  ).bind(row.id).all();
+  return {
+    state: 'ready',
+    identity_verification: identityVerification,
+    participant: {
+      participant_id: row.id,
+      display_name: row.display_name,
+      preferred_language: row.preferred_language,
+      communication_preference: row.communication_preference,
+      privacy_level: row.privacy_level,
+      faith_inferred: false
+    },
+    assignments: assignments.items || [],
+    submissions: (submissions.results || []).map((item) => ({
+      submission_id: item.id,
+      assignment_id: item.assignment_id,
+      version: Number(item.version),
+      status: item.status,
+      note: item.note || '',
+      assisted: Number(item.assisted) === 1,
+      media_scan_state: item.media_scan_state,
+      created_at: Number(item.created_at)
+    }))
+  };
+}
+
+export async function respondMemberArtisanAssignment(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const action = input?.action;
+  if (!['ACCEPT', 'DECLINE', 'REQUEST_HELP'].includes(action)) fail(400, 'Assignment action is invalid');
+  const assignmentId = idValue(input?.assignmentId, 'Assignment');
+  const idValueRequest = requestId(input?.requestId);
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Assignment not found');
+  const assignment = await database.prepare(
+    'SELECT id,participant_id,title,summary,status,support_needed,content_version,content_hash FROM artisan_assignments WHERE id=?'
+  ).bind(assignmentId).first();
+  if (!assignment || assignment.participant_id !== workspace.participant.participant_id) fail(404, 'Assignment not found');
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.member-artisan-assignment-response.v1',
+    request_id: idValueRequest,
+    assignment_id: assignmentId,
+    action,
+    actor: principal.subject
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM artisan_assignment_commands WHERE request_id=?'
+  ).bind(idValueRequest).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) fail(409, 'Artisan assignment retry conflicts with the original request');
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  if (assignment.status !== 'OFFERED' && action !== 'REQUEST_HELP') {
+    fail(409, 'Assignment is no longer offered', {code: 'ARTISAN_ASSIGNMENT_STATE'});
+  }
+  const nextStatus = action === 'ACCEPT' ? 'ACCEPTED' : action === 'DECLINE' ? 'DECLINED' : assignment.status;
+  const supportNeeded = action === 'REQUEST_HELP' ? 1 : Number(assignment.support_needed);
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-assignment.v1',
+    participant_id: assignment.participant_id,
+    title: assignment.title,
+    summary: assignment.summary,
+    status: nextStatus,
+    support_needed: Boolean(supportNeeded),
+    prior_hash: assignment.content_hash
+  }));
+  const commandId = `artisan-acmd-${(await sha256Hex(`${idValueRequest}\n${action}`)).slice(0, 32)}`;
+  const result = {
+    assignment_id: assignment.id,
+    participant_id: assignment.participant_id,
+    title: assignment.title,
+    status: nextStatus,
+    support_needed: Boolean(supportNeeded),
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+  await database.batch([
+    database.prepare(
+      `UPDATE artisan_assignments
+       SET status=?,support_needed=?,content_version=content_version+1,content_hash=?,updated_at=unixepoch()
+       WHERE id=?`
+    ).bind(nextStatus, supportNeeded, contentHash, assignment.id),
+    database.prepare(
+      `INSERT INTO artisan_assignment_commands(id,assignment_id,request_id,request_hash,action,result_json)
+       VALUES(?,?,?,?,?,?)`
+    ).bind(commandId, assignment.id, idValueRequest, requestHash, action, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}
+
+export async function createMemberArtisanSubmission(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Assignment not found');
+  const assignmentId = idValue(input?.assignmentId, 'Assignment');
+  const assignment = (workspace.assignments || []).find((item) => item.assignment_id === assignmentId);
+  if (!assignment) fail(404, 'Assignment not found');
+  return createArtisanSubmission(database, {
+    requestId: requestId(input?.requestId),
+    assignmentId,
+    note: input?.note,
+    assisted: input?.assisted === true
+  }, {
+    subject: workspace.participant.participant_id,
+    ownerSubject: workspace.participant.participant_id
+  });
+}
+
+export async function getMemberMarketplace(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  const rows = await database.prepare(
+    `SELECT id,title,status FROM marketplace_test_listings
+     WHERE storefront_key='CATHOLIC_CHRISTIAN' AND status='TEST_ONLY' AND hebrew_invented=0
+     ORDER BY title LIMIT 50`
+  ).all();
+  const items = (rows.results || []).map((row) => ({
+    listing_id: row.id,
+    title: row.title,
+    status: row.status,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    mode: 'TEST',
+    payments_enabled: false,
+    live: false,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    hebrew_invented: false,
+    can_write: principal.roles.includes('OWNER_SUPERADMIN') || principal.roles.includes('REVIEWER'),
+    items
+  };
+}
+
+export async function createMemberMarketplaceListing(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:write');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  const idValue = requestId(input?.requestId);
+  const title = titleValue(input?.title);
+  const listingId = `mkt-test-${(await sha256Hex(`${idValue}\nlisting`)).slice(0, 32)}`;
+  const prior = await database.prepare(
+    'SELECT id,title FROM marketplace_test_listings WHERE id=?'
+  ).bind(listingId).first();
+  if (prior) {
+    return {
+      listing_id: prior.id,
+      title: prior.title,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      status: 'TEST_ONLY',
+      payments_enabled: false,
+      live: false,
+      hebrew_invented: false,
+      idempotent: true
+    };
+  }
+  await database.prepare(
+    `INSERT INTO marketplace_test_listings(
+      id,storefront_key,title,status,payments_enabled,live,hebrew_invented
+    ) VALUES(?,'CATHOLIC_CHRISTIAN',?,'TEST_ONLY',0,0,0)`
+  ).bind(listingId, title).run();
+  return {
+    listing_id: listingId,
+    title,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    status: 'TEST_ONLY',
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    idempotent: false
+  };
+}
+
+export async function getMemberMarketplaceListing(database, principal, listingId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  const row = await database.prepare(
+    `SELECT id,title,status FROM marketplace_test_listings
+     WHERE id=? AND storefront_key='CATHOLIC_CHRISTIAN' AND status='TEST_ONLY' AND hebrew_invented=0`
+  ).bind(idValue(listingId, 'Listing')).first();
+  if (!row) fail(404, 'Listing not found');
+  const interests = await database.prepare(
+    `SELECT id,account_id FROM marketplace_test_interests
+     WHERE listing_id=? AND storefront_key='CATHOLIC_CHRISTIAN' AND hebrew_invented=0`
+  ).bind(row.id).all();
+  const mine = (interests.results || []).some((item) => item.account_id === principal.accountId);
+  return {
+    state: 'ready',
+    listing_id: row.id,
+    title: row.title,
+    status: row.status,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    mode: 'TEST',
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    interest_count: (interests.results || []).length,
+    interested: mine
+  };
+}
+
+export async function createMemberMarketplaceInterest(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  const listing = await getMemberMarketplaceListing(database, principal, input?.listingId);
+  const request = requestId(input?.requestId);
+  const prior = await database.prepare(
+    'SELECT id,listing_id FROM marketplace_test_interests WHERE request_id=?'
+  ).bind(request).first();
+  if (prior) {
+    return {
+      interest_id: prior.id,
+      listing_id: prior.listing_id,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      status: 'TEST_ONLY',
+      payments_enabled: false,
+      live: false,
+      hebrew_invented: false,
+      idempotent: true
+    };
+  }
+  const interestId = `mkt-int-${(await sha256Hex(`${request}\ninterest`)).slice(0, 32)}`;
+  try {
+    await database.prepare(
+      `INSERT INTO marketplace_test_interests(
+        id,listing_id,account_id,storefront_key,status,payments_enabled,live,hebrew_invented,request_id
+      ) VALUES(?,?,?,'CATHOLIC_CHRISTIAN','TEST_ONLY',0,0,0,?)`
+    ).bind(interestId, listing.listing_id, principal.accountId, request).run();
+  } catch (error) {
+    if (String(error).includes('UNIQUE')) fail(409, 'Test interest already recorded');
+    throw error;
+  }
+  return {
+    interest_id: interestId,
+    listing_id: listing.listing_id,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    status: 'TEST_ONLY',
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    idempotent: false
+  };
+}
+
+export async function listMemberVault(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const listed = await listVaultProjectsForSubject(database, principal.subject, memberActor(principal));
+  const actor = memberActor(principal);
+  const items = [];
+  for (const project of listed.items || []) {
+    const folders = await listVaultFolders(database, project.project_id, actor);
+    const documents = await database.prepare(
+      `SELECT d.id,d.folder_id,d.title,d.status,d.current_version,v.approval_state,v.mime_type,v.byte_size
+       FROM vault_documents d
+       LEFT JOIN vault_document_versions v ON v.document_id=d.id AND v.version_number=d.current_version
+       WHERE d.project_id=? AND d.status='ACTIVE'
+       ORDER BY d.title LIMIT 50`
+    ).bind(project.project_id).all();
+    items.push({
+      ...project,
+      folders: folders.items || [],
+      documents: (documents.results || []).map((row) => ({
+        document_id: row.id,
+        folder_id: row.folder_id || null,
+        title: row.title,
+        status: row.status,
+        current_version: Number(row.current_version),
+        approval_state: row.approval_state || 'DRAFT',
+        mime_type: row.mime_type || 'text/plain',
+        byte_size: Number(row.byte_size || 0)
+      }))
+    });
+  }
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberVaultDocument(database, principal, documentId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const listed = await listMemberVault(database, principal);
+  const wanted = idValue(documentId, 'Document');
+  for (const project of listed.items || []) {
+    const document = (project.documents || []).find((item) => item.document_id === wanted);
+    if (!document) continue;
+    const folder = (project.folders || []).find((item) => item.folder_id === document.folder_id);
+    return {
+      state: 'ready',
+      faith_inferred: false,
+      project_id: project.project_id,
+      project_name: project.display_name,
+      folder_id: document.folder_id,
+      folder_name: folder?.display_name || null,
+      ...document
+    };
+  }
+  fail(404, 'Vault document not found');
+}
+
+export async function createMemberVaultFolder(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  return createVaultFolder(database, {
+    requestId: requestId(input?.requestId),
+    projectId: idValue(input?.projectId, 'Project'),
+    displayName: titleValue(input?.displayName, 'Folder name')
+  }, memberActor(principal));
+}
+
+export async function createMemberVaultDocument(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const request = requestId(input?.requestId);
+  const objectKey = `sandbox-obj-${(await sha256Hex(`${request}\nobject`)).slice(0, 24)}`;
+  return createVaultDocument(database, {
+    requestId: request,
+    projectId: idValue(input?.projectId, 'Project'),
+    folderId: input?.folderId ? idValue(input.folderId, 'Folder') : null,
+    title: titleValue(input?.title, 'Document title'),
+    objectKey,
+    mimeType: 'text/plain',
+    byteSize: 1
+  }, memberActor(principal));
+}
+
+export function memberJourneyCards(principal) {
+  const cards = [];
+  const roles = principal?.roles || [];
+  const owner = roles.includes('OWNER_SUPERADMIN');
+  if (owner || roles.includes('BUYER')) {
+    cards.push({href: '/app/cart', title: 'Catholic cart', permission: 'app:cart:read'});
+  }
+  cards.push({href: '/app/family', title: 'FamilyTies', permission: 'app:family:accept'});
+  if (owner || roles.includes('MAKER')) {
+    cards.push({href: '/app/artisans', title: 'Artisan workspace', permission: 'app:artisan:workspace'});
+  }
+  if (owner || roles.includes('BUYER') || roles.includes('MAKER') || roles.includes('REVIEWER') || roles.includes('SUPPORT')) {
+    cards.push({href: '/catholic/marketplace', title: 'Marketplace test mode', permission: 'app:marketplace:read'});
+  }
+  if (owner || roles.includes('CONTRIBUTOR') || roles.includes('SUPPORT')) {
+    cards.push({href: '/app/vault', title: 'Project Vault', permission: 'app:vault:read'});
+  }
+  return cards;
+}

@@ -103,11 +103,12 @@ test('a static two-choice document passes and unsafe variants fail', () => {
   assert.ok(assessDualEntry(hidden).violations.includes('choice-not-immediately-operable'));
 });
 
-test('storefront code has one cart key and does not infer a store', () => {
+test('storefront code keeps separate cart keys and does not infer a store', () => {
   const catalog = text('public/catalog.js');
   const workerSource = text('public-worker/gallery-worker.js');
-  assert.match(catalog, /const CART_KEY = 'nyahsark\.cart\.v1'/);
-  assert.equal(/geolocation|navigator\.language/.test(catalog + workerSource), false);
+  assert.match(catalog, /'catholic-christian': 'nyahsark\.cart\.v1\.catholic-christian'/);
+  assert.match(catalog, /'hebrew-jewish': 'nyahsark\.cart\.v1\.hebrew-jewish'/);
+  assert.equal(/navigator\.geolocation|navigator\.language/.test(catalog + workerSource), false);
   assert.equal(text('public/privacy.html').includes('analytics scripts'), true);
 });
 
@@ -117,10 +118,11 @@ test('storefront shells stay separate and Offertory is still absent', () => {
   }
   const jewish = text('public/jewish/index.html');
   const artwork = text('public/artwork.html');
-  assert.match(jewish, /data-catalog="empty"/);
-  assert.equal(jewish.includes('/catalog.js'), false);
-  assert.equal(jewish.includes('/api/catalog'), false);
+  assert.match(jewish, /data-page="catalog" data-storefront="hebrew-jewish"/);
+  assert.match(jewish, /src="\/catalog\.js"/);
+  assert.match(jewish, /No merchandise is embedded in this page/);
   assert.equal(jewish.includes('art-001'), false);
+  assert.equal(jewish.includes('/cart'), false);
   assert.equal(jewish.includes('/offertory'), false);
   assert.match(artwork, /href="\/catholic#collection"/);
   assert.match(artwork, /data-page="artwork"/);
@@ -130,7 +132,9 @@ test('public worker does not redirect the root or API catalog reads', async () =
   const env = {
     GALLERY_ORIGIN: 'https://nyahsark.com',
     CATALOG_PUBLIC_ORIGIN: 'https://nyahsark.com',
-    PUBLISHED_CATALOG: {fetch: async () => Response.json({total: 9})},
+      CATHOLIC_STOREFRONT_MODE: 'active',
+      HEBREW_JEWISH_STOREFRONT_MODE: 'active',
+    PUBLISHED_CATALOG: {fetch: async () => Response.json({total: 9}, {headers: {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'}})},
     ASSETS: {fetch: async () => new Response('asset', {status: 200})}
   };
   const rootResponse = await worker.fetch(new Request('https://nyahsark.com/'), env);
@@ -138,6 +142,8 @@ test('public worker does not redirect the root or API catalog reads', async () =
   assert.equal(rootResponse.headers.get('location'), null);
   const catalogResponse = await worker.fetch(new Request('https://nyahsark.com/api/catalog'), env);
   assert.equal(catalogResponse.status, 200);
+  assert.equal(catalogResponse.headers.get('cache-control'), 'no-store');
+  assert.equal(catalogResponse.headers.get('x-storefront-scope'), 'CATHOLIC_CHRISTIAN');
   const head = await worker.fetch(new Request('https://nyahsark.com/api/catalog', {method: 'HEAD'}), env);
   assert.equal(head.status, 404);
 });

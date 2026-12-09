@@ -2,7 +2,8 @@ import {HttpError} from './http.js';
 
 export const CALIBRATION_PUBLICATION_GUARDS = Object.freeze([
   'calibration_never_publish',
-  'calibration_never_set_published_head'
+  'calibration_never_set_published_head',
+  'calibration_never_publish_membership'
 ]);
 
 export function calibrationMode(env = {}) {

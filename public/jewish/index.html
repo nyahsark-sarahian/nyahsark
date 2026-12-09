@@ -3,24 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="The Hebrew/Jewish storefront has no approved merchandise yet.">
+  <meta name="description" content="The Hebrew/Jewish storefront shows only approved, published merchandise.">
   <title>Hebrew/Jewish storefront | Nyah's Ark</title>
+  <link rel="canonical" href="https://nyahsark.com/jewish">
+  <link rel="alternate" type="application/feed+json" title="Nyah's Ark Hebrew/Jewish catalog" href="https://nyahsark.com/jewish/feed.json">
+  <link rel="sitemap" type="application/xml" href="https://nyahsark.com/jewish/sitemap.xml">
   <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#601c2d">
+  <script src="/pwa.js" defer></script>
   <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
-  <link rel="stylesheet" href="/entry.css?v=20261202-com-05-03">
+  <link rel="stylesheet" href="/store.css?v=20261121-letter-gradient">
 </head>
-<body data-page="storefront-shell" data-storefront="hebrew-jewish" data-catalog="empty">
+<body data-page="catalog" data-storefront="hebrew-jewish">
   <a class="skip" href="#main">Skip to content</a>
   <header class="header">
     <nav class="wrap nav" aria-label="Hebrew/Jewish storefront">
       <a class="wordmark" href="/jewish"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
-      <div class="navlinks"><a href="/">Choose another storefront</a></div>
+      <div class="navlinks"><a href="/">Choose another storefront</a><a href="/jewish#collection">Collection</a></div>
     </nav>
   </header>
-  <main class="entry-main" id="main">
-    <h1 lang="en" dir="ltr">Hebrew/Jewish</h1>
-    <p>No approved merchandise is published in this storefront.</p>
-    <p><a class="storefront-choice" data-min-target="44" href="/">Choose another storefront</a></p>
+  <main id="main">
+    <section class="section" id="collection">
+      <div class="wrap">
+        <div class="section-head">
+          <div><p class="eyebrow" lang="en" dir="ltr">Hebrew/Jewish storefront</p><h1 lang="en" dir="ltr">Approved collection</h1></div>
+          <p lang="en" dir="ltr">Only merchandise reviewed and published for this storefront appears here. An empty collection means that no approved merchandise is currently published.</p>
+        </div>
+        <form class="catalog-controls" id="catalog-controls" aria-label="Collection filters" dir="ltr">
+          <label>Search<input type="search" name="q" maxlength="160" autocomplete="off" placeholder="Search the collection"></label>
+          <label>Sort<select name="sort"><option value="store">Store order</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select></label>
+          <label>Availability<select name="availability"><option value="all">All</option><option value="available">Available</option><option value="display">Display only</option><option value="sold_out">Sold out</option></select></label>
+          <label>Category<select name="category" id="category-filter"><option value="">All categories</option></select></label>
+          <label>Subject<select name="subject" id="subject-filter"><option value="">All subjects</option></select></label>
+          <label>Minimum price <input name="price_min" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Minimum price in US dollars"></label>
+          <label>Maximum price <input name="price_max" inputmode="decimal" autocomplete="off" placeholder="Any" aria-label="Maximum price in US dollars"></label>
+          <button class="button light" type="submit">Apply</button>
+          <button class="button light" type="reset">Reset</button>
+        </form>
+        <p id="catalog-status" class="catalog-status" role="status" aria-live="polite" dir="ltr">Loading the collection…</p>
+        <div id="gallery-grid" class="gallery-grid" aria-live="polite"></div>
+        <nav id="catalog-pagination" class="pagination" aria-label="Collection pages" dir="ltr" hidden><button type="button" data-page-action="previous">Previous</button><span id="catalog-page-summary"></span><button type="button" data-page-action="next">Next</button></nav>
+        <noscript><div class="status" dir="ltr"><strong>JavaScript is needed to load the current collection.</strong><p>No merchandise is embedded in this page.</p></div></noscript>
+      </div>
+    </section>
   </main>
+  <footer class="footer"><div class="wrap"><span>&copy; 2026 Nyah's Ark. nyahsark.com</span><div><a href="/privacy.html">Privacy</a><a href="/terms.html">Site terms</a><a href="/">Choose another storefront</a></div></div></footer>
+  <script type="module" src="/catalog.js"></script>
 </body>
 </html>

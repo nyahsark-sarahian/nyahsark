@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Send an Inclusive Artisan program inquiry to Nyah's Ark. No medical diagnosis is required.">
+  <title>Artisan program inquiry | Nyah's Ark</title>
+  <link rel="canonical" href="https://nyahsark.com/artisans/apply.html">
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/store.css?v=20261121-letter-gradient">
+</head>
+<body data-page="artisans-apply">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="topline">Inclusive Artisan program</div>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Main navigation">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/artisans/">Program</a>
+        <a href="/artisans/apply.html" aria-current="page">Apply</a>
+      </div>
+    </nav>
+  </header>
+  <main id="main" class="wrap cart-main">
+    <p class="eyebrow">Inquiry</p>
+    <h1>Ask about the Inclusive Artisan program</h1>
+    <p>Use this form to send contact information, communication preferences, and optional interests. Do not include medical diagnoses, Social Security numbers, or payment-card details.</p>
+    <p id="apply-status" role="status" aria-live="polite"></p>
+    <form id="artisan-apply-form" class="delivery-card" novalidate>
+      <label>Contact email or phone<input name="contact" required maxlength="320" autocomplete="email"></label>
+      <label>Preferred language<input name="preferred_language" value="en" maxlength="16" required></label>
+      <label>Preferred communication
+        <select name="communication_preference" required>
+          <option value="email">Email</option>
+          <option value="phone">Phone</option>
+          <option value="assisted">Assisted contact</option>
+        </select>
+      </label>
+      <label>Interests <span class="status-text">(optional, one per line)</span><textarea name="interests" rows="4" maxlength="800" placeholder="painting&#10;supported studio work"></textarea></label>
+      <label>Accommodation requests <span class="status-text">(optional)</span><textarea name="accommodations_note" rows="3" maxlength="2000"></textarea></label>
+      <div class="hp" aria-hidden="true">
+        <label>Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+      </div>
+      <label><input type="checkbox" name="consent" required> I understand this inquiry is private, faith-neutral, and not a storefront purchase or public profile. I have read the <a href="/privacy.html#artisan-inquiry">artisan privacy notice</a>.</label>
+      <button class="button" type="submit">Send inquiry</button>
+    </form>
+  </main>
+  <footer class="footer"><div class="wrap"><span>&copy; 2026 Nyah's Ark</span><div><a href="/privacy.html">Privacy</a><a href="/artisans/">Program</a></div></div></footer>
+  <script type="module" src="/artisans/apply.js"></script>
+</body>
+</html>

@@ -1,0 +1,255 @@
+import {authorizedJson, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+const checkoutForm = document.getElementById('checkout-form');
+const quoteForm = document.getElementById('quote-form');
+const catalogPanel = document.getElementById('catalog-panel');
+const checkoutHistory = document.getElementById('checkout-history');
+const switchPanel = document.getElementById('switch-panel');
+
+function lineList(lines) {
+  const list = document.createElement('ul');
+  for (const line of lines) {
+    const item = document.createElement('li');
+    const copy = document.createElement('p');
+    copy.textContent = `${line.title || line.artwork_id || line.line_id || 'Catholic line'} × ${line.quantity || 1}`;
+    item.append(copy);
+    if (line.line_id) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'button light';
+      remove.textContent = 'Remove from cart';
+      remove.addEventListener('click', async () => {
+        remove.disabled = true;
+        try {
+          const {response, payload} = await authorizedJson('/api/app/cart/lines/remove', {
+            method: 'POST',
+            body: JSON.stringify({
+              request_id: requestId('member-line-rm'),
+              line_id: line.line_id
+            })
+          });
+          if (!requireSession(response, payload)) return;
+          if (!response.ok) {
+            renderJourneyState('error', payload?.error || 'The cart line could not be removed.');
+            return;
+          }
+          await loadCart();
+        } finally {
+          remove.disabled = false;
+        }
+      });
+      item.append(remove);
+    }
+    list.append(item);
+  }
+  return list;
+}
+
+function fillList(node, items, emptyText, label) {
+  if (!node) return;
+  node.replaceChildren();
+  if (!items.length) {
+    const row = document.createElement('li');
+    row.textContent = emptyText;
+    node.append(row);
+    return;
+  }
+  for (const item of items) node.append(label(item));
+}
+
+async function loadSidePanels() {
+  const catalog = await authorizedJson('/api/app/catalog');
+  if (catalog.response.ok && catalogPanel) {
+    catalogPanel.hidden = false;
+    fillList(
+      document.getElementById('catalog-list'),
+      catalog.payload.items || [],
+      'No published Catholic memberships yet.',
+      (item) => {
+        const row = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button light';
+        button.textContent = item.public_title;
+        button.addEventListener('click', async () => {
+          const detail = await authorizedJson(
+            `/api/app/catalog/item?membership_id=${encodeURIComponent(item.membership_id)}`
+          );
+          const node = document.getElementById('catalog-detail');
+          if (!node) return;
+          node.hidden = false;
+          node.textContent = detail.response.ok
+            ? `${detail.payload.public_title}. Hebrew inventory: no.`
+            : (detail.payload?.error || 'Catalog item could not be loaded.');
+        });
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'button';
+        add.textContent = 'Add to Catholic cart';
+        add.addEventListener('click', async () => {
+          add.disabled = true;
+          try {
+            const added = await authorizedJson('/api/app/cart/lines', {
+              method: 'POST',
+              body: JSON.stringify({
+                request_id: requestId('member-line-add'),
+                membership_id: item.membership_id
+              })
+            });
+            if (!requireSession(added.response, added.payload)) return;
+            if (!added.response.ok) {
+              renderJourneyState('error', added.payload?.error || 'The catalog item could not be added.');
+              return;
+            }
+            await loadCart();
+          } finally {
+            add.disabled = false;
+          }
+        });
+        row.append(button, add);
+        return row;
+      }
+    );
+  }
+  const switched = await authorizedJson('/api/app/cart/switch');
+  if (switched.response.ok && switchPanel) {
+    switchPanel.hidden = false;
+    const notice = document.getElementById('switch-notice');
+    if (notice) notice.textContent = switched.payload.notice;
+  }
+  const history = await authorizedJson('/api/app/checkouts');
+  if (history.response.ok && checkoutHistory) {
+    checkoutHistory.hidden = false;
+    fillList(
+      document.getElementById('checkout-list'),
+      history.payload.items || [],
+      'No sandbox checkouts recorded.',
+      (item) => {
+        const row = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button light';
+        const recorded = item.created_at ? new Date(item.created_at * 1000).toLocaleString() : 'recorded';
+        const ready = item.checkout_ready ? 'ready' : 'empty cart';
+        button.textContent = `${item.status} · ${ready} · charged no · lines ${item.line_count} · ${recorded}`;
+        button.addEventListener('click', async () => {
+          const detail = await authorizedJson(
+            `/api/app/checkout?checkout_id=${encodeURIComponent(item.checkout_id)}`
+          );
+          const node = document.getElementById('checkout-detail');
+          if (!node) return;
+          node.hidden = false;
+          if (!detail.response.ok) {
+            node.textContent = detail.payload?.error || 'Checkout could not be loaded.';
+            return;
+          }
+          const titles = (detail.payload.lines || [])
+            .map((line) => line.title || line.membership_id)
+            .filter(Boolean)
+            .join(', ');
+          node.textContent = `${detail.payload.status} · charged no · live payment no · Hebrew inventory no · ${detail.payload.checkout_ready ? 'ready' : 'empty cart'}. ${titles || 'No catalog titles recorded.'}`;
+        });
+        row.append(button);
+        return row;
+      }
+    );
+  }
+}
+
+async function loadCart() {
+  renderJourneyState('loading', 'Loading your Catholic cart…');
+  const {response, payload} = await authorizedJson('/api/app/cart');
+  if (!requireSession(response, payload)) return;
+  if (response.status === 403) {
+    checkoutForm.hidden = true;
+    quoteForm.hidden = true;
+    renderJourneyState('error', payload?.error || 'Buyer permission required for this cart.');
+    return;
+  }
+  if (!response.ok) {
+    checkoutForm.hidden = true;
+    quoteForm.hidden = true;
+    renderJourneyState('error', payload?.error || 'The Catholic cart could not be loaded.');
+    return;
+  }
+  checkoutForm.hidden = false;
+  quoteForm.hidden = false;
+  await loadSidePanels();
+  if (payload.state === 'empty') {
+    renderJourneyState('empty', 'Your Catholic server cart has no lines.', (node) => {
+      const heading = document.createElement('h2');
+      heading.textContent = 'Empty Catholic cart';
+      const copy = document.createElement('p');
+      copy.textContent = `Cart ${payload.cart_id} is store-scoped to Catholic/Christian. Hebrew/Jewish inventory is not created here.`;
+      node.append(heading, copy);
+    });
+    return;
+  }
+  renderJourneyState('ready', 'Catholic cart loaded.', (node) => {
+    const heading = document.createElement('h2');
+    heading.textContent = 'Catholic cart';
+    node.append(heading, lineList(payload.lines || []));
+  });
+}
+
+quoteForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = quoteForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Requesting sandbox quote…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/cart/quote', {
+      method: 'POST',
+      body: JSON.stringify({request_id: requestId('member-quote')})
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'Sandbox quote was not created.');
+      return;
+    }
+    renderJourneyState(payload.state === 'empty' ? 'empty' : 'ready', 'Sandbox quote loaded. No payment taken.', (node) => {
+      const heading = document.createElement('h2');
+      heading.textContent = 'Sandbox quote';
+      const copy = document.createElement('p');
+      copy.textContent = `Charged: no. Live payment: no. Hebrew inventory: no. Lines: ${(payload.lines || []).length}.`;
+      node.append(heading, copy);
+    });
+  } catch {
+    renderJourneyState('error', 'Sandbox quote was not created.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+checkoutForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = checkoutForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Recording sandbox checkout…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/checkout', {
+      method: 'POST',
+      body: JSON.stringify({request_id: requestId('member-checkout')})
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'Sandbox checkout was not recorded.');
+      return;
+    }
+    await loadCart();
+    const titles = (payload.lines || []).map((line) => line.title).filter(Boolean).join(', ');
+    renderJourneyState('ready', 'Sandbox checkout recorded. No payment taken.', (node) => {
+      const heading = document.createElement('h2');
+      heading.textContent = payload.checkout_ready ? 'Sandbox checkout recorded' : 'Sandbox checkout recorded with an empty cart';
+      const copy = document.createElement('p');
+      copy.textContent = `Charged: no. Live payment: no. Hebrew inventory: no. Lines: ${payload.line_count}. ${titles || 'No catalog titles.'}`;
+      node.append(heading, copy);
+    });
+  } catch {
+    renderJourneyState('error', 'Sandbox checkout was not recorded.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+loadCart();

@@ -1,0 +1,19 @@
+.app-shell{padding:3rem 0 5rem;max-width:46rem}
+.app-shell .help{color:var(--muted);max-width:40rem}
+.panel{border:1px solid var(--line);background:var(--surface, #fff0f6);padding:1.4rem;border-radius:.7rem;margin:1.2rem 0}
+.panel form{display:grid;gap:.8rem;margin-top:1rem}
+.panel label{display:grid;gap:.35rem;font-weight:700}
+.panel input,.panel textarea{min-block-size:44px}
+.panel textarea{min-block-size:6rem;resize:vertical}
+.state-panel{border:1px solid var(--line);padding:1.2rem 1.4rem;margin:1rem 0;background:#fff}
+#app-error{border-color:#922f46;color:#922f46}
+#app-ready{border-color:#27623e}
+#app-status[data-state="error"]{color:#922f46}
+#app-status[data-state="ready"]{color:#27623e}
+.role-list{display:flex;gap:.4rem;flex-wrap:wrap;padding:0;list-style:none}
+.role-list li{background:#f6dbe7;border-radius:999px;padding:.3rem .7rem;font:12px/1.4 Arial,sans-serif}
+.journey-list{display:grid;gap:.4rem;padding:0;list-style:none;margin:1rem 0 0}
+.journey-list a{display:inline-flex;min-block-size:44px;align-items:center}
+.action-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}
+.action-row button{min-block-size:44px}
+@media(prefers-reduced-motion:reduce){.app-shell *{transition:none!important}}

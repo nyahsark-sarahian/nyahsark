@@ -58,11 +58,16 @@ export function origin(value) {
 
 export function routeError(error) {
   if (error instanceof HttpError || Number.isInteger(error?.status)) {
+    const headers = {};
+    const retryAfter = Number(error.details?.retry_after);
+    if (Number.isSafeInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 86400) {
+      headers['Retry-After'] = String(retryAfter);
+    }
     return json({
       error: error.message || 'Request failed',
       details: error.details,
       field_errors: error.details?.fields
-    }, error.status || 500);
+    }, error.status || 500, headers);
   }
   return json({error: 'Request could not be completed'}, 500);
 }

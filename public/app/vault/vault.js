@@ -1,0 +1,154 @@
+import {authorizedJson, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+const folderForm = document.getElementById('folder-form');
+const documentForm = document.getElementById('document-form');
+
+function fillSelect(select, items, valueKey, labelKey, emptyLabel) {
+  if (!select) return;
+  select.replaceChildren();
+  if (emptyLabel != null) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = emptyLabel;
+    select.append(option);
+  }
+  for (const item of items) {
+    const option = document.createElement('option');
+    option.value = item[valueKey];
+    option.textContent = item[labelKey];
+    select.append(option);
+  }
+}
+
+function bindProjects(items) {
+  const projects = items || [];
+  const visible = projects.length > 0;
+  if (folderForm) folderForm.hidden = !visible;
+  if (documentForm) documentForm.hidden = !visible;
+  fillSelect(folderForm?.elements.project_id, projects, 'project_id', 'display_name');
+  fillSelect(documentForm?.elements.project_id, projects, 'project_id', 'display_name');
+  const folders = projects.flatMap((project) => (project.folders || []).map((folder) => ({
+    folder_id: folder.folder_id,
+    display_name: `${project.display_name}: ${folder.display_name}`
+  })));
+  fillSelect(documentForm?.elements.folder_id, folders, 'folder_id', 'display_name', 'No folder');
+}
+
+async function loadVault() {
+  renderJourneyState('loading', 'Loading private vault objects…');
+  const {response, payload} = await authorizedJson('/api/app/vault');
+  if (!requireSession(response, payload)) return;
+  if (response.status === 403) {
+    bindProjects([]);
+    renderJourneyState('error', payload?.error || 'Vault permission required.');
+    return;
+  }
+  if (!response.ok) {
+    bindProjects([]);
+    renderJourneyState('error', payload?.error || 'Private vault objects could not be loaded.');
+    return;
+  }
+  bindProjects(payload.items || []);
+  if (payload.state === 'empty') {
+    renderJourneyState('empty', 'No private vault objects yet.', (node) => {
+      const heading = document.createElement('h2');
+      heading.textContent = 'Vault is empty';
+      const copy = document.createElement('p');
+      copy.textContent = 'Faith is never inferred from vault membership.';
+      node.append(heading, copy);
+    });
+    return;
+  }
+  renderJourneyState('ready', 'Private vault objects loaded.', (node) => {
+    const heading = document.createElement('h2');
+    heading.textContent = 'Your vault projects';
+    const list = document.createElement('ul');
+    for (const item of payload.items || []) {
+      const row = document.createElement('li');
+      const folders = (item.folders || []).map((folder) => folder.display_name).join(', ') || 'no folders';
+      const documents = (item.documents || []).map((document) => `${document.title} (${document.approval_state || 'DRAFT'} v${document.current_version})`).join(', ') || 'no documents';
+      const copy = document.createElement('p');
+      copy.textContent = `${item.display_name} (${item.role}) · ${folders} · ${documents}`;
+      row.append(copy);
+      for (const doc of item.documents || []) {
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'button light';
+        open.textContent = `Open ${doc.title}`;
+        open.addEventListener('click', async () => {
+          const detail = await authorizedJson(
+            `/api/app/vault/document?document_id=${encodeURIComponent(doc.document_id)}`
+          );
+          if (!requireSession(detail.response, detail.payload)) return;
+          if (!detail.response.ok) {
+            renderJourneyState('error', detail.payload?.error || 'Document metadata could not be loaded.');
+            return;
+          }
+          renderJourneyState('ready', 'Private document metadata loaded.', (node) => {
+            const heading = document.createElement('h2');
+            heading.textContent = detail.payload.title;
+            const meta = document.createElement('p');
+            meta.textContent = `${detail.payload.project_name} · ${detail.payload.folder_name || 'no folder'} · ${detail.payload.approval_state} v${detail.payload.current_version} · ${detail.payload.mime_type}. No file is uploaded.`;
+            node.append(heading, meta);
+          });
+        });
+        row.append(open);
+      }
+      list.append(row);
+    }
+    node.append(heading, list);
+  });
+}
+
+documentForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = documentForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/vault/documents', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('vault-document'),
+        project_id: documentForm.elements.project_id.value,
+        folder_id: documentForm.elements.folder_id.value || undefined,
+        title: documentForm.elements.title.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'The document metadata could not be saved.');
+      return;
+    }
+    documentForm.elements.title.value = '';
+    await loadVault();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+folderForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = folderForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/vault/folders', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('vault-folder'),
+        project_id: folderForm.elements.project_id.value,
+        display_name: folderForm.elements.display_name.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'The folder could not be saved.');
+      return;
+    }
+    folderForm.elements.display_name.value = '';
+    await loadVault();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+loadVault();

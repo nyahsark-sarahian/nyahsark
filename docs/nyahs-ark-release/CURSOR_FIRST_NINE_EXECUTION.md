@@ -18,11 +18,11 @@ Use the complete 50-PRD set indexed by `PRD_INDEX.md`. Begin the Part I implemen
 
 ## Latest owner authorization and interpretation
 
-All nine Part I concepts are authorized for the implementation program. Maintain the already established dependency order:
+December 3, 2026: the owner removed the Codex halt gates. Build all 50 PRDs and all 314 source functions until each is finished. Preferred order:
 
-`05 -> 06 -> 01 -> 02 -> 03 -> 04 -> 07 -> 08 -> 09`
+`05 -> 06 -> 01 -> 02 -> 03 -> 04 -> 07 -> 08 -> 09 -> 10–50`
 
-Start immediately with the current unfinished package `COM-05-03`. Planning, API contracts, interface compatibility, and dependency discovery may cover the remaining eight concepts, but application code must advance through small, test-backed packages so the existing working website and the current commerce changes are not destabilized. Do not interpret “begin the first nine” as permission to launch nine conflicting agents against the same worktree.
+A missing live gate, reviewer, or approval is not a reason to stop the next local function. Keep each slice test-backed so the working website stays stable. Do not launch conflicting agents against the same worktree. Do not claim a live release without a recorded run.
 
 ## First execution cycle
 

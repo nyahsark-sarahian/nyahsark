@@ -2,6 +2,10 @@
   "name": "nyahsark",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "24",
+    "npm": ">=10"
+  },
   "scripts": {
     "test": "node --test public-worker/test/*.test.mjs admin/test/*.test.mjs admin/ui/*.test.mjs payment-provider/stripe/test/*.test.mjs payment-provider/shipping-sandbox/test/*.test.mjs payment-provider/tax-sandbox/test/*.test.mjs",
     "test:storefront": "node --test public-worker/test/*.test.mjs",
@@ -9,10 +13,15 @@
     "test:payments": "node --test payment-provider/stripe/test/*.test.mjs payment-provider/shipping-sandbox/test/*.test.mjs payment-provider/tax-sandbox/test/*.test.mjs",
     "test:shipping": "node --test payment-provider/shipping-sandbox/test/*.test.mjs",
     "test:tax": "node --test payment-provider/tax-sandbox/test/*.test.mjs",
+    "test:browser": "python public-worker/test/storefront-browser-test.py",
+    "check": "node --check scripts/quality.mjs && node scripts/quality.mjs syntax",
+    "lint:syntax": "node --check scripts/quality.mjs && node scripts/quality.mjs syntax",
+    "secrets": "node scripts/quality.mjs secrets",
+    "diff-check": "node scripts/quality.mjs diff-check",
+    "quality": "node scripts/quality.mjs",
     "deploy:dry": "wrangler deploy --dry-run"
   },
   "devDependencies": {
-    "wrangler": "4.165.0"
+    "wrangler": "^4.171.1"
   }
 }
-

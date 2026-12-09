@@ -1,14 +1,57 @@
+import {catholicCatalogSearch, CATHOLIC_PUBLIC_SCOPE, publicCatalogScope} from '../admin/src/catalog-scope.js';
+import {rootFallbackResponse, storefrontMaintenanceResponse} from './storefront-availability.js';
+
 const JSON_TYPE = 'application/json; charset=utf-8';
 const MAX_PUBLIC_BODY = 64 * 1024;
+const MAX_DISTRIBUTION_BODY = 256 * 1024;
+const MAX_DISTRIBUTION_OUTPUT = 512 * 1024;
+const MAX_SEO_DETAIL_BODY = 256 * 1024;
+const MAX_SEO_TEMPLATE_BODY = 128 * 1024;
+const MAX_SEO_OUTPUT_BODY = 160 * 1024;
+const MAX_DISTRIBUTION_PAGES = 5;
+const DISTRIBUTION_PAGE_SIZE = 48;
+const MAX_DISTRIBUTION_ITEMS = MAX_DISTRIBUTION_PAGES * DISTRIBUTION_PAGE_SIZE;
 const STRICT_TRANSPORT_SECURITY = 'max-age=31536000; includeSubDomains';
+const HTML_ASSET_CSP = "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'";
+const PUBLIC_CANONICAL_ORIGIN = 'https://nyahsark.com';
+const CATALOG_QUERY_LIMIT = 2 * 1024;
+const MAX_MEDIA_PATH_SEGMENT = 160 * 3;
+const OPAQUE_MEDIA_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/;
+const CATALOG_SORTS = new Set(['store', 'price_asc', 'price_desc']);
+const CATALOG_AVAILABILITY = new Set(['all', 'in_stock', 'sold_out', 'display_only']);
+const PUBLIC_ARTWORK_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const SEO_ROOT_START = '<!--NYAHSARK_SEO_ROOT_START-->';
+const SEO_ROOT_END = '<!--NYAHSARK_SEO_ROOT_END-->';
+const SEO_HEAD_START = '<!--NYAHSARK_SEO_HEAD_START-->';
+const SEO_HEAD_END = '<!--NYAHSARK_SEO_HEAD_END-->';
+const DETAIL_ROUTES = Object.freeze({
+  '/catholic/artwork': Object.freeze({slug: 'catholic-christian', templatePath: '/catholic/artwork.html'}),
+  '/catholic/artwork.html': Object.freeze({slug: 'catholic-christian', templatePath: '/catholic/artwork.html'}),
+  '/jewish/artwork': Object.freeze({slug: 'hebrew-jewish', templatePath: '/jewish/artwork.html'}),
+  '/jewish/artwork.html': Object.freeze({slug: 'hebrew-jewish', templatePath: '/jewish/artwork.html'}),
+  '/artwork': Object.freeze({slug: 'catholic-christian', templatePath: '/artwork.html', legacy: true}),
+  '/artwork.html': Object.freeze({slug: 'catholic-christian', templatePath: '/artwork.html', legacy: true})
+});
+const DISTRIBUTION_ROUTES = Object.freeze({
+  '/catholic/feed.json': Object.freeze({kind: 'feed', slug: 'catholic-christian'}),
+  '/jewish/feed.json': Object.freeze({kind: 'feed', slug: 'hebrew-jewish'}),
+  '/catholic/sitemap.xml': Object.freeze({kind: 'sitemap', slug: 'catholic-christian'}),
+  '/jewish/sitemap.xml': Object.freeze({kind: 'sitemap', slug: 'hebrew-jewish'}),
+  '/sitemap.xml': Object.freeze({kind: 'sitemap-index'})
+});
+const DISTRIBUTION_LABELS = Object.freeze({
+  'catholic-christian': 'Catholic/Christian',
+  'hebrew-jewish': 'Hebrew/Jewish'
+});
 
-const json = (value, status = 200) => new Response(JSON.stringify(value), {
+const json = (value, status = 200, extraHeaders = {}) => new Response(JSON.stringify(value), {
   status,
   headers: {
     'Content-Type': JSON_TYPE,
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
-    'Strict-Transport-Security': STRICT_TRANSPORT_SECURITY
+    'Strict-Transport-Security': STRICT_TRANSPORT_SECURITY,
+    ...extraHeaders
   }
 });
 
@@ -20,16 +63,535 @@ function exactHttpsOrigin(value) {
   return url.origin;
 }
 
+function decodedMediaId(segment) {
+  if (typeof segment !== 'string' || !segment.length || segment.length > MAX_MEDIA_PATH_SEGMENT) return null;
+  let decoded;
+  try { decoded = decodeURIComponent(segment); }
+  catch { return null; }
+  if (decoded.includes('%') || !OPAQUE_MEDIA_ID.test(decoded)) return null;
+  return decoded;
+}
+
+function canonicalMediaPath(slug, segment, role) {
+  const assetId = decodedMediaId(segment);
+  if (!assetId) return null;
+  const scopePath = slug ? `${slug}/` : '';
+  return `/catalog-media/${scopePath}${encodeURIComponent(assetId)}/${role}`;
+}
+
 function publicRoute(pathname, method) {
+  if ((method === 'GET' || method === 'HEAD') && Object.hasOwn(DISTRIBUTION_ROUTES, pathname)) {
+    const distribution = DISTRIBUTION_ROUTES[pathname];
+    if (distribution.kind === 'sitemap-index') return distribution;
+    const scope = publicCatalogScope(distribution.slug);
+    if (!scope) return null;
+    return {...distribution, scope, expectedScope: scope.storefront_key};
+  }
   if (method === 'GET' && /^\/api\/catalog(?:\/[a-z0-9][a-z0-9-]{0,79})?$/.test(pathname)) {
-    return 'catalog';
+    return {kind: 'catalog', expectedScope: CATHOLIC_PUBLIC_SCOPE, legacy: true, detail: pathname !== '/api/catalog'};
   }
-  if (method === 'GET' && /^\/catalog-media\/[a-z0-9][a-z0-9_-]{0,99}\/(?:display|thumb)$/.test(pathname)) {
-    return 'media';
+  if (method === 'GET') {
+    const legacyMedia = /^\/catalog-media\/([^/]+)\/(display|thumb)$/.exec(pathname);
+    if (legacyMedia) {
+      const upstreamPath = canonicalMediaPath('', legacyMedia[1], legacyMedia[2]);
+      if (!upstreamPath) return null;
+      return {kind: 'media', expectedScope: CATHOLIC_PUBLIC_SCOPE, legacy: true, upstreamPath};
+    }
   }
-  if (method === 'POST' && pathname === '/api/cart/quote') return 'quote';
-  if (method === 'POST' && pathname === '/api/checkout') return 'checkout';
+  if (method === 'GET') {
+    const catalog = /^\/api\/storefronts\/([a-z0-9-]+)\/catalog(?:\/([a-z0-9][a-z0-9-]{0,79}))?$/.exec(pathname);
+    if (catalog) {
+      const scope = publicCatalogScope(catalog[1]);
+      if (!scope) return null;
+      return {kind: 'catalog', expectedScope: scope.storefront_key, legacy: false, detail: Boolean(catalog[2])};
+    }
+    const media = /^\/catalog-media\/([a-z0-9-]+)\/([^/]+)\/(display|thumb)$/.exec(pathname);
+    if (media) {
+      const scope = publicCatalogScope(media[1]);
+      if (!scope) return null;
+      const upstreamPath = canonicalMediaPath(scope.slug, media[2], media[3]);
+      if (!upstreamPath) return null;
+      return {kind: 'media', expectedScope: scope.storefront_key, legacy: false, upstreamPath};
+    }
+  }
+  if (method === 'POST' && pathname === '/api/cart/quote') return {kind: 'quote'};
+  if (method === 'POST' && pathname === '/api/checkout') return {kind: 'checkout'};
+  if (method === 'POST' && pathname === '/api/artisans/applications') return {kind: 'artisan-application'};
+  if (pathname.startsWith('/api/app/')) {
+    const memberMethods = {
+      '/api/app/session': ['GET', 'POST', 'DELETE'],
+      '/api/app/home': ['GET'],
+      '/api/app/bootstrap': ['POST'],
+      '/api/app/members': ['POST'],
+      '/api/app/password-change': ['POST'],
+      '/api/app/cart': ['GET'],
+      '/api/app/cart/lines': ['POST'],
+      '/api/app/cart/lines/remove': ['POST'],
+      '/api/app/cart/quote': ['POST'],
+      '/api/app/cart/switch': ['GET'],
+      '/api/app/catalog': ['GET'],
+      '/api/app/catalog/item': ['GET'],
+      '/api/app/checkouts': ['GET'],
+      '/api/app/checkout': ['GET', 'POST'],
+      '/api/app/family': ['GET'],
+      '/api/app/family/invitations/accept': ['POST'],
+      '/api/app/family/invitations/decline': ['POST'],
+      '/api/app/family/tree': ['GET'],
+      '/api/app/family/calendar': ['GET', 'POST'],
+      '/api/app/family/people': ['POST'],
+      '/api/app/family/relationships': ['POST'],
+      '/api/app/family/forum': ['GET', 'POST'],
+      '/api/app/family/comments': ['POST'],
+      '/api/app/family/rsvp': ['POST'],
+      '/api/app/artisan/workspace': ['GET'],
+      '/api/app/artisan/assignments/respond': ['POST'],
+      '/api/app/artisan/submissions': ['POST'],
+      '/api/app/marketplace': ['GET'],
+      '/api/app/marketplace/listings': ['POST'],
+      '/api/app/marketplace/listing': ['GET'],
+      '/api/app/marketplace/interest': ['POST'],
+      '/api/app/vault': ['GET'],
+      '/api/app/vault/folders': ['POST'],
+      '/api/app/vault/documents': ['POST'],
+      '/api/app/vault/document': ['GET']
+    };
+    return memberMethods[pathname]?.includes(method) ? {kind: 'member-app'} : null;
+  }
+  const cartOpen = /^\/api\/storefronts\/([a-z0-9-]+)\/cart$/.exec(pathname);
+  if (method === 'POST' && cartOpen) {
+    const scope = publicCatalogScope(cartOpen[1]);
+    return scope ? {kind: 'cart', expectedScope: scope.storefront_key, legacy: false} : null;
+  }
+  const cartRead = /^\/api\/storefronts\/([a-z0-9-]+)\/cart\/([A-Za-z0-9][A-Za-z0-9._:-]{7,79})$/.exec(pathname);
+  if (method === 'GET' && cartRead) {
+    const scope = publicCatalogScope(cartRead[1]);
+    return scope ? {kind: 'cart', expectedScope: scope.storefront_key, legacy: false} : null;
+  }
+  const cartLines = /^\/api\/storefronts\/([a-z0-9-]+)\/cart\/([A-Za-z0-9][A-Za-z0-9._:-]{7,79})\/lines$/.exec(pathname);
+  if (method === 'POST' && cartLines) {
+    const scope = publicCatalogScope(cartLines[1]);
+    return scope ? {kind: 'cart', expectedScope: scope.storefront_key, legacy: false} : null;
+  }
+  const cartLineAction = /^\/api\/storefronts\/([a-z0-9-]+)\/cart\/([A-Za-z0-9][A-Za-z0-9._:-]{7,79})\/lines\/([A-Za-z0-9][A-Za-z0-9._:-]{7,79})\/(quantity|remove)$/.exec(pathname);
+  if (method === 'POST' && cartLineAction) {
+    const scope = publicCatalogScope(cartLineAction[1]);
+    return scope ? {kind: 'cart', expectedScope: scope.storefront_key, legacy: false} : null;
+  }
+  const cartQuote = /^\/api\/storefronts\/([a-z0-9-]+)\/cart\/([A-Za-z0-9][A-Za-z0-9._:-]{7,79})\/quote$/.exec(pathname);
+  if (method === 'POST' && cartQuote) {
+    const scope = publicCatalogScope(cartQuote[1]);
+    return scope ? {kind: 'cart', expectedScope: scope.storefront_key, legacy: false} : null;
+  }
   return null;
+}
+
+export function escapeXmlText(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+function htmlText(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function unicodeText(value, {minimum = 0, maximum, maximumBytes}) {
+  if (typeof value !== 'string' || value.normalize('NFKC') !== value) return null;
+  let count = 0;
+  for (const character of value) {
+    const point = character.codePointAt(0);
+    count += 1;
+    if ((point >= 0 && point <= 0x1f) || (point >= 0x7f && point <= 0x9f)
+      || point === 0x061c || point === 0x200e || point === 0x200f
+      || (point >= 0x202a && point <= 0x202e)
+      || (point >= 0x2066 && point <= 0x2069)
+      || (point >= 0xd800 && point <= 0xdfff)) return null;
+  }
+  if (count < minimum || count > maximum || new TextEncoder().encode(value).byteLength > maximumBytes) return null;
+  return value;
+}
+
+function exactMarkerReplacement(template, start, end, replacement) {
+  const startAt = template.indexOf(start);
+  const endAt = template.indexOf(end);
+  if (startAt < 0 || endAt < startAt
+    || template.indexOf(start, startAt + start.length) >= 0
+    || template.indexOf(end, endAt + end.length) >= 0) return null;
+  return template.slice(0, startAt) + replacement + template.slice(endAt + end.length);
+}
+
+function seoDetailHeaders(scopeKey) {
+  return new Headers({
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Strict-Transport-Security': STRICT_TRANSPORT_SECURITY,
+    'Content-Security-Policy': "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'",
+    'X-Storefront-Scope': scopeKey
+  });
+}
+
+function noindexDetailResponse(route, status, method) {
+  const label = route.slug === 'hebrew-jewish' ? 'Hebrew/Jewish' : 'Catholic/Christian';
+  const message = status === 404 ? 'Artwork not found.' : 'Artwork is temporarily unavailable.';
+  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${htmlText(message)} | Nyah&#39;s Ark</title></head><body><main><h1>${htmlText(label)} storefront</h1><p>${htmlText(message)}</p></main></body></html>`;
+  return new Response(method === 'HEAD' ? null : body, {status, headers: seoDetailHeaders(route.scope.storefront_key)});
+}
+
+function exactSeoItem(payload, route, requestedId, publicOrigin) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const raw = payload.item || payload.artwork || payload.product || payload;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)
+    || raw.storefront_key !== route.scope.storefront_key
+    || !PUBLIC_ARTWORK_ID.test(raw.id || '')
+    || !PUBLIC_ARTWORK_ID.test(raw.storefront_slug || '')
+    || (requestedId !== raw.id && requestedId !== raw.storefront_slug)) return null;
+  const keys = raw.seo && typeof raw.seo === 'object' && !Array.isArray(raw.seo) ? Object.keys(raw.seo) : [];
+  if (!keys.every(key => key === 'title' || key === 'meta_description') || !keys.includes('title')) return null;
+  const title = unicodeText(raw.seo.title, {minimum: 1, maximum: 160, maximumBytes: 512});
+  const description = unicodeText(raw.seo.meta_description ?? '', {minimum: 0, maximum: 320, maximumBytes: 2048});
+  const locale = typeof raw.locale === 'string' && raw.locale.length <= 16
+    && /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test(raw.locale) ? raw.locale : '';
+  const direction = raw.direction === 'ltr' || raw.direction === 'rtl' ? raw.direction : '';
+  if (title == null || description == null || !title.trim() || !locale || !direction) return null;
+  const canonical = new URL(`${route.slug === 'hebrew-jewish' ? '/jewish' : '/catholic'}/artwork.html`, publicOrigin);
+  canonical.searchParams.set('id', raw.storefront_slug);
+  const photos = Array.isArray(raw.photos) ? raw.photos : [];
+  const primaries = photos.filter(photo => photo && typeof photo === 'object' && (photo.is_main === true || photo.main === true));
+  if (primaries.length > 1) return null;
+  const image = primaries.length === 1 ? safeDistributionMedia(primaries[0].url, route.scope, publicOrigin) : '';
+  return {title, description, locale, direction, canonical: canonical.href, image};
+}
+
+function seoHead(item) {
+  const description = item.description
+    ? `<meta name="description" content="${htmlText(item.description)}"><meta property="og:description" content="${htmlText(item.description)}"><meta name="twitter:description" content="${htmlText(item.description)}">`
+    : '';
+  const image = item.image
+    ? `<meta property="og:image" content="${htmlText(item.image)}"><meta name="twitter:image" content="${htmlText(item.image)}">`
+    : '';
+  return `<meta name="robots" content="index,follow"><title>${htmlText(item.title)} | Nyah&#39;s Ark</title><link id="canonical-url" rel="canonical" href="${htmlText(item.canonical)}"><meta property="og:type" content="product"><meta property="og:title" content="${htmlText(item.title)}"><meta property="og:url" content="${htmlText(item.canonical)}"><meta property="og:locale" content="${htmlText(item.locale)}">${description}${image}<meta name="twitter:card" content="${item.image ? 'summary_large_image' : 'summary'}"><meta name="twitter:title" content="${htmlText(item.title)}">`;
+}
+
+async function boundedSeoJson(response, expectedScope) {
+  if (!response || response.status !== 200 || response.headers.get('X-Storefront-Scope') !== expectedScope
+    || response.headers.get('location')) throw new Error('Unexpected catalog response');
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_SEO_DETAIL_BODY) throw new Error('Catalog response is too large');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_SEO_DETAIL_BODY) throw new Error('Catalog response is invalid');
+  try { return JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { throw new Error('Catalog response is invalid'); }
+}
+
+async function storefrontSeoDetailResponse(request, env, baseRoute, origin) {
+  const route = {...baseRoute, scope: publicCatalogScope(baseRoute.slug)};
+  if (!route.scope || !['GET', 'HEAD'].includes(request.method)) return noindexDetailResponse(route, 404, request.method);
+  const url = new URL(request.url);
+  if (url.hash || url.search.length > CATALOG_QUERY_LIMIT || [...url.searchParams.keys()].some(key => key !== 'id')
+    || url.searchParams.getAll('id').length !== 1) return noindexDetailResponse(route, 404, request.method);
+  const requestedId = url.searchParams.get('id') || '';
+  if (!PUBLIC_ARTWORK_ID.test(requestedId) || !env?.PUBLISHED_CATALOG?.fetch || !env?.ASSETS?.fetch) {
+    return noindexDetailResponse(route, PUBLIC_ARTWORK_ID.test(requestedId) ? 503 : 404, request.method);
+  }
+  let upstream;
+  try {
+    const target = new URL(`/api/storefronts/${route.slug}/catalog/${encodeURIComponent(requestedId)}`, origin);
+    upstream = await env.PUBLISHED_CATALOG.fetch(new Request(target, {method: 'GET', headers: {Accept: 'application/json'}, redirect: 'error'}));
+  } catch {
+    return noindexDetailResponse(route, 503, request.method);
+  }
+  if (upstream.status === 404) return noindexDetailResponse(route, 404, request.method);
+  let payload;
+  try { payload = await boundedSeoJson(upstream, route.scope.storefront_key); }
+  catch { return noindexDetailResponse(route, 503, request.method); }
+  const item = exactSeoItem(payload, route, requestedId, PUBLIC_CANONICAL_ORIGIN);
+  if (!item) return noindexDetailResponse(route, 503, request.method);
+  let asset;
+  try {
+    const assetUrl = new URL(route.templatePath, url.origin);
+    asset = await env.ASSETS.fetch(new Request(assetUrl, {method: 'GET', headers: {Accept: 'text/html'}, redirect: 'error'}));
+  } catch {
+    return noindexDetailResponse(route, 503, request.method);
+  }
+  if (!asset || asset.status !== 200 || asset.headers.get('location')) return noindexDetailResponse(route, 503, request.method);
+  const declared = Number(asset.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_SEO_TEMPLATE_BODY) return noindexDetailResponse(route, 503, request.method);
+  const template = await asset.text();
+  if (!template || new TextEncoder().encode(template).byteLength > MAX_SEO_TEMPLATE_BODY) return noindexDetailResponse(route, 503, request.method);
+  const rooted = exactMarkerReplacement(template, SEO_ROOT_START, SEO_ROOT_END, `<html lang="${htmlText(item.locale)}" dir="${item.direction}">`);
+  const rendered = rooted == null ? null : exactMarkerReplacement(rooted, SEO_HEAD_START, SEO_HEAD_END, seoHead(item));
+  if (rendered == null || new TextEncoder().encode(rendered).byteLength > MAX_SEO_OUTPUT_BODY) {
+    return noindexDetailResponse(route, 503, request.method);
+  }
+  return new Response(request.method === 'HEAD' ? null : rendered, {status: 200, headers: seoDetailHeaders(route.scope.storefront_key)});
+}
+
+function distributionHeaders(contentType, expectedScope = '') {
+  const headers = new Headers({
+    'Content-Type': contentType,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Strict-Transport-Security': STRICT_TRANSPORT_SECURITY
+  });
+  if (expectedScope) headers.set('X-Storefront-Scope', expectedScope);
+  return headers;
+}
+
+function distributionResponse(body, contentType, route, method = 'GET', status = 200) {
+  return new Response(method === 'HEAD' ? null : body, {
+    status,
+    headers: distributionHeaders(contentType, route.expectedScope)
+  });
+}
+
+function safeDistributionMedia(value, scope, publicOrigin) {
+  if (typeof value !== 'string') return '';
+  let canonicalPath = '';
+  const managed = new RegExp(`^/catalog-media/${scope.slug.replaceAll('-', '\\-')}/([^/]+)/display$`).exec(value);
+  if (managed) {
+    const assetId = decodedMediaId(managed[1]);
+    if (!assetId) return '';
+    canonicalPath = `/catalog-media/${scope.slug}/${encodeURIComponent(assetId)}/display`;
+  } else if (/^\/art-00[1-9]-[1-4]\.jpg$/.test(value)) {
+    canonicalPath = value;
+  } else return '';
+  let resolved;
+  try { resolved = new URL(canonicalPath, publicOrigin); } catch { return ''; }
+  return resolved.origin === publicOrigin ? resolved.href : '';
+}
+
+function distributionItem(raw, scope, publicOrigin) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)
+    || raw.storefront_key !== scope.storefront_key
+    || !PUBLIC_ARTWORK_ID.test(raw.id || '')
+    || !PUBLIC_ARTWORK_ID.test(raw.storefront_slug || '')) return null;
+  const title = typeof raw.title === 'string' && raw.title.length <= 160 && raw.title.trim() ? raw.title : '';
+  if (!title) return null;
+  const description = typeof raw.description === 'string' && raw.description.length <= 10_000 ? raw.description : '';
+  if (typeof raw.description !== 'string' || raw.description.length > 10_000) return null;
+  const locale = typeof raw.locale === 'string' && /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test(raw.locale) && raw.locale.length <= 16
+    ? raw.locale
+    : undefined;
+  const canonical = new URL(`${scope.slug === 'hebrew-jewish' ? '/jewish' : '/catholic'}/artwork.html`, publicOrigin);
+  canonical.searchParams.set('id', raw.storefront_slug);
+  const photos = Array.isArray(raw.photos) ? raw.photos : [];
+  const image = photos.map(photo => safeDistributionMedia(photo?.url, scope, publicOrigin)).find(Boolean);
+  return {
+    id: canonical.href,
+    url: canonical.href,
+    title,
+    content_text: description,
+    ...(locale ? {language: locale} : {}),
+    ...(image ? {image} : {})
+  };
+}
+
+async function boundedCatalogPayload(response, expectedScope) {
+  if (response.status !== 200 || response.headers.get('X-Storefront-Scope') !== expectedScope) {
+    throw new Error('Unexpected catalog response');
+  }
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_DISTRIBUTION_BODY) throw new Error('Catalog response is too large');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_DISTRIBUTION_BODY) throw new Error('Catalog response is invalid');
+  let payload;
+  try { payload = JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { throw new Error('Catalog response is invalid'); }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.items)) {
+    throw new Error('Catalog response is invalid');
+  }
+  return payload;
+}
+
+async function distributionItems(env, origin, scope, publicOrigin) {
+  const items = [];
+  const seen = new Set();
+  let expectedPages = 1;
+  let orderVersion = null;
+  for (let page = 1; page <= expectedPages; page += 1) {
+    if (page > MAX_DISTRIBUTION_PAGES) throw new Error('Catalog is too large for distribution output');
+    const versionPin = page === 1 ? '' : `&order_version=${orderVersion}`;
+    const path = `/api/storefronts/${scope.slug}/catalog?page=${page}&page_size=${DISTRIBUTION_PAGE_SIZE}&availability=all&sort=store${versionPin}`;
+    const target = new URL(path, origin);
+    const request = new Request(target, {
+      method: 'GET',
+      headers: {Accept: 'application/json'},
+      redirect: 'error'
+    });
+    const response = await env.PUBLISHED_CATALOG.fetch(request);
+    if (response.status >= 300 && response.status < 400) throw new Error('Unexpected catalog redirect');
+    const payload = await boundedCatalogPayload(response, scope.storefront_key);
+    if (typeof payload.order_version !== 'number' || !Number.isSafeInteger(payload.order_version) || payload.order_version < 0) {
+      throw new Error('Catalog order version is invalid');
+    }
+    if (page === 1) orderVersion = payload.order_version;
+    else if (payload.order_version !== orderVersion) throw new Error('Catalog order changed');
+    if (payload.items.length > DISTRIBUTION_PAGE_SIZE) throw new Error('Catalog page is too large');
+    const pagination = payload.pagination && typeof payload.pagination === 'object' ? payload.pagination : payload;
+    const pages = Number(pagination.pages ?? payload.total_pages ?? 1);
+    if (!Number.isSafeInteger(pages) || pages < 1 || pages > MAX_DISTRIBUTION_PAGES) {
+      throw new Error('Catalog pagination is invalid');
+    }
+    if (page === 1) expectedPages = pages;
+    else if (pages !== expectedPages) throw new Error('Catalog pagination changed');
+    for (const raw of payload.items) {
+      const item = distributionItem(raw, scope, publicOrigin);
+      if (!item || seen.has(item.id)) throw new Error('Catalog item is invalid');
+      seen.add(item.id);
+      items.push(item);
+      if (items.length > MAX_DISTRIBUTION_ITEMS) throw new Error('Catalog is too large for distribution output');
+    }
+  }
+  return items;
+}
+
+function jsonFeed(scope, items, publicOrigin) {
+  const path = scope.slug === 'hebrew-jewish' ? '/jewish' : '/catholic';
+  const label = DISTRIBUTION_LABELS[scope.slug];
+  return JSON.stringify({
+    version: 'https://jsonfeed.org/version/1.1',
+    title: `Nyah's Ark ${label} catalog`,
+    home_page_url: new URL(path, publicOrigin).href,
+    feed_url: new URL(`${path}/feed.json`, publicOrigin).href,
+    items
+  });
+}
+
+function storefrontSitemap(scope, items, publicOrigin) {
+  const path = scope.slug === 'hebrew-jewish' ? '/jewish' : '/catholic';
+  const locations = [new URL(path, publicOrigin).href, ...items.map(item => item.url)];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${locations.map(location => `\n  <url><loc>${escapeXmlText(location)}</loc></url>`).join('')}\n</urlset>\n`;
+}
+
+function sitemapIndex(publicOrigin) {
+  const locations = ['/catholic/sitemap.xml', '/jewish/sitemap.xml'].map(path => new URL(path, publicOrigin).href);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${locations.map(location => `\n  <sitemap><loc>${escapeXmlText(location)}</loc></sitemap>`).join('')}\n</sitemapindex>\n`;
+}
+
+async function distributionOutput(request, env, route, origin, publicOrigin) {
+  if (route.kind === 'sitemap-index') {
+    return distributionResponse(sitemapIndex(publicOrigin), 'application/xml; charset=utf-8', route, request.method);
+  }
+  let items;
+  try { items = await distributionItems(env, origin, route.scope, publicOrigin); }
+  catch {
+    const body = route.kind === 'feed'
+      ? JSON.stringify({error: 'Distribution output temporarily unavailable'})
+      : '<?xml version="1.0" encoding="UTF-8"?>\n<error>Distribution output temporarily unavailable</error>\n';
+    const type = route.kind === 'feed' ? JSON_TYPE : 'application/xml; charset=utf-8';
+    return distributionResponse(body, type, route, request.method, 503);
+  }
+  let body;
+  let type;
+  if (route.kind === 'feed') {
+    body = jsonFeed(route.scope, items, publicOrigin);
+    type = 'application/feed+json; charset=utf-8';
+  } else {
+    body = storefrontSitemap(route.scope, items, publicOrigin);
+    type = 'application/xml; charset=utf-8';
+  }
+  if (new TextEncoder().encode(body).byteLength > MAX_DISTRIBUTION_OUTPUT) {
+    const unavailable = route.kind === 'feed'
+      ? JSON.stringify({error: 'Distribution output temporarily unavailable'})
+      : '<?xml version="1.0" encoding="UTF-8"?>\n<error>Distribution output temporarily unavailable</error>\n';
+    return distributionResponse(unavailable, type, route, request.method, 503);
+  }
+  return distributionResponse(body, type, route, request.method);
+}
+
+function validUnsigned(value, minimum, maximum) {
+  if (!/^\d+$/.test(value)) return false;
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= minimum && number <= maximum;
+}
+
+function sanitizedMemberAppSearch(url) {
+  if (!url.search) return '';
+  if (url.search.length > 256) return null;
+  if (url.pathname === '/api/app/home' || url.pathname === '/api/app/session') return '';
+  const params = new URLSearchParams(url.search);
+  if (params.has('storefront') || params.has('storefront_key') || params.has('role')) return null;
+  if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum'].includes(url.pathname)) {
+    const familyId = params.get('family_id');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    return `?family_id=${encodeURIComponent(familyId)}`;
+  }
+  if (url.pathname === '/api/app/marketplace/listing') {
+    const listingId = params.get('listing_id');
+    if (!listingId || params.getAll('listing_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(listingId)) return null;
+    return `?listing_id=${encodeURIComponent(listingId)}`;
+  }
+  if (url.pathname === '/api/app/catalog/item') {
+    const membershipId = params.get('membership_id');
+    if (!membershipId || params.getAll('membership_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(membershipId)) return null;
+    return `?membership_id=${encodeURIComponent(membershipId)}`;
+  }
+  if (url.pathname === '/api/app/checkout') {
+    const checkoutId = params.get('checkout_id');
+    if (!checkoutId || params.getAll('checkout_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(checkoutId)) return null;
+    return `?checkout_id=${encodeURIComponent(checkoutId)}`;
+  }
+  if (url.pathname === '/api/app/vault/document') {
+    const documentId = params.get('document_id');
+    if (!documentId || params.getAll('document_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(documentId)) return null;
+    return `?document_id=${encodeURIComponent(documentId)}`;
+  }
+  return null;
+}
+
+function sanitizedCatalogSearch(url, route) {
+  if (url.search.length > CATALOG_QUERY_LIMIT) return null;
+  let params;
+  if (route.legacy) {
+    const legacy = catholicCatalogSearch(url);
+    if (legacy == null) return null;
+    params = new URLSearchParams(legacy);
+  } else {
+    params = new URLSearchParams(url.search);
+    if (params.has('storefront') || params.has('storefront_key')) return null;
+    params.delete('faith');
+    params.delete('religion');
+  }
+  if (route.detail) return '';
+
+  const output = new URLSearchParams();
+  const queryNames = ['page', 'page_size', 'q', 'category', 'availability', 'sort', 'price_min', 'price_max', 'subject'];
+  if (!route.legacy) queryNames.push('order_version');
+  for (const name of queryNames) {
+    const values = params.getAll(name);
+    if (values.length > 1) return null;
+    if (!values.length || values[0] === '') continue;
+    const value = values[0];
+    if (name === 'page' && !validUnsigned(value, 1, 1_000_000)) return null;
+    if (name === 'page_size' && !validUnsigned(value, 1, 48)) return null;
+    if (name === 'order_version' && !validUnsigned(value, 0, Number.MAX_SAFE_INTEGER)) return null;
+    if (name === 'q' && value.length > 160) return null;
+    if (name === 'category' && value.length > 100) return null;
+    if (name === 'availability' && !CATALOG_AVAILABILITY.has(value)) return null;
+    if (name === 'sort' && !CATALOG_SORTS.has(value)) return null;
+    if ((name === 'price_min' || name === 'price_max') && !validUnsigned(value, 0, 100_000_000)) return null;
+    if (name === 'subject' && (value.length > 80 || /[\u0000-\u001f\u007f]/.test(value))) return null;
+    output.set(name, value);
+  }
+  if (output.has('price_min') && output.has('price_max') && Number(output.get('price_min')) > Number(output.get('price_max'))) return null;
+  const search = output.toString();
+  return search ? `?${search}` : '';
 }
 
 async function boundedJson(request) {
@@ -65,15 +627,27 @@ function responseHeaders(upstream, route) {
   });
   const type = upstream.headers.get('content-type');
   if (type) headers.set('Content-Type', type);
-  if (route === 'media') {
+  if (route.kind === 'media') {
     headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
   }
+  if (route.kind === 'member-app') {
+    const cookie = upstream.headers.get('Set-Cookie');
+    if (cookie) headers.set('Set-Cookie', cookie);
+  }
+  if (route.expectedScope) headers.set('X-Storefront-Scope', route.expectedScope);
+  const retryAfter = upstream.headers.get('Retry-After');
+  if (retryAfter) headers.set('Retry-After', retryAfter);
   return headers;
 }
 
 function hardenedAssetResponse(response) {
   const headers = new Headers(response.headers);
   headers.set('Strict-Transport-Security', STRICT_TRANSPORT_SECURITY);
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  headers.set('Content-Security-Policy', HTML_ASSET_CSP);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -81,10 +655,36 @@ function hardenedAssetResponse(response) {
   });
 }
 
+async function validatedRootAssetResponse(response, method) {
+  if (!response || response.status !== 200 || response.headers.get('location')) return null;
+  if (method === 'HEAD') return hardenedAssetResponse(new Response(null, {status: 200, headers: response.headers}));
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > 128 * 1024) return null;
+  const body = await response.text();
+  if (!body || new TextEncoder().encode(body).byteLength > 128 * 1024
+    || !body.includes('data-storefront-choice="catholic-christian"')
+    || !body.includes('href="/catholic"')
+    || !body.includes('data-storefront-choice="hebrew-jewish"')
+    || !body.includes('href="/jewish"')) return null;
+  return hardenedAssetResponse(new Response(body, {status: 200, headers: response.headers}));
+}
+
 export async function proxyPublicRequest(request, env) {
+  const maintenance = storefrontMaintenanceResponse(request, env);
+  if (maintenance) return maintenance;
   const url = new URL(request.url);
   const route = publicRoute(url.pathname, request.method);
   if (!route) return json({ error: 'Not found' }, 404);
+  if ((route.kind === 'feed' || route.kind === 'sitemap' || route.kind === 'sitemap-index')
+    && url.href !== `${url.origin}${url.pathname}`) return json({error: 'Not found'}, 404);
+  const hasScopeAuthority = url.searchParams.has('storefront') || url.searchParams.has('storefront_key');
+  if (route.expectedScope && hasScopeAuthority && (!route.legacy || route.kind === 'media')) {
+    return json({error: 'Not found'}, 404);
+  }
+  const catalogSearch = route.kind === 'catalog' ? sanitizedCatalogSearch(url, route) : '';
+  if (route.kind === 'catalog' && catalogSearch == null) return json({ error: 'Catalog not found' }, 404);
+  const memberSearch = route.kind === 'member-app' ? sanitizedMemberAppSearch(url) : '';
+  if (route.kind === 'member-app' && memberSearch == null) return json({ error: 'Not found' }, 404);
   if (!env?.PUBLISHED_CATALOG?.fetch) return json({ error: 'Catalog temporarily unavailable' }, 503);
 
   let origin;
@@ -93,15 +693,42 @@ export async function proxyPublicRequest(request, env) {
   } catch {
     return json({ error: 'Catalog temporarily unavailable' }, 503);
   }
-  const target = new URL(url.pathname + (route === 'catalog' ? url.search : ''), origin);
-  const headers = new Headers({ Accept: route === 'media' ? 'image/avif,image/webp,image/*,*/*;q=0.5' : 'application/json' });
-  const init = { method: request.method, headers, redirect: 'manual' };
-  if (request.method === 'POST') {
+  if (route.kind === 'feed' || route.kind === 'sitemap' || route.kind === 'sitemap-index') {
+    return distributionOutput(request, env, route, origin, PUBLIC_CANONICAL_ORIGIN);
+  }
+  const target = new URL(
+    (route.upstreamPath || url.pathname) + (route.kind === 'catalog' ? catalogSearch : memberSearch),
+    origin
+  );
+  const headers = new Headers({ Accept: route.kind === 'media' ? 'image/avif,image/webp,image/*,*/*;q=0.5' : 'application/json' });
+  const capability = request.headers.get('X-Nyahsark-Cart-Capability');
+  if (route.kind === 'cart') {
+    if (typeof capability !== 'string' || !capability) return json({ error: 'Cart not found' }, 404);
+    headers.set('X-Nyahsark-Cart-Capability', capability);
+  }
+  if (route.kind === 'member-app' || route.kind === 'artisan-application') {
+    const authorization = request.headers.get('Authorization');
+    if (authorization && route.kind === 'member-app') headers.set('Authorization', authorization);
+    const cookie = request.headers.get('Cookie');
+    if (cookie && route.kind === 'member-app') headers.set('Cookie', cookie);
+    const bootstrap = request.headers.get('X-Nyahsark-Bootstrap');
+    if (bootstrap && route.kind === 'member-app') headers.set('X-Nyahsark-Bootstrap', bootstrap);
+    const originHeader = request.headers.get('Origin');
+    if (originHeader) headers.set('Origin', originHeader);
+    const connectingIp = request.headers.get('CF-Connecting-IP');
+    if (connectingIp && route.kind === 'artisan-application') headers.set('CF-Connecting-IP', connectingIp);
+  }
+  const init = { method: request.method, headers, redirect: 'error' };
+  if (request.method === 'POST' || (route.kind === 'member-app' && request.method === 'DELETE' && request.headers.get('content-type'))) {
     try {
       init.body = JSON.stringify(await boundedJson(request));
       headers.set('Content-Type', 'application/json');
     } catch (error) {
-      return json({ error: error.message }, error.status || 400);
+      if (request.method === 'DELETE' && error.status === 400) {
+        /* empty sign-out body is allowed */
+      } else {
+        return json({ error: error.message }, error.status || 400);
+      }
     }
   }
 
@@ -114,6 +741,17 @@ export async function proxyPublicRequest(request, env) {
   if (upstream.status >= 300 && upstream.status < 400) {
     return json({ error: 'Unexpected catalog response' }, 502);
   }
+  if (route.expectedScope) {
+    const upstreamScope = upstream.headers.get('X-Storefront-Scope');
+    if (upstreamScope !== route.expectedScope) {
+      if (upstream.status >= 400 && !upstreamScope) {
+        const status = upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502;
+        const message = status === 404 ? 'Not found' : 'Catalog request failed';
+        return json({error: message}, status, {'X-Storefront-Scope': route.expectedScope});
+      }
+      return json({error: 'Unexpected catalog response'}, 502, {'X-Storefront-Scope': route.expectedScope});
+    }
+  }
   return new Response(upstream.body, {
     status: upstream.status,
     headers: responseHeaders(upstream, route)
@@ -124,10 +762,31 @@ export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
-      if (env.GALLERY_ORIGIN && url.origin !== exactHttpsOrigin(env.GALLERY_ORIGIN)) {
+      if (env?.GALLERY_ORIGIN && url.origin !== exactHttpsOrigin(env.GALLERY_ORIGIN)) {
         return json({ error: 'Not found' }, 404);
       }
-      if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/catalog-media/')) {
+      const maintenance = storefrontMaintenanceResponse(request, env);
+      if (maintenance) return maintenance;
+      if (Object.hasOwn(DETAIL_ROUTES, url.pathname)) {
+        let origin;
+        try { origin = exactHttpsOrigin(env.CATALOG_PUBLIC_ORIGIN || env.GALLERY_ORIGIN || url.origin); }
+        catch {
+          const baseRoute = DETAIL_ROUTES[url.pathname];
+          const scope = publicCatalogScope(baseRoute.slug);
+          return noindexDetailResponse({...baseRoute, scope}, 503, request.method);
+        }
+        return storefrontSeoDetailResponse(request, env, DETAIL_ROUTES[url.pathname], origin);
+      }
+      if (url.pathname === '/' && ['GET', 'HEAD'].includes(request.method)) {
+        if (!env?.ASSETS?.fetch) return rootFallbackResponse(request);
+        try {
+          const response = await env.ASSETS.fetch(request);
+          return await validatedRootAssetResponse(response, request.method) || rootFallbackResponse(request);
+        } catch {
+          return rootFallbackResponse(request);
+        }
+      }
+      if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/catalog-media/') || Object.hasOwn(DISTRIBUTION_ROUTES, url.pathname)) {
         return proxyPublicRequest(request, env);
       }
       if (!env.ASSETS?.fetch || !['GET', 'HEAD'].includes(request.method)) {

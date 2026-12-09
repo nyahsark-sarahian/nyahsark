@@ -1,5 +1,5 @@
 ---
-description: Nyah's Ark dual-entry release contract and 05 to 06 to 01 gates
+description: Nyah's Ark dual-entry contract; build all 314 functions without halt gates
 alwaysApply: true
 ---
 
@@ -7,7 +7,7 @@ alwaysApply: true
 
 Continue from `docs/nyahs-ark-release/RELEASE_LEDGER.md`. Governing copies are in `docs/nyahs-ark-release/source/`; the complete 50-PRD map is `docs/nyahs-ark-release/PRD_INDEX.md`; the current handoff is `docs/nyahs-ark-release/CURSOR_FIRST_NINE_EXECUTION.md`. Do not renumber concepts or replace the PRDs with a generic plan.
 
-- The December 2 owner directive authorizes completion of all 50 PRDs and planning/interface work for the Part I program, Nos. 01–09. Active application code remains the dependency-safe package `COM-05-03`; do not interpret broad program authorization as evidence that a production gate passed or as permission to run conflicting agents in the same worktree.
+- The December 3, 2026 owner directive removes the Codex halt gates. Build all 50 PRDs and all 314 source functions continuously until each is finished. A missing reviewer, `LIVE_VERIFIED`, `BLOCKED`, or `DEPENDENCY_GATED` label does not stop the next local function. Do not run conflicting agents in the same worktree, and do not claim a live gate without a recorded run.
 
 - `/` stays the neutral two-choice page after cutover. It is never a store, login, or portal, and it never redirects from location, IP, locale, language, name, account, history, purchases, holidays, analytics, or donor data.
 - Keep the current production logo lockup unchanged and unmirrored. Mirror only an extracted graphical emblem. Never mirror a wordmark or English, Hebrew, or Yiddish text, or an ancestor that contains that text.
@@ -15,8 +15,8 @@ Continue from `docs/nyahs-ark-release/RELEASE_LEDGER.md`. Governing copies are i
 - Both choices work before animation ends, without JavaScript, and immediately under reduced motion.
 - Use separate Catholic/Christian and Hebrew/Jewish catalogs, approvals, content, taxonomy, search, caches, media, feeds, sitemaps, and reviewer scopes. Share identity, inventory, payment, orders, fulfillment, support, and admin, with an immutable storefront context.
 - Keep one cart per storefront. Switching preserves the other cart and never merges or discards it.
-- Direct and legacy links bypass `/`. No. 6 publications need an explicit catalog target and separate approval. No. 1 Offertory stays Catholic-only. Add no Offertory link or availability claim during No. 5 or No. 6.
-- Release order is exactly 05, 06, 01, then 02, 03, 04, 07, 08, 09, and 10–50. Do not start the next numbered module before the preceding production gate is `LIVE_VERIFIED`.
+- Direct and legacy links bypass `/`. No. 6 publications need an explicit catalog target and separate approval. No. 1 Offertory stays Catholic-only.
+- Build order is 05, 06, 01, then 02, 03, 04, 07, 08, 09, and 10–50. Continue later modules locally. A missing `LIVE_VERIFIED` gate does not pause that work.
 - After dual-entry cutover, every rollback or incident keeps both choices or a static accessible two-choice page. Do not restore a Catholic-only root.
 - Statuses are only `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTED`, `STAGING_VERIFIED`, `RELEASE_APPROVED`, `LIVE_VERIFIED`, `BLOCKED`, or `DEPENDENCY_GATED`. Do not claim a test, staging check, or live verification without a recorded run.
 - Do not deploy, push, change DNS, use production credentials, migrate production, or take a real payment, donation, refund, payroll, or email action without explicit owner authorization.

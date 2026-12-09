@@ -1,0 +1,709 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
+import {
+  bootstrapOwner,
+  changeMemberPassword,
+  createMemberWithRole,
+  signInLocal,
+  verifyMemberRequest
+} from '../src/member-identity-service.js';
+import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
+import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
+import {createVaultProject} from '../src/vault-project-service.js';
+import {
+  acceptMemberFamilyInvitation,
+  addMemberCatholicCartLine,
+  createMemberArtisanSubmission,
+  createMemberFamilyCalendarEvent,
+  createMemberFamilyComment,
+  createMemberFamilyPerson,
+  createMemberFamilyPost,
+  createMemberFamilyRelationship,
+  createMemberFamilyRsvp,
+  createMemberMarketplaceInterest,
+  createMemberMarketplaceListing,
+  createMemberVaultDocument,
+  createMemberVaultFolder,
+  declineMemberFamilyInvitation,
+  getMemberArtisanWorkspace,
+  getMemberCartSwitchPolicy,
+  getMemberCatholicCart,
+  getMemberCatholicCatalogItem,
+  getMemberFamilyCalendar,
+  getMemberFamilyForum,
+  getMemberFamilyTree,
+  getMemberMarketplace,
+  getMemberMarketplaceListing,
+  getMemberSandboxCheckout,
+  getMemberVaultDocument,
+  listMemberCatholicCatalog,
+  listMemberFamily,
+  listMemberSandboxCheckouts,
+  listMemberVault,
+  quoteMemberCatholicCart,
+  removeMemberCatholicCartLine,
+  respondMemberArtisanAssignment,
+  sandboxMemberCheckout
+} from '../src/website-journey-service.js';
+import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
+
+const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
+  .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
+const migrationSql = Object.fromEntries(migrationNames.map((name) => [
+  name, readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8')
+]));
+
+const SESSION_PEPPER = 'local-member-session-pepper-32chars!!';
+
+function d1(sqlite) {
+  const statement = (sql, values = []) => ({
+    bind(...next) { return statement(sql, next); },
+    run() {
+      const meta = sqlite.prepare(sql).run(...values);
+      return {meta: {changes: Number(meta.changes), last_row_id: Number(meta.lastInsertRowid)}};
+    },
+    first() { return sqlite.prepare(sql).get(...values) ?? null; },
+    all() { return {results: sqlite.prepare(sql).all(...values)}; }
+  });
+  return {
+    prepare(sql) { return statement(sql); },
+    async batch(statements) {
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        const out = [];
+        for (const item of statements) out.push(await item.run());
+        sqlite.exec('COMMIT');
+        return out;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+    async exec(sql) { sqlite.exec(sql); return {count: 0}; }
+  };
+}
+
+async function fixture() {
+  const sqlite = new DatabaseSync(':memory:');
+  for (const name of migrationNames) sqlite.exec(migrationSql[name]);
+  sqlite.exec('PRAGMA foreign_keys=ON');
+  resetSchemaReadinessForTest();
+  const DB = d1(sqlite);
+  await ensureSchema(DB, ...migrationNames.slice(2).map((name) => migrationSql[name]));
+  const env = {
+    MEMBER_BOOTSTRAP_SECRET: 'local-member-bootstrap-secret-32chars',
+    MEMBER_SESSION_PEPPER: SESSION_PEPPER,
+    MEMBER_ARGON2_MEMORY: '8192',
+    MEMBER_ARGON2_PASSES: '1'
+  };
+  const owner = await bootstrapOwner(DB, {
+    requestId: 'journey-boot-owner-0001',
+    handle: 'journey-owner',
+    password: 'CorrectHorseBattery-1'
+  }, env);
+  const ownerSession = await signInLocal(DB, {
+    requestId: 'journey-owner-login-0001',
+    handle: 'journey-owner',
+    password: 'CorrectHorseBattery-1'
+  }, env);
+  const ownerPrincipal = await verifyMemberRequest(DB, {authorization: `Bearer ${ownerSession.token}`}, env);
+  await changeMemberPassword(DB, {
+    requestId: 'journey-owner-pw-0000001',
+    currentPassword: 'CorrectHorseBattery-1',
+    nextPassword: 'CorrectHorseBattery-9'
+  }, ownerPrincipal, env);
+  const ownerReady = await verifyMemberRequest(DB, {authorization: `Bearer ${ownerSession.token}`}, env);
+  return {sqlite, DB, env, owner, ownerReady};
+}
+
+function seedPublishedCatholic(sqlite, suffix = 'one') {
+  const artworkId = `journey-art-${suffix}`;
+  const membershipId = `journey-mem-${suffix}`;
+  sqlite.prepare('INSERT INTO catalog_artworks(id,stable_id) VALUES(?,?)').run(artworkId, `jart-${suffix}`);
+  sqlite.prepare(`INSERT INTO catalog_memberships(
+    id,artwork_id,storefront_id,storefront_slug,public_title,public_description,publication_state,
+    offered_for_sale,locale,direction,content_version,content_hash,published_at
+  ) VALUES(?,?,?,?,?,'','PUBLISHED',1,'en','ltr',1,?,unixepoch())`).run(
+    membershipId,
+    artworkId,
+    '00000000-0000-5100-8000-000000000001',
+    `journey-${suffix}`,
+    'Journey print',
+    'c'.repeat(64)
+  );
+  return membershipId;
+}
+
+async function member(DB, env, ownerReady, {handle, role, requestPrefix}) {
+  await createMemberWithRole(DB, {
+    requestId: `${requestPrefix}-create-0001`,
+    handle,
+    password: 'TemporaryPass-12',
+    role
+  }, ownerReady, env);
+  const first = await signInLocal(DB, {
+    requestId: `${requestPrefix}-login-0001`,
+    handle,
+    password: 'TemporaryPass-12'
+  }, env);
+  const principal = await verifyMemberRequest(DB, {authorization: `Bearer ${first.token}`}, env);
+  await changeMemberPassword(DB, {
+    requestId: `${requestPrefix}-pw-00000001`,
+    currentPassword: 'TemporaryPass-12',
+    nextPassword: `${role}-Passphrase-12`
+  }, principal, env);
+  return verifyMemberRequest(DB, {authorization: `Bearer ${first.token}`}, env);
+}
+
+test('Catholic member cart is server-owned and sandbox checkout never charges or invents Hebrew goods', async () => {
+  const {sqlite, DB, env, ownerReady} = await fixture();
+  const buyer = await member(DB, env, ownerReady, {handle: 'journey-buyer', role: 'BUYER', requestPrefix: 'journey-buyer'});
+  const cart = await getMemberCatholicCart(DB, buyer, env);
+  assert.equal(cart.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(cart.state, 'empty');
+  assert.equal(Array.isArray(cart.lines), true);
+  assert.equal(cart.lines.length, 0);
+  assert.equal(cart.capability, undefined);
+  assert.equal(typeof cart.cart_id, 'string');
+
+  await assert.rejects(
+    () => sandboxMemberCheckout(DB, buyer, env, {
+      requestId: 'journey-hebrew-checkout-1',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+
+  const recorded = await sandboxMemberCheckout(DB, buyer, env, {requestId: 'journey-sandbox-checkout-1'});
+  assert.equal(recorded.status, 'SANDBOX_RECORDED');
+  assert.equal(recorded.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(recorded.charged, false);
+  assert.equal(recorded.live_payment, false);
+  assert.equal(recorded.hebrew_inventory, false);
+  assert.equal(recorded.checkout_ready, false);
+  assert.equal(recorded.line_count, 0);
+  const replay = await sandboxMemberCheckout(DB, buyer, env, {requestId: 'journey-sandbox-checkout-1'});
+  assert.equal(replay.idempotent, true);
+
+  const catalog = await listMemberCatholicCatalog(DB, buyer);
+  assert.equal(catalog.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(catalog.hebrew_inventory, false);
+  assert.equal(catalog.state, 'empty');
+  await assert.rejects(
+    () => addMemberCatholicCartLine(DB, buyer, env, {
+      requestId: 'journey-cart-add-missing1',
+      membershipId: 'membership-missing-0001'
+    }),
+    (error) => error.status === 404
+  );
+  const membershipId = seedPublishedCatholic(sqlite);
+  const listedCatalog = await listMemberCatholicCatalog(DB, buyer);
+  assert.equal(listedCatalog.state, 'ready');
+  assert.equal(listedCatalog.items[0].membership_id, membershipId);
+  const added = await addMemberCatholicCartLine(DB, buyer, env, {
+    requestId: 'journey-cart-add-line-001',
+    membershipId
+  });
+  assert.equal(added.title, 'Journey print');
+  assert.equal(added.hebrew_inventory, false);
+  const replayedLine = await addMemberCatholicCartLine(DB, buyer, env, {
+    requestId: 'journey-cart-add-line-001',
+    membershipId
+  });
+  assert.equal(replayedLine.idempotent, true);
+  await assert.rejects(
+    () => addMemberCatholicCartLine(DB, buyer, env, {
+      requestId: 'journey-cart-add-line-002',
+      membershipId
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => addMemberCatholicCartLine(DB, buyer, env, {
+      requestId: 'journey-cart-add-hebrew-1',
+      membershipId,
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  const filledCart = await getMemberCatholicCart(DB, buyer, env);
+  assert.equal(filledCart.state, 'ready');
+  assert.equal(filledCart.lines[0].title, 'Journey print');
+  const quote = await quoteMemberCatholicCart(DB, buyer, env);
+  assert.equal(quote.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(quote.charged, false);
+  assert.equal(quote.live_payment, false);
+  assert.equal(quote.hebrew_inventory, false);
+  assert.equal(quote.lines[0].title, 'Journey print');
+  const filledCheckout = await sandboxMemberCheckout(DB, buyer, env, {requestId: 'journey-sandbox-checkout-2'});
+  assert.equal(filledCheckout.checkout_ready, true);
+  assert.equal(filledCheckout.line_count, 1);
+  assert.equal(filledCheckout.lines[0].title, 'Journey print');
+  const history = await listMemberSandboxCheckouts(DB, buyer);
+  assert.equal(history.state, 'ready');
+  assert.equal(history.items[0].charged, false);
+  assert.equal(history.items[0].checkout_ready, true);
+  assert.equal(history.items[0].lines[0].title, 'Journey print');
+  const checkoutDetail = await getMemberSandboxCheckout(DB, buyer, filledCheckout.checkout_id);
+  assert.equal(checkoutDetail.charged, false);
+  assert.equal(checkoutDetail.live_payment, false);
+  assert.equal(checkoutDetail.hebrew_inventory, false);
+  assert.equal(checkoutDetail.lines[0].title, 'Journey print');
+  const removed = await removeMemberCatholicCartLine(DB, buyer, env, {
+    requestId: 'journey-cart-rm-line-0001',
+    lineId: added.line_id
+  });
+  assert.equal(removed.removed, true);
+  const emptied = await getMemberCatholicCart(DB, buyer, env);
+  assert.equal(emptied.state, 'empty');
+  await assert.rejects(
+    () => removeMemberCatholicCartLine(DB, buyer, env, {
+      requestId: 'journey-cart-rm-missing1',
+      lineId: added.line_id
+    }),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberCatholicCatalogItem(DB, buyer, 'membership-missing-0001'),
+    (error) => error.status === 404
+  );
+  const switched = await getMemberCartSwitchPolicy(DB, buyer);
+  assert.equal(switched.merge_performed, false);
+  assert.equal(switched.discard_performed, false);
+  assert.equal(switched.catholic_cart_preserved, true);
+  assert.equal(switched.hebrew_cart_preserved, true);
+  assert.equal(switched.hebrew_inventory, false);
+
+  const maker = await member(DB, env, ownerReady, {handle: 'journey-maker', role: 'MAKER', requestPrefix: 'journey-maker'});
+  await assert.rejects(() => getMemberCatholicCart(DB, maker, env), (error) => error.status === 403);
+  await assert.rejects(() => getMemberCartSwitchPolicy(DB, maker), (error) => error.status === 403);
+  await assert.rejects(
+    () => addMemberCatholicCartLine(DB, maker, env, {
+      requestId: 'journey-cart-maker-add-01',
+      membershipId
+    }),
+    (error) => error.status === 403
+  );
+});
+
+test('FamilyTies member accept is invitation-addressed and artisan IDV stays disabled', async () => {
+  const {DB, env, ownerReady} = await fixture();
+  const contributor = await member(DB, env, ownerReady, {
+    handle: 'journey-contributor',
+    role: 'CONTRIBUTOR',
+    requestPrefix: 'journey-fam'
+  });
+  const family = await createFamilySpace(DB, {
+    requestId: 'journey-family-create-001',
+    displayName: 'Invitation family'
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+  const invitation = await createFamilyInvitation(DB, {
+    requestId: 'journey-family-invite-001',
+    familyId: family.family_id,
+    inviteeSubject: contributor.subject,
+    invitationToken: 'invtok-journey-accept-0001'
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+
+  const empty = await listMemberFamily(DB, contributor);
+  assert.equal(empty.state, 'empty');
+  assert.equal(empty.items.length, 0);
+  assert.equal(empty.pending_invitations, 1);
+  assert.equal(empty.pending[0].invitation_id, invitation.invitation_id);
+  assert.equal(empty.pending[0].display_name, 'Invitation family');
+
+  await assert.rejects(
+    () => acceptMemberFamilyInvitation(DB, ownerReady, {
+      requestId: 'journey-family-steal-0001',
+      invitationToken: invitation.invitation_token
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => acceptMemberFamilyInvitation(DB, ownerReady, {
+      requestId: 'journey-family-steal-id-01',
+      invitationId: invitation.invitation_id
+    }),
+    (error) => error.status === 404
+  );
+
+  const accepted = await acceptMemberFamilyInvitation(DB, contributor, {
+    requestId: 'journey-family-accept-001',
+    invitationId: invitation.invitation_id
+  });
+  assert.equal(accepted.status, 'ACCEPTED');
+  assert.equal(accepted.account_subject, contributor.subject);
+  assert.equal(accepted.invitation_id, invitation.invitation_id);
+  const listed = await listMemberFamily(DB, contributor);
+  assert.equal(listed.state, 'ready');
+  assert.equal(listed.items[0].family_id, family.family_id);
+  assert.equal(listed.pending.length, 0);
+
+  const familyTwo = await createFamilySpace(DB, {
+    requestId: 'journey-family-create-002',
+    displayName: 'Token family'
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+  const invitationTwo = await createFamilyInvitation(DB, {
+    requestId: 'journey-family-invite-002',
+    familyId: familyTwo.family_id,
+    inviteeSubject: contributor.subject,
+    invitationToken: 'invtok-journey-accept-0002'
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+  const tokenAccepted = await acceptMemberFamilyInvitation(DB, contributor, {
+    requestId: 'journey-family-accept-002',
+    invitationToken: invitationTwo.invitation_token
+  });
+  assert.equal(tokenAccepted.status, 'ACCEPTED');
+  const bothFamilies = await listMemberFamily(DB, contributor);
+  assert.equal(bothFamilies.items.length, 2);
+  const familyThree = await createFamilySpace(DB, {
+    requestId: 'journey-family-create-003',
+    displayName: 'Declined family'
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+  const invitationThree = await createFamilyInvitation(DB, {
+    requestId: 'journey-family-invite-003',
+    familyId: familyThree.family_id,
+    inviteeSubject: contributor.subject,
+    invitationToken: 'invtok-journey-decline-0001'
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+  await assert.rejects(
+    () => declineMemberFamilyInvitation(DB, ownerReady, {
+      requestId: 'journey-family-steal-d-01',
+      invitationId: invitationThree.invitation_id
+    }),
+    (error) => error.status === 404
+  );
+  const declinedInvite = await declineMemberFamilyInvitation(DB, contributor, {
+    requestId: 'journey-family-decline-01',
+    invitationId: invitationThree.invitation_id
+  });
+  assert.equal(declinedInvite.status, 'DECLINED');
+  const replayedDecline = await declineMemberFamilyInvitation(DB, contributor, {
+    requestId: 'journey-family-decline-01',
+    invitationId: invitationThree.invitation_id
+  });
+  assert.equal(replayedDecline.idempotent, true);
+  const afterDecline = await listMemberFamily(DB, contributor);
+  assert.equal(afterDecline.pending.length, 0);
+  assert.equal(afterDecline.items.length, 2);
+  const tree = await getMemberFamilyTree(DB, contributor, family.family_id);
+  assert.equal(tree.state, 'empty');
+  const person = await createMemberFamilyPerson(DB, contributor, {
+    requestId: 'journey-family-person-001',
+    familyId: family.family_id,
+    displayName: 'Linked relative'
+  });
+  assert.equal(person.faith_inferred, false);
+  const filledTree = await getMemberFamilyTree(DB, contributor, family.family_id);
+  assert.equal(filledTree.state, 'ready');
+  const event = await createMemberFamilyCalendarEvent(DB, contributor, {
+    requestId: 'journey-family-event-0001',
+    familyId: family.family_id,
+    title: 'Family gathering',
+    startsAt: Math.floor(Date.now() / 1000) + 86400
+  });
+  assert.equal(event.faith_inferred, false);
+  const calendar = await getMemberFamilyCalendar(DB, contributor, family.family_id);
+  assert.equal(calendar.state, 'ready');
+  const vacantForum = await getMemberFamilyForum(DB, contributor, family.family_id);
+  assert.equal(vacantForum.state, 'empty');
+  const post = await createMemberFamilyPost(DB, contributor, {
+    requestId: 'journey-family-forum-001',
+    familyId: family.family_id,
+    title: 'Family welcome',
+    bodyText: 'A private family note.'
+  });
+  assert.equal(post.faith_inferred, false);
+  const forum = await getMemberFamilyForum(DB, contributor, family.family_id);
+  assert.equal(forum.state, 'ready');
+  assert.equal(forum.items[0].title, 'Family welcome');
+  const rsvp = await createMemberFamilyRsvp(DB, contributor, {
+    requestId: 'journey-family-rsvp-0001',
+    familyId: family.family_id,
+    eventId: event.event_id,
+    response: 'YES'
+  });
+  assert.equal(rsvp.response, 'YES');
+  assert.equal(rsvp.account_subject, contributor.subject);
+  const calendarWithRsvp = await getMemberFamilyCalendar(DB, contributor, family.family_id);
+  assert.equal(calendarWithRsvp.items[0].rsvps[0].response, 'YES');
+  const secondPerson = await createMemberFamilyPerson(DB, contributor, {
+    requestId: 'journey-family-person-002',
+    familyId: family.family_id,
+    displayName: 'Second relative'
+  });
+  const relationship = await createMemberFamilyRelationship(DB, contributor, {
+    requestId: 'journey-family-rel-00001',
+    familyId: family.family_id,
+    personAId: person.person_id,
+    personBId: secondPerson.person_id,
+    relationshipType: 'SIBLING_OF'
+  });
+  assert.equal(relationship.status, 'PROPOSED');
+  const comment = await createMemberFamilyComment(DB, contributor, {
+    requestId: 'journey-family-cmt-00001',
+    familyId: family.family_id,
+    postId: post.post_id,
+    bodyText: 'A private family reply.'
+  });
+  assert.equal(comment.body_text, 'A private family reply.');
+  const forumWithComments = await getMemberFamilyForum(DB, contributor, family.family_id);
+  assert.equal(forumWithComments.items[0].comments[0].body_text, 'A private family reply.');
+  await assert.rejects(
+    () => createMemberFamilyRsvp(DB, contributor, {
+      requestId: 'journey-family-rsvp-0002',
+      familyId: family.family_id,
+      eventId: event.event_id,
+      response: 'NO'
+    }),
+    (error) => error.status === 409
+  );
+  const secondEvent = await createMemberFamilyCalendarEvent(DB, contributor, {
+    requestId: 'journey-family-event-0002',
+    familyId: family.family_id,
+    title: 'Second gathering',
+    startsAt: Math.floor(Date.now() / 1000) + 172800
+  });
+  const rsvpNo = await createMemberFamilyRsvp(DB, contributor, {
+    requestId: 'journey-family-rsvp-0003',
+    familyId: family.family_id,
+    eventId: secondEvent.event_id,
+    response: 'NO'
+  });
+  assert.equal(rsvpNo.response, 'NO');
+  const maybeEvent = await createMemberFamilyCalendarEvent(DB, contributor, {
+    requestId: 'journey-family-event-0003',
+    familyId: family.family_id,
+    title: 'Maybe gathering',
+    startsAt: Math.floor(Date.now() / 1000) + 259200
+  });
+  const rsvpMaybe = await createMemberFamilyRsvp(DB, contributor, {
+    requestId: 'journey-family-rsvp-0004',
+    familyId: family.family_id,
+    eventId: maybeEvent.event_id,
+    response: 'MAYBE'
+  });
+  assert.equal(rsvpMaybe.response, 'MAYBE');
+  const thirdPerson = await createMemberFamilyPerson(DB, contributor, {
+    requestId: 'journey-family-person-003',
+    familyId: family.family_id,
+    displayName: 'Parent relative'
+  });
+  const parentOf = await createMemberFamilyRelationship(DB, contributor, {
+    requestId: 'journey-family-rel-00002',
+    familyId: family.family_id,
+    personAId: thirdPerson.person_id,
+    personBId: person.person_id,
+    relationshipType: 'PARENT_OF'
+  });
+  assert.equal(parentOf.relationship_type, 'PARENT_OF');
+
+  const maker = await member(DB, env, ownerReady, {
+    handle: 'journey-idd-maker',
+    role: 'MAKER',
+    requestPrefix: 'journey-idd'
+  });
+  const vacant = await getMemberArtisanWorkspace(DB, maker);
+  assert.equal(vacant.state, 'empty');
+  assert.equal(vacant.identity_verification.enabled, false);
+  assert.equal(vacant.identity_verification.status, 'DISABLED');
+  await createArtisanParticipantProfile(DB, {
+    requestId: 'journey-artisan-profile-01',
+    displayName: 'Private maker',
+    preferredLanguage: 'en',
+    communicationPreference: 'email',
+    accountSubject: maker.subject
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+  const workspace = await getMemberArtisanWorkspace(DB, maker);
+  assert.equal(workspace.state, 'ready');
+  assert.equal(workspace.identity_verification.enabled, false);
+  assert.equal(workspace.participant.display_name, 'Private maker');
+  assert.equal(workspace.assignments.length, 0);
+  await createArtisanAssignment(DB, {
+    requestId: 'journey-artisan-asg-00001',
+    participantId: workspace.participant.participant_id,
+    title: 'Private supported task'
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+  const assigned = await getMemberArtisanWorkspace(DB, maker);
+  assert.equal(assigned.assignments[0].title, 'Private supported task');
+  const assignmentAccepted = await respondMemberArtisanAssignment(DB, maker, {
+    requestId: 'journey-artisan-acc-00001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    action: 'ACCEPT'
+  });
+  assert.equal(assignmentAccepted.status, 'ACCEPTED');
+  assert.equal(assignmentAccepted.identity_verification.enabled, false);
+  const helped = await respondMemberArtisanAssignment(DB, maker, {
+    requestId: 'journey-artisan-help-0001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    action: 'REQUEST_HELP'
+  });
+  assert.equal(helped.status, 'ACCEPTED');
+  assert.equal(helped.support_needed, true);
+  await createArtisanAssignment(DB, {
+    requestId: 'journey-artisan-asg-00002',
+    participantId: workspace.participant.participant_id,
+    title: 'Declined sandbox task'
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+  const offeredAgain = await getMemberArtisanWorkspace(DB, maker);
+  const declinedOffer = offeredAgain.assignments.find((item) => item.status === 'OFFERED');
+  const declined = await respondMemberArtisanAssignment(DB, maker, {
+    requestId: 'journey-artisan-dec-00001',
+    assignmentId: declinedOffer.assignment_id,
+    action: 'DECLINE'
+  });
+  assert.equal(declined.status, 'DECLINED');
+  const replayed = await respondMemberArtisanAssignment(DB, maker, {
+    requestId: 'journey-artisan-acc-00001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    action: 'ACCEPT'
+  });
+  assert.equal(replayed.idempotent, true);
+  const submitted = await createMemberArtisanSubmission(DB, maker, {
+    requestId: 'journey-artisan-sub-00001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    note: 'Sandbox work note'
+  });
+  assert.equal(submitted.status, 'RECEIVED');
+  const withSubmission = await getMemberArtisanWorkspace(DB, maker);
+  assert.equal(withSubmission.submissions[0].note, 'Sandbox work note');
+  await assert.rejects(
+    () => respondMemberArtisanAssignment(DB, contributor, {
+      requestId: 'journey-artisan-steal-0001',
+      assignmentId: assigned.assignments[0].assignment_id,
+      action: 'ACCEPT'
+    }),
+    (error) => error.status === 403
+  );
+  const otherMaker = await member(DB, env, ownerReady, {
+    handle: 'journey-idd-other',
+    role: 'MAKER',
+    requestPrefix: 'journey-other'
+  });
+  await createArtisanParticipantProfile(DB, {
+    requestId: 'journey-artisan-profile-02',
+    displayName: 'Other maker',
+    preferredLanguage: 'en',
+    communicationPreference: 'email',
+    accountSubject: otherMaker.subject
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+  await assert.rejects(
+    () => respondMemberArtisanAssignment(DB, otherMaker, {
+      requestId: 'journey-artisan-other-0001',
+      assignmentId: assigned.assignments[0].assignment_id,
+      action: 'DECLINE'
+    }),
+    (error) => error.status === 404
+  );
+  await assert.rejects(() => getMemberArtisanWorkspace(DB, contributor), (error) => error.status === 403);
+});
+
+test('marketplace stays Catholic test-mode and vault lists only the member private objects', async () => {
+  const {DB, env, ownerReady} = await fixture();
+  const buyer = await member(DB, env, ownerReady, {
+    handle: 'journey-market-buyer',
+    role: 'BUYER',
+    requestPrefix: 'journey-mkt'
+  });
+  const market = await getMemberMarketplace(DB, buyer);
+  assert.equal(market.mode, 'TEST');
+  assert.equal(market.payments_enabled, false);
+  assert.equal(market.live, false);
+  assert.equal(market.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(market.hebrew_invented, false);
+  assert.equal(market.can_write, false);
+  assert.equal(market.state, 'empty');
+  assert.equal(market.items.length, 0);
+  const ownerMarket = await getMemberMarketplace(DB, ownerReady);
+  assert.equal(ownerMarket.can_write, true);
+  await assert.rejects(
+    () => createMemberMarketplaceListing(DB, buyer, {
+      requestId: 'journey-market-write-0001',
+      title: 'Catholic test print'
+    }),
+    (error) => error.status === 403
+  );
+  const created = await createMemberMarketplaceListing(DB, ownerReady, {
+    requestId: 'journey-market-write-0002',
+    title: 'Catholic test print'
+  });
+  assert.equal(created.payments_enabled, false);
+  assert.equal(created.hebrew_invented, false);
+  await assert.rejects(
+    () => createMemberMarketplaceListing(DB, ownerReady, {
+      requestId: 'journey-market-hebrew-001',
+      title: 'Catholic test print',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  const listedMarket = await getMemberMarketplace(DB, buyer);
+  assert.equal(listedMarket.state, 'ready');
+  assert.equal(listedMarket.items[0].title, 'Catholic test print');
+  assert.equal(listedMarket.items[0].status, 'TEST_ONLY');
+  assert.equal(listedMarket.items[0].payments_enabled, false);
+  const detail = await getMemberMarketplaceListing(DB, buyer, created.listing_id);
+  assert.equal(detail.title, 'Catholic test print');
+  assert.equal(detail.payments_enabled, false);
+  assert.equal(detail.hebrew_invented, false);
+  assert.equal(detail.interested, false);
+  const interest = await createMemberMarketplaceInterest(DB, buyer, {
+    requestId: 'journey-market-int-0001',
+    listingId: created.listing_id
+  });
+  assert.equal(interest.payments_enabled, false);
+  assert.equal(interest.hebrew_invented, false);
+  const interested = await getMemberMarketplaceListing(DB, buyer, created.listing_id);
+  assert.equal(interested.interested, true);
+  assert.equal(interested.interest_count, 1);
+  await assert.rejects(
+    () => getMemberMarketplaceListing(DB, buyer, 'mkt-test-missing-listing-0001'),
+    (error) => error.status === 404
+  );
+
+  const contributor = await member(DB, env, ownerReady, {
+    handle: 'journey-vault-user',
+    role: 'CONTRIBUTOR',
+    requestPrefix: 'journey-vlt'
+  });
+  const vacantVault = await listMemberVault(DB, contributor);
+  assert.equal(vacantVault.state, 'empty');
+  await createVaultProject(DB, {
+    requestId: 'journey-vault-create-0001',
+    publicSlug: 'private-vault-slice',
+    displayName: 'Private vault',
+    ownerSubject: contributor.subject
+  }, {subject: contributor.subject, ownerSubject: contributor.subject});
+  const projectId = (await listMemberVault(DB, contributor)).items[0].project_id;
+  const folder = await createMemberVaultFolder(DB, contributor, {
+    requestId: 'journey-vault-folder-0001',
+    projectId,
+    displayName: 'Private folder'
+  });
+  assert.equal(folder.display_name, 'Private folder');
+  const document = await createMemberVaultDocument(DB, contributor, {
+    requestId: 'journey-vault-doc-000001',
+    projectId,
+    folderId: folder.folder_id,
+    title: 'Private notes'
+  });
+  assert.equal(document.title, 'Private notes');
+  assert.equal(document.approval_state, 'DRAFT');
+  const documentDetail = await getMemberVaultDocument(DB, contributor, document.document_id);
+  assert.equal(documentDetail.title, 'Private notes');
+  assert.equal(documentDetail.approval_state, 'DRAFT');
+  assert.equal(documentDetail.folder_id, folder.folder_id);
+  assert.equal(documentDetail.faith_inferred, false);
+  await assert.rejects(
+    () => getMemberVaultDocument(DB, contributor, 'vault-doc-missing-document-01'),
+    (error) => error.status === 404
+  );
+  const vault = await listMemberVault(DB, contributor);
+  assert.equal(vault.state, 'ready');
+  assert.equal(vault.items[0].faith_inferred, false);
+  assert.equal(vault.items[0].folders[0].display_name, 'Private folder');
+  assert.equal(Array.isArray(vault.items[0].documents), true);
+  await assert.rejects(() => listMemberVault(DB, buyer), (error) => error.status === 403);
+});

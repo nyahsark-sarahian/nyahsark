@@ -97,7 +97,9 @@ async function assignVerifiedCatholicBaseline(database) {
     FROM catalog_artworks a
     LEFT JOIN catalog_artwork_heads h ON h.artwork_id=a.id
     LEFT JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id
-    ORDER BY a.stable_id`));
+    LEFT JOIN catalog_store_order legacy_order ON legacy_order.artwork_id=a.id
+    ORDER BY CASE WHEN legacy_order.position IS NULL THEN 1 ELSE 0 END,
+      legacy_order.position,a.stable_id`));
   const seen = new Set();
   const assigned = [];
   const quarantined = [];
@@ -173,4 +175,62 @@ export async function backfillCatholicStorefront(database, options = {}) {
     try { await database.exec('ROLLBACK'); } catch { /* already closed */ }
     throw error;
   }
+}
+
+export async function backfillCatholicPublicationBindings(database) {
+  if (!database || typeof database.prepare !== 'function') throw new Error('Database is required');
+  const verified = VERIFIED_STABLE_IDS.map(() => '?').join(',');
+  const candidateJoins = `FROM catalog_memberships m
+    JOIN commerce_storefronts s ON s.id=m.storefront_id AND s.storefront_key='CATHOLIC_CHRISTIAN'
+    JOIN catalog_artworks a ON a.id=m.artwork_id
+    JOIN catalog_artwork_heads h ON h.artwork_id=m.artwork_id AND h.archived_at IS NULL AND h.published_revision_id IS NOT NULL
+    JOIN catalog_artwork_revisions r ON r.id=h.published_revision_id AND r.artwork_id=m.artwork_id`;
+  const candidateWhere = `WHERE m.publication_state='PUBLISHED'
+      AND m.approval_ref='legacy-catholic-baseline-v1'
+      AND a.stable_id IN (${verified})
+      AND EXISTS (
+        SELECT 1 FROM catalog_audit_events e
+        WHERE e.artwork_id=m.artwork_id
+          AND e.actor='system:storefront-backfill'
+          AND e.action='storefront_backfill'
+          AND json_extract(e.details_json,'$.storefront_key')='CATHOLIC_CHRISTIAN'
+          AND json_extract(e.details_json,'$.content_hash')=m.content_hash
+      )`;
+  const result = await database.prepare(`INSERT OR IGNORE INTO catalog_membership_revision_bindings(
+      membership_id,storefront_id,artwork_revision_id,artwork_revision_hash,
+      membership_content_version,membership_content_hash,approval_command_id,approved_at
+    )
+    SELECT m.id,m.storefront_id,h.published_revision_id,r.content_hash,
+      m.content_version,m.content_hash,NULL,
+      coalesce(m.published_at,m.updated_at,m.created_at)
+    ${candidateJoins}
+    ${candidateWhere}
+      AND NOT EXISTS (
+        SELECT 1 FROM catalog_membership_revision_bindings b
+        WHERE b.membership_id=m.id AND b.membership_content_version=m.content_version
+      )`).bind(...VERIFIED_STABLE_IDS).run();
+  const mismatched = await all(database.prepare(`SELECT
+      m.id AS membership_id,a.stable_id,m.content_version AS membership_content_version,
+      b.storefront_id AS bound_storefront_id,m.storefront_id AS expected_storefront_id,
+      b.artwork_revision_id AS bound_artwork_revision_id,h.published_revision_id AS expected_artwork_revision_id,
+      b.artwork_revision_hash AS bound_artwork_revision_hash,r.content_hash AS expected_artwork_revision_hash,
+      b.membership_content_hash AS bound_membership_content_hash,m.content_hash AS expected_membership_content_hash,
+      b.approval_command_id
+    ${candidateJoins}
+    JOIN catalog_membership_revision_bindings b
+      ON b.membership_id=m.id AND b.membership_content_version=m.content_version
+    ${candidateWhere}
+      AND (
+        b.storefront_id<>m.storefront_id OR
+        b.artwork_revision_id<>h.published_revision_id OR
+        b.artwork_revision_hash<>r.content_hash OR
+        b.membership_content_hash<>m.content_hash OR
+        b.approval_command_id IS NOT NULL
+      )
+    ORDER BY a.stable_id,m.id`).bind(...VERIFIED_STABLE_IDS));
+  return {
+    inserted: Number(result?.meta?.changes ?? 0),
+    mismatched,
+    mismatch_count: mismatched.length
+  };
 }

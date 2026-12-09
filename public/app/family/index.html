@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Accept a FamilyTies invitation addressed to your signed-in account. Membership is never inferred from surname, locale, or storefront.">
+  <title>FamilyTies accept | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-family">
+  <a class="skip" href="#workspace">Skip to FamilyTies</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/family">FamilyTies overview</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 04 · Invitation only</p>
+    <h1>Accept a family invitation</h1>
+    <p class="help">You can accept only an invitation addressed to this signed-in account. Faith and storefront are never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading FamilyTies…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading FamilyTies…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="family-picker" class="panel" hidden>
+      <h2>Family space</h2>
+      <label>Family<select name="family_id" required></select></label>
+    </form>
+    <form id="accept-form" class="panel">
+      <h2>Invitation token</h2>
+      <p>Use this only for a token you already received. Invitations addressed to this account also appear below after sign-in.</p>
+      <label>Token<input name="invitation_token" type="text" required minlength="16" maxlength="120" autocomplete="off"></label>
+      <button class="button" type="submit">Accept invitation token</button>
+    </form>
+    <form id="person-form" class="panel" hidden>
+      <h2>Add a family person</h2>
+      <input type="hidden" name="family_id">
+      <label>Display name<input name="display_name" type="text" required minlength="1" maxlength="160"></label>
+      <button class="button" type="submit">Save person</button>
+    </form>
+    <form id="calendar-form" class="panel" hidden>
+      <h2>Add a family event</h2>
+      <input type="hidden" name="family_id">
+      <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Starts<input name="starts_at" type="datetime-local" required></label>
+      <button class="button" type="submit">Save event</button>
+    </form>
+    <form id="relationship-form" class="panel" hidden>
+      <h2>Add a family relationship</h2>
+      <input type="hidden" name="family_id">
+      <label>Person A<select name="person_a_id" required></select></label>
+      <label>Person B<select name="person_b_id" required></select></label>
+      <label>Type
+        <select name="relationship_type" required>
+          <option value="PARENT_OF">Parent of</option>
+          <option value="CHILD_OF">Child of</option>
+          <option value="SPOUSE_OF">Spouse of</option>
+          <option value="SIBLING_OF">Sibling of</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Save relationship</button>
+    </form>
+    <form id="forum-form" class="panel" hidden>
+      <h2>Family forum</h2>
+      <input type="hidden" name="family_id">
+      <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Body<textarea name="body_text" required minlength="1" maxlength="2000" rows="4"></textarea></label>
+      <button class="button" type="submit">Post to family</button>
+    </form>
+    <form id="comment-form" class="panel" hidden>
+      <h2>Comment on a post</h2>
+      <input type="hidden" name="family_id">
+      <label>Post<select name="post_id" required></select></label>
+      <label>Comment<textarea name="body_text" required minlength="1" maxlength="1000" rows="3"></textarea></label>
+      <button class="button" type="submit">Save comment</button>
+    </form>
+  </main>
+  <script type="module" src="/app/family/family.js"></script>
+</body>
+</html>

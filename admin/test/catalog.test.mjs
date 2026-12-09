@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {
   reconcileBaseline,listAdminArtworks,getAdminArtwork,saveDraftBatch,previewDraft,publishArtwork,
-  archiveArtwork,restoreArtwork,saveStoreOrder,listPublicCatalog,getPublicArtwork,validateDraftSnapshot,
+  archiveArtwork,restoreArtwork,saveStoreOrder,listNonPublicLegacyCatalog,getNonPublicLegacyArtwork,validateDraftSnapshot,
   allocateUpload,commitSuccessfulUpload
 } from '../src/catalog.js';
 import {LEGACY_BASELINE} from '../src/baseline.js';
@@ -85,7 +85,7 @@ test('baseline reconciles exactly nine public revisions and twelve photos withou
  assert.equal(sqlite.prepare('SELECT count(*) n FROM catalog_artworks').get().n,9);
  assert.equal(sqlite.prepare('SELECT count(*) n FROM catalog_media_assets').get().n,12);
  assert.equal(sqlite.prepare('SELECT count(*) n FROM catalog_revision_photos').get().n,12);
- assert.equal((await listPublicCatalog(DB)).total,9);
+ assert.equal((await listNonPublicLegacyCatalog(DB)).total,9);
  const admin=await listAdminArtworks(DB,{page:1});assert.equal(admin.total,9);assert(admin.items.every(item=>item.state==='published_changes'));
  assert(admin.items.every(item=>item.draft.photos.length===0));
  const second=await reconcileBaseline(DB);assert.equal(second.inserted.length,0);assert.equal(sqlite.prepare('SELECT count(*) n FROM catalog_artworks').get().n,9);
@@ -182,12 +182,12 @@ test('draft revisions persist normalized immutable disclosures and hydrate exact
 });
 
 test('draft saves preserve public content and exact money, eighths, nulls and intentional zero',async()=>{
- const {DB}=await baseline();const before=await getPublicArtwork(DB,'art-001');
+ const {DB}=await baseline();const before=await getNonPublicLegacyArtwork(DB,'art-001');
  const item=await getAdminArtwork(DB,'art-001');
  const changed={...item.draft,title:'Private changed title',base_price_cents:12345,width_eighths:99,height_eighths:100,inventory:{quantity_changed:true,intended_available_quantity:0,captured_version:item.inventory.version}};
  const save=await saveDraftBatch(DB,{items:[{id:'art-001',expected_version:item.version,draft:changed}]},'test');assert.equal(save.results[0].success,true);
  const after=await getAdminArtwork(DB,'art-001');assert.equal(after.draft.base_price_cents,12345);assert.equal(after.draft.width_eighths,99);assert.equal(after.draft.height_eighths,100);assert.equal(after.draft.inventory.intended_available_quantity,0);
- assert.equal((await getPublicArtwork(DB,'art-001')).title,before.title);
+ assert.equal((await getNonPublicLegacyArtwork(DB,'art-001')).title,before.title);
  const empty=validateDraftSnapshot(draft());assert.equal(empty.base_price_cents,null);assert.equal(empty.width_eighths,null);
 });
 
@@ -197,16 +197,16 @@ test('display publication, archive and restore preserve revision history',async(
  const next={...item.draft,title:'Published changed title',photos:[{asset_id:publicPhoto,alt:'Main',position:0,is_main:true}]};
  const saved=await saveDraftBatch(DB,{items:[{id:item.id,expected_version:item.version,draft:next}]},'test');assert(saved.results[0].success);
  item=await getAdminArtwork(DB,item.id);await publishArtwork(DB,item.id,{expected_version:item.version},'test');
- assert.equal((await getPublicArtwork(DB,'art-001')).title,'Published changed title');
+ assert.equal((await getNonPublicLegacyArtwork(DB,'art-001')).title,'Published changed title');
  item=await getAdminArtwork(DB,item.id);assert.equal(item.state,'published');
- await archiveArtwork(DB,item.id,item.version,'test');assert.equal((await getAdminArtwork(DB,item.id)).state,'archived');await assert.rejects(()=>getPublicArtwork(DB,'art-001'),/not found/i);
+ await archiveArtwork(DB,item.id,item.version,'test');assert.equal((await getAdminArtwork(DB,item.id)).state,'archived');await assert.rejects(()=>getNonPublicLegacyArtwork(DB,'art-001'),/not found/i);
  await restoreArtwork(DB,item.id,item.version,'test');assert.equal((await getAdminArtwork(DB,item.id)).state,'draft');
  assert(sqlite.prepare('SELECT count(*) n FROM catalog_artwork_revisions WHERE artwork_id=?').get(item.id).n>=3);
 });
 
 test('global order moves position 21 to 1 without duplicates or losses',async()=>{
  const {sqlite,DB}=await baseline();let last;for(let i=10;i<=21;i++)last=directPublished(sqlite,i);
- const before=await listPublicCatalog(DB,{page_size:48});assert.equal(before.total,21);const state=sqlite.prepare('SELECT version FROM catalog_store_order_state WHERE id=1').get().version;
+ const before=await listNonPublicLegacyCatalog(DB,{page_size:48});assert.equal(before.total,21);const state=sqlite.prepare('SELECT version FROM catalog_store_order_state WHERE id=1').get().version;
  await saveStoreOrder(DB,{expected_version:state,moves:[{artwork_id:last.stable,to_position:1}]},'test');
  const rows=sqlite.prepare('SELECT artwork_id,position FROM catalog_store_order ORDER BY position,artwork_id').all();assert.equal(rows.length,21);assert.equal(new Set(rows.map(row=>row.artwork_id)).size,21);assert.equal(rows[0].artwork_id,last.art);
  await assert.rejects(()=>saveStoreOrder(DB,{expected_version:state,moves:[{artwork_id:last.stable,to_position:2}]},'test'),/order conflict/i);
@@ -231,10 +231,10 @@ test('photo limits/main selection and failed replacement leave the saved photo i
 
 test('public catalog filters and price sorts keep unpriced art last in both directions',async()=>{
  const {sqlite,DB}=await baseline();directPublished(sqlite,10,{price:2000,category:'Sale',available:2,offered:true});directPublished(sqlite,11,{price:1000,category:'Sale',available:0,offered:true});
- const asc=await listPublicCatalog(DB,{sort:'price_asc',page_size:48});const desc=await listPublicCatalog(DB,{sort:'price_desc',page_size:48});
+ const asc=await listNonPublicLegacyCatalog(DB,{sort:'price_asc',page_size:48});const desc=await listNonPublicLegacyCatalog(DB,{sort:'price_desc',page_size:48});
  assert.deepEqual(asc.items.slice(0,2).map(item=>item.base_price_cents),[1000,2000]);assert.deepEqual(desc.items.slice(0,2).map(item=>item.base_price_cents),[2000,1000]);assert.equal(asc.items.at(-1).base_price_cents,null);assert.equal(desc.items.at(-1).base_price_cents,null);
- const stock=await listPublicCatalog(DB,{availability:'in_stock',category:'Sale'});assert.equal(stock.total,1);assert.equal(stock.items[0].available_quantity,2);
- const sold=await listPublicCatalog(DB,{availability:'sold_out'});assert.equal(sold.total,1);assert.equal(sold.items[0].sold_out,true);
+ const stock=await listNonPublicLegacyCatalog(DB,{availability:'in_stock',category:'Sale'});assert.equal(stock.total,1);assert.equal(stock.items[0].available_quantity,2);
+ const sold=await listNonPublicLegacyCatalog(DB,{availability:'sold_out'});assert.equal(sold.total,1);assert.equal(sold.items[0].sold_out,true);
 });
 
 test('sale publication requires exact-revision approval and a later pending assessment withdraws the public offer',async()=>{
@@ -255,15 +255,15 @@ test('sale publication requires exact-revision approval and a later pending asse
  assert.equal(assessment.effective_decision,'allow');
  item=await getAdminArtwork(DB,item.id);assert.equal(item.compliance_assessment.effective_decision,'allow');
  await publishArtwork(DB,item.id,{expected_version:item.version},'test');
- assert.equal((await getPublicArtwork(DB,'art-001')).offered_for_sale,true);
- assert.equal((await listPublicCatalog(DB,{availability:'in_stock'})).items.some(row=>row.id==='art-001'),true);
+ assert.equal((await getNonPublicLegacyArtwork(DB,'art-001')).offered_for_sale,true);
+ assert.equal((await listNonPublicLegacyCatalog(DB,{availability:'in_stock'})).items.some(row=>row.id==='art-001'),true);
  await saveAssessment(DB,{
   artwork_id:item.id,revision_id:item.working_revision_id,policy_version:'canonical-listing-v1',decision:'pending',source:'ai_assisted',
   reason_codes:['analysis_pending'],messages:['Review pending.'],citations:[]
  },'test');
- const held=await getPublicArtwork(DB,'art-001');
+ const held=await getNonPublicLegacyArtwork(DB,'art-001');
  assert.equal(held.offered_for_sale,false);assert.equal(held.base_price_cents,null);assert.equal(held.available_quantity,null);
- assert.equal((await listPublicCatalog(DB,{availability:'in_stock'})).items.some(row=>row.id==='art-001'),false);
- assert.equal((await listPublicCatalog(DB,{availability:'display_only',page_size:48})).items.some(row=>row.id==='art-001'),true);
+ assert.equal((await listNonPublicLegacyCatalog(DB,{availability:'in_stock'})).items.some(row=>row.id==='art-001'),false);
+ assert.equal((await listNonPublicLegacyCatalog(DB,{availability:'display_only',page_size:48})).items.some(row=>row.id==='art-001'),true);
 });
 

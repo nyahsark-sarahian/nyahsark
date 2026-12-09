@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Local signed-in workspace for Nyah's Ark members. This is not a storefront and does not take payment.">
+  <title>Member workspace | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-app">
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/">Storefront choice</a>
+        <a href="/app/cart">Catholic cart</a>
+        <a href="/app/family">FamilyTies</a>
+        <a href="/app/artisans">Artisan workspace</a>
+        <a href="/catholic/marketplace">Marketplace</a>
+        <a href="/app/vault">Vault</a>
+        <button id="sign-out" class="button light" type="button" hidden>Sign out</button>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Local sandbox</p>
+    <h1>Member workspace</h1>
+    <p class="help">Roles come from the server. This page never sends a role and does not take payment or send live email.</p>
+
+    <section id="sign-in-panel" class="panel" aria-labelledby="sign-in-heading">
+      <h2 id="sign-in-heading">Sign in</h2>
+      <form id="sign-in-form">
+        <label>Handle<input name="handle" type="text" autocomplete="username" required minlength="3" maxlength="48"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="200"></label>
+        <button class="button" type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <section id="password-panel" class="panel" hidden aria-labelledby="password-heading">
+      <h2 id="password-heading">Choose a new password</h2>
+      <p>The first sign-in must replace the bootstrap or invitation password.</p>
+      <form id="password-form">
+        <label>Current password<input name="current_password" type="password" autocomplete="current-password" required minlength="12"></label>
+        <label>New password<input name="next_password" type="password" autocomplete="new-password" required minlength="12"></label>
+        <button class="button" type="submit">Save password</button>
+      </form>
+    </section>
+
+    <p id="app-status" class="catalog-status" data-state="empty" role="status" aria-live="polite">Sign in to load your authorized workspace.</p>
+    <div id="app-loading" class="state-panel" hidden data-app-state="loading">Loading your workspace…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty">
+      <h2>No assigned work</h2>
+      <p>Your signed-in role has no workspace items yet.</p>
+    </div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <noscript>
+      <div class="status">
+        <strong>JavaScript is needed to load the signed-in workspace.</strong>
+        <p>The member APIs remain on the server and fail closed without a verified session.</p>
+      </div>
+    </noscript>
+  </main>
+  <script type="module" src="/app/app.js"></script>
+</body>
+</html>

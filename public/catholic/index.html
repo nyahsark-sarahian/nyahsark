@@ -5,7 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Religious art and devotional objects from Nyah's Ark.">
   <title>Nyah's Ark | Religious Art &amp; Devotional Objects</title>
+  <link rel="canonical" href="https://nyahsark.com/catholic">
+  <link rel="alternate" type="application/feed+json" title="Nyah's Ark Catholic/Christian catalog" href="https://nyahsark.com/catholic/feed.json">
+  <link rel="sitemap" type="application/xml" href="https://nyahsark.com/catholic/sitemap.xml">
   <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#601c2d">
+  <script src="/pwa.js" defer></script>
   <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient"><link rel="stylesheet" href="/store.css?v=20261121-letter-gradient">
 </head>
 <body data-page="catalog" data-storefront="catholic-christian">
@@ -30,14 +36,19 @@
       <div class="wrap">
         <div class="section-head"><div><p class="eyebrow">The collection</p><h2>Objects of devotion.<br>Works of lasting beauty.</h2></div><p>Browse Sarah's current collection. Display-only pieces remain visible while sales details are prepared.</p></div>
         <form class="catalog-controls" id="catalog-controls" aria-label="Collection filters">
+          <label>Search<input type="search" name="q" maxlength="160" autocomplete="off" placeholder="Search the collection"></label>
           <label>Sort<select name="sort"><option value="store">Sarah's order</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select></label>
           <label>Availability<select name="availability"><option value="all">All</option><option value="available">Available to buy</option><option value="display">Display only</option><option value="sold_out">Sold out</option></select></label>
           <label>Category<select name="category" id="category-filter"><option value="">All categories</option></select></label>
+          <label>Subject<select name="subject" id="subject-filter"><option value="">All subjects</option></select></label>
+          <label>Minimum price <input name="price_min" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Minimum price in US dollars"></label>
+          <label>Maximum price <input name="price_max" inputmode="decimal" autocomplete="off" placeholder="Any" aria-label="Maximum price in US dollars"></label>
           <button class="button light" type="submit">Apply</button>
+          <button class="button light" type="reset">Reset</button>
         </form>
-        <p id="catalog-status" class="catalog-status" role="status" aria-live="polite">Loading the collection…</p>
+        <p id="catalog-status" class="catalog-status" role="status" aria-live="polite" dir="ltr">Loading the collection…</p>
         <div id="gallery-grid" class="gallery-grid" aria-live="polite"></div>
-        <nav id="catalog-pagination" class="pagination" aria-label="Collection pages" hidden><button type="button" data-page-action="previous">Previous</button><span id="catalog-page-summary"></span><button type="button" data-page-action="next">Next</button></nav>
+        <nav id="catalog-pagination" class="pagination" aria-label="Collection pages" dir="ltr" hidden><button type="button" data-page-action="previous">Previous</button><span id="catalog-page-summary"></span><button type="button" data-page-action="next">Next</button></nav>
         <noscript><div class="status"><strong>JavaScript is needed to load the current collection.</strong><p>Please contact us if you would like information about an artwork.</p></div></noscript>
       </div>
     </section>

@@ -1,0 +1,117 @@
+import {authorizedJson, renderJourneyState, requestId, requireSession} from '/app/journey.js';
+
+const listingDetail = document.getElementById('listing-detail');
+const listingDetailCopy = document.getElementById('listing-detail-copy');
+
+async function showListing(listingId) {
+  const {response, payload} = await authorizedJson(
+    `/api/app/marketplace/listing?listing_id=${encodeURIComponent(listingId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!listingDetail || !listingDetailCopy) return;
+  listingDetail.hidden = false;
+  if (!response.ok) {
+    listingDetailCopy.textContent = payload?.error || 'That listing could not be loaded.';
+    return;
+  }
+  listingDetailCopy.textContent = `${payload.title} · ${payload.status}. Payments off. Live selling off. Hebrew/Jewish goods are not invented. Test interest: ${payload.interest_count || 0}.`;
+  let interest = listingDetail.querySelector('[data-interest]');
+  if (!interest) {
+    interest = document.createElement('button');
+    interest.type = 'button';
+    interest.className = 'button light';
+    interest.dataset.interest = 'true';
+    listingDetail.append(interest);
+  }
+  interest.hidden = payload.interested === true;
+  interest.textContent = 'Record test interest';
+  interest.onclick = async () => {
+    interest.disabled = true;
+    try {
+      const recorded = await authorizedJson('/api/app/marketplace/interest', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId('market-interest'),
+          listing_id: payload.listing_id
+        })
+      });
+      if (!requireSession(recorded.response, recorded.payload)) return;
+      if (!recorded.response.ok) {
+        listingDetailCopy.textContent = recorded.payload?.error || 'Test interest could not be recorded.';
+        return;
+      }
+      await showListing(payload.listing_id);
+    } finally {
+      interest.disabled = false;
+    }
+  };
+}
+
+function renderListings(payload) {
+  const kind = payload.state === 'ready' ? 'ready' : 'empty';
+  renderJourneyState(kind, kind === 'empty' ? 'No test-mode marketplace listings yet.' : 'Marketplace test listings loaded.', (node) => {
+    const heading = document.createElement('h2');
+    heading.textContent = kind === 'empty' ? 'Test mode is empty' : 'Test-mode listings';
+    const copy = document.createElement('p');
+    copy.textContent = 'Payments are off. Live selling is off. Hebrew/Jewish goods are not invented.';
+    node.append(heading, copy);
+    const list = document.createElement('ul');
+    for (const item of payload.items || []) {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button light';
+      button.textContent = `${item.title} · ${item.status || 'TEST_ONLY'} · payments off`;
+      button.addEventListener('click', () => showListing(item.listing_id));
+      row.append(button);
+      list.append(row);
+    }
+    if (list.children.length) node.append(list);
+  });
+}
+
+async function loadMarketplace() {
+  renderJourneyState('loading', 'Loading marketplace test mode…');
+  const {response, payload} = await authorizedJson('/api/app/marketplace');
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    renderJourneyState('error', payload?.error || 'Marketplace test mode could not be loaded.');
+    return;
+  }
+  const listingForm = document.getElementById('listing-form');
+  if (listingForm) listingForm.hidden = payload.can_write !== true;
+  renderListings(payload);
+}
+
+document.getElementById('listing-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Saving test listing…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/marketplace/listings', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('market-listing'),
+        title: form.elements.title.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (response.status === 403) {
+      renderJourneyState('error', payload?.error || 'Reviewer or owner permission is required to add a test listing.');
+      return;
+    }
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'The test listing could not be saved.');
+      return;
+    }
+    form.reset();
+    await loadMarketplace();
+    if (payload.listing_id) await showListing(payload.listing_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+loadMarketplace();

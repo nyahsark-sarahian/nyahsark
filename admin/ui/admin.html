@@ -13,10 +13,10 @@
   <section id="auth-panel" class="auth-page">
     <div class="auth-card">
       <p class="eyebrow brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></p>
-      <h1>Sarah's store administrator</h1>
-      <p>Use the approved administrator account and password.</p>
+      <h1>Store administrator</h1>
+      <p>Use the approved administrator email and password.</p>
       <form id="sign-in">
-        <label>Username or email<input name="email" type="text" autocomplete="username" required></label>
+        <label>Email<input name="email" type="email" autocomplete="username" required></label>
         <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
         <button class="primary" type="submit">Sign in</button>
       </form>
@@ -35,6 +35,7 @@
         <button class="nav-tab active" type="button" data-view="artwork">Artwork</button>
         <button class="nav-tab" type="button" data-view="settings">Settings</button>
         <button class="nav-tab" type="button" data-view="orders">Orders</button>
+        <button class="nav-tab" type="button" data-view="storefront-preview">Catalog preview</button>
       </nav>
       <button id="sign-out" class="secondary" type="button">Sign out</button>
     </header>
@@ -80,8 +81,8 @@
 
         <section id="store-order-panel" class="panel" aria-labelledby="order-heading">
           <div class="panel-heading">
-            <div><h2 id="order-heading">Store order</h2><p>Staged moves update the public display order only. They do not publish draft content.</p></div>
-            <button id="save-store-order" class="primary" type="button" disabled>Save Store Order</button>
+            <div><h2 id="order-heading">Legacy artwork order</h2><p>Staged moves update only the legacy global artwork order. Canonical storefront membership order is managed separately in Catalog preview.</p></div>
+            <button id="save-store-order" class="primary" type="button" disabled>Save Legacy Artwork Order</button>
           </div>
           <div id="staged-order" aria-live="polite">No staged order changes.</div>
         </section>
@@ -149,6 +150,31 @@
           <button id="next-orders" class="secondary" type="button">Next</button>
         </nav>
       </section>
+
+      <section id="storefront-preview-view" class="app-view" aria-labelledby="storefront-preview-heading" hidden>
+        <div class="workspace-heading">
+          <div>
+            <p class="eyebrow">Owner publication workflow</p>
+            <h1 id="storefront-preview-heading">Catalog preview</h1>
+          </div>
+          <div class="toolbar-actions">
+            <button id="storefront-ordering-open" class="secondary" type="button" disabled>Reorder memberships</button>
+            <button id="storefront-preview-refresh" class="secondary" type="button">Refresh</button>
+          </div>
+        </div>
+        <p id="storefront-preview-notice" class="help">Owner workflow controls appear only for eligible recorded states. This page does not grant reviewer access or add permissions. The server independently enforces owner authentication, state transitions, revision identity, approvals, and publication readiness.</p>
+        <div role="tablist" aria-label="Storefront">
+          <button class="storefront-tab" type="button" role="tab" id="storefront-tab-catholic" aria-controls="storefront-preview-panel" aria-selected="true" tabindex="0" data-storefront-slug="catholic-christian">Catholic/Christian</button>
+          <button class="storefront-tab" type="button" role="tab" id="storefront-tab-hebrew" aria-controls="storefront-preview-panel" aria-selected="false" tabindex="-1" data-storefront-slug="hebrew-jewish">Hebrew/Jewish</button>
+        </div>
+        <p id="storefront-preview-status" role="status" aria-live="polite" tabindex="-1">Choose a storefront to preview its recorded memberships.</p>
+        <div id="storefront-preview-panel" role="tabpanel" aria-labelledby="storefront-tab-catholic" tabindex="0"></div>
+        <nav class="pagination" aria-label="Catalog preview pages">
+          <button id="storefront-preview-previous" class="secondary" type="button">Previous</button>
+          <span id="storefront-preview-summary">No catalog memberships are recorded for this storefront.</span>
+          <button id="storefront-preview-next" class="secondary" type="button">Next</button>
+        </nav>
+      </section>
     </main>
   </div>
 
@@ -156,6 +182,219 @@
     <div class="dialog-heading"><h2 id="preview-title">Private artwork preview</h2><button id="close-preview" class="link-button" type="button">Close</button></div>
     <p class="help">Authenticated private preview. This is not a public URL.</p>
     <div id="preview-content"></div>
+  </dialog>
+
+  <dialog id="storefront-authoring-dialog" aria-labelledby="storefront-authoring-heading" aria-describedby="storefront-authoring-help">
+    <div class="storefront-authoring-operational" dir="ltr">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">Owner draft authoring</p>
+          <h2 id="storefront-authoring-heading">Storefront membership draft</h2>
+        </div>
+      </div>
+      <p id="storefront-authoring-store" class="storefront-authoring-store"></p>
+      <p id="storefront-authoring-help" class="help">This form creates or updates only an unbound draft. It cannot approve or publish a membership, change authentication, or grant reviewer access.</p>
+      <form id="storefront-authoring-form">
+        <div class="field-grid">
+          <label for="storefront-authoring-slug">Storefront URL slug
+            <input id="storefront-authoring-slug" type="text" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" autocomplete="off" required>
+          </label>
+          <label for="storefront-authoring-title">Public title
+            <input id="storefront-authoring-title" type="text" maxlength="160" required>
+          </label>
+        </div>
+        <label for="storefront-authoring-description">Public description
+          <textarea id="storefront-authoring-description" maxlength="10000" rows="6"></textarea>
+        </label>
+        <div class="field-grid three">
+          <label for="storefront-authoring-taxonomy">Taxonomy label (optional)
+            <input id="storefront-authoring-taxonomy" type="text" maxlength="100">
+          </label>
+          <label for="storefront-authoring-locale">Language tag
+            <input id="storefront-authoring-locale" type="text" maxlength="16" placeholder="en" autocomplete="off" required>
+          </label>
+          <label for="storefront-authoring-direction">Text direction
+            <select id="storefront-authoring-direction" required>
+              <option value="ltr">Left to right</option>
+              <option value="rtl">Right to left</option>
+            </select>
+          </label>
+        </div>
+        <label class="storefront-authoring-sale" for="storefront-authoring-sale">
+          <input id="storefront-authoring-sale" type="checkbox">
+          <span>Offer this storefront membership for sale after it passes the separate approval and publication workflow.</span>
+        </label>
+        <fieldset class="storefront-authoring-media-fieldset">
+          <legend>Current published artwork media</legend>
+          <p class="help">Choose one to four images, select exactly one primary image, and set their order and localized alternative text.</p>
+          <div id="storefront-authoring-media" tabindex="-1"></div>
+        </fieldset>
+        <p id="storefront-authoring-status" class="message" role="status" aria-live="assertive"></p>
+        <div class="storefront-authoring-dialog-buttons">
+          <button id="storefront-authoring-cancel" class="secondary" type="button">Cancel</button>
+          <button id="storefront-authoring-submit" class="primary" type="submit">Save membership draft</button>
+          <button id="storefront-authoring-retry" class="primary" type="button" hidden>Retry same request</button>
+          <button id="storefront-authoring-abandon" class="danger" type="button" hidden>Abandon this attempt</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="storefront-seo-dialog" aria-labelledby="storefront-seo-heading" aria-describedby="storefront-seo-help">
+    <div class="storefront-seo-operational" dir="ltr">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">Owner draft SEO metadata</p>
+          <h2 id="storefront-seo-heading">Edit search metadata</h2>
+        </div>
+      </div>
+      <p id="storefront-seo-store" class="storefront-seo-store"></p>
+      <p id="storefront-seo-version" class="help"></p>
+      <p id="storefront-seo-help" class="help">This form creates a new immutable SEO snapshot only for the exact unbound draft membership version. It cannot change bound or published metadata, approve content, grant permissions, or deploy the website.</p>
+      <form id="storefront-seo-form">
+        <div id="storefront-seo-content" class="storefront-seo-content">
+          <label for="storefront-seo-title">SEO title
+            <input id="storefront-seo-title" type="text" autocomplete="off" aria-describedby="storefront-seo-title-count storefront-seo-title-guidance" required>
+          </label>
+          <div class="storefront-seo-field-help">
+            <output id="storefront-seo-title-count" for="storefront-seo-title" aria-live="polite">0 of 160 Unicode characters</output>
+            <span id="storefront-seo-title-guidance">About 50–60 characters is usually preferable; this is guidance, not a publication rule.</span>
+          </div>
+          <label for="storefront-seo-description">Meta description
+            <textarea id="storefront-seo-description" rows="5" aria-describedby="storefront-seo-description-count storefront-seo-description-guidance"></textarea>
+          </label>
+          <div class="storefront-seo-field-help">
+            <output id="storefront-seo-description-count" for="storefront-seo-description" aria-live="polite">0 of 320 Unicode characters</output>
+            <span id="storefront-seo-description-guidance">About 120–160 characters is usually preferable; blank is allowed.</span>
+          </div>
+          <section class="storefront-seo-social-preview" aria-labelledby="storefront-seo-social-heading">
+            <h3 id="storefront-seo-social-heading">Derived search and social preview</h3>
+            <strong id="storefront-seo-social-title"></strong>
+            <p id="storefront-seo-social-description"></p>
+          </section>
+        </div>
+        <label for="storefront-seo-canonical">Canonical URL (derived, read only)
+          <input id="storefront-seo-canonical" type="url" dir="ltr" readonly>
+        </label>
+        <label for="storefront-seo-note">Optional audit note
+          <textarea id="storefront-seo-note" rows="3" aria-describedby="storefront-seo-note-guidance"></textarea>
+        </label>
+        <p id="storefront-seo-note-guidance" class="help">Up to 2000 Unicode characters. Do not include credentials or private customer information.</p>
+        <label class="storefront-seo-confirmation" for="storefront-seo-confirm">
+          <input id="storefront-seo-confirm" type="checkbox" required>
+          <span>I reviewed the exact membership and current SEO version and want to save this storefront-specific metadata snapshot.</span>
+        </label>
+        <p id="storefront-seo-status" class="message" role="status" aria-live="assertive"></p>
+        <div class="storefront-seo-buttons">
+          <button id="storefront-seo-cancel" class="secondary" type="button">Cancel</button>
+          <button id="storefront-seo-submit" class="primary" type="submit">Save SEO metadata</button>
+          <button id="storefront-seo-retry" class="primary" type="button" hidden>Retry same request</button>
+          <button id="storefront-seo-abandon" class="danger" type="button" hidden>Abandon this attempt</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="storefront-command-dialog" aria-labelledby="storefront-command-heading" aria-describedby="storefront-command-consequence">
+    <div class="storefront-command-operational" dir="ltr">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">Owner workflow confirmation</p>
+          <h2 id="storefront-command-heading">Confirm workflow action</h2>
+        </div>
+      </div>
+      <p class="help">Membership title</p>
+      <p id="storefront-command-item-title" class="storefront-command-item-title"></p>
+      <p id="storefront-command-consequence"></p>
+      <p class="help">The server will verify the frozen preview context and all readiness requirements. This confirmation cannot override a server decision.</p>
+      <form id="storefront-command-form">
+        <div id="storefront-command-note-group" hidden>
+          <label for="storefront-command-note">Review note</label>
+          <textarea id="storefront-command-note" minlength="8" maxlength="2000" disabled></textarea>
+          <p class="help">8–2000 characters.</p>
+        </div>
+        <div id="storefront-command-approval-group" hidden>
+          <label for="storefront-command-approval">Approval reference</label>
+          <input id="storefront-command-approval" type="text" minlength="8" maxlength="160" dir="ltr" autocomplete="off" spellcheck="false" disabled>
+          <p class="help">8–160 single-line characters. This value is sent securely and is not displayed in the preview.</p>
+        </div>
+        <label class="storefront-command-confirmation" for="storefront-command-confirm">
+          <input id="storefront-command-confirm" type="checkbox" required>
+          <span>I understand the stated consequence and want the owner workflow to send this exact action.</span>
+        </label>
+        <p id="storefront-command-status" class="message" role="status" aria-live="assertive"></p>
+        <div class="storefront-command-buttons">
+          <button id="storefront-command-cancel" class="secondary" type="button">Cancel</button>
+          <button id="storefront-command-submit" class="primary" type="submit">Send workflow action</button>
+          <button id="storefront-command-retry" class="primary" type="button" hidden>Retry same request</button>
+          <button id="storefront-command-abandon" class="danger" type="button" hidden>Abandon this attempt</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="storefront-lifecycle-dialog" aria-labelledby="storefront-lifecycle-heading" aria-describedby="storefront-lifecycle-consequence">
+    <div class="storefront-lifecycle-operational" dir="ltr">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">Owner membership lifecycle</p>
+          <h2 id="storefront-lifecycle-heading">Confirm membership lifecycle action</h2>
+        </div>
+      </div>
+      <p id="storefront-lifecycle-store-state" class="storefront-lifecycle-store-state"></p>
+      <p class="help">Membership title</p>
+      <p id="storefront-lifecycle-item-title" class="storefront-lifecycle-item-title"></p>
+      <p id="storefront-lifecycle-slug" class="help"></p>
+      <p id="storefront-lifecycle-consequence"></p>
+      <p class="help">Archive and restore preserve the membership record and history. Restore always remains private; it never republishes automatically. The server independently derives the restore destination and verifies the frozen context.</p>
+      <form id="storefront-lifecycle-form">
+        <label for="storefront-lifecycle-note">Required audit note</label>
+        <textarea id="storefront-lifecycle-note" minlength="8" maxlength="4000" rows="5" required></textarea>
+        <p class="help">8–2000 Unicode characters. Do not include credentials or private customer information.</p>
+        <label class="storefront-lifecycle-confirmation" for="storefront-lifecycle-confirm">
+          <input id="storefront-lifecycle-confirm" type="checkbox" required>
+          <span>I understand the stated storefront-specific consequence and want to send this exact owner lifecycle action.</span>
+        </label>
+        <p id="storefront-lifecycle-status" class="message" role="status" aria-live="assertive"></p>
+        <div class="storefront-lifecycle-buttons">
+          <button id="storefront-lifecycle-cancel" class="secondary" type="button">Cancel</button>
+          <button id="storefront-lifecycle-submit" class="secondary" type="submit">Send lifecycle action</button>
+          <button id="storefront-lifecycle-retry" class="primary" type="button" hidden>Retry same request</button>
+          <button id="storefront-lifecycle-abandon" class="danger" type="button" hidden>Abandon this attempt</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="storefront-ordering-dialog" aria-labelledby="storefront-ordering-heading" aria-describedby="storefront-ordering-help">
+    <div class="storefront-ordering-operational" dir="ltr">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">Owner storefront membership order</p>
+          <h2 id="storefront-ordering-heading">Reorder memberships</h2>
+        </div>
+      </div>
+      <p id="storefront-ordering-store" class="storefront-ordering-store"></p>
+      <p id="storefront-ordering-help" class="help">The complete version-pinned membership manifest loads before editing is enabled. Draft, unpublished, and archived memberships retain positions. This does not publish content or alter the legacy global artwork order.</p>
+      <form id="storefront-ordering-form">
+        <ol id="storefront-ordering-list" class="storefront-ordering-list" aria-label="Complete storefront membership order"></ol>
+        <label for="storefront-ordering-note">Required audit note</label>
+        <textarea id="storefront-ordering-note" minlength="8" maxlength="4000" rows="4" required></textarea>
+        <p class="help">8–2000 Unicode characters. Do not include credentials or private customer information.</p>
+        <label class="storefront-ordering-confirmation" for="storefront-ordering-confirm">
+          <input id="storefront-ordering-confirm" type="checkbox" required>
+          <span>I reviewed the complete manifest and want to save this exact storefront-only membership order.</span>
+        </label>
+        <p id="storefront-ordering-status" class="message" role="status" aria-live="assertive"></p>
+        <div class="storefront-ordering-buttons">
+          <button id="storefront-ordering-cancel" class="secondary" type="button">Cancel</button>
+          <button id="storefront-ordering-submit" class="primary" type="submit" disabled>Save membership order</button>
+          <button id="storefront-ordering-retry" class="primary" type="button" hidden>Retry same request</button>
+          <button id="storefront-ordering-abandon" class="danger" type="button" hidden>Abandon this attempt</button>
+          <button id="storefront-ordering-reload" class="primary" type="button" hidden>Reload complete manifest</button>
+        </div>
+      </form>
+    </div>
   </dialog>
 
   <datalist id="category-options"></datalist>

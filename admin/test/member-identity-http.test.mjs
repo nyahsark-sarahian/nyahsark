@@ -1,0 +1,188 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
+import {handleMemberAppRequest} from '../src/member-identity-http.js';
+
+const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
+  .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
+const migrationSql = Object.fromEntries(migrationNames.map((name) => [
+  name, readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8')
+]));
+
+const ORIGIN = 'https://nyahsark.com';
+const BOOTSTRAP = 'local-member-bootstrap-secret-32chars';
+const SESSION_PEPPER = 'local-member-session-pepper-32chars!!';
+
+function d1(sqlite) {
+  const statement = (sql, values = []) => ({
+    bind(...next) { return statement(sql, next); },
+    run() {
+      const meta = sqlite.prepare(sql).run(...values);
+      return {meta: {changes: Number(meta.changes), last_row_id: Number(meta.lastInsertRowid)}};
+    },
+    first() { return sqlite.prepare(sql).get(...values) ?? null; },
+    all() { return {results: sqlite.prepare(sql).all(...values)}; }
+  });
+  return {
+    prepare(sql) { return statement(sql); },
+    async batch(statements) {
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        const out = [];
+        for (const statement of statements) out.push(await statement.run());
+        sqlite.exec('COMMIT');
+        return out;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+    async exec(sql) { sqlite.exec(sql); return {count: 0}; }
+  };
+}
+
+async function fixture() {
+  const sqlite = new DatabaseSync(':memory:');
+  for (const name of migrationNames) sqlite.exec(migrationSql[name]);
+  sqlite.exec('PRAGMA foreign_keys=ON');
+  resetSchemaReadinessForTest();
+  const DB = d1(sqlite);
+  await ensureSchema(DB, ...migrationNames.slice(2).map((name) => migrationSql[name]));
+  return {
+    sqlite,
+    env: {
+      DB,
+      STOREFRONT_ORIGIN: ORIGIN,
+      MEMBER_BOOTSTRAP_SECRET: BOOTSTRAP,
+      MEMBER_SESSION_PEPPER: SESSION_PEPPER,
+      MEMBER_ARGON2_MEMORY: '8192',
+      MEMBER_ARGON2_PASSES: '1'
+    }
+  };
+}
+
+async function call(env, path, {method = 'GET', body, token, bootstrap, headers = {}} = {}) {
+  const requestHeaders = {Origin: ORIGIN, ...headers};
+  if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
+  if (token) requestHeaders.Authorization = `Bearer ${token}`;
+  if (bootstrap) requestHeaders['X-Nyahsark-Bootstrap'] = bootstrap;
+  const request = new Request(ORIGIN + path, {
+    method,
+    headers: requestHeaders,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const response = await handleMemberAppRequest(request, env, new URL(request.url));
+  let payload = null;
+  try { payload = await response.json(); } catch { payload = null; }
+  return {response, payload};
+}
+
+test('unauthenticated app APIs fail closed and ignore a client-supplied role', async () => {
+  const {env} = await fixture();
+  const missing = await call(env, '/api/app/home');
+  assert.equal(missing.response.status, 401);
+  const forged = await call(env, '/api/app/home?role=OWNER_SUPERADMIN', {
+    headers: {'X-Nyahsark-Role': 'OWNER_SUPERADMIN'}
+  });
+  assert.equal(forged.response.status, 401);
+  assert.equal(await handleMemberAppRequest(
+    new Request(ORIGIN + '/api/catalog'),
+    env,
+    new URL(ORIGIN + '/api/catalog')
+  ), null);
+});
+
+test('bootstrap, password change, and authorized home use real member APIs', async () => {
+  const {env} = await fixture();
+  const denied = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    body: {request_id: 'member-http-boot-0001', handle: 'sandbox-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(denied.response.status, 401);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'member-http-boot-0001', handle: 'sandbox-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  assert.equal(boot.payload.must_change_password, true);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'member-http-login-0001', handle: 'sandbox-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const cookie = login.response.headers.get('set-cookie') || '';
+  assert.match(cookie, /HttpOnly/i);
+  assert.match(cookie, /nyahsark_member_session=/);
+  const blocked = await call(env, '/api/app/home', {token: login.payload.token});
+  assert.equal(blocked.response.status, 403);
+  assert.equal(blocked.payload.details.code, 'PASSWORD_CHANGE_REQUIRED');
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'member-http-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const home = await call(env, '/api/app/home', {token: login.payload.token});
+  assert.equal(home.response.status, 200);
+  assert.equal(home.payload.state, 'ready');
+  const session = await call(env, '/api/app/session', {token: login.payload.token});
+  assert.equal(session.response.status, 200);
+  assert.equal(session.payload.handle, 'sandbox-owner');
+  assert.equal(typeof session.payload.account_subject, 'string');
+  assert.match(session.payload.account_subject, /^[A-Za-z0-9]/);
+  const created = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'member-http-buyer-0001',
+      handle: 'sandbox-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'member-http-buyer-login-1',
+      handle: 'sandbox-buyer',
+      password: 'TemporaryPass-12',
+      role: 'OWNER_SUPERADMIN'
+    }
+  });
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'member-http-buyer-pw-001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'BuyerPassphrase-12'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerHome = await call(env, '/api/app/home', {
+    token: buyerLogin.payload.token,
+    headers: {'X-Nyahsark-Role': 'OWNER_SUPERADMIN'}
+  });
+  assert.equal(buyerHome.response.status, 200);
+  assert.equal(buyerHome.payload.state, 'empty');
+  assert.deepEqual(buyerHome.payload.roles, ['BUYER']);
+  const forbidden = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'member-http-forged-0001',
+      handle: 'sandbox-forged',
+      password: 'TemporaryPass-12',
+      role: 'OWNER_SUPERADMIN'
+    }
+  });
+  assert.equal(forbidden.response.status, 403);
+});

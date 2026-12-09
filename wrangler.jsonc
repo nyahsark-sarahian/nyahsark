@@ -8,7 +8,21 @@
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/catalog-media/*"]
+    "run_worker_first": [
+      "/",
+      "/api/*",
+      "/catalog-media/*",
+      "/catholic",
+      "/catholic/*",
+      "/jewish",
+      "/jewish/*",
+      "/artwork",
+      "/artwork.html",
+      "/cart",
+      "/cart.html",
+      "/art-*",
+      "/sitemap.xml"
+    ]
   },
   "services": [
     {
@@ -18,14 +32,18 @@
   ],
   "vars": {
     "GALLERY_ORIGIN": "https://nyahsark.com",
-    "CATALOG_PUBLIC_ORIGIN": "https://nyahsark.com"
+    "CATALOG_PUBLIC_ORIGIN": "https://nyahsark.com",
+    "CATHOLIC_STOREFRONT_MODE": "active",
+    "HEBREW_JEWISH_STOREFRONT_MODE": "active"
   },
   "previews": {
     "vars": {
       // Accept the generated Preview hostname, but keep the Preview isolated
       // from the live catalog service. API routes therefore fail closed.
       "GALLERY_ORIGIN": "",
-      "CATALOG_PUBLIC_ORIGIN": "https://preview.invalid"
+      "CATALOG_PUBLIC_ORIGIN": "https://preview.invalid",
+      "CATHOLIC_STOREFRONT_MODE": "active",
+      "HEBREW_JEWISH_STOREFRONT_MODE": "active"
     }
   }
 }

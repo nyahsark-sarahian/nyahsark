@@ -5,6 +5,24 @@ import {
   uuid, safeAdminMedia, statusLabel, uploadMimeType,
 } from './common.js';
 import {getAuth, privateImage, privateUpload} from './session.js';
+import {
+  activateStorefrontTabKey,
+  artworkCanCreateMembershipDraft,
+  createMembershipAuthoringAttemptManager, createMembershipAuthoringBody,
+  createMembershipSeoAttemptManager, createMembershipSeoBody,
+  createMembershipLifecycleAttemptManager, createMembershipLifecycleBody,
+  createPreviewRequestGuard, createPublicationAttemptManager,
+  createStorefrontMembershipOrderBody, createStorefrontMembershipOrderingAttemptManager,
+  membershipLifecycleActionDefinition, membershipLifecycleConsequence, membershipLifecyclePath,
+  membershipLifecycleResultDisposition, validateMembershipLifecycleFields,
+  membershipAuthoringMediaOptions, membershipAuthoringPath, membershipAuthoringResultDisposition,
+  membershipSeoPath, membershipSeoResultDisposition,
+  moveStorefrontMembershipOrder, storefrontMembershipOrderingResultDisposition,
+  storefrontMembershipOrderPaths, validateStorefrontMembershipOrderPage,
+  createPublicationCommandBody, publicationActionDefinition, publicationCommandPath, publicationFieldRules,
+  publicationResultDisposition, renderStorefrontPreview, resolveStorefrontPreview, safePreviewContentAttributes,
+  validateMembershipAuthoringDraft, validateMembershipSeoFields, validatePublicationFields, validateStorefrontMembershipOrderingFields,
+} from './storefront-preview.js';
 
 const $ = selector => document.querySelector(selector);
 const COPILOT_REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -1209,10 +1227,10 @@ function renderCard(card) {
   measurements.append(dimensionControl(card, node, 'width', 'width_eighths', 'Width'), dimensionControl(card, node, 'height', 'height_eighths', 'Height'));
   const copilot = renderListingCopilot(card, node);
 
-  const storeOrder = el('div', null, {class: 'card-section'}); storeOrder.append(el('h3', 'Store position'));
+  const storeOrder = el('div', null, {class: 'card-section'}); storeOrder.append(el('h3', 'Legacy artwork position'));
   const orderControls = el('div', null, {class: 'order-actions'});
   const position = el('input', null, {type: 'number', min: 1, step: 1, value: card.storePosition ?? card.draft.requested_store_position ?? ''});
-  position.setAttribute('aria-label', 'Store position');
+  position.setAttribute('aria-label', 'Legacy artwork position');
   if (card.state === 'draft') position.addEventListener('input', () => { card.draft.requested_store_position = position.value ? Number(position.value) : null; markDirty(card, node); });
   const move = el('button', card.state === 'draft' ? 'Set insertion position' : 'Stage move', {type: 'button', class: 'secondary'});
   move.addEventListener('click', () => card.state === 'draft' ? markDirty(card, node) : stageMove(card, position.value));
@@ -1230,7 +1248,19 @@ function renderCard(card) {
   const archive = el('button', card.state === 'draft' ? 'Archive Draft' : 'Remove from Store', {type: 'button', class: 'danger', hidden: card.state === 'archived'}); archive.addEventListener('click', () => void archiveCard(card));
   const restore = el('button', 'Restore Draft', {type: 'button', class: 'secondary', hidden: card.state !== 'archived'}); restore.addEventListener('click', () => void restoreCard(card));
   actions.append(save, preview, publish, archive, restore);
-  node.append(heading, identity, description, commerce, production, measurements, copilot, storeOrder, photos, configurations, errors, actions);
+  const storefrontAuthoring = el('section', null, {class: 'card-section storefront-create-actions', hidden: !cardCanCreateMembership(card)});
+  storefrontAuthoring.append(
+    el('h3', 'Storefront membership drafts'),
+    el('p', 'Create a separate unbound draft for an explicitly selected storefront. This does not publish the membership.', {class: 'help'})
+  );
+  const catholicMembership = el('button', 'Create Catholic/Christian draft', {type: 'button', class: 'secondary'});
+  catholicMembership.addEventListener('click', () => openStorefrontAuthoringCreate(card, 'catholic-christian', catholicMembership));
+  const hebrewMembership = el('button', 'Create Hebrew/Jewish draft', {type: 'button', class: 'secondary'});
+  hebrewMembership.addEventListener('click', () => openStorefrontAuthoringCreate(card, 'hebrew-jewish', hebrewMembership));
+  const storefrontButtons = el('div', null, {class: 'storefront-authoring-buttons'});
+  storefrontButtons.append(catholicMembership, hebrewMembership);
+  storefrontAuthoring.append(storefrontButtons);
+  node.append(heading, identity, description, commerce, production, measurements, copilot, storeOrder, photos, configurations, errors, storefrontAuthoring, actions);
   renderErrors(card, node);
   return node;
 }
@@ -1562,12 +1592,1294 @@ async function loadOrders() {
   catch (error) { announce(`Orders unavailable: ${error.message}`, true); }
 }
 
+function cardCanCreateMembership(card) {
+  return artworkCanCreateMembershipDraft(card);
+}
+
+function membershipSlug(card) {
+  const source = String(card?.stableId || '').normalize('NFKC').toLowerCase();
+  const slug = source.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/g, '');
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : '';
+}
+
+function cardMembershipMedia(card) {
+  return card.draft.photos.map((photo, index) => ({
+    asset_id: photo.asset_id,
+    alt: String(photo.alt || ''),
+    locale: 'en',
+    direction: 'ltr',
+    position: index,
+    is_primary: photo.is_main === true,
+    display_url: safeAdminMedia(photo.preview_url) || safeAdminMedia(`/api/admin/media/${photo.asset_id}/display`)
+  }));
+}
+
+function openStorefrontAuthoringCreate(card, storefrontSlug, invoker) {
+  if (publicationNavigationBlocked()) return;
+  if (!cardCanCreateMembership(card)) {
+    announce('Publish and save the exact artwork revision with one to four ready images before creating a storefront membership draft.', true);
+    return;
+  }
+  const media = cardMembershipMedia(card);
+  openStorefrontAuthoring({
+    action: 'CREATE',
+    storefrontSlug,
+    context: {artwork_id: card.id},
+    draft: {
+      storefront_slug: membershipSlug(card),
+      public_title: card.draft.title || '',
+      public_description: card.draft.description || '',
+      taxonomy_label: card.draft.category || null,
+      offered_for_sale: card.draft.offered_for_sale === true,
+      locale: 'en',
+      direction: 'ltr',
+      media
+    },
+    availableMedia: media
+  }, invoker);
+}
+
+function newStorefrontAuthoringRequestId() {
+  return uuid();
+}
+
+function newStorefrontLifecycleRequestId() {
+  return uuid();
+}
+
+const storefrontPreview = {slug: 'catholic-christian', page: 1};
+const previewRequests = createPreviewRequestGuard();
+const publicationAttempts = createPublicationAttemptManager(sendJSON);
+const authoringAttempts = createMembershipAuthoringAttemptManager(sendJSON);
+const seoAttempts = createMembershipSeoAttemptManager(sendJSON);
+const lifecycleAttempts = createMembershipLifecycleAttemptManager(sendJSON);
+const orderingAttempts = createStorefrontMembershipOrderingAttemptManager(sendJSON);
+let storefrontCommand = null;
+let storefrontAuthoring = null;
+let storefrontSeo = null;
+let storefrontLifecycle = null;
+let storefrontOrdering = null;
+
+function storefrontLabel(slug) {
+  return slug === 'hebrew-jewish' ? 'Hebrew/Jewish storefront' : 'Catholic/Christian storefront';
+}
+
+function normalizeAuthoringMediaOptions(command) {
+  return membershipAuthoringMediaOptions(command);
+}
+
+function normalizeSelectedAuthoringMedia() {
+  if (!storefrontAuthoring) return [];
+  const selected = storefrontAuthoring.mediaOptions
+    .filter((item) => item.selected)
+    .sort((left, right) => left.position - right.position || left.source_position - right.source_position);
+  selected.forEach((item, index) => { item.position = index; });
+  let primary = selected.filter((item) => item.is_primary);
+  if (!primary.length && selected.length) selected[0].is_primary = true;
+  else if (primary.length > 1) {
+    const first = primary[0];
+    for (const item of selected) item.is_primary = item === first;
+  }
+  for (const item of storefrontAuthoring.mediaOptions) if (!item.selected) item.is_primary = false;
+  return selected;
+}
+
+function moveAuthoringMedia(item, direction) {
+  const selected = normalizeSelectedAuthoringMedia();
+  const index = selected.indexOf(item);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= selected.length) return;
+  [selected[index].position, selected[target].position] = [selected[target].position, selected[index].position];
+  renderStorefrontAuthoringMedia();
+}
+
+function renderStorefrontAuthoringMedia() {
+  const container = $('#storefront-authoring-media');
+  replace(container);
+  if (!storefrontAuthoring) return;
+  const selected = normalizeSelectedAuthoringMedia();
+  const options = [...storefrontAuthoring.mediaOptions].sort((left, right) => {
+    if (left.selected !== right.selected) return left.selected ? -1 : 1;
+    return left.selected ? left.position - right.position : left.source_position - right.source_position;
+  });
+  if (!options.length) {
+    container.append(el('p', 'No ready image is available on the current published artwork revision.'));
+    return;
+  }
+  for (const option of options) {
+    const card = el('article', null, {class: 'storefront-authoring-media-card', dataset: {selected: String(option.selected), available: String(option.available)}});
+    const choose = el('input', null, {type: 'checkbox', checked: option.selected, disabled: !option.available, dataset: {authoringUnavailable: String(!option.available)}});
+    choose.setAttribute('aria-label', option.available ? `Use image ${option.source_position + 1}` : `Image ${option.source_position + 1} unavailable on the current published revision`);
+    choose.addEventListener('change', () => {
+      if (choose.checked && selected.length >= MAX_PHOTOS) {
+        choose.checked = false;
+        setStorefrontAuthoringStatus('Choose no more than four images.', true);
+        return;
+      }
+      option.selected = choose.checked;
+      normalizeSelectedAuthoringMedia();
+      renderStorefrontAuthoringMedia();
+    });
+    const chooseLabel = el('label', null, {class: 'storefront-authoring-media-choice'});
+    chooseLabel.append(choose, el('span', option.available ? option.selected ? `Selected image ${option.position + 1}` : 'Include this image' : 'Previously selected image — unavailable on the current published revision'));
+    card.append(chooseLabel);
+    const image = el('img', null, {alt: option.alt || 'Published artwork image'});
+    if (option.display_url) void privateImage(image, option.display_url);
+    else image.hidden = true;
+    card.append(image);
+    const details = el('div', null, {class: 'storefront-authoring-media-details', hidden: !option.selected});
+    const alt = el('textarea', null, {rows: 3, maxLength: 500, value: option.alt, disabled: !option.selected, dataset: {authoringInactive: String(!option.selected)}});
+    alt.addEventListener('input', () => { option.alt = alt.value; });
+    const locale = el('input', null, {type: 'text', maxLength: 16, value: option.locale, disabled: !option.selected, dataset: {authoringInactive: String(!option.selected)}});
+    locale.addEventListener('input', () => { option.locale = locale.value; });
+    const direction = el('select', null, {disabled: !option.selected, dataset: {authoringInactive: String(!option.selected)}});
+    direction.append(
+      el('option', 'Left to right', {value: 'ltr', selected: option.direction === 'ltr'}),
+      el('option', 'Right to left', {value: 'rtl', selected: option.direction === 'rtl'})
+    );
+    direction.addEventListener('change', () => { option.direction = direction.value; });
+    const primary = el('input', null, {type: 'radio', name: 'storefront-authoring-primary', checked: option.is_primary, disabled: !option.selected, dataset: {authoringInactive: String(!option.selected)}});
+    primary.setAttribute('aria-label', `Make image ${option.position + 1} primary`);
+    primary.addEventListener('change', () => {
+      if (!primary.checked) return;
+      for (const item of storefrontAuthoring.mediaOptions) item.is_primary = item === option;
+    });
+    const primaryLabel = el('label', null, {class: 'storefront-authoring-primary'});
+    primaryLabel.append(primary, el('span', 'Primary image'));
+    const fields = el('div', null, {class: 'field-grid three'});
+    fields.append(inputLabel('Alternative text', alt), inputLabel('Language tag', locale), inputLabel('Text direction', direction));
+    const order = el('div', null, {class: 'storefront-authoring-media-order'});
+    const up = el('button', 'Move up', {type: 'button', class: 'secondary', disabled: !option.selected || option.position === 0, dataset: {authoringInactive: String(!option.selected || option.position === 0)}});
+    up.addEventListener('click', () => moveAuthoringMedia(option, -1));
+    const down = el('button', 'Move down', {type: 'button', class: 'secondary', disabled: !option.selected || option.position === selected.length - 1, dataset: {authoringInactive: String(!option.selected || option.position === selected.length - 1)}});
+    down.addEventListener('click', () => moveAuthoringMedia(option, 1));
+    order.append(primaryLabel, up, down);
+    details.append(fields, order);
+    card.append(details);
+    container.append(card);
+  }
+}
+
+function setStorefrontAuthoringStatus(message, error = false) {
+  const status = $('#storefront-authoring-status');
+  status.textContent = message;
+  status.className = error ? 'message error' : 'message notice';
+}
+
+function applyStorefrontAuthoringContentDirection() {
+  const direction = $('#storefront-authoring-direction').value === 'rtl' ? 'rtl' : 'ltr';
+  for (const field of [
+    $('#storefront-authoring-slug'),
+    $('#storefront-authoring-title'),
+    $('#storefront-authoring-description'),
+    $('#storefront-authoring-taxonomy')
+  ]) field.dir = field === $('#storefront-authoring-slug') ? 'ltr' : direction;
+}
+
+function setStorefrontAuthoringLocked(locked) {
+  for (const control of document.querySelectorAll('#storefront-authoring-form input, #storefront-authoring-form textarea, #storefront-authoring-form select, #storefront-authoring-media button')) {
+    control.disabled = locked || control.dataset.authoringUnavailable === 'true' || control.dataset.authoringInactive === 'true';
+  }
+  $('#storefront-authoring-submit').disabled = locked;
+  $('#storefront-authoring-cancel').disabled = locked;
+  $('#storefront-authoring-retry').disabled = locked;
+  $('#storefront-authoring-abandon').disabled = locked;
+}
+
+function showStorefrontAuthoringMode(mode) {
+  const ambiguous = mode === 'ambiguous';
+  $('#storefront-authoring-submit').hidden = ambiguous;
+  $('#storefront-authoring-cancel').hidden = ambiguous;
+  $('#storefront-authoring-retry').hidden = !ambiguous;
+  $('#storefront-authoring-abandon').hidden = !ambiguous;
+  setStorefrontAuthoringLocked(mode === 'busy' || ambiguous);
+  if (ambiguous) {
+    $('#storefront-authoring-retry').disabled = false;
+    $('#storefront-authoring-abandon').disabled = false;
+  }
+}
+
+function closeStorefrontAuthoring({restoreFocus = true} = {}) {
+  const invoker = storefrontAuthoring?.invoker;
+  authoringAttempts.abandon();
+  storefrontAuthoring = null;
+  const dialog = $('#storefront-authoring-dialog');
+  if (dialog.open) dialog.close();
+  $('#storefront-authoring-form').reset();
+  replace($('#storefront-authoring-media'));
+  setStorefrontAuthoringStatus('');
+  if (restoreFocus && invoker && invoker.isConnected !== false && typeof invoker.focus === 'function') invoker.focus();
+}
+
+function openStorefrontAuthoring(command, invoker) {
+  if (publicationNavigationBlocked() || !command || !['CREATE', 'UPDATE'].includes(command.action)) return;
+  const membershipId = command.action === 'UPDATE' ? command.context?.membership_id : null;
+  const path = membershipAuthoringPath(command.storefrontSlug, command.action, membershipId);
+  if (!path || !command.draft || !command.context) return;
+  authoringAttempts.abandon();
+  storefrontAuthoring = {
+    command: {
+      action: command.action,
+      storefrontSlug: command.storefrontSlug,
+      context: Object.freeze({...command.context})
+    },
+    invoker,
+    path,
+    method: command.action === 'CREATE' ? 'POST' : 'PUT',
+    mediaOptions: []
+  };
+  storefrontAuthoring.mediaOptions = normalizeAuthoringMediaOptions(command);
+  $('#storefront-authoring-heading').textContent = command.action === 'CREATE' ? 'Create storefront membership draft' : 'Edit storefront membership draft';
+  $('#storefront-authoring-store').textContent = storefrontLabel(command.storefrontSlug);
+  $('#storefront-authoring-slug').value = command.draft.storefront_slug || '';
+  $('#storefront-authoring-title').value = command.draft.public_title || '';
+  $('#storefront-authoring-description').value = command.draft.public_description || '';
+  $('#storefront-authoring-taxonomy').value = command.draft.taxonomy_label || '';
+  $('#storefront-authoring-sale').checked = command.draft.offered_for_sale === true;
+  $('#storefront-authoring-locale').value = command.draft.locale || 'en';
+  $('#storefront-authoring-direction').value = command.draft.direction === 'rtl' ? 'rtl' : 'ltr';
+  applyStorefrontAuthoringContentDirection();
+  renderStorefrontAuthoringMedia();
+  setStorefrontAuthoringStatus('Review the storefront-specific copy and exact current-revision media before saving.');
+  showStorefrontAuthoringMode('ready');
+  $('#storefront-authoring-dialog').showModal();
+  $('#storefront-authoring-slug').focus();
+}
+
+function storefrontAuthoringDraftFromForm() {
+  const selected = normalizeSelectedAuthoringMedia();
+  return {
+    storefront_slug: $('#storefront-authoring-slug').value,
+    public_title: $('#storefront-authoring-title').value,
+    public_description: $('#storefront-authoring-description').value,
+    taxonomy_label: $('#storefront-authoring-taxonomy').value,
+    offered_for_sale: $('#storefront-authoring-sale').checked,
+    locale: $('#storefront-authoring-locale').value,
+    direction: $('#storefront-authoring-direction').value,
+    media: selected.map((item, position) => ({
+      asset_id: item.asset_id,
+      alt: item.alt,
+      locale: item.locale,
+      direction: item.direction,
+      position,
+      is_primary: item.is_primary
+    }))
+  };
+}
+
+function focusStorefrontAuthoringField(field) {
+  const byField = {
+    storefront_slug: '#storefront-authoring-slug',
+    public_title: '#storefront-authoring-title',
+    public_description: '#storefront-authoring-description',
+    taxonomy_label: '#storefront-authoring-taxonomy',
+    offered_for_sale: '#storefront-authoring-sale',
+    locale: '#storefront-authoring-locale',
+    direction: '#storefront-authoring-direction',
+    media: '#storefront-authoring-media'
+  };
+  $(byField[field] || '#storefront-authoring-form')?.focus();
+}
+
+async function refreshStorefrontAfterAuthoring(message, error = false) {
+  const slug = storefrontAuthoring?.command.storefrontSlug || storefrontPreview.slug;
+  closeStorefrontAuthoring({restoreFocus: false});
+  storefrontPreview.slug = slug;
+  storefrontPreview.page = 1;
+  for (const tab of document.querySelectorAll('.storefront-tab')) {
+    const selected = tab.dataset.storefrontSlug === slug;
+    tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  $('#storefront-preview-panel').setAttribute('aria-labelledby', slug === 'hebrew-jewish' ? 'storefront-tab-hebrew' : 'storefront-tab-catholic');
+  announce(message, error);
+  await loadStorefrontPreview();
+}
+
+async function sendStorefrontAuthoring({retry = false} = {}) {
+  if (!storefrontAuthoring || authoringAttempts.busy) return;
+  let attempt = null;
+  if (retry) {
+    if (!authoringAttempts.ambiguous || !authoringAttempts.attempt) return;
+  } else {
+    if (authoringAttempts.ambiguous) return;
+    const draft = storefrontAuthoringDraftFromForm();
+    const validation = validateMembershipAuthoringDraft(draft);
+    if (!validation.valid) {
+      setStorefrontAuthoringStatus(validation.message, true);
+      focusStorefrontAuthoringField(validation.field);
+      return;
+    }
+    const body = createMembershipAuthoringBody(
+      storefrontAuthoring.command.action,
+      storefrontAuthoring.command.context,
+      newStorefrontAuthoringRequestId(),
+      validation.value
+    );
+    if (!body) {
+      setStorefrontAuthoringStatus('This authoring context is no longer valid. Close the dialog and refresh the storefront preview.', true);
+      return;
+    }
+    attempt = {path: storefrontAuthoring.path, method: storefrontAuthoring.method, body};
+  }
+  showStorefrontAuthoringMode('busy');
+  setStorefrontAuthoringStatus(retry ? 'Retrying the exact same authoring request…' : 'Saving the membership draft…');
+  const result = await authoringAttempts.submit(attempt);
+  const disposition = membershipAuthoringResultDisposition(result.kind);
+  if (!storefrontAuthoring || disposition.mode === 'busy') return;
+  if (disposition.mode === 'complete') {
+    await refreshStorefrontAfterAuthoring('Storefront membership draft saved. The owner preview has been refreshed.');
+    return;
+  }
+  if (disposition.mode === 'ambiguous') {
+    showStorefrontAuthoringMode('ambiguous');
+    setStorefrontAuthoringStatus('The server result is unknown. Do not navigate or change fields. Retry the exact same request or explicitly abandon this attempt.', true);
+    $('#storefront-authoring-retry').focus();
+    return;
+  }
+  if (disposition.mode === 'correction') {
+    showStorefrontAuthoringMode('ready');
+    setStorefrontAuthoringStatus('The draft was not accepted. Correct the fields; the next save will use a new request identifier.', true);
+    focusStorefrontAuthoringField('form');
+    return;
+  }
+  if (disposition.mode === 'refresh') {
+    const message = result.kind === 'conflict'
+      ? 'The membership changed or already exists. No override was attempted; review the refreshed storefront preview.'
+      : result.kind === 'unready'
+        ? 'The server found that the artwork or media is no longer eligible. Review the refreshed storefront preview.'
+        : 'The membership draft was not saved. Review the refreshed storefront preview before trying again.';
+    await refreshStorefrontAfterAuthoring(message, true);
+    return;
+  }
+  if (disposition.mode === 'unauthorized') {
+    closeStorefrontAuthoring();
+    announce('This owner session cannot author that storefront membership. No permission or reviewer access was added.', true);
+  }
+}
+
+function setStorefrontSeoStatus(message, error = false) {
+  const status = $('#storefront-seo-status');
+  status.textContent = message;
+  status.className = error ? 'message error' : 'message notice';
+}
+
+function storefrontSeoCodePoints(value) {
+  return Array.from(String(value || '').normalize('NFKC').trim()).length;
+}
+
+function updateStorefrontSeoPreview({resetConfirmation = false} = {}) {
+  const title = $('#storefront-seo-title').value;
+  const description = $('#storefront-seo-description').value;
+  const titleCount = storefrontSeoCodePoints(title);
+  const descriptionCount = storefrontSeoCodePoints(description);
+  $('#storefront-seo-title-count').textContent = `${titleCount} of 160 Unicode characters`;
+  $('#storefront-seo-description-count').textContent = `${descriptionCount} of 320 Unicode characters`;
+  $('#storefront-seo-title-count').dataset.limit = titleCount > 160 ? 'exceeded' : titleCount >= 50 && titleCount <= 60 ? 'recommended' : 'allowed';
+  $('#storefront-seo-description-count').dataset.limit = descriptionCount > 320 ? 'exceeded' : descriptionCount >= 120 && descriptionCount <= 160 ? 'recommended' : 'allowed';
+  $('#storefront-seo-social-title').textContent = title.normalize('NFKC').trim() || 'SEO title preview';
+  $('#storefront-seo-social-description').textContent = description.normalize('NFKC').trim() || 'No meta description recorded.';
+  if (resetConfirmation) $('#storefront-seo-confirm').checked = false;
+}
+
+function applyStorefrontSeoContentAttributes(locale, direction) {
+  const attrs = safePreviewContentAttributes(locale, direction);
+  for (const target of [$('#storefront-seo-title'), $('#storefront-seo-description'), $('.storefront-seo-social-preview')]) {
+    target.removeAttribute('lang');
+    target.removeAttribute('dir');
+    for (const [name, value] of Object.entries(attrs)) target.setAttribute(name, value);
+  }
+}
+
+function setStorefrontSeoLocked(locked) {
+  for (const control of document.querySelectorAll('#storefront-seo-form input, #storefront-seo-form textarea, #storefront-seo-form button')) control.disabled = locked;
+  $('#storefront-seo-canonical').disabled = false;
+  $('#storefront-seo-canonical').readOnly = true;
+}
+
+function showStorefrontSeoMode(mode) {
+  const ambiguous = mode === 'ambiguous';
+  $('#storefront-seo-submit').hidden = ambiguous;
+  $('#storefront-seo-cancel').hidden = ambiguous;
+  $('#storefront-seo-retry').hidden = !ambiguous;
+  $('#storefront-seo-abandon').hidden = !ambiguous;
+  setStorefrontSeoLocked(mode === 'busy' || ambiguous);
+  if (ambiguous) {
+    $('#storefront-seo-retry').disabled = false;
+    $('#storefront-seo-abandon').disabled = false;
+  }
+}
+
+function closeStorefrontSeo({restoreFocus = true} = {}) {
+  const invoker = storefrontSeo?.invoker;
+  seoAttempts.abandon();
+  storefrontSeo = null;
+  const dialog = $('#storefront-seo-dialog');
+  if (dialog.open) dialog.close();
+  $('#storefront-seo-form').reset();
+  $('#storefront-seo-canonical').value = '';
+  $('#storefront-seo-version').textContent = '';
+  setStorefrontSeoStatus('');
+  updateStorefrontSeoPreview();
+  if (restoreFocus && invoker && invoker.isConnected !== false && typeof invoker.focus === 'function') invoker.focus();
+}
+
+function openStorefrontSeo(command, invoker) {
+  if (publicationNavigationBlocked() || !command?.context) return;
+  const path = membershipSeoPath(command.storefrontSlug, command.context.membership_id);
+  if (!path) return;
+  seoAttempts.abandon();
+  storefrontSeo = {
+    command: Object.freeze({
+      storefrontSlug: command.storefrontSlug,
+      context: Object.freeze({...command.context}),
+      locale: command.locale,
+      direction: command.direction
+    }),
+    invoker,
+    path
+  };
+  $('#storefront-seo-store').textContent = `${storefrontLabel(command.storefrontSlug)} · ${command.membershipTitle}`;
+  const currentSeoVersion = command.context.expected_seo_version;
+  $('#storefront-seo-version').textContent = `Membership content version ${command.context.expected_membership_content_version} · ${currentSeoVersion === null ? 'No SEO version saved yet' : `Current SEO version ${currentSeoVersion}`}`;
+  $('#storefront-seo-title').value = command.seoTitle || '';
+  $('#storefront-seo-description').value = command.metaDescription || '';
+  $('#storefront-seo-note').value = '';
+  $('#storefront-seo-confirm').checked = false;
+  $('#storefront-seo-canonical').value = command.canonicalUrl || '';
+  applyStorefrontSeoContentAttributes(command.locale, command.direction);
+  updateStorefrontSeoPreview();
+  setStorefrontSeoStatus('Review the exact storefront metadata and derived canonical preview before saving a new immutable SEO version.');
+  showStorefrontSeoMode('ready');
+  $('#storefront-seo-dialog').showModal();
+  $('#storefront-seo-title').focus();
+}
+
+function focusStorefrontSeoField(field) {
+  const byField = {
+    seo_title: '#storefront-seo-title',
+    meta_description: '#storefront-seo-description',
+    note: '#storefront-seo-note',
+    confirmation: '#storefront-seo-confirm'
+  };
+  $(byField[field] || '#storefront-seo-form')?.focus();
+}
+
+async function refreshStorefrontAfterSeo(message, error = false) {
+  const slug = storefrontSeo?.command.storefrontSlug || storefrontPreview.slug;
+  closeStorefrontSeo({restoreFocus: false});
+  storefrontPreview.slug = slug;
+  announce(message, error);
+  await loadStorefrontPreview();
+  $('#storefront-preview-status').focus();
+}
+
+async function sendStorefrontSeo({retry = false} = {}) {
+  if (!storefrontSeo || seoAttempts.busy) return;
+  let attempt = null;
+  if (retry) {
+    if (!seoAttempts.ambiguous || !seoAttempts.attempt) return;
+  } else {
+    if (seoAttempts.ambiguous) return;
+    const validation = validateMembershipSeoFields({
+      confirmed: $('#storefront-seo-confirm').checked,
+      seo_title: $('#storefront-seo-title').value,
+      meta_description: $('#storefront-seo-description').value,
+      note: $('#storefront-seo-note').value
+    });
+    if (!validation.valid) {
+      setStorefrontSeoStatus(validation.message, true);
+      focusStorefrontSeoField(validation.field);
+      return;
+    }
+    const body = createMembershipSeoBody(storefrontSeo.command.context, uuid(), validation.value);
+    if (!body) {
+      setStorefrontSeoStatus('This SEO preview context is no longer valid. Close the dialog and refresh the storefront preview.', true);
+      return;
+    }
+    attempt = {path: storefrontSeo.path, method: 'PUT', body};
+  }
+  showStorefrontSeoMode('busy');
+  setStorefrontSeoStatus(retry ? 'Retrying the exact same SEO request…' : 'Saving a new immutable SEO version…');
+  const result = await seoAttempts.submit(attempt);
+  const disposition = membershipSeoResultDisposition(result.kind);
+  if (!storefrontSeo || disposition.mode === 'busy') return;
+  if (disposition.mode === 'complete') {
+    await refreshStorefrontAfterSeo('Storefront SEO metadata saved. The exact preview has been refreshed.');
+    return;
+  }
+  if (disposition.mode === 'ambiguous') {
+    showStorefrontSeoMode('ambiguous');
+    setStorefrontSeoStatus('The server result is unknown. Do not navigate or edit fields. Retry the exact same request or explicitly abandon this attempt.', true);
+    $('#storefront-seo-retry').focus();
+    return;
+  }
+  if (disposition.mode === 'correction') {
+    showStorefrontSeoMode('ready');
+    $('#storefront-seo-confirm').checked = false;
+    const field = Object.keys(result.field_errors || {}).find((name) => ['seo_title', 'meta_description', 'note', 'confirmation'].includes(name)) || 'seo_title';
+    setStorefrontSeoStatus(result.field_errors?.[field] || 'The SEO fields were not accepted. Correct them and confirm again; the next save will use a new request identifier.', true);
+    focusStorefrontSeoField(field);
+    return;
+  }
+  if (disposition.mode === 'refresh') {
+    const message = result.kind === 'conflict'
+      ? 'The membership or SEO version changed. No override was attempted; review the refreshed storefront preview.'
+      : result.kind === 'unready'
+        ? 'This membership is no longer editable or has become bound. No SEO change was attempted.'
+        : 'The SEO metadata was not saved. Review the refreshed storefront preview before trying again.';
+    await refreshStorefrontAfterSeo(message, true);
+    return;
+  }
+  if (disposition.mode === 'unauthorized') {
+    closeStorefrontSeo();
+    announce('This owner session cannot edit that SEO metadata. No permission or reviewer access was added.', true);
+  }
+}
+
+function publicationNavigationBlocked() {
+  const blocked = publicationAttempts.busy || publicationAttempts.ambiguous
+    || authoringAttempts.busy || authoringAttempts.ambiguous
+    || seoAttempts.busy || seoAttempts.ambiguous
+    || lifecycleAttempts.busy || lifecycleAttempts.ambiguous
+    || orderingAttempts.busy || orderingAttempts.ambiguous
+    || storefrontOrdering?.loading === true || storefrontOrderingHasChanges();
+  if (blocked && storefrontAuthoring) {
+    setStorefrontAuthoringStatus(authoringAttempts.ambiguous
+      ? 'The server result is unknown. Retry the same request or explicitly abandon this attempt before navigating.'
+      : 'Wait for the current authoring request to finish before navigating.', true);
+  }
+  if (blocked && storefrontCommand) {
+    $('#storefront-command-status').textContent = publicationAttempts.ambiguous
+      ? 'The server result is unknown. Retry the same request or explicitly abandon this attempt before navigating.'
+      : 'Wait for the current workflow request to finish before navigating.';
+    $('#storefront-command-status').className = 'message error';
+  }
+  if (blocked && storefrontSeo) {
+    setStorefrontSeoStatus(seoAttempts.ambiguous
+      ? 'The server result is unknown. Retry the exact same request or explicitly abandon this attempt before navigating.'
+      : 'Wait for the current SEO request to finish before navigating.', true);
+  }
+  if (blocked && storefrontLifecycle) {
+    setStorefrontLifecycleStatus(lifecycleAttempts.ambiguous
+      ? 'The server result is unknown. Retry the same request or explicitly abandon this attempt before navigating.'
+      : 'Wait for the current lifecycle request to finish before navigating.', true);
+  }
+  if (blocked && storefrontOrdering) {
+    setStorefrontOrderingStatus(orderingAttempts.ambiguous
+      ? 'The server result is unknown. Retry the exact same request or explicitly abandon this attempt before navigating.'
+      : storefrontOrdering.loading
+        ? 'Wait for the complete version-pinned manifest to finish loading before navigating.'
+        : orderingAttempts.busy
+          ? 'Wait for the current membership-order request to finish before navigating.'
+          : 'Save or cancel the staged complete membership order before navigating.', true);
+  }
+  return blocked;
+}
+
+function setStorefrontCommandStatus(message, error = false) {
+  const status = $('#storefront-command-status');
+  status.textContent = message;
+  status.className = error ? 'message error' : 'message notice';
+}
+
+function setStorefrontCommandLocked(locked) {
+  const rules = storefrontCommand?.rules || publicationFieldRules('');
+  $('#storefront-command-note').disabled = locked || !rules.note;
+  $('#storefront-command-approval').disabled = locked || !rules.approval;
+  $('#storefront-command-confirm').disabled = locked;
+  $('#storefront-command-submit').disabled = locked;
+  $('#storefront-command-cancel').disabled = locked;
+  $('#storefront-command-retry').disabled = locked;
+  $('#storefront-command-abandon').disabled = locked;
+}
+
+function showStorefrontCommandMode(mode) {
+  const ambiguous = mode === 'ambiguous';
+  $('#storefront-command-submit').hidden = ambiguous;
+  $('#storefront-command-cancel').hidden = ambiguous;
+  $('#storefront-command-retry').hidden = !ambiguous;
+  $('#storefront-command-abandon').hidden = !ambiguous;
+  setStorefrontCommandLocked(mode === 'busy' || ambiguous);
+  if (ambiguous) {
+    $('#storefront-command-retry').disabled = false;
+    $('#storefront-command-abandon').disabled = false;
+  }
+}
+
+function configureStorefrontCommandFields(rules) {
+  const noteGroup = $('#storefront-command-note-group');
+  const note = $('#storefront-command-note');
+  const approvalGroup = $('#storefront-command-approval-group');
+  const approval = $('#storefront-command-approval');
+  noteGroup.hidden = !rules.note;
+  note.required = rules.note_required;
+  note.minLength = rules.note_min;
+  note.maxLength = rules.note_max;
+  note.disabled = !rules.note;
+  approvalGroup.hidden = !rules.approval;
+  approval.required = rules.approval_required;
+  approval.minLength = rules.approval_min;
+  approval.maxLength = rules.approval_max;
+  approval.disabled = !rules.approval;
+}
+
+function closeStorefrontCommand({restoreFocus = true} = {}) {
+  const invoker = storefrontCommand?.invoker;
+  publicationAttempts.abandon();
+  storefrontCommand = null;
+  const dialog = $('#storefront-command-dialog');
+  if (dialog.open) dialog.close();
+  $('#storefront-command-note').value = '';
+  $('#storefront-command-approval').value = '';
+  $('#storefront-command-confirm').checked = false;
+  setStorefrontCommandStatus('');
+  if (restoreFocus && invoker && invoker.isConnected !== false && typeof invoker.focus === 'function') invoker.focus();
+}
+
+function openStorefrontCommand(command, invoker) {
+  if (publicationNavigationBlocked() || !command || !publicationActionDefinition(command.action)) return;
+  const path = publicationCommandPath(command.storefrontSlug, command.commandContext?.membership_id);
+  if (!path) return;
+  publicationAttempts.abandon();
+  const frozenCommand = Object.freeze({
+    action: command.action,
+    commandContext: Object.freeze({...command.commandContext}),
+    storefrontSlug: command.storefrontSlug,
+    title: command.title,
+    locale: command.locale,
+    direction: command.direction
+  });
+  const definition = publicationActionDefinition(frozenCommand.action);
+  const rules = publicationFieldRules(frozenCommand.action);
+  storefrontCommand = {command: frozenCommand, invoker, path, rules};
+  $('#storefront-command-heading').textContent = definition.heading;
+  $('#storefront-command-consequence').textContent = definition.consequence;
+  $('#storefront-command-submit').textContent = definition.label;
+  const itemTitle = $('#storefront-command-item-title');
+  itemTitle.textContent = frozenCommand.title;
+  itemTitle.removeAttribute('lang');
+  itemTitle.removeAttribute('dir');
+  for (const [name, value] of Object.entries(safePreviewContentAttributes(frozenCommand.locale, frozenCommand.direction))) itemTitle.setAttribute(name, value);
+  $('#storefront-command-note').value = '';
+  $('#storefront-command-approval').value = '';
+  $('#storefront-command-confirm').checked = false;
+  configureStorefrontCommandFields(rules);
+  setStorefrontCommandStatus('Review the consequence and explicitly confirm before sending.');
+  showStorefrontCommandMode('ready');
+  $('#storefront-command-dialog').showModal();
+  (rules.note ? $('#storefront-command-note') : $('#storefront-command-confirm')).focus();
+}
+
+async function refreshStorefrontAfterCommand(message, error = false) {
+  closeStorefrontCommand({restoreFocus: false});
+  announce(message, error);
+  await loadStorefrontPreview();
+  $('#storefront-preview-status').focus();
+}
+
+function focusStorefrontCommandField(field) {
+  if (field === 'note') $('#storefront-command-note').focus();
+  else if (field === 'approval_ref') $('#storefront-command-approval').focus();
+  else $('#storefront-command-confirm').focus();
+}
+
+async function sendStorefrontCommand({retry = false} = {}) {
+  if (!storefrontCommand || publicationAttempts.busy) return;
+  let attempt = null;
+  if (retry) {
+    if (!publicationAttempts.ambiguous || !publicationAttempts.attempt) return;
+  } else {
+    if (publicationAttempts.ambiguous) return;
+    const values = {
+      confirmed: $('#storefront-command-confirm').checked,
+      note: $('#storefront-command-note').value,
+      approval_ref: $('#storefront-command-approval').value
+    };
+    const validation = validatePublicationFields(storefrontCommand.command.action, values);
+    if (!validation.valid) {
+      setStorefrontCommandStatus(validation.message, true);
+      focusStorefrontCommandField(validation.field);
+      return;
+    }
+    const body = createPublicationCommandBody(
+      storefrontCommand.command.action,
+      storefrontCommand.command.commandContext,
+      uuid(),
+      validation
+    );
+    if (!body) {
+      setStorefrontCommandStatus('This preview can no longer be used. Close the dialog and refresh the preview.', true);
+      return;
+    }
+    attempt = {path: storefrontCommand.path, body};
+  }
+  showStorefrontCommandMode('busy');
+  setStorefrontCommandStatus(retry ? 'Retrying the exact same request…' : 'Sending workflow action…');
+  const result = await publicationAttempts.submit(attempt);
+  const disposition = publicationResultDisposition(result.kind);
+  if (!storefrontCommand || disposition.mode === 'busy') return;
+  if (disposition.mode === 'complete') {
+    await refreshStorefrontAfterCommand('Owner workflow action completed. The storefront preview has been refreshed.');
+    return;
+  }
+  if (disposition.mode === 'ambiguous') {
+    showStorefrontCommandMode('ambiguous');
+    setStorefrontCommandStatus('The server result is unknown. Do not navigate or edit fields. Retry the same request or explicitly abandon this attempt.', true);
+    $('#storefront-command-retry').focus();
+    return;
+  }
+  if (disposition.mode === 'correction') {
+    showStorefrontCommandMode('ready');
+    configureStorefrontCommandFields(storefrontCommand.rules);
+    $('#storefront-command-confirm').checked = false;
+    setStorefrontCommandStatus('The command was not accepted. Review the fields and confirm again; the next send will use a new request.', true);
+    focusStorefrontCommandField(storefrontCommand.rules.note ? 'note' : 'confirmation');
+    return;
+  }
+  if (disposition.mode === 'refresh') {
+    const message = result.kind === 'conflict'
+      ? 'The preview context changed. No override was attempted; review the refreshed storefront state.'
+      : result.kind === 'unready'
+        ? 'The server found that publication readiness is incomplete. No override was attempted; review the refreshed preview.'
+        : 'The workflow action was not completed. Review the refreshed preview before trying again.';
+    await refreshStorefrontAfterCommand(message, true);
+    return;
+  }
+  if (disposition.mode === 'unauthorized') {
+    closeStorefrontCommand();
+    announce('This owner session cannot send that workflow action. No permission or reviewer access was added.', true);
+    return;
+  }
+}
+
+function setStorefrontLifecycleStatus(message, error = false) {
+  const status = $('#storefront-lifecycle-status');
+  status.textContent = message;
+  status.className = error ? 'message error' : 'message notice';
+}
+
+function setStorefrontLifecycleLocked(locked) {
+  $('#storefront-lifecycle-note').disabled = locked;
+  $('#storefront-lifecycle-confirm').disabled = locked;
+  $('#storefront-lifecycle-submit').disabled = locked;
+  $('#storefront-lifecycle-cancel').disabled = locked;
+  $('#storefront-lifecycle-retry').disabled = locked;
+  $('#storefront-lifecycle-abandon').disabled = locked;
+}
+
+function showStorefrontLifecycleMode(mode) {
+  const ambiguous = mode === 'ambiguous';
+  $('#storefront-lifecycle-submit').hidden = ambiguous;
+  $('#storefront-lifecycle-cancel').hidden = ambiguous;
+  $('#storefront-lifecycle-retry').hidden = !ambiguous;
+  $('#storefront-lifecycle-abandon').hidden = !ambiguous;
+  setStorefrontLifecycleLocked(mode === 'busy' || ambiguous);
+  if (ambiguous) {
+    $('#storefront-lifecycle-retry').disabled = false;
+    $('#storefront-lifecycle-abandon').disabled = false;
+  }
+}
+
+function closeStorefrontLifecycle({restoreFocus = true} = {}) {
+  const invoker = storefrontLifecycle?.invoker;
+  lifecycleAttempts.abandon();
+  storefrontLifecycle = null;
+  const dialog = $('#storefront-lifecycle-dialog');
+  if (dialog.open) dialog.close();
+  $('#storefront-lifecycle-note').value = '';
+  $('#storefront-lifecycle-confirm').checked = false;
+  setStorefrontLifecycleStatus('');
+  if (restoreFocus && invoker && invoker.isConnected !== false && typeof invoker.focus === 'function') invoker.focus();
+}
+
+function openStorefrontLifecycle(command, invoker) {
+  const definition = membershipLifecycleActionDefinition(command?.action);
+  const membershipId = command?.lifecycleContext?.membership_id;
+  const path = membershipLifecyclePath(command?.storefrontSlug, membershipId);
+  const consequence = membershipLifecycleConsequence(command?.action, command?.restoreDestination);
+  if (publicationNavigationBlocked() || !definition || !path || !consequence) return;
+  lifecycleAttempts.abandon();
+  const frozenCommand = Object.freeze({
+    action: command.action,
+    lifecycleContext: Object.freeze({...command.lifecycleContext}),
+    storefrontSlug: command.storefrontSlug,
+    title: command.title,
+    membershipSlug: command.membershipSlug,
+    currentState: command.currentState,
+    restoreDestination: command.restoreDestination,
+    locale: command.locale,
+    direction: command.direction
+  });
+  storefrontLifecycle = {command: frozenCommand, invoker, path};
+  $('#storefront-lifecycle-heading').textContent = definition.heading;
+  $('#storefront-lifecycle-consequence').textContent = consequence;
+  const storeLabel = frozenCommand.storefrontSlug === 'hebrew-jewish' ? 'Hebrew/Jewish' : 'Catholic/Christian';
+  $('#storefront-lifecycle-store-state').textContent = `${storeLabel} · ${frozenCommand.currentState}`;
+  $('#storefront-lifecycle-slug').textContent = frozenCommand.membershipSlug
+    ? `Storefront slug: ${frozenCommand.membershipSlug}`
+    : 'Storefront slug unavailable';
+  const itemTitle = $('#storefront-lifecycle-item-title');
+  itemTitle.textContent = frozenCommand.title;
+  itemTitle.removeAttribute('lang');
+  itemTitle.removeAttribute('dir');
+  for (const [name, value] of Object.entries(safePreviewContentAttributes(frozenCommand.locale, frozenCommand.direction))) itemTitle.setAttribute(name, value);
+  const submit = $('#storefront-lifecycle-submit');
+  submit.textContent = definition.label;
+  submit.className = frozenCommand.action === 'ARCHIVE' ? 'danger' : 'primary';
+  $('#storefront-lifecycle-note').value = '';
+  $('#storefront-lifecycle-confirm').checked = false;
+  setStorefrontLifecycleStatus('Enter the required audit note and explicitly confirm this exact lifecycle action.');
+  showStorefrontLifecycleMode('ready');
+  $('#storefront-lifecycle-dialog').showModal();
+  $('#storefront-lifecycle-note').focus();
+}
+
+async function refreshStorefrontAfterLifecycle(message, error = false) {
+  closeStorefrontLifecycle({restoreFocus: false});
+  announce(message, error);
+  await loadStorefrontPreview();
+  $('#storefront-preview-status').focus();
+}
+
+async function sendStorefrontLifecycle({retry = false} = {}) {
+  if (!storefrontLifecycle || lifecycleAttempts.busy) return;
+  let attempt = null;
+  if (retry) {
+    if (!lifecycleAttempts.ambiguous || !lifecycleAttempts.attempt) return;
+  } else {
+    if (lifecycleAttempts.ambiguous) return;
+    const validation = validateMembershipLifecycleFields(storefrontLifecycle.command.action, {
+      confirmed: $('#storefront-lifecycle-confirm').checked,
+      note: $('#storefront-lifecycle-note').value
+    });
+    if (!validation.valid) {
+      setStorefrontLifecycleStatus(validation.message, true);
+      (validation.field === 'note' ? $('#storefront-lifecycle-note') : $('#storefront-lifecycle-confirm')).focus();
+      return;
+    }
+    const body = createMembershipLifecycleBody(
+      storefrontLifecycle.command.action,
+      storefrontLifecycle.command.lifecycleContext,
+      newStorefrontLifecycleRequestId(),
+      validation
+    );
+    if (!body) {
+      setStorefrontLifecycleStatus('This lifecycle preview can no longer be used. Close the dialog and refresh the preview.', true);
+      return;
+    }
+    attempt = {path: storefrontLifecycle.path, body};
+  }
+  showStorefrontLifecycleMode('busy');
+  setStorefrontLifecycleStatus(retry ? 'Retrying the exact same lifecycle request…' : 'Sending membership lifecycle action…');
+  const result = await lifecycleAttempts.submit(attempt);
+  const disposition = membershipLifecycleResultDisposition(result.kind);
+  if (!storefrontLifecycle || disposition.mode === 'busy') return;
+  if (disposition.mode === 'complete') {
+    const action = storefrontLifecycle.command.action;
+    await refreshStorefrontAfterLifecycle(action === 'ARCHIVE'
+      ? 'Storefront membership archived. It is no longer public, and its history was preserved.'
+      : 'Storefront membership restored privately. It was not republished.');
+    return;
+  }
+  if (disposition.mode === 'ambiguous') {
+    showStorefrontLifecycleMode('ambiguous');
+    setStorefrontLifecycleStatus('The server result is unknown. Do not navigate or edit the note. Retry the exact same request or explicitly abandon this attempt.', true);
+    $('#storefront-lifecycle-retry').focus();
+    return;
+  }
+  if (disposition.mode === 'correction') {
+    showStorefrontLifecycleMode('ready');
+    $('#storefront-lifecycle-confirm').checked = false;
+    setStorefrontLifecycleStatus('The lifecycle command was not accepted. Correct the audit note and confirm again; the next send will use a new request.', true);
+    $('#storefront-lifecycle-note').focus();
+    return;
+  }
+  if (disposition.mode === 'refresh') {
+    await refreshStorefrontAfterLifecycle(result.kind === 'conflict'
+      ? 'The membership changed. No override was attempted; review the refreshed storefront preview.'
+      : 'The lifecycle action was not completed. Review the refreshed storefront preview before trying again.', true);
+    return;
+  }
+  if (disposition.mode === 'unauthorized') {
+    closeStorefrontLifecycle();
+    announce('This session cannot archive or restore storefront memberships. No permission or reviewer access was added.', true);
+  }
+}
+
+const STOREFRONT_ORDER_MANIFEST_PAGE_SIZE = 100;
+
+function storefrontOrderingHasChanges() {
+  if (!storefrontOrdering || !Array.isArray(storefrontOrdering.items) || !Array.isArray(storefrontOrdering.originalIds)) return false;
+  const current = storefrontOrdering.items.map((item) => item.membership_id);
+  return current.length === storefrontOrdering.originalIds.length
+    && current.some((id, index) => id !== storefrontOrdering.originalIds[index]);
+}
+
+function setStorefrontOrderingStatus(message, error = false) {
+  const status = $('#storefront-ordering-status');
+  status.textContent = message;
+  status.className = error ? 'message error' : 'message notice';
+}
+
+function setStorefrontOrderingLocked(locked) {
+  for (const control of $('#storefront-ordering-list').querySelectorAll('button,input')) {
+    control.disabled = locked || control.dataset.orderBoundary === 'true';
+  }
+  $('#storefront-ordering-note').disabled = locked;
+  $('#storefront-ordering-confirm').disabled = locked;
+  $('#storefront-ordering-cancel').disabled = locked;
+  $('#storefront-ordering-submit').disabled = locked || !storefrontOrderingHasChanges() || storefrontOrdering?.unavailable === true;
+}
+
+function showStorefrontOrderingMode(mode) {
+  const ambiguous = mode === 'ambiguous';
+  const unverified = mode === 'unverified';
+  $('#storefront-ordering-retry').hidden = !ambiguous;
+  $('#storefront-ordering-abandon').hidden = !ambiguous;
+  $('#storefront-ordering-reload').hidden = !unverified;
+  $('#storefront-ordering-submit').hidden = ambiguous || unverified;
+  $('#storefront-ordering-cancel').hidden = ambiguous;
+  setStorefrontOrderingLocked(mode === 'loading' || mode === 'busy' || ambiguous || unverified);
+  if (ambiguous) {
+    $('#storefront-ordering-retry').disabled = false;
+    $('#storefront-ordering-abandon').disabled = false;
+  }
+  if (unverified) {
+    $('#storefront-ordering-reload').disabled = false;
+    $('#storefront-ordering-cancel').disabled = false;
+  }
+}
+
+function closeStorefrontOrdering({restoreFocus = true} = {}) {
+  const invoker = storefrontOrdering?.invoker;
+  orderingAttempts.abandon();
+  storefrontOrdering = null;
+  $('#storefront-ordering-dialog').close();
+  $('#storefront-ordering-list').replaceChildren();
+  $('#storefront-ordering-note').value = '';
+  $('#storefront-ordering-confirm').checked = false;
+  setStorefrontOrderingStatus('');
+  if (restoreFocus && typeof invoker?.focus === 'function') invoker.focus();
+}
+
+function orderingMove(index, destination, focusIndex = destination) {
+  if (!storefrontOrdering || storefrontOrdering.loading || storefrontOrdering.unavailable
+    || storefrontOrdering.savedUnverified || orderingAttempts.busy || orderingAttempts.ambiguous
+    || destination === index) return;
+  const moved = moveStorefrontMembershipOrder(storefrontOrdering.items, index, destination);
+  if (!moved) return;
+  storefrontOrdering.items = moved;
+  $('#storefront-ordering-confirm').checked = false;
+  renderStorefrontOrderingList();
+  const row = $('#storefront-ordering-list').children[focusIndex];
+  if (typeof row?.focus === 'function') row.focus();
+}
+
+function renderStorefrontOrderingList() {
+  const list = $('#storefront-ordering-list');
+  replace(list);
+  if (!storefrontOrdering || !Array.isArray(storefrontOrdering.items) || !storefrontOrdering.items.length) {
+    list.append(el('li', 'No memberships are recorded for this storefront.'));
+    setStorefrontOrderingLocked(false);
+    return;
+  }
+  const length = storefrontOrdering.items.length;
+  storefrontOrdering.items.forEach((item, index) => {
+    const row = el('li', null, {class: 'storefront-ordering-item', tabindex: '-1'});
+    row.dataset.state = item.publication_state;
+    const title = el('div', item.public_title || 'Untitled membership', {class: 'storefront-ordering-title'});
+    for (const [name, value] of Object.entries(safePreviewContentAttributes(item.locale, item.direction))) title.setAttribute(name, value);
+    const meta = el('p', `Position ${index + 1} of ${length} · ${item.publication_state} · ${item.storefront_slug}`, {class: 'storefront-ordering-meta', dir: 'ltr'});
+    const controls = el('div', null, {class: 'storefront-ordering-controls', dir: 'ltr'});
+    const home = el('button', 'Home', {type: 'button', class: 'secondary', disabled: index === 0, 'data-order-boundary': index === 0 ? 'true' : 'false'});
+    home.setAttribute('aria-label', `Move ${item.public_title || 'membership'} to first position`);
+    home.addEventListener('click', () => orderingMove(index, 0, 0));
+    const up = el('button', 'Move up', {type: 'button', class: 'secondary', disabled: index === 0, 'data-order-boundary': index === 0 ? 'true' : 'false'});
+    up.addEventListener('click', () => orderingMove(index, index - 1, index - 1));
+    const down = el('button', 'Move down', {type: 'button', class: 'secondary', disabled: index === length - 1, 'data-order-boundary': index === length - 1 ? 'true' : 'false'});
+    down.addEventListener('click', () => orderingMove(index, index + 1, index + 1));
+    const end = el('button', 'End', {type: 'button', class: 'secondary', disabled: index === length - 1, 'data-order-boundary': index === length - 1 ? 'true' : 'false'});
+    end.setAttribute('aria-label', `Move ${item.public_title || 'membership'} to last position`);
+    end.addEventListener('click', () => orderingMove(index, length - 1, length - 1));
+    const destinationId = `storefront-ordering-position-${index + 1}`;
+    const destination = el('input', null, {id: destinationId, type: 'number', min: '1', max: String(length), step: '1', value: String(index + 1), inputmode: 'numeric'});
+    const destinationLabel = el('label', 'Move to position', {for: destinationId});
+    destinationLabel.append(destination);
+    const move = el('button', 'Move', {type: 'button', class: 'secondary'});
+    move.addEventListener('click', () => {
+      const target = Number(destination.value);
+      if (Number.isSafeInteger(target) && target >= 1 && target <= length) orderingMove(index, target - 1, target - 1);
+      else {
+        setStorefrontOrderingStatus(`Choose a position from 1 to ${length}.`, true);
+        destination.focus();
+      }
+    });
+    row.addEventListener('keydown', (event) => {
+      if (!event.altKey) return;
+      const targets = {ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: length - 1};
+      if (!Object.hasOwn(targets, event.key) || targets[event.key] < 0 || targets[event.key] >= length) return;
+      event.preventDefault();
+      orderingMove(index, targets[event.key], targets[event.key]);
+    });
+    controls.append(home, up, down, end, destinationLabel, move);
+    row.append(title, meta, controls);
+    list.append(row);
+  });
+  setStorefrontOrderingLocked(false);
+}
+
+async function fetchCompleteStorefrontOrderManifest(slug) {
+  const paths = storefrontMembershipOrderPaths(slug);
+  if (!paths) throw Object.assign(new Error('Storefront membership order is unavailable.'), {status: 404});
+  const items = [];
+  const seen = new Set();
+  let orderVersion = null;
+  let total = null;
+  let pages = 1;
+  for (let page = 1; page <= pages; page += 1) {
+    const versionQuery = orderVersion == null ? '' : `&order_version=${encodeURIComponent(orderVersion)}`;
+    const raw = await api(`${paths.manifest}?page=${page}&page_size=${STOREFRONT_ORDER_MANIFEST_PAGE_SIZE}${versionQuery}`);
+    const normalized = validateStorefrontMembershipOrderPage(raw, slug, page, orderVersion);
+    if (!normalized) throw Object.assign(new Error('Storefront membership order is unavailable.'), {status: 503});
+    if (orderVersion == null) {
+      if (normalized.page_size !== STOREFRONT_ORDER_MANIFEST_PAGE_SIZE
+        || normalized.total > 5000 || normalized.pages > 50) {
+        throw Object.assign(new Error('Storefront membership order metadata is invalid.'), {status: 503});
+      }
+      orderVersion = normalized.order_version;
+      total = normalized.total;
+      pages = normalized.pages;
+    } else if (normalized.total !== total || normalized.pages !== pages) {
+      throw Object.assign(new Error('Storefront membership order changed during loading.'), {status: 409});
+    }
+    for (const item of normalized.items) {
+      if (seen.has(item.membership_id) || item.store_position !== items.length + 1) {
+        throw Object.assign(new Error('Storefront membership order is unavailable.'), {status: 503});
+      }
+      seen.add(item.membership_id);
+      items.push(item);
+    }
+  }
+  if (items.length !== total) throw Object.assign(new Error('Storefront membership order is unavailable.'), {status: 503});
+  return {orderVersion, total, items};
+}
+
+async function reloadStorefrontOrdering({conflict = false, saved = false} = {}) {
+  if (!storefrontOrdering) return false;
+  const state = storefrontOrdering;
+  const verifyingSavedOrder = saved || state.savedUnverified === true;
+  state.loading = true;
+  state.unavailable = false;
+  state.savedUnverified = verifyingSavedOrder;
+  $('#storefront-ordering-list').replaceChildren(el('li', 'Loading the complete version-pinned manifest…'));
+  setStorefrontOrderingStatus(verifyingSavedOrder
+    ? 'The membership order was saved. Verifying the complete current manifest before editing is enabled…'
+    : conflict
+      ? 'The order changed. Discarding staged changes and reloading every manifest page…'
+      : 'Loading every manifest page under one order version…');
+  showStorefrontOrderingMode('loading');
+  let result;
+  try {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        result = await fetchCompleteStorefrontOrderManifest(state.slug);
+        break;
+      } catch (error) {
+        if (error?.status === 409 && attempt === 0) continue;
+        throw error;
+      }
+    }
+  } catch (error) {
+    if (storefrontOrdering !== state) return false;
+    state.loading = false;
+    state.unavailable = true;
+    if (verifyingSavedOrder) {
+      state.savedUnverified = true;
+      showStorefrontOrderingMode('unverified');
+      setStorefrontOrderingStatus('The membership order was saved, but the complete current manifest could not be verified. Editing remains disabled until a fresh complete manifest succeeds.', true);
+      return false;
+    }
+    state.savedUnverified = false;
+    showStorefrontOrderingMode('ready');
+    if (error?.status === 401 || error?.status === 403) {
+      closeStorefrontOrdering({restoreFocus: false});
+      announce('This session cannot read storefront membership order. No permission was added.', true);
+      return false;
+    }
+    setStorefrontOrderingStatus(error?.status === 409
+      ? 'The order kept changing while the complete manifest loaded. Close and try again.'
+      : error?.status === 413
+        ? 'This storefront has more than 5000 memberships, beyond the server complete-command limit. Nothing was truncated or saved.'
+        : 'The complete storefront membership order is unavailable. Nothing was staged or saved.', true);
+    return false;
+  }
+  if (storefrontOrdering !== state) return false;
+  state.loading = false;
+  state.orderVersion = result.orderVersion;
+  state.items = [...result.items];
+  state.originalIds = result.items.map((item) => item.membership_id);
+  state.unavailable = false;
+  state.savedUnverified = false;
+  $('#storefront-ordering-note').value = '';
+  $('#storefront-ordering-confirm').checked = false;
+  renderStorefrontOrderingList();
+  showStorefrontOrderingMode('ready');
+  setStorefrontOrderingStatus(verifyingSavedOrder
+    ? `The saved membership order is verified at version ${result.orderVersion}. The complete manifest is current.`
+    : conflict
+      ? 'The complete current manifest was reloaded. Review it before staging a new order.'
+      : `Loaded all ${result.total} memberships at order version ${result.orderVersion}.`);
+  return true;
+}
+
+async function openStorefrontOrdering(invoker) {
+  if (publicationNavigationBlocked()) return;
+  const slug = storefrontPreview.slug;
+  if (!storefrontMembershipOrderPaths(slug)) return;
+  storefrontOrdering = {slug, invoker, loading: true, unavailable: false, savedUnverified: false, items: [], originalIds: [], orderVersion: null};
+  $('#storefront-ordering-store').textContent = `${storefrontLabel(slug)} · complete retained membership order`;
+  $('#storefront-ordering-note').value = '';
+  $('#storefront-ordering-confirm').checked = false;
+  $('#storefront-ordering-dialog').showModal();
+  await reloadStorefrontOrdering();
+}
+
+async function sendStorefrontOrdering({retry = false} = {}) {
+  if (!storefrontOrdering || storefrontOrdering.loading || orderingAttempts.busy) return;
+  let attempt = orderingAttempts.attempt;
+  if (!retry) {
+    if (!storefrontOrderingHasChanges()) {
+      setStorefrontOrderingStatus('Move at least one membership before saving.', true);
+      return;
+    }
+    const validation = validateStorefrontMembershipOrderingFields({
+      note: $('#storefront-ordering-note').value,
+      confirmed: $('#storefront-ordering-confirm').checked
+    });
+    if (!validation.valid) {
+      setStorefrontOrderingStatus(validation.message, true);
+      (validation.field === 'confirmation' ? $('#storefront-ordering-confirm') : $('#storefront-ordering-note')).focus();
+      return;
+    }
+    const paths = storefrontMembershipOrderPaths(storefrontOrdering.slug);
+    const body = createStorefrontMembershipOrderBody(
+      storefrontOrdering.orderVersion,
+      storefrontOrdering.items.map((item) => item.membership_id),
+      uuid(),
+      {note: validation.note}
+    );
+    if (!paths || !body) {
+      setStorefrontOrderingStatus('The complete membership order is no longer valid. Close and reload it.', true);
+      return;
+    }
+    attempt = {path: paths.command, body};
+  }
+  showStorefrontOrderingMode('busy');
+  setStorefrontOrderingStatus(retry ? 'Retrying the exact same complete reorder request…' : 'Saving the complete storefront membership order…');
+  const result = await orderingAttempts.submit(attempt);
+  const disposition = storefrontMembershipOrderingResultDisposition(result.kind);
+  if (!storefrontOrdering || disposition.mode === 'busy') return;
+  if (disposition.mode === 'complete') {
+    const refreshed = await reloadStorefrontOrdering({saved: true});
+    if (refreshed) {
+      setStorefrontOrderingStatus('Membership order saved and verified. The complete manifest and preview ranks were refreshed.');
+      await loadStorefrontPreview();
+    }
+    return;
+  }
+  if (disposition.mode === 'ambiguous') {
+    showStorefrontOrderingMode('ambiguous');
+    setStorefrontOrderingStatus('The server result is unknown. Do not navigate or change the order. Retry the exact same request or explicitly abandon this attempt.', true);
+    return;
+  }
+  if (result.status === 413) {
+    storefrontOrdering.unavailable = true;
+    showStorefrontOrderingMode('ready');
+    setStorefrontOrderingStatus('The complete permutation exceeds the server request limit. Nothing was saved; do not submit a truncated order.', true);
+    return;
+  }
+  if (disposition.mode === 'correction') {
+    $('#storefront-ordering-confirm').checked = false;
+    showStorefrontOrderingMode('ready');
+    setStorefrontOrderingStatus('The reorder was not accepted. Correct the audit note and reconfirm; the next save will use a new request identifier.', true);
+    $('#storefront-ordering-note').focus();
+    return;
+  }
+  if (disposition.mode === 'refresh') {
+    await reloadStorefrontOrdering({conflict: result.kind === 'conflict'});
+    return;
+  }
+  if (disposition.mode === 'unauthorized') {
+    closeStorefrontOrdering({restoreFocus: false});
+    announce('This session cannot reorder storefront memberships. No permission or reviewer access was added.', true);
+  }
+}
+
+async function loadStorefrontPreview() {
+  if (publicationNavigationBlocked()) return;
+  const slug = storefrontPreview.slug;
+  const page = storefrontPreview.page;
+  const request = previewRequests.start(slug, page);
+  const status = $('#storefront-preview-status');
+  $('#storefront-ordering-open').disabled = true;
+  const path = slug === 'hebrew-jewish'
+    ? '/api/admin/storefronts/hebrew-jewish/catalog-preview'
+    : '/api/admin/storefronts/catholic-christian/catalog-preview';
+  status.textContent = 'Loading catalog preview…';
+  const result = await resolveStorefrontPreview(request, api(`${path}?page=${page}`, {signal: request.signal}));
+  if (!request.current() || storefrontPreview.slug !== slug || storefrontPreview.page !== page) return;
+  if (result.state === 'stale') return;
+  if (result.state === 'error') {
+    $('#storefront-preview-panel').replaceChildren();
+    status.textContent = result.message;
+    return;
+  }
+  const payload = result.payload;
+  const orderAvailable = Number.isSafeInteger(payload.order_version) && payload.order_version >= 0
+    && payload.owner_workflow_controls === true;
+  $('#storefront-ordering-open').disabled = !orderAvailable;
+  renderStorefrontPreview($('#storefront-preview-panel'), payload, {
+    onCommand: openStorefrontCommand,
+    onAuthor: openStorefrontAuthoring,
+    onSeo: openStorefrontSeo,
+    onLifecycle: openStorefrontLifecycle
+  });
+  const counts = payload.counts || {};
+  status.textContent = payload.total
+    ? `${payload.total} recorded memberships. Published ${counts.PUBLISHED || 0}. Draft ${counts.DRAFT || 0}. Unpublished ${counts.UNPUBLISHED || 0}.`
+    : (payload.empty_state || 'No catalog memberships are recorded for this storefront.');
+  $('#storefront-preview-summary').textContent = payload.total
+    ? `Showing ${payload.showing_from}–${payload.showing_to} of ${payload.total}`
+    : 'No catalog memberships are recorded for this storefront.';
+  $('#storefront-preview-previous').disabled = payload.page <= 1;
+  $('#storefront-preview-next').disabled = payload.page >= payload.pages;
+}
+
+function selectStorefrontPreview(slug) {
+  if (publicationNavigationBlocked()) return;
+  if (slug !== 'catholic-christian' && slug !== 'hebrew-jewish') return;
+  if (storefrontOrdering) closeStorefrontOrdering({restoreFocus: false});
+  storefrontPreview.slug = slug;
+  storefrontPreview.page = 1;
+  for (const tab of document.querySelectorAll('.storefront-tab')) {
+    const selected = tab.dataset.storefrontSlug === slug;
+    tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  $('#storefront-preview-panel').setAttribute('aria-labelledby', slug === 'hebrew-jewish' ? 'storefront-tab-hebrew' : 'storefront-tab-catholic');
+  void loadStorefrontPreview();
+}
+
 async function switchView(view) {
+  if (publicationNavigationBlocked()) return;
+  if (storefrontOrdering) closeStorefrontOrdering({restoreFocus: false});
   if (view !== 'artwork' && currentDirtyCards().length && !guardNavigation()) return;
   for (const node of document.querySelectorAll('.app-view')) node.hidden = node.id !== `${view}-view`;
   for (const tab of document.querySelectorAll('.nav-tab')) tab.classList.toggle('active', tab.dataset.view === view);
   if (view === 'settings') await loadSettings();
   if (view === 'orders') await loadOrders();
+  if (view === 'storefront-preview') await loadStorefrontPreview();
 }
 
 $('#catalog-controls').addEventListener('submit', event => {
@@ -1589,8 +2901,127 @@ $('#add-packing-profile').addEventListener('click', () => { state.packingProfile
 $('#previous-orders').addEventListener('click', () => { state.ordersPage--; void loadOrders(); });
 $('#next-orders').addEventListener('click', () => { state.ordersPage++; void loadOrders(); });
 for (const tab of document.querySelectorAll('.nav-tab')) tab.addEventListener('click', () => void switchView(tab.dataset.view));
-$('#sign-out').addEventListener('click', async () => { try { await getAuth()?.signOut(); } finally { location.reload(); } });
-window.addEventListener('beforeunload', event => { if (hasDirtyCards()) { event.preventDefault(); event.returnValue = ''; } });
+for (const tab of document.querySelectorAll('.storefront-tab')) tab.addEventListener('click', () => selectStorefrontPreview(tab.dataset.storefrontSlug));
+document.querySelector('#storefront-preview-view [role="tablist"]')?.addEventListener('keydown', (event) => {
+  if (publicationNavigationBlocked()) { event.preventDefault(); return; }
+  const tablist = event.currentTarget;
+  const next = activateStorefrontTabKey([...tablist.querySelectorAll('[role="tab"]')], event.key);
+  if (!next) return;
+  event.preventDefault();
+  selectStorefrontPreview(next.dataset.storefrontSlug);
+});
+$('#storefront-preview-refresh').addEventListener('click', () => void loadStorefrontPreview());
+$('#storefront-preview-previous').addEventListener('click', () => { if (!publicationNavigationBlocked() && storefrontPreview.page > 1) { storefrontPreview.page -= 1; void loadStorefrontPreview(); } });
+$('#storefront-preview-next').addEventListener('click', () => { if (!publicationNavigationBlocked()) { storefrontPreview.page += 1; void loadStorefrontPreview(); } });
+$('#storefront-ordering-open').addEventListener('click', (event) => void openStorefrontOrdering(event.currentTarget));
+$('#storefront-ordering-form').addEventListener('submit', (event) => { event.preventDefault(); void sendStorefrontOrdering(); });
+$('#storefront-ordering-cancel').addEventListener('click', () => {
+  if (!storefrontOrdering?.loading && !orderingAttempts.busy && !orderingAttempts.ambiguous) closeStorefrontOrdering();
+});
+$('#storefront-ordering-retry').addEventListener('click', () => void sendStorefrontOrdering({retry: true}));
+$('#storefront-ordering-reload').addEventListener('click', async () => {
+  if (!storefrontOrdering?.savedUnverified || storefrontOrdering.loading || orderingAttempts.busy || orderingAttempts.ambiguous) return;
+  const refreshed = await reloadStorefrontOrdering({saved: true});
+  if (refreshed) await loadStorefrontPreview();
+});
+$('#storefront-ordering-abandon').addEventListener('click', () => {
+  if (orderingAttempts.busy || !orderingAttempts.ambiguous) return;
+  const slug = storefrontOrdering?.slug;
+  closeStorefrontOrdering({restoreFocus: false});
+  if (slug === storefrontPreview.slug) void loadStorefrontPreview();
+  announce('The unresolved membership-order attempt was explicitly abandoned. The preview is being refreshed before another reorder.', true);
+});
+$('#storefront-ordering-dialog').addEventListener('cancel', (event) => {
+  event.preventDefault();
+  if (!storefrontOrdering?.loading && !orderingAttempts.busy && !orderingAttempts.ambiguous) closeStorefrontOrdering();
+});
+$('#storefront-ordering-dialog').addEventListener('click', (event) => {
+  if (event.target !== $('#storefront-ordering-dialog')) return;
+  event.preventDefault();
+  if (!storefrontOrdering?.loading && !orderingAttempts.busy && !orderingAttempts.ambiguous) closeStorefrontOrdering();
+});
+$('#storefront-authoring-direction').addEventListener('change', applyStorefrontAuthoringContentDirection);
+$('#storefront-authoring-form').addEventListener('submit', (event) => { event.preventDefault(); void sendStorefrontAuthoring(); });
+$('#storefront-authoring-cancel').addEventListener('click', () => {
+  if (!authoringAttempts.busy && !authoringAttempts.ambiguous) closeStorefrontAuthoring();
+});
+$('#storefront-authoring-retry').addEventListener('click', () => void sendStorefrontAuthoring({retry: true}));
+$('#storefront-authoring-abandon').addEventListener('click', () => {
+  if (authoringAttempts.busy || !authoringAttempts.ambiguous) return;
+  void refreshStorefrontAfterAuthoring('The unresolved authoring attempt was explicitly abandoned. Review the refreshed preview before another save.', true);
+});
+$('#storefront-authoring-dialog').addEventListener('cancel', (event) => {
+  event.preventDefault();
+  if (!authoringAttempts.busy && !authoringAttempts.ambiguous) closeStorefrontAuthoring();
+});
+$('#storefront-authoring-dialog').addEventListener('click', (event) => {
+  if (event.target !== $('#storefront-authoring-dialog')) return;
+  event.preventDefault();
+  if (!authoringAttempts.busy && !authoringAttempts.ambiguous) closeStorefrontAuthoring();
+});
+for (const selector of ['#storefront-seo-title', '#storefront-seo-description']) {
+  $(selector).addEventListener('input', () => updateStorefrontSeoPreview({resetConfirmation: true}));
+}
+$('#storefront-seo-note').addEventListener('input', () => { $('#storefront-seo-confirm').checked = false; });
+$('#storefront-seo-form').addEventListener('submit', (event) => { event.preventDefault(); void sendStorefrontSeo(); });
+$('#storefront-seo-cancel').addEventListener('click', () => {
+  if (!seoAttempts.busy && !seoAttempts.ambiguous) closeStorefrontSeo();
+});
+$('#storefront-seo-retry').addEventListener('click', () => void sendStorefrontSeo({retry: true}));
+$('#storefront-seo-abandon').addEventListener('click', () => {
+  if (seoAttempts.busy || !seoAttempts.ambiguous) return;
+  void refreshStorefrontAfterSeo('The unresolved SEO attempt was explicitly abandoned. Review the refreshed preview before another save.', true);
+});
+$('#storefront-seo-dialog').addEventListener('cancel', (event) => {
+  event.preventDefault();
+  if (!seoAttempts.busy && !seoAttempts.ambiguous) closeStorefrontSeo();
+});
+$('#storefront-seo-dialog').addEventListener('click', (event) => {
+  if (event.target !== $('#storefront-seo-dialog')) return;
+  event.preventDefault();
+  if (!seoAttempts.busy && !seoAttempts.ambiguous) closeStorefrontSeo();
+});
+$('#storefront-command-form').addEventListener('submit', (event) => { event.preventDefault(); void sendStorefrontCommand(); });
+$('#storefront-command-cancel').addEventListener('click', () => { if (!publicationNavigationBlocked()) closeStorefrontCommand(); });
+$('#storefront-command-retry').addEventListener('click', () => void sendStorefrontCommand({retry: true}));
+$('#storefront-command-abandon').addEventListener('click', () => {
+  if (publicationAttempts.busy || !publicationAttempts.ambiguous) return;
+  void refreshStorefrontAfterCommand('The unresolved attempt was explicitly abandoned. Review the refreshed preview before another action.', true);
+});
+$('#storefront-command-dialog').addEventListener('cancel', (event) => {
+  event.preventDefault();
+  if (!publicationNavigationBlocked()) closeStorefrontCommand();
+});
+$('#storefront-command-dialog').addEventListener('click', (event) => {
+  if (event.target !== $('#storefront-command-dialog')) return;
+  event.preventDefault();
+  if (!publicationNavigationBlocked()) closeStorefrontCommand();
+});
+$('#storefront-lifecycle-form').addEventListener('submit', (event) => { event.preventDefault(); void sendStorefrontLifecycle(); });
+$('#storefront-lifecycle-cancel').addEventListener('click', () => {
+  if (!lifecycleAttempts.busy && !lifecycleAttempts.ambiguous) closeStorefrontLifecycle();
+});
+$('#storefront-lifecycle-retry').addEventListener('click', () => void sendStorefrontLifecycle({retry: true}));
+$('#storefront-lifecycle-abandon').addEventListener('click', () => {
+  if (lifecycleAttempts.busy || !lifecycleAttempts.ambiguous) return;
+  void refreshStorefrontAfterLifecycle('The unresolved lifecycle attempt was explicitly abandoned. Review the refreshed preview before another action.', true);
+});
+$('#storefront-lifecycle-dialog').addEventListener('cancel', (event) => {
+  event.preventDefault();
+  if (!lifecycleAttempts.busy && !lifecycleAttempts.ambiguous) closeStorefrontLifecycle();
+});
+$('#storefront-lifecycle-dialog').addEventListener('click', (event) => {
+  if (event.target !== $('#storefront-lifecycle-dialog')) return;
+  event.preventDefault();
+  if (!lifecycleAttempts.busy && !lifecycleAttempts.ambiguous) closeStorefrontLifecycle();
+});
+$('#sign-out').addEventListener('click', async () => {
+  if (publicationNavigationBlocked()) return;
+  try { await getAuth()?.signOut(); } finally { location.reload(); }
+});
+window.addEventListener('beforeunload', event => {
+  if (hasDirtyCards() || publicationNavigationBlocked()) { event.preventDefault(); event.returnValue = ''; }
+});
 
 void Promise.all([loadSettings(), loadArtworks()]);
 

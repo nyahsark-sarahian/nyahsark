@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test public-worker/test/*.test.mjs admin/test/*.test.mjs admin/ui/*.test.mjs payment-provider/stripe/test/*.test.mjs payment-provider/shipping-sandbox/test/*.test.mjs payment-provider/tax-sandbox/test/*.test.mjs",
+    "test": "node --test public-worker/test/*.test.mjs admin/test/*.test.mjs admin/ui/*.test.mjs payment-provider/stripe/test/*.test.mjs payment-provider/shipping-sandbox/test/*.test.mjs payment-provider/tax-sandbox/test/*.test.mjs platform/test/*.test.mjs",
+    "test:platform": "node --test platform/test/*.test.mjs",
     "test:storefront": "node --test public-worker/test/*.test.mjs",
     "test:admin": "node --test admin/test/*.test.mjs admin/ui/*.test.mjs",
     "test:payments": "node --test payment-provider/stripe/test/*.test.mjs payment-provider/shipping-sandbox/test/*.test.mjs payment-provider/tax-sandbox/test/*.test.mjs",

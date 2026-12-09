@@ -1,0 +1,9 @@
+{
+  "name": "Nyah's Ark",
+  "short_name": "Nyah's Ark",
+  "start_url": "/platform",
+  "display": "standalone",
+  "background_color": "#fff7fb",
+  "theme_color": "#63295f",
+  "lang": "en"
+}

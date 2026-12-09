@@ -91,6 +91,9 @@ export default function App() {
                 : `${view.beadGuide?.decadeName || 'Introduction'} · ${view.beadGuide?.prayerName || 'Sign of the Cross'} · bead ${view.bead} of ${view.totalBeads}`}
             </Muted>
             <Muted>Illuminated beads: no. Hardware: unavailable. Offline checkpoint: {view.offlineCheckpoint ? 'yes' : 'no'}.</Muted>
+            {view.prayerComplete ? view.mysteries.map((name) => (
+              <Card key={name} title={name} meta={name === view.mystery ? 'Selected mystery' : 'Tap to select next mystery'} onPress={() => setView({...shell.selectMystery(name)})} />
+            )) : null}
             <PrimaryButton
               label="Advance bead"
               onPress={() => run(() => shell.advanceBead())}
@@ -150,7 +153,7 @@ export default function App() {
               <Card
                 key={item.session_id}
                 title={item.title}
-                meta={`${item.mystery_set} · ${item.participant_count} joined · tap to join`}
+                meta={`${item.mystery_set} · ${item.participant_count} joined · ${(view.joinedLiveIds || []).includes(item.session_id) ? 'joined · tap to refresh' : 'tap to join'} · individuals not listed`}
                 onPress={() => run(() => shell.joinLiveSession(item.session_id))}
               />
             ))}

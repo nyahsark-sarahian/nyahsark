@@ -238,7 +238,8 @@ export default function App() {
                 key={plan.plan_id}
                 title={`${plan.cadence} · ${(plan.amount_cents / 100).toFixed(2)}`}
                 meta={`${plan.status} · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))}`}
-                onPress={plan.status === 'ACTIVE' ? () => run(() => shell.pausePlan(plan.plan_id, plan.version)) : plan.status === 'PAUSED' ? () => run(() => shell.resumePlan(plan.plan_id, plan.version)) : undefined}
+                onPress={() => setView({...shell.openPlan(plan.plan_id)})}
+                accessibilityHint="Open uncharged plan"
               />
             ))}
             {view.plans.some((plan) => plan.status === 'ACTIVE') ? (
@@ -258,6 +259,49 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'plan' ? (
+          <>
+            <Body>Uncharged recurring plan</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedPlan ? (
+              <Card
+                title={`${view.selectedPlan.cadence} · ${(view.selectedPlan.amount_cents / 100).toFixed(2)}`}
+                meta={`${view.selectedPlan.status} · scheduled charge: ${String(Boolean(view.selectedPlan.scheduled_charge_enabled))} · charged: false`}
+              />
+            ) : null}
+            {view.selectedPlan?.status === 'ACTIVE' ? (
+              <PrimaryButton
+                label="Pause plan"
+                onPress={() => run(() => shell.pausePlan(view.selectedPlan.plan_id, view.selectedPlan.version))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedPlan?.status === 'PAUSED' ? (
+              <PrimaryButton
+                label="Resume plan"
+                onPress={() => run(() => shell.resumePlan(view.selectedPlan.plan_id, view.selectedPlan.version))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedPlan?.status === 'ACTIVE' ? (
+              <PrimaryButton
+                label="Change plan amount"
+                onPress={() => run(() => shell.changeFirstPlanAmount())}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedPlan && (view.selectedPlan.status === 'ACTIVE' || view.selectedPlan.status === 'PAUSED') ? (
+              <PrimaryButton
+                label="Cancel plan"
+                onPress={() => run(() => shell.cancelPlan(view.selectedPlan.plan_id, view.selectedPlan.version))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All plans" onPress={() => run(() => shell.openPlans())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

@@ -96,6 +96,7 @@ export function createRosaryShell({session, client} = {}) {
   let groups = [];
   let openGroups = [];
   let liveSessions = [];
+  let joinedLiveIds = [];
   let devices = [];
   let groupName = 'Local prayer circle';
   let error = null;
@@ -136,6 +137,7 @@ export function createRosaryShell({session, client} = {}) {
       groups,
       openGroups,
       liveSessions,
+      joinedLiveIds,
       devices,
       groupName,
       emptyLabel: emptyLabel(),
@@ -201,6 +203,7 @@ export function createRosaryShell({session, client} = {}) {
       groups = [];
       openGroups = [];
       liveSessions = [];
+      joinedLiveIds = [];
       devices = [];
       error = null;
       status = APP_NOTICE;
@@ -392,18 +395,31 @@ export function createRosaryShell({session, client} = {}) {
     },
     async joinLiveSession(sessionId) {
       return run(async () => {
-        const joined = await client.joinLiveSession({
-          requestId: newRequestId('ros'),
-          sessionId
-        });
-        if (joined.individual_enumeration || joined.hardware) {
-          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        route = 'live';
+        if (joinedLiveIds.includes(sessionId)) {
+          const payload = await client.listLiveSessions();
+          liveSessions = Array.isArray(payload.items) ? payload.items : [];
+          phase = 'success';
+          status = 'Already joined. Counts are coarse. Individuals are not listed.';
+          return;
         }
+        try {
+          const joined = await client.joinLiveSession({
+            requestId: newRequestId('ros'),
+            sessionId
+          });
+          if (joined.individual_enumeration || joined.hardware) {
+            throw new Error('Rosary app refused a hardware or enumeration claim.');
+          }
+        } catch (caught) {
+          if (!/already joined/i.test(caught.message || '')) throw caught;
+        }
+        if (!joinedLiveIds.includes(sessionId)) joinedLiveIds = [...joinedLiveIds, sessionId];
         const payload = await client.listLiveSessions();
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
         route = 'live';
         phase = 'success';
-        status = 'Joined coordinated prayer. Participant counts only.';
+        status = 'Joined coordinated prayer. Participant counts only. Individuals are not listed.';
       });
     },
     async openDevices() {

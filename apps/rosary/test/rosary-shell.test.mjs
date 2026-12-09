@@ -164,6 +164,10 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(joinedLive.phase, 'success');
     assert.ok(joinedLive.liveSessions[0].participant_count >= 1);
     assert.equal(joinedLive.hardware.available, false);
+    assert.ok(joinedLive.joinedLiveIds.includes(liveListed.liveSessions[0].session_id));
+    const again = await shell.joinLiveSession(liveListed.liveSessions[0].session_id);
+    assert.equal(again.phase, 'success');
+    assert.match(again.status, /already joined/i);
   } finally {
     api.close();
   }

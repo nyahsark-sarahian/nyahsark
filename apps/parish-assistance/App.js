@@ -41,6 +41,8 @@ export default function App() {
   }
 
   const accepted = (view.selected?.assignments || []).find((item) => item.state === 'ACCEPTED');
+  const requestCompleted = (view.selected?.status_events || []).some((item) => item.to_status === 'COMPLETED');
+  const requestCancelled = (view.selected?.status_events || []).some((item) => item.to_status === 'CANCELLED');
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -68,7 +70,7 @@ export default function App() {
               <Card
                 key={item.request_id}
                 title={item.status}
-                meta={item.summary}
+                meta={`${item.category_id || 'Request'} · ${item.summary}`}
                 onPress={() => run(() => shell.openNotices(item.request_id))}
               />
             ))}
@@ -180,7 +182,7 @@ export default function App() {
                   : () => run(() => shell.openAppointment(item.appointment_id))}
               />
             ))}
-            {accepted ? (
+            {accepted && !requestCompleted && !requestCancelled ? (
               <>
                 <Body>Appointment contact</Body>
                 {view.contactModes.map((mode) => (
@@ -215,7 +217,7 @@ export default function App() {
             {view.returnRoute === 'queue' ? (
               <PrimaryButton label="Back to minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
             ) : null}
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
 

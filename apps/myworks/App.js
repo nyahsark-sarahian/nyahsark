@@ -120,7 +120,13 @@ export default function App() {
             <Field label="Subject" value={view.testimonyQuery} onChangeText={(value) => setView({...shell.setTestimonyQuery(value)})} />
             <PrimaryButton label="Search testimonies" onPress={() => run(() => shell.openTestimonies())} />
             {(view.testimonies || []).map((item) => (
-              <Card key={item.testimony_id} title={item.title} meta={`${item.speaker_role} · ${(item.subject_tags || []).join(', ')}`} />
+              <Card
+                key={item.testimony_id}
+                title={item.title}
+                meta={`${item.speaker_role} · ${(item.subject_tags || []).join(', ')}`}
+                onPress={() => setView({...shell.openTestimony(item.testimony_id)})}
+                accessibilityHint="Open published testimony"
+              />
             ))}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
@@ -230,8 +236,9 @@ export default function App() {
               <Card
                 key={item.opportunity_id}
                 title={item.title}
-                meta={`${item.work_category} · ${item.signup_count}/${item.capacity} · tap to request signup`}
-                onPress={() => run(() => shell.signupOpportunity(item.opportunity_id))}
+                meta={`${item.work_category} · ${item.signup_count}/${item.capacity} · tap to open`}
+                onPress={() => setView({...shell.openOpportunity(item.opportunity_id)})}
+                accessibilityHint="Open mercy opportunity"
               />
             ))}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
@@ -243,8 +250,60 @@ export default function App() {
             <Body>Learn</Body>
             <Muted>{view.status}</Muted>
             {view.learn.map((item) => (
-              <Card key={item.resource_id} title={item.title} meta={`${item.resource_kind} · ${item.summary}`} />
+              <Card
+                key={item.resource_id}
+                title={item.title}
+                meta={`${item.resource_kind} · ${item.summary}`}
+                onPress={() => setView({...shell.openLearnDetail(item.resource_id)})}
+                accessibilityHint="Open published resource"
+              />
             ))}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'opportunity' ? (
+          <>
+            <Body>Mercy opportunity. Signup is requested, not dispatched.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedOpportunity?.title || 'Opportunity'}
+              meta={`${view.selectedOpportunity?.work_category || ''} · ${view.selectedOpportunity?.signup_count || 0}/${view.selectedOpportunity?.capacity || 0} · dispatch: false`}
+            />
+            {view.selectedOpportunity?.opportunity_id ? (
+              <PrimaryButton
+                label="Request volunteer signup"
+                onPress={() => run(() => shell.signupOpportunity(view.selectedOpportunity.opportunity_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All opportunities" onPress={() => run(() => shell.openOpportunities())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'learn-detail' ? (
+          <>
+            <Body>Published educational resource</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedLearn?.title || 'Resource'}
+              meta={`${view.selectedLearn?.resource_kind || ''} · ${view.selectedLearn?.summary || ''} · dispatch: false`}
+            />
+            <PrimaryButton label="All resources" onPress={() => run(() => shell.openLearn())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'testimony' ? (
+          <>
+            <Body>Published lay testimony. Not dispatched.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedTestimony?.title || 'Testimony'}
+              meta={`${view.selectedTestimony?.speaker_role || ''} · ${(view.selectedTestimony?.subject_tags || []).join(', ')}`}
+            />
+            <PrimaryButton label="All testimonies" onPress={() => run(() => shell.openTestimonies())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

@@ -30,7 +30,10 @@ export function createMyWorksShell({session, client} = {}) {
   let priestQueue = [];
   let intentions = [];
   let opportunities = [];
+  let selectedOpportunity = null;
   let learn = [];
+  let selectedLearn = null;
+  let selectedTestimony = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -48,7 +51,10 @@ export function createMyWorksShell({session, client} = {}) {
       case 'request-detail': return 'Choose a request first.';
       case 'intentions': return 'No private prayer intention yet.';
       case 'opportunities': return 'No open mercy opportunity yet.';
+      case 'opportunity': return 'Choose a mercy opportunity first.';
       case 'learn': return 'No published resource yet.';
+      case 'learn-detail': return 'Choose a published resource first.';
+      case 'testimony': return 'Choose a published testimony first.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -77,7 +83,10 @@ export function createMyWorksShell({session, client} = {}) {
       priestQueue,
       intentions,
       opportunities,
+      selectedOpportunity,
       learn,
+      selectedLearn,
+      selectedTestimony,
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -172,7 +181,10 @@ export function createMyWorksShell({session, client} = {}) {
       priestQueue = [];
       intentions = [];
       opportunities = [];
+      selectedOpportunity = null;
       learn = [];
+      selectedLearn = null;
+      selectedTestimony = null;
       notes = '';
       intentionText = '';
       error = null;
@@ -389,6 +401,16 @@ export function createMyWorksShell({session, client} = {}) {
           : 'No open mercy opportunity yet.';
       });
     },
+    openOpportunity(opportunityId) {
+      selectedOpportunity = opportunities.find((item) => item.opportunity_id === opportunityId) || null;
+      route = 'opportunity';
+      phase = selectedOpportunity ? 'success' : 'empty';
+      error = null;
+      status = selectedOpportunity
+        ? 'Mercy opportunity. Signup is requested, not dispatched.'
+        : 'Choose a mercy opportunity first.';
+      return view();
+    },
     async signupOpportunity(opportunityId) {
       return run(async () => {
         const created = await client.signupOpportunity({
@@ -398,7 +420,8 @@ export function createMyWorksShell({session, client} = {}) {
         if (created.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
         const payload = await client.listOpportunities({workCategory});
         opportunities = Array.isArray(payload.items) ? payload.items : [];
-        route = 'opportunities';
+        selectedOpportunity = opportunities.find((item) => item.opportunity_id === opportunityId) || selectedOpportunity;
+        route = 'opportunity';
         phase = 'success';
         status = 'Volunteer signup requested. A human still reviews it.';
       });
@@ -414,6 +437,26 @@ export function createMyWorksShell({session, client} = {}) {
           ? 'Published educational resources only.'
           : 'No published resource yet.';
       });
+    },
+    openLearnDetail(resourceId) {
+      selectedLearn = learn.find((item) => item.resource_id === resourceId) || null;
+      route = 'learn-detail';
+      phase = selectedLearn ? 'success' : 'empty';
+      error = null;
+      status = selectedLearn
+        ? 'Published educational resource. Not dispatched.'
+        : 'Choose a published resource first.';
+      return view();
+    },
+    openTestimony(testimonyId) {
+      selectedTestimony = testimonies.find((item) => item.testimony_id === testimonyId) || null;
+      route = 'testimony';
+      phase = selectedTestimony ? 'success' : 'empty';
+      error = null;
+      status = selectedTestimony
+        ? 'Published lay testimony. Not dispatched.'
+        : 'Choose a published testimony first.';
+      return view();
     },
     async refreshProfile() {
       return run(async () => {

@@ -28,6 +28,7 @@ export function createOffertoryShell({client, session} = {}) {
   let budget = null;
   let budgetText = '1000.00';
   let plans = [];
+  let selectedPlan = null;
   let confirmation = null;
   let statement = null;
   let intents = [];
@@ -47,6 +48,7 @@ export function createOffertoryShell({client, session} = {}) {
       case 'saved': return 'No saved parish yet.';
       case 'budget': return 'No uncharged budget is recorded for this year.';
       case 'plans': return 'No uncharged recurring plan yet.';
+      case 'plan': return 'Choose a recorded plan first.';
       case 'intents': return 'No named uncharged intent yet.';
       case 'history': return 'No recorded give-intent or named intent yet.';
       case 'statement': return 'No recorded intents for this year.';
@@ -77,6 +79,7 @@ export function createOffertoryShell({client, session} = {}) {
       budget,
       budgetText,
       plans,
+      selectedPlan,
       confirmation,
       confirmationFundName: funds.find((fund) => fund.fund_id === confirmation?.fund_id)?.display_name
         || selectedParish?.display_name
@@ -106,6 +109,21 @@ export function createOffertoryShell({client, session} = {}) {
       error = caught.message;
       return view();
     }
+  }
+
+  async function refreshPlanList(preferPlanId, listStatus) {
+    const listed = await client.listRecurringPlans();
+    plans = Array.isArray(listed.items) ? listed.items : [];
+    const keepId = preferPlanId || selectedPlan?.plan_id;
+    selectedPlan = keepId ? plans.find((item) => item.plan_id === keepId) || null : null;
+    if (selectedPlan) {
+      route = 'plan';
+      phase = 'success';
+    } else {
+      route = 'plans';
+      phase = plans.length ? 'success' : 'empty';
+    }
+    status = listStatus;
   }
 
   return {
@@ -166,6 +184,7 @@ export function createOffertoryShell({client, session} = {}) {
       savedParishes = [];
       budget = null;
       plans = [];
+      selectedPlan = null;
       confirmation = null;
       statement = null;
       intents = [];
@@ -375,6 +394,7 @@ export function createOffertoryShell({client, session} = {}) {
     async openPlans() {
       return run(async () => {
         route = 'plans';
+        selectedPlan = null;
         const listed = await client.listRecurringPlans();
         plans = Array.isArray(listed.items) ? listed.items : [];
         phase = plans.length ? 'success' : 'empty';
@@ -382,6 +402,21 @@ export function createOffertoryShell({client, session} = {}) {
           ? 'Recorded plans only. No scheduled charge is enabled.'
           : 'No uncharged recurring plan yet.';
       });
+    },
+    openPlan(planId) {
+      selectedPlan = plans.find((item) => item.plan_id === planId) || null;
+      if (!selectedPlan) {
+        route = 'plan';
+        phase = 'empty';
+        error = null;
+        status = 'Choose a recorded plan first.';
+        return view();
+      }
+      route = 'plan';
+      phase = 'success';
+      error = null;
+      status = `${selectedPlan.cadence} plan. Scheduled charge stays disabled. Nothing was charged.`;
+      return view();
     },
     async reloadConfirmation() {
       return run(async () => {
@@ -438,11 +473,7 @@ export function createOffertoryShell({client, session} = {}) {
           expectedVersion,
           action: 'PAUSE'
         }));
-        const listed = await client.listRecurringPlans();
-        plans = Array.isArray(listed.items) ? listed.items : [];
-        route = 'plans';
-        phase = plans.length ? 'success' : 'empty';
-        status = 'Plan paused. Scheduled charge stays disabled.';
+        await refreshPlanList(planId, 'Plan paused. Scheduled charge stays disabled.');
       });
     },
     async resumePlan(planId, expectedVersion, effectiveFrom = '2026-12-15') {
@@ -454,11 +485,7 @@ export function createOffertoryShell({client, session} = {}) {
           action: 'RESUME',
           effectiveFrom
         }));
-        const listed = await client.listRecurringPlans();
-        plans = Array.isArray(listed.items) ? listed.items : [];
-        route = 'plans';
-        phase = plans.length ? 'success' : 'empty';
-        status = 'Plan resumed. Scheduled charge stays disabled.';
+        await refreshPlanList(planId, 'Plan resumed. Scheduled charge stays disabled.');
       });
     },
     async changePlanAmount(planId, expectedVersion, amountCents) {
@@ -470,16 +497,12 @@ export function createOffertoryShell({client, session} = {}) {
           action: 'CHANGE_AMOUNT',
           amountCents
         }));
-        const listed = await client.listRecurringPlans();
-        plans = Array.isArray(listed.items) ? listed.items : [];
-        route = 'plans';
-        phase = plans.length ? 'success' : 'empty';
-        status = 'Plan amount changed. Nothing was charged.';
+        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.');
       });
     },
     async changeFirstPlanAmount() {
       return run(async () => {
-        const plan = plans.find((item) => item.status === 'ACTIVE');
+        const plan = selectedPlan?.status === 'ACTIVE' ? selectedPlan : plans.find((item) => item.status === 'ACTIVE');
         if (!plan) throw new Error('No active plan.');
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
@@ -490,11 +513,7 @@ export function createOffertoryShell({client, session} = {}) {
           action: 'CHANGE_AMOUNT',
           amountCents
         }));
-        const listed = await client.listRecurringPlans();
-        plans = Array.isArray(listed.items) ? listed.items : [];
-        route = 'plans';
-        phase = plans.length ? 'success' : 'empty';
-        status = 'Plan amount changed. Nothing was charged.';
+        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.');
       });
     },
     async changePlanSchedule(planId, expectedVersion, monthDay, effectiveFrom = '2026-12-15') {
@@ -507,11 +526,7 @@ export function createOffertoryShell({client, session} = {}) {
           monthDay,
           effectiveFrom
         }));
-        const listed = await client.listRecurringPlans();
-        plans = Array.isArray(listed.items) ? listed.items : [];
-        route = 'plans';
-        phase = plans.length ? 'success' : 'empty';
-        status = 'Plan schedule changed. Nothing was charged.';
+        await refreshPlanList(planId, 'Plan schedule changed. Nothing was charged.');
       });
     },
     async changePlanWeekday(planId, expectedVersion, weekday, effectiveFrom = '2026-12-15') {
@@ -524,11 +539,7 @@ export function createOffertoryShell({client, session} = {}) {
           weekday,
           effectiveFrom
         }));
-        const listed = await client.listRecurringPlans();
-        plans = Array.isArray(listed.items) ? listed.items : [];
-        route = 'plans';
-        phase = plans.length ? 'success' : 'empty';
-        status = 'Weekly plan weekday changed. Nothing was charged.';
+        await refreshPlanList(planId, 'Weekly plan weekday changed. Nothing was charged.');
       });
     },
     async cancelPlan(planId, expectedVersion) {
@@ -539,11 +550,7 @@ export function createOffertoryShell({client, session} = {}) {
           expectedVersion,
           action: 'CANCEL'
         }));
-        const listed = await client.listRecurringPlans();
-        plans = Array.isArray(listed.items) ? listed.items : [];
-        route = 'plans';
-        phase = plans.length ? 'success' : 'empty';
-        status = 'Plan cancelled. Nothing was charged.';
+        await refreshPlanList(planId, 'Plan cancelled. Nothing was charged.');
       });
     },
     async openIntents() {

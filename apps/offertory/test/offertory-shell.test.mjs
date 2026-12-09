@@ -193,11 +193,16 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(plan.plans[0].charged, false);
     assert.equal(plan.plans[0].scheduled_charge_enabled, false);
     assert.equal(plan.plans[0].payment_attempted, false);
+    const openedPlan = shell.openPlan(plan.plans[0].plan_id);
+    assert.equal(openedPlan.route, 'plan');
+    assert.equal(openedPlan.selectedPlan.scheduled_charge_enabled, false);
     const scheduled = await shell.changePlanSchedule(plan.plans[0].plan_id, plan.plans[0].version, 15);
     assert.equal(scheduled.plans[0].month_day, 15);
     assert.equal(scheduled.plans[0].charged, false);
     const paused = await shell.pausePlan(scheduled.plans[0].plan_id, scheduled.plans[0].version);
     assert.equal(paused.phase, 'success');
+    assert.equal(paused.route, 'plan');
+    assert.equal(paused.selectedPlan.status, 'PAUSED');
     assert.equal(paused.plans[0].status, 'PAUSED');
     assert.equal(paused.plans[0].scheduled_charge_enabled, false);
     const resumed = await shell.resumePlan(paused.plans[0].plan_id, paused.plans[0].version);

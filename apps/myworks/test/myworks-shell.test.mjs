@@ -56,6 +56,11 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(testimonies.phase, 'success');
     assert.ok(testimonies.testimonies.some((item) => item.public_slug === 'local-sandbox-mercy-story'));
     assert.equal(testimonies.dispatch, false);
+    const story = testimonies.testimonies.find((item) => item.public_slug === 'local-sandbox-mercy-story');
+    const testimonyDetail = shell.openTestimony(story.testimony_id);
+    assert.equal(testimonyDetail.route, 'testimony');
+    assert.equal(testimonyDetail.selectedTestimony.public_slug, 'local-sandbox-mercy-story');
+    assert.equal(testimonyDetail.dispatch, false);
     shell.setTestimonyQuery('zzzz-no-such-tag');
     const emptyTestimony = await shell.openTestimonies();
     assert.equal(emptyTestimony.phase, 'empty');
@@ -142,12 +147,18 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     shell.setWorkCategory('CORPORAL');
     const opportunities = await shell.openOpportunities();
     assert.equal(opportunities.phase, 'success');
+    const openedOpportunity = shell.openOpportunity(opportunities.opportunities[0].opportunity_id);
+    assert.equal(openedOpportunity.route, 'opportunity');
     const signed = await shell.signupOpportunity(opportunities.opportunities[0].opportunity_id);
     assert.equal(signed.phase, 'success');
+    assert.equal(signed.route, 'opportunity');
     assert.match(signed.status, /requested/i);
     assert.equal(signed.dispatch, false);
     const learn = await shell.openLearn();
     assert.equal(learn.phase, 'success');
+    const learnDetail = shell.openLearnDetail(learn.learn[0].resource_id);
+    assert.equal(learnDetail.route, 'learn-detail');
+    assert.equal(learnDetail.dispatch, false);
     assert.ok(learn.learn.some((item) => item.public_slug === 'local-sandbox-guide' && item.resource_kind === 'GUIDE'));
     assert.ok(learn.learn.some((item) => item.public_slug === 'local-sandbox-article' && item.resource_kind === 'ARTICLE'));
   } finally {

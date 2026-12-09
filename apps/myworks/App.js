@@ -227,10 +227,29 @@ export default function App() {
             <Body>Private prayer intentions</Body>
             <Muted>{view.status}</Muted>
             {view.intentions.map((item) => (
-              <Card key={item.intention_id} title={item.privacy_scope} meta={item.intention_text} />
+              <Card
+                key={item.intention_id}
+                title={item.privacy_scope}
+                meta={item.intention_text}
+                onPress={() => setView({...shell.openIntention(item.intention_id)})}
+                accessibilityHint="Open private prayer intention"
+              />
             ))}
             <Field label="Intention" value={view.intentionText} onChangeText={(value) => setView({...shell.setIntentionText(value)})} />
             <PrimaryButton label="Save private intention" onPress={() => run(() => shell.submitIntention())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'intention' ? (
+          <>
+            <Body>Private prayer intention. Not dispatched.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedIntention?.privacy_scope || 'PRIVATE'}
+              meta={`${view.selectedIntention?.intention_text || ''} · dispatch: false`}
+            />
+            <PrimaryButton label="All intentions" onPress={() => run(() => shell.openIntentions())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

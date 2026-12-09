@@ -139,7 +139,14 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     shell.setIntentionText('For the sick of the parish.');
     const saved = await shell.submitIntention();
     assert.equal(saved.phase, 'success');
+    assert.equal(saved.route, 'intention');
+    assert.equal(saved.selectedIntention.intention_text, 'For the sick of the parish.');
     assert.equal(saved.intentions[0].privacy_scope, 'PRIVATE');
+    const openedIntention = shell.openIntention(saved.selectedIntention.intention_id);
+    assert.equal(openedIntention.route, 'intention');
+    const missingIntention = shell.openIntention('missing-intention');
+    assert.equal(missingIntention.phase, 'empty');
+    assert.match(missingIntention.emptyLabel, /prayer intention/i);
     shell.setWorkCategory('SPIRITUAL');
     const emptySpiritual = await shell.openOpportunities();
     assert.equal(emptySpiritual.phase, 'empty');

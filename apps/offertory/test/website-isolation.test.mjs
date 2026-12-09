@@ -58,6 +58,10 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Change plan schedule/);
   assert.match(app, /Change plan weekday/);
   assert.match(app, /Select uncharged fund/);
+  assert.match(app, /Record uncharged daily plan/);
+  assert.match(app, /openPost/);
+  assert.match(app, /openCampaign/);
+  assert.match(app, /Open published announcement/);
   assert.match(notice, /not listed, linked, or advertised on nyahsark.com/);
   assert.equal(/itunes\.apple\.com|play\.google\.com|eas submit/.test(app + json), false);
   const config = JSON.parse(json);
@@ -83,6 +87,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Select mystery/);
   assert.match(rosary, /Open prayer group/);
   assert.match(rosary, /Join coordinated prayer/);
+  assert.match(rosary, /Save quiet hours/);
   assert.match(myworks, /openPriestReview/);
   assert.match(myworks, /Back to priest queue/);
   assert.match(myworks, /Submit on behalf of another person/);
@@ -91,6 +96,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /openLearnDetail/);
   assert.match(myworks, /Open pastoral request/);
   assert.match(myworks, /Open participating church/);
+  assert.match(myworks, /openIntention/);
+  assert.match(myworks, /Open private prayer intention/);
   assert.match(parish, /Decline first proposed assignment/);
   assert.match(parish, /Assign first open request/);
   assert.match(parish, /acceptAndOpen/);
@@ -100,6 +107,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Open request notices/);
   assert.match(parish, /Confirm proposed appointment/);
   assert.match(parish, /Select appointment contact/);
+  assert.match(parish, /Withdraw referral/);
+  assert.equal(parish.includes('shell.openHome()'), false);
   assert.match(parish, /Propose appointment/);
   assert.equal(/itunes\.apple\.com|play\.google\.com/.test(rosary + myworks + parish), false);
 });

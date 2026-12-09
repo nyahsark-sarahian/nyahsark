@@ -9,6 +9,7 @@ export function Screen({children}) {
       style={styles.scroll}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       accessibilityRole="none"
     >
       {children}
@@ -73,7 +74,7 @@ export function PhaseBanner({phase, emptyLabel = 'Nothing to show yet.'}) {
 export function Field({label, value, onChangeText, placeholder, keyboardType, accessibilityHint}) {
   return (
     <View style={styles.field}>
-      <Text allowFontScaling style={styles.label}>{label}</Text>
+      <Text allowFontScaling importantForAccessibility="no" style={styles.label}>{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -82,6 +83,7 @@ export function Field({label, value, onChangeText, placeholder, keyboardType, ac
         keyboardType={keyboardType}
         autoCapitalize="none"
         autoCorrect={false}
+        returnKeyType="done"
         allowFontScaling
         style={styles.input}
         accessibilityLabel={label}

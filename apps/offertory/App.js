@@ -129,6 +129,7 @@ export default function App() {
                 <PrimaryButton label="Record named uncharged intent" onPress={() => run(() => shell.submitNamedIntent())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record uncharged monthly plan" onPress={() => run(() => shell.createRecurringPlan())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record uncharged weekly plan" onPress={() => run(() => shell.createWeeklyPlan())} disabled={view.phase === 'loading'} />
+                <PrimaryButton label="Record uncharged daily plan" onPress={() => run(() => shell.createDailyPlan())} disabled={view.phase === 'loading'} />
               </>
             ) : null}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
@@ -162,7 +163,13 @@ export default function App() {
             />
             <PrimaryButton label="Apply date filter" onPress={() => run(() => shell.openPosts())} disabled={view.phase === 'loading'} />
             {view.posts.map((post) => (
-              <Card key={post.post_id} title={post.title} meta={post.body} />
+              <Card
+                key={post.post_id}
+                title={post.title}
+                meta={post.body}
+                onPress={() => setView({...shell.openPost(post.post_id)})}
+                accessibilityHint="Open published announcement"
+              />
             ))}
             <PrimaryButton label="Back" onPress={() => setView({...shell.backToDirectory()})} />
           </>
@@ -177,9 +184,37 @@ export default function App() {
                 key={campaign.campaign_id}
                 title={campaign.title}
                 meta={`Goal ${(campaign.goal_cents / 100).toFixed(2)} · pledged intents ${(campaign.pledged_cents / 100).toFixed(2)} · received 0.00`}
+                onPress={() => setView({...shell.openCampaign(campaign.campaign_id)})}
+                accessibilityHint="Open uncharged campaign"
               />
             ))}
             <PrimaryButton label="Back" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'post' ? (
+          <>
+            <Body>Published announcement. No live email.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedPost?.title || 'Announcement'}
+              meta={`${view.selectedPost?.post_type || ''} · ${view.selectedPost?.body || ''} · email: false`}
+            />
+            <PrimaryButton label="All announcements" onPress={() => run(() => shell.openPosts())} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'campaign' ? (
+          <>
+            <Body>Campaign. Progress is pledged intents, not payments.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={view.selectedCampaign?.title || 'Campaign'}
+              meta={`Goal ${(Number(view.selectedCampaign?.goal_cents || 0) / 100).toFixed(2)} · pledged ${(Number(view.selectedCampaign?.pledged_cents || 0) / 100).toFixed(2)} · received 0.00 · charged: false`}
+            />
+            <PrimaryButton label="All campaigns" onPress={() => run(() => shell.openCampaigns())} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}
 

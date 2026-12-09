@@ -29,6 +29,7 @@ export function createMyWorksShell({session, client} = {}) {
   let selectedRequest = null;
   let priestQueue = [];
   let intentions = [];
+  let selectedIntention = null;
   let opportunities = [];
   let selectedOpportunity = null;
   let learn = [];
@@ -50,6 +51,7 @@ export function createMyWorksShell({session, client} = {}) {
       case 'priest-review': return 'Choose a queue item first.';
       case 'request-detail': return 'Choose a request first.';
       case 'intentions': return 'No private prayer intention yet.';
+      case 'intention': return 'Choose a prayer intention first.';
       case 'opportunities': return 'No open mercy opportunity yet.';
       case 'opportunity': return 'Choose a mercy opportunity first.';
       case 'learn': return 'No published resource yet.';
@@ -82,6 +84,7 @@ export function createMyWorksShell({session, client} = {}) {
       selectedRequest,
       priestQueue,
       intentions,
+      selectedIntention,
       opportunities,
       selectedOpportunity,
       learn,
@@ -180,6 +183,7 @@ export function createMyWorksShell({session, client} = {}) {
       selectedRequest = null;
       priestQueue = [];
       intentions = [];
+      selectedIntention = null;
       opportunities = [];
       selectedOpportunity = null;
       learn = [];
@@ -366,12 +370,23 @@ export function createMyWorksShell({session, client} = {}) {
     async openIntentions() {
       return run(async () => {
         route = 'intentions';
+        selectedIntention = null;
         const payload = await client.listIntentions();
         intentions = Array.isArray(payload.items) ? payload.items : [];
         route = 'intentions';
         phase = intentions.length ? 'success' : 'empty';
         status = 'Private prayer intentions. Consent is recorded. No live email.';
       });
+    },
+    openIntention(intentionId) {
+      selectedIntention = intentions.find((item) => item.intention_id === intentionId) || null;
+      route = 'intention';
+      phase = selectedIntention ? 'success' : 'empty';
+      error = null;
+      status = selectedIntention
+        ? 'Private prayer intention. Not dispatched.'
+        : 'Choose a prayer intention first.';
+      return view();
     },
     async submitIntention() {
       return run(async () => {
@@ -384,8 +399,9 @@ export function createMyWorksShell({session, client} = {}) {
         intentionText = '';
         const payload = await client.listIntentions();
         intentions = Array.isArray(payload.items) ? payload.items : [];
-        route = 'intentions';
-        phase = intentions.length ? 'success' : 'empty';
+        selectedIntention = intentions.find((item) => item.intention_text === text) || intentions[0] || null;
+        route = selectedIntention ? 'intention' : 'intentions';
+        phase = selectedIntention || intentions.length ? 'success' : 'empty';
         status = 'Private intention saved. Not dispatched.';
       });
     },

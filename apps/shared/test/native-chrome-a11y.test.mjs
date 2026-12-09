@@ -16,6 +16,9 @@ test('shared native chrome exposes status, alert, header, and 44px targets', () 
   assert.match(chrome, /accessibilityLabel=\{spoken\}/);
   assert.match(chrome, /accessible accessibilityRole="text"/);
   assert.match(chrome, /allowFontScaling/);
+  assert.match(chrome, /importantForAccessibility="no"/);
+  assert.match(chrome, /keyboardDismissMode="on-drag"/);
+  assert.match(chrome, /returnKeyType="done"/);
   assert.match(theme, /minTarget: 44/);
   assert.match(chrome, /minHeight: theme\.minTarget/);
   assert.match(theme, /not listed, linked, or advertised on nyahsark.com/);

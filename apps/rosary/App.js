@@ -177,9 +177,10 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.reminders?.enabled ? 'Enabled' : 'Delivery off'}
-              meta={`Channel: ${view.reminders?.channel || 'NONE'} · guaranteed: false`}
+              meta={`Channel: ${view.reminders?.channel || 'NONE'} · quiet hours ${view.reminders?.quiet_hours_start ?? 22}–${view.reminders?.quiet_hours_end ?? 6} · guaranteed: false`}
             />
             <PrimaryButton label="Save delivery-off preferences" onPress={() => run(() => shell.saveRemindersOff())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Save quiet hours" onPress={() => run(() => shell.saveQuietHours())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

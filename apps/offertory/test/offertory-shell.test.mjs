@@ -95,6 +95,12 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.ok(posts.posts.length >= 1);
     assert.ok(posts.posts.some((item) => item.post_type === 'ANNOUNCEMENT'));
     assert.ok(posts.posts.some((item) => item.post_type === 'EVENT'));
+    const openedPost = shell.openPost(posts.posts[0].post_id);
+    assert.equal(openedPost.route, 'post');
+    assert.equal(openedPost.selectedPost.post_id, posts.posts[0].post_id);
+    const missingPost = shell.openPost('missing-post');
+    assert.equal(missingPost.phase, 'empty');
+    assert.match(missingPost.emptyLabel, /announcement/i);
     const later = await shell.openPosts('2027-01-01');
     assert.ok(later.posts.some((item) => item.post_type === 'ANNOUNCEMENT'));
     assert.equal(later.posts.some((item) => item.post_type === 'EVENT'), false);
@@ -172,6 +178,12 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(campaigns.phase, 'success');
     assert.ok(campaigns.campaigns.some((item) => item.public_code === 'sandbox-roof'));
     assert.equal(campaigns.campaigns[0].received_cents, 0);
+    const openedCampaign = shell.openCampaign(campaigns.campaigns[0].campaign_id);
+    assert.equal(openedCampaign.route, 'campaign');
+    assert.equal(openedCampaign.selectedCampaign.received_cents, 0);
+    const missingCampaign = shell.openCampaign('missing-campaign');
+    assert.equal(missingCampaign.phase, 'empty');
+    assert.match(missingCampaign.emptyLabel, /campaign/i);
     const saved = await shell.saveCurrentParish();
     assert.equal(saved.route, 'saved');
     assert.equal(saved.homeParish.canonical_registration, false);

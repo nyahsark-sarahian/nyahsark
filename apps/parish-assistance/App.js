@@ -99,7 +99,7 @@ export default function App() {
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Submit request" onPress={() => run(() => shell.submitRequest())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitOnBehalf())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
 
@@ -152,7 +152,7 @@ export default function App() {
               />
             ))}
             <PrimaryButton label="Refresh queue" onPress={() => run(() => shell.openMinisterQueue())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
 
@@ -244,7 +244,7 @@ export default function App() {
               onPress={() => run(() => shell.openNotices(view.appointment?.request_id || view.selected?.request_id))}
               disabled={view.phase === 'loading'}
             />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
 
@@ -268,7 +268,7 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Submit accommodation request" onPress={() => run(() => shell.submitAccommodation())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
 
@@ -306,9 +306,10 @@ export default function App() {
               <>
                 <PrimaryButton label="Approve referral" onPress={() => run(() => shell.approveReferral())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Decline referral" onPress={() => run(() => shell.declineReferral())} disabled={view.phase === 'loading'} />
+                <PrimaryButton label="Withdraw referral" onPress={() => run(() => shell.withdrawReferral())} disabled={view.phase === 'loading'} />
               </>
             ) : null}
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
       </Screen>

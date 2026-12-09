@@ -22,7 +22,9 @@ export function createOffertoryShell({client, session} = {}) {
   let amountText = '25.00';
   let schedule = null;
   let posts = [];
+  let selectedPost = null;
   let campaigns = [];
+  let selectedCampaign = null;
   let homeParish = null;
   let savedParishes = [];
   let budget = null;
@@ -44,7 +46,9 @@ export function createOffertoryShell({client, session} = {}) {
       case 'give': return 'Choose a fund to record an uncharged give-intent.';
       case 'schedule': return 'No Mass or confession times are published yet.';
       case 'posts': return 'No published announcements or events yet.';
+      case 'post': return 'Choose an announcement first.';
       case 'campaigns': return 'No active campaign yet.';
+      case 'campaign': return 'Choose a campaign first.';
       case 'saved': return 'No saved parish yet.';
       case 'budget': return 'No uncharged budget is recorded for this year.';
       case 'plans': return 'No uncharged recurring plan yet.';
@@ -72,8 +76,10 @@ export function createOffertoryShell({client, session} = {}) {
       amountText,
       schedule,
       posts,
+      selectedPost,
       postsFrom,
       campaigns,
+      selectedCampaign,
       homeParish,
       savedParishes,
       budget,
@@ -179,7 +185,9 @@ export function createOffertoryShell({client, session} = {}) {
       selectedFundId = '';
       schedule = null;
       posts = [];
+      selectedPost = null;
       campaigns = [];
+      selectedCampaign = null;
       homeParish = null;
       savedParishes = [];
       budget = null;
@@ -237,6 +245,7 @@ export function createOffertoryShell({client, session} = {}) {
       return run(async () => {
         if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
         route = 'posts';
+        selectedPost = null;
         postsFrom = from;
         const payload = await client.getPosts(selectedParish.public_slug, from);
         posts = Array.isArray(payload.items) ? payload.items : [];
@@ -246,10 +255,21 @@ export function createOffertoryShell({client, session} = {}) {
           : 'Published announcements and events. No live email.';
       });
     },
+    openPost(postId) {
+      selectedPost = posts.find((item) => item.post_id === postId) || null;
+      route = 'post';
+      phase = selectedPost ? 'success' : 'empty';
+      error = null;
+      status = selectedPost
+        ? 'Published announcement. No live email.'
+        : 'Choose an announcement first.';
+      return view();
+    },
     async openCampaigns() {
       return run(async () => {
         if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
         route = 'campaigns';
+        selectedCampaign = null;
         const payload = await client.getCampaigns(selectedParish.public_slug);
         campaigns = Array.isArray(payload.items) ? payload.items : [];
         phase = campaigns.length ? 'success' : 'empty';
@@ -258,6 +278,16 @@ export function createOffertoryShell({client, session} = {}) {
           : 'Active campaigns. Progress is pledged intents, not payments.';
         if (payload.payments_processed) throw new Error('Offertory app refused a charged campaign listing.');
       });
+    },
+    openCampaign(campaignId) {
+      selectedCampaign = campaigns.find((item) => item.campaign_id === campaignId) || null;
+      route = 'campaign';
+      phase = selectedCampaign ? 'success' : 'empty';
+      error = null;
+      status = selectedCampaign
+        ? 'Campaign progress is pledged intents, not payments. Received stays 0.00.'
+        : 'Choose a campaign first.';
+      return view();
     },
     async saveCurrentParish() {
       return run(async () => {

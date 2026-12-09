@@ -56,6 +56,15 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(confirmed.selected.appointments[0].state, 'CONFIRMED');
     assert.equal(confirmed.appointment.state, 'CONFIRMED');
     assert.equal(confirmed.live_email, false);
+    const video = await shell.proposeAppointment(
+      notices.selected.request_id,
+      acceptedAssignment.assignment_id,
+      'VIDEO',
+      1_900_010_000,
+      1_900_013_600
+    );
+    assert.ok(video.selected.appointments.some((item) => item.contact_mode === 'VIDEO' && item.state === 'PROPOSED'));
+    assert.equal(video.live_email, false);
   } finally {
     api.close();
   }
@@ -119,6 +128,14 @@ test('Parish assistance accessibility and human triage never promise aid', async
     const media = await shell.openAccessibleMedia();
     assert.equal(media.accessibleMedia.caption_status, 'PUBLISHED');
     assert.equal(media.accessibleMedia.media_public_id, 'acc-pub-media-0001');
+    shell.setNotes('Second triage for a declined referral when a minister is available.');
+    await shell.submitTriage();
+    await shell.decideTriage();
+    await shell.createReferral();
+    const declinedReferral = await shell.declineReferral();
+    assert.equal(declinedReferral.referral.status, 'DECLINED');
+    assert.equal(declinedReferral.referral.aid_promised, false);
+    assert.equal(declinedReferral.emergency, false);
   } finally {
     api.close();
   }

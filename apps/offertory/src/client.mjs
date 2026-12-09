@@ -28,8 +28,12 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     getSchedule(slug) {
       return json(`/api/offertory/parishes/${encodeURIComponent(slug)}/schedule`);
     },
-    getPosts(slug) {
-      return json(`/api/offertory/parishes/${encodeURIComponent(slug)}/posts`);
+    getPosts(slug, from = '') {
+      const params = new URLSearchParams();
+      const value = String(from || '').trim();
+      if (value) params.set('from', value);
+      const suffix = params.toString() ? `?${params}` : '';
+      return json(`/api/offertory/parishes/${encodeURIComponent(slug)}/posts${suffix}`);
     },
     getCampaigns(slug) {
       return json(`/api/offertory/parishes/${encodeURIComponent(slug)}/campaigns`);
@@ -100,7 +104,7 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
         })
       });
     },
-    changeRecurringPlan({requestId, planId, expectedVersion, action, amountCents, effectiveFrom}) {
+    changeRecurringPlan({requestId, planId, expectedVersion, action, amountCents, effectiveFrom, weekday, monthDay}) {
       return json(`/api/offertory/recurring-plans/${encodeURIComponent(planId)}/change`, {
         method: 'POST',
         body: JSON.stringify({
@@ -108,7 +112,9 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
           expected_version: expectedVersion,
           action,
           amount_cents: amountCents,
-          effective_from: effectiveFrom
+          effective_from: effectiveFrom,
+          weekday,
+          month_day: monthDay
         })
       });
     },

@@ -147,6 +147,7 @@ export default function App() {
               />
             ))}
             <PrimaryButton label="Record lighting-off device" onPress={() => run(() => shell.pairDevice())} />
+            <PrimaryButton label="Refuse lighted hardware" onPress={() => run(() => shell.refuseLightingPair())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

@@ -19,6 +19,7 @@ export function createMyWorksShell({session, client} = {}) {
   let intentionText = '';
   let city = '';
   let region = '';
+  let country = '';
   let testimonyQuery = 'mercy';
   let workCategory = '';
   let churches = [];
@@ -46,6 +47,7 @@ export function createMyWorksShell({session, client} = {}) {
       intentionText,
       city,
       region,
+      country,
       testimonyQuery,
       workCategory,
       churches,
@@ -108,6 +110,10 @@ export function createMyWorksShell({session, client} = {}) {
       region = value;
       return view();
     },
+    setCountry(value) {
+      country = value;
+      return view();
+    },
     setTestimonyQuery(value) {
       testimonyQuery = value;
       return view();
@@ -138,6 +144,7 @@ export function createMyWorksShell({session, client} = {}) {
       testimonies = [];
       city = '';
       region = '';
+      country = '';
       testimonyQuery = 'mercy';
       workCategory = '';
       requests = [];
@@ -154,7 +161,7 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openChurches() {
       return run(async () => {
-        const payload = await client.listChurches({city, region});
+        const payload = await client.listChurches({city, region, country});
         churches = Array.isArray(payload.items) ? payload.items : [];
         route = 'churches';
         phase = churches.length ? 'success' : 'empty';

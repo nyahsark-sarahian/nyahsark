@@ -191,20 +191,22 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Minister declined. The request stays in human routing.';
       });
     },
-    async proposeAppointment(assistanceRequestId, assignmentId) {
+    async proposeAppointment(assistanceRequestId, assignmentId, contactMode = 'IN_PERSON', startsAt = 1_900_000_000, endsAt = 1_900_003_600) {
       return run(async () => {
         await client.proposeAppointment({
           requestId: newRequestId('pas'),
           assistanceRequestId,
           assignmentId,
-          startsAt: 1_900_000_000,
-          endsAt: 1_900_003_600,
-          contactMode: 'IN_PERSON'
+          startsAt,
+          endsAt,
+          contactMode
         });
         selected = await client.getRequest(assistanceRequestId);
         route = 'notices';
         phase = 'success';
-        status = 'Appointment proposed. No live email.';
+        status = contactMode === 'VIDEO'
+          ? 'Video appointment proposed. No live email.'
+          : 'Appointment proposed. No live email.';
       });
     },
     async confirmAppointment(appointmentId, assistanceRequestId) {
@@ -313,6 +315,22 @@ export function createParishAssistanceShell({session, client} = {}) {
         route = 'triage';
         phase = 'success';
         status = 'Referral approved by the requester. No aid promised.';
+      });
+    },
+    async declineReferral() {
+      return run(async () => {
+        if (!referral?.referral_id) throw new Error('Create a referral first.');
+        referral = await client.decideReferral({
+          requestId: newRequestId('pas'),
+          referralId: referral.referral_id,
+          decision: 'DECLINED'
+        });
+        if (referral.aid_promised || referral.emergency) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        route = 'triage';
+        phase = 'success';
+        status = 'Referral declined. No aid promised.';
       });
     },
     async openAccessibleMedia(mediaPublicId = 'acc-pub-media-0001') {

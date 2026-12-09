@@ -179,14 +179,16 @@ export function createOffertoryShell({client, session} = {}) {
         status = schedule.notice || 'Times are owner-entered and not parish-confirmed.';
       });
     },
-    async openPosts() {
+    async openPosts(from = '') {
       if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
       return run(async () => {
         route = 'posts';
-        const payload = await client.getPosts(selectedParish.public_slug);
+        const payload = await client.getPosts(selectedParish.public_slug, from);
         posts = Array.isArray(payload.items) ? payload.items : [];
         phase = posts.length ? 'success' : 'empty';
-        status = 'Published announcements only. No live email.';
+        status = from
+          ? 'Published posts on or after the selected date. Events before that date are hidden.'
+          : 'Published announcements and events. No live email.';
       });
     },
     async openCampaigns() {
@@ -279,6 +281,26 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'plans';
         phase = plans.length ? 'success' : 'empty';
         status = 'Uncharged recurring plan. Scheduled charge stays disabled.';
+      });
+    },
+    async createWeeklyPlan() {
+      return run(async () => {
+        if (!selectedFundId) throw new Error('Choose a parish fund.');
+        const amountCents = parseAmountToCents(amountText);
+        if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
+        rejectCharged(await client.createRecurringPlan({
+          requestId: newRequestId('ofr'),
+          fundId: selectedFundId,
+          amountCents,
+          cadence: 'WEEKLY',
+          startDate: '2026-12-06',
+          weekday: 0
+        }));
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = 'Uncharged weekly plan. Scheduled charge stays disabled.';
       });
     },
     async openPlans() {
@@ -383,6 +405,23 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'plans';
         phase = plans.length ? 'success' : 'empty';
         status = 'Plan amount changed. Nothing was charged.';
+      });
+    },
+    async changePlanSchedule(planId, expectedVersion, monthDay, effectiveFrom = '2026-12-15') {
+      return run(async () => {
+        rejectCharged(await client.changeRecurringPlan({
+          requestId: newRequestId('ofr'),
+          planId,
+          expectedVersion,
+          action: 'CHANGE_SCHEDULE',
+          monthDay,
+          effectiveFrom
+        }));
+        const listed = await client.listRecurringPlans();
+        plans = Array.isArray(listed.items) ? listed.items : [];
+        route = 'plans';
+        phase = plans.length ? 'success' : 'empty';
+        status = 'Plan schedule changed. Nothing was charged.';
       });
     },
     async cancelPlan(planId, expectedVersion) {

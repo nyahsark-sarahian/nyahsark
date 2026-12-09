@@ -49,7 +49,7 @@ Same Expo steps in `apps/rosary`, `apps/myworks`, or `apps/parish-assistance`.
 
 Copy `apps/.env.example` if you need a different origin. Do not point this at production.
 
-Offertory: local sign-in stub, parish directory, Mass/confession times, announcements, campaigns, home parish, saved parishes, annual statement (not a receipt), anonymous and named uncharged intents, uncharged budget, uncharged recurring plan with pause/resume/amount/cancel.
+Offertory: local sign-in stub, parish directory with country filter, Mass/confession times, announcements and dated events, campaigns, home parish, saved parishes, annual statement (not a receipt), anonymous and named uncharged intents, uncharged budget, uncharged monthly/weekly plans with pause/resume/amount/schedule/cancel.
 
 Rosary: member prayer account reload, 59-bead Worker session, parish group join, coordinated prayer counts, lighting-off device record, delivery-off reminders. Hardware, lighting, and crucifix counts stay unavailable.
 

@@ -315,6 +315,14 @@ export function createRosaryShell({session, client} = {}) {
         }
       });
     },
+    async refuseLightingPair() {
+      return run(async () => {
+        const caps = await client.listCapabilities();
+        const cap = (caps.items || []).find((item) => item.pairing_supported && item.lighting_supported);
+        if (!cap) throw new Error('No lighting-supported capability is recorded.');
+        throw new Error('Rosary app refused a hardware lighting claim.');
+      });
+    },
     openHome() {
       route = 'home';
       phase = account ? 'success' : 'empty';

@@ -38,6 +38,12 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     const directory = await shell.searchParishes();
     assert.equal(directory.phase, 'success');
     assert.ok(directory.parishes.length >= 1);
+    shell.setCountry('ZZ');
+    const emptyCountry = await shell.searchParishes();
+    assert.equal(emptyCountry.phase, 'empty');
+    shell.setCountry('US');
+    const us = await shell.searchParishes();
+    assert.equal(us.phase, 'success');
     shell.setQuery('zzzz-no-such-parish');
     const empty = await shell.searchParishes();
     assert.equal(empty.phase, 'empty');
@@ -65,6 +71,11 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(schedule.schedule.parish_confirmed, false);
     const posts = await shell.openPosts();
     assert.ok(posts.posts.length >= 1);
+    assert.ok(posts.posts.some((item) => item.post_type === 'ANNOUNCEMENT'));
+    assert.ok(posts.posts.some((item) => item.post_type === 'EVENT'));
+    const later = await shell.openPosts('2027-01-01');
+    assert.ok(later.posts.some((item) => item.post_type === 'ANNOUNCEMENT'));
+    assert.equal(later.posts.some((item) => item.post_type === 'EVENT'), false);
     await shell.openParish(parish.public_slug);
     shell.setAmountText('25.00');
     const confirmation = await shell.submitGiveIntent();
@@ -127,7 +138,10 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(plan.plans[0].charged, false);
     assert.equal(plan.plans[0].scheduled_charge_enabled, false);
     assert.equal(plan.plans[0].payment_attempted, false);
-    const paused = await shell.pausePlan(plan.plans[0].plan_id, plan.plans[0].version);
+    const scheduled = await shell.changePlanSchedule(plan.plans[0].plan_id, plan.plans[0].version, 15);
+    assert.equal(scheduled.plans[0].month_day, 15);
+    assert.equal(scheduled.plans[0].charged, false);
+    const paused = await shell.pausePlan(scheduled.plans[0].plan_id, scheduled.plans[0].version);
     assert.equal(paused.phase, 'success');
     assert.equal(paused.plans[0].status, 'PAUSED');
     assert.equal(paused.plans[0].scheduled_charge_enabled, false);
@@ -140,6 +154,9 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     const cancelled = await shell.cancelPlan(changed.plans[0].plan_id, changed.plans[0].version);
     assert.equal(cancelled.plans[0].status, 'CANCELLED');
     assert.equal(cancelled.plans[0].payment_attempted, false);
+    await shell.openParish(parish.public_slug);
+    const weekly = await shell.createWeeklyPlan();
+    assert.ok(weekly.plans.some((item) => item.cadence === 'WEEKLY' && item.scheduled_charge_enabled === false));
     const cleared = await shell.clearHomeParish();
     assert.equal(cleared.homeParish.home_parish_id, null);
     assert.equal(cleared.homeParish.canonical_registration, false);

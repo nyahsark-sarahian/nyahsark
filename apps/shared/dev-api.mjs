@@ -143,6 +143,21 @@ async function seed(DB) {
     expectedVersion: 1,
     action: 'PUBLISH'
   }, actor);
+  const calendarEvent = await createParishPost(DB, {
+    requestId: 'offertory-post-native-0002',
+    parishId: parish.parish_id,
+    postType: 'EVENT',
+    title: 'Local sandbox parish event (not live)',
+    body: 'Fixture calendar event. Confirm with the parish office.',
+    eventDate: '2026-12-20',
+    startMinute: 600
+  }, actor);
+  await changeParishPost(DB, {
+    requestId: 'offertory-post-native-pub-0002',
+    postId: calendarEvent.post_id,
+    expectedVersion: 1,
+    action: 'PUBLISH'
+  }, actor);
   const campaign = await createOffertoryCampaign(DB, {
     requestId: 'offertory-campaign-native-0001',
     fundId: fund.fund_id,
@@ -219,6 +234,16 @@ async function seed(DB) {
     pairingSupported: true,
     lightingSupported: false,
     offlinePrayerSupported: true
+  }, actor);
+  await createRosarySupportedCapability(DB, {
+    requestId: 'rosary-cap-native-0002',
+    modelCode: 'sandbox-lighted',
+    displayName: 'Local sandbox lighted bead (refused)',
+    firmwareMin: '0.0.1',
+    transport: 'UNKNOWN',
+    pairingSupported: true,
+    lightingSupported: true,
+    offlinePrayerSupported: false
   }, actor);
   const category = await createParishServiceCategory(DB, {
     requestId: 'parish-cat-native-0001',

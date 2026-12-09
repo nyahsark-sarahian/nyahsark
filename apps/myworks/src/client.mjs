@@ -16,12 +16,14 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     me() {
       return json('/api/myworks/profiles/me');
     },
-    listChurches({city = '', region = ''} = {}) {
+    listChurches({city = '', region = '', country = ''} = {}) {
       const params = new URLSearchParams();
       const cityValue = String(city || '').trim();
       const regionValue = String(region || '').trim();
+      const countryValue = String(country || '').trim().toUpperCase();
       if (cityValue) params.set('city', cityValue);
       if (regionValue) params.set('region', regionValue);
+      if (countryValue) params.set('country', countryValue);
       const suffix = params.toString() ? `?${params}` : '';
       return json(`/api/myworks/churches${suffix}`);
     },

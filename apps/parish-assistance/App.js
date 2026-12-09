@@ -215,7 +215,10 @@ export default function App() {
               <PrimaryButton label="Create human referral" onPress={() => run(() => shell.createReferral())} />
             ) : null}
             {view.referral?.referral_id && view.referral.status === 'PENDING_CONSENT' ? (
-              <PrimaryButton label="Approve referral" onPress={() => run(() => shell.approveReferral())} />
+              <>
+                <PrimaryButton label="Approve referral" onPress={() => run(() => shell.approveReferral())} />
+                <PrimaryButton label="Decline referral" onPress={() => run(() => shell.declineReferral())} />
+              </>
             ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>

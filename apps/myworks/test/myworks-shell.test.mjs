@@ -44,9 +44,17 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     shell.setTestimonyQuery('zzzz-no-such-tag');
     const emptyTestimony = await shell.openTestimonies();
     assert.equal(emptyTestimony.phase, 'empty');
+    shell.setCity('');
     shell.setRegion('ZZ');
     const emptyRegion = await shell.openChurches();
     assert.equal(emptyRegion.phase, 'empty');
+    shell.setRegion('');
+    shell.setCountry('ZZ');
+    const emptyCountry = await shell.openChurches();
+    assert.equal(emptyCountry.phase, 'empty');
+    shell.setCountry('US');
+    const usChurches = await shell.openChurches();
+    assert.equal(usChurches.phase, 'success');
     const reloaded = await shell.refreshProfile();
     assert.equal(reloaded.profile.storefront_inferred, false);
     assert.equal(reloaded.dispatch, false);

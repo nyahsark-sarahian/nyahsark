@@ -89,6 +89,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Field label="City" value={view.city} onChangeText={(value) => setView({...shell.setCity(value)})} />
             <Field label="Region" value={view.region} onChangeText={(value) => setView({...shell.setRegion(value)})} />
+            <Field label="Country" value={view.country} onChangeText={(value) => setView({...shell.setCountry(value)})} placeholder="US" />
             <PrimaryButton label="Search churches" onPress={() => run(() => shell.openChurches())} />
             {view.churches.map((church) => (
               <Card

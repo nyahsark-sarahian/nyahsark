@@ -119,6 +119,7 @@ export default function App() {
                 <PrimaryButton label="Record uncharged give-intent" onPress={() => run(() => shell.submitGiveIntent())} />
                 <PrimaryButton label="Record named uncharged intent" onPress={() => run(() => shell.submitNamedIntent())} />
                 <PrimaryButton label="Record uncharged monthly plan" onPress={() => run(() => shell.createRecurringPlan())} />
+                <PrimaryButton label="Record uncharged weekly plan" onPress={() => run(() => shell.createWeeklyPlan())} />
               </>
             ) : null}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />

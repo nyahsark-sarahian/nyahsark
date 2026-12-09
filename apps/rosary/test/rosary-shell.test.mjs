@@ -66,11 +66,19 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(started.canAdvance, true);
     assert.equal(started.canComplete, false);
     assert.equal(started.prayerComplete, false);
+    assert.equal(started.canResume, true);
+    assert.equal(started.offlineCheckpoint, true);
     const tooSoon = await shell.completePray();
     assert.equal(tooSoon.phase, 'error');
     assert.match(tooSoon.error, /incomplete/i);
     const advanced = await shell.advanceBead();
     assert.equal(advanced.prayer.bead_index, 1);
+    const homeMid = shell.openHome();
+    assert.match(homeMid.status, /in progress/i);
+    const resumed = shell.resumePray();
+    assert.equal(resumed.route, 'pray');
+    assert.equal(resumed.prayer.bead_index, 1);
+    assert.equal(resumed.canResume, true);
     for (let bead = advanced.prayer.bead_index; bead < TOTAL_BEADS; bead += 1) {
       await shell.advanceBead();
     }

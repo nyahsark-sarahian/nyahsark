@@ -12,6 +12,7 @@ export function createParishAssistanceShell({session, client} = {}) {
   let requests = [];
   let queue = {open_requests: [], proposed_assignments: [], accepted_assignments: []};
   let returnRoute = 'home';
+  let appointmentMode = 'IN_PERSON';
   let selected = null;
   let accessibilityFacts = [];
   let accommodation = null;
@@ -37,6 +38,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'request': return 'Describe the request before submitting.';
       case 'queue': return 'No open requests, proposed assignments, or accepted work.';
       case 'notices': return 'No queued notices yet.';
+      case 'appointment': return 'Choose an appointment first.';
       case 'accessibility': return 'No accessibility fact is published yet.';
       case 'triage': return 'Submit a need for human triage. No aid promised.';
       default: return 'Nothing to show yet.';
@@ -55,6 +57,8 @@ export function createParishAssistanceShell({session, client} = {}) {
       requests,
       queue,
       returnRoute,
+      appointmentMode,
+      contactModes: ['IN_PERSON', 'PHONE', 'VIDEO'],
       selected,
       accessibilityFacts,
       accommodation,
@@ -101,6 +105,13 @@ export function createParishAssistanceShell({session, client} = {}) {
       notes = value;
       return view();
     },
+    setAppointmentMode(value) {
+      if (value !== 'IN_PERSON' && value !== 'PHONE' && value !== 'VIDEO') {
+        throw new Error('Contact mode is invalid.');
+      }
+      appointmentMode = value;
+      return view();
+    },
     async signIn() {
       return run(async () => {
         session.signIn({displayName});
@@ -122,6 +133,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       requests = [];
       queue = {open_requests: [], proposed_assignments: [], accepted_assignments: []};
       returnRoute = 'home';
+      appointmentMode = 'IN_PERSON';
       selected = null;
       accessibilityFacts = [];
       accommodation = null;
@@ -144,7 +156,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the request before submitting.');
         if (!categoryId) throw new Error('Choose a category.');
-        await client.createRequest({
+        const created = await client.createRequest({
           requestId: newRequestId('pas'),
           categoryId,
           summary: text
@@ -152,9 +164,11 @@ export function createParishAssistanceShell({session, client} = {}) {
         notes = '';
         const mine = await client.listMine();
         requests = Array.isArray(mine.items) ? mine.items : [];
-        route = 'home';
+        returnRoute = 'home';
+        route = 'notices';
+        selected = await client.getRequest(created.request_id || requests[0]?.request_id);
         phase = 'success';
-        status = 'Submitted for a human minister. Not emergency dispatch.';
+        status = 'Submitted for a human minister. Track this request here. Not emergency dispatch.';
       });
     },
     async submitOnBehalf() {
@@ -162,7 +176,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the request before submitting.');
         if (!categoryId) throw new Error('Choose a category.');
-        await client.createRequest({
+        const created = await client.createRequest({
           requestId: newRequestId('pas'),
           categoryId,
           summary: text,
@@ -172,9 +186,11 @@ export function createParishAssistanceShell({session, client} = {}) {
         notes = '';
         const mine = await client.listMine();
         requests = Array.isArray(mine.items) ? mine.items : [];
-        route = 'home';
+        returnRoute = 'home';
+        route = 'notices';
+        selected = await client.getRequest(created.request_id || requests[0]?.request_id);
         phase = 'success';
-        status = 'Submitted on behalf of another person. Notices stay queued.';
+        status = 'Submitted on behalf of another person. Track this request here. Notices stay queued.';
       });
     },
     async cancelRequest(assistanceRequestId) {
@@ -281,24 +297,52 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Minister declined. The request stays in human routing.';
       });
     },
-    async proposeAppointment(assistanceRequestId, assignmentId, contactMode = 'IN_PERSON', startsAt = 1_900_000_000, endsAt = 1_900_003_600) {
+    async proposeAppointment(assistanceRequestId, assignmentId, contactMode, startsAt = 1_900_000_000, endsAt = 1_900_003_600) {
       return run(async () => {
+        const mode = contactMode || appointmentMode || 'IN_PERSON';
         await client.proposeAppointment({
           requestId: newRequestId('pas'),
           assistanceRequestId,
           assignmentId,
           startsAt,
           endsAt,
-          contactMode
+          contactMode: mode
         });
         selected = await client.getRequest(assistanceRequestId);
         route = 'notices';
         phase = 'success';
-        status = contactMode === 'VIDEO'
+        status = mode === 'VIDEO'
           ? 'Video appointment proposed. No live email.'
-          : contactMode === 'PHONE'
+          : mode === 'PHONE'
             ? 'Phone appointment proposed. No live email.'
             : 'Appointment proposed. No live email.';
+      });
+    },
+    async openAppointment(appointmentId) {
+      return run(async () => {
+        if (!appointmentId) throw new Error('Choose an appointment first.');
+        route = 'appointment';
+        appointment = await client.getAppointment(appointmentId);
+        route = 'appointment';
+        phase = 'success';
+        status = `${appointment.contact_mode} appointment is ${appointment.state}. No live email.`;
+      });
+    },
+    async completeRequest() {
+      return run(async () => {
+        if (!selected?.request_id) throw new Error('Open a request first.');
+        await client.recordStatus({
+          requestId: newRequestId('pas'),
+          assistanceRequestId: selected.request_id,
+          toStatus: 'COMPLETED',
+          note: 'Human minister recorded completion. No availability promise.'
+        });
+        selected = await client.getRequest(selected.request_id);
+        const mine = await client.listMine();
+        requests = Array.isArray(mine.items) ? mine.items : [];
+        route = 'notices';
+        phase = 'success';
+        status = 'Request completed. Email stays queued. No aid was promised.';
       });
     },
     async confirmAppointment(appointmentId, assistanceRequestId) {

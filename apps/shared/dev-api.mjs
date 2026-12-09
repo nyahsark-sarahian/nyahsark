@@ -1022,6 +1022,14 @@ async function handleParish(DB, request, url, seedData) {
     }, actor);
     return json({...created, live_email: false}, created.idempotent ? 200 : 201);
   }
+  const appointmentGet = /^\/api\/parish-assistance\/appointments\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && appointmentGet) {
+    const actor = memberActor(request);
+    return json({
+      ...await getParishAppointment(DB, decodeURIComponent(appointmentGet[1]), actor),
+      live_email: false
+    });
+  }
   const confirm = /^\/api\/parish-assistance\/appointments\/([^/]+)\/confirm$/.exec(url.pathname);
   if (request.method === 'POST' && confirm) {
     const actor = memberActor(request);
@@ -1121,11 +1129,6 @@ async function handleParish(DB, request, url, seedData) {
   if (request.method === 'GET' && accessibleMediaMatch) {
     memberActor(request);
     return json(await getAccessibleMedia(DB, decodeURIComponent(accessibleMediaMatch[1])));
-  }
-  const appointmentGet = /^\/api\/parish-assistance\/appointments\/([^/]+)$/.exec(url.pathname);
-  if (request.method === 'GET' && appointmentGet) {
-    const actor = memberActor(request);
-    return json(await getParishAppointment(DB, decodeURIComponent(appointmentGet[1]), actor));
   }
   const requestMatch = /^\/api\/parish-assistance\/requests\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && requestMatch) {

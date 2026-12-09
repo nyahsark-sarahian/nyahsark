@@ -94,6 +94,7 @@ export default function App() {
             ))}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Submit request" onPress={() => run(() => shell.submitRequest())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitOnBehalf())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -173,17 +174,28 @@ export default function App() {
               <Card
                 key={item.appointment_id}
                 title={`${item.state} · ${item.contact_mode}`}
-                meta="Tap to confirm if proposed"
+                meta={item.state === 'PROPOSED' ? 'Tap to confirm' : 'Tap to open appointment'}
                 onPress={item.state === 'PROPOSED'
                   ? () => run(() => shell.confirmAppointment(item.appointment_id, view.selected.request_id))
-                  : undefined}
+                  : () => run(() => shell.openAppointment(item.appointment_id))}
               />
             ))}
-            {accepted && !(view.selected?.appointments || []).length ? (
-              <PrimaryButton
-                label="Propose in-person appointment"
-                onPress={() => run(() => shell.proposeAppointment(view.selected.request_id, accepted.assignment_id))}
-              />
+            {accepted ? (
+              <>
+                <Body>Appointment contact</Body>
+                {view.contactModes.map((mode) => (
+                  <Card
+                    key={mode}
+                    title={mode.replace('_', ' ')}
+                    meta={mode === view.appointmentMode ? 'Selected' : 'Tap to select'}
+                    onPress={() => setView({...shell.setAppointmentMode(mode)})}
+                  />
+                ))}
+                <PrimaryButton
+                  label="Propose appointment"
+                  onPress={() => run(() => shell.proposeAppointment(view.selected.request_id, accepted.assignment_id, view.appointmentMode))}
+                />
+              </>
             ) : null}
             {view.selected?.request_id && !view.selected?.status_events?.some((item) => item.to_status === 'ASSIGNED') ? (
               <PrimaryButton
@@ -192,9 +204,40 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selected?.status_events?.some((item) => item.to_status === 'ASSIGNED' || item.to_status === 'SCHEDULED')
+              && !view.selected?.status_events?.some((item) => item.to_status === 'COMPLETED' || item.to_status === 'CANCELLED') ? (
+              <PrimaryButton
+                label="Mark request completed"
+                onPress={() => run(() => shell.completeRequest())}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             {view.returnRoute === 'queue' ? (
               <PrimaryButton label="Back to minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
             ) : null}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'appointment' ? (
+          <>
+            <Body>Appointment. Notices stay queued. No live email.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title={`${view.appointment?.state || 'Appointment'} · ${view.appointment?.contact_mode || view.appointmentMode}`}
+              meta={`Timezone ${view.appointment?.timezone || 'America/New_York'} · live email: false`}
+            />
+            {view.appointment?.state === 'PROPOSED' && view.appointment?.appointment_id && view.selected?.request_id ? (
+              <PrimaryButton
+                label="Confirm appointment"
+                onPress={() => run(() => shell.confirmAppointment(view.appointment.appointment_id, view.selected.request_id))}
+              />
+            ) : null}
+            <PrimaryButton
+              label="Back to request"
+              onPress={() => run(() => shell.openNotices(view.appointment?.request_id || view.selected?.request_id))}
+              disabled={view.phase === 'loading'}
+            />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

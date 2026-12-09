@@ -72,6 +72,14 @@ export default function App() {
             <PrimaryButton label="Annual budget" onPress={() => run(() => shell.openBudget())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Recurring plans" onPress={() => run(() => shell.openPlans())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Giving history" onPress={() => run(() => shell.openHistory())} disabled={view.phase === 'loading'} />
+            {view.canOpenLastConfirmation ? (
+              <Card
+                title="Last confirmation"
+                meta={`${view.confirmation.donor_reference} · charged: false · email: false`}
+                onPress={() => run(() => shell.openConfirmation(view.confirmation.donor_reference))}
+                accessibilityHint="Open last in-app confirmation"
+              />
+            ) : null}
             <Muted>{view.status}</Muted>
             {view.parishes.map((parish) => (
               <Card
@@ -311,8 +319,9 @@ export default function App() {
               title={view.confirmation?.donor_reference || 'No reference'}
               meta={[
                 `Amount: ${(Number(view.confirmation?.amount_cents || 0) / 100).toFixed(2)} ${view.confirmation?.currency_code || 'USD'}`,
+                view.confirmationFundName ? `Fund: ${view.confirmationFundName}` : null,
                 view.confirmation?.parish_id ? `Parish: ${view.confirmation.parish_id}` : null,
-                view.confirmation?.fund_id ? `Fund: ${view.confirmation.fund_id}` : null,
+                view.confirmation?.fund_id ? `Fund id: ${view.confirmation.fund_id}` : null,
                 `Channel: ${view.confirmation?.channel || 'IN_APP'}`,
                 `Charged: ${String(Boolean(view.confirmation?.charged))}`,
                 `Email sent: ${String(Boolean(view.confirmation?.email_sent || view.confirmation?.live_email))}`,
@@ -322,6 +331,9 @@ export default function App() {
             <PrimaryButton label="Reload confirmation" onPress={() => run(() => shell.reloadConfirmation())} />
             <PrimaryButton label="Annual statement" onPress={() => run(() => shell.openStatement())} />
             <PrimaryButton label="Giving history" onPress={() => run(() => shell.openHistory())} />
+            {view.selectedParish ? (
+              <PrimaryButton label="Give again" onPress={() => setView({...shell.backToGive()})} />
+            ) : null}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

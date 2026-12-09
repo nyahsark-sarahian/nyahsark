@@ -236,7 +236,13 @@ export function createMyWorksShell({session, client} = {}) {
         notes = '';
         const listed = await client.listRequests();
         requests = Array.isArray(listed.items) ? listed.items : [created];
-        route = 'home';
+        selectedRequest = {
+          ...created,
+          dispatch: false,
+          routing: 'HUMAN',
+          immediate_availability_promised: false
+        };
+        route = 'request-detail';
         phase = 'success';
         status = created.emergency_guidance || 'Submitted for human priest routing. Not dispatched.';
       });
@@ -258,10 +264,23 @@ export function createMyWorksShell({session, client} = {}) {
         notes = '';
         const listed = await client.listRequests();
         requests = Array.isArray(listed.items) ? listed.items : [created];
-        route = 'home';
+        selectedRequest = {
+          ...created,
+          dispatch: false,
+          routing: 'HUMAN',
+          immediate_availability_promised: false
+        };
+        route = 'request-detail';
         phase = 'success';
         status = 'Submitted on behalf of another person for human priest routing. Not dispatched.';
       });
+    },
+    openRequestFromChurch() {
+      if (!selectedChurch) throw new Error('Choose a church first.');
+      route = 'request';
+      phase = 'empty';
+      status = `Human priest routing for ${selectedChurch.display_name}. Not 911. No immediate availability.`;
+      return view();
     },
     async refuseUrgentDispatch() {
       return run(async () => {

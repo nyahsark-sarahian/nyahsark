@@ -109,6 +109,12 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(confirmation.phase, 'success');
     assert.equal(confirmation.confirmation.charged, false);
     assert.equal(confirmation.confirmation.email_sent, false);
+    assert.ok(confirmation.confirmationFundName);
+    assert.equal(confirmation.canOpenLastConfirmation, true);
+    const giveAgain = shell.backToGive();
+    assert.equal(giveAgain.route, 'give');
+    const lastFromDirectory = shell.backToDirectory();
+    assert.equal(lastFromDirectory.canOpenLastConfirmation, true);
     const reloaded = await shell.reloadConfirmation();
     assert.equal(reloaded.confirmation.charged, false);
     assert.equal(reloaded.confirmation.donor_reference, confirmation.confirmation.donor_reference);
@@ -131,7 +137,7 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(opened.confirmation.charged, false);
     assert.equal(opened.confirmation.email_sent, false);
     const named = await shell.submitNamedIntent();
-    assert.equal(named.route, 'intents');
+    assert.equal(named.route, 'history');
     assert.equal(named.phase, 'success');
     assert.equal(named.intents[0].visibility, 'NAMED');
     assert.equal(named.intents[0].charged, false);

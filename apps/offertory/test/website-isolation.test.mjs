@@ -51,6 +51,8 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Change first active plan amount/);
   assert.match(app, /Giving history/);
   assert.match(app, /statement\?\.items/);
+  assert.match(app, /Last confirmation/);
+  assert.match(app, /Give again/);
   assert.match(notice, /not listed, linked, or advertised on nyahsark.com/);
   assert.equal(/itunes\.apple\.com|play\.google\.com|eas submit/.test(app + json), false);
   const config = JSON.parse(json);
@@ -69,12 +71,16 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /openTriage/);
   assert.match(rosary, /canAdvance/);
   assert.match(rosary, /beadGuide/);
+  assert.match(rosary, /Resume prayer/);
   assert.match(myworks, /openPriestReview/);
   assert.match(myworks, /Back to priest queue/);
+  assert.match(myworks, /Submit on behalf of another person/);
   assert.match(parish, /Decline first proposed assignment/);
   assert.match(parish, /Assign first open request/);
   assert.match(parish, /acceptAndOpen/);
   assert.match(parish, /accepted_assignments/);
+  assert.match(parish, /Mark request completed/);
+  assert.match(parish, /Propose appointment/);
   assert.equal(/itunes\.apple\.com|play\.google\.com/.test(rosary + myworks + parish), false);
 });
 

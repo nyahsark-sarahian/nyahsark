@@ -65,6 +65,9 @@ export default function App() {
             {view.mysteries.map((name) => (
               <Card key={name} title={name} meta={name === view.mystery ? 'Selected mystery' : 'Tap to select'} onPress={() => setView({...shell.selectMystery(name)})} />
             ))}
+            {view.canResume ? (
+              <PrimaryButton label="Resume prayer" onPress={() => setView({...shell.resumePray()})} />
+            ) : null}
             <PrimaryButton label="Start prayer session" onPress={() => run(() => shell.startPray())} />
             <PrimaryButton label="Prayer groups" onPress={() => run(() => shell.openGroups())} />
             <PrimaryButton label="Coordinated prayer" onPress={() => run(() => shell.openLiveSessions())} />
@@ -87,7 +90,7 @@ export default function App() {
                 ? 'Hardware stays off. Nothing was emailed.'
                 : `${view.beadGuide?.decadeName || 'Introduction'} · ${view.beadGuide?.prayerName || 'Sign of the Cross'} · bead ${view.bead} of ${view.totalBeads}`}
             </Muted>
-            <Muted>Illuminated beads: no. Hardware: unavailable.</Muted>
+            <Muted>Illuminated beads: no. Hardware: unavailable. Offline checkpoint: {view.offlineCheckpoint ? 'yes' : 'no'}.</Muted>
             <PrimaryButton
               label="Advance bead"
               onPress={() => run(() => shell.advanceBead())}
@@ -98,6 +101,9 @@ export default function App() {
               onPress={() => run(() => shell.completePray())}
               disabled={view.phase === 'loading' || !view.canComplete}
             />
+            {view.prayerComplete ? (
+              <PrimaryButton label="Pray again" onPress={() => run(() => shell.startPray())} disabled={view.phase === 'loading'} />
+            ) : null}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

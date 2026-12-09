@@ -78,8 +78,12 @@ export function createOffertoryShell({client, session} = {}) {
       budgetText,
       plans,
       confirmation,
+      confirmationFundName: funds.find((fund) => fund.fund_id === confirmation?.fund_id)?.display_name
+        || selectedParish?.display_name
+        || null,
       statement,
       intents,
+      canOpenLastConfirmation: Boolean(confirmation?.donor_reference),
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -617,10 +621,20 @@ export function createOffertoryShell({client, session} = {}) {
         }));
         const listed = await client.listIntents();
         intents = Array.isArray(listed.items) ? listed.items : [];
-        route = 'intents';
-        phase = intents.length ? 'success' : 'empty';
-        status = 'Named uncharged intent recorded. No payment was attempted.';
+        route = 'history';
+        phase = confirmation || intents.length ? 'success' : 'empty';
+        status = 'Named uncharged intent recorded. Giving history is not a payment receipt.';
       });
+    },
+    backToGive() {
+      if (!selectedParish) throw new Error('Choose a parish first.');
+      route = selectedParish.giving_eligible ? 'give' : 'parish';
+      phase = 'success';
+      error = null;
+      status = selectedParish.giving_eligible
+        ? 'Uncharged give-intent only. No payment is attempted.'
+        : 'This parish is in the directory and is not giving-eligible.';
+      return view();
     },
     backToDirectory() {
       route = 'directory';

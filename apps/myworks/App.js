@@ -108,6 +108,7 @@ export default function App() {
             <Body>{view.selectedChurch?.display_name}</Body>
             <Muted>{view.status}</Muted>
             <Card title={view.selectedChurch?.city} meta={view.selectedChurch?.source_label} />
+            <PrimaryButton label="Request assistance here" onPress={() => setView({...shell.openRequestFromChurch()})} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -133,6 +134,7 @@ export default function App() {
             ))}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Submit for human routing" onPress={() => run(() => shell.submitRequest())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitOnBehalf())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -179,6 +181,7 @@ export default function App() {
               title={view.selectedRequest?.status}
               meta={`${view.selectedRequest?.summary} · dispatch: false`}
             />
+            <PrimaryButton label="Back to my requests" onPress={() => run(() => shell.openMyRequests())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

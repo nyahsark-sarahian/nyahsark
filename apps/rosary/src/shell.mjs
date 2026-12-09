@@ -129,7 +129,9 @@ export function createRosaryShell({session, client} = {}) {
       beadGuide: describeBead(prayer?.bead_index ?? 0, mystery),
       canAdvance: Boolean(prayer?.session_id) && prayer?.status !== 'COMPLETED' && Number(prayer?.bead_index || 0) < TOTAL_BEADS,
       canComplete: Boolean(prayer?.session_id) && prayer?.status !== 'COMPLETED' && Number(prayer?.bead_index || 0) >= TOTAL_BEADS,
+      canResume: Boolean(prayer?.session_id) && prayer?.status !== 'COMPLETED',
       prayerComplete: prayer?.status === 'COMPLETED',
+      offlineCheckpoint: Boolean(prayer?.offline_checkpoint),
       reminders,
       groups,
       openGroups,
@@ -457,9 +459,27 @@ export function createRosaryShell({session, client} = {}) {
         throw new Error('Rosary app refused a hardware lighting claim.');
       });
     },
+    resumePray() {
+      if (!prayer?.session_id) throw new Error('Start a prayer session first.');
+      if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');
+      route = 'pray';
+      phase = 'success';
+      error = null;
+      const guide = describeBead(prayer.bead_index, mystery);
+      status = `Resume ${mystery}: ${guide.prayerName}. ${guide.decadeName}. Bead ${prayer.bead_index} of ${TOTAL_BEADS}. Checkpoint kept.`;
+      return view();
+    },
     openHome() {
       route = 'home';
       phase = account ? 'success' : 'empty';
+      error = null;
+      status = prayer?.session_id && prayer.status !== 'COMPLETED'
+        ? `${mystery} prayer is in progress at bead ${prayer.bead_index} of ${TOTAL_BEADS}. Resume to continue.`
+        : prayer?.status === 'COMPLETED'
+          ? 'Last prayer completed. Start again to pray another mystery.'
+          : account
+            ? 'Member prayer account is local to this app. Hardware pairing is unavailable.'
+            : APP_NOTICE;
       return view();
     }
   };

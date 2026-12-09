@@ -51,6 +51,8 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     shell.setNotes('Homebound Communion when a minister is available.');
     const submitted = await shell.submitRequest();
     assert.equal(submitted.phase, 'success');
+    assert.equal(submitted.route, 'notices');
+    assert.equal(submitted.selected.request_id, submitted.requests[0].request_id);
     assert.equal(submitted.requests[0].status, 'SUBMITTED');
     const emptyQueueBeforeAssign = await shell.openMinisterQueue();
     assert.ok(emptyQueueBeforeAssign.queue.open_requests.length >= 1);
@@ -82,6 +84,10 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(confirmed.selected.appointments[0].state, 'CONFIRMED');
     assert.equal(confirmed.appointment.state, 'CONFIRMED');
     assert.equal(confirmed.live_email, false);
+    const openedAppointment = await shell.openAppointment(confirmed.appointment.appointment_id);
+    assert.equal(openedAppointment.route, 'appointment');
+    assert.equal(openedAppointment.appointment.state, 'CONFIRMED');
+    assert.equal(openedAppointment.live_email, false);
     assert.ok(confirmed.selected.status_events.some((item) => item.to_status === 'SCHEDULED'));
     const video = await shell.proposeAppointment(
       notices.selected.request_id,
@@ -101,6 +107,10 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     );
     assert.ok(phone.selected.appointments.some((item) => item.contact_mode === 'PHONE' && item.state === 'PROPOSED'));
     assert.equal(phone.live_email, false);
+    const completed = await shell.completeRequest();
+    assert.ok(completed.selected.status_events.some((item) => item.to_status === 'COMPLETED'));
+    assert.equal(completed.live_email, false);
+    assert.equal(completed.emergency, false);
   } finally {
     api.close();
   }

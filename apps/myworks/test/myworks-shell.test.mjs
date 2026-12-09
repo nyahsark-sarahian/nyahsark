@@ -43,6 +43,9 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(church.route, 'church');
     assert.equal(church.selectedChurch.public_slug, 'local-sandbox-church');
     assert.equal(church.selectedChurch.directory_status, 'DIRECTORY_VERIFIED');
+    const fromChurch = shell.openRequestFromChurch();
+    assert.equal(fromChurch.route, 'request');
+    assert.match(fromChurch.status, /local sandbox/i);
     const missingChurch = await shell.openChurch('no-such-church');
     assert.equal(missingChurch.phase, 'error');
     shell.setCity('zzzz-no-such-city');
@@ -77,6 +80,8 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     shell.setNotes('Please visit when a priest is available.');
     const submitted = await shell.submitRequest();
     assert.equal(submitted.phase, 'success');
+    assert.equal(submitted.route, 'request-detail');
+    assert.equal(submitted.selectedRequest.dispatch, false);
     assert.equal(submitted.requests[0].status, 'SUBMITTED');
     assert.equal(submitted.requests[0].immediate_availability_promised, false);
     assert.equal(submitted.requests[0].dispatch, false);

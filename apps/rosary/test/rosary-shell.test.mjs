@@ -45,8 +45,9 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(shell.getView().phase, 'empty');
     assert.match(shell.getView().emptyLabel, /display name/i);
     const tooSoonAdvance = await shell.advanceBead();
+    assert.equal(tooSoonAdvance.route, 'sign-in');
     assert.equal(tooSoonAdvance.phase, 'error');
-    assert.match(tooSoonAdvance.error, /prayer session first/i);
+    assert.match(tooSoonAdvance.error, /expired/i);
     const blank = await shell.signIn();
     assert.equal(blank.phase, 'error');
     assert.match(blank.error, /display name/i);
@@ -366,4 +367,47 @@ test('Rosary account screen shows loading then empty', async () => {
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /prayer account first/i);
+});
+
+test('Rosary expired session returns to sign-in', async () => {
+  let now = 1_000;
+  const session = createLocalSession({
+    appId: 'rosary',
+    storage: memoryStorage(),
+    now: () => now,
+    ttlMs: 1_000
+  });
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getAccount() { throw new Error('Worker should not run after expiry'); }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  now = 3_000;
+  const expired = await shell.openAccount('rosary-acc-aaaaaaaa');
+  assert.equal(expired.route, 'sign-in');
+  assert.match(expired.error, /expired/i);
+  assert.equal(expired.account, null);
+});
+
+test('Rosary live session screen refuses individual names', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getLiveSession() {
+      return {
+        session_id: 'live-aaaaaaaa',
+        hardware: false,
+        individual_enumeration: false,
+        participant_names: ['Maria']
+      };
+    }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const refused = await shell.openLiveSession('live-aaaaaaaa');
+  assert.equal(refused.phase, 'error');
+  assert.match(refused.error, /enumeration/i);
 });

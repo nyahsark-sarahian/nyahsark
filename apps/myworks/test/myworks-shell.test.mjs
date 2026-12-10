@@ -320,3 +320,41 @@ test('MyWorks church screen shows loading then empty', async () => {
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /church first/i);
 });
+
+test('MyWorks expired session returns to sign-in', async () => {
+  let now = 1_000;
+  const session = createLocalSession({
+    appId: 'myworks',
+    storage: memoryStorage(),
+    now: () => now,
+    ttlMs: 1_000
+  });
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getIntention() { throw new Error('Worker should not run after expiry'); }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  now = 3_000;
+  const expired = await shell.openIntention('intention-aaaaaaaa');
+  assert.equal(expired.route, 'sign-in');
+  assert.match(expired.error, /expired/i);
+  assert.equal(expired.selectedIntention, null);
+});
+
+test('MyWorks intention screen refuses public privacy', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getIntention() {
+      return {intention_id: 'intention-aaaaaaaa', privacy_scope: 'PUBLIC', dispatch: false};
+    }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const refused = await shell.openIntention('intention-aaaaaaaa');
+  assert.equal(refused.phase, 'error');
+  assert.match(refused.error, /public prayer intention/i);
+});

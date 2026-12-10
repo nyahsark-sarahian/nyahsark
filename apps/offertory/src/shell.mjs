@@ -1,9 +1,17 @@
 import {APP_NOTICE} from '../../shared/theme.mjs';
 import {newRequestId, parseAmountToCents} from '../../shared/ids.mjs';
+import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 
 function rejectCharged(payload) {
   if (payload?.charged || payload?.payment_attempted || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled) {
     throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return payload;
+}
+
+function rejectPublicHomeParish(payload) {
+  if (payload?.privacy_visibility && payload.privacy_visibility !== 'PRIVATE') {
+    throw new Error('Offertory app refused a public home-parish listing.');
   }
   return payload;
 }
@@ -77,7 +85,41 @@ export function createOffertoryShell({client, session} = {}) {
     return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : 2026;
   }
 
+  function clearPrivateState() {
+    parishes = [];
+    selectedParish = null;
+    funds = [];
+    selectedFundId = '';
+    selectedFund = null;
+    schedule = null;
+    selectedService = null;
+    posts = [];
+    selectedPost = null;
+    campaigns = [];
+    selectedCampaign = null;
+    homeParish = null;
+    savedParishes = [];
+    selectedSavedParish = null;
+    budget = null;
+    plans = [];
+    selectedPlan = null;
+    confirmation = null;
+    statement = null;
+    intents = [];
+    selectedIntent = null;
+  }
+
+  function expireToSignIn(message = SESSION_EXPIRED) {
+    session.signOut();
+    clearPrivateState();
+    route = 'sign-in';
+    phase = 'error';
+    error = message;
+    status = SESSION_EXPIRED;
+  }
+
   function view() {
+    if (route !== 'sign-in' && !session.getSession()) expireToSignIn();
     return {
       app: 'offertory',
       route,
@@ -125,13 +167,25 @@ export function createOffertoryShell({client, session} = {}) {
     };
   }
 
-  async function run(work) {
+  async function run(work, {allowUnsigned = false} = {}) {
     phase = 'loading';
     error = null;
     try {
+      if (!allowUnsigned && !session.getSession()) {
+        expireToSignIn();
+        return view();
+      }
       await work();
+      if (!allowUnsigned && !session.getSession()) {
+        expireToSignIn();
+        return view();
+      }
       return view();
     } catch (caught) {
+      if (isAuthFailure(caught)) {
+        expireToSignIn(SESSION_EXPIRED);
+        return view();
+      }
       phase = 'error';
       error = caught.message;
       return view();
@@ -227,28 +281,9 @@ export function createOffertoryShell({client, session} = {}) {
     },
     signOut() {
       session.signOut();
+      clearPrivateState();
       route = 'sign-in';
       phase = 'empty';
-      parishes = [];
-      selectedParish = null;
-      funds = [];
-      selectedFundId = '';
-      selectedFund = null;
-      schedule = null;
-      selectedService = null;
-      posts = [];
-      selectedPost = null;
-      campaigns = [];
-      selectedCampaign = null;
-      homeParish = null;
-      savedParishes = [];
-      selectedSavedParish = null;
-      budget = null;
-      plans = [];
-      selectedPlan = null;
-      confirmation = null;
-      statement = null;
-      intents = [];
       error = null;
       status = APP_NOTICE;
       return view();
@@ -391,7 +426,6 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async saveCurrentParish() {
       return run(async () => {
-        if (!session.getSession()) throw new Error('Sign in to save a parish.');
         if (!selectedParish?.parish_id) throw new Error('Choose a parish first.');
         await client.saveParish({
           requestId: newRequestId('ofr'),
@@ -401,7 +435,7 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           parishId: selectedParish.parish_id
         });
-        homeParish = await client.getHomeParish();
+        homeParish = rejectPublicHomeParish(await client.getHomeParish());
         const saved = await client.listSavedParishes();
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
         selectedSavedParish = selectedParish?.parish_id
@@ -415,7 +449,7 @@ export function createOffertoryShell({client, session} = {}) {
     async openSaved() {
       return run(async () => {
         route = 'saved';
-        homeParish = await client.getHomeParish();
+        homeParish = rejectPublicHomeParish(await client.getHomeParish());
         const saved = await client.listSavedParishes();
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
         route = 'saved';
@@ -451,7 +485,7 @@ export function createOffertoryShell({client, session} = {}) {
     async openHomeParish() {
       return run(async () => {
         route = 'home-parish';
-        homeParish = await client.getHomeParish();
+        homeParish = rejectPublicHomeParish(await client.getHomeParish());
         if (homeParish.grants_staff_access || homeParish.canonical_registration) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
@@ -665,7 +699,7 @@ export function createOffertoryShell({client, session} = {}) {
     async clearHomeParish() {
       return run(async () => {
         await client.clearHomeParish({requestId: newRequestId('ofr')});
-        homeParish = await client.getHomeParish();
+        homeParish = rejectPublicHomeParish(await client.getHomeParish());
         const saved = await client.listSavedParishes();
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
         route = 'saved';
@@ -679,7 +713,7 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           parishId
         });
-        homeParish = await client.getHomeParish();
+        homeParish = rejectPublicHomeParish(await client.getHomeParish());
         const saved = await client.listSavedParishes();
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
         selectedSavedParish = savedParishes.find((item) => item.parish_id === parishId) || null;
@@ -872,7 +906,6 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async submitNamedIntent() {
       return run(async () => {
-        if (!session.getSession()) throw new Error('Sign in to record a named give-intent.');
         if (!selectedFundId) throw new Error('Choose a parish fund.');
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
@@ -911,7 +944,6 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async submitGiveIntent() {
       return run(async () => {
-        if (!session.getSession()) throw new Error('Sign in to record a local give-intent.');
         if (!selectedFundId) throw new Error('Choose a parish fund.');
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');

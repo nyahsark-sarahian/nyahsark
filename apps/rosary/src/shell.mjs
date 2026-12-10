@@ -1,4 +1,5 @@
 import {APP_NOTICE} from '../../shared/theme.mjs';
+import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 import {newRequestId} from '../../shared/ids.mjs';
 
 export const MYSTERIES = ['Joyful', 'Sorrowful', 'Glorious', 'Luminous'];
@@ -127,7 +128,33 @@ export function createRosaryShell({session, client} = {}) {
     }
   }
 
+  function clearPrivateState() {
+    account = null;
+    prayer = null;
+    reminders = null;
+    groups = [];
+    openGroups = [];
+    selectedGroup = null;
+    liveSessions = [];
+    selectedLiveSession = null;
+    joinedLiveIds = [];
+    devices = [];
+    capabilities = [];
+    selectedCapability = null;
+    selectedDevice = null;
+  }
+
+  function expireToSignIn(message = SESSION_EXPIRED) {
+    session.signOut();
+    clearPrivateState();
+    route = 'sign-in';
+    phase = 'error';
+    error = message;
+    status = SESSION_EXPIRED;
+  }
+
   function view() {
+    if (route !== 'sign-in' && !session.getSession()) expireToSignIn();
     return {
       app: 'rosary',
       route,
@@ -175,13 +202,25 @@ export function createRosaryShell({session, client} = {}) {
     };
   }
 
-  async function run(work) {
+  async function run(work, {allowUnsigned = false} = {}) {
     phase = 'loading';
     error = null;
     try {
+      if (!allowUnsigned && !session.getSession()) {
+        expireToSignIn();
+        return view();
+      }
       await work();
+      if (!allowUnsigned && !session.getSession()) {
+        expireToSignIn();
+        return view();
+      }
       return view();
     } catch (caught) {
+      if (isAuthFailure(caught)) {
+        expireToSignIn(SESSION_EXPIRED);
+        return view();
+      }
       phase = 'error';
       error = caught.message;
       return view();
@@ -208,23 +247,13 @@ export function createRosaryShell({session, client} = {}) {
         route = 'home';
         phase = 'success';
         status = 'Member prayer account is local to this app. Hardware pairing is unavailable.';
-      });
+      }, {allowUnsigned: true});
     },
     signOut() {
       session.signOut();
+      clearPrivateState();
       route = 'sign-in';
       phase = 'empty';
-      account = null;
-      prayer = null;
-      reminders = null;
-      groups = [];
-      openGroups = [];
-      selectedGroup = null;
-      liveSessions = [];
-      joinedLiveIds = [];
-      devices = [];
-      capabilities = [];
-      selectedDevice = null;
       error = null;
       status = APP_NOTICE;
       return view();
@@ -350,7 +379,7 @@ export function createRosaryShell({session, client} = {}) {
           timezone: 'America/New_York',
           channel: 'NONE'
         });
-        if (reminders.live_email || reminders.enabled || reminders.channel !== 'NONE') {
+        if (reminders.live_email || reminders.enabled || reminders.delivery_guaranteed || reminders.channel !== 'NONE') {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         route = 'reminders';
@@ -368,7 +397,7 @@ export function createRosaryShell({session, client} = {}) {
           quietHoursStart: 22,
           quietHoursEnd: 6
         });
-        if (reminders.live_email || reminders.enabled || reminders.channel !== 'NONE') {
+        if (reminders.live_email || reminders.enabled || reminders.delivery_guaranteed || reminders.channel !== 'NONE') {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         route = 'reminders';
@@ -494,11 +523,16 @@ export function createRosaryShell({session, client} = {}) {
         route = 'live';
         const payload = await client.listLiveSessions();
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
+        if (
+          payload.individual_enumeration
+          || liveSessions.some((item) => item.individual_enumeration || item.participants || item.participant_names)
+        ) {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
         phase = liveSessions.length ? 'success' : 'empty';
-        status = payload.individual_enumeration
-          ? 'Refused individual enumeration.'
-          : 'Coordinated prayer. Counts only. No hardware.';
-        if (payload.individual_enumeration) throw new Error('Rosary app refused individual enumeration.');
+        status = liveSessions.length
+          ? 'Coordinated prayer. Counts only. No hardware.'
+          : 'No coordinated prayer session is listed yet.';
       });
     },
     async openLiveSession(sessionId) {
@@ -514,7 +548,12 @@ export function createRosaryShell({session, client} = {}) {
           return;
         }
         selectedLiveSession = await client.getLiveSession(value);
-        if (selectedLiveSession.individual_enumeration || selectedLiveSession.hardware) {
+        if (
+          selectedLiveSession.individual_enumeration
+          || selectedLiveSession.hardware
+          || selectedLiveSession.participants
+          || selectedLiveSession.participant_names
+        ) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         route = 'live-session';
@@ -534,7 +573,7 @@ export function createRosaryShell({session, client} = {}) {
               requestId: newRequestId('ros'),
               sessionId
             });
-            if (joined.individual_enumeration || joined.hardware) {
+            if (joined.individual_enumeration || joined.hardware || joined.participants || joined.participant_names) {
               throw new Error('Rosary app refused a hardware or enumeration claim.');
             }
           } catch (caught) {
@@ -545,7 +584,12 @@ export function createRosaryShell({session, client} = {}) {
         const payload = await client.listLiveSessions();
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
         selectedLiveSession = await client.getLiveSession(sessionId);
-        if (selectedLiveSession.individual_enumeration || selectedLiveSession.hardware) {
+        if (
+          selectedLiveSession.individual_enumeration
+          || selectedLiveSession.hardware
+          || selectedLiveSession.participants
+          || selectedLiveSession.participant_names
+        ) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         route = 'live-session';

@@ -422,3 +422,41 @@ test('Parish assistance notices screen shows loading then empty', async () => {
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /queued notices/i);
 });
+
+test('Parish assistance expired session returns to sign-in', async () => {
+  let now = 1_000;
+  const session = createLocalSession({
+    appId: 'parish-assistance',
+    storage: memoryStorage(),
+    now: () => now,
+    ttlMs: 1_000
+  });
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getRequest() { throw new Error('Worker should not run after expiry'); }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  now = 3_000;
+  const expired = await shell.openNotices('request-aaaaaaaa');
+  assert.equal(expired.route, 'sign-in');
+  assert.match(expired.error, /expired/i);
+  assert.equal(expired.selected, null);
+});
+
+test('Parish assistance notices screen refuses live email', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getRequest() {
+      return {request_id: 'request-aaaaaaaa', live_email: true, notices: [], appointments: [], status_events: []};
+    }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const refused = await shell.openNotices('request-aaaaaaaa');
+  assert.equal(refused.phase, 'error');
+  assert.match(refused.error, /live email/i);
+});

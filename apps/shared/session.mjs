@@ -1,5 +1,7 @@
 import {newRequestId} from './ids.mjs';
 
+export const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+
 export function memoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
   return {
@@ -25,9 +27,16 @@ function cleanName(value) {
   return text;
 }
 
-export function createLocalSession({appId, storage = memoryStorage()} = {}) {
+export function createLocalSession({
+  appId,
+  storage = memoryStorage(),
+  now = () => Date.now(),
+  ttlMs = SESSION_TTL_MS
+} = {}) {
   if (!appId) throw new Error('App id is required');
   const key = keyFor(appId);
+  const ttl = Number(ttlMs);
+  const lifetime = Number.isFinite(ttl) && ttl > 0 ? ttl : SESSION_TTL_MS;
 
   function read() {
     const raw = storage.getItem(key);
@@ -35,6 +44,11 @@ export function createLocalSession({appId, storage = memoryStorage()} = {}) {
     try {
       const parsed = JSON.parse(raw);
       if (!parsed || parsed.stub !== true || parsed.app_id !== appId) return null;
+      const expiresAt = Number(parsed.expires_at);
+      if (!Number.isFinite(expiresAt) || expiresAt <= now()) {
+        storage.removeItem(key);
+        return null;
+      }
       return parsed;
     } catch {
       return null;
@@ -53,6 +67,7 @@ export function createLocalSession({appId, storage = memoryStorage()} = {}) {
         error.status = 400;
         throw error;
       }
+      const signedInAt = now();
       const session = {
         app_id: appId,
         subject: `local-${appId}-${newRequestId('sub').slice(-20)}`,
@@ -62,7 +77,10 @@ export function createLocalSession({appId, storage = memoryStorage()} = {}) {
         website_auth: false,
         charged: false,
         live_email: false,
-        faith_scope: 'CATHOLIC'
+        faith_scope: 'CATHOLIC',
+        signed_in_at: signedInAt,
+        expires_at: signedInAt + lifetime,
+        expired: false
       };
       storage.setItem(key, JSON.stringify(session));
       return session;

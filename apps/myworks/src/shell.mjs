@@ -1,5 +1,6 @@
 import {APP_NOTICE} from '../../shared/theme.mjs';
 import {newRequestId} from '../../shared/ids.mjs';
+import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 
 export const PASTORAL_CATEGORIES = [
   'PRIEST_ASSISTANCE',
@@ -64,7 +65,42 @@ export function createMyWorksShell({session, client} = {}) {
     }
   }
 
+  function clearPrivateState() {
+    profile = null;
+    churches = [];
+    selectedChurch = null;
+    testimonies = [];
+    city = '';
+    region = '';
+    country = '';
+    testimonyQuery = 'mercy';
+    workCategory = '';
+    requests = [];
+    selectedRequest = null;
+    priestQueue = [];
+    intentions = [];
+    selectedIntention = null;
+    opportunities = [];
+    selectedOpportunity = null;
+    selectedSignup = null;
+    learn = [];
+    selectedLearn = null;
+    selectedTestimony = null;
+    notes = '';
+    intentionText = '';
+  }
+
+  function expireToSignIn(message = SESSION_EXPIRED) {
+    session.signOut();
+    clearPrivateState();
+    route = 'sign-in';
+    phase = 'error';
+    error = message;
+    status = SESSION_EXPIRED;
+  }
+
   function view() {
+    if (route !== 'sign-in' && !session.getSession()) expireToSignIn();
     return {
       app: 'myworks',
       route,
@@ -107,13 +143,25 @@ export function createMyWorksShell({session, client} = {}) {
     };
   }
 
-  async function run(work) {
+  async function run(work, {allowUnsigned = false} = {}) {
     phase = 'loading';
     error = null;
     try {
+      if (!allowUnsigned && !session.getSession()) {
+        expireToSignIn();
+        return view();
+      }
       await work();
+      if (!allowUnsigned && !session.getSession()) {
+        expireToSignIn();
+        return view();
+      }
       return view();
     } catch (caught) {
+      if (isAuthFailure(caught)) {
+        expireToSignIn(SESSION_EXPIRED);
+        return view();
+      }
       phase = 'error';
       error = caught.message;
       return view();
@@ -168,34 +216,13 @@ export function createMyWorksShell({session, client} = {}) {
         route = 'home';
         phase = 'success';
         status = 'Lay Catholic profile. Priest routing stays human. No dispatch.';
-      });
+      }, {allowUnsigned: true});
     },
     signOut() {
       session.signOut();
+      clearPrivateState();
       route = 'sign-in';
       phase = 'empty';
-      profile = null;
-      churches = [];
-      selectedChurch = null;
-      testimonies = [];
-      city = '';
-      region = '';
-      country = '';
-      testimonyQuery = 'mercy';
-      workCategory = '';
-      requests = [];
-      selectedRequest = null;
-      priestQueue = [];
-      intentions = [];
-      selectedIntention = null;
-      opportunities = [];
-      selectedOpportunity = null;
-      selectedSignup = null;
-      learn = [];
-      selectedLearn = null;
-      selectedTestimony = null;
-      notes = '';
-      intentionText = '';
       error = null;
       status = APP_NOTICE;
       return view();
@@ -404,6 +431,9 @@ export function createMyWorksShell({session, client} = {}) {
         selectedIntention = null;
         const payload = await client.listIntentions();
         intentions = Array.isArray(payload.items) ? payload.items : [];
+        if (intentions.some((item) => item.privacy_scope && item.privacy_scope !== 'PRIVATE')) {
+          throw new Error('MyWorks app refused a public prayer intention.');
+        }
         route = 'intentions';
         phase = intentions.length ? 'success' : 'empty';
         status = 'Private prayer intentions. Consent is recorded. No live email.';
@@ -421,6 +451,9 @@ export function createMyWorksShell({session, client} = {}) {
         }
         selectedIntention = await client.getIntention(value);
         if (selectedIntention.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        if (selectedIntention.privacy_scope && selectedIntention.privacy_scope !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public prayer intention.');
+        }
         phase = selectedIntention?.intention_id ? 'success' : 'empty';
         status = selectedIntention?.intention_id
           ? 'Private prayer intention. Not dispatched.'
@@ -441,6 +474,9 @@ export function createMyWorksShell({session, client} = {}) {
         intentions = Array.isArray(payload.items) ? payload.items : [];
         selectedIntention = await client.getIntention(created.intention_id);
         if (selectedIntention.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        if (selectedIntention.privacy_scope && selectedIntention.privacy_scope !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public prayer intention.');
+        }
         route = 'intention';
         phase = 'success';
         status = 'Private intention saved. Not dispatched.';
@@ -577,6 +613,9 @@ export function createMyWorksShell({session, client} = {}) {
         if (profile.storefront_inferred || profile.dispatch) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
         route = 'home';
         phase = 'success';
         status = 'Lay Catholic profile reloaded. Priest routing stays human.';
@@ -598,6 +637,9 @@ export function createMyWorksShell({session, client} = {}) {
         if (profile.storefront_inferred || profile.dispatch) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
         route = 'profile';
         phase = profile?.profile_id ? 'success' : 'empty';
         status = profile?.profile_id
@@ -611,6 +653,9 @@ export function createMyWorksShell({session, client} = {}) {
         profile = await client.me();
         if (profile.storefront_inferred || profile.dispatch) {
           throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public lay profile.');
         }
         const listed = await client.listRequests();
         requests = Array.isArray(listed.items) ? listed.items : [];

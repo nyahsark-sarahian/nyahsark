@@ -1,5 +1,6 @@
 import {APP_NOTICE} from '../../shared/theme.mjs';
 import {newRequestId} from '../../shared/ids.mjs';
+import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 
 export function createParishAssistanceShell({session, client} = {}) {
   if (!session || !client) throw new Error('Parish assistance session and client are required');
@@ -58,7 +59,39 @@ export function createParishAssistanceShell({session, client} = {}) {
     }
   }
 
+  function clearPrivateState() {
+    categories = [];
+    categoryId = '';
+    notes = '';
+    requests = [];
+    queue = {open_requests: [], proposed_assignments: [], accepted_assignments: []};
+    returnRoute = 'home';
+    appointmentMode = 'IN_PERSON';
+    selected = null;
+    accessibilityFacts = [];
+    selectedFact = null;
+    accommodation = null;
+    triage = null;
+    appointment = null;
+    referral = null;
+    accessibleMedia = null;
+    selectedNotice = null;
+    selectedStatusEvent = null;
+    selectedAssignment = null;
+    selectedCategory = null;
+  }
+
+  function expireToSignIn(message = SESSION_EXPIRED) {
+    session.signOut();
+    clearPrivateState();
+    route = 'sign-in';
+    phase = 'error';
+    error = message;
+    status = SESSION_EXPIRED;
+  }
+
   function view() {
+    if (route !== 'sign-in' && !session.getSession()) expireToSignIn();
     return {
       app: 'parish-assistance',
       route,
@@ -96,13 +129,25 @@ export function createParishAssistanceShell({session, client} = {}) {
     };
   }
 
-  async function run(work) {
+  async function run(work, {allowUnsigned = false} = {}) {
     phase = 'loading';
     error = null;
     try {
+      if (!allowUnsigned && !session.getSession()) {
+        expireToSignIn();
+        return view();
+      }
       await work();
+      if (!allowUnsigned && !session.getSession()) {
+        expireToSignIn();
+        return view();
+      }
       return view();
     } catch (caught) {
+      if (isAuthFailure(caught)) {
+        expireToSignIn(SESSION_EXPIRED);
+        return view();
+      }
       phase = 'error';
       error = caught.message;
       return view();
@@ -139,31 +184,13 @@ export function createParishAssistanceShell({session, client} = {}) {
         route = 'home';
         phase = categories.length ? 'success' : 'empty';
         status = 'Local session stub. This is not 911. Notices stay queued.';
-      });
+      }, {allowUnsigned: true});
     },
     signOut() {
       session.signOut();
+      clearPrivateState();
       route = 'sign-in';
       phase = 'empty';
-      categories = [];
-      categoryId = '';
-      notes = '';
-      requests = [];
-      queue = {open_requests: [], proposed_assignments: [], accepted_assignments: []};
-      returnRoute = 'home';
-      appointmentMode = 'IN_PERSON';
-      selected = null;
-      accessibilityFacts = [];
-      selectedFact = null;
-      accommodation = null;
-      triage = null;
-      appointment = null;
-      referral = null;
-      accessibleMedia = null;
-      selectedNotice = null;
-      selectedStatusEvent = null;
-      selectedAssignment = null;
-      selectedCategory = null;
       error = null;
       status = APP_NOTICE;
       return view();
@@ -707,6 +734,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           return;
         }
         accessibleMedia = await client.getAccessibleMedia(value);
+        if (accessibleMedia.live_email || accessibleMedia.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'media';
         phase = accessibleMedia?.media_public_id || accessibleMedia?.title ? 'success' : 'empty';
         status = accessibleMedia?.media_public_id || accessibleMedia?.title
@@ -772,7 +802,13 @@ export function createParishAssistanceShell({session, client} = {}) {
           return;
         }
         selected = await client.getRequest(value);
+        if (selected.live_email || selected.emergency || selected.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         const notices = selected.notices || [];
+        if (notices.some((item) => item.live_email || item.delivery_state === 'SENT')) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         phase = notices.length || selected.appointments?.length || selected.status_events?.length ? 'success' : 'empty';
         status = notices.some((item) => item.channel === 'EMAIL_QUEUED')
           ? 'Notices include EMAIL_QUEUED. No live email was sent.'
@@ -793,7 +829,13 @@ export function createParishAssistanceShell({session, client} = {}) {
           return;
         }
         selected = await client.getRequest(value);
+        if (selected.live_email || selected.emergency || selected.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         const notices = selected.notices || [];
+        if (notices.some((item) => item.live_email || item.delivery_state === 'SENT')) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         phase = notices.length || selected.appointments?.length || selected.status_events?.length ? 'success' : 'empty';
         status = notices.some((item) => item.channel === 'EMAIL_QUEUED')
           ? 'Notices include EMAIL_QUEUED. No live email was sent.'

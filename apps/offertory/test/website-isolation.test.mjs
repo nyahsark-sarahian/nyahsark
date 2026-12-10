@@ -89,6 +89,8 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.equal(config.expo.extra.appStoreSubmit, false);
   assert.equal(config.expo.extra.liveCharges, false);
   assert.equal(config.expo.extra.liveEmail, false);
+  assert.match(read('apps/shared/session-guard.mjs'), /Session expired/);
+  assert.match(read('apps/offertory/src/shell.mjs'), /public home-parish/);
 });
 
 test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay off the website', () => {

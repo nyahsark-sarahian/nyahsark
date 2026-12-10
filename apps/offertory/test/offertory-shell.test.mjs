@@ -478,3 +478,61 @@ test('Offertory statement screen shows loading then empty', async () => {
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /give-intent/i);
 });
+
+test('Offertory expired session returns to sign-in and clears private state', async () => {
+  let now = 1_000;
+  const session = createLocalSession({
+    appId: 'offertory',
+    storage: memoryStorage(),
+    now: () => now,
+    ttlMs: 1_000
+  });
+  session.signIn({displayName: 'Pat Donor'});
+  const client = {
+    async listParishes() { throw new Error('Worker should not run after expiry'); }
+  };
+  const shell = createOffertoryShell({client, session});
+  now = 3_000;
+  const expired = await shell.searchParishes();
+  assert.equal(expired.route, 'sign-in');
+  assert.equal(expired.phase, 'error');
+  assert.match(expired.error, /expired/i);
+  assert.equal(expired.session, null);
+  assert.equal(expired.parishes.length, 0);
+});
+
+test('Offertory 401 expires the local session', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const client = {
+    async listParishes() {
+      const error = new Error('Authentication required');
+      error.status = 401;
+      throw error;
+    }
+  };
+  const shell = createOffertoryShell({client, session});
+  const expired = await shell.searchParishes();
+  assert.equal(expired.route, 'sign-in');
+  assert.match(expired.error, /expired/i);
+  assert.equal(session.getSession(), null);
+});
+
+test('Offertory home parish screen refuses public privacy', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const client = {
+    async getHomeParish() {
+      return {
+        home_parish_id: 'parish-aaaaaaaa',
+        privacy_visibility: 'PUBLIC_ANONYMOUS',
+        canonical_registration: false,
+        grants_staff_access: false
+      };
+    }
+  };
+  const shell = createOffertoryShell({client, session});
+  const refused = await shell.openHomeParish();
+  assert.equal(refused.phase, 'error');
+  assert.match(refused.error, /public home-parish/i);
+});

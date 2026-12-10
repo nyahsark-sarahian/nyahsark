@@ -64,6 +64,8 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Change plan schedule/);
   assert.match(app, /Change plan weekday/);
   assert.match(app, /Select uncharged fund/);
+  assert.match(app, /openFund/);
+  assert.match(app, /Reload fund/);
   assert.match(app, /Record uncharged daily plan/);
   assert.match(app, /openPost/);
   assert.match(app, /openCampaign/);
@@ -110,9 +112,12 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Reload session/);
   assert.match(rosary, /openCapabilities/);
   assert.match(rosary, /Supported matrix/);
+  assert.match(rosary, /openCapability/);
+  assert.match(rosary, /Reload capability/);
   assert.match(rosary, /openDevice/);
   assert.match(rosary, /Reload device/);
   assert.match(myworks, /openPriestReview/);
+  assert.match(myworks, /Reload priest review/);
   assert.match(myworks, /Back to priest queue/);
   assert.match(myworks, /Submit on behalf of another person/);
   assert.match(myworks, /openOpportunity/);
@@ -145,6 +150,12 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Reload accessibility fact/);
   assert.match(parish, /openNotice/);
   assert.match(parish, /Reload notice/);
+  assert.match(parish, /openStatusEvent/);
+  assert.match(parish, /Reload status event/);
+  assert.match(parish, /openAssignment/);
+  assert.match(parish, /Reload assignment/);
+  assert.match(parish, /openCategory/);
+  assert.match(parish, /Reload category/);
   assert.match(parish, /openReferral/);
   assert.match(parish, /Reload referral/);
   assert.match(parish, /openAccommodation/);

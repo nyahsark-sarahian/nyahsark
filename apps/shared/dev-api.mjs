@@ -458,6 +458,23 @@ async function handleOffertory(DB, request, url) {
     if (url.search) throw new HttpError(404, 'Not found');
     return json(await listPublicOffertoryFunds(DB, decodeURIComponent(fundsMatch[1])), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
+  const fundGet = /^\/api\/offertory\/funds\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && fundGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,parish_id,public_code,display_name,status FROM offertory_funds WHERE id=? AND status='ACTIVE'`
+    ).bind(decodeURIComponent(fundGet[1])).first();
+    if (!row) throw new HttpError(404, 'Offertory fund not found');
+    return json({
+      fund_id: row.id,
+      parish_id: row.parish_id,
+      public_code: row.public_code,
+      display_name: row.display_name,
+      status: row.status,
+      charged: false,
+      payments_processed: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   const scheduleMatch = /^\/api\/offertory\/parishes\/([^/]+)\/schedule$/.exec(url.pathname);
   if (request.method === 'GET' && scheduleMatch) {
     if (url.search) throw new HttpError(404, 'Not found');
@@ -957,6 +974,26 @@ async function handleRosary(DB, request, url) {
       illuminated: false
     });
   }
+  const capabilityGet = /^\/api\/rosary\/capabilities\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && capabilityGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,model_code,display_name,pairing_supported,lighting_supported,offline_prayer_supported,status
+       FROM rosary_supported_capabilities WHERE id=? AND status='SUPPORTED'`
+    ).bind(decodeURIComponent(capabilityGet[1])).first();
+    if (!row) throw new HttpError(404, 'Supported capability not found');
+    return json({
+      capability_id: row.id,
+      model_code: row.model_code,
+      display_name: row.display_name,
+      pairing_supported: Number(row.pairing_supported) === 1,
+      lighting_supported: Number(row.lighting_supported) === 1,
+      offline_prayer_supported: Number(row.offline_prayer_supported) === 1,
+      hardware: false,
+      lighting: false,
+      illuminated: false
+    });
+  }
   if (request.method === 'POST' && url.pathname === '/api/rosary/devices') {
     const actor = memberActor(request);
     const body = await readObject(request);
@@ -1269,6 +1306,26 @@ async function handleParish(DB, request, url, seedData) {
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/categories') {
     return json(await listParishServiceCategories(DB));
   }
+  const categoryGet = /^\/api\/parish-assistance\/categories\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && categoryGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,public_code,display_name,parent_id,sort_order,status,faith_scope
+       FROM parish_service_categories WHERE id=? AND status='ACTIVE'`
+    ).bind(decodeURIComponent(categoryGet[1])).first();
+    if (!row) throw new HttpError(404, 'Assistance category not found');
+    return json({
+      category_id: row.id,
+      public_code: row.public_code,
+      display_name: row.display_name,
+      parent_id: row.parent_id || null,
+      sort_order: Number(row.sort_order),
+      status: row.status,
+      faith_scope: row.faith_scope || 'CATHOLIC',
+      emergency: false,
+      aid_promised: false
+    });
+  }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/requests') {
     const actor = memberActor(request);
     const body = await readObject(request);
@@ -1326,6 +1383,31 @@ async function handleParish(DB, request, url, seedData) {
       }, LOCAL_OWNER);
     }
     return json({...assignment, live_email: false}, assignment.idempotent ? 200 : 201);
+  }
+  const assignmentGet = /^\/api\/parish-assistance\/assignments\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && assignmentGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT a.id,a.request_id,a.responder_subject,a.responder_role,a.state,a.reason,a.created_at,r.requester_subject
+       FROM parish_request_assignments a
+       JOIN parish_assistance_requests r ON r.id=a.request_id
+       WHERE a.id=?`
+    ).bind(decodeURIComponent(assignmentGet[1])).first();
+    if (!row) throw new HttpError(404, 'Parish assignment not found');
+    if (actor.subject !== row.responder_subject && actor.subject !== row.requester_subject) {
+      throw new HttpError(403, 'Parish assignment authorization required');
+    }
+    return json({
+      assignment_id: row.id,
+      request_id: row.request_id,
+      responder_subject: row.responder_subject,
+      responder_role: row.responder_role,
+      state: row.state,
+      reason: row.reason,
+      created_at: Number(row.created_at),
+      live_email: false,
+      emergency: false
+    });
   }
   const decide = /^\/api\/parish-assistance\/assignments\/([^/]+)\/decide$/.exec(url.pathname);
   if (request.method === 'POST' && decide) {
@@ -1439,6 +1521,32 @@ async function handleParish(DB, request, url, seedData) {
       safe_copy: row.safe_copy,
       created_at: Number(row.created_at),
       live_email: false
+    });
+  }
+  const statusEventGet = /^\/api\/parish-assistance\/status-events\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && statusEventGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT e.id,e.request_id,e.from_status,e.to_status,e.actor_subject,e.note,e.created_at,r.requester_subject
+       FROM parish_request_status_events e
+       JOIN parish_assistance_requests r ON r.id=e.request_id
+       WHERE e.id=?`
+    ).bind(decodeURIComponent(statusEventGet[1])).first();
+    if (!row) throw new HttpError(404, 'Status event not found');
+    if (actor.subject !== row.requester_subject && actor.subject !== row.actor_subject) {
+      throw new HttpError(403, 'Parish status authorization required');
+    }
+    return json({
+      event_id: row.id,
+      request_id: row.request_id,
+      from_status: row.from_status,
+      to_status: row.to_status,
+      actor_subject: row.actor_subject,
+      note: row.note,
+      created_at: Number(row.created_at),
+      live_email: false,
+      emergency: false,
+      aid_promised: false
     });
   }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/accommodation') {

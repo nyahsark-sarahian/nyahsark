@@ -86,6 +86,19 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     const give = await shell.openParish(parish.public_slug);
     assert.equal(give.route, 'give');
     assert.equal(give.phase, 'success');
+    const openedFund = await shell.openFund(give.funds[0].fund_id);
+    assert.equal(openedFund.route, 'fund');
+    assert.equal(openedFund.phase, 'success');
+    assert.equal(openedFund.selectedFund.fund_id, give.funds[0].fund_id);
+    assert.equal(openedFund.selectedFund.charged, false);
+    assert.equal(openedFund.selectedFund.payments_processed, false);
+    const emptyFund = await shell.openFund('');
+    assert.equal(emptyFund.route, 'fund');
+    assert.equal(emptyFund.phase, 'empty');
+    assert.match(emptyFund.emptyLabel, /uncharged fund first/i);
+    const missingFund = await shell.openFund('missing-fund-0001');
+    assert.equal(missingFund.phase, 'error');
+    await shell.openParish(parish.public_slug);
     const schedule = await shell.openSchedule();
     assert.equal(schedule.route, 'schedule');
     assert.ok(schedule.schedule.items.some((item) => item.kind === 'MASS'));
@@ -373,4 +386,21 @@ test('Offertory directory search shows loading then empty', async () => {
   const done = await search;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /directory/i);
+});
+
+test('Offertory fund screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getFund() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openFund('offertory-fund-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'fund');
+  pending.resolve({fund_id: '', charged: false, payments_processed: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /uncharged fund first/i);
 });

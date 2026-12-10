@@ -271,9 +271,33 @@ export default function App() {
                 key={item.capability_id}
                 title={item.display_name || item.model_code}
                 meta={`Pairing: ${String(Boolean(item.pairing_supported))} · lighting: ${String(Boolean(item.lighting_supported))} · illuminated: ${String(Boolean(item.illuminated))}`}
+                onPress={() => run(() => shell.openCapability(item.capability_id))}
+                accessibilityHint="Open recorded capability"
               />
             ))}
             <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'capability' ? (
+          <>
+            <Body>Supported capability. Lighting stays unavailable.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedCapability ? (
+              <Card
+                title={view.selectedCapability.display_name || view.selectedCapability.model_code}
+                meta={`Pairing: ${String(Boolean(view.selectedCapability.pairing_supported))} · lighting: ${String(Boolean(view.selectedCapability.lighting_supported))} · illuminated: false · hardware: false`}
+              />
+            ) : null}
+            {view.selectedCapability?.capability_id ? (
+              <PrimaryButton
+                label="Reload capability"
+                onPress={() => run(() => shell.openCapability(view.selectedCapability.capability_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Supported matrix" onPress={() => run(() => shell.openCapabilities())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

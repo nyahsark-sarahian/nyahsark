@@ -19,6 +19,7 @@ export function createOffertoryShell({client, session} = {}) {
   let selectedParish = null;
   let funds = [];
   let selectedFundId = '';
+  let selectedFund = null;
   let amountText = '25.00';
   let schedule = null;
   let selectedService = null;
@@ -48,6 +49,7 @@ export function createOffertoryShell({client, session} = {}) {
       case 'directory': return 'Search the parish directory to begin.';
       case 'parish': return 'This parish is listed and is not giving-eligible.';
       case 'give': return 'Choose a fund to record an uncharged give-intent.';
+      case 'fund': return 'Choose an uncharged fund first.';
       case 'schedule': return 'No Mass or confession times are published yet.';
       case 'service': return 'Choose a Mass or confession time first.';
       case 'posts': return 'No published announcements or events yet.';
@@ -85,6 +87,7 @@ export function createOffertoryShell({client, session} = {}) {
       selectedParish,
       funds,
       selectedFundId,
+      selectedFund,
       amountText,
       schedule,
       selectedService,
@@ -183,6 +186,30 @@ export function createOffertoryShell({client, session} = {}) {
       selectedFundId = fundId;
       return view();
     },
+    async openFund(fundId) {
+      return run(async () => {
+        route = 'fund';
+        const value = fundId == null
+          ? String(selectedFund?.fund_id || selectedFundId || '').trim()
+          : String(fundId || '').trim();
+        if (!value) {
+          selectedFund = null;
+          phase = 'empty';
+          status = 'Choose an uncharged fund first.';
+          return;
+        }
+        selectedFund = rejectCharged(await client.getFund(value));
+        if (selectedFund.payments_processed) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        selectedFundId = selectedFund.fund_id || selectedFundId;
+        route = 'fund';
+        phase = selectedFund?.fund_id ? 'success' : 'empty';
+        status = selectedFund?.fund_id
+          ? 'Uncharged fund. Nothing was charged. No payment is processed.'
+          : 'Choose an uncharged fund first.';
+      });
+    },
     signIn() {
       try {
         session.signIn({displayName});
@@ -204,6 +231,7 @@ export function createOffertoryShell({client, session} = {}) {
       selectedParish = null;
       funds = [];
       selectedFundId = '';
+      selectedFund = null;
       schedule = null;
       selectedService = null;
       posts = [];
@@ -239,6 +267,7 @@ export function createOffertoryShell({client, session} = {}) {
         selectedParish = await client.getParish(slug);
         funds = [];
         selectedFundId = '';
+        selectedFund = null;
         schedule = null;
         posts = [];
         campaigns = [];

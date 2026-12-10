@@ -25,6 +25,9 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     listFunds(slug) {
       return json(`/api/offertory/parishes/${encodeURIComponent(slug)}/funds`);
     },
+    getFund(fundId) {
+      return json(`/api/offertory/funds/${encodeURIComponent(fundId)}`);
+    },
     getSchedule(slug) {
       return json(`/api/offertory/parishes/${encodeURIComponent(slug)}/schedule`);
     },

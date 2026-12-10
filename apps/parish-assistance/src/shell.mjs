@@ -8,6 +8,7 @@ export function createParishAssistanceShell({session, client} = {}) {
   let displayName = session.getSession()?.display_name || '';
   let categories = [];
   let categoryId = '';
+  let selectedCategory = null;
   let notes = '';
   let requests = [];
   let queue = {open_requests: [], proposed_assignments: [], accepted_assignments: []};
@@ -22,6 +23,8 @@ export function createParishAssistanceShell({session, client} = {}) {
   let referral = null;
   let accessibleMedia = null;
   let selectedNotice = null;
+  let selectedStatusEvent = null;
+  let selectedAssignment = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -38,6 +41,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'sign-in': return 'Sign in to request help or open the minister queue.';
       case 'home': return 'No assistance request yet.';
       case 'request': return 'Describe the request before submitting.';
+      case 'category': return 'Choose an assistance category first.';
       case 'queue': return 'No open requests, proposed assignments, or accepted work.';
       case 'notices': return 'No queued notices yet.';
       case 'appointment': return 'Choose an appointment first.';
@@ -45,6 +49,8 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'accessibility-fact': return 'Choose an accessibility fact first.';
       case 'media': return 'Choose published captioned media first.';
       case 'notice': return 'Choose a queued notice first.';
+      case 'status-event': return 'Choose a status event first.';
+      case 'assignment': return 'Choose an assignment first.';
       case 'accommodation': return 'Submit an accommodation request first.';
       case 'triage': return 'Submit a need for human triage. No aid promised.';
       case 'referral': return 'Create a human referral first.';
@@ -60,6 +66,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       displayName,
       categories,
       categoryId,
+      selectedCategory,
       notes,
       requests,
       queue,
@@ -75,6 +82,8 @@ export function createParishAssistanceShell({session, client} = {}) {
       referral,
       accessibleMedia,
       selectedNotice,
+      selectedStatusEvent,
+      selectedAssignment,
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -152,6 +161,9 @@ export function createParishAssistanceShell({session, client} = {}) {
       referral = null;
       accessibleMedia = null;
       selectedNotice = null;
+      selectedStatusEvent = null;
+      selectedAssignment = null;
+      selectedCategory = null;
       error = null;
       status = APP_NOTICE;
       return view();
@@ -161,6 +173,30 @@ export function createParishAssistanceShell({session, client} = {}) {
       phase = categories.length ? 'success' : 'empty';
       status = 'Local intake on existing parish-assistance tables. No live email.';
       return view();
+    },
+    async openCategory(categoryIdValue) {
+      return run(async () => {
+        route = 'category';
+        const value = categoryIdValue == null
+          ? String(selectedCategory?.category_id || categoryId || '').trim()
+          : String(categoryIdValue || '').trim();
+        if (!value) {
+          selectedCategory = null;
+          phase = 'empty';
+          status = 'Choose an assistance category first.';
+          return;
+        }
+        selectedCategory = await client.getCategory(value);
+        if (selectedCategory.emergency || selectedCategory.aid_promised) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        categoryId = selectedCategory.category_id || categoryId;
+        route = 'category';
+        phase = selectedCategory?.category_id ? 'success' : 'empty';
+        status = selectedCategory?.category_id
+          ? 'Assistance category. Human intake only. Not 911.'
+          : 'Choose an assistance category first.';
+      });
     },
     async submitRequest() {
       return run(async () => {
@@ -271,6 +307,29 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Minister accepted. Open accepted work to propose an appointment. Email stays queued.';
       });
     },
+    async openAssignment(assignmentId) {
+      return run(async () => {
+        route = 'assignment';
+        const value = assignmentId == null
+          ? String(selectedAssignment?.assignment_id || '').trim()
+          : String(assignmentId || '').trim();
+        if (!value) {
+          selectedAssignment = null;
+          phase = 'empty';
+          status = 'Choose an assignment first.';
+          return;
+        }
+        selectedAssignment = await client.getAssignment(value);
+        if (selectedAssignment.live_email || selectedAssignment.emergency) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        route = 'assignment';
+        phase = selectedAssignment?.assignment_id ? 'success' : 'empty';
+        status = selectedAssignment?.assignment_id
+          ? 'Human assignment. Email stays queued. Not 911.'
+          : 'Choose an assignment first.';
+      });
+    },
     async acceptAndOpen(assignmentId) {
       return run(async () => {
         const listed = [...(queue.proposed_assignments || []), ...(queue.accepted_assignments || [])];
@@ -282,7 +341,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         });
         queue = await client.ministerQueue();
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        selectedAssignment = await client.getAssignment(assignmentId);
         const requestId = current?.request_id
+          || selectedAssignment?.request_id
           || queue.accepted_assignments.find((item) => item.assignment_id === assignmentId)?.request_id;
         if (!requestId) throw new Error('Accepted assignment is missing a request.');
         returnRoute = 'queue';
@@ -650,6 +711,29 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = selectedNotice?.delivery_id
           ? 'Queued notice. No live email was sent.'
           : 'Choose a queued notice first.';
+      });
+    },
+    async openStatusEvent(eventId) {
+      return run(async () => {
+        route = 'status-event';
+        const value = eventId == null
+          ? String(selectedStatusEvent?.event_id || '').trim()
+          : String(eventId || '').trim();
+        if (!value) {
+          selectedStatusEvent = null;
+          phase = 'empty';
+          status = 'Choose a status event first.';
+          return;
+        }
+        selectedStatusEvent = await client.getStatusEvent(value);
+        if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        route = 'status-event';
+        phase = selectedStatusEvent?.event_id ? 'success' : 'empty';
+        status = selectedStatusEvent?.event_id
+          ? 'Recorded status. No aid promised. No live email.'
+          : 'Choose a status event first.';
       });
     },
     async openNotices(requestId, {fromQueue} = {}) {

@@ -35,6 +35,18 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     const home = await shell.signIn();
     assert.equal(home.emergency, false);
     assert.ok(home.categories.length >= 1);
+    const openedCategory = await shell.openCategory(home.categories[0].category_id);
+    assert.equal(openedCategory.route, 'category');
+    assert.equal(openedCategory.phase, 'success');
+    assert.equal(openedCategory.selectedCategory.category_id, home.categories[0].category_id);
+    assert.equal(openedCategory.selectedCategory.emergency, false);
+    assert.equal(openedCategory.selectedCategory.aid_promised, false);
+    const emptyCategory = await shell.openCategory('');
+    assert.equal(emptyCategory.route, 'category');
+    assert.equal(emptyCategory.phase, 'empty');
+    assert.match(emptyCategory.emptyLabel, /assistance category first/i);
+    const missingCategory = await shell.openCategory('missing-category-0001');
+    assert.equal(missingCategory.phase, 'error');
     const mine = await shell.openMine();
     assert.equal(mine.phase, 'empty');
     assert.match(mine.emptyLabel, /assistance request/i);
@@ -63,6 +75,18 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(assigned.phase, 'success');
     assert.equal(assigned.route, 'queue');
     assert.ok(assigned.queue.proposed_assignments.length >= 1);
+    const openedAssignment = await shell.openAssignment(assigned.queue.proposed_assignments[0].assignment_id);
+    assert.equal(openedAssignment.route, 'assignment');
+    assert.equal(openedAssignment.phase, 'success');
+    assert.equal(openedAssignment.selectedAssignment.assignment_id, assigned.queue.proposed_assignments[0].assignment_id);
+    assert.equal(openedAssignment.live_email, false);
+    const emptyAssignment = await shell.openAssignment('');
+    assert.equal(emptyAssignment.route, 'assignment');
+    assert.equal(emptyAssignment.phase, 'empty');
+    assert.match(emptyAssignment.emptyLabel, /assignment first/i);
+    const missingAssignment = await shell.openAssignment('missing-assign-0001');
+    assert.equal(missingAssignment.phase, 'error');
+    await shell.openAssignment(assigned.queue.proposed_assignments[0].assignment_id);
     const accepted = await shell.acceptAndOpen(assigned.queue.proposed_assignments[0].assignment_id);
     assert.equal(accepted.phase, 'success');
     assert.equal(accepted.route, 'notices');
@@ -83,6 +107,20 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.ok(notices.selected.notices.some((item) => item.channel === 'IN_APP'));
     assert.ok(notices.selected.notices.some((item) => item.channel === 'EMAIL_QUEUED' && item.delivery_state === 'QUEUED'));
     assert.ok(notices.selected.status_events.some((item) => item.to_status === 'ASSIGNED'));
+    const assignedEvent = notices.selected.status_events.find((item) => item.to_status === 'ASSIGNED');
+    const openedStatus = await shell.openStatusEvent(assignedEvent.event_id);
+    assert.equal(openedStatus.route, 'status-event');
+    assert.equal(openedStatus.phase, 'success');
+    assert.equal(openedStatus.selectedStatusEvent.event_id, assignedEvent.event_id);
+    assert.equal(openedStatus.selectedStatusEvent.aid_promised, false);
+    assert.equal(openedStatus.live_email, false);
+    const emptyStatus = await shell.openStatusEvent('');
+    assert.equal(emptyStatus.route, 'status-event');
+    assert.equal(emptyStatus.phase, 'empty');
+    assert.match(emptyStatus.emptyLabel, /status event first/i);
+    const missingStatus = await shell.openStatusEvent('missing-status-0001');
+    assert.equal(missingStatus.phase, 'error');
+    await shell.openNotices(notices.selected.request_id, {fromQueue: true});
     assert.equal(notices.live_email, false);
     assert.equal(notices.emergency, false);
     const acceptedAssignment = notices.selected.assignments.find((item) => item.state === 'ACCEPTED');
@@ -286,4 +324,42 @@ test('Parish assistance mine screen shows loading then empty', async () => {
   const done = await mine;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /assistance request/i);
+});
+
+test('Parish assistance status-event screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getStatusEvent() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openStatusEvent('status-event-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'status-event');
+  pending.resolve({event_id: '', live_email: false, emergency: false, aid_promised: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /status event first/i);
+});
+
+test('Parish assistance assignment screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getAssignment() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAssignment('assign-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'assignment');
+  pending.resolve({assignment_id: '', live_email: false, emergency: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /assignment first/i);
 });

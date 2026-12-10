@@ -122,6 +122,13 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(review.selectedRequest.routing, 'HUMAN');
     assert.equal(review.selectedRequest.immediate_availability_promised, false);
     assert.match(review.status, /911|human priest/i);
+    const emptyReview = await shell.openPriestReview('');
+    assert.equal(emptyReview.route, 'priest-review');
+    assert.equal(emptyReview.phase, 'empty');
+    assert.match(emptyReview.emptyLabel, /queue item first/i);
+    const missingReview = await shell.openPriestReview('missing-request-0001');
+    assert.equal(missingReview.phase, 'error');
+    await shell.openPriestReview(queue.priestQueue[0].request_id);
     const backToQueue = await shell.openPriestQueue();
     assert.equal(backToQueue.route, 'priest-queue');
     assert.ok(backToQueue.priestQueue.length >= 1);
@@ -238,4 +245,23 @@ test('MyWorks churches screen shows loading then empty', async () => {
   const done = await listed;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /church/i);
+});
+
+test('MyWorks priest-review screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC'}; },
+    async getRequest() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openPriestReview('request-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'priest-review');
+  pending.resolve({request_id: '', dispatch: false, immediate_availability_promised: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /queue item first/i);
 });

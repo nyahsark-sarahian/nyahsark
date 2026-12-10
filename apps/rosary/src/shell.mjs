@@ -101,6 +101,7 @@ export function createRosaryShell({session, client} = {}) {
   let joinedLiveIds = [];
   let devices = [];
   let capabilities = [];
+  let selectedCapability = null;
   let selectedDevice = null;
   let groupName = 'Local prayer circle';
   let error = null;
@@ -118,6 +119,7 @@ export function createRosaryShell({session, client} = {}) {
       case 'live-session': return 'Choose a coordinated prayer session first.';
       case 'devices': return 'No supported hardware matrix is recorded.';
       case 'capabilities': return 'No lighting-off capability is recorded.';
+      case 'capability': return 'Choose a recorded capability first.';
       case 'device': return 'Choose a recorded device first.';
       default: return 'Nothing to show yet.';
     }
@@ -150,6 +152,7 @@ export function createRosaryShell({session, client} = {}) {
       joinedLiveIds,
       devices,
       capabilities,
+      selectedCapability,
       selectedDevice,
       groupName,
       emptyLabel: emptyLabel(),
@@ -567,6 +570,7 @@ export function createRosaryShell({session, client} = {}) {
     async openCapabilities() {
       return run(async () => {
         route = 'capabilities';
+        selectedCapability = null;
         const payload = await client.listCapabilities();
         capabilities = Array.isArray(payload.items) ? payload.items : [];
         if (payload.hardware || payload.lighting || payload.illuminated) {
@@ -576,6 +580,29 @@ export function createRosaryShell({session, client} = {}) {
         status = capabilities.length
           ? 'Supported hardware matrix. Lighting stays unavailable.'
           : 'No lighting-off capability is recorded.';
+      });
+    },
+    async openCapability(capabilityId) {
+      return run(async () => {
+        route = 'capability';
+        const value = capabilityId == null
+          ? String(selectedCapability?.capability_id || '').trim()
+          : String(capabilityId || '').trim();
+        if (!value) {
+          selectedCapability = null;
+          phase = 'empty';
+          status = 'Choose a recorded capability first.';
+          return;
+        }
+        selectedCapability = await client.getCapability(value);
+        if (selectedCapability.hardware || selectedCapability.illuminated || selectedCapability.lighting) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        route = 'capability';
+        phase = selectedCapability?.capability_id ? 'success' : 'empty';
+        status = selectedCapability?.capability_id
+          ? 'Supported capability. Lighting stays unavailable.'
+          : 'Choose a recorded capability first.';
       });
     },
     async openDevice(deviceId) {

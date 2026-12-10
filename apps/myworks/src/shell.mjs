@@ -356,14 +356,17 @@ export function createMyWorksShell({session, client} = {}) {
     },
     async openPriestReview(id) {
       return run(async () => {
-        const queued = priestQueue.find((item) => item.request_id === id) || null;
         route = 'priest-review';
-        try {
-          selectedRequest = await client.getRequest(id);
-        } catch (caught) {
-          if (!queued) throw caught;
-          selectedRequest = queued;
+        const value = id == null
+          ? String(selectedRequest?.request_id || '').trim()
+          : String(id || '').trim();
+        if (!value) {
+          selectedRequest = null;
+          phase = 'empty';
+          status = 'Choose a queue item first.';
+          return;
         }
+        selectedRequest = await client.getRequest(value);
         if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
@@ -374,9 +377,11 @@ export function createMyWorksShell({session, client} = {}) {
           immediate_availability_promised: false
         };
         route = 'priest-review';
-        phase = 'success';
-        status = selectedRequest.emergency_guidance
-          || 'Human priest review. Call 911 for an emergency. No priest is promised.';
+        phase = selectedRequest?.request_id ? 'success' : 'empty';
+        status = selectedRequest?.request_id
+          ? (selectedRequest.emergency_guidance
+            || 'Human priest review. Call 911 for an emergency. No priest is promised.')
+          : 'Choose a queue item first.';
       });
     },
     async openIntentions() {

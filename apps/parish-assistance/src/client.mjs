@@ -10,6 +10,9 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     listCategories() {
       return json('/api/parish-assistance/categories');
     },
+    getCategory(categoryId) {
+      return json(`/api/parish-assistance/categories/${encodeURIComponent(categoryId)}`);
+    },
     createRequest({requestId, categoryId, summary, forSelf = true, authorityNote}) {
       const body = {
         request_id: requestId,
@@ -44,6 +47,12 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
         method: 'POST',
         body: JSON.stringify({request_id: requestId, decision})
       });
+    },
+    getAssignment(assignmentId) {
+      return json(`/api/parish-assistance/assignments/${encodeURIComponent(assignmentId)}`);
+    },
+    getStatusEvent(eventId) {
+      return json(`/api/parish-assistance/status-events/${encodeURIComponent(eventId)}`);
     },
     proposeAppointment({requestId, assistanceRequestId, assignmentId, startsAt, endsAt, contactMode}) {
       return json('/api/parish-assistance/appointments', {

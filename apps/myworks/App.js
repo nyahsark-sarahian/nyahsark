@@ -224,6 +224,13 @@ export default function App() {
                 view.selectedRequest?.emergency_guidance
               ].filter(Boolean).join('\n')}
             />
+            {view.selectedRequest?.request_id ? (
+              <PrimaryButton
+                label="Reload priest review"
+                onPress={() => run(() => shell.openPriestReview(view.selectedRequest.request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="Back to priest queue" onPress={() => run(() => shell.openPriestQueue())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>

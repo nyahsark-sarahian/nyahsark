@@ -119,6 +119,13 @@ export default function App() {
                     accessibilityHint="Select uncharged fund"
                   />
                 ))}
+                {view.selectedFundId ? (
+                  <PrimaryButton
+                    label="Open selected fund"
+                    onPress={() => run(() => shell.openFund(view.selectedFundId))}
+                    disabled={view.phase === 'loading'}
+                  />
+                ) : null}
                 <Field
                   label="Amount in US dollars"
                   value={view.amountText}
@@ -133,6 +140,28 @@ export default function App() {
                 <PrimaryButton label="Record uncharged daily plan" onPress={() => run(() => shell.createDailyPlan())} disabled={view.phase === 'loading'} />
               </>
             ) : null}
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'fund' ? (
+          <>
+            <Body>Uncharged fund. Nothing was charged.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedFund ? (
+              <Card
+                title={view.selectedFund.display_name}
+                meta={`${view.selectedFund.public_code} · charged: false · payments: false`}
+              />
+            ) : null}
+            {view.selectedFund?.fund_id ? (
+              <PrimaryButton
+                label="Reload fund"
+                onPress={() => run(() => shell.openFund(view.selectedFund.fund_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Back to give" onPress={() => run(() => shell.openParish(view.selectedParish?.public_slug))} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

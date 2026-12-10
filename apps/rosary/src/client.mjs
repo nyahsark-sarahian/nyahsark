@@ -84,6 +84,9 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     listCapabilities() {
       return json('/api/rosary/capabilities');
     },
+    getCapability(capabilityId) {
+      return json(`/api/rosary/capabilities/${encodeURIComponent(capabilityId)}`);
+    },
     listDevices() {
       return json('/api/rosary/devices');
     },

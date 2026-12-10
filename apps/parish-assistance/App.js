@@ -96,9 +96,38 @@ export default function App() {
                 accessibilityHint="Select assistance category"
               />
             ))}
+            {view.categoryId ? (
+              <PrimaryButton
+                label="Open selected category"
+                onPress={() => run(() => shell.openCategory(view.categoryId))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
             <PrimaryButton label="Submit request" onPress={() => run(() => shell.submitRequest())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitOnBehalf())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'category' ? (
+          <>
+            <Body>Assistance category. Human intake only. Not 911.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedCategory ? (
+              <Card
+                title={view.selectedCategory.display_name}
+                meta={`${view.selectedCategory.public_code} · faith: ${view.selectedCategory.faith_scope || 'CATHOLIC'} · emergency: false`}
+              />
+            ) : null}
+            {view.selectedCategory?.category_id ? (
+              <PrimaryButton
+                label="Reload category"
+                onPress={() => run(() => shell.openCategory(view.selectedCategory.category_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Back to request" onPress={() => setView({...shell.openRequest()})} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
@@ -129,9 +158,9 @@ export default function App() {
               <Card
                 key={item.assignment_id}
                 title={`${item.responder_role} ${item.state}`}
-                meta={`${item.reason} · tap to accept and open notices`}
-                onPress={() => run(() => shell.acceptAndOpen(item.assignment_id))}
-                accessibilityHint="Accept assignment and open notices"
+                meta={`${item.reason} · tap to open assignment`}
+                onPress={() => run(() => shell.openAssignment(item.assignment_id))}
+                accessibilityHint="Open proposed assignment"
               />
             ))}
             {view.queue.proposed_assignments?.[0] ? (
@@ -146,8 +175,8 @@ export default function App() {
               <Card
                 key={item.assignment_id}
                 title={`${item.responder_role} ${item.state}`}
-                meta="Tap to open notices and propose an appointment"
-                onPress={() => run(() => shell.openQueueRequest(item.request_id))}
+                meta="Tap to open assignment"
+                onPress={() => run(() => shell.openAssignment(item.assignment_id))}
                 accessibilityHint="Open accepted assignment"
               />
             ))}
@@ -174,6 +203,8 @@ export default function App() {
                 key={item.event_id}
                 title={`${item.from_status} → ${item.to_status}`}
                 meta={item.note}
+                onPress={() => run(() => shell.openStatusEvent(item.event_id))}
+                accessibilityHint="Open recorded status event"
               />
             ))}
             {(view.selected?.appointments || []).map((item) => (
@@ -222,6 +253,70 @@ export default function App() {
             ) : null}
             {view.returnRoute === 'queue' ? (
               <PrimaryButton label="Back to minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
+            ) : null}
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'assignment' ? (
+          <>
+            <Body>Human assignment. Email stays queued. Not 911.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedAssignment ? (
+              <Card
+                title={`${view.selectedAssignment.responder_role} ${view.selectedAssignment.state}`}
+                meta={`${view.selectedAssignment.reason || ''} · live email: false`}
+              />
+            ) : null}
+            {view.selectedAssignment?.assignment_id ? (
+              <PrimaryButton
+                label="Reload assignment"
+                onPress={() => run(() => shell.openAssignment(view.selectedAssignment.assignment_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedAssignment?.state === 'PROPOSED' && view.selectedAssignment?.assignment_id ? (
+              <PrimaryButton
+                label="Accept assignment and open notices"
+                onPress={() => run(() => shell.acceptAndOpen(view.selectedAssignment.assignment_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedAssignment?.request_id ? (
+              <PrimaryButton
+                label="Open request notices"
+                onPress={() => run(() => shell.openQueueRequest(view.selectedAssignment.request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Back to minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'status-event' ? (
+          <>
+            <Body>Recorded status. No aid promised. No live email.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedStatusEvent ? (
+              <Card
+                title={`${view.selectedStatusEvent.from_status} → ${view.selectedStatusEvent.to_status}`}
+                meta={`${view.selectedStatusEvent.note || ''} · aid promised: false`}
+              />
+            ) : null}
+            {view.selectedStatusEvent?.event_id ? (
+              <PrimaryButton
+                label="Reload status event"
+                onPress={() => run(() => shell.openStatusEvent(view.selectedStatusEvent.event_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedStatusEvent?.request_id ? (
+              <PrimaryButton
+                label="Back to notices"
+                onPress={() => run(() => shell.openNotices(view.selectedStatusEvent.request_id))}
+                disabled={view.phase === 'loading'}
+              />
             ) : null}
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>

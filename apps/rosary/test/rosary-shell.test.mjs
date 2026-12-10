@@ -121,6 +121,19 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(capabilities.phase, 'success');
     assert.ok(capabilities.capabilities.some((item) => item.pairing_supported && !item.lighting_supported));
     assert.equal(capabilities.hardware.lighting, false);
+    const lightingOff = capabilities.capabilities.find((item) => item.pairing_supported && !item.lighting_supported);
+    const openedCapability = await shell.openCapability(lightingOff.capability_id);
+    assert.equal(openedCapability.route, 'capability');
+    assert.equal(openedCapability.phase, 'success');
+    assert.equal(openedCapability.selectedCapability.capability_id, lightingOff.capability_id);
+    assert.equal(openedCapability.selectedCapability.hardware, false);
+    assert.equal(openedCapability.selectedCapability.illuminated, false);
+    const emptyCapability = await shell.openCapability('');
+    assert.equal(emptyCapability.route, 'capability');
+    assert.equal(emptyCapability.phase, 'empty');
+    assert.match(emptyCapability.emptyLabel, /recorded capability/i);
+    const missingCapability = await shell.openCapability('missing-capability-0001');
+    assert.equal(missingCapability.phase, 'error');
     const reloaded = await shell.refreshAccount();
     assert.equal(reloaded.account.storefront_inferred, false);
     const paired = await shell.pairDevice();
@@ -263,4 +276,23 @@ test('Rosary groups screen shows loading then success', async () => {
   const done = await listed;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /prayer group/i);
+});
+
+test('Rosary capability screen shows loading then error', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false}; },
+    async getCapability() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openCapability('rosary-cap-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'capability');
+  pending.resolve({capability_id: 'rosary-cap-aaaaaaaa', hardware: true, lighting: true, illuminated: true});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
 });

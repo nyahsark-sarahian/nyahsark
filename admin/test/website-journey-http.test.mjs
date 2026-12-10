@@ -226,6 +226,28 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(quantity.response.status, 200);
   assert.equal(quantity.payload.quantity, 2);
+  const lineDetail = await call(env, `/api/app/cart/lines?line_id=${added.payload.line_id}`, {
+    token: buyer.token
+  });
+  assert.equal(lineDetail.response.status, 200);
+  assert.equal(lineDetail.payload.quantity, 2);
+  assert.equal(lineDetail.payload.hebrew_inventory, false);
+  const decreased = await call(env, '/api/app/cart/lines/quantity', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cart-qty-line-0002', line_id: added.payload.line_id, quantity: 1}
+  });
+  assert.equal(decreased.response.status, 200);
+  assert.equal(decreased.payload.quantity, 1);
+  const hebrewLine = await call(
+    env,
+    `/api/app/cart/lines?line_id=${added.payload.line_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  );
+  assert.equal(hebrewLine.response.status, 403);
+  assert.equal(hebrewLine.payload.details.code, 'STOREFRONT_COMMERCE_UNAVAILABLE');
+  assert.equal((await call(env, '/api/app/cart/lines', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/lines?line_id=sbx-line-missing-line-0000001', {token: buyer.token})).response.status, 404);
   const filledCart = await call(env, '/api/app/cart', {token: buyer.token});
   assert.equal(filledCart.payload.state, 'ready');
   const filledCheckout = await call(env, '/api/app/checkout', {
@@ -291,6 +313,12 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(interest.response.status, 201);
   assert.equal(interest.payload.payments_enabled, false);
+  const duplicateInterest = await call(env, '/api/app/marketplace/interest', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-market-int-dup-01', listing_id: listed.payload.listing_id}
+  });
+  assert.equal(duplicateInterest.response.status, 409);
   const interestDetail = await call(env, `/api/app/marketplace/interest?interest_id=${interest.payload.interest_id}`, {
     token: buyer.token
   });
@@ -414,6 +442,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(declinedInvite.response.status, 200);
   assert.equal(declinedInvite.payload.status, 'DECLINED');
+  const spaceDetail = await call(env, `/api/app/family/space?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(spaceDetail.response.status, 200);
+  assert.equal(spaceDetail.payload.faith_inferred, false);
+  assert.equal((await call(env, '/api/app/family/space', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/space?family_id=family-missing-0000000001', {token: contributor.token})).response.status, 404);
   const tree = await call(env, `/api/app/family/tree?family_id=${family.family_id}`, {token: contributor.token});
   assert.equal(tree.response.status, 200);
   assert.equal(tree.payload.state, 'empty');
@@ -536,6 +571,22 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(comment.response.status, 201);
+  const relationshipDetail = await call(
+    env,
+    `/api/app/family/relationship?relationship_id=${relationship.payload.relationship_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(relationshipDetail.response.status, 200);
+  assert.equal(relationshipDetail.payload.relationship_type, 'SIBLING_OF');
+  const commentDetail = await call(
+    env,
+    `/api/app/family/comment?comment_id=${comment.payload.comment_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(commentDetail.response.status, 200);
+  assert.equal(commentDetail.payload.body_text, 'HTTP family reply');
+  assert.equal((await call(env, '/api/app/family/relationship?relationship_id=family-rel-missing-00000001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/comment?comment_id=family-cmt-missing-00000001', {token: contributor.token})).response.status, 404);
 
   const workspace = await call(env, '/api/app/artisan/workspace', {token: contributor.token});
   assert.equal(workspace.response.status, 403);
@@ -544,6 +595,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(artisan.response.status, 200);
   assert.equal(artisan.payload.identity_verification.enabled, false);
   assert.equal(artisan.payload.state, 'empty');
+  const vacantSubmissions = await call(env, '/api/app/artisan/submissions', {token: maker.token});
+  assert.equal(vacantSubmissions.response.status, 200);
+  assert.equal(vacantSubmissions.payload.state, 'empty');
   const makerSubject = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='http-idd-maker'").get().account_subject;
   await createArtisanParticipantProfile(env.DB, {
     requestId: 'http-artisan-profile-01',
@@ -629,6 +683,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(submissionDetail.payload.note, 'HTTP sandbox note');
   assert.equal(submissionDetail.payload.identity_verification.enabled, false);
   assert.equal((await call(env, '/api/app/artisan/submission?submission_id=artisan-sub-missing-submission01', {token: maker.token})).response.status, 404);
+  const listedSubmissions = await call(env, '/api/app/artisan/submissions', {token: maker.token});
+  assert.equal(listedSubmissions.response.status, 200);
+  assert.equal(listedSubmissions.payload.state, 'ready');
+  assert.equal(listedSubmissions.payload.items[0].submission_id, submitted.payload.submission_id);
 
   await createVaultProject(env.DB, {
     requestId: 'http-vault-create-0001',
@@ -639,6 +697,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const vault = await call(env, '/api/app/vault', {token: contributor.token});
   assert.equal(vault.response.status, 200);
   assert.equal(vault.payload.state, 'ready');
+  const emptyProject = await call(
+    env,
+    `/api/app/vault/project?project_id=${vault.payload.items[0].project_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(emptyProject.response.status, 200);
+  assert.equal(emptyProject.payload.state, 'empty');
+  assert.equal(emptyProject.payload.file_uploaded, false);
   const folder = await call(env, '/api/app/vault/folders', {
     method: 'POST',
     token: contributor.token,
@@ -689,6 +755,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(folderDetail.payload.state, 'ready');
   assert.equal(folderDetail.payload.file_uploaded, false);
   assert.equal((await call(env, '/api/app/vault/folder?folder_id=vault-fld-missing-folder-00001', {token: contributor.token})).response.status, 404);
+  const projectDetail = await call(
+    env,
+    `/api/app/vault/project?project_id=${vault.payload.items[0].project_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(projectDetail.response.status, 200);
+  assert.equal(projectDetail.payload.state, 'ready');
+  assert.equal(projectDetail.payload.file_uploaded, false);
+  assert.equal((await call(env, '/api/app/vault/project?project_id=vault-prj-missing-project-00001', {token: contributor.token})).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

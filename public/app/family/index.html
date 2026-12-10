@@ -47,6 +47,10 @@
       <label>Invitee handle<input name="invitee_handle" type="text" required minlength="3" maxlength="48" autocomplete="off"></label>
       <button class="button" type="submit">Send invitation</button>
     </form>
+    <section id="space-result" class="panel" data-state="empty">
+      <h2>Family space</h2>
+      <p id="space-result-copy" data-surface-copy>No family space is open. Faith is never inferred.</p>
+    </section>
     <section id="invitation-result" class="panel" data-state="empty">
       <h2>Invitation</h2>
       <p id="invitation-result-copy" data-surface-copy>No invitation is open. The token is never shown here.</p>
@@ -62,6 +66,14 @@
     <section id="post-result" class="panel" data-state="empty">
       <h2>Forum post</h2>
       <p id="post-result-copy" data-surface-copy>No family post is open.</p>
+    </section>
+    <section id="relationship-result" class="panel" data-state="empty">
+      <h2>Relationship</h2>
+      <p id="relationship-result-copy" data-surface-copy>No family relationship is open. Faith is never inferred.</p>
+    </section>
+    <section id="comment-result" class="panel" data-state="empty">
+      <h2>Comment</h2>
+      <p id="comment-result-copy" data-surface-copy>No family comment is open. Faith is never inferred.</p>
     </section>
     <form id="person-form" class="panel" hidden>
       <h2>Add a family person</h2>

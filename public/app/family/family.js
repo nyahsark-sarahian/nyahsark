@@ -80,7 +80,10 @@ async function openFamilyRecord(kind, id) {
     invitation: document.getElementById('invitation-result'),
     person: document.getElementById('person-result'),
     event: document.getElementById('event-result'),
-    post: document.getElementById('post-result')
+    post: document.getElementById('post-result'),
+    space: document.getElementById('space-result'),
+    relationship: document.getElementById('relationship-result'),
+    comment: document.getElementById('comment-result')
   };
   const panel = panels[kind];
   if (!panel) return;
@@ -88,7 +91,10 @@ async function openFamilyRecord(kind, id) {
     invitation: `/api/app/family/invitation?invitation_id=${encodeURIComponent(id)}`,
     person: `/api/app/family/person?person_id=${encodeURIComponent(id)}`,
     event: `/api/app/family/event?event_id=${encodeURIComponent(id)}`,
-    post: `/api/app/family/post?post_id=${encodeURIComponent(id)}`
+    post: `/api/app/family/post?post_id=${encodeURIComponent(id)}`,
+    space: `/api/app/family/space?family_id=${encodeURIComponent(id)}`,
+    relationship: `/api/app/family/relationship?relationship_id=${encodeURIComponent(id)}`,
+    comment: `/api/app/family/comment?comment_id=${encodeURIComponent(id)}`
   };
   paintSurface(panel, 'loading', `Loading family ${kind}…`);
   const detail = await authorizedJson(paths[kind]);
@@ -117,6 +123,30 @@ async function openFamilyRecord(kind, id) {
     const when = detail.payload.starts_at ? new Date(detail.payload.starts_at * 1000).toLocaleString() : 'unscheduled';
     const rsvpText = (detail.payload.rsvps || []).map((entry) => entry.response).join(', ') || 'no RSVPs';
     paintSurface(panel, 'ready', `${detail.payload.title} · ${when} · ${rsvpText}. Faith is never inferred.`);
+    return;
+  }
+  if (kind === 'space') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.display_name} (${detail.payload.role}). Invitation only. Faith is never inferred.`
+    );
+    return;
+  }
+  if (kind === 'relationship') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.relationship_type} (${detail.payload.status}) in ${detail.payload.family_name}. Faith is never inferred.`
+    );
+    return;
+  }
+  if (kind === 'comment') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.body_text} on ${detail.payload.post_title}. Faith is never inferred.`
+    );
     return;
   }
   const comments = (detail.payload.comments || []).map((item) => item.body_text).filter(Boolean).join(' / ');
@@ -164,7 +194,12 @@ async function renderMemberSurfaces(familyId, node) {
     const row = document.createElement('li');
     const left = peopleById.get(item.person_a_id) || item.person_a_id;
     const right = peopleById.get(item.person_b_id) || item.person_b_id;
-    row.textContent = `${left} ${item.relationship_type} ${right} (${item.status})`;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button light';
+    button.textContent = `${left} ${item.relationship_type} ${right} (${item.status})`;
+    button.addEventListener('click', () => openFamilyRecord('relationship', item.relationship_id));
+    row.append(button);
     relationships.append(row);
   }
   if (!relationships.children.length) {
@@ -208,7 +243,12 @@ async function renderMemberSurfaces(familyId, node) {
     const comments = document.createElement('ul');
     for (const comment of item.comments || []) {
       const commentRow = document.createElement('li');
-      commentRow.textContent = comment.body_text;
+      const commentButton = document.createElement('button');
+      commentButton.type = 'button';
+      commentButton.className = 'button light';
+      commentButton.textContent = comment.body_text;
+      commentButton.addEventListener('click', () => openFamilyRecord('comment', comment.comment_id));
+      commentRow.append(commentButton);
       comments.append(commentRow);
     }
     row.append(title, open, comments);
@@ -323,7 +363,12 @@ function renderSpaces(payload, kind) {
       const list = document.createElement('ul');
       for (const item of families) {
         const row = document.createElement('li');
-        row.textContent = `${item.display_name} (${item.role})`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button light';
+        button.textContent = `${item.display_name} (${item.role})`;
+        button.addEventListener('click', () => openFamilyRecord('space', item.family_id));
+        row.append(button);
         list.append(row);
       }
       node.append(list);
@@ -348,6 +393,9 @@ async function loadFamily() {
   if (params.get('person_id')) await openFamilyRecord('person', params.get('person_id'));
   if (params.get('event_id')) await openFamilyRecord('event', params.get('event_id'));
   if (params.get('post_id')) await openFamilyRecord('post', params.get('post_id'));
+  if (params.get('family_id')) await openFamilyRecord('space', params.get('family_id'));
+  if (params.get('relationship_id')) await openFamilyRecord('relationship', params.get('relationship_id'));
+  if (params.get('comment_id')) await openFamilyRecord('comment', params.get('comment_id'));
 }
 
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {

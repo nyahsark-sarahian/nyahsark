@@ -35,13 +35,17 @@ import {
   getMemberArtisanWorkspace,
   getMemberCartSwitchPolicy,
   getMemberCatholicCart,
+  getMemberCatholicCartLine,
   getMemberCatholicCatalogItem,
   getMemberFamilyCalendar,
+  getMemberFamilyComment,
   getMemberFamilyEvent,
   getMemberFamilyForum,
   getMemberFamilyInvitation,
   getMemberFamilyPerson,
   getMemberFamilyPost,
+  getMemberFamilyRelationship,
+  getMemberFamilySpace,
   getMemberFamilyTree,
   getMemberMarketplace,
   getMemberMarketplaceInterest,
@@ -49,6 +53,8 @@ import {
   getMemberSandboxCheckout,
   getMemberVaultDocument,
   getMemberVaultFolder,
+  getMemberVaultProject,
+  listMemberArtisanSubmissions,
   listMemberVaultDocumentVersions,
   listMemberCatholicCatalog,
   listMemberFamily,
@@ -245,6 +251,28 @@ test('Catholic member cart is server-owned and sandbox checkout never charges or
     quantity: 3
   });
   assert.equal(replayedQuantity.idempotent, true);
+  const lineDetail = await getMemberCatholicCartLine(DB, buyer, env, added.line_id);
+  assert.equal(lineDetail.quantity, 3);
+  assert.equal(lineDetail.charged, false);
+  assert.equal(lineDetail.hebrew_inventory, false);
+  const decreased = await setMemberCatholicCartLineQuantity(DB, buyer, env, {
+    requestId: 'journey-cart-qty-line-002',
+    lineId: added.line_id,
+    quantity: 2
+  });
+  assert.equal(decreased.quantity, 2);
+  await assert.rejects(
+    () => getMemberCatholicCartLine(DB, buyer, env, added.line_id, 'HEBREW_JEWISH'),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => getMemberCatholicCartLine(DB, buyer, env, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberCatholicCartLine(DB, buyer, env, 'sbx-line-missing-line-0000001'),
+    (error) => error.status === 404
+  );
   await assert.rejects(
     () => addMemberCatholicCartLine(DB, buyer, env, {
       requestId: 'journey-cart-add-hebrew-1',
@@ -541,6 +569,31 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     bodyText: 'A private family reply.'
   });
   assert.equal(comment.body_text, 'A private family reply.');
+  const spaceDetail = await getMemberFamilySpace(DB, contributor, family.family_id);
+  assert.equal(spaceDetail.faith_inferred, false);
+  assert.equal(spaceDetail.invitation_only, true);
+  const relationshipDetail = await getMemberFamilyRelationship(DB, contributor, relationship.relationship_id);
+  assert.equal(relationshipDetail.relationship_type, 'SIBLING_OF');
+  assert.equal(relationshipDetail.faith_inferred, false);
+  const commentDetail = await getMemberFamilyComment(DB, contributor, comment.comment_id);
+  assert.equal(commentDetail.body_text, 'A private family reply.');
+  assert.equal(commentDetail.post_id, post.post_id);
+  await assert.rejects(
+    () => getMemberFamilySpace(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilySpace(DB, contributor, 'family-missing-0000000001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberFamilyRelationship(DB, contributor, 'family-rel-missing-00000001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberFamilyComment(DB, contributor, 'family-cmt-missing-00000001'),
+    (error) => error.status === 404
+  );
   const forumWithComments = await getMemberFamilyForum(DB, contributor, family.family_id);
   assert.equal(forumWithComments.items[0].comments[0].body_text, 'A private family reply.');
   await assert.rejects(
@@ -599,6 +652,8 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   });
   const vacant = await getMemberArtisanWorkspace(DB, maker);
   assert.equal(vacant.state, 'empty');
+  const vacantSubmissions = await listMemberArtisanSubmissions(DB, maker);
+  assert.equal(vacantSubmissions.state, 'empty');
   assert.equal(vacant.identity_verification.enabled, false);
   assert.equal(vacant.identity_verification.status, 'DISABLED');
   assert.deepEqual(vacant.time_entries, []);
@@ -688,6 +743,9 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(withSubmission.submissions[0].note, 'Sandbox work note');
   const submissionDetail = await getMemberArtisanSubmission(DB, maker, submitted.submission_id);
   assert.equal(submissionDetail.status, 'RECEIVED');
+  const listedSubmissions = await listMemberArtisanSubmissions(DB, maker);
+  assert.equal(listedSubmissions.state, 'ready');
+  assert.equal(listedSubmissions.items[0].submission_id, submitted.submission_id);
   assert.equal(submissionDetail.note, 'Sandbox work note');
   assert.equal(submissionDetail.identity_verification.enabled, false);
   await assert.rejects(
@@ -825,6 +883,9 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
     ownerSubject: contributor.subject
   }, {subject: contributor.subject, ownerSubject: contributor.subject});
   const projectId = (await listMemberVault(DB, contributor)).items[0].project_id;
+  const emptyProject = await getMemberVaultProject(DB, contributor, projectId);
+  assert.equal(emptyProject.state, 'empty');
+  assert.equal(emptyProject.file_uploaded, false);
   const folder = await createMemberVaultFolder(DB, contributor, {
     requestId: 'journey-vault-folder-0001',
     projectId,
@@ -867,6 +928,14 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberVaultFolder(DB, contributor, 'vault-fld-missing-folder-00001'),
+    (error) => error.status === 404
+  );
+  const projectDetail = await getMemberVaultProject(DB, contributor, projectId);
+  assert.equal(projectDetail.state, 'ready');
+  assert.equal(projectDetail.file_uploaded, false);
+  assert.equal(projectDetail.folders[0].display_name, 'Private folder');
+  await assert.rejects(
+    () => getMemberVaultProject(DB, contributor, 'vault-prj-missing-project-00001'),
     (error) => error.status === 404
   );
   const vault = await listMemberVault(DB, contributor);

@@ -32,13 +32,17 @@ import {
   getMemberArtisanWorkspace,
   getMemberCartSwitchPolicy,
   getMemberCatholicCart,
+  getMemberCatholicCartLine,
   getMemberCatholicCatalogItem,
   getMemberFamilyCalendar,
+  getMemberFamilyComment,
   getMemberFamilyEvent,
   getMemberFamilyForum,
   getMemberFamilyInvitation,
   getMemberFamilyPerson,
   getMemberFamilyPost,
+  getMemberFamilyRelationship,
+  getMemberFamilySpace,
   getMemberFamilyTree,
   getMemberMarketplace,
   getMemberMarketplaceInterest,
@@ -46,6 +50,8 @@ import {
   getMemberSandboxCheckout,
   getMemberVaultDocument,
   getMemberVaultFolder,
+  getMemberVaultProject,
+  listMemberArtisanSubmissions,
   listMemberVaultDocumentVersions,
   listMemberCatholicCatalog,
   listMemberFamily,
@@ -86,6 +92,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/event',
   '/api/app/family/person',
   '/api/app/family/post',
+  '/api/app/family/space',
+  '/api/app/family/relationship',
+  '/api/app/family/comment',
   '/api/app/family/people',
   '/api/app/family/relationships',
   '/api/app/family/forum',
@@ -106,7 +115,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/vault/documents',
   '/api/app/vault/folder',
   '/api/app/vault/document',
-  '/api/app/vault/document/versions'
+  '/api/app/vault/document/versions',
+  '/api/app/vault/project'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -118,16 +128,22 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/person',
   '/api/app/family/event',
   '/api/app/family/post',
+  '/api/app/family/space',
+  '/api/app/family/relationship',
+  '/api/app/family/comment',
   '/api/app/marketplace/listing',
   '/api/app/marketplace/interest',
   '/api/app/catalog/item',
   '/api/app/checkout',
+  '/api/app/cart/lines',
   '/api/app/artisan/submission',
   '/api/app/artisan/assignment',
   '/api/app/artisan/time',
+  '/api/app/artisan/submissions',
   '/api/app/vault/folder',
   '/api/app/vault/document',
-  '/api/app/vault/document/versions'
+  '/api/app/vault/document/versions',
+  '/api/app/vault/project'
 ]);
 
 function equalSecret(provided, expected) {
@@ -168,11 +184,14 @@ async function dispatchMember(request, env, url) {
     if (url.pathname !== '/api/app/home'
       && url.pathname !== '/api/app/session'
         && url.pathname !== '/api/app/marketplace/listing'
-        && url.pathname !== '/api/app/marketplace/interest') {
+        && url.pathname !== '/api/app/marketplace/interest'
+        && url.pathname !== '/api/app/cart/lines') {
       throw new HttpError(404, 'Not found');
     }
   }
-  if ((url.pathname === '/api/app/marketplace/listing' || url.pathname === '/api/app/marketplace/interest')
+  if ((url.pathname === '/api/app/marketplace/listing'
+    || url.pathname === '/api/app/marketplace/interest'
+    || url.pathname === '/api/app/cart/lines')
     && url.searchParams.has('role')) {
     throw new HttpError(404, 'Not found');
   }
@@ -252,6 +271,18 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/cart') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberCatholicCart(env.DB, principal, env), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/lines') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCatholicCartLine(
+      env.DB,
+      principal,
+      env,
+      url.searchParams.get('line_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
@@ -380,6 +411,18 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilyPost(env.DB, principal, url.searchParams.get('post_id')));
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/space') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilySpace(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/relationship') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyRelationship(env.DB, principal, url.searchParams.get('relationship_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/comment') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyComment(env.DB, principal, url.searchParams.get('comment_id')));
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/family/tree') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilyTree(env.DB, principal, url.searchParams.get('family_id')));
@@ -482,6 +525,10 @@ async function dispatchMember(request, env, url) {
     });
     return publicJson(result, result.idempotent ? 200 : 200);
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/submissions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanSubmissions(env.DB, principal));
+  }
   if (request.method === 'POST' && url.pathname === '/api/app/artisan/submissions') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
@@ -560,6 +607,10 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/vault') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberVault(env.DB, principal));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/project') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVaultProject(env.DB, principal, url.searchParams.get('project_id')));
   }
   if (request.method === 'GET' && url.pathname === '/api/app/vault/folder') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

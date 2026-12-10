@@ -15,6 +15,40 @@ function lineList(lines) {
     item.append(copy);
     if (line.line_id) {
       const quantity = Number(line.quantity || 1);
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'button light';
+      open.textContent = 'Open line';
+      open.addEventListener('click', () => openLine(line.line_id));
+      item.append(open);
+      if (quantity > 1) {
+        const lower = document.createElement('button');
+        lower.type = 'button';
+        lower.className = 'button light';
+        lower.textContent = 'Decrease quantity';
+        lower.addEventListener('click', async () => {
+          lower.disabled = true;
+          try {
+            const {response, payload} = await authorizedJson('/api/app/cart/lines/quantity', {
+              method: 'POST',
+              body: JSON.stringify({
+                request_id: requestId('member-line-qty-down'),
+                line_id: line.line_id,
+                quantity: quantity - 1
+              })
+            });
+            if (!requireSession(response, payload)) return;
+            if (!response.ok) {
+              renderJourneyState('error', payload?.error || 'The cart quantity could not be updated.');
+              return;
+            }
+            await loadCart();
+          } finally {
+            lower.disabled = false;
+          }
+        });
+        item.append(lower);
+      }
       if (quantity < 99) {
         const raise = document.createElement('button');
         raise.type = 'button';
@@ -175,6 +209,24 @@ function receiptCopy(payload) {
   return `${payload.status} · charged no · live payment no · Hebrew inventory no · ${payload.checkout_ready ? 'ready' : 'empty cart'} · ${payload.line_count} lines · ${recorded}. ${titles || 'No catalog titles recorded.'}`;
 }
 
+async function openLine(lineId) {
+  const panel = document.getElementById('line-detail');
+  paintSurface(panel, 'loading', 'Loading Catholic cart line…');
+  const detail = await authorizedJson(
+    `/api/app/cart/lines?line_id=${encodeURIComponent(lineId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Cart line could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title || detail.payload.membership_id} × ${detail.payload.quantity}. Charged no. Live payment no. Hebrew inventory no.`
+  );
+}
+
 async function openReceipt(checkoutId) {
   const panel = document.getElementById('checkout-receipt');
   paintSurface(panel, 'loading', 'Loading sandbox receipt…');
@@ -223,8 +275,9 @@ async function loadCart() {
     heading.textContent = 'Catholic cart';
     node.append(heading, lineList(payload.lines || []));
   });
-  const wanted = new URLSearchParams(location.search).get('checkout_id');
-  if (wanted) await openReceipt(wanted);
+  const params = new URLSearchParams(location.search);
+  if (params.get('line_id')) await openLine(params.get('line_id'));
+  if (params.get('checkout_id')) await openReceipt(params.get('checkout_id'));
 }
 
 quoteForm?.addEventListener('submit', async (event) => {

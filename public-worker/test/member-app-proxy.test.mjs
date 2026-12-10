@@ -115,8 +115,11 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /\/api\/app\/cart\/lines\/remove/);
   assert.match(cart, /checkout-history/);
   assert.match(cart, /checkout-receipt/);
+  assert.match(cart, /line-detail/);
+  assert.match(cart, /Decrease quantity/);
   assert.match(cart, /data-state="empty"/);
   assert.match(cart, /checkout_id/);
+  assert.match(cart, /line_id/);
   assert.match(family, /\/app\/family/);
   assert.match(family, /id="family-picker"/);
   assert.match(family, /\/api\/app\/family\/people/);
@@ -138,6 +141,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /event-result/);
   assert.match(family, /post-result/);
   assert.match(family, /invitation-result/);
+  assert.match(family, /space-result/);
+  assert.match(family, /relationship-result/);
+  assert.match(family, /comment-result/);
+  assert.match(family, /\/api\/app\/family\/space/);
+  assert.match(family, /\/api\/app\/family\/relationship/);
+  assert.match(family, /\/api\/app\/family\/comment/);
   assert.match(artisan, /Identity verification stays disabled/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments\/respond/);
   assert.match(artisan, /\/api\/app\/artisan\/submissions/);
@@ -146,6 +155,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /support_needed/);
   assert.match(artisan, /time_entries/);
   assert.match(artisan, /submission-history/);
+  assert.match(artisan, /submission-list/);
   assert.match(artisan, /\/api\/app\/artisan\/submission/);
   assert.match(artisan, /\/api\/app\/artisan\/assignment/);
   assert.match(artisan, /\/api\/app\/artisan\/time/);
@@ -162,6 +172,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(market, /storefront_key/);
   assert.match(market, /interest-detail/);
   assert.match(market, /interest_id/);
+  assert.match(market, /Duplicate interest is refused/);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -171,7 +182,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /folder-result/);
   assert.match(vault, /document-result/);
   assert.match(vault, /version-result/);
+  assert.match(vault, /project-result/);
   assert.match(vault, /\/api\/app\/vault\/document\/versions/);
+  assert.match(vault, /\/api\/app\/vault\/project/);
   assert.equal(/role['"]?\s*:/.test(js), false);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(site), false);
 });
@@ -221,5 +234,28 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(interest.status, 200);
   assert.equal(new URL(observed.url).search, '?interest_id=mkt-int-interest-000000001&storefront_key=HEBREW_JEWISH');
+  const cartLine = await proxyPublicRequest(
+    request('/api/app/cart/lines?line_id=sbx-line-cart-line-00000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(cartLine.status, 200);
+  assert.equal(new URL(observed.url).search, '?line_id=sbx-line-cart-line-00000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(
+    request('/api/app/cart/lines?line_id=sbx-line-cart-line-00000001&storefront_key=UNKNOWN'),
+    env
+  )).status, 404);
+  const space = await proxyPublicRequest(
+    request('/api/app/family/space?family_id=family-space-000000000001'),
+    env
+  );
+  assert.equal(space.status, 200);
+  assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const project = await proxyPublicRequest(
+    request('/api/app/vault/project?project_id=vault-prj-project-00000001'),
+    env
+  );
+  assert.equal(project.status, 200);
+  const submissions = await proxyPublicRequest(request('/api/app/artisan/submissions'), env);
+  assert.equal(submissions.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/folder?folder_id=bad'), env)).status, 404);
 });

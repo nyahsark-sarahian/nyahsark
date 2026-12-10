@@ -34,6 +34,29 @@ function bindProjects(items) {
   fillSelect(documentForm?.elements.folder_id, folders, 'folder_id', 'display_name', 'No folder');
 }
 
+async function openProject(projectId) {
+  const panel = document.getElementById('project-result');
+  paintSurface(panel, 'loading', 'Loading vault project metadata…');
+  const detail = await authorizedJson(
+    `/api/app/vault/project?project_id=${encodeURIComponent(projectId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Vault project metadata could not be loaded.');
+    return;
+  }
+  const folders = (detail.payload.folders || []).map((item) => item.display_name).filter(Boolean).join(', ') || 'no folders';
+  const documents = (detail.payload.documents || []).map((item) => item.title).filter(Boolean).join(', ') || 'no documents';
+  const kind = detail.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? `${detail.payload.display_name} is empty. No file is uploaded. Faith is never inferred.`
+      : `${detail.payload.display_name} (${detail.payload.role}) · ${folders} · ${documents}. No file is uploaded.`
+  );
+}
+
 async function openFolder(folderId) {
   const panel = document.getElementById('folder-result');
   paintSurface(panel, 'loading', 'Loading folder metadata…');
@@ -134,7 +157,12 @@ async function loadVault() {
       const documents = (item.documents || []).map((document) => `${document.title} (${document.approval_state || 'DRAFT'} v${document.current_version})`).join(', ') || 'no documents';
       const copy = document.createElement('p');
       copy.textContent = `${item.display_name} (${item.role}) · ${folders} · ${documents}`;
-      row.append(copy);
+      const openProjectButton = document.createElement('button');
+      openProjectButton.type = 'button';
+      openProjectButton.className = 'button light';
+      openProjectButton.textContent = `Open ${item.display_name}`;
+      openProjectButton.addEventListener('click', () => openProject(item.project_id));
+      row.append(copy, openProjectButton);
       for (const folder of item.folders || []) {
         const openFolderButton = document.createElement('button');
         openFolderButton.type = 'button';
@@ -156,6 +184,7 @@ async function loadVault() {
     node.append(heading, list);
   });
   const params = new URLSearchParams(location.search);
+  if (params.get('project_id')) await openProject(params.get('project_id'));
   if (params.get('folder_id')) await openFolder(params.get('folder_id'));
   if (params.get('document_id')) await openDocument(params.get('document_id'));
 }

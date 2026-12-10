@@ -330,3 +330,7 @@ Local sandbox only. `/app/cart` shows a dedicated sandbox receipt and checkout h
 ## DEC-042 — Member journeys open FamilyTies, artisan, vault versions, and TEST_ONLY interest by id
 
 Local sandbox only. Mixed catalog stays later because it would invent Hebrew/Jewish goods. FamilyTies now opens person, event, post, and invitation records for the signed-in member without returning invitation tokens. Artisan workspace opens assignment and time-entry records with IDV still disabled. Vault lists document version metadata only and still does not upload a file. Marketplace opens the signed-in member's TEST_ONLY interest; Hebrew `storefront_key` remains `STOREFRONT_COMMERCE_UNAVAILABLE`. Unknown ids are 404. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-043 — Member journeys open remaining FamilyTies, Catholic cart-line, vault project, and artisan submission-list records
+
+Local sandbox only. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Catholic carts now open a line by id, decrease quantity when it is greater than 1, and refuse Hebrew `storefront_key` on line GET. FamilyTies opens space, relationship, and comment records for the signed-in member. Vault opens project metadata without uploading a file. Artisan workspace lists sandbox submissions. Marketplace paints duplicate TEST_ONLY interest as 409. Missing ids are 400; unknown ids are 404. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.

@@ -151,6 +151,24 @@ async function listSandboxCartLines(database, accountId, cartId) {
   }));
 }
 
+export async function getMemberCatholicCartLine(database, principal, env, lineId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(storefrontKey);
+  const cart = await getMemberCatholicCart(database, principal, env);
+  const wanted = idValue(lineId, 'Line');
+  const found = (cart.lines || []).find((item) => item.line_id === wanted);
+  if (!found) fail(404, 'Cart line not found');
+  return {
+    state: 'ready',
+    charged: false,
+    live_payment: false,
+    hebrew_inventory: false,
+    cart_id: cart.cart_id,
+    ...found
+  };
+}
+
 export async function addMemberCatholicCartLine(database, principal, env, input) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:cart:read');
@@ -833,6 +851,65 @@ export async function createMemberFamilyRelationship(database, principal, input)
   }, memberActor(principal));
 }
 
+export async function getMemberFamilySpace(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = familyIdValue(familyId);
+  const listed = await listMemberFamily(database, principal);
+  const found = (listed.items || []).find((item) => item.family_id === wanted);
+  if (!found) fail(404, 'Family not found');
+  return {
+    state: 'ready',
+    faith_inferred: false,
+    invitation_only: true,
+    ...found
+  };
+}
+
+export async function getMemberFamilyRelationship(database, principal, relationshipId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(relationshipId, 'Relationship');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const tree = await getMemberFamilyTree(database, principal, space.family_id);
+    const found = (tree.relationships || []).find((item) => item.relationship_id === wanted);
+    if (!found) continue;
+    return {
+      state: 'ready',
+      faith_inferred: false,
+      family_id: space.family_id,
+      family_name: space.display_name,
+      ...found
+    };
+  }
+  fail(404, 'Relationship not found');
+}
+
+export async function getMemberFamilyComment(database, principal, commentId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(commentId, 'Comment');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const forum = await getMemberFamilyForum(database, principal, space.family_id);
+    for (const post of forum.items || []) {
+      const found = (post.comments || []).find((item) => item.comment_id === wanted);
+      if (!found) continue;
+      return {
+        state: 'ready',
+        faith_inferred: false,
+        family_id: space.family_id,
+        family_name: space.display_name,
+        post_id: post.post_id,
+        post_title: post.title,
+        ...found
+      };
+    }
+  }
+  fail(404, 'Comment not found');
+}
+
 export async function getMemberFamilyInvitation(database, principal, invitationId) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:family:accept');
@@ -1094,6 +1171,18 @@ export async function getMemberArtisanSubmission(database, principal, submission
   };
 }
 
+export async function listMemberArtisanSubmissions(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const items = workspace.submissions || [];
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: workspace.identity_verification,
+    items
+  };
+}
+
 export async function createMemberArtisanSubmission(database, principal, input) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:artisan:workspace');
@@ -1321,6 +1410,23 @@ export async function listMemberVault(database, principal) {
     state: items.length ? 'ready' : 'empty',
     faith_inferred: false,
     items
+  };
+}
+
+export async function getMemberVaultProject(database, principal, projectId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const listed = await listMemberVault(database, principal);
+  const wanted = idValue(projectId, 'Project');
+  const found = (listed.items || []).find((item) => item.project_id === wanted);
+  if (!found) fail(404, 'Vault project not found');
+  const documents = found.documents || [];
+  const folders = found.folders || [];
+  return {
+    state: documents.length || folders.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    ...found
   };
 }
 

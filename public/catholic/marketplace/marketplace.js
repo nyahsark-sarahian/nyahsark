@@ -32,8 +32,8 @@ async function showListing(listingId) {
     interest.dataset.interest = 'true';
     listingDetail.append(interest);
   }
-  interest.hidden = payload.interested === true;
-  interest.textContent = 'Record test interest';
+  interest.hidden = false;
+  interest.textContent = payload.interested ? 'Duplicate interest is refused' : 'Record test interest';
   interest.onclick = async () => {
     interest.disabled = true;
     try {
@@ -45,6 +45,10 @@ async function showListing(listingId) {
         })
       });
       if (!requireSession(recorded.response, recorded.payload)) return;
+      if (recorded.response.status === 409) {
+        paintSurface(listingDetail, 'error', recorded.payload?.error || 'Duplicate TEST_ONLY interest is refused.');
+        return;
+      }
       if (!recorded.response.ok) {
         paintSurface(listingDetail, 'error', recorded.payload?.error || 'Test interest could not be recorded.');
         return;

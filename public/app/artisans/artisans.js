@@ -79,6 +79,26 @@ async function openTimeEntry(timeEntryId) {
   );
 }
 
+async function loadSubmissionList() {
+  const panel = document.getElementById('submission-list');
+  paintSurface(panel, 'loading', 'Loading sandbox submissions…');
+  const listed = await authorizedJson('/api/app/artisan/submissions');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Sandbox submissions could not be loaded.');
+    return;
+  }
+  const notes = (listed.payload.items || []).map((item) => `${item.status} v${item.version}`).join(', ');
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No sandbox submissions yet. Identity verification stays disabled.'
+      : `${notes}. Identity verification stays disabled.`
+  );
+}
+
 async function openSubmission(submissionId) {
   const panel = document.getElementById('submission-history');
   paintSurface(panel, 'loading', 'Loading sandbox submission…');
@@ -118,6 +138,7 @@ async function loadWorkspace() {
       copy.textContent = `Identity verification is ${idv}. No public roster is shown.`;
       node.append(heading, copy);
     });
+    await loadSubmissionList();
     return;
   }
   renderJourneyState('ready', 'Private artisan workspace loaded.', (node) => {
@@ -227,6 +248,7 @@ async function loadWorkspace() {
     }
     node.append(heading, copy, assignmentHeading, list, submissionHeading, submissions, timeHeading, times);
   });
+  await loadSubmissionList();
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));

@@ -62,6 +62,14 @@ export default function App() {
           <>
             <Body>Signed in as {view.profile?.display_name || view.session?.display_name}.</Body>
             <Muted>{view.status}</Muted>
+            {view.profile?.profile_id ? (
+              <Card
+                title={view.profile.display_name}
+                meta={`${view.profile.faith_scope || 'CATHOLIC'} · dispatch: false`}
+                onPress={() => run(() => shell.openProfile(view.profile.profile_id))}
+                accessibilityHint="Open lay profile"
+              />
+            ) : null}
             {view.requests.map((item) => (
               <Card
                 key={item.request_id}
@@ -81,6 +89,27 @@ export default function App() {
             <PrimaryButton label="Reload profile" onPress={() => run(() => shell.refreshProfile())} />
             <PrimaryButton label="Learn" onPress={() => run(() => shell.openLearn())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
+          </>
+        ) : null}
+
+        {view.route === 'profile' ? (
+          <>
+            <Body>Lay Catholic profile. Priest routing stays human. No dispatch.</Body>
+            <Muted>{view.status}</Muted>
+            {view.profile ? (
+              <Card
+                title={view.profile.display_name}
+                meta={`${view.profile.faith_scope || 'CATHOLIC'} · dispatch: false`}
+              />
+            ) : null}
+            {view.profile?.profile_id ? (
+              <PrimaryButton
+                label="Reload lay profile"
+                onPress={() => run(() => shell.openProfile(view.profile.profile_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
 

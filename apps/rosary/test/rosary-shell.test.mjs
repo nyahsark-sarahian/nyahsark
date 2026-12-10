@@ -198,6 +198,18 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     const saved = await shell.saveRemindersOff();
     assert.equal(saved.reminders.enabled, false);
     assert.equal(saved.reminders.live_email, false);
+    const openedReminder = await shell.openReminder(saved.reminders.preference_id);
+    assert.equal(openedReminder.route, 'reminder');
+    assert.equal(openedReminder.phase, 'success');
+    assert.equal(openedReminder.reminders.preference_id, saved.reminders.preference_id);
+    assert.equal(openedReminder.reminders.channel, 'NONE');
+    const emptyReminder = await shell.openReminder('');
+    assert.equal(emptyReminder.route, 'reminder');
+    assert.equal(emptyReminder.phase, 'empty');
+    assert.match(emptyReminder.emptyLabel, /reminder preference first/i);
+    const missingReminder = await shell.openReminder('missing-reminder-0001');
+    assert.equal(missingReminder.phase, 'error');
+    await shell.openReminder(saved.reminders.preference_id);
     const quiet = await shell.saveQuietHours();
     assert.equal(quiet.reminders.quiet_hours_start, 22);
     assert.equal(quiet.reminders.quiet_hours_end, 6);
@@ -295,4 +307,23 @@ test('Rosary capability screen shows loading then error', async () => {
   const done = await opened;
   assert.equal(done.phase, 'error');
   assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary reminder screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false}; },
+    async getReminder() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openReminder('rosary-rem-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'reminder');
+  pending.resolve({preference_id: '', channel: 'NONE', enabled: false, live_email: false, delivery_guaranteed: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /reminder preference first/i);
 });

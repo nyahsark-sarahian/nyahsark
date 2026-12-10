@@ -43,6 +43,7 @@ export function createMyWorksShell({session, client} = {}) {
     switch (route) {
       case 'sign-in': return 'Create a lay profile to continue.';
       case 'home': return 'Lay Catholic profile. Priest routing stays human.';
+      case 'profile': return 'Create a lay profile first.';
       case 'churches': return 'No verified participating church is listed yet.';
       case 'church': return 'Choose a church first.';
       case 'testimonies': return 'No published testimony matches this search.';
@@ -566,6 +567,29 @@ export function createMyWorksShell({session, client} = {}) {
         route = 'home';
         phase = 'success';
         status = 'Lay Catholic profile reloaded. Priest routing stays human.';
+      });
+    },
+    async openProfile(profileId) {
+      return run(async () => {
+        route = 'profile';
+        const value = profileId == null
+          ? String(profile?.profile_id || '').trim()
+          : String(profileId || '').trim();
+        if (!value) {
+          profile = null;
+          phase = 'empty';
+          status = 'Create a lay profile first.';
+          return;
+        }
+        profile = await client.getProfile(value);
+        if (profile.storefront_inferred || profile.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'profile';
+        phase = profile?.profile_id ? 'success' : 'empty';
+        status = profile?.profile_id
+          ? 'Lay Catholic profile. Priest routing stays human. No dispatch.'
+          : 'Create a lay profile first.';
       });
     },
     async refreshHome() {

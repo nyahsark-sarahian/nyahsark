@@ -637,6 +637,16 @@ async function handleOffertory(DB, request, url) {
       throw error;
     }
   }
+  const budgetGet = /^\/api\/offertory\/budgets\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && budgetGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,donor_subject,budget_year FROM offertory_giving_budgets WHERE id=? AND donor_subject=?`
+    ).bind(decodeURIComponent(budgetGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Giving budget not found');
+    const payload = await getOffertoryGivingBudget(DB, actor.subject, Number(row.budget_year), actor);
+    return json({...payload, charged: false}, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   if (request.method === 'POST' && url.pathname === '/api/offertory/budget') {
     const actor = memberActor(request);
     const body = await readObject(request);
@@ -867,6 +877,33 @@ async function handleRosary(DB, request, url) {
       ...await getRosaryReminderPreferences(DB, account.account_id),
       live_email: false,
       delivery_guaranteed: false
+    });
+  }
+  const reminderGet = /^\/api\/rosary\/reminders\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && reminderGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT r.id,r.account_id,r.enabled,r.cadence,r.local_hour,r.timezone,r.channel,
+              r.quiet_hours_start,r.quiet_hours_end,r.content_version,r.updated_at
+       FROM rosary_reminder_preferences r
+       JOIN rosary_accounts a ON a.id=r.account_id
+       WHERE r.id=? AND a.account_subject=?`
+    ).bind(decodeURIComponent(reminderGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Reminder preference not found');
+    return json({
+      preference_id: row.id,
+      account_id: row.account_id,
+      enabled: Number(row.enabled) === 1,
+      cadence: row.cadence,
+      local_hour: Number(row.local_hour),
+      timezone: row.timezone,
+      channel: row.channel,
+      quiet_hours_start: row.quiet_hours_start == null ? null : Number(row.quiet_hours_start),
+      quiet_hours_end: row.quiet_hours_end == null ? null : Number(row.quiet_hours_end),
+      live_email: false,
+      delivery_guaranteed: false,
+      content_version: Number(row.content_version),
+      updated_at: Number(row.updated_at)
     });
   }
   if (request.method === 'POST' && url.pathname === '/api/rosary/reminders') {
@@ -1121,6 +1158,31 @@ async function handleMyWorks(DB, request, url) {
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/profiles/me') {
     return json(await getMyWorksProfile(DB, memberActor(request).subject));
+  }
+  const profileGet = /^\/api\/myworks\/profiles\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && profileGet) {
+    const actor = memberActor(request);
+    const id = decodeURIComponent(profileGet[1]);
+    if (id === 'me') return json(await getMyWorksProfile(DB, actor.subject));
+    const row = await DB.prepare(
+      `SELECT id,account_subject,display_name,preferred_language,faith_scope,privacy_level,status,content_version,created_at,updated_at
+       FROM myworks_profiles WHERE id=? AND account_subject=?`
+    ).bind(id, actor.subject).first();
+    if (!row) throw new HttpError(404, 'MyWorks profile not found');
+    return json({
+      profile_id: row.id,
+      account_subject: row.account_subject,
+      display_name: row.display_name,
+      preferred_language: row.preferred_language,
+      faith_scope: row.faith_scope,
+      privacy_level: row.privacy_level,
+      status: row.status,
+      storefront_inferred: false,
+      dispatch: false,
+      content_version: Number(row.content_version),
+      created_at: Number(row.created_at),
+      updated_at: Number(row.updated_at)
+    });
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/churches') {
     return json(await listPublicMyWorksChurches(DB, {

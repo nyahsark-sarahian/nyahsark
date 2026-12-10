@@ -16,6 +16,9 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     me() {
       return json('/api/myworks/profiles/me');
     },
+    getProfile(profileId) {
+      return json(`/api/myworks/profiles/${encodeURIComponent(profileId)}`);
+    },
     listChurches({city = '', region = '', country = ''} = {}) {
       const params = new URLSearchParams();
       const cityValue = String(city || '').trim();

@@ -289,7 +289,12 @@ export default function App() {
             <Body>Saved parishes</Body>
             <Muted>{view.status}</Muted>
             {view.homeParish?.parish_name ? (
-              <Card title={`Home: ${view.homeParish.parish_name}`} meta="Private preference. Not canonical registration." />
+              <Card
+                title={`Home: ${view.homeParish.parish_name}`}
+                meta="Private preference. Not canonical registration."
+                onPress={() => run(() => shell.openHomeParish())}
+                accessibilityHint="Open home parish preference"
+              />
             ) : null}
             {view.savedParishes.map((parish) => (
               <Card
@@ -341,6 +346,33 @@ export default function App() {
           </>
         ) : null}
 
+        {view.route === 'home-parish' ? (
+          <>
+            <Body>Home parish is a private preference. It is not canonical registration.</Body>
+            <Muted>{view.status}</Muted>
+            {view.homeParish?.home_parish_id ? (
+              <Card
+                title={view.homeParish.parish_name}
+                meta={`${view.homeParish.privacy_visibility || 'PRIVATE'} · canonical: false`}
+              />
+            ) : null}
+            <PrimaryButton
+              label="Reload home parish"
+              onPress={() => run(() => shell.openHomeParish())}
+              disabled={view.phase === 'loading'}
+            />
+            {view.homeParish?.parish_slug ? (
+              <PrimaryButton
+                label="Open parish record"
+                onPress={() => run(() => shell.openParish(view.homeParish.parish_slug))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All saved parishes" onPress={() => run(() => shell.openSaved())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
         {view.route === 'budget' ? (
           <>
             <Body>Annual giving budget</Body>
@@ -364,8 +396,32 @@ export default function App() {
               <Card
                 title={`${(view.budget.annual_budget_cents / 100).toFixed(2)} USD`}
                 meta={`Planned intents ${(view.budget.planned_total_cents || 0) / 100} · charged: false`}
+                onPress={() => run(() => shell.openBudgetRecord(view.budget.budget_id))}
+                accessibilityHint="Open uncharged budget record"
               />
             ) : null}
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'budget-record' ? (
+          <>
+            <Body>Uncharged budget. Recorded intents only. Nothing was charged.</Body>
+            <Muted>{view.status}</Muted>
+            {view.budget?.budget_id ? (
+              <Card
+                title={`${(view.budget.annual_budget_cents / 100).toFixed(2)} USD`}
+                meta={`Year ${view.budget.budget_year} · charged: false`}
+              />
+            ) : null}
+            {view.budget?.budget_id ? (
+              <PrimaryButton
+                label="Reload budget"
+                onPress={() => run(() => shell.openBudgetRecord(view.budget.budget_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Annual budget" onPress={() => run(() => shell.openBudget())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

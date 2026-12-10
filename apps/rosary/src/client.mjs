@@ -40,6 +40,9 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     getReminders() {
       return json('/api/rosary/reminders');
     },
+    getReminder(preferenceId) {
+      return json(`/api/rosary/reminders/${encodeURIComponent(preferenceId)}`);
+    },
     saveReminders({requestId, localHour, timezone, channel, quietHoursStart, quietHoursEnd}) {
       const body = {
         request_id: requestId,

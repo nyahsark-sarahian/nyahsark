@@ -194,9 +194,35 @@ export default function App() {
             <Card
               title={view.reminders?.enabled ? 'Enabled' : 'Delivery off'}
               meta={`Channel: ${view.reminders?.channel || 'NONE'} · quiet hours ${view.reminders?.quiet_hours_start ?? 22}–${view.reminders?.quiet_hours_end ?? 6} · guaranteed: false`}
+              onPress={view.reminders?.preference_id
+                ? () => run(() => shell.openReminder(view.reminders.preference_id))
+                : undefined}
+              accessibilityHint="Open recorded reminder preference"
             />
             <PrimaryButton label="Save delivery-off preferences" onPress={() => run(() => shell.saveRemindersOff())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save quiet hours" onPress={() => run(() => shell.saveQuietHours())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'reminder' ? (
+          <>
+            <Body>Reminder preference. Delivery stays off.</Body>
+            <Muted>{view.status}</Muted>
+            {view.reminders ? (
+              <Card
+                title={view.reminders.enabled ? 'Enabled' : 'Delivery off'}
+                meta={`Channel: ${view.reminders.channel || 'NONE'} · guaranteed: false`}
+              />
+            ) : null}
+            {view.reminders?.preference_id ? (
+              <PrimaryButton
+                label="Reload reminder"
+                onPress={() => run(() => shell.openReminder(view.reminders.preference_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Reminder preferences" onPress={() => run(() => shell.openReminders())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

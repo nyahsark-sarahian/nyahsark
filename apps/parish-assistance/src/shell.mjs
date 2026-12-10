@@ -392,12 +392,23 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async openAppointment(appointmentId) {
       return run(async () => {
-        if (!appointmentId) throw new Error('Choose an appointment first.');
         route = 'appointment';
-        appointment = await client.getAppointment(appointmentId);
+        const value = appointmentId == null
+          ? String(appointment?.appointment_id || '').trim()
+          : String(appointmentId || '').trim();
+        if (!value) {
+          appointment = null;
+          phase = 'empty';
+          status = 'Choose an appointment first.';
+          return;
+        }
+        appointment = await client.getAppointment(value);
+        if (appointment.live_email) throw new Error('Parish assistance app refused live email.');
         route = 'appointment';
-        phase = 'success';
-        status = `${appointment.contact_mode} appointment is ${appointment.state}. No live email.`;
+        phase = appointment?.appointment_id ? 'success' : 'empty';
+        status = appointment?.appointment_id
+          ? `${appointment.contact_mode} appointment is ${appointment.state}. No live email.`
+          : 'Choose an appointment first.';
       });
     },
     async completeRequest() {
@@ -683,13 +694,24 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Referral withdrawn. No aid promised.';
       });
     },
-    async openAccessibleMedia(mediaPublicId = 'acc-pub-media-0001') {
+    async openAccessibleMedia(mediaPublicId) {
       return run(async () => {
         route = 'media';
-        accessibleMedia = await client.getAccessibleMedia(mediaPublicId);
+        const value = mediaPublicId == null
+          ? String(accessibleMedia?.media_public_id || 'acc-pub-media-0001').trim()
+          : String(mediaPublicId || '').trim();
+        if (!value) {
+          accessibleMedia = null;
+          phase = 'empty';
+          status = 'Choose published captioned media first.';
+          return;
+        }
+        accessibleMedia = await client.getAccessibleMedia(value);
         route = 'media';
-        phase = 'success';
-        status = 'Published captions. This is not a live parish recording.';
+        phase = accessibleMedia?.media_public_id || accessibleMedia?.title ? 'success' : 'empty';
+        status = accessibleMedia?.media_public_id || accessibleMedia?.title
+          ? 'Published captions. This is not a live parish recording.'
+          : 'Choose published captioned media first.';
       });
     },
     async openNotice(deliveryId) {

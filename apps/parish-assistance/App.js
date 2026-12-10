@@ -211,11 +211,9 @@ export default function App() {
               <Card
                 key={item.appointment_id}
                 title={`${item.state} · ${item.contact_mode}`}
-                meta={item.state === 'PROPOSED' ? 'Tap to confirm' : 'Tap to open appointment'}
-                onPress={item.state === 'PROPOSED'
-                  ? () => run(() => shell.confirmAppointment(item.appointment_id, view.selected.request_id))
-                  : () => run(() => shell.openAppointment(item.appointment_id))}
-                accessibilityHint={item.state === 'PROPOSED' ? 'Confirm proposed appointment' : 'Open appointment'}
+                meta="Tap to open appointment"
+                onPress={() => run(() => shell.openAppointment(item.appointment_id))}
+                accessibilityHint="Open appointment"
               />
             ))}
             {accepted && !requestCompleted && !requestCancelled ? (
@@ -330,10 +328,21 @@ export default function App() {
               title={`${view.appointment?.state || 'Appointment'} · ${view.appointment?.contact_mode || view.appointmentMode}`}
               meta={`Timezone ${view.appointment?.timezone || 'America/New_York'} · live email: false`}
             />
-            {view.appointment?.state === 'PROPOSED' && view.appointment?.appointment_id && view.selected?.request_id ? (
+            {view.appointment?.appointment_id ? (
+              <PrimaryButton
+                label="Reload appointment"
+                onPress={() => run(() => shell.openAppointment(view.appointment.appointment_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.appointment?.state === 'PROPOSED' && view.appointment?.appointment_id && (view.appointment?.request_id || view.selected?.request_id) ? (
               <PrimaryButton
                 label="Confirm appointment"
-                onPress={() => run(() => shell.confirmAppointment(view.appointment.appointment_id, view.selected.request_id))}
+                onPress={() => run(() => shell.confirmAppointment(
+                  view.appointment.appointment_id,
+                  view.appointment.request_id || view.selected.request_id
+                ))}
+                accessibilityHint="Confirm proposed appointment"
               />
             ) : null}
             <PrimaryButton
@@ -422,6 +431,13 @@ export default function App() {
               <Card
                 title={view.accessibleMedia.title}
                 meta={`Captions: ${view.accessibleMedia.caption_status} · transcript: ${view.accessibleMedia.transcript_status}`}
+              />
+            ) : null}
+            {view.accessibleMedia?.media_public_id ? (
+              <PrimaryButton
+                label="Reload captions"
+                onPress={() => run(() => shell.openAccessibleMedia(view.accessibleMedia.media_public_id))}
+                disabled={view.phase === 'loading'}
               />
             ) : null}
             <PrimaryButton label="Accessibility facts" onPress={() => run(() => shell.openAccessibility())} />

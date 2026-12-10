@@ -58,7 +58,9 @@ export function createOffertoryShell({client, session} = {}) {
       case 'campaign': return 'Choose a campaign first.';
       case 'saved': return 'No saved parish yet.';
       case 'saved-parish': return 'Choose a saved parish first.';
+      case 'home-parish': return 'Save a home parish first.';
       case 'budget': return 'No uncharged budget is recorded for this year.';
+      case 'budget-record': return 'Choose an uncharged budget first.';
       case 'plans': return 'No uncharged recurring plan yet.';
       case 'plan': return 'Choose a recorded plan first.';
       case 'intents': return 'No named uncharged intent yet.';
@@ -446,6 +448,20 @@ export function createOffertoryShell({client, session} = {}) {
           : 'Choose a saved parish first.';
       });
     },
+    async openHomeParish() {
+      return run(async () => {
+        route = 'home-parish';
+        homeParish = await client.getHomeParish();
+        if (homeParish.grants_staff_access || homeParish.canonical_registration) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
+        route = 'home-parish';
+        phase = homeParish?.home_parish_id ? 'success' : 'empty';
+        status = homeParish?.home_parish_id
+          ? 'Home parish is a private preference. It is not canonical registration.'
+          : 'Save a home parish first.';
+      });
+    },
     async openBudget() {
       return run(async () => {
         const year = parsedBudgetYear();
@@ -554,6 +570,28 @@ export function createOffertoryShell({client, session} = {}) {
         if (budget.charged) throw new Error('Offertory app refused a charged budget.');
       });
     },
+    async openBudgetRecord(budgetId) {
+      return run(async () => {
+        route = 'budget-record';
+        const value = budgetId == null
+          ? String(budget?.budget_id || '').trim()
+          : String(budgetId || '').trim();
+        if (!value) {
+          budget = {empty: true, charged: false};
+          phase = 'empty';
+          status = 'Choose an uncharged budget first.';
+          return;
+        }
+        budget = rejectCharged(await client.getBudgetRecord(value));
+        if (budget.charged) throw new Error('Offertory app refused a charged budget.');
+        budgetYearText = String(budget.budget_year || budgetYearText);
+        route = 'budget-record';
+        phase = budget?.budget_id ? 'success' : 'empty';
+        status = budget?.budget_id
+          ? 'Uncharged budget. Recorded intents only. Nothing was charged.'
+          : 'Choose an uncharged budget first.';
+      });
+    },
     async openPlans() {
       return run(async () => {
         route = 'plans';
@@ -601,13 +639,7 @@ export function createOffertoryShell({client, session} = {}) {
       });
     },
     async reloadConfirmation() {
-      return run(async () => {
-        if (!confirmation?.donor_reference) throw new Error('Record a give-intent first.');
-        confirmation = rejectCharged(await client.getConfirmation(confirmation.donor_reference));
-        route = 'confirmation';
-        phase = 'success';
-        status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
-      });
+      return this.openConfirmation(confirmation?.donor_reference);
     },
     async openStatement() {
       return run(async () => {
@@ -772,13 +804,22 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async openConfirmation(reference) {
       return run(async () => {
-        const value = String(reference || confirmation?.donor_reference || '').trim();
-        if (!value) throw new Error('Record a give-intent first.');
         route = 'confirmation';
+        const value = reference == null
+          ? String(confirmation?.donor_reference || '').trim()
+          : String(reference || '').trim();
+        if (!value) {
+          confirmation = null;
+          phase = 'empty';
+          status = 'Record a give-intent to see this confirmation.';
+          return;
+        }
         confirmation = rejectCharged(await client.getConfirmation(value));
         route = 'confirmation';
-        phase = 'success';
-        status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
+        phase = confirmation?.donor_reference ? 'success' : 'empty';
+        status = confirmation?.donor_reference
+          ? (confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.')
+          : 'Record a give-intent to see this confirmation.';
       });
     },
     async openHistoryItem(item) {

@@ -115,6 +115,7 @@ export function createRosaryShell({session, client} = {}) {
       case 'groups': return 'No prayer group yet.';
       case 'group': return 'Choose a prayer group first.';
       case 'reminders': return 'Reminder delivery stays off.';
+      case 'reminder': return 'Choose a recorded reminder preference first.';
       case 'live': return 'No coordinated prayer session is listed yet.';
       case 'live-session': return 'Choose a coordinated prayer session first.';
       case 'devices': return 'No supported hardware matrix is recorded.';
@@ -301,8 +302,34 @@ export function createRosaryShell({session, client} = {}) {
       return run(async () => {
         route = 'reminders';
         reminders = await client.getReminders();
+        if (reminders.live_email || reminders.delivery_guaranteed) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         phase = 'success';
         status = 'Reminder delivery stays off. No live email or push.';
+      });
+    },
+    async openReminder(preferenceId) {
+      return run(async () => {
+        route = 'reminder';
+        const value = preferenceId == null
+          ? String(reminders?.preference_id || '').trim()
+          : String(preferenceId || '').trim();
+        if (!value) {
+          reminders = null;
+          phase = 'empty';
+          status = 'Choose a recorded reminder preference first.';
+          return;
+        }
+        reminders = await client.getReminder(value);
+        if (reminders.live_email || reminders.delivery_guaranteed || reminders.enabled || reminders.channel !== 'NONE') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        route = 'reminder';
+        phase = reminders?.preference_id ? 'success' : 'empty';
+        status = reminders?.preference_id
+          ? 'Reminder preference. Delivery stays off. No live email or push.'
+          : 'Choose a recorded reminder preference first.';
       });
     },
     async saveRemindersOff() {

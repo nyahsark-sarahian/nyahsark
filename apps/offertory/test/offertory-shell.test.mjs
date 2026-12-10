@@ -170,6 +170,13 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(opened.route, 'confirmation');
     assert.equal(opened.confirmation.charged, false);
     assert.equal(opened.confirmation.email_sent, false);
+    const emptyConfirmation = await shell.openConfirmation('');
+    assert.equal(emptyConfirmation.route, 'confirmation');
+    assert.equal(emptyConfirmation.phase, 'empty');
+    assert.match(emptyConfirmation.emptyLabel, /give-intent/i);
+    const missingConfirmation = await shell.openConfirmation('NA-DON-000000000000000000000000');
+    assert.equal(missingConfirmation.phase, 'error');
+    await shell.openConfirmation(confirmation.confirmation.donor_reference);
     const named = await shell.submitNamedIntent();
     assert.equal(named.route, 'intent');
     assert.equal(named.phase, 'success');
@@ -244,6 +251,11 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(openedSaved.phase, 'success');
     assert.equal(openedSaved.selectedSavedParish.parish_id, saved.savedParishes[0].parish_id);
     assert.equal(openedSaved.selectedSavedParish.canonical_registration, false);
+    const openedHome = await shell.openHomeParish();
+    assert.equal(openedHome.route, 'home-parish');
+    assert.equal(openedHome.phase, 'success');
+    assert.equal(openedHome.homeParish.canonical_registration, false);
+    assert.ok(openedHome.homeParish.home_parish_id);
     const emptyBudget = await shell.openBudget();
     assert.equal(emptyBudget.phase, 'empty');
     assert.match(emptyBudget.emptyLabel, /budget/i);
@@ -256,6 +268,18 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     const budget = await shell.saveBudget();
     assert.equal(budget.phase, 'success');
     assert.equal(budget.budget.charged, false);
+    const openedBudget = await shell.openBudgetRecord(budget.budget.budget_id);
+    assert.equal(openedBudget.route, 'budget-record');
+    assert.equal(openedBudget.phase, 'success');
+    assert.equal(openedBudget.budget.budget_id, budget.budget.budget_id);
+    assert.equal(openedBudget.budget.charged, false);
+    const emptyBudgetRecord = await shell.openBudgetRecord('');
+    assert.equal(emptyBudgetRecord.route, 'budget-record');
+    assert.equal(emptyBudgetRecord.phase, 'empty');
+    assert.match(emptyBudgetRecord.emptyLabel, /uncharged budget first/i);
+    const missingBudget = await shell.openBudgetRecord('missing-budget-0001');
+    assert.equal(missingBudget.phase, 'error');
+    await shell.openBudgetRecord(budget.budget.budget_id);
     await shell.openParish(parish.public_slug);
     const plan = await shell.createRecurringPlan();
     assert.equal(plan.route, 'plan');
@@ -403,4 +427,21 @@ test('Offertory fund screen shows loading then empty', async () => {
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /uncharged fund first/i);
+});
+
+test('Offertory home parish screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getHomeParish() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openHomeParish();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'home-parish');
+  pending.resolve({home_parish_id: null, canonical_registration: false, grants_staff_access: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /home parish first/i);
 });

@@ -137,6 +137,13 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(openedAppointment.route, 'appointment');
     assert.equal(openedAppointment.appointment.state, 'CONFIRMED');
     assert.equal(openedAppointment.live_email, false);
+    const emptyAppointment = await shell.openAppointment('');
+    assert.equal(emptyAppointment.route, 'appointment');
+    assert.equal(emptyAppointment.phase, 'empty');
+    assert.match(emptyAppointment.emptyLabel, /appointment first/i);
+    const missingAppointment = await shell.openAppointment('missing-appt-0001');
+    assert.equal(missingAppointment.phase, 'error');
+    await shell.openAppointment(confirmed.appointment.appointment_id);
     assert.ok(confirmed.selected.status_events.some((item) => item.to_status === 'SCHEDULED'));
     const video = await shell.proposeAppointment(
       notices.selected.request_id,
@@ -283,9 +290,14 @@ test('Parish assistance accessibility and human triage never promise aid', async
     assert.equal(media.phase, 'success');
     assert.equal(media.accessibleMedia.caption_status, 'PUBLISHED');
     assert.equal(media.accessibleMedia.media_public_id, 'acc-pub-media-0001');
+    const emptyMedia = await shell.openAccessibleMedia('');
+    assert.equal(emptyMedia.route, 'media');
+    assert.equal(emptyMedia.phase, 'empty');
+    assert.match(emptyMedia.emptyLabel, /captioned media first/i);
     const missingMedia = await shell.openAccessibleMedia('acc-missing-0001');
     assert.equal(missingMedia.route, 'media');
     assert.equal(missingMedia.phase, 'error');
+    await shell.openAccessibleMedia('acc-pub-media-0001');
     shell.setNotes('Second triage for a declined referral when a minister is available.');
     await shell.submitTriage();
     await shell.decideTriage();
@@ -362,4 +374,23 @@ test('Parish assistance assignment screen shows loading then empty', async () =>
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /assignment first/i);
+});
+
+test('Parish assistance appointment screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getAppointment() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAppointment('appt-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'appointment');
+  pending.resolve({appointment_id: '', live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /appointment first/i);
 });

@@ -36,6 +36,18 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(home.phase, 'success');
     assert.equal(home.profile.faith_scope, 'CATHOLIC');
     assert.equal(home.dispatch, false);
+    const openedProfile = await shell.openProfile(home.profile.profile_id);
+    assert.equal(openedProfile.route, 'profile');
+    assert.equal(openedProfile.phase, 'success');
+    assert.equal(openedProfile.profile.profile_id, home.profile.profile_id);
+    assert.equal(openedProfile.dispatch, false);
+    const emptyProfile = await shell.openProfile('');
+    assert.equal(emptyProfile.route, 'profile');
+    assert.equal(emptyProfile.phase, 'empty');
+    assert.match(emptyProfile.emptyLabel, /lay profile first/i);
+    const missingProfile = await shell.openProfile('missing-profile-0001');
+    assert.equal(missingProfile.phase, 'error');
+    await shell.openProfile(home.profile.profile_id);
     const refreshed = await shell.refreshHome();
     assert.equal(refreshed.route, 'home');
     assert.equal(refreshed.dispatch, false);
@@ -264,4 +276,23 @@ test('MyWorks priest-review screen shows loading then empty', async () => {
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /queue item first/i);
+});
+
+test('MyWorks profile screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', profile_id: 'myw-prof-aaaaaaaa'}; },
+    async getProfile() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openProfile('myw-prof-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'profile');
+  pending.resolve({profile_id: '', dispatch: false, storefront_inferred: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /lay profile first/i);
 });

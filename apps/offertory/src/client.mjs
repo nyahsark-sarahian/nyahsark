@@ -91,6 +91,9 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     getBudget(year = 2026) {
       return json(`/api/offertory/budget?year=${encodeURIComponent(String(year))}`);
     },
+    getBudgetRecord(budgetId) {
+      return json(`/api/offertory/budgets/${encodeURIComponent(budgetId)}`);
+    },
     setBudget({requestId, budgetYear, annualBudgetCents, expectedVersion}) {
       return json('/api/offertory/budget', {
         method: 'POST',

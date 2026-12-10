@@ -209,6 +209,23 @@ function receiptCopy(payload) {
   return `${payload.status} · charged no · live payment no · Hebrew inventory no · ${payload.checkout_ready ? 'ready' : 'empty cart'} · ${payload.line_count} lines · ${recorded}. ${titles || 'No catalog titles recorded.'}`;
 }
 
+async function loadQuote() {
+  const panel = document.getElementById('quote-result');
+  paintSurface(panel, 'loading', 'Loading sandbox quote…');
+  const detail = await authorizedJson('/api/app/cart/quote');
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Sandbox quote could not be loaded.');
+    return;
+  }
+  const kind = detail.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    `Charged no. Live payment no. Hebrew inventory no. Lines: ${(detail.payload.lines || []).length}.`
+  );
+}
+
 async function openLine(lineId) {
   const panel = document.getElementById('line-detail');
   paintSurface(panel, 'loading', 'Loading Catholic cart line…');
@@ -260,6 +277,7 @@ async function loadCart() {
   checkoutForm.hidden = false;
   quoteForm.hidden = false;
   await loadSidePanels();
+  await loadQuote();
   if (payload.state === 'empty') {
     renderJourneyState('empty', 'Your Catholic server cart has no lines.', (node) => {
       const heading = document.createElement('h2');
@@ -292,10 +310,17 @@ quoteForm?.addEventListener('submit', async (event) => {
     });
     if (!requireSession(response, payload)) return;
     if (!response.ok) {
+      paintSurface(document.getElementById('quote-result'), 'error', payload?.error || 'Sandbox quote was not created.');
       renderJourneyState('error', payload?.error || 'Sandbox quote was not created.');
       return;
     }
-    renderJourneyState(payload.state === 'empty' ? 'empty' : 'ready', 'Sandbox quote loaded. No payment taken.', (node) => {
+    const kind = payload.state === 'empty' ? 'empty' : 'ready';
+    paintSurface(
+      document.getElementById('quote-result'),
+      kind,
+      `Charged no. Live payment no. Hebrew inventory no. Lines: ${(payload.lines || []).length}.`
+    );
+    renderJourneyState(kind, 'Sandbox quote loaded. No payment taken.', (node) => {
       const heading = document.createElement('h2');
       heading.textContent = 'Sandbox quote';
       const copy = document.createElement('p');

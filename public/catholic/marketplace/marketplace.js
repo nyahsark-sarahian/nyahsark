@@ -120,6 +120,26 @@ function renderListings(payload) {
   });
 }
 
+async function loadListings() {
+  const panel = document.getElementById('listings-list');
+  paintSurface(panel, 'loading', 'Loading TEST_ONLY listings…');
+  const listed = await authorizedJson('/api/app/marketplace/listings');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'TEST_ONLY listings could not be loaded.');
+    return;
+  }
+  const titles = (listed.payload.items || []).map((item) => item.title).filter(Boolean).join(', ');
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No TEST_ONLY listings yet. Payments stay off. Hebrew/Jewish goods are not invented.'
+      : `${titles}. Payments off. Live selling off. Hebrew/Jewish goods are not invented.`
+  );
+}
+
 async function loadMarketplace() {
   renderJourneyState('loading', 'Loading marketplace test mode…');
   const {response, payload} = await authorizedJson('/api/app/marketplace');
@@ -131,6 +151,7 @@ async function loadMarketplace() {
   const listingForm = document.getElementById('listing-form');
   if (listingForm) listingForm.hidden = payload.can_write !== true;
   renderListings(payload);
+  await loadListings();
   const query = new URLSearchParams(location.search);
   if (query.get('listing_id')) await showListing(query.get('listing_id'));
   if (query.get('interest_id')) await showInterest(query.get('interest_id'));

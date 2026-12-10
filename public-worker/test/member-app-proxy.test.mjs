@@ -116,6 +116,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /checkout-history/);
   assert.match(cart, /checkout-receipt/);
   assert.match(cart, /line-detail/);
+  assert.match(cart, /quote-result/);
+  assert.match(cart, /\/api\/app\/cart\/quote/);
   assert.match(cart, /Decrease quantity/);
   assert.match(cart, /data-state="empty"/);
   assert.match(cart, /checkout_id/);
@@ -147,6 +149,11 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/space/);
   assert.match(family, /\/api\/app\/family\/relationship/);
   assert.match(family, /\/api\/app\/family\/comment/);
+  assert.match(family, /\/api\/app\/family\/invitations/);
+  assert.match(family, /\/api\/app\/family\/rsvp/);
+  assert.match(family, /invitation-list/);
+  assert.match(family, /rsvp-result/);
+  assert.match(family, /rsvp_id/);
   assert.match(artisan, /Identity verification stays disabled/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments\/respond/);
   assert.match(artisan, /\/api\/app\/artisan\/submissions/);
@@ -156,6 +163,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /time_entries/);
   assert.match(artisan, /submission-history/);
   assert.match(artisan, /submission-list/);
+  assert.match(artisan, /assignment-list/);
+  assert.match(artisan, /time-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/assignments/);
+  assert.match(artisan, /\/api\/app\/artisan\/times/);
   assert.match(artisan, /\/api\/app\/artisan\/submission/);
   assert.match(artisan, /\/api\/app\/artisan\/assignment/);
   assert.match(artisan, /\/api\/app\/artisan\/time/);
@@ -173,6 +184,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(market, /interest-detail/);
   assert.match(market, /interest_id/);
   assert.match(market, /Duplicate interest is refused/);
+  assert.match(market, /listings-list/);
+  assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -183,8 +196,14 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /document-result/);
   assert.match(vault, /version-result/);
   assert.match(vault, /project-result/);
+  assert.match(vault, /folder-list/);
+  assert.match(vault, /document-list/);
   assert.match(vault, /\/api\/app\/vault\/document\/versions/);
+  assert.match(vault, /\/api\/app\/vault\/document\/version/);
   assert.match(vault, /\/api\/app\/vault\/project/);
+  assert.match(vault, /\/api\/app\/vault\/folders/);
+  assert.match(vault, /\/api\/app\/vault\/documents/);
+  assert.match(vault, /version_id/);
   assert.equal(/role['"]?\s*:/.test(js), false);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(site), false);
 });
@@ -257,5 +276,47 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(project.status, 200);
   const submissions = await proxyPublicRequest(request('/api/app/artisan/submissions'), env);
   assert.equal(submissions.status, 200);
+  const hebrewCart = await proxyPublicRequest(
+    request('/api/app/cart?storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewCart.status, 200);
+  assert.equal(new URL(observed.url).search, '?storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(
+    request('/api/app/cart?storefront_key=UNKNOWN'),
+    env
+  )).status, 404);
+  const quote = await proxyPublicRequest(
+    request('/api/app/cart/quote?storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(quote.status, 200);
+  const rsvp = await proxyPublicRequest(
+    request('/api/app/family/rsvp?rsvp_id=family-rsvp-00000000000001'),
+    env
+  );
+  assert.equal(rsvp.status, 200);
+  const folders = await proxyPublicRequest(
+    request('/api/app/vault/folders?project_id=vault-prj-project-00000001'),
+    env
+  );
+  assert.equal(folders.status, 200);
+  const version = await proxyPublicRequest(
+    request('/api/app/vault/document/version?version_id=vault-ver-version-00000001'),
+    env
+  );
+  assert.equal(version.status, 200);
+  const assignments = await proxyPublicRequest(request('/api/app/artisan/assignments'), env);
+  assert.equal(assignments.status, 200);
+  const times = await proxyPublicRequest(request('/api/app/artisan/times'), env);
+  assert.equal(times.status, 200);
+  const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
+  assert.equal(invitations.status, 200);
+  const listings = await proxyPublicRequest(
+    request('/api/app/marketplace/listings?storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(listings.status, 200);
+  assert.equal(new URL(observed.url).search, '?storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/vault/folder?folder_id=bad'), env)).status, 404);
 });

@@ -79,6 +79,45 @@ async function openTimeEntry(timeEntryId) {
   );
 }
 
+async function loadAssignmentList() {
+  const panel = document.getElementById('assignment-list');
+  paintSurface(panel, 'loading', 'Loading assignments…');
+  const listed = await authorizedJson('/api/app/artisan/assignments');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Assignments could not be loaded.');
+    return;
+  }
+  const titles = (listed.payload.items || []).map((item) => `${item.title} (${item.status})`).join(', ');
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No assignments yet. Identity verification stays disabled.'
+      : `${titles}. Identity verification stays disabled.`
+  );
+}
+
+async function loadTimeList() {
+  const panel = document.getElementById('time-list');
+  paintSurface(panel, 'loading', 'Loading time entries…');
+  const listed = await authorizedJson('/api/app/artisan/times');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Time entries could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No time entries yet. Identity verification stays disabled.'
+      : `${listed.payload.items.length} time entries. Identity verification stays disabled.`
+  );
+}
+
 async function loadSubmissionList() {
   const panel = document.getElementById('submission-list');
   paintSurface(panel, 'loading', 'Loading sandbox submissions…');
@@ -138,6 +177,8 @@ async function loadWorkspace() {
       copy.textContent = `Identity verification is ${idv}. No public roster is shown.`;
       node.append(heading, copy);
     });
+    await loadAssignmentList();
+    await loadTimeList();
     await loadSubmissionList();
     return;
   }
@@ -248,6 +289,8 @@ async function loadWorkspace() {
     }
     node.append(heading, copy, assignmentHeading, list, submissionHeading, submissions, timeHeading, times);
   });
+  await loadAssignmentList();
+  await loadTimeList();
   await loadSubmissionList();
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));

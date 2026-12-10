@@ -98,6 +98,68 @@ async function openDocument(documentId) {
   await openVersions(documentId);
 }
 
+async function loadFolderList(projectId) {
+  const panel = document.getElementById('folder-list');
+  paintSurface(panel, 'loading', 'Loading vault folders…');
+  const listed = await authorizedJson(
+    `/api/app/vault/folders?project_id=${encodeURIComponent(projectId)}`
+  );
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Vault folders could not be loaded.');
+    return;
+  }
+  const names = (listed.payload.items || []).map((item) => item.display_name).filter(Boolean).join(', ');
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? `${listed.payload.project_name} has no folders. No file is uploaded.`
+      : `${listed.payload.project_name}: ${names}. No file is uploaded.`
+  );
+}
+
+async function loadDocumentList(projectId) {
+  const panel = document.getElementById('document-list');
+  paintSurface(panel, 'loading', 'Loading vault documents…');
+  const listed = await authorizedJson(
+    `/api/app/vault/documents?project_id=${encodeURIComponent(projectId)}`
+  );
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Vault documents could not be loaded.');
+    return;
+  }
+  const names = (listed.payload.items || []).map((item) => item.title).filter(Boolean).join(', ');
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? `${listed.payload.project_name} has no documents. No file is uploaded.`
+      : `${listed.payload.project_name}: ${names}. No file is uploaded.`
+  );
+}
+
+async function openVersion(versionId) {
+  const panel = document.getElementById('version-result');
+  paintSurface(panel, 'loading', 'Loading version metadata…');
+  const detail = await authorizedJson(
+    `/api/app/vault/document/version?version_id=${encodeURIComponent(versionId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Version metadata could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title} v${detail.payload.version_number} ${detail.payload.approval_state} · ${detail.payload.mime_type}. No file is uploaded.`
+  );
+}
+
 async function openVersions(documentId) {
   const panel = document.getElementById('version-result');
   paintSurface(panel, 'loading', 'Loading version metadata…');
@@ -120,6 +182,17 @@ async function openVersions(documentId) {
       ? `${detail.payload.title} has no version metadata. No file is uploaded.`
       : `${detail.payload.title}: ${versions}. No file is uploaded.`
   );
+  for (const button of panel.querySelectorAll('[data-version-open]')) button.remove();
+  for (const item of detail.payload.versions || []) {
+    if (!item.version_id || !panel) continue;
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'button light';
+    open.dataset.versionOpen = item.version_id;
+    open.textContent = `Open v${item.version_number}`;
+    open.addEventListener('click', () => openVersion(item.version_id));
+    panel.append(open);
+  }
 }
 
 async function loadVault() {
@@ -183,10 +256,20 @@ async function loadVault() {
     }
     node.append(heading, list);
   });
+  const firstProject = payload.items?.[0]?.project_id;
+  if (firstProject) {
+    await loadFolderList(firstProject);
+    await loadDocumentList(firstProject);
+  }
   const params = new URLSearchParams(location.search);
-  if (params.get('project_id')) await openProject(params.get('project_id'));
+  if (params.get('project_id')) {
+    await openProject(params.get('project_id'));
+    await loadFolderList(params.get('project_id'));
+    await loadDocumentList(params.get('project_id'));
+  }
   if (params.get('folder_id')) await openFolder(params.get('folder_id'));
   if (params.get('document_id')) await openDocument(params.get('document_id'));
+  if (params.get('version_id')) await openVersion(params.get('version_id'));
 }
 
 documentForm?.addEventListener('submit', async (event) => {

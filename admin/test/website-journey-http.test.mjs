@@ -248,6 +248,16 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(hebrewLine.payload.details.code, 'STOREFRONT_COMMERCE_UNAVAILABLE');
   assert.equal((await call(env, '/api/app/cart/lines', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/cart/lines?line_id=sbx-line-missing-line-0000001', {token: buyer.token})).response.status, 404);
+  const hebrewCart = await call(env, '/api/app/cart?storefront_key=HEBREW_JEWISH', {token: buyer.token});
+  assert.equal(hebrewCart.response.status, 403);
+  assert.equal(hebrewCart.payload.details.code, 'STOREFRONT_COMMERCE_UNAVAILABLE');
+  const hebrewCatalog = await call(env, '/api/app/catalog?storefront_key=HEBREW_JEWISH', {token: buyer.token});
+  assert.equal(hebrewCatalog.response.status, 403);
+  const quoteGet = await call(env, '/api/app/cart/quote', {token: buyer.token});
+  assert.equal(quoteGet.response.status, 200);
+  assert.equal(quoteGet.payload.charged, false);
+  const hebrewQuote = await call(env, '/api/app/cart/quote?storefront_key=HEBREW_JEWISH', {token: buyer.token});
+  assert.equal(hebrewQuote.response.status, 403);
   const filledCart = await call(env, '/api/app/cart', {token: buyer.token});
   assert.equal(filledCart.payload.state, 'ready');
   const filledCheckout = await call(env, '/api/app/checkout', {
@@ -331,6 +341,13 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   );
   assert.equal(hebrewInterest.response.status, 403);
   assert.equal(hebrewInterest.payload.details.code, 'STOREFRONT_COMMERCE_UNAVAILABLE');
+  const listings = await call(env, '/api/app/marketplace/listings', {token: buyer.token});
+  assert.equal(listings.response.status, 200);
+  assert.equal(listings.payload.items[0].status, 'TEST_ONLY');
+  const hebrewListings = await call(env, '/api/app/marketplace/listings?storefront_key=HEBREW_JEWISH', {token: buyer.token});
+  assert.equal(hebrewListings.response.status, 403);
+  const hebrewMarket = await call(env, '/api/app/marketplace?storefront_key=HEBREW_JEWISH', {token: buyer.token});
+  assert.equal(hebrewMarket.response.status, 403);
   assert.equal((await call(env, '/api/app/marketplace/interest?interest_id=mkt-int-missing-interest-0001', {token: buyer.token})).response.status, 404);
   const switched = await call(env, '/api/app/cart/switch', {token: buyer.token});
   assert.equal(switched.response.status, 200);
@@ -442,6 +459,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(declinedInvite.response.status, 200);
   assert.equal(declinedInvite.payload.status, 'DECLINED');
+  const invitations = await call(env, '/api/app/family/invitations', {token: contributor.token});
+  assert.equal(invitations.response.status, 200);
+  assert.equal(invitations.payload.invitation_only, true);
   const spaceDetail = await call(env, `/api/app/family/space?family_id=${family.family_id}`, {
     token: contributor.token
   });
@@ -517,6 +537,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(rsvp.response.status, 201);
   assert.equal(rsvp.payload.response, 'YES');
+  const rsvpDetail = await call(env, `/api/app/family/rsvp?rsvp_id=${rsvp.payload.rsvp_id}`, {
+    token: contributor.token
+  });
+  assert.equal(rsvpDetail.response.status, 200);
+  assert.equal(rsvpDetail.payload.response, 'YES');
+  assert.equal((await call(env, '/api/app/family/rsvp?rsvp_id=family-rsvp-missing-0000001', {token: contributor.token})).response.status, 404);
   const secondEvent = await call(env, '/api/app/family/calendar', {
     method: 'POST',
     token: contributor.token,
@@ -598,6 +624,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const vacantSubmissions = await call(env, '/api/app/artisan/submissions', {token: maker.token});
   assert.equal(vacantSubmissions.response.status, 200);
   assert.equal(vacantSubmissions.payload.state, 'empty');
+  const vacantAssignments = await call(env, '/api/app/artisan/assignments', {token: maker.token});
+  assert.equal(vacantAssignments.response.status, 200);
+  assert.equal(vacantAssignments.payload.state, 'empty');
+  const vacantTimes = await call(env, '/api/app/artisan/times', {token: maker.token});
+  assert.equal(vacantTimes.response.status, 200);
+  assert.equal(vacantTimes.payload.state, 'empty');
   const makerSubject = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='http-idd-maker'").get().account_subject;
   await createArtisanParticipantProfile(env.DB, {
     requestId: 'http-artisan-profile-01',
@@ -697,6 +729,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const vault = await call(env, '/api/app/vault', {token: contributor.token});
   assert.equal(vault.response.status, 200);
   assert.equal(vault.payload.state, 'ready');
+  const emptyFolders = await call(
+    env,
+    `/api/app/vault/folders?project_id=${vault.payload.items[0].project_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(emptyFolders.response.status, 200);
+  assert.equal(emptyFolders.payload.state, 'empty');
   const emptyProject = await call(
     env,
     `/api/app/vault/project?project_id=${vault.payload.items[0].project_id}`,
@@ -747,6 +786,25 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(versions.response.status, 200);
   assert.equal(versions.payload.file_uploaded, false);
+  const versionDetail = await call(
+    env,
+    `/api/app/vault/document/version?version_id=${versions.payload.versions[0].version_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(versionDetail.response.status, 200);
+  assert.equal(versionDetail.payload.file_uploaded, false);
+  const listedFolders = await call(
+    env,
+    `/api/app/vault/folders?project_id=${vault.payload.items[0].project_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(listedFolders.payload.state, 'ready');
+  const listedDocuments = await call(
+    env,
+    `/api/app/vault/documents?project_id=${vault.payload.items[0].project_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(listedDocuments.payload.state, 'ready');
   assert.equal(versions.payload.versions[0].file_uploaded, false);
   const folderDetail = await call(env, `/api/app/vault/folder?folder_id=${folder.payload.folder_id}`, {
     token: contributor.token

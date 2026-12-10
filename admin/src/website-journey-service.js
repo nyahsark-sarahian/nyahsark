@@ -109,9 +109,10 @@ async function memberCatholicCartCapability(env, principal) {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-export async function getMemberCatholicCart(database, principal, env) {
+export async function getMemberCatholicCart(database, principal, env, storefrontKey) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(storefrontKey);
   const capability = await memberCatholicCartCapability(env, principal);
   const cart = await getOrCreateStorefrontGuestCart(database, 'CATHOLIC_CHRISTIAN', capability, {
     now: Math.floor(Date.now() / 1000),
@@ -364,9 +365,10 @@ export async function sandboxMemberCheckout(database, principal, env, input) {
   return {...result, idempotent: false};
 }
 
-export async function quoteMemberCatholicCart(database, principal, env) {
+export async function quoteMemberCatholicCart(database, principal, env, storefrontKey) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:checkout:sandbox');
+  rejectHebrewStorefront(storefrontKey);
   const cart = await getMemberCatholicCart(database, principal, env);
   if ((cart.lines || []).some((line) => line.membership_id && line.title)) {
     return {
@@ -436,9 +438,10 @@ export async function getMemberSandboxCheckout(database, principal, checkoutId) 
   };
 }
 
-export async function getMemberCatholicCatalogItem(database, principal, membershipId) {
+export async function getMemberCatholicCatalogItem(database, principal, membershipId, storefrontKey) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(storefrontKey);
   const row = await database.prepare(
     `SELECT m.id,m.public_title,m.public_description,m.storefront_slug,m.publication_state,s.storefront_key
      FROM catalog_memberships m
@@ -457,9 +460,10 @@ export async function getMemberCatholicCatalogItem(database, principal, membersh
   };
 }
 
-export async function listMemberCatholicCatalog(database, principal) {
+export async function listMemberCatholicCatalog(database, principal, storefrontKey) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(storefrontKey);
   const rows = await database.prepare(
     `SELECT m.id,m.public_title,m.storefront_slug,m.publication_state,s.storefront_key
      FROM catalog_memberships m
@@ -732,12 +736,17 @@ export async function getMemberFamilyCalendar(database, principal, familyId) {
   const id = familyIdValue(familyId);
   const listed = await listFamilyCalendarEvents(database, id, memberActor(principal));
   const rsvps = await database.prepare(
-    `SELECT event_id,account_subject,response FROM family_event_rsvps WHERE family_id=? ORDER BY created_at`
+    `SELECT id,event_id,account_subject,response FROM family_event_rsvps WHERE family_id=? ORDER BY created_at`
   ).bind(id).all();
   const byEvent = new Map();
   for (const row of rsvps.results || []) {
     const items = byEvent.get(row.event_id) || [];
-    items.push({account_subject: row.account_subject, response: row.response});
+    items.push({
+      rsvp_id: row.id,
+      account_subject: row.account_subject,
+      response: row.response,
+      faith_inferred: false
+    });
     byEvent.set(row.event_id, items);
   }
   return {
@@ -849,6 +858,45 @@ export async function createMemberFamilyRelationship(database, principal, input)
     personBId: idValue(input?.personBId, 'Person B'),
     relationshipType: input?.relationshipType
   }, memberActor(principal));
+}
+
+export async function listMemberFamilyInvitations(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const listed = await listMemberFamily(database, principal);
+  const pending = listed.pending || [];
+  const outgoing = listed.outgoing || [];
+  return {
+    state: pending.length || outgoing.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    invitation_only: true,
+    pending,
+    outgoing
+  };
+}
+
+export async function getMemberFamilyRsvp(database, principal, rsvpId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(rsvpId, 'RSVP');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const calendar = await getMemberFamilyCalendar(database, principal, space.family_id);
+    for (const event of calendar.items || []) {
+      const found = (event.rsvps || []).find((item) => item.rsvp_id === wanted);
+      if (!found) continue;
+      return {
+        state: 'ready',
+        faith_inferred: false,
+        family_id: space.family_id,
+        family_name: space.display_name,
+        event_id: event.event_id,
+        event_title: event.title,
+        ...found
+      };
+    }
+  }
+  fail(404, 'RSVP not found');
 }
 
 export async function getMemberFamilySpace(database, principal, familyId) {
@@ -1171,6 +1219,30 @@ export async function getMemberArtisanSubmission(database, principal, submission
   };
 }
 
+export async function listMemberArtisanAssignments(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const items = workspace.assignments || [];
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: workspace.identity_verification,
+    items
+  };
+}
+
+export async function listMemberArtisanTimeEntries(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const items = workspace.time_entries || [];
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: workspace.identity_verification,
+    items
+  };
+}
+
 export async function listMemberArtisanSubmissions(database, principal) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:artisan:workspace');
@@ -1202,9 +1274,10 @@ export async function createMemberArtisanSubmission(database, principal, input) 
   });
 }
 
-export async function getMemberMarketplace(database, principal) {
+export async function getMemberMarketplace(database, principal, storefrontKey) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
   const rows = await database.prepare(
     `SELECT id,title,status FROM marketplace_test_listings
      WHERE storefront_key='CATHOLIC_CHRISTIAN' AND status='TEST_ONLY' AND hebrew_invented=0
@@ -1244,6 +1317,23 @@ export async function getMemberMarketplace(database, principal) {
     can_write: principal.roles.includes('OWNER_SUPERADMIN') || principal.roles.includes('REVIEWER'),
     items,
     interests
+  };
+}
+
+export async function listMemberMarketplaceListings(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
+  const market = await getMemberMarketplace(database, principal);
+  const items = market.items || [];
+  return {
+    state: items.length ? 'ready' : 'empty',
+    mode: 'TEST',
+    payments_enabled: false,
+    live: false,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    hebrew_invented: false,
+    items
   };
 }
 
@@ -1430,6 +1520,61 @@ export async function getMemberVaultProject(database, principal, projectId) {
   };
 }
 
+export async function listMemberVaultFolders(database, principal, projectId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const project = await getMemberVaultProject(database, principal, projectId);
+  const items = project.folders || [];
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    project_id: project.project_id,
+    project_name: project.display_name,
+    items
+  };
+}
+
+export async function listMemberVaultDocuments(database, principal, projectId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const project = await getMemberVaultProject(database, principal, projectId);
+  const items = project.documents || [];
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    project_id: project.project_id,
+    project_name: project.display_name,
+    items
+  };
+}
+
+export async function getMemberVaultDocumentVersion(database, principal, versionId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const wanted = idValue(versionId, 'Version');
+  const listed = await listMemberVault(database, principal);
+  for (const project of listed.items || []) {
+    for (const document of project.documents || []) {
+      const versions = await listMemberVaultDocumentVersions(database, principal, document.document_id);
+      const found = (versions.versions || []).find((item) => item.version_id === wanted);
+      if (!found) continue;
+      return {
+        state: 'ready',
+        faith_inferred: false,
+        file_uploaded: false,
+        project_id: project.project_id,
+        project_name: project.display_name,
+        document_id: document.document_id,
+        title: document.title,
+        ...found
+      };
+    }
+  }
+  fail(404, 'Vault document version not found');
+}
+
 export async function getMemberVaultFolder(database, principal, folderId) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:vault:read');
@@ -1480,10 +1625,11 @@ export async function listMemberVaultDocumentVersions(database, principal, docum
   readyPrincipal(principal, 'app:vault:read');
   const document = await getMemberVaultDocument(database, principal, documentId);
   const rows = await database.prepare(
-    `SELECT version_number,mime_type,byte_size,approval_state,created_at
+    `SELECT id,version_number,mime_type,byte_size,approval_state,created_at
      FROM vault_document_versions WHERE document_id=? ORDER BY version_number`
   ).bind(document.document_id).all();
   const versions = (rows.results || []).map((row) => ({
+    version_id: row.id,
     version_number: Number(row.version_number),
     mime_type: row.mime_type || 'text/plain',
     byte_size: Number(row.byte_size || 0),

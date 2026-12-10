@@ -45,6 +45,7 @@ import {
   getMemberFamilyPerson,
   getMemberFamilyPost,
   getMemberFamilyRelationship,
+  getMemberFamilyRsvp,
   getMemberFamilySpace,
   getMemberFamilyTree,
   getMemberMarketplace,
@@ -52,11 +53,18 @@ import {
   getMemberMarketplaceListing,
   getMemberSandboxCheckout,
   getMemberVaultDocument,
+  getMemberVaultDocumentVersion,
   getMemberVaultFolder,
   getMemberVaultProject,
+  listMemberArtisanAssignments,
   listMemberArtisanSubmissions,
-  listMemberVaultDocumentVersions,
+  listMemberArtisanTimeEntries,
   listMemberCatholicCatalog,
+  listMemberFamilyInvitations,
+  listMemberMarketplaceListings,
+  listMemberVaultDocumentVersions,
+  listMemberVaultDocuments,
+  listMemberVaultFolders,
   listMemberFamily,
   listMemberSandboxCheckouts,
   listMemberVault,
@@ -286,6 +294,18 @@ test('Catholic member cart is server-owned and sandbox checkout never charges or
   assert.equal(filledCart.lines[0].title, 'Journey print');
   const quote = await quoteMemberCatholicCart(DB, buyer, env);
   assert.equal(quote.storefront_key, 'CATHOLIC_CHRISTIAN');
+  await assert.rejects(
+    () => getMemberCatholicCart(DB, buyer, env, 'HEBREW_JEWISH'),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => listMemberCatholicCatalog(DB, buyer, 'HEBREW_JEWISH'),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => quoteMemberCatholicCart(DB, buyer, env, 'HEBREW_JEWISH'),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
   assert.equal(quote.charged, false);
   assert.equal(quote.live_payment, false);
   assert.equal(quote.hebrew_inventory, false);
@@ -539,6 +559,8 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   const forum = await getMemberFamilyForum(DB, contributor, family.family_id);
   assert.equal(forum.state, 'ready');
   assert.equal(forum.items[0].title, 'Family welcome');
+  const vacantInvites = await listMemberFamilyInvitations(DB, contributor);
+  assert.equal(typeof vacantInvites.pending.length, 'number');
   const rsvp = await createMemberFamilyRsvp(DB, contributor, {
     requestId: 'journey-family-rsvp-0001',
     familyId: family.family_id,
@@ -546,6 +568,14 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     response: 'YES'
   });
   assert.equal(rsvp.response, 'YES');
+  const rsvpDetail = await getMemberFamilyRsvp(DB, contributor, rsvp.rsvp_id);
+  assert.equal(rsvpDetail.response, 'YES');
+  assert.equal(rsvpDetail.event_id, event.event_id);
+  assert.equal(rsvpDetail.faith_inferred, false);
+  await assert.rejects(
+    () => getMemberFamilyRsvp(DB, contributor, 'family-rsvp-missing-0000001'),
+    (error) => error.status === 404
+  );
   assert.equal(rsvp.account_subject, contributor.subject);
   const calendarWithRsvp = await getMemberFamilyCalendar(DB, contributor, family.family_id);
   assert.equal(calendarWithRsvp.items[0].rsvps[0].response, 'YES');
@@ -654,6 +684,10 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(vacant.state, 'empty');
   const vacantSubmissions = await listMemberArtisanSubmissions(DB, maker);
   assert.equal(vacantSubmissions.state, 'empty');
+  const vacantAssignments = await listMemberArtisanAssignments(DB, maker);
+  assert.equal(vacantAssignments.state, 'empty');
+  const vacantTimes = await listMemberArtisanTimeEntries(DB, maker);
+  assert.equal(vacantTimes.state, 'empty');
   assert.equal(vacant.identity_verification.enabled, false);
   assert.equal(vacant.identity_verification.status, 'DISABLED');
   assert.deepEqual(vacant.time_entries, []);
@@ -702,6 +736,11 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
   const timeDetail = await getMemberArtisanTimeEntry(DB, maker, timed.time_entry_id);
   assert.equal(timeDetail.status, 'DRAFT');
+  const listedAssignments = await listMemberArtisanAssignments(DB, maker);
+  assert.equal(listedAssignments.state, 'ready');
+  const listedTimes = await listMemberArtisanTimeEntries(DB, maker);
+  assert.equal(listedTimes.state, 'ready');
+  assert.equal(listedTimes.items[0].time_entry_id, timed.time_entry_id);
   assert.equal(timeDetail.identity_verification.enabled, false);
   await assert.rejects(
     () => getMemberArtisanTimeEntry(DB, maker, 'artisan-time-missing-entry-0001'),
@@ -824,6 +863,17 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   const listedMarket = await getMemberMarketplace(DB, buyer);
   assert.equal(listedMarket.state, 'ready');
+  const listedOnly = await listMemberMarketplaceListings(DB, buyer);
+  assert.equal(listedOnly.state, 'ready');
+  assert.equal(listedOnly.items[0].status, 'TEST_ONLY');
+  await assert.rejects(
+    () => getMemberMarketplace(DB, buyer, 'HEBREW_JEWISH'),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => listMemberMarketplaceListings(DB, buyer, 'HEBREW_JEWISH'),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
   assert.equal(listedMarket.items[0].title, 'Catholic test print');
   assert.equal(listedMarket.items[0].status, 'TEST_ONLY');
   assert.equal(listedMarket.items[0].payments_enabled, false);
@@ -886,6 +936,10 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   const emptyProject = await getMemberVaultProject(DB, contributor, projectId);
   assert.equal(emptyProject.state, 'empty');
   assert.equal(emptyProject.file_uploaded, false);
+  const emptyFolders = await listMemberVaultFolders(DB, contributor, projectId);
+  assert.equal(emptyFolders.state, 'empty');
+  const emptyDocuments = await listMemberVaultDocuments(DB, contributor, projectId);
+  assert.equal(emptyDocuments.state, 'empty');
   const folder = await createMemberVaultFolder(DB, contributor, {
     requestId: 'journey-vault-folder-0001',
     projectId,
@@ -912,6 +966,17 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   assert.equal(documentDetail.file_uploaded, false);
   const versions = await listMemberVaultDocumentVersions(DB, contributor, document.document_id);
   assert.equal(versions.file_uploaded, false);
+  const versionDetail = await getMemberVaultDocumentVersion(DB, contributor, versions.versions[0].version_id);
+  assert.equal(versionDetail.file_uploaded, false);
+  assert.equal(versionDetail.document_id, document.document_id);
+  await assert.rejects(
+    () => getMemberVaultDocumentVersion(DB, contributor, 'vault-ver-missing-version-00001'),
+    (error) => error.status === 404
+  );
+  const listedFolders = await listMemberVaultFolders(DB, contributor, projectId);
+  assert.equal(listedFolders.state, 'ready');
+  const listedDocuments = await listMemberVaultDocuments(DB, contributor, projectId);
+  assert.equal(listedDocuments.state, 'ready');
   assert.equal(versions.versions[0].file_uploaded, false);
   assert.equal(versions.versions[0].approval_state, 'DRAFT');
   await assert.rejects(

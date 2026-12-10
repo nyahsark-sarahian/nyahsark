@@ -128,14 +128,14 @@ function publicRoute(pathname, method) {
       '/api/app/cart/lines': ['GET', 'POST'],
       '/api/app/cart/lines/quantity': ['POST'],
       '/api/app/cart/lines/remove': ['POST'],
-      '/api/app/cart/quote': ['POST'],
+      '/api/app/cart/quote': ['GET', 'POST'],
       '/api/app/cart/switch': ['GET'],
       '/api/app/catalog': ['GET'],
       '/api/app/catalog/item': ['GET'],
       '/api/app/checkouts': ['GET'],
       '/api/app/checkout': ['GET', 'POST'],
       '/api/app/family': ['GET'],
-      '/api/app/family/invitations': ['POST'],
+      '/api/app/family/invitations': ['GET', 'POST'],
       '/api/app/family/invitations/accept': ['POST'],
       '/api/app/family/invitations/decline': ['POST'],
       '/api/app/family/tree': ['GET'],
@@ -151,23 +151,26 @@ function publicRoute(pathname, method) {
       '/api/app/family/relationships': ['POST'],
       '/api/app/family/forum': ['GET', 'POST'],
       '/api/app/family/comments': ['POST'],
-      '/api/app/family/rsvp': ['POST'],
+      '/api/app/family/rsvp': ['GET', 'POST'],
       '/api/app/artisan/workspace': ['GET'],
+      '/api/app/artisan/assignments': ['GET'],
       '/api/app/artisan/assignments/respond': ['POST'],
+      '/api/app/artisan/times': ['GET'],
       '/api/app/artisan/submissions': ['GET', 'POST'],
       '/api/app/artisan/submission': ['GET'],
       '/api/app/artisan/assignment': ['GET'],
       '/api/app/artisan/time': ['GET'],
       '/api/app/marketplace': ['GET'],
-      '/api/app/marketplace/listings': ['POST'],
+      '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
       '/api/app/marketplace/interest': ['GET', 'POST'],
       '/api/app/vault': ['GET'],
-      '/api/app/vault/folders': ['POST'],
-      '/api/app/vault/documents': ['POST'],
+      '/api/app/vault/folders': ['GET', 'POST'],
+      '/api/app/vault/documents': ['GET', 'POST'],
       '/api/app/vault/folder': ['GET'],
       '/api/app/vault/document': ['GET'],
       '/api/app/vault/document/versions': ['GET'],
+      '/api/app/vault/document/version': ['GET'],
       '/api/app/vault/project': ['GET']
     };
     return memberMethods[pathname]?.includes(method) ? {kind: 'member-app'} : null;
@@ -531,6 +534,19 @@ function validUnsigned(value, minimum, maximum) {
   return Number.isSafeInteger(number) && number >= minimum && number <= maximum;
 }
 
+function sanitizedStorefrontQuery(params) {
+  const allowed = new Set(['storefront_key', 'storefront']);
+  for (const key of params.keys()) {
+    if (!allowed.has(key)) return null;
+  }
+  const storefrontKey = params.get('storefront_key') || params.get('storefront');
+  if (!storefrontKey) return null;
+  if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+    || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+  if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+  return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
+}
+
 function sanitizedMemberAppSearch(url) {
   if (!url.search) return '';
   if (url.search.length > 256) return null;
@@ -538,9 +554,17 @@ function sanitizedMemberAppSearch(url) {
   const params = new URLSearchParams(url.search);
   if (params.has('role')) return null;
   if ((params.has('storefront') || params.has('storefront_key'))
-    && url.pathname !== '/api/app/marketplace/listing'
-    && url.pathname !== '/api/app/marketplace/interest'
-    && url.pathname !== '/api/app/cart/lines') {
+    && ![
+      '/api/app/marketplace/listing',
+      '/api/app/marketplace/interest',
+      '/api/app/marketplace/listings',
+      '/api/app/marketplace',
+      '/api/app/cart/lines',
+      '/api/app/cart',
+      '/api/app/cart/quote',
+      '/api/app/catalog',
+      '/api/app/catalog/item'
+    ].includes(url.pathname)) {
     return null;
   }
   if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum'].includes(url.pathname)) {
@@ -579,6 +603,13 @@ function sanitizedMemberAppSearch(url) {
     const membershipId = params.get('membership_id');
     if (!membershipId || params.getAll('membership_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(membershipId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?membership_id=${encodeURIComponent(membershipId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
     return `?membership_id=${encodeURIComponent(membershipId)}`;
   }
   if (url.pathname === '/api/app/checkout') {
@@ -678,11 +709,34 @@ function sanitizedMemberAppSearch(url) {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(commentId)) return null;
     return `?comment_id=${encodeURIComponent(commentId)}`;
   }
-  if (url.pathname === '/api/app/vault/project') {
+  if (url.pathname === '/api/app/vault/project'
+    || url.pathname === '/api/app/vault/folders'
+    || url.pathname === '/api/app/vault/documents') {
     const projectId = params.get('project_id');
     if (!projectId || params.getAll('project_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(projectId)) return null;
     return `?project_id=${encodeURIComponent(projectId)}`;
+  }
+  if (url.pathname === '/api/app/vault/document/version') {
+    const versionId = params.get('version_id');
+    if (!versionId || params.getAll('version_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(versionId)) return null;
+    return `?version_id=${encodeURIComponent(versionId)}`;
+  }
+  if (url.pathname === '/api/app/family/rsvp') {
+    const rsvpId = params.get('rsvp_id');
+    if (!rsvpId || params.getAll('rsvp_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(rsvpId)) return null;
+    return `?rsvp_id=${encodeURIComponent(rsvpId)}`;
+  }
+  if ([
+    '/api/app/cart',
+    '/api/app/cart/quote',
+    '/api/app/catalog',
+    '/api/app/marketplace',
+    '/api/app/marketplace/listings'
+  ].includes(url.pathname)) {
+    return sanitizedStorefrontQuery(params);
   }
   return null;
 }

@@ -83,7 +83,8 @@ async function openFamilyRecord(kind, id) {
     post: document.getElementById('post-result'),
     space: document.getElementById('space-result'),
     relationship: document.getElementById('relationship-result'),
-    comment: document.getElementById('comment-result')
+    comment: document.getElementById('comment-result'),
+    rsvp: document.getElementById('rsvp-result')
   };
   const panel = panels[kind];
   if (!panel) return;
@@ -94,7 +95,8 @@ async function openFamilyRecord(kind, id) {
     post: `/api/app/family/post?post_id=${encodeURIComponent(id)}`,
     space: `/api/app/family/space?family_id=${encodeURIComponent(id)}`,
     relationship: `/api/app/family/relationship?relationship_id=${encodeURIComponent(id)}`,
-    comment: `/api/app/family/comment?comment_id=${encodeURIComponent(id)}`
+    comment: `/api/app/family/comment?comment_id=${encodeURIComponent(id)}`,
+    rsvp: `/api/app/family/rsvp?rsvp_id=${encodeURIComponent(id)}`
   };
   paintSurface(panel, 'loading', `Loading family ${kind}…`);
   const detail = await authorizedJson(paths[kind]);
@@ -146,6 +148,14 @@ async function openFamilyRecord(kind, id) {
       panel,
       'ready',
       `${detail.payload.body_text} on ${detail.payload.post_title}. Faith is never inferred.`
+    );
+    return;
+  }
+  if (kind === 'rsvp') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.response} for ${detail.payload.event_title}. Faith is never inferred.`
     );
     return;
   }
@@ -220,7 +230,18 @@ async function renderMemberSurfaces(familyId, node) {
     open.className = 'button light';
     open.textContent = 'Open event';
     open.addEventListener('click', () => openFamilyRecord('event', item.event_id));
-    row.append(title, open, rsvpButtons(familyId, item.event_id, item.rsvps || []));
+    const rsvpOpens = document.createElement('div');
+    rsvpOpens.className = 'action-row';
+    for (const entry of item.rsvps || []) {
+      if (!entry.rsvp_id) continue;
+      const rsvpOpen = document.createElement('button');
+      rsvpOpen.type = 'button';
+      rsvpOpen.className = 'button light';
+      rsvpOpen.textContent = `Open RSVP ${entry.response}`;
+      rsvpOpen.addEventListener('click', () => openFamilyRecord('rsvp', entry.rsvp_id));
+      rsvpOpens.append(rsvpOpen);
+    }
+    row.append(title, open, rsvpButtons(familyId, item.event_id, item.rsvps || []), rsvpOpens);
     events.append(row);
   }
   if (!events.children.length) {
@@ -377,6 +398,27 @@ function renderSpaces(payload, kind) {
   });
 }
 
+async function loadInvitations() {
+  const panel = document.getElementById('invitation-list');
+  paintSurface(panel, 'loading', 'Loading family invitations…');
+  const listed = await authorizedJson('/api/app/family/invitations');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Family invitations could not be loaded.');
+    return;
+  }
+  const pending = listed.payload.pending?.length || 0;
+  const outgoing = listed.payload.outgoing?.length || 0;
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No family invitations yet. Tokens are never shown. Faith is never inferred.'
+      : `Pending ${pending}. Outgoing ${outgoing}. Tokens are never shown.`
+  );
+}
+
 async function loadFamily() {
   renderJourneyState('loading', 'Loading FamilyTies…');
   const session = await authorizedJson('/api/app/session');
@@ -388,6 +430,7 @@ async function loadFamily() {
     return;
   }
   renderSpaces(payload, payload.state === 'ready' ? 'ready' : 'empty');
+  await loadInvitations();
   const params = new URLSearchParams(location.search);
   if (params.get('invitation_id')) await openFamilyRecord('invitation', params.get('invitation_id'));
   if (params.get('person_id')) await openFamilyRecord('person', params.get('person_id'));
@@ -396,6 +439,7 @@ async function loadFamily() {
   if (params.get('family_id')) await openFamilyRecord('space', params.get('family_id'));
   if (params.get('relationship_id')) await openFamilyRecord('relationship', params.get('relationship_id'));
   if (params.get('comment_id')) await openFamilyRecord('comment', params.get('comment_id'));
+  if (params.get('rsvp_id')) await openFamilyRecord('rsvp', params.get('rsvp_id'));
 }
 
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {

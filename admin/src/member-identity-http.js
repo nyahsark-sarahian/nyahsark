@@ -42,6 +42,7 @@ import {
   getMemberFamilyPerson,
   getMemberFamilyPost,
   getMemberFamilyRelationship,
+  getMemberFamilyRsvp,
   getMemberFamilySpace,
   getMemberFamilyTree,
   getMemberMarketplace,
@@ -49,10 +50,17 @@ import {
   getMemberMarketplaceListing,
   getMemberSandboxCheckout,
   getMemberVaultDocument,
+  getMemberVaultDocumentVersion,
   getMemberVaultFolder,
   getMemberVaultProject,
+  listMemberArtisanAssignments,
   listMemberArtisanSubmissions,
+  listMemberArtisanTimeEntries,
+  listMemberFamilyInvitations,
+  listMemberMarketplaceListings,
   listMemberVaultDocumentVersions,
+  listMemberVaultDocuments,
+  listMemberVaultFolders,
   listMemberCatholicCatalog,
   listMemberFamily,
   listMemberSandboxCheckouts,
@@ -101,7 +109,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/comments',
   '/api/app/family/rsvp',
   '/api/app/artisan/workspace',
+  '/api/app/artisan/assignments',
   '/api/app/artisan/assignments/respond',
+  '/api/app/artisan/times',
   '/api/app/artisan/submissions',
   '/api/app/artisan/submission',
   '/api/app/artisan/assignment',
@@ -116,6 +126,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/vault/folder',
   '/api/app/vault/document',
   '/api/app/vault/document/versions',
+  '/api/app/vault/document/version',
   '/api/app/vault/project'
 ]);
 const SEARCH_PATHS = new Set([
@@ -131,19 +142,42 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/space',
   '/api/app/family/relationship',
   '/api/app/family/comment',
+  '/api/app/family/rsvp',
+  '/api/app/family/invitations',
+  '/api/app/marketplace',
+  '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
   '/api/app/marketplace/interest',
+  '/api/app/catalog',
   '/api/app/catalog/item',
   '/api/app/checkout',
+  '/api/app/cart',
+  '/api/app/cart/quote',
   '/api/app/cart/lines',
   '/api/app/artisan/submission',
   '/api/app/artisan/assignment',
+  '/api/app/artisan/assignments',
   '/api/app/artisan/time',
+  '/api/app/artisan/times',
   '/api/app/artisan/submissions',
   '/api/app/vault/folder',
+  '/api/app/vault/folders',
   '/api/app/vault/document',
+  '/api/app/vault/documents',
   '/api/app/vault/document/versions',
+  '/api/app/vault/document/version',
   '/api/app/vault/project'
+]);
+const STOREFRONT_QUERY_PATHS = new Set([
+  '/api/app/marketplace/listing',
+  '/api/app/marketplace/interest',
+  '/api/app/marketplace/listings',
+  '/api/app/marketplace',
+  '/api/app/cart/lines',
+  '/api/app/cart',
+  '/api/app/cart/quote',
+  '/api/app/catalog',
+  '/api/app/catalog/item'
 ]);
 
 function equalSecret(provided, expected) {
@@ -183,16 +217,11 @@ async function dispatchMember(request, env, url) {
   if (url.searchParams.has('storefront') || url.searchParams.has('storefront_key') || url.searchParams.has('role')) {
     if (url.pathname !== '/api/app/home'
       && url.pathname !== '/api/app/session'
-        && url.pathname !== '/api/app/marketplace/listing'
-        && url.pathname !== '/api/app/marketplace/interest'
-        && url.pathname !== '/api/app/cart/lines') {
+      && !STOREFRONT_QUERY_PATHS.has(url.pathname)) {
       throw new HttpError(404, 'Not found');
     }
   }
-  if ((url.pathname === '/api/app/marketplace/listing'
-    || url.pathname === '/api/app/marketplace/interest'
-    || url.pathname === '/api/app/cart/lines')
-    && url.searchParams.has('role')) {
+  if (STOREFRONT_QUERY_PATHS.has(url.pathname) && url.searchParams.has('role')) {
     throw new HttpError(404, 'Not found');
   }
   if (WRITE.has(request.method)) requireOrigin(request, env.STOREFRONT_ORIGIN);
@@ -270,7 +299,12 @@ async function dispatchMember(request, env, url) {
   }
   if (request.method === 'GET' && url.pathname === '/api/app/cart') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
-    return publicJson(await getMemberCatholicCart(env.DB, principal, env), 200, {
+    return publicJson(await getMemberCatholicCart(
+      env.DB,
+      principal,
+      env,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
@@ -322,13 +356,33 @@ async function dispatchMember(request, env, url) {
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catalog') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
-    return publicJson(await listMemberCatholicCatalog(env.DB, principal), 200, {
+    return publicJson(await listMemberCatholicCatalog(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catalog/item') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
-    return publicJson(await getMemberCatholicCatalogItem(env.DB, principal, url.searchParams.get('membership_id')), 200, {
+    return publicJson(await getMemberCatholicCatalogItem(
+      env.DB,
+      principal,
+      url.searchParams.get('membership_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/quote') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await quoteMemberCatholicCart(
+      env.DB,
+      principal,
+      env,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
@@ -361,6 +415,14 @@ async function dispatchMember(request, env, url) {
     return publicJson(await getMemberSandboxCheckout(env.DB, principal, url.searchParams.get('checkout_id')), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/invitations') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyInvitations(env.DB, principal));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/rsvp') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyRsvp(env.DB, principal, url.searchParams.get('rsvp_id')));
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
@@ -515,6 +577,14 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanWorkspace(env.DB, principal));
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/assignments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanAssignments(env.DB, principal));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/times') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanTimeEntries(env.DB, principal));
+  }
   if (request.method === 'POST' && url.pathname === '/api/app/artisan/assignments/respond') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
@@ -554,7 +624,21 @@ async function dispatchMember(request, env, url) {
   }
   if (request.method === 'GET' && url.pathname === '/api/app/marketplace') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
-    return publicJson(await getMemberMarketplace(env.DB, principal), 200, {
+    return publicJson(await getMemberMarketplace(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/marketplace/listings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberMarketplaceListings(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
@@ -611,6 +695,18 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/vault/project') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberVaultProject(env.DB, principal, url.searchParams.get('project_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/folders') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVaultFolders(env.DB, principal, url.searchParams.get('project_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/documents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVaultDocuments(env.DB, principal, url.searchParams.get('project_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/document/version') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVaultDocumentVersion(env.DB, principal, url.searchParams.get('version_id')));
   }
   if (request.method === 'GET' && url.pathname === '/api/app/vault/folder') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

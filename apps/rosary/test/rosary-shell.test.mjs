@@ -55,6 +55,18 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(home.phase, 'success');
     assert.equal(home.account.storefront_inferred, false);
     assert.equal(home.hardware.available, false);
+    const openedAccount = await shell.openAccount(home.account.account_id);
+    assert.equal(openedAccount.route, 'account');
+    assert.equal(openedAccount.account.account_id, home.account.account_id);
+    assert.equal(openedAccount.account.hardware, false);
+    assert.equal(openedAccount.account.illuminated, false);
+    const emptyAccount = await shell.openAccount('');
+    assert.equal(emptyAccount.route, 'account');
+    assert.equal(emptyAccount.phase, 'empty');
+    assert.match(emptyAccount.emptyLabel, /prayer account first/i);
+    const missingAccount = await shell.openAccount('missing-account-0001');
+    assert.equal(missingAccount.phase, 'error');
+    await shell.refreshAccount();
     shell.selectMystery('Luminous');
     const started = await shell.startPray();
     assert.equal(started.route, 'pray');
@@ -75,6 +87,11 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(reloadedPray.prayer.illuminated, false);
     const missingPray = await shell.reloadPray('missing-session-0001');
     assert.equal(missingPray.phase, 'error');
+    const emptyPray = await shell.reloadPray('');
+    assert.equal(emptyPray.route, 'pray');
+    assert.equal(emptyPray.phase, 'empty');
+    assert.match(emptyPray.emptyLabel, /prayer session first/i);
+    await shell.reloadPray(started.prayer.session_id);
     const tooSoon = await shell.completePray();
     assert.equal(tooSoon.phase, 'error');
     assert.match(tooSoon.error, /incomplete/i);
@@ -225,6 +242,10 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(liveListed.phase, 'success');
     assert.ok(liveListed.liveSessions.some((item) => item.public_slug === 'local-sandbox-live'));
     assert.equal(liveListed.liveSessions[0].individual_enumeration, false);
+    const peekedLive = await shell.openLiveSession(liveListed.liveSessions[0].session_id);
+    assert.equal(peekedLive.route, 'live-session');
+    assert.equal(peekedLive.selectedLiveSession.session_id, liveListed.liveSessions[0].session_id);
+    assert.equal(peekedLive.joinedLiveIds.includes(liveListed.liveSessions[0].session_id), false);
     const joinedLive = await shell.joinLiveSession(liveListed.liveSessions[0].session_id);
     assert.equal(joinedLive.phase, 'success');
     assert.equal(joinedLive.route, 'live-session');
@@ -326,4 +347,23 @@ test('Rosary reminder screen shows loading then empty', async () => {
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /reminder preference first/i);
+});
+
+test('Rosary account screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getAccount() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAccount('rosary-acc-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'account');
+  pending.resolve({account_id: '', storefront_inferred: false, hardware: false, illuminated: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /prayer account first/i);
 });

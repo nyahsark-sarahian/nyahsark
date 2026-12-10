@@ -66,7 +66,7 @@ export function createOffertoryShell({client, session} = {}) {
       case 'intents': return 'No named uncharged intent yet.';
       case 'intent': return 'Choose a named uncharged intent first.';
       case 'history': return 'No recorded give-intent or named intent yet.';
-      case 'statement': return 'No recorded intents for this year.';
+      case 'statement': return 'Record a give-intent to see this statement.';
       case 'confirmation': return 'Record a give-intent to see this confirmation.';
       default: return 'Nothing to show yet.';
     }
@@ -641,11 +641,19 @@ export function createOffertoryShell({client, session} = {}) {
     async reloadConfirmation() {
       return this.openConfirmation(confirmation?.donor_reference);
     },
-    async openStatement() {
+    async openStatement(reference) {
       return run(async () => {
-        const reference = confirmation?.donor_reference || intents[0]?.donor_reference;
-        if (!reference) throw new Error('Record a give-intent first.');
-        statement = rejectCharged(await client.getStatement(reference, 2026));
+        route = 'statement';
+        const value = reference == null
+          ? String(confirmation?.donor_reference || statement?.donor_reference || intents[0]?.donor_reference || '').trim()
+          : String(reference || '').trim();
+        if (!value) {
+          statement = null;
+          phase = 'empty';
+          status = 'Record a give-intent to see this statement.';
+          return;
+        }
+        statement = rejectCharged(await client.getStatement(value, 2026));
         if (statement.is_payment_receipt || statement.is_tax_substantiation) {
           throw new Error('Offertory app refused a payment receipt or tax substantiation.');
         }
@@ -824,20 +832,22 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async openHistoryItem(item) {
       return run(async () => {
-        const value = String(item?.donor_reference || '').trim();
-        if (!value) throw new Error('Choose a recorded intent first.');
-        route = 'confirmation';
-        try {
-          confirmation = rejectCharged(await client.getConfirmation(value));
-          route = 'confirmation';
-          phase = 'success';
-          status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
-        } catch (caught) {
-          if (!/not found/i.test(caught.message || '')) throw caught;
-          route = 'history';
-          phase = intents.length || confirmation ? 'success' : 'empty';
-          status = 'This named intent has no public confirmation outbox. It stays in giving history. Not a payment receipt.';
+        route = 'intent';
+        const value = item == null
+          ? String(selectedIntent?.intent_id || '').trim()
+          : String(item?.intent_id || item || '').trim();
+        if (!value) {
+          selectedIntent = null;
+          phase = 'empty';
+          status = 'Choose a recorded intent first.';
+          return;
         }
+        selectedIntent = rejectCharged(await client.getIntent(value));
+        route = 'intent';
+        phase = selectedIntent?.intent_id ? 'success' : 'empty';
+        status = selectedIntent?.intent_id
+          ? 'Recorded uncharged intent. Not a payment receipt. Nothing was charged.'
+          : 'Choose a recorded intent first.';
       });
     },
     async openIntent(intentId) {

@@ -600,6 +600,13 @@ export default function App() {
                 accessibilityHint="Open this recorded intent"
               />
             ))}
+            {view.statement?.donor_reference ? (
+              <PrimaryButton
+                label="Reload statement"
+                onPress={() => run(() => shell.openStatement(view.statement.donor_reference))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="Giving history" onPress={() => run(() => shell.openHistory())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>

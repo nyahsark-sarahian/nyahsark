@@ -62,6 +62,14 @@ export default function App() {
           <>
             <Body>Signed in as {view.session?.display_name}.</Body>
             <Muted>{view.status}</Muted>
+            {view.account?.account_id ? (
+              <Card
+                title={view.account.display_name || view.session?.display_name}
+                meta="Hardware pairing: unavailable"
+                onPress={() => run(() => shell.openAccount(view.account.account_id))}
+                accessibilityHint="Open prayer account"
+              />
+            ) : null}
             {view.mysteries.map((name) => (
               <Card
                 key={name}
@@ -82,6 +90,27 @@ export default function App() {
             <PrimaryButton label="Supported matrix" onPress={() => run(() => shell.openCapabilities())} />
             <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
+          </>
+        ) : null}
+
+        {view.route === 'account' ? (
+          <>
+            <Body>Member prayer account. Hardware pairing is unavailable.</Body>
+            <Muted>{view.status}</Muted>
+            {view.account ? (
+              <Card
+                title={view.account.display_name}
+                meta={`Faith: ${view.account.faith_scope || 'CATHOLIC'} · hardware: false`}
+              />
+            ) : null}
+            {view.account?.account_id ? (
+              <PrimaryButton
+                label="Reload prayer account"
+                onPress={() => run(() => shell.openAccount(view.account.account_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
 
@@ -235,11 +264,9 @@ export default function App() {
               <Card
                 key={item.session_id}
                 title={item.title}
-                meta={`${item.mystery_set} · ${item.participant_count} joined · ${(view.joinedLiveIds || []).includes(item.session_id) ? 'joined · tap to open' : 'tap to join'} · individuals not listed`}
-                onPress={() => run(() => (view.joinedLiveIds || []).includes(item.session_id)
-                  ? shell.openLiveSession(item.session_id)
-                  : shell.joinLiveSession(item.session_id))}
-                accessibilityHint={(view.joinedLiveIds || []).includes(item.session_id) ? 'Open joined coordinated prayer' : 'Join coordinated prayer'}
+                meta={`${item.mystery_set} · ${item.participant_count} joined · ${(view.joinedLiveIds || []).includes(item.session_id) ? 'joined' : 'not joined'} · tap to open · individuals not listed`}
+                onPress={() => run(() => shell.openLiveSession(item.session_id))}
+                accessibilityHint="Open coordinated prayer"
               />
             ))}
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
@@ -254,6 +281,13 @@ export default function App() {
               <Card
                 title={view.selectedLiveSession.title}
                 meta={`${view.selectedLiveSession.mystery_set} · ${view.selectedLiveSession.participant_count} joined · individuals not listed · hardware: false`}
+              />
+            ) : null}
+            {view.selectedLiveSession?.session_id && !(view.joinedLiveIds || []).includes(view.selectedLiveSession.session_id) ? (
+              <PrimaryButton
+                label="Join coordinated prayer"
+                onPress={() => run(() => shell.joinLiveSession(view.selectedLiveSession.session_id))}
+                disabled={view.phase === 'loading'}
               />
             ) : null}
             {view.selectedLiveSession?.session_id ? (

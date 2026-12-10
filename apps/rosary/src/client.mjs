@@ -16,6 +16,9 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     me() {
       return json('/api/rosary/accounts/me');
     },
+    getAccount(accountId) {
+      return json(`/api/rosary/accounts/${encodeURIComponent(accountId)}`);
+    },
     startPrayer({requestId, mysterySet}) {
       return json('/api/rosary/prayer-sessions', {
         method: 'POST',

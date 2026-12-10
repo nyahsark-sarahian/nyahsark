@@ -216,6 +216,13 @@ export default function App() {
                 accessibilityHint="Open appointment"
               />
             ))}
+            {view.selected?.request_id ? (
+              <PrimaryButton
+                label="Reload notices"
+                onPress={() => run(() => shell.openNotices(view.selected.request_id, {fromQueue: view.returnRoute === 'queue'}))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             {accepted && !requestCompleted && !requestCancelled ? (
               <>
                 <Body>Appointment contact</Body>

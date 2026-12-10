@@ -215,9 +215,22 @@ export function createMyWorksShell({session, client} = {}) {
     async openChurch(slug) {
       return run(async () => {
         route = 'church';
-        selectedChurch = await client.getChurch(slug);
-        phase = 'success';
-        status = selectedChurch.source_label || 'Directory-verified Catholic church.';
+        const value = slug == null
+          ? String(selectedChurch?.public_slug || '').trim()
+          : String(slug || '').trim();
+        if (!value) {
+          selectedChurch = null;
+          phase = 'empty';
+          status = 'Choose a church first.';
+          return;
+        }
+        selectedChurch = await client.getChurch(value);
+        if (selectedChurch.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        route = 'church';
+        phase = selectedChurch?.public_slug || selectedChurch?.church_id ? 'success' : 'empty';
+        status = selectedChurch?.public_slug || selectedChurch?.church_id
+          ? (selectedChurch.source_label || 'Directory-verified Catholic church.')
+          : 'Choose a church first.';
       });
     },
     async openTestimonies() {

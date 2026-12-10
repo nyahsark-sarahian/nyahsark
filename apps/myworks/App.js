@@ -139,6 +139,13 @@ export default function App() {
             <Body>{view.selectedChurch?.display_name}</Body>
             <Muted>{view.status}</Muted>
             <Card title={view.selectedChurch?.city} meta={view.selectedChurch?.source_label} />
+            {view.selectedChurch?.public_slug ? (
+              <PrimaryButton
+                label="Reload church"
+                onPress={() => run(() => shell.openChurch(view.selectedChurch.public_slug))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="Request assistance here" onPress={() => setView({...shell.openRequestFromChurch()})} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>

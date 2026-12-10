@@ -43,7 +43,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'request': return 'Describe the request before submitting.';
       case 'category': return 'Choose an assistance category first.';
       case 'queue': return 'No open requests, proposed assignments, or accepted work.';
-      case 'notices': return 'No queued notices yet.';
+      case 'notices': return selected?.request_id ? 'No queued notices yet.' : 'Choose a request first.';
       case 'appointment': return 'Choose an appointment first.';
       case 'accessibility': return 'No accessibility fact is published yet.';
       case 'accessibility-fact': return 'Choose an accessibility fact first.';
@@ -762,7 +762,16 @@ export function createParishAssistanceShell({session, client} = {}) {
       return run(async () => {
         returnRoute = fromQueue ? 'queue' : 'home';
         route = 'notices';
-        selected = await client.getRequest(requestId);
+        const value = requestId == null
+          ? String(selected?.request_id || '').trim()
+          : String(requestId || '').trim();
+        if (!value) {
+          selected = null;
+          phase = 'empty';
+          status = 'Choose a request first.';
+          return;
+        }
+        selected = await client.getRequest(value);
         const notices = selected.notices || [];
         phase = notices.length || selected.appointments?.length || selected.status_events?.length ? 'success' : 'empty';
         status = notices.some((item) => item.channel === 'EMAIL_QUEUED')
@@ -774,7 +783,16 @@ export function createParishAssistanceShell({session, client} = {}) {
       return run(async () => {
         returnRoute = 'queue';
         route = 'notices';
-        selected = await client.getRequest(requestId);
+        const value = requestId == null
+          ? String(selected?.request_id || '').trim()
+          : String(requestId || '').trim();
+        if (!value) {
+          selected = null;
+          phase = 'empty';
+          status = 'Choose a request first.';
+          return;
+        }
+        selected = await client.getRequest(value);
         const notices = selected.notices || [];
         phase = notices.length || selected.appointments?.length || selected.status_events?.length ? 'success' : 'empty';
         status = notices.some((item) => item.channel === 'EMAIL_QUEUED')

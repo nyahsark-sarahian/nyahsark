@@ -63,6 +63,11 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.match(fromChurch.status, /local sandbox/i);
     const missingChurch = await shell.openChurch('no-such-church');
     assert.equal(missingChurch.phase, 'error');
+    const emptyChurch = await shell.openChurch('');
+    assert.equal(emptyChurch.route, 'church');
+    assert.equal(emptyChurch.phase, 'empty');
+    assert.match(emptyChurch.emptyLabel, /church first/i);
+    await shell.openChurch('local-sandbox-church');
     shell.setCity('zzzz-no-such-city');
     const emptyCity = await shell.openChurches();
     assert.equal(emptyCity.phase, 'empty');
@@ -295,4 +300,23 @@ test('MyWorks profile screen shows loading then empty', async () => {
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /lay profile first/i);
+});
+
+test('MyWorks church screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC'}; },
+    async getChurch() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openChurch('local-sandbox-church');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'church');
+  pending.resolve({public_slug: '', church_id: '', dispatch: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /church first/i);
 });

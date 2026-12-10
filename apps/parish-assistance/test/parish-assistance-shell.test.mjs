@@ -121,6 +121,15 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     const missingStatus = await shell.openStatusEvent('missing-status-0001');
     assert.equal(missingStatus.phase, 'error');
     await shell.openNotices(notices.selected.request_id, {fromQueue: true});
+    const requestId = notices.selected.request_id;
+    const emptyNotices = await shell.openNotices('');
+    assert.equal(emptyNotices.route, 'notices');
+    assert.equal(emptyNotices.phase, 'empty');
+    assert.match(emptyNotices.emptyLabel, /request first/i);
+    const emptyQueueRequest = await shell.openQueueRequest('');
+    assert.equal(emptyQueueRequest.route, 'notices');
+    assert.equal(emptyQueueRequest.phase, 'empty');
+    await shell.openNotices(requestId, {fromQueue: true});
     assert.equal(notices.live_email, false);
     assert.equal(notices.emergency, false);
     const acceptedAssignment = notices.selected.assignments.find((item) => item.state === 'ACCEPTED');
@@ -393,4 +402,23 @@ test('Parish assistance appointment screen shows loading then empty', async () =
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /appointment first/i);
+});
+
+test('Parish assistance notices screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getRequest() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openNotices('request-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'notices');
+  pending.resolve({request_id: 'request-aaaaaaaa', notices: [], appointments: [], status_events: [], live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /queued notices/i);
 });

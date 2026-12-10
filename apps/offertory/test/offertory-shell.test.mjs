@@ -159,6 +159,14 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(statement.statement.is_payment_receipt, false);
     assert.equal(statement.statement.is_tax_substantiation, false);
     assert.ok(statement.statement.intent_count >= 1);
+    const emptyStatement = await shell.openStatement('');
+    assert.equal(emptyStatement.route, 'statement');
+    assert.equal(emptyStatement.phase, 'empty');
+    assert.match(emptyStatement.emptyLabel, /give-intent/i);
+    const missingStatement = await shell.openStatement('NA-DON-000000000000000000000000');
+    assert.equal(missingStatement.route, 'statement');
+    assert.equal(missingStatement.phase, 'empty');
+    await shell.openStatement(confirmation.confirmation.donor_reference);
     const emptyNamed = await shell.openIntents();
     assert.equal(emptyNamed.phase, 'empty');
     assert.match(emptyNamed.emptyLabel, /named uncharged intent/i);
@@ -199,8 +207,16 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     const history = await shell.openHistory();
     assert.ok(history.intents.length >= 1);
     const namedOpen = await shell.openHistoryItem(history.intents[0]);
-    assert.equal(namedOpen.route, 'history');
-    assert.match(namedOpen.status, /no public confirmation/i);
+    assert.equal(namedOpen.route, 'intent');
+    assert.equal(namedOpen.selectedIntent.intent_id, history.intents[0].intent_id);
+    assert.equal(namedOpen.selectedIntent.charged, false);
+    const emptyHistoryItem = await shell.openHistoryItem('');
+    assert.equal(emptyHistoryItem.route, 'intent');
+    assert.equal(emptyHistoryItem.phase, 'empty');
+    assert.match(emptyHistoryItem.emptyLabel, /intent first/i);
+    const missingHistoryItem = await shell.openHistoryItem('missing-intent-0001');
+    assert.equal(missingHistoryItem.phase, 'error');
+    await shell.openHistoryItem(history.intents[0]);
     const statementItems = await shell.openStatement();
     assert.ok(Array.isArray(statementItems.statement.items));
     assert.ok(statementItems.statement.items.length >= 1);
@@ -444,4 +460,21 @@ test('Offertory home parish screen shows loading then empty', async () => {
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /home parish first/i);
+});
+
+test('Offertory statement screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getStatement() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openStatement('NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'statement');
+  pending.resolve({empty: true, charged: false, is_payment_receipt: false, is_tax_substantiation: false, intent_count: 0, items: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /give-intent/i);
 });

@@ -111,6 +111,7 @@ export function createRosaryShell({session, client} = {}) {
     switch (route) {
       case 'sign-in': return 'Enter a display name to pray. Hardware is unavailable.';
       case 'home': return 'Sign in to pray. Hardware is unavailable.';
+      case 'account': return 'Create a prayer account first.';
       case 'pray': return 'Start a prayer session first.';
       case 'groups': return 'No prayer group yet.';
       case 'group': return 'Choose a prayer group first.';
@@ -285,17 +286,26 @@ export function createRosaryShell({session, client} = {}) {
     },
     async reloadPray(sessionId) {
       return run(async () => {
-        const value = String(sessionId || prayer?.session_id || '').trim();
         route = 'pray';
-        if (!value) throw new Error('Start a prayer session first.');
+        const value = sessionId == null
+          ? String(prayer?.session_id || '').trim()
+          : String(sessionId || '').trim();
+        if (!value) {
+          prayer = null;
+          phase = 'empty';
+          status = 'Start a prayer session first.';
+          return;
+        }
         prayer = await client.getPrayer(value);
         if (prayer.illuminated || prayer.hardware) throw new Error('Rosary app refused a hardware lighting claim.');
         route = 'pray';
-        phase = 'success';
-        const guide = describeBead(prayer.bead_index, mystery);
-        status = prayer.status === 'COMPLETED'
+        phase = prayer?.session_id ? 'success' : 'empty';
+        const guide = describeBead(prayer?.bead_index ?? 0, mystery);
+        status = prayer?.status === 'COMPLETED'
           ? 'Prayer completed. Hardware stays off. Nothing was emailed.'
-          : `${mystery}: ${guide.prayerName}. ${guide.decadeName}. Bead ${prayer.bead_index} of ${TOTAL_BEADS}. No hardware.`;
+          : prayer?.session_id
+            ? `${mystery}: ${guide.prayerName}. ${guide.decadeName}. Bead ${prayer.bead_index} of ${TOTAL_BEADS}. No hardware.`
+            : 'Start a prayer session first.';
       });
     },
     async openReminders() {
@@ -564,6 +574,29 @@ export function createRosaryShell({session, client} = {}) {
         route = 'home';
         phase = 'success';
         status = 'Member prayer account reloaded. Hardware pairing is unavailable.';
+      });
+    },
+    async openAccount(accountId) {
+      return run(async () => {
+        route = 'account';
+        const value = accountId == null
+          ? String(account?.account_id || '').trim()
+          : String(accountId || '').trim();
+        if (!value) {
+          account = null;
+          phase = 'empty';
+          status = 'Create a prayer account first.';
+          return;
+        }
+        account = await client.getAccount(value);
+        if (account.storefront_inferred || account.hardware || account.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        route = 'account';
+        phase = account?.account_id ? 'success' : 'empty';
+        status = account?.account_id
+          ? 'Member prayer account. Hardware pairing is unavailable.'
+          : 'Create a prayer account first.';
       });
     },
     async pairDevice() {

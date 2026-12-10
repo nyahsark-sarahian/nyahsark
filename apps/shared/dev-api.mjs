@@ -818,6 +818,31 @@ async function handleRosary(DB, request, url) {
   if (request.method === 'GET' && url.pathname === '/api/rosary/accounts/me') {
     return json(await getRosaryAccount(DB, memberActor(request).subject));
   }
+  const accountGet = /^\/api\/rosary\/accounts\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && accountGet) {
+    const actor = memberActor(request);
+    const id = decodeURIComponent(accountGet[1]);
+    if (id === 'me') return json(await getRosaryAccount(DB, actor.subject));
+    const row = await DB.prepare(
+      `SELECT id,account_subject,display_name,preferred_language,faith_scope,status,content_version,created_at,updated_at
+       FROM rosary_accounts WHERE id=? AND account_subject=?`
+    ).bind(id, actor.subject).first();
+    if (!row) throw new HttpError(404, 'Rosary account not found');
+    return json({
+      account_id: row.id,
+      account_subject: row.account_subject,
+      display_name: row.display_name,
+      preferred_language: row.preferred_language,
+      faith_scope: row.faith_scope,
+      status: row.status,
+      storefront_inferred: false,
+      hardware: false,
+      illuminated: false,
+      content_version: Number(row.content_version),
+      created_at: Number(row.created_at),
+      updated_at: Number(row.updated_at)
+    });
+  }
   if (request.method === 'POST' && url.pathname === '/api/rosary/prayer-sessions') {
     const actor = memberActor(request);
     const body = await readObject(request);

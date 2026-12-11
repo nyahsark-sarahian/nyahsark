@@ -877,7 +877,7 @@ test('schema bootstrap gives 0008 a separate level and repairs a missing workflo
   resetSchemaReadinessForTest();
 
   const auth = readFileSync(new URL('../src/auth.js', import.meta.url), 'utf8');
-  assert.match(auth, /claims\.sub !== env\.SARAH_AUTH_SUB/);
+  assert.match(auth, /adminSubjects\(env\)/);
 });
 
 test('forced 0008 repair exposes a controlled interruption after its first sentinel statement', async () => {

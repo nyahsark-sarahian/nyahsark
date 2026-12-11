@@ -1,5 +1,6 @@
+import {adminSubjects} from './admin-subjects.js';
+
 const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
-const SUBJECT = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function normalizeText(value) {
   if (typeof value !== 'string') return '';
@@ -17,13 +18,7 @@ export function recoveryEmail(value) {
 }
 
 export function approvedAdminSubjects(env = {}) {
-  const listed = String(env.ADMIN_APPROVED_SUBJECTS || '')
-    .split(/[,\s]+/)
-    .map((item) => item.trim().toLowerCase())
-    .filter((item) => SUBJECT.test(item));
-  if (listed.length) return Object.freeze([...new Set(listed)]);
-  const fallback = normalizeText(env.SARAH_AUTH_SUB).toLowerCase();
-  return SUBJECT.test(fallback) ? Object.freeze([fallback]) : Object.freeze([]);
+  try { return adminSubjects(env); } catch { return Object.freeze([]); }
 }
 
 export function authorizeAdminSession(claims, env = {}, {privilege = 'read'} = {}) {

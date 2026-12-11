@@ -1,7 +1,10 @@
+import {adminSubjects} from './admin-subjects.js';
+
 async function check(request, env, client) {
-  if (!env.SUPABASE_URL || !env.SARAH_AUTH_SUB || !client?.auth?.getClaims || !client?.auth?.getUser) {
+  if (!env.SUPABASE_URL || !client?.auth?.getClaims || !client?.auth?.getUser) {
     throw Error('configuration');
   }
+  const approvedSubjects = new Set(adminSubjects(env));
   const base = new URL(env.SUPABASE_URL);
   if (
     base.protocol !== 'https:' ||
@@ -23,7 +26,7 @@ async function check(request, env, client) {
   if (
     !claims ||
     claims.iss !== `${base.origin}/auth/v1` ||
-    claims.sub !== env.SARAH_AUTH_SUB ||
+    !approvedSubjects.has(String(claims.sub || '').toLowerCase()) ||
     claims.aud !== 'authenticated' ||
     claims.role !== 'authenticated' ||
     !['aal1', 'aal2'].includes(claims.aal) ||
@@ -37,7 +40,11 @@ async function check(request, env, client) {
   if (checkedUser.error) throw Error('user');
   const user = checkedUser.data?.user;
   if (user?.id !== claims.sub || !user.email_confirmed_at || user.is_anonymous === true) throw Error('identity');
-  return {subject: claims.sub};
+  if ((env.ADMIN_AUTH_SUBJECTS !== undefined || env.ADMIN_APPROVED_SUBJECTS !== undefined) && user.app_metadata?.role !== 'superadmin') {
+    throw Error('superadmin-role');
+  }
+  if (!Number.isFinite(Date.parse(user.updated_at || ''))) throw Error('identity-updated-at');
+  return {subject: claims.sub, updatedAt: user.updated_at};
 }
 
 export async function requireSupabase(request, env, client) {

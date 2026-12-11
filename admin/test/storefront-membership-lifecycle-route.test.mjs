@@ -12,7 +12,7 @@ const entrypoint = await import('../src/entrypoint.js');
 const ADMIN_ORIGIN = 'https://thearkadmin.nyahsark.com';
 const STORE_ORIGIN = 'https://nyahsark.com';
 const SUPABASE_URL = 'https://nyahsark-lifecycle-route.supabase.co';
-const OWNER_SUBJECT = 'sarah-owner-subject-1';
+const OWNER_SUBJECT = '11111111-2222-4333-8444-555555555555';
 
 function database() {
   const sqlite = new DatabaseSync(':memory:');
@@ -163,6 +163,7 @@ function installAuthStub() {
     return new Response(JSON.stringify({
       id: subject,
       email_confirmed_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:01.000Z',
       is_anonymous: false
     }), {status: 200, headers: {'Content-Type': 'application/json'}});
   };

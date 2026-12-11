@@ -27,6 +27,7 @@ main{max-inline-size:1500px;margin:auto;padding:clamp(1rem,3vw,2.5rem)}
 .auth-page{min-block-size:100vh;display:grid;place-items:center;padding:1rem;background:radial-gradient(circle at top,#fff 0,var(--cream) 65%)}
 .auth-card{inline-size:min(100%,32rem);background:var(--paper);border:1px solid var(--line);border-radius:.8rem;box-shadow:var(--shadow);padding:clamp(1.3rem,5vw,3rem)}
 .auth-card form{display:grid;gap:.7rem;margin-block:1.2rem}.auth-card .primary{inline-size:100%}
+.auth-card #password-change-panel>p{margin-block-end:.25rem}.auth-card #auth-message:not(:empty){margin-block-start:1rem}
 .workspace-heading,.panel-heading,.card-heading,.dialog-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .toolbar-actions{display:flex;gap:.6rem;flex-wrap:wrap}
 .catalog-controls{display:grid;grid-template-columns:minmax(15rem,2fr) minmax(12rem,1fr) auto;align-items:end;gap:1rem;background:var(--paper);border:1px solid var(--line);padding:1rem;border-radius:.6rem}

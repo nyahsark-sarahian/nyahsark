@@ -1,5 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
 import {requireSupabase} from './auth.js';
+import {adminSubjects} from './admin-subjects.js';
 
 export function makeClient(env, transport = fetch) {
   const url = new URL(env.SUPABASE_URL);
@@ -13,9 +14,10 @@ export function makeClient(env, transport = fetch) {
     url.hash ||
     url.port
   ) throw Error('Invalid project URL');
-  if (!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_') || !env.SARAH_AUTH_SUB) {
+  if (!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')) {
     throw Error('Missing project public key or approved subject');
   }
+  adminSubjects(env);
   return createClient(url.origin, env.SUPABASE_PUBLISHABLE_KEY, {
     auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false},
     global: {fetch: transport}

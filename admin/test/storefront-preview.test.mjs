@@ -15,7 +15,7 @@ const {getStorefrontCatalogPreview, previewCommandContext} = await import('../sr
 const adminOrigin = 'https://thearkadmin.nyahsark.com';
 const storeOrigin = 'https://nyahsark.com';
 const supabaseUrl = 'https://nyahsark-preview.supabase.co';
-const ownerSubject = 'sarah-owner-subject-1';
+const ownerSubject = '11111111-2222-4333-8444-555555555555';
 
 function database() {
   const sqlite = new DatabaseSync(':memory:');
@@ -246,7 +246,7 @@ test('owner catalog preview exposes owner workflow context, is storefront-fixed,
   const auth = readFileSync(new URL('../src/auth.js', import.meta.url), 'utf8');
   const previewSource = readFileSync(new URL('../src/storefront-catalog-preview.js', import.meta.url), 'utf8');
   const entrySource = readFileSync(new URL('../src/entrypoint.js', import.meta.url), 'utf8');
-  assert.match(auth, /claims\.sub !== env\.SARAH_AUTH_SUB/);
+  assert.match(auth, /adminSubjects\(env\)/);
   assert.doesNotMatch(previewSource, /assertStorefrontGrant/);
   assert.doesNotMatch(entrySource, /assertStorefrontGrant/);
   assert.match(previewSource, /a\.artwork_id=m\.artwork_id/);
@@ -273,6 +273,7 @@ test('owner catalog preview exposes owner workflow context, is storefront-fixed,
     return new Response(JSON.stringify({
       id: subject,
       email_confirmed_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:01.000Z',
       is_anonymous: false
     }), {status: 200, headers: {'Content-Type': 'application/json'}});
   };

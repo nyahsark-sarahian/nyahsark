@@ -385,7 +385,7 @@ test('reviewer grants, carts, quotes, and order context stay storefront-scoped w
   assert.throws(() => sqlite.prepare('UPDATE catalog_memberships SET storefront_id=? WHERE id=?').run(HEBREW_STOREFRONT_ID, membership.id), /MEMBERSHIP_STOREFRONT_IMMUTABLE/);
 
   const auth = readFileSync(new URL('../src/auth.js', import.meta.url), 'utf8');
-  assert.match(auth, /claims\.sub !== env\.SARAH_AUTH_SUB/);
+  assert.match(auth, /adminSubjects\(env\)/);
   assert.doesNotMatch(auth, /storefront_key|HEBREW_JEWISH|CATHOLIC_CHRISTIAN/);
   const entry = readFileSync(new URL('../src/entrypoint.js', import.meta.url), 'utf8');
   assert.match(entry, /if \(calibrationMode\(env\)\) \{\s*await verifyCalibrationPublicationGuards\(env\.DB\);\s*await assertCommerceOriginDataReady\(env\.DB\);/);

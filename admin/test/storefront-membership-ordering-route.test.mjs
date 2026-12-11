@@ -10,7 +10,7 @@ const entrypoint=await import('../src/entrypoint.js');
 const ADMIN_ORIGIN='https://thearkadmin.nyahsark.com';
 const STORE_ORIGIN='https://nyahsark.com';
 const SUPABASE_URL='https://nyahsark-order-route.supabase.co';
-const OWNER_SUBJECT='sarah-owner-subject-1';
+const OWNER_SUBJECT='11111111-2222-4333-8444-555555555555';
 
 function database() {
   const sqlite=new DatabaseSync(':memory:');
@@ -58,7 +58,7 @@ function installAuthStub(){
     if(!url.startsWith(`${SUPABASE_URL}/auth/v1/user`))throw new Error(`Unexpected auth request ${url}`);
     const header=init?.headers?.get?.('authorization')||init?.headers?.Authorization||'';
     const subject=JSON.parse(Buffer.from(String(header).replace(/^Bearer /,'').split('.')[1],'base64url').toString()).sub;
-    return new Response(JSON.stringify({id:subject,email_confirmed_at:'2026-01-01T00:00:00.000Z',is_anonymous:false}),{status:200,headers:{'Content-Type':'application/json'}});
+    return new Response(JSON.stringify({id:subject,email_confirmed_at:'2026-01-01T00:00:00.000Z',updated_at:'2026-01-01T00:00:01.000Z',is_anonymous:false}),{status:200,headers:{'Content-Type':'application/json'}});
   };
   return()=>{globalThis.fetch=original;};
 }

@@ -125,8 +125,17 @@ import offertoryGivingBudgetSchema from '../migrations/0126_offertory_giving_bud
 import offertoryAnonymousGivingSchema from '../migrations/0127_offertory_anonymous_confirmations.sql';
 import memberIdentitySchema from '../migrations/0128_member_identity.sql';
 import websiteJourneySchema from '../migrations/0129_website_persona_journeys.sql';
+import adminPasswordResetSchema from '../migrations/0131_admin_password_resets.sql';
 import {handleMemberAppRequest} from './member-identity-http.js';
 import {makeVerifier} from './verifier.js';
+import {adminSubjects} from './admin-subjects.js';
+import {
+  assertAdminPasswordResetCleared,
+  completeAdminPasswordReset,
+  ensureAdminPasswordResetSchema,
+  getAdminPasswordReset,
+  observeAdminPasswordReset
+} from './admin-password-reset.js';
 import {ensureSchema} from './schema.js';
 import {
   backfillCatholicPublicationBindings as runCatholicPublicationBindingBackfill,
@@ -1343,7 +1352,7 @@ function configScript(request, env) {
   const config = {
     url: new URL(env.SUPABASE_URL).origin,
     publishableKey: env.SUPABASE_PUBLISHABLE_KEY,
-    subject: env.SARAH_AUTH_SUB,
+    subjects: adminSubjects(env),
     adminOrigin: exactOrigin(env.ADMIN_ORIGIN, 'Administrator origin')
   };
   const body = `window.NYAH_PUBLIC_CONFIG=Object.freeze(${JSON.stringify(config).replaceAll('<', '\\u003c')});\n`;
@@ -1898,6 +1907,22 @@ async function adminApi(request, env, url) {
   if (url.origin !== exactOrigin(env.ADMIN_ORIGIN, 'Administrator origin')) throw new HttpError(404, 'Not found');
   const identity = await makeVerifier(env)(request);
   if (WRITE_METHODS.has(request.method)) requireOrigin(request, env.ADMIN_ORIGIN);
+  await ensureAdminPasswordResetSchema(env.DB, adminPasswordResetSchema);
+  const passwordStatus = request.method === 'GET' && url.pathname === '/api/admin/auth/password-change/status' && !url.search;
+  const passwordComplete = request.method === 'POST' && url.pathname === '/api/admin/auth/password-change/complete' && !url.search;
+  const reset = await getAdminPasswordReset(env.DB, identity.subject);
+  if (passwordStatus) {
+    if (reset.required) await observeAdminPasswordReset(env.DB, identity.subject, identity.updatedAt);
+    return json({password_change_required: reset.required});
+  }
+  if (passwordComplete) {
+    const body = await readJson(request, 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) {
+      throw new HttpError(400, 'Password change completion body must be empty');
+    }
+    return json(await completeAdminPasswordReset(env.DB, identity.subject, identity.updatedAt));
+  }
+  assertAdminPasswordResetCleared(reset);
   await ready(env);
   const actor = `admin:${identity.subject}`;
 

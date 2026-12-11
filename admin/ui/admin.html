@@ -13,14 +13,26 @@
   <section id="auth-panel" class="auth-page">
     <div class="auth-card">
       <p class="eyebrow brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></p>
-      <h1>Store administrator</h1>
-      <p>Use the approved administrator email and password.</p>
-      <form id="sign-in">
-        <label>Email<input name="email" type="email" autocomplete="username" required></label>
-        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-        <button class="primary" type="submit">Sign in</button>
-      </form>
-      <button id="request-recovery" class="link-button" type="button">Forgot password</button>
+      <div id="sign-in-panel">
+        <h1>Store administrator</h1>
+        <p>Use the approved administrator email and password.</p>
+        <form id="sign-in">
+          <label>Email<input name="email" type="email" autocomplete="username" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+          <button class="primary" type="submit">Sign in</button>
+        </form>
+        <button id="request-recovery" class="link-button" type="button">Forgot password</button>
+      </div>
+      <div id="password-change-panel" hidden>
+        <h1>Choose a new password</h1>
+        <p>Your temporary password must be replaced before administrator data can be opened.</p>
+        <form id="password-change">
+          <label>New password<input name="password" type="password" autocomplete="new-password" required minlength="12"></label>
+          <label>Confirm new password<input name="confirmation" type="password" autocomplete="new-password" required minlength="12"></label>
+          <button class="primary" type="submit">Change password</button>
+        </form>
+        <button id="cancel-password-change" class="link-button" type="button">Cancel and sign out</button>
+      </div>
       <p id="auth-message" role="status" aria-live="polite"></p>
     </div>
   </section>

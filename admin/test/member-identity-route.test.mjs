@@ -54,7 +54,7 @@ function environment(DB) {
     ADMIN_ORIGIN: 'https://thearkadmin.nyahsark.com',
     SUPABASE_URL: 'https://nyahsark-member-identity-route.supabase.co/',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_member_identity_route_test',
-    SARAH_AUTH_SUB: 'owner-subject-0001',
+    SARAH_AUTH_SUB: '11111111-2222-4333-8444-555555555555',
     MEMBER_BOOTSTRAP_SECRET: BOOTSTRAP,
     MEMBER_SESSION_PEPPER: 'local-member-session-pepper-32chars!!',
     MEMBER_ARGON2_MEMORY: '8192',

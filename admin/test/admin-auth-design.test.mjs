@@ -8,6 +8,7 @@ import {
   recoveryEmail,
   superadminBootstrapPlan
 } from '../src/admin-auth-design.js';
+import {requireSupabase} from '../src/auth.js';
 import {normalizeAdminEmail as uiNormalize, recoveryEmail as uiRecovery} from '../ui/auth/email-only-login.js';
 
 const authSource = readFileSync(new URL('../src/auth.js', import.meta.url), 'utf8');
@@ -17,10 +18,15 @@ const adminHtml = readFileSync(new URL('../ui/admin.html', import.meta.url), 'ut
 const designSource = readFileSync(new URL('../src/admin-auth-design.js', import.meta.url), 'utf8');
 const memberIdentityPath = new URL('../src/member-identity-service.js', import.meta.url);
 
-test('tracked admin verifier stays the live single-subject gate and is not a cutover', () => {
-  assert.match(authSource, /claims\.sub !== env\.SARAH_AUTH_SUB/);
+test('tracked admin verifier uses a bounded environment allowlist with legacy fallback', () => {
+  assert.match(authSource, /adminSubjects\(env\)/);
   assert.match(authSource, /\['aal1', 'aal2'\]\.includes\(claims\.aal\)/);
-  assert.equal(/ADMIN_APPROVED_SUBJECTS|OWNER_SUPERADMIN|SarahDeCicco/.test(authSource), false);
+  assert.match(authSource, /app_metadata\?\.role !== 'superadmin'/);
+  assert.equal(/OWNER_SUPERADMIN|SarahDeCicco/.test(authSource), false);
+  assert.match(signin, /config\?\.subjects/);
+  assert.match(signin, /\/api\/admin\/auth\/password-change\/status/);
+  assert.match(signin, /\/api\/admin\/auth\/password-change\/complete/);
+  assert.match(adminHtml, /id="password-change"/);
 });
 
 test('local login is email-only and does not map a username alias or hard-code recovery', () => {
@@ -50,11 +56,62 @@ test('approved admin subjects come from env allowlist or SARAH_AUTH_SUB, never a
   assert.deepEqual(
     approvedAdminSubjects({
       SARAH_AUTH_SUB: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
-      ADMIN_APPROVED_SUBJECTS: '11111111-2222-4333-8444-555555555555, not-a-uuid, 11111111-2222-4333-8444-555555555555'
+      ADMIN_AUTH_SUBJECTS: '11111111-2222-4333-8444-555555555555,aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
     }),
-    ['11111111-2222-4333-8444-555555555555']
+    ['11111111-2222-4333-8444-555555555555', 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee']
   );
+  assert.deepEqual(approvedAdminSubjects({ADMIN_AUTH_SUBJECTS: 'not-a-uuid'}), []);
+  assert.deepEqual(approvedAdminSubjects({ADMIN_AUTH_SUBJECTS: '11111111-2222-4333-8444-555555555555,11111111-2222-4333-8444-555555555555'}), []);
   assert.equal(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(designSource), false);
+});
+
+function verifiedClient({subject, user}) {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    auth: {
+      async getClaims() {
+        return {data: {claims: {
+          iss: 'https://example-admin.supabase.co/auth/v1',
+          sub: subject,
+          aud: 'authenticated',
+          role: 'authenticated',
+          aal: 'aal1',
+          exp: now + 600,
+          amr: [{method: 'password', timestamp: now}]
+        }}};
+      },
+      async getUser() { return {data: {user}}; }
+    }
+  };
+}
+
+test('trusted superadmin metadata and current user timestamp bind the verified identity', async () => {
+  const subject = '11111111-2222-4333-8444-555555555555';
+  const env = {
+    SUPABASE_URL: 'https://example-admin.supabase.co/',
+    ADMIN_AUTH_SUBJECTS: subject
+  };
+  const request = new Request('https://admin.example.test/api/admin/auth/password-change/status', {
+    headers: {Authorization: 'Bearer header.payload.signature'}
+  });
+  const user = {
+    id: subject,
+    email_confirmed_at: '2026-12-11T22:00:00.000Z',
+    updated_at: '2026-12-11T22:30:00.000Z',
+    app_metadata: {role: 'superadmin', must_change_password: true}
+  };
+
+  const identity = await requireSupabase(request, env, verifiedClient({subject, user}));
+  assert.deepEqual(identity, {subject, updatedAt: user.updated_at});
+
+  await assert.rejects(
+    requireSupabase(request, env, verifiedClient({subject, user: {...user, app_metadata: {role: 'viewer', must_change_password: true}}})),
+    error => error?.status === 401
+  );
+  await assert.rejects(
+    requireSupabase(request, env, verifiedClient({subject, user: {...user, updated_at: 'not-a-time'}})),
+    error => error?.status === 401
+  );
 });
 
 test('AAL2 is required for privileged admin writes and not for ordinary reads', () => {

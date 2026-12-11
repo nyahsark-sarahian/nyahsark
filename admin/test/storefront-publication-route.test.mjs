@@ -14,7 +14,7 @@ const {executeStorefrontMembershipSeo} = await import('../src/storefront-members
 const ADMIN_ORIGIN = 'https://thearkadmin.nyahsark.com';
 const STORE_ORIGIN = 'https://nyahsark.com';
 const SUPABASE_URL = 'https://nyahsark-publication-route.supabase.co';
-const OWNER_SUBJECT = 'sarah-owner-subject-1';
+const OWNER_SUBJECT = '11111111-2222-4333-8444-555555555555';
 
 function database() {
   const sqlite = new DatabaseSync(':memory:');
@@ -256,6 +256,7 @@ test('owner-only publication command routes are fixed, bounded, and fail closed'
     return new Response(JSON.stringify({
       id: subject,
       email_confirmed_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:01.000Z',
       is_anonymous: false
     }), {status: 200, headers: {'Content-Type': 'application/json'}});
   };
@@ -508,7 +509,7 @@ test('owner-only publication command routes are fixed, bounded, and fail closed'
     const admin = readFileSync(new URL('../ui/admin.js', import.meta.url), 'utf8');
     const html = readFileSync(new URL('../ui/admin.html', import.meta.url), 'utf8');
     const preview = readFileSync(new URL('../ui/storefront-preview.js', import.meta.url), 'utf8');
-    assert.match(auth, /claims\.sub !== env\.SARAH_AUTH_SUB/);
+    assert.match(auth, /adminSubjects\(env\)/);
     assert.match(preview, /\/api\/admin\/storefronts\/catholic-christian\/memberships\//);
     assert.match(preview, /\/api\/admin\/storefronts\/hebrew-jewish\/memberships\//);
     assert.match(preview, /encodeURIComponent\(membershipId\)[\s\S]*?\/publication-commands/);

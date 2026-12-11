@@ -12,7 +12,7 @@ const entrypoint = await import('../src/entrypoint.js');
 const ADMIN_ORIGIN = 'https://thearkadmin.nyahsark.com';
 const STORE_ORIGIN = 'https://nyahsark.com';
 const SUPABASE_URL = 'https://nyahsark-membership-authoring-route.supabase.co';
-const OWNER_SUBJECT = 'sarah-owner-subject-1';
+const OWNER_SUBJECT = '11111111-2222-4333-8444-555555555555';
 const AUTH_SOURCE = readFileSync(new URL('../src/auth.js', import.meta.url), 'utf8');
 
 function database() {
@@ -297,6 +297,7 @@ test('owner-only storefront membership authoring HTTP routes are exact and fail 
     return new Response(JSON.stringify({
       id: subject,
       email_confirmed_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:01.000Z',
       is_anonymous: false
     }), {status: 200, headers: {'Content-Type': 'application/json'}});
   };
@@ -672,7 +673,7 @@ test('owner-only storefront membership authoring HTTP routes are exact and fail 
 
       const currentAuth = readFileSync(new URL('../src/auth.js', import.meta.url), 'utf8');
       assert.equal(currentAuth, AUTH_SOURCE);
-      assert.match(currentAuth, /claims\.sub !== env\.SARAH_AUTH_SUB/);
+      assert.match(currentAuth, /adminSubjects\(env\)/);
       assert.doesNotMatch(currentAuth, /commerce_storefront_grants|catalog-memberships|reviewer|permission/);
     });
   } finally {

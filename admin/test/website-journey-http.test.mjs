@@ -3245,6 +3245,119 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       slug: 'query-shop'
     }
   })).response.status, 404);
+  const vacantListings = await call(env, '/api/app/contractor/listings', {token: buyer.token});
+  assert.equal(vacantListings.response.status, 200);
+  assert.equal(vacantListings.payload.state, 'empty');
+  assert.equal(vacantListings.payload.photo_uploaded, false);
+  assert.equal(vacantListings.payload.price_set, false);
+  assert.equal(vacantListings.payload.kyc_live, false);
+  assert.equal(vacantListings.payload.payments_enabled, false);
+  assert.equal(vacantListings.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal((await call(env, '/api/app/contractor/listings', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-lst-0002',
+      storefront_id: contractorStorefront.payload.storefront_id,
+      title: 'HTTP cross',
+      body: 'A described Catholic product without a photograph or a price.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-lst-0003',
+      storefront_id: contractorStorefront.payload.storefront_id,
+      title: 'HTTP cross',
+      body: 'A described Catholic product without a photograph or a price.',
+      price: 12
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-lst-0004',
+      storefront_id: contractorStorefront.payload.storefront_id,
+      title: 'HTTP cross',
+      body: 'A described Catholic product without a photograph or a price.',
+      photo: 'photo.jpg'
+    }
+  })).response.status, 400);
+  const contractorListing = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-lst-0001',
+      storefront_id: contractorStorefront.payload.storefront_id,
+      title: 'HTTP cross',
+      body: 'A described Catholic product without a photograph or a price.'
+    }
+  });
+  assert.equal(contractorListing.response.status, 201);
+  assert.equal(contractorListing.payload.status, 'DRAFT');
+  assert.equal(contractorListing.payload.photo_uploaded, false);
+  assert.equal(contractorListing.payload.price_set, false);
+  assert.equal(contractorListing.payload.file_uploaded, false);
+  assert.equal(contractorListing.payload.kyc_live, false);
+  assert.equal(contractorListing.payload.payments_enabled, false);
+  assert.equal(contractorListing.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(contractorListing.payload.self, true);
+  assert.equal('price' in contractorListing.payload, false);
+  assert.equal('object_key' in contractorListing.payload, false);
+  assert.equal(contractorListing.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const listingDetail = await call(
+    env,
+    `/api/app/contractor/listing?listing_id=${contractorListing.payload.listing_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(listingDetail.response.status, 200);
+  assert.equal(listingDetail.payload.title, 'HTTP cross');
+  const listedListings = await call(env, '/api/app/contractor/listings', {token: buyer.token});
+  assert.equal(listedListings.response.status, 200);
+  assert.equal(listedListings.payload.state, 'ready');
+  const replayedListing = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-lst-0001',
+      storefront_id: contractorStorefront.payload.storefront_id,
+      title: 'HTTP cross',
+      body: 'A described Catholic product without a photograph or a price.'
+    }
+  });
+  assert.equal(replayedListing.response.status, 200);
+  assert.equal(replayedListing.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-lst-0005',
+      storefront_id: contractorStorefront.payload.storefront_id,
+      title: 'HTTP cross',
+      body: 'A second description of the same title.'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/contractor/listing?listing_id=${contractorListing.payload.listing_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/listing', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/listing?listing_id=ctr-lst-missing-listing-00000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/listings?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-lst-0006',
+      storefront_id: contractorStorefront.payload.storefront_id,
+      title: 'Query cross',
+      body: 'A described Catholic product without a photograph or a price.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

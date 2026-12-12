@@ -209,6 +209,8 @@ function publicRoute(pathname, method) {
       '/api/app/contractor/application': ['GET'],
       '/api/app/contractor/storefronts': ['GET', 'POST'],
       '/api/app/contractor/storefront': ['GET'],
+      '/api/app/contractor/listings': ['GET', 'POST'],
+      '/api/app/contractor/listing': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -631,7 +633,8 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/catalog',
       '/api/app/catalog/item',
       '/api/app/contractor/application',
-      '/api/app/contractor/storefront'
+      '/api/app/contractor/storefront',
+      '/api/app/contractor/listing'
     ].includes(url.pathname)) {
     return null;
   }
@@ -789,6 +792,19 @@ function sanitizedMemberAppSearch(url) {
       return `?storefront_id=${encodeURIComponent(storefrontId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?storefront_id=${encodeURIComponent(storefrontId)}`;
+  }
+  if (url.pathname === '/api/app/contractor/listing') {
+    const listingId = params.get('listing_id');
+    if (!listingId || params.getAll('listing_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(listingId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?listing_id=${encodeURIComponent(listingId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?listing_id=${encodeURIComponent(listingId)}`;
   }
   if (url.pathname === '/api/app/artisan/assessment') {
     const assessmentId = params.get('assessment_id');

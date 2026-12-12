@@ -309,6 +309,11 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /\/api\/app\/contractor\/storefront/);
   assert.match(contractor, /storefront-result/);
   assert.match(contractor, /Save sandbox storefront/);
+  assert.match(contractor, /\/api\/app\/contractor\/listings/);
+  assert.match(contractor, /\/api\/app\/contractor\/listing/);
+  assert.match(contractor, /listing-result/);
+  assert.match(contractor, /Save sandbox description/);
+  assert.match(contractor, /Photos and prices stay off/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -774,6 +779,30 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewContractorStorefront.status, 200);
   assert.equal(new URL(observed.url).search, '?storefront_id=ctr-sft-storefront-000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/storefront?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/listings?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const contractorListingsPost = await proxyPublicRequest(request('/api/app/contractor/listings', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(contractorListingsPost.status, 200);
+  const contractorListing = await proxyPublicRequest(
+    request('/api/app/contractor/listing?listing_id=ctr-lst-listing-00000000001'),
+    env
+  );
+  assert.equal(contractorListing.status, 200);
+  assert.equal(new URL(observed.url).search, '?listing_id=ctr-lst-listing-00000000001');
+  const hebrewContractorListing = await proxyPublicRequest(
+    request('/api/app/contractor/listing?listing_id=ctr-lst-listing-00000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewContractorListing.status, 200);
+  assert.equal(new URL(observed.url).search, '?listing_id=ctr-lst-listing-00000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/listing?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

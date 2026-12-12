@@ -1,6 +1,7 @@
 import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
 
 const storefrontForm = document.getElementById('storefront-form');
+const listingForm = document.getElementById('listing-form');
 
 async function openApplication(applicationId) {
   const panel = document.getElementById('application-result');
@@ -36,6 +37,46 @@ async function openStorefront(storefrontId) {
     'ready',
     `${detail.payload.display_name} (/${detail.payload.slug}, ${detail.payload.status}). Counsel copy: ${detail.payload.counsel_copy}. Published no. Live KYC no. Live payment no.`
   );
+}
+
+async function openListing(listingId) {
+  const panel = document.getElementById('listing-result');
+  paintSurface(panel, 'loading', 'Loading product description…');
+  const detail = await authorizedJson(
+    `/api/app/contractor/listing?listing_id=${encodeURIComponent(listingId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Product description could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title} (${detail.payload.status}). ${detail.payload.body} Counsel copy: ${detail.payload.counsel_copy}. Photo no. Price no. Live KYC no. Live payment no.`
+  );
+}
+
+async function loadListings() {
+  const listed = await authorizedJson('/api/app/contractor/listings');
+  if (!requireSession(listed.response, listed.payload)) return;
+  const listPanel = document.getElementById('listing-list');
+  if (!listed.response.ok) {
+    paintSurface(listPanel, 'error', listed.payload?.error || 'Product descriptions could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(listPanel, 'empty', 'No product description is on file. Photos and prices stay off.');
+    return;
+  }
+  paintSurface(
+    listPanel,
+    'ready',
+    items.map((item) => `${item.title} (${item.status})`).join('; ')
+      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no.'
+  );
+  if (items[0]?.listing_id) await openListing(items[0].listing_id);
 }
 
 async function loadStorefronts(applicationId) {
@@ -81,6 +122,12 @@ async function loadWorkspace() {
       'empty',
       'No individual storefront is on file. Live KYC is off. Live payment is off.'
     );
+    if (listingForm) listingForm.hidden = true;
+    paintSurface(
+      document.getElementById('listing-list'),
+      'empty',
+      'No product description is on file. Photos and prices stay off.'
+    );
     renderJourneyState('empty', 'No contractor application is on file. Live KYC is off. Live payment is off.');
     return;
   }
@@ -96,6 +143,14 @@ async function loadWorkspace() {
   );
   if (items[0]?.application_id) await openApplication(items[0].application_id);
   await loadStorefronts(items[0]?.application_id);
+  const storefronts = await authorizedJson('/api/app/contractor/storefronts');
+  if (!requireSession(storefronts.response, storefronts.payload)) return;
+  const storefrontItems = storefronts.payload?.items || [];
+  if (listingForm) listingForm.hidden = !storefrontItems.length;
+  if (listingForm?.elements.storefront_id) {
+    listingForm.elements.storefront_id.value = storefrontItems[0]?.storefront_id || '';
+  }
+  await loadListings();
 }
 
 const form = document.getElementById('application-form');
@@ -139,6 +194,27 @@ storefrontForm?.addEventListener('submit', async (event) => {
   }
   await loadWorkspace();
   if (payload.storefront_id) await openStorefront(payload.storefront_id);
+});
+
+listingForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const data = new FormData(listingForm);
+  const {response, payload} = await authorizedJson('/api/app/contractor/listings', {
+    method: 'POST',
+    body: JSON.stringify({
+      request_id: requestId('contractor-listing'),
+      storefront_id: String(data.get('storefront_id') || ''),
+      title: String(data.get('title') || ''),
+      body: String(data.get('body') || '')
+    })
+  });
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    renderJourneyState('error', payload?.error || 'The product description could not be saved.');
+    return;
+  }
+  await loadWorkspace();
+  if (payload.listing_id) await openListing(payload.listing_id);
 });
 
 loadWorkspace();

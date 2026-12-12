@@ -40,6 +40,7 @@ import {
   createMemberFamilyReunion,
   createMemberFamilyRsvp,
   applyMemberContractorQualification,
+  createMemberContractorListing,
   createMemberContractorStorefront,
   createMemberMarketplaceInterest,
   createMemberMarketplaceListing,
@@ -105,6 +106,7 @@ import {
   getMemberFamilySpace,
   getMemberFamilyTimeline,
   getMemberFamilyTree,
+  getMemberContractorListing,
   getMemberContractorQualification,
   getMemberContractorStorefront,
   getMemberMarketplace,
@@ -138,6 +140,7 @@ import {
   listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
   listMemberFamilyTimelines,
+  listMemberContractorListings,
   listMemberContractorQualifications,
   listMemberContractorStorefronts,
   listMemberMarketplaceListings,
@@ -2780,6 +2783,102 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberContractorStorefront(DB, buyer, createdStorefront.storefront_id, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  const vacantListings = await listMemberContractorListings(DB, buyer);
+  assert.equal(vacantListings.state, 'empty');
+  assert.equal(vacantListings.photo_uploaded, false);
+  assert.equal(vacantListings.price_set, false);
+  assert.equal(vacantListings.kyc_live, false);
+  assert.equal(vacantListings.payments_enabled, false);
+  assert.equal(vacantListings.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => createMemberContractorListing(DB, buyer, {
+      requestId: 'journey-contractor-lst-0002',
+      storefrontId: createdStorefront.storefront_id,
+      title: 'Wooden cross',
+      body: 'A described Catholic product without a photograph or a price.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => createMemberContractorListing(DB, buyer, {
+      requestId: 'journey-contractor-lst-0003',
+      storefrontId: createdStorefront.storefront_id,
+      title: 'Wooden cross',
+      body: 'A described Catholic product without a photograph or a price.',
+      price: 12
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberContractorListing(DB, buyer, {
+      requestId: 'journey-contractor-lst-0004',
+      storefrontId: createdStorefront.storefront_id,
+      title: 'Wooden cross',
+      body: 'A described Catholic product without a photograph or a price.',
+      photo: 'photo.jpg'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberContractorListing(DB, buyer, {
+      requestId: 'journey-contractor-lst-0005',
+      storefrontId: createdStorefront.storefront_id,
+      title: '',
+      body: 'A described Catholic product without a photograph or a price.'
+    }),
+    (error) => error.status === 400
+  );
+  const createdListing = await createMemberContractorListing(DB, buyer, {
+    requestId: 'journey-contractor-lst-0001',
+    storefrontId: createdStorefront.storefront_id,
+    title: 'Wooden cross',
+    body: 'A described Catholic product without a photograph or a price.'
+  });
+  assert.equal(createdListing.status, 'DRAFT');
+  assert.equal(createdListing.title, 'Wooden cross');
+  assert.equal(createdListing.photo_uploaded, false);
+  assert.equal(createdListing.price_set, false);
+  assert.equal(createdListing.file_uploaded, false);
+  assert.equal(createdListing.kyc_live, false);
+  assert.equal(createdListing.payments_enabled, false);
+  assert.equal(createdListing.live, false);
+  assert.equal(createdListing.hebrew_invented, false);
+  assert.equal(createdListing.faith_inferred, false);
+  assert.equal(createdListing.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(createdListing.self, true);
+  assert.equal('price' in createdListing, false);
+  assert.equal('object_key' in createdListing, false);
+  assert.equal('account_subject' in createdListing, false);
+  const listingDetail = await getMemberContractorListing(DB, buyer, createdListing.listing_id);
+  assert.equal(listingDetail.body, 'A described Catholic product without a photograph or a price.');
+  const listedListings = await listMemberContractorListings(DB, buyer);
+  assert.equal(listedListings.state, 'ready');
+  assert.equal(listedListings.items[0].listing_id, createdListing.listing_id);
+  const replayedListing = await createMemberContractorListing(DB, buyer, {
+    requestId: 'journey-contractor-lst-0001',
+    storefrontId: createdStorefront.storefront_id,
+    title: 'Wooden cross',
+    body: 'A described Catholic product without a photograph or a price.'
+  });
+  assert.equal(replayedListing.idempotent, true);
+  await assert.rejects(
+    () => createMemberContractorListing(DB, buyer, {
+      requestId: 'journey-contractor-lst-0006',
+      storefrontId: createdStorefront.storefront_id,
+      title: 'Wooden cross',
+      body: 'A second description of the same title.'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => getMemberContractorListing(DB, buyer, 'ctr-lst-missing-listing-00000001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberContractorListing(DB, buyer, createdListing.listing_id, 'HEBREW_JEWISH'),
     (error) => error.status === 403
   );
 });

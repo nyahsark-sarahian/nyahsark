@@ -4084,6 +4084,154 @@ export async function createMemberContractorStorefront(database, principal, inpu
   return {...result, idempotent: false};
 }
 
+function rejectPhotoOrPrice(input) {
+  if (input == null || typeof input !== 'object') return;
+  const keys = [
+    'price', 'prices', 'amount', 'cents', 'currency', 'unit_price',
+    'photo', 'photos', 'photograph', 'image', 'file', 'object_key', 'upload'
+  ];
+  for (const key of keys) {
+    if (input[key] != null && input[key] !== '') fail(400, 'Photos and prices are not accepted');
+  }
+}
+
+function mapMemberContractorListing(row) {
+  return {
+    listing_id: row.id || row.listing_id,
+    storefront_id: row.storefront_id,
+    title: row.title,
+    body: row.body,
+    status: row.status,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    published: false,
+    photo_uploaded: false,
+    price_set: false,
+    file_uploaded: false,
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    counsel_copy_status: 'PLACEHOLDER',
+    self: true
+  };
+}
+
+export async function listMemberContractorListings(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,storefront_id,title,body,status
+     FROM contractor_qualification_listings
+     WHERE account_id=? AND storefront_key='CATHOLIC_CHRISTIAN' AND hebrew_invented=0
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.accountId).all();
+  const items = (rows.results || []).map((row) => mapMemberContractorListing(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    published: false,
+    photo_uploaded: false,
+    price_set: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    items
+  };
+}
+
+export async function getMemberContractorListing(database, principal, listingId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(listingId, 'Listing');
+  const listed = await listMemberContractorListings(database, principal);
+  const found = (listed.items || []).find((item) => item.listing_id === wanted);
+  if (!found) fail(404, 'Contractor listing not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function createMemberContractorListing(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const idValue = requestId(input?.requestId);
+  const storefront = await getMemberContractorStorefront(
+    database,
+    principal,
+    input?.storefrontId || input?.storefront_id
+  );
+  const title = titleValue(input?.title);
+  const body = bodyValue(input?.body || input?.description, 'Description');
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.contractor-qualification.listing.v1',
+    request_id: idValue,
+    account_id: principal.accountId,
+    storefront_id: storefront.storefront_id,
+    title,
+    body,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    photo_uploaded: 0,
+    price_set: 0,
+    kyc_live: 0,
+    payments_enabled: 0
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM contractor_qualification_listing_commands WHERE request_id=?'
+  ).bind(idValue).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) fail(409, 'Contractor listing retry conflicts with the original request');
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  const listingId = `ctr-lst-${(await sha256Hex(`${idValue}\nlisting`)).slice(0, 32)}`;
+  const commandId = `ctr-lsc-${(await sha256Hex(`${idValue}\ncommand`)).slice(0, 32)}`;
+  const result = mapMemberContractorListing({
+    id: listingId,
+    storefront_id: storefront.storefront_id,
+    title,
+    body,
+    status: 'DRAFT'
+  });
+  try {
+    await database.batch([
+      database.prepare(
+        `INSERT INTO contractor_qualification_listings(
+          id,storefront_id,account_id,title,body,storefront_key,status,published,
+          photo_uploaded,price_set,kyc_live,payments_enabled,live,hebrew_invented,faith_inferred,
+          counsel_placeholder,request_id,request_hash
+        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,0,0,'COUNSEL_COPY_PLACEHOLDER',?,?)`
+      ).bind(
+        listingId,
+        storefront.storefront_id,
+        principal.accountId,
+        title,
+        body,
+        idValue,
+        requestHash
+      ),
+      database.prepare(
+        `INSERT INTO contractor_qualification_listing_commands(
+          id,listing_id,account_id,request_id,request_hash,action,result_json
+        ) VALUES(?,?,?,?,?,'DESCRIBE_LISTING',?)`
+      ).bind(commandId, listingId, principal.accountId, idValue, requestHash, JSON.stringify(result))
+    ]);
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Contractor listing already exists');
+    throw error;
+  }
+  return {...result, idempotent: false};
+}
+
 export function memberJourneyCards(principal) {
   const cards = [];
   const roles = principal?.roles || [];

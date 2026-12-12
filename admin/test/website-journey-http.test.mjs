@@ -6012,6 +6012,295 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       comparison_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  const vacantSchedulingOfferings = await call(env, '/api/app/sacramental-scheduling/offerings', {token: buyer.token});
+  assert.equal(vacantSchedulingOfferings.response.status, 200);
+  assert.equal(vacantSchedulingOfferings.payload.state, 'empty');
+  assert.equal(vacantSchedulingOfferings.payload.eligibility_implied, false);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offerings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-off-0000001',
+      parish_id: 'parish-http-000001',
+      public_slug: 'baptism-prep-http',
+      sacrament_type: 'BAPTISM',
+      title: 'Parish baptism preparation',
+      preparation_version: 'prep-v1',
+      preparation_summary: 'Attend orientation and submit parish packet.',
+      capacity_per_slot: 1
+    }
+  })).response.status, 403);
+  const schedulingOffering = await call(env, '/api/app/sacramental-scheduling/offerings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sac-off-0000001',
+      parish_id: 'parish-http-000001',
+      public_slug: 'baptism-prep-http',
+      sacrament_type: 'BAPTISM',
+      title: 'Parish baptism preparation',
+      preparation_version: 'prep-v1',
+      preparation_summary: 'Attend orientation and submit parish packet.',
+      capacity_per_slot: 1
+    }
+  });
+  assert.equal(schedulingOffering.response.status, 201);
+  assert.equal(schedulingOffering.payload.status, 'PUBLISHED');
+  const schedulingOfferingDetail = await call(
+    env,
+    `/api/app/sacramental-scheduling/offering?offering_id=${schedulingOffering.payload.offering_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(schedulingOfferingDetail.response.status, 200);
+  assert.equal(schedulingOfferingDetail.payload.public_slug, 'baptism-prep-http');
+  const listedSchedulingOfferings = await call(
+    env,
+    '/api/app/sacramental-scheduling/offerings?q=baptism',
+    {token: buyer.token}
+  );
+  assert.equal(listedSchedulingOfferings.payload.state, 'ready');
+  const replayedSchedulingOffering = await call(env, '/api/app/sacramental-scheduling/offerings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sac-off-0000001',
+      parish_id: 'parish-http-000001',
+      public_slug: 'baptism-prep-http',
+      sacrament_type: 'BAPTISM',
+      title: 'Parish baptism preparation',
+      preparation_version: 'prep-v1',
+      preparation_summary: 'Attend orientation and submit parish packet.',
+      capacity_per_slot: 1
+    }
+  });
+  assert.equal(replayedSchedulingOffering.response.status, 200);
+  assert.equal(replayedSchedulingOffering.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offerings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sac-off-0000003',
+      parish_id: 'parish-http-000001',
+      public_slug: 'baptism-prep-http',
+      sacrament_type: 'BAPTISM',
+      title: 'Duplicate slug',
+      preparation_version: 'prep-v2',
+      preparation_summary: 'Duplicate slug',
+      capacity_per_slot: 1
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/sacramental-scheduling/offering?offering_id=${schedulingOffering.payload.offering_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offering', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offering?offering_id=sac-off-missing-offering-0002', {token: buyer.token})).response.status, 404);
+  const vacantSchedulingRequests = await call(env, '/api/app/sacramental-scheduling/requests', {token: buyer.token});
+  assert.equal(vacantSchedulingRequests.response.status, 200);
+  assert.equal(vacantSchedulingRequests.payload.state, 'empty');
+  const schedulingRequest = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-req-0000001',
+      offering_id: schedulingOffering.payload.offering_id,
+      candidate_given_name: 'Anna',
+      candidate_family_name: 'Example',
+      preference_window: 'Spring weekday mornings',
+      authority_basis: 'PARENT_GUARDIAN'
+    }
+  });
+  assert.equal(schedulingRequest.response.status, 201);
+  assert.equal(schedulingRequest.payload.status, 'SUBMITTED');
+  assert.equal(schedulingRequest.payload.appointment_implied, false);
+  const schedulingRequestDetail = await call(
+    env,
+    `/api/app/sacramental-scheduling/request?appointment_request_id=${schedulingRequest.payload.appointment_request_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(schedulingRequestDetail.response.status, 200);
+  assert.equal(schedulingRequestDetail.payload.candidate_given_name, 'Anna');
+  assert.equal('candidate_given_name' in (await call(env, '/api/app/sacramental-scheduling/requests', {token: buyer.token})).payload.items[0], false);
+  const replayedSchedulingRequest = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-req-0000001',
+      offering_id: schedulingOffering.payload.offering_id,
+      candidate_given_name: 'Anna',
+      candidate_family_name: 'Example',
+      preference_window: 'Spring weekday mornings',
+      authority_basis: 'PARENT_GUARDIAN'
+    }
+  });
+  assert.equal(replayedSchedulingRequest.response.status, 200);
+  assert.equal(replayedSchedulingRequest.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-req-0000002',
+      offering_id: schedulingOffering.payload.offering_id,
+      candidate_given_name: 'Anna',
+      candidate_family_name: 'Example',
+      preference_window: 'Hebrew storefront is refused.',
+      authority_basis: 'PARENT_GUARDIAN',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-req-0000003',
+      offering_id: schedulingOffering.payload.offering_id,
+      candidate_given_name: 'Anna',
+      candidate_family_name: 'Example',
+      preference_window: 'Photos are refused.',
+      authority_basis: 'PARENT_GUARDIAN',
+      photo: 'id-photo.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/request', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/request?appointment_request_id=sac-req-missing-request-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/requests?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-req-0000004',
+      offering_id: schedulingOffering.payload.offering_id,
+      candidate_given_name: 'Anna',
+      candidate_family_name: 'Example',
+      preference_window: 'Extra query is refused.',
+      authority_basis: 'PARENT_GUARDIAN'
+    }
+  })).response.status, 404);
+  const listedSchedulingPrep = await call(env, '/api/app/sacramental-scheduling/preparation', {token: buyer.token});
+  assert.equal(listedSchedulingPrep.payload.state, 'ready');
+  const schedulingPrepItem = listedSchedulingPrep.payload.items[0];
+  const schedulingPrepDetail = await call(
+    env,
+    `/api/app/sacramental-scheduling/item?preparation_item_id=${schedulingPrepItem.preparation_item_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(schedulingPrepDetail.response.status, 200);
+  assert.equal(schedulingPrepDetail.payload.item_code, 'PARISH_PACKET');
+  const recordedSchedulingPrep = await call(env, '/api/app/sacramental-scheduling/preparation', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-prep-0000001',
+      appointment_request_id: schedulingRequest.payload.appointment_request_id,
+      item_code: 'PARISH_PACKET',
+      status: 'SUBMITTED'
+    }
+  });
+  assert.equal(recordedSchedulingPrep.response.status, 201);
+  assert.equal(recordedSchedulingPrep.payload.status, 'SUBMITTED');
+  const replayedSchedulingPrep = await call(env, '/api/app/sacramental-scheduling/preparation', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-prep-0000001',
+      appointment_request_id: schedulingRequest.payload.appointment_request_id,
+      item_code: 'PARISH_PACKET',
+      status: 'SUBMITTED'
+    }
+  });
+  assert.equal(replayedSchedulingPrep.response.status, 200);
+  assert.equal(replayedSchedulingPrep.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/preparation', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-prep-0000002',
+      appointment_request_id: schedulingRequest.payload.appointment_request_id,
+      item_code: 'PARISH_PACKET',
+      status: 'REVIEWED'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/item', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/item?preparation_item_id=sac-prep-missing-item-0000002', {token: buyer.token})).response.status, 404);
+  const vacantSchedulingOffers = await call(env, '/api/app/sacramental-scheduling/offers', {token: buyer.token});
+  assert.equal(vacantSchedulingOffers.response.status, 200);
+  assert.equal(vacantSchedulingOffers.payload.state, 'empty');
+  const httpSlotStart = Math.floor(Date.now() / 1000) + 86400;
+  const httpSlotExpires = httpSlotStart + 86400;
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offers', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-slot-0000001',
+      appointment_request_id: schedulingRequest.payload.appointment_request_id,
+      slot_start_at: httpSlotStart,
+      expires_at: httpSlotExpires
+    }
+  })).response.status, 403);
+  const schedulingOffer = await call(env, '/api/app/sacramental-scheduling/offers', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sac-slot-0000001',
+      appointment_request_id: schedulingRequest.payload.appointment_request_id,
+      slot_start_at: httpSlotStart,
+      expires_at: httpSlotExpires
+    }
+  });
+  assert.equal(schedulingOffer.response.status, 201);
+  assert.equal(schedulingOffer.payload.status, 'OFFERED');
+  assert.equal(schedulingOffer.payload.notification_status, 'QUEUED');
+  assert.equal(schedulingOffer.payload.live_email, false);
+  const schedulingOfferDetail = await call(
+    env,
+    `/api/app/sacramental-scheduling/offer?offer_id=${schedulingOffer.payload.offer_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(schedulingOfferDetail.response.status, 200);
+  assert.equal(schedulingOfferDetail.payload.status, 'OFFERED');
+  const listedSchedulingOffers = await call(env, '/api/app/sacramental-scheduling/offers', {token: buyer.token});
+  assert.equal(listedSchedulingOffers.payload.state, 'ready');
+  const acceptedSchedulingOffer = await call(env, '/api/app/sacramental-scheduling/accept', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-acc-0000001',
+      offer_id: schedulingOffer.payload.offer_id
+    }
+  });
+  assert.equal(acceptedSchedulingOffer.response.status, 201);
+  assert.equal(acceptedSchedulingOffer.payload.status, 'ACCEPTED');
+  assert.equal(acceptedSchedulingOffer.payload.notification_status, 'SENT_QUEUED');
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offers', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sac-slot-0000002',
+      appointment_request_id: schedulingRequest.payload.appointment_request_id,
+      slot_start_at: httpSlotStart,
+      expires_at: httpSlotExpires,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-acc-0000003',
+      offer_id: schedulingOffer.payload.offer_id,
+      photo: 'confirm.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offer', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offer?offer_id=sac-slot-missing-offer-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-acc-0000004',
+      offer_id: schedulingOffer.payload.offer_id
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

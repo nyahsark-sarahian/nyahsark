@@ -147,6 +147,10 @@ import {
   getMemberEthicsComparison,
   getMemberEthicsDocument,
   getMemberEthicsProject,
+  getMemberSchedulingOffer,
+  getMemberSchedulingOffering,
+  getMemberSchedulingPreparation,
+  getMemberSchedulingRequest,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -216,6 +220,10 @@ import {
   listMemberEthicsComparisons,
   listMemberEthicsDocuments,
   listMemberEthicsProjects,
+  listMemberSchedulingOffers,
+  listMemberSchedulingOfferings,
+  listMemberSchedulingPreparation,
+  listMemberSchedulingRequests,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -248,6 +256,11 @@ import {
   compareMemberEthicsTeachings,
   createMemberEthicsProject,
   publishMemberEthicsDocument,
+  acceptMemberSchedulingOffer,
+  offerMemberSchedulingSlot,
+  publishMemberSchedulingOffering,
+  recordMemberSchedulingPreparation,
+  submitMemberSchedulingRequest,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -5031,6 +5044,220 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberEthicsComparison(DB, buyer, 'eth-cmp-missing-compare-00002'),
+    (error) => error.status === 404
+  );
+  const vacantSchedulingOfferings = await listMemberSchedulingOfferings(DB, buyer);
+  assert.equal(vacantSchedulingOfferings.state, 'empty');
+  assert.equal(vacantSchedulingOfferings.can_publish, false);
+  assert.equal(vacantSchedulingOfferings.eligibility_implied, false);
+  await assert.rejects(
+    () => publishMemberSchedulingOffering(DB, buyer, {
+      requestId: 'journey-sac-off-0000001',
+      parishId: 'parish-journey-0001',
+      publicSlug: 'baptism-prep-journey',
+      sacramentType: 'BAPTISM',
+      title: 'Parish baptism preparation',
+      preparationVersion: 'prep-v1',
+      preparationSummary: 'Attend orientation and submit parish packet.',
+      capacityPerSlot: 1
+    }),
+    (error) => error.status === 403
+  );
+  const schedulingOffering = await publishMemberSchedulingOffering(DB, ownerReady, {
+    requestId: 'journey-sac-off-0000001',
+    parishId: 'parish-journey-0001',
+    publicSlug: 'baptism-prep-journey',
+    sacramentType: 'BAPTISM',
+    title: 'Parish baptism preparation',
+    preparationVersion: 'prep-v1',
+    preparationSummary: 'Attend orientation and submit parish packet.',
+    capacityPerSlot: 1
+  });
+  assert.equal(schedulingOffering.status, 'PUBLISHED');
+  assert.equal(schedulingOffering.eligibility_implied, false);
+  assert.equal('content_hash' in schedulingOffering, false);
+  const schedulingOfferingDetail = await getMemberSchedulingOffering(DB, buyer, schedulingOffering.offering_id);
+  assert.equal(schedulingOfferingDetail.public_slug, 'baptism-prep-journey');
+  const listedSchedulingOfferings = await listMemberSchedulingOfferings(DB, buyer, 'baptism');
+  assert.equal(listedSchedulingOfferings.state, 'ready');
+  const replayedSchedulingOffering = await publishMemberSchedulingOffering(DB, ownerReady, {
+    requestId: 'journey-sac-off-0000001',
+    parishId: 'parish-journey-0001',
+    publicSlug: 'baptism-prep-journey',
+    sacramentType: 'BAPTISM',
+    title: 'Parish baptism preparation',
+    preparationVersion: 'prep-v1',
+    preparationSummary: 'Attend orientation and submit parish packet.',
+    capacityPerSlot: 1
+  });
+  assert.equal(replayedSchedulingOffering.idempotent, true);
+  await assert.rejects(
+    () => publishMemberSchedulingOffering(DB, ownerReady, {
+      requestId: 'journey-sac-off-0000003',
+      parishId: 'parish-journey-0001',
+      publicSlug: 'baptism-prep-journey',
+      sacramentType: 'BAPTISM',
+      title: 'Duplicate slug',
+      preparationVersion: 'prep-v2',
+      preparationSummary: 'Duplicate slug',
+      capacityPerSlot: 1
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => listMemberSchedulingOfferings(DB, buyer, 'baptism', 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberSchedulingOffering(DB, buyer, 'sac-off-missing-offering-0002'),
+    (error) => error.status === 404
+  );
+  const vacantSchedulingRequests = await listMemberSchedulingRequests(DB, buyer);
+  assert.equal(vacantSchedulingRequests.state, 'empty');
+  assert.equal(vacantSchedulingRequests.appointment_implied, false);
+  const schedulingRequest = await submitMemberSchedulingRequest(DB, buyer, {
+    requestId: 'journey-sac-req-0000001',
+    offeringId: schedulingOffering.offering_id,
+    candidateGivenName: 'Anna',
+    candidateFamilyName: 'Example',
+    preferenceWindow: 'Spring weekday mornings',
+    authorityBasis: 'PARENT_GUARDIAN'
+  });
+  assert.equal(schedulingRequest.status, 'SUBMITTED');
+  assert.equal(schedulingRequest.self, true);
+  assert.equal(schedulingRequest.appointment_implied, false);
+  assert.equal('requester_subject' in schedulingRequest, false);
+  assert.equal('content_hash' in schedulingRequest, false);
+  const schedulingRequestDetail = await getMemberSchedulingRequest(DB, buyer, schedulingRequest.appointment_request_id);
+  assert.equal(schedulingRequestDetail.candidate_given_name, 'Anna');
+  assert.equal('candidate_given_name' in (await listMemberSchedulingRequests(DB, buyer)).items[0], false);
+  const replayedSchedulingRequest = await submitMemberSchedulingRequest(DB, buyer, {
+    requestId: 'journey-sac-req-0000001',
+    offeringId: schedulingOffering.offering_id,
+    candidateGivenName: 'Anna',
+    candidateFamilyName: 'Example',
+    preferenceWindow: 'Spring weekday mornings',
+    authorityBasis: 'PARENT_GUARDIAN'
+  });
+  assert.equal(replayedSchedulingRequest.idempotent, true);
+  await assert.rejects(
+    () => submitMemberSchedulingRequest(DB, buyer, {
+      requestId: 'journey-sac-req-0000002',
+      offeringId: schedulingOffering.offering_id,
+      candidateGivenName: 'Anna',
+      candidateFamilyName: 'Example',
+      preferenceWindow: 'Hebrew storefront is refused.',
+      authorityBasis: 'PARENT_GUARDIAN',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberSchedulingRequest(DB, buyer, {
+      requestId: 'journey-sac-req-0000003',
+      offeringId: schedulingOffering.offering_id,
+      candidateGivenName: 'Anna',
+      candidateFamilyName: 'Example',
+      preferenceWindow: 'Photos are refused.',
+      authorityBasis: 'PARENT_GUARDIAN',
+      photo: 'id-photo.jpg'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberSchedulingRequest(DB, buyer, 'sac-req-missing-request-00002'),
+    (error) => error.status === 404
+  );
+  const listedSchedulingPrep = await listMemberSchedulingPreparation(DB, buyer);
+  assert.equal(listedSchedulingPrep.state, 'ready');
+  const schedulingPrepItem = listedSchedulingPrep.items[0];
+  const schedulingPrepDetail = await getMemberSchedulingPreparation(DB, buyer, schedulingPrepItem.preparation_item_id);
+  assert.equal(schedulingPrepDetail.item_code, 'PARISH_PACKET');
+  assert.equal(schedulingPrepDetail.evidence_private, true);
+  const recordedSchedulingPrep = await recordMemberSchedulingPreparation(DB, buyer, {
+    requestId: 'journey-sac-prep-0000001',
+    appointmentRequestId: schedulingRequest.appointment_request_id,
+    itemCode: 'PARISH_PACKET',
+    status: 'SUBMITTED'
+  });
+  assert.equal(recordedSchedulingPrep.status, 'SUBMITTED');
+  assert.equal(recordedSchedulingPrep.eligibility_implied, false);
+  const replayedSchedulingPrep = await recordMemberSchedulingPreparation(DB, buyer, {
+    requestId: 'journey-sac-prep-0000001',
+    appointmentRequestId: schedulingRequest.appointment_request_id,
+    itemCode: 'PARISH_PACKET',
+    status: 'SUBMITTED'
+  });
+  assert.equal(replayedSchedulingPrep.idempotent, true);
+  await assert.rejects(
+    () => recordMemberSchedulingPreparation(DB, buyer, {
+      requestId: 'journey-sac-prep-0000002',
+      appointmentRequestId: schedulingRequest.appointment_request_id,
+      itemCode: 'PARISH_PACKET',
+      status: 'REVIEWED'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberSchedulingPreparation(DB, buyer, 'sac-prep-missing-item-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantSchedulingOffers = await listMemberSchedulingOffers(DB, buyer);
+  assert.equal(vacantSchedulingOffers.state, 'empty');
+  await assert.rejects(
+    () => offerMemberSchedulingSlot(DB, buyer, {
+      requestId: 'journey-sac-slot-0000001',
+      appointmentRequestId: schedulingRequest.appointment_request_id,
+      slotStartAt: Math.floor(Date.now() / 1000) + 86400,
+      expiresAt: Math.floor(Date.now() / 1000) + 172800
+    }),
+    (error) => error.status === 403
+  );
+  const slotStart = Math.floor(Date.now() / 1000) + 86400;
+  const slotExpires = slotStart + 86400;
+  const schedulingOffer = await offerMemberSchedulingSlot(DB, ownerReady, {
+    requestId: 'journey-sac-slot-0000001',
+    appointmentRequestId: schedulingRequest.appointment_request_id,
+    slotStartAt: slotStart,
+    expiresAt: slotExpires
+  });
+  assert.equal(schedulingOffer.status, 'OFFERED');
+  assert.equal(schedulingOffer.notification_status, 'QUEUED');
+  assert.equal(schedulingOffer.live_email, false);
+  assert.equal(schedulingOffer.email_sent, false);
+  assert.equal('content_hash' in schedulingOffer, false);
+  const schedulingOfferDetail = await getMemberSchedulingOffer(DB, buyer, schedulingOffer.offer_id);
+  assert.equal(schedulingOfferDetail.status, 'OFFERED');
+  const listedSchedulingOffers = await listMemberSchedulingOffers(DB, buyer);
+  assert.equal(listedSchedulingOffers.state, 'ready');
+  const acceptedSchedulingOffer = await acceptMemberSchedulingOffer(DB, buyer, {
+    requestId: 'journey-sac-acc-0000001',
+    offerId: schedulingOffer.offer_id
+  });
+  assert.equal(acceptedSchedulingOffer.status, 'ACCEPTED');
+  assert.equal(acceptedSchedulingOffer.request_status, 'CONFIRMED');
+  assert.equal(acceptedSchedulingOffer.notification_status, 'SENT_QUEUED');
+  assert.equal(acceptedSchedulingOffer.live_email, false);
+  await assert.rejects(
+    () => offerMemberSchedulingSlot(DB, ownerReady, {
+      requestId: 'journey-sac-slot-0000002',
+      appointmentRequestId: schedulingRequest.appointment_request_id,
+      slotStartAt: slotStart,
+      expiresAt: slotExpires,
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => acceptMemberSchedulingOffer(DB, buyer, {
+      requestId: 'journey-sac-acc-0000003',
+      offerId: schedulingOffer.offer_id,
+      photo: 'confirm.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberSchedulingOffer(DB, buyer, 'sac-slot-missing-offer-0000002'),
     (error) => error.status === 404
   );
 });

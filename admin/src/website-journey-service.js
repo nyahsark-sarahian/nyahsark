@@ -104,6 +104,13 @@ import {
   listMagisterialDocuments,
   publishMagisterialDocument
 } from './catholic-ethics-research-service.js';
+import {
+  acceptSacramentalOffer,
+  offerSacramentalSlot,
+  publishSacramentOffering,
+  recordPreparationItem,
+  submitSacramentalAppointmentRequest
+} from './sacramental-scheduling-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5242,6 +5249,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/volunteer', title: 'Volunteer compliance', permission: 'app:volunteer:read'});
   cards.push({href: '/app/fact-checker', title: 'Catholic fact checker', permission: 'app:fact:read'});
   cards.push({href: '/app/ethics-research', title: 'Catholic ethics research', permission: 'app:ethics:read'});
+  cards.push({href: '/app/sacramental-scheduling', title: 'Sacramental scheduling', permission: 'app:schedule:read'});
   return cards;
 }
 
@@ -7194,6 +7202,361 @@ export async function compareMemberEthicsTeachings(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberEthicsComparison(result, {includeSummary: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const SCHEDULING_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const SCHEDULING_TYPES = new Set([
+  'BAPTISM', 'CONFIRMATION', 'FIRST_COMMUNION', 'MARRIAGE', 'RECONCILIATION', 'ANOINTING', 'OTHER'
+]);
+const SCHEDULING_AUTHORITY = new Set(['SELF', 'PARENT_GUARDIAN', 'SPONSOR', 'LEGAL_REP', 'CLERGY', 'OTHER']);
+const SCHEDULING_PREP = new Set(['MISSING', 'SUBMITTED', 'REVIEWED', 'WAIVED']);
+
+function schedulingFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    appointment_implied: false,
+    eligibility_implied: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    dispatch_promised: false,
+    legal_copy: SCHEDULING_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberSchedulingOffering(row) {
+  return {
+    offering_id: row.offering_id || row.id,
+    parish_id: row.parish_id,
+    public_slug: row.public_slug,
+    sacrament_type: row.sacrament_type,
+    title: row.title,
+    preparation_version: row.preparation_version,
+    preparation_summary: row.preparation_summary,
+    capacity_per_slot: row.capacity_per_slot,
+    status: row.status,
+    ...schedulingFlags()
+  };
+}
+
+function mapMemberSchedulingRequest(row, {includeNames = false} = {}) {
+  const mapped = {
+    appointment_request_id: row.appointment_request_id || row.request_id || row.id,
+    offering_id: row.offering_id,
+    preference_window: row.preference_window,
+    authority_basis: row.authority_basis,
+    status: row.status,
+    preparation_version: row.preparation_version || '',
+    ...schedulingFlags()
+  };
+  if (includeNames) {
+    mapped.candidate_given_name = row.candidate_given_name;
+    mapped.candidate_family_name = row.candidate_family_name;
+  }
+  return mapped;
+}
+
+function mapMemberSchedulingPrep(row) {
+  return {
+    preparation_item_id: row.preparation_item_id || row.id,
+    appointment_request_id: row.appointment_request_id || row.request_id,
+    item_code: row.item_code,
+    label: row.label,
+    status: row.status,
+    evidence_private: true,
+    eligibility_implied: false,
+    ...schedulingFlags()
+  };
+}
+
+function mapMemberSchedulingOffer(row) {
+  return {
+    offer_id: row.offer_id || row.id,
+    appointment_request_id: row.appointment_request_id || row.request_id,
+    offering_id: row.offering_id,
+    slot_start_at: row.slot_start_at,
+    expires_at: row.expires_at,
+    status: row.status,
+    request_status: row.request_status || '',
+    notification_status: row.notification_status,
+    ...schedulingFlags()
+  };
+}
+
+export async function listMemberSchedulingOfferings(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Offering query is invalid');
+    }
+  }
+  const rows = await database.prepare(
+    `SELECT id,parish_id,public_slug,sacrament_type,title,preparation_version,preparation_summary,capacity_per_slot,status
+     FROM sacrament_offerings WHERE status='PUBLISHED' ORDER BY title,id`
+  ).all();
+  const needle = typeof query === 'string' ? query.normalize('NFKC').trim().toLowerCase() : '';
+  const items = (rows.results || [])
+    .filter((row) => {
+      if (!needle) return true;
+      return `${row.title} ${row.preparation_version} ${row.preparation_summary}`.toLowerCase().includes(needle);
+    })
+    .map((row) => mapMemberSchedulingOffering(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...schedulingFlags(),
+    items
+  };
+}
+
+export async function getMemberSchedulingOffering(database, principal, offeringId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(offeringId, 'Offering');
+  const listed = await listMemberSchedulingOfferings(database, principal);
+  const found = (listed.items || []).find((item) => item.offering_id === wanted);
+  if (!found) fail(404, 'Sacrament offering not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberSchedulingOffering(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const sacramentType = input?.sacramentType || input?.sacrament_type;
+  if (sacramentType && !SCHEDULING_TYPES.has(sacramentType)) fail(400, 'Sacrament type is invalid');
+  let result;
+  try {
+    result = await publishSacramentOffering(database, {
+      requestId: input?.requestId,
+      parishId: input?.parishId || input?.parish_id,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      sacramentType,
+      title: input?.title,
+      preparationVersion: input?.preparationVersion || input?.preparation_version,
+      preparationSummary: input?.preparationSummary || input?.preparation_summary,
+      capacityPerSlot: input?.capacityPerSlot ?? input?.capacity_per_slot
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Sacrament offering already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberSchedulingOffering(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSchedulingRequests(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:request');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,offering_id,preference_window,authority_basis,status
+     FROM sacramental_appointment_requests
+     WHERE requester_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberSchedulingRequest(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...schedulingFlags(),
+    items
+  };
+}
+
+export async function getMemberSchedulingRequest(database, principal, appointmentRequestId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:request');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(appointmentRequestId, 'Appointment request');
+  const row = await database.prepare(
+    `SELECT r.id,r.offering_id,r.candidate_given_name,r.candidate_family_name,r.preference_window,r.authority_basis,r.status,o.preparation_version
+     FROM sacramental_appointment_requests r
+     JOIN sacrament_offerings o ON o.id=r.offering_id
+     WHERE r.id=? AND r.requester_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Sacramental appointment request not found');
+  return {
+    state: 'ready',
+    ...mapMemberSchedulingRequest(row, {includeNames: true})
+  };
+}
+
+export async function submitMemberSchedulingRequest(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const authorityBasis = input?.authorityBasis || input?.authority_basis;
+  if (authorityBasis && !SCHEDULING_AUTHORITY.has(authorityBasis)) fail(400, 'Authority basis is invalid');
+  const result = await submitSacramentalAppointmentRequest(database, {
+    requestId: input?.requestId,
+    offeringId: input?.offeringId || input?.offering_id,
+    candidateGivenName: input?.candidateGivenName || input?.candidate_given_name,
+    candidateFamilyName: input?.candidateFamilyName || input?.candidate_family_name,
+    preferenceWindow: input?.preferenceWindow || input?.preference_window,
+    authorityBasis
+  }, memberActor(principal));
+  return {
+    ...mapMemberSchedulingRequest(result, {includeNames: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSchedulingPreparation(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:request');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT i.id,i.request_id,i.item_code,i.label,i.status
+     FROM sacramental_preparation_items i
+     JOIN sacramental_appointment_requests r ON r.id=i.request_id
+     WHERE r.requester_subject=?
+     ORDER BY i.created_at DESC,i.id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberSchedulingPrep(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...schedulingFlags(),
+    items
+  };
+}
+
+export async function getMemberSchedulingPreparation(database, principal, preparationItemId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:request');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(preparationItemId, 'Preparation item');
+  const row = await database.prepare(
+    `SELECT i.id,i.request_id,i.item_code,i.label,i.status
+     FROM sacramental_preparation_items i
+     JOIN sacramental_appointment_requests r ON r.id=i.request_id
+     WHERE i.id=? AND r.requester_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Preparation item not found');
+  return {
+    state: 'ready',
+    ...mapMemberSchedulingPrep(row)
+  };
+}
+
+export async function recordMemberSchedulingPreparation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const status = input?.status;
+  if (status && !SCHEDULING_PREP.has(status)) fail(400, 'Preparation status is invalid');
+  const result = await recordPreparationItem(database, {
+    requestId: input?.requestId,
+    appointmentRequestId: input?.appointmentRequestId || input?.appointment_request_id,
+    itemCode: input?.itemCode || input?.item_code,
+    status
+  }, memberActor(principal));
+  return {
+    ...mapMemberSchedulingPrep(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSchedulingOffers(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:request');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT o.id,o.request_id,o.offering_id,o.slot_start_at,o.expires_at,o.status,o.notification_status
+     FROM sacramental_appointment_offers o
+     JOIN sacramental_appointment_requests r ON r.id=o.request_id
+     WHERE r.requester_subject=?
+     ORDER BY o.created_at DESC,o.id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberSchedulingOffer(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...schedulingFlags(),
+    items
+  };
+}
+
+export async function getMemberSchedulingOffer(database, principal, offerId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:request');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(offerId, 'Offer');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,request_id,offering_id,slot_start_at,expires_at,status,notification_status
+       FROM sacramental_appointment_offers WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT o.id,o.request_id,o.offering_id,o.slot_start_at,o.expires_at,o.status,o.notification_status
+       FROM sacramental_appointment_offers o
+       JOIN sacramental_appointment_requests r ON r.id=o.request_id
+       WHERE o.id=? AND r.requester_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Sacramental offer not found');
+  return {
+    state: 'ready',
+    ...mapMemberSchedulingOffer(row)
+  };
+}
+
+export async function offerMemberSchedulingSlot(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await offerSacramentalSlot(database, {
+    requestId: input?.requestId,
+    appointmentRequestId: input?.appointmentRequestId || input?.appointment_request_id,
+    slotStartAt: input?.slotStartAt ?? input?.slot_start_at,
+    expiresAt: input?.expiresAt ?? input?.expires_at
+  }, memberActor(principal));
+  return {
+    ...mapMemberSchedulingOffer(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function acceptMemberSchedulingOffer(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:schedule:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await acceptSacramentalOffer(database, {
+    requestId: input?.requestId,
+    offerId: input?.offerId || input?.offer_id
+  }, memberActor(principal));
+  return {
+    ...mapMemberSchedulingOffer(result),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

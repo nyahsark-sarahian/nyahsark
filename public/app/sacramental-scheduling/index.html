@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic sacramental scheduling for parish-scoped appointment requests, preparation requirements, and capacity-checked slot offers. Live email is off. Appointment is not implied.">
+  <title>Sacramental scheduling | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-sacramental-scheduling">
+  <a class="skip" href="#workspace">Skip to sacramental scheduling</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/ethics-research">Catholic ethics research</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 20 · Sandbox</p>
+    <h1>Sacramental scheduling</h1>
+    <p class="help">Request a parish-scoped sacramental appointment, review parish-controlled preparation, and accept a capacity-checked slot offer. Appointment is not implied. Eligibility is not implied. Live email is off. This is website remaining PRD, not the Parish assistance mobile app. Faith is never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading sacramental scheduling…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading sacramental scheduling…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <section id="offering-list" class="panel" data-state="empty">
+      <h2>Parish offerings</h2>
+      <p id="offering-list-copy" data-surface-copy>No published sacrament offerings are listed. Eligibility is not implied.</p>
+    </section>
+    <section id="offering-result" class="panel" data-state="empty">
+      <h2>Offering</h2>
+      <p id="offering-result-copy" data-surface-copy>No sacrament offering is open.</p>
+    </section>
+    <form id="publish-offering-form" class="panel" hidden>
+      <h2>Publish an offering</h2>
+      <p>Owner-only sandbox registry. Eligibility is not implied.</p>
+      <label>Parish id
+        <input name="parish_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Sacrament type
+        <select name="sacrament_type" required>
+          <option value="BAPTISM">Baptism</option>
+          <option value="CONFIRMATION">Confirmation</option>
+          <option value="FIRST_COMMUNION">First Communion</option>
+          <option value="MARRIAGE">Marriage</option>
+          <option value="RECONCILIATION">Reconciliation</option>
+          <option value="ANOINTING">Anointing</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Preparation version
+        <input name="preparation_version" type="text" required minlength="1" maxlength="40">
+      </label>
+      <label>Preparation summary
+        <textarea name="preparation_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Capacity per slot
+        <input name="capacity_per_slot" type="number" required min="1" max="200" value="1">
+      </label>
+      <button class="button" type="submit">Publish offering</button>
+    </form>
+    <form id="request-form" class="panel">
+      <h2>Request an appointment</h2>
+      <p>Private sandbox intake. Appointment is not implied. Photos are refused.</p>
+      <label>Offering id
+        <input name="offering_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Candidate given name
+        <input name="candidate_given_name" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Candidate family name
+        <input name="candidate_family_name" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Preference window
+        <input name="preference_window" type="text" required minlength="1" maxlength="200">
+      </label>
+      <label>Authority basis
+        <select name="authority_basis" required>
+          <option value="SELF">Self</option>
+          <option value="PARENT_GUARDIAN">Parent or guardian</option>
+          <option value="SPONSOR">Sponsor</option>
+          <option value="LEGAL_REP">Legal representative</option>
+          <option value="CLERGY">Clergy</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Submit request</button>
+    </form>
+    <section id="request-list" class="panel" data-state="empty">
+      <h2>Your requests</h2>
+      <p id="request-list-copy" data-surface-copy>No sacramental appointment requests are listed. Appointment is not implied.</p>
+    </section>
+    <section id="request-result" class="panel" data-state="empty">
+      <h2>Request</h2>
+      <p id="request-result-copy" data-surface-copy>No sacramental appointment request is open.</p>
+    </section>
+    <form id="prep-form" class="panel">
+      <h2>Record preparation</h2>
+      <p>Evidence stays private. Eligibility is not implied.</p>
+      <label>Appointment request id
+        <input name="appointment_request_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Item code
+        <input name="item_code" type="text" required minlength="2" maxlength="40" value="PARISH_PACKET">
+      </label>
+      <label>Status
+        <select name="status" required>
+          <option value="SUBMITTED">Submitted</option>
+          <option value="MISSING">Missing</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Record preparation</button>
+    </form>
+    <section id="prep-list" class="panel" data-state="empty">
+      <h2>Preparation items</h2>
+      <p id="prep-list-copy" data-surface-copy>No preparation items are listed. Eligibility is not implied.</p>
+    </section>
+    <section id="prep-result" class="panel" data-state="empty">
+      <h2>Preparation</h2>
+      <p id="prep-result-copy" data-surface-copy>No preparation item is open.</p>
+    </section>
+    <form id="offer-form" class="panel" hidden>
+      <h2>Offer a slot</h2>
+      <p>Owner-only. Live email is off. Capacity is checked.</p>
+      <label>Appointment request id
+        <input name="appointment_request_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Slot start (unix seconds)
+        <input name="slot_start_at" type="number" required min="1">
+      </label>
+      <label>Expires (unix seconds)
+        <input name="expires_at" type="number" required min="1">
+      </label>
+      <button class="button" type="submit">Offer slot</button>
+    </form>
+    <form id="accept-form" class="panel">
+      <h2>Accept an offer</h2>
+      <p>Live email is off. Notification stays queued.</p>
+      <label>Offer id
+        <input name="offer_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <button class="button" type="submit">Accept offer</button>
+    </form>
+    <section id="offer-list" class="panel" data-state="empty">
+      <h2>Your offers</h2>
+      <p id="offer-list-copy" data-surface-copy>No sacramental offers are listed. Live email is off.</p>
+    </section>
+    <section id="offer-result" class="panel" data-state="empty">
+      <h2>Offer</h2>
+      <p id="offer-result-copy" data-surface-copy>No sacramental offer is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/sacramental-scheduling/sacramental-scheduling.js"></script>
+</body>
+</html>

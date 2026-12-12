@@ -284,6 +284,15 @@ function publicRoute(pathname, method) {
       '/api/app/ethics/document': ['GET'],
       '/api/app/ethics/comparisons': ['GET', 'POST'],
       '/api/app/ethics/comparison': ['GET'],
+      '/api/app/sacramental-scheduling/requests': ['GET', 'POST'],
+      '/api/app/sacramental-scheduling/request': ['GET'],
+      '/api/app/sacramental-scheduling/offerings': ['GET', 'POST'],
+      '/api/app/sacramental-scheduling/offering': ['GET'],
+      '/api/app/sacramental-scheduling/preparation': ['GET', 'POST'],
+      '/api/app/sacramental-scheduling/item': ['GET'],
+      '/api/app/sacramental-scheduling/offers': ['GET', 'POST'],
+      '/api/app/sacramental-scheduling/offer': ['GET'],
+      '/api/app/sacramental-scheduling/accept': ['POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -759,7 +768,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/ethics/project',
       '/api/app/ethics/documents',
       '/api/app/ethics/document',
-      '/api/app/ethics/comparison'
+      '/api/app/ethics/comparison',
+      '/api/app/sacramental-scheduling/request',
+      '/api/app/sacramental-scheduling/offerings',
+      '/api/app/sacramental-scheduling/offering',
+      '/api/app/sacramental-scheduling/item',
+      '/api/app/sacramental-scheduling/offer'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1630,6 +1644,77 @@ function sanitizedMemberAppSearch(url) {
       return `?comparison_id=${encodeURIComponent(comparisonId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?comparison_id=${encodeURIComponent(comparisonId)}`;
+  }
+  if (url.pathname === '/api/app/sacramental-scheduling/offerings') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/sacramental-scheduling/request') {
+    const appointmentRequestId = params.get('appointment_request_id');
+    if (!appointmentRequestId || params.getAll('appointment_request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(appointmentRequestId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?appointment_request_id=${encodeURIComponent(appointmentRequestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?appointment_request_id=${encodeURIComponent(appointmentRequestId)}`;
+  }
+  if (url.pathname === '/api/app/sacramental-scheduling/offering') {
+    const offeringId = params.get('offering_id');
+    if (!offeringId || params.getAll('offering_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(offeringId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?offering_id=${encodeURIComponent(offeringId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?offering_id=${encodeURIComponent(offeringId)}`;
+  }
+  if (url.pathname === '/api/app/sacramental-scheduling/item') {
+    const preparationItemId = params.get('preparation_item_id');
+    if (!preparationItemId || params.getAll('preparation_item_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(preparationItemId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?preparation_item_id=${encodeURIComponent(preparationItemId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?preparation_item_id=${encodeURIComponent(preparationItemId)}`;
+  }
+  if (url.pathname === '/api/app/sacramental-scheduling/offer') {
+    const offerId = params.get('offer_id');
+    if (!offerId || params.getAll('offer_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(offerId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?offer_id=${encodeURIComponent(offerId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?offer_id=${encodeURIComponent(offerId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

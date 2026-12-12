@@ -244,6 +244,19 @@ import {
   listMemberEthicsDocuments,
   listMemberEthicsProjects,
   publishMemberEthicsDocument,
+  acceptMemberSchedulingOffer,
+  getMemberSchedulingOffer,
+  getMemberSchedulingOffering,
+  getMemberSchedulingPreparation,
+  getMemberSchedulingRequest,
+  listMemberSchedulingOffers,
+  listMemberSchedulingOfferings,
+  listMemberSchedulingPreparation,
+  listMemberSchedulingRequests,
+  offerMemberSchedulingSlot,
+  publishMemberSchedulingOffering,
+  recordMemberSchedulingPreparation,
+  submitMemberSchedulingRequest,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -465,7 +478,16 @@ const MEMBER_PATHS = new Set([
   '/api/app/ethics/documents',
   '/api/app/ethics/document',
   '/api/app/ethics/comparisons',
-  '/api/app/ethics/comparison'
+  '/api/app/ethics/comparison',
+  '/api/app/sacramental-scheduling/requests',
+  '/api/app/sacramental-scheduling/request',
+  '/api/app/sacramental-scheduling/offerings',
+  '/api/app/sacramental-scheduling/offering',
+  '/api/app/sacramental-scheduling/preparation',
+  '/api/app/sacramental-scheduling/item',
+  '/api/app/sacramental-scheduling/offers',
+  '/api/app/sacramental-scheduling/offer',
+  '/api/app/sacramental-scheduling/accept'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -594,7 +616,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/ethics/project',
   '/api/app/ethics/documents',
   '/api/app/ethics/document',
-  '/api/app/ethics/comparison'
+  '/api/app/ethics/comparison',
+  '/api/app/sacramental-scheduling/request',
+  '/api/app/sacramental-scheduling/offerings',
+  '/api/app/sacramental-scheduling/offering',
+  '/api/app/sacramental-scheduling/item',
+  '/api/app/sacramental-scheduling/offer'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -660,7 +687,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/ethics/project',
   '/api/app/ethics/documents',
   '/api/app/ethics/document',
-  '/api/app/ethics/comparison'
+  '/api/app/ethics/comparison',
+  '/api/app/sacramental-scheduling/request',
+  '/api/app/sacramental-scheduling/offerings',
+  '/api/app/sacramental-scheduling/offering',
+  '/api/app/sacramental-scheduling/item',
+  '/api/app/sacramental-scheduling/offer'
 ]);
 
 function equalSecret(provided, expected) {
@@ -3297,6 +3329,185 @@ async function dispatchMember(request, env, url) {
       documentIds: body.document_ids,
       comparisonSummary: body.comparison_summary,
       unresolvedConflict: body.unresolved_conflict,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-scheduling/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSchedulingRequests(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-scheduling/request') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSchedulingRequest(
+      env.DB,
+      principal,
+      url.searchParams.get('appointment_request_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacramental-scheduling/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberSchedulingRequest(env.DB, principal, {
+      requestId: body.request_id,
+      offeringId: body.offering_id,
+      candidateGivenName: body.candidate_given_name,
+      candidateFamilyName: body.candidate_family_name,
+      preferenceWindow: body.preference_window,
+      authorityBasis: body.authority_basis,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-scheduling/offerings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSchedulingOfferings(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-scheduling/offering') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSchedulingOffering(
+      env.DB,
+      principal,
+      url.searchParams.get('offering_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacramental-scheduling/offerings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberSchedulingOffering(env.DB, principal, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      publicSlug: body.public_slug,
+      sacramentType: body.sacrament_type,
+      title: body.title,
+      preparationVersion: body.preparation_version,
+      preparationSummary: body.preparation_summary,
+      capacityPerSlot: body.capacity_per_slot,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-scheduling/preparation') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSchedulingPreparation(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-scheduling/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSchedulingPreparation(
+      env.DB,
+      principal,
+      url.searchParams.get('preparation_item_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacramental-scheduling/preparation') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberSchedulingPreparation(env.DB, principal, {
+      requestId: body.request_id,
+      appointmentRequestId: body.appointment_request_id,
+      itemCode: body.item_code,
+      status: body.status,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-scheduling/offers') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSchedulingOffers(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-scheduling/offer') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSchedulingOffer(
+      env.DB,
+      principal,
+      url.searchParams.get('offer_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacramental-scheduling/offers') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await offerMemberSchedulingSlot(env.DB, principal, {
+      requestId: body.request_id,
+      appointmentRequestId: body.appointment_request_id,
+      slotStartAt: body.slot_start_at,
+      expiresAt: body.expires_at,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacramental-scheduling/accept') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await acceptMemberSchedulingOffer(env.DB, principal, {
+      requestId: body.request_id,
+      offerId: body.offer_id,
       photo: body.photo,
       image: body.image,
       file: body.file,

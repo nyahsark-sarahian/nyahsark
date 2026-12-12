@@ -118,7 +118,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/fact-checker/fact-checker.js', import.meta.url), 'utf8');
   const ethics = readFileSync(new URL('../../public/app/ethics-research/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/ethics-research/ethics-research.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics;
+  const scheduling = readFileSync(new URL('../../public/app/sacramental-scheduling/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/sacramental-scheduling/sacramental-scheduling.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -504,6 +506,21 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ethics, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(ethics, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(ethics), false);
+  assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/requests/);
+  assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/request/);
+  assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offerings/);
+  assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offering/);
+  assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/preparation/);
+  assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/item/);
+  assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offers/);
+  assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offer/);
+  assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/accept/);
+  assert.match(scheduling, /Appointment is not implied/);
+  assert.match(scheduling, /Eligibility is not implied/);
+  assert.match(scheduling, /Live email is off/);
+  assert.match(scheduling, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(scheduling, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(scheduling), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1648,6 +1665,62 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewEthicsComparison.status, 200);
   assert.equal(new URL(observed.url).search, '?comparison_id=eth-cmp-comparison-00000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/ethics/comparison?foo=1'), env)).status, 404);
+  const schedulingRequests = await proxyPublicRequest(request('/api/app/sacramental-scheduling/requests'), env);
+  assert.equal(schedulingRequests.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/requests?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const schedulingRequest = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/request?appointment_request_id=sac-req-request-00000000001'),
+    env
+  );
+  assert.equal(schedulingRequest.status, 200);
+  assert.equal(new URL(observed.url).search, '?appointment_request_id=sac-req-request-00000000001');
+  const schedulingOfferings = await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings'), env);
+  assert.equal(schedulingOfferings.status, 200);
+  const schedulingOfferingsQuery = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/offerings?q=baptism'),
+    env
+  );
+  assert.equal(schedulingOfferingsQuery.status, 200);
+  assert.equal(new URL(observed.url).search, '?q=baptism');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings?foo=1'), env)).status, 404);
+  const schedulingOffering = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/offering?offering_id=sac-off-offering-0000000001'),
+    env
+  );
+  assert.equal(schedulingOffering.status, 200);
+  assert.equal(new URL(observed.url).search, '?offering_id=sac-off-offering-0000000001');
+  const schedulingPrep = await proxyPublicRequest(request('/api/app/sacramental-scheduling/preparation'), env);
+  assert.equal(schedulingPrep.status, 200);
+  const schedulingPrepItem = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/item?preparation_item_id=sac-prep-item-0000000000001'),
+    env
+  );
+  assert.equal(schedulingPrepItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?preparation_item_id=sac-prep-item-0000000000001');
+  const schedulingOffers = await proxyPublicRequest(request('/api/app/sacramental-scheduling/offers'), env);
+  assert.equal(schedulingOffers.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/accept?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const schedulingOffer = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/offer?offer_id=sac-slot-offer-000000000001'),
+    env
+  );
+  assert.equal(schedulingOffer.status, 200);
+  assert.equal(new URL(observed.url).search, '?offer_id=sac-slot-offer-000000000001');
+  const hebrewSchedulingOffer = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/offer?offer_id=sac-slot-offer-000000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewSchedulingOffer.status, 200);
+  assert.equal(new URL(observed.url).search, '?offer_id=sac-slot-offer-000000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offer?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

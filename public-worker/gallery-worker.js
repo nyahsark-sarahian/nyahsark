@@ -171,6 +171,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault/document': ['GET'],
       '/api/app/vault/document/versions': ['GET'],
       '/api/app/vault/document/version': ['GET'],
+      '/api/app/vault/document/submit': ['POST'],
       '/api/app/vault/project': ['GET']
     };
     return memberMethods[pathname]?.includes(method) ? {kind: 'member-app'} : null;

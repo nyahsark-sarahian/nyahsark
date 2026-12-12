@@ -43,6 +43,7 @@ function lineList(lines) {
               return;
             }
             await loadCart();
+            if (payload.line_id) await openLine(payload.line_id);
           } finally {
             lower.disabled = false;
           }
@@ -71,6 +72,7 @@ function lineList(lines) {
               return;
             }
             await loadCart();
+            if (payload.line_id) await openLine(payload.line_id);
           } finally {
             raise.disabled = false;
           }
@@ -134,17 +136,7 @@ async function loadSidePanels() {
         button.type = 'button';
         button.className = 'button light';
         button.textContent = item.public_title;
-        button.addEventListener('click', async () => {
-          const detail = await authorizedJson(
-            `/api/app/catalog/item?membership_id=${encodeURIComponent(item.membership_id)}`
-          );
-          const node = document.getElementById('catalog-detail');
-          if (!node) return;
-          node.hidden = false;
-          node.textContent = detail.response.ok
-            ? `${detail.payload.public_title}. Hebrew inventory: no.`
-            : (detail.payload?.error || 'Catalog item could not be loaded.');
-        });
+        button.addEventListener('click', () => openCatalogItem(item.membership_id));
         const add = document.createElement('button');
         add.type = 'button';
         add.className = 'button';
@@ -165,6 +157,7 @@ async function loadSidePanels() {
               return;
             }
             await loadCart();
+            if (added.payload.line_id) await openLine(added.payload.line_id);
           } finally {
             add.disabled = false;
           }
@@ -223,6 +216,24 @@ async function loadQuote() {
     panel,
     kind,
     `Charged no. Live payment no. Hebrew inventory no. Lines: ${(detail.payload.lines || []).length}.`
+  );
+}
+
+async function openCatalogItem(membershipId) {
+  const panel = document.getElementById('catalog-detail');
+  paintSurface(panel, 'loading', 'Loading published Catholic catalog item…');
+  const detail = await authorizedJson(
+    `/api/app/catalog/item?membership_id=${encodeURIComponent(membershipId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Catalog item could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.public_title}. Hebrew inventory: no. Live payment: no.`
   );
 }
 
@@ -314,19 +325,8 @@ quoteForm?.addEventListener('submit', async (event) => {
       renderJourneyState('error', payload?.error || 'Sandbox quote was not created.');
       return;
     }
-    const kind = payload.state === 'empty' ? 'empty' : 'ready';
-    paintSurface(
-      document.getElementById('quote-result'),
-      kind,
-      `Charged no. Live payment no. Hebrew inventory no. Lines: ${(payload.lines || []).length}.`
-    );
-    renderJourneyState(kind, 'Sandbox quote loaded. No payment taken.', (node) => {
-      const heading = document.createElement('h2');
-      heading.textContent = 'Sandbox quote';
-      const copy = document.createElement('p');
-      copy.textContent = `Charged: no. Live payment: no. Hebrew inventory: no. Lines: ${(payload.lines || []).length}.`;
-      node.append(heading, copy);
-    });
+    await loadCart();
+    await loadQuote();
   } catch {
     renderJourneyState('error', 'Sandbox quote was not created.');
   } finally {

@@ -116,6 +116,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /checkout-history/);
   assert.match(cart, /checkout-receipt/);
   assert.match(cart, /line-detail/);
+  assert.match(cart, /catalog-detail/);
+  assert.match(cart, /openCatalogItem/);
   assert.match(cart, /quote-result/);
   assert.match(cart, /\/api\/app\/cart\/quote/);
   assert.match(cart, /Decrease quantity/);
@@ -178,6 +180,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/time/);
   assert.match(artisan, /assignment-history/);
   assert.match(artisan, /time-history/);
+  assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(market, /\/api\/app\/marketplace\/listing/);
@@ -213,6 +216,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
   assert.match(vault, /version_id/);
+  assert.match(vault, /submit-result/);
+  assert.match(vault, /\/api\/app\/vault\/document\/submit/);
+  assert.match(vault, /Submit draft for approval/);
+  assert.match(vault, /Live storage is off/);
   assert.equal(/role['"]?\s*:/.test(js), false);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(site), false);
 });
@@ -328,4 +335,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(listings.status, 200);
   assert.equal(new URL(observed.url).search, '?storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/vault/folder?folder_id=bad'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/document/submit?foo=1', {method: 'POST'}), env)).status, 404);
+  const submit = await proxyPublicRequest(request('/api/app/vault/document/submit', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(submit.status, 200);
 });

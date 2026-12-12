@@ -95,7 +95,52 @@ async function openDocument(documentId) {
     'ready',
     `${detail.payload.title} · ${detail.payload.project_name} · ${detail.payload.folder_name || 'no folder'} · ${detail.payload.approval_state} v${detail.payload.current_version} · ${detail.payload.mime_type}. No file is uploaded.`
   );
+  bindSubmit(detail.payload);
   await openVersions(documentId);
+}
+
+async function bindSubmit(document) {
+  const panel = document.getElementById('submit-result');
+  if (!panel) return;
+  panel.querySelector('[data-submit]')?.remove();
+  if (document.approval_state !== 'DRAFT') {
+    paintSurface(panel, 'ready', `${document.title} is ${document.approval_state}. No file is uploaded. Live storage is off.`);
+    return;
+  }
+  paintSurface(panel, 'empty', `${document.title} is a draft. Submit sends metadata only. No file is uploaded.`);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'button';
+  button.dataset.submit = 'true';
+  button.textContent = 'Submit draft for approval';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    paintSurface(panel, 'loading', 'Submitting draft metadata…');
+    try {
+      const {response, payload} = await authorizedJson('/api/app/vault/document/submit', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId('vault-submit'),
+          document_id: document.document_id
+        })
+      });
+      if (!requireSession(response, payload)) return;
+      if (!response.ok) {
+        paintSurface(panel, 'error', payload?.error || 'The draft could not be submitted.');
+        return;
+      }
+      paintSurface(
+        panel,
+        'ready',
+        `${payload.title} is ${payload.approval_state}. No file is uploaded. Live storage is off.`
+      );
+      await openDocument(payload.document_id);
+      if (payload.version_id) await openVersion(payload.version_id);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  panel.append(button);
 }
 
 async function loadFolderList(projectId) {

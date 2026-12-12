@@ -70,7 +70,8 @@ import {
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   sandboxMemberCheckout,
-  setMemberCatholicCartLineQuantity
+  setMemberCatholicCartLineQuantity,
+  submitMemberVaultDocumentVersion
 } from './website-journey-service.js';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -127,6 +128,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/vault/document',
   '/api/app/vault/document/versions',
   '/api/app/vault/document/version',
+  '/api/app/vault/document/submit',
   '/api/app/vault/project'
 ]);
 const SEARCH_PATHS = new Set([
@@ -740,6 +742,14 @@ async function dispatchMember(request, env, url) {
       title: body.title
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vault/document/submit') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    return publicJson(await submitMemberVaultDocumentVersion(env.DB, principal, {
+      requestId: body.request_id,
+      documentId: body.document_id
+    }));
   }
   throw new HttpError(404, 'Not found');
 }

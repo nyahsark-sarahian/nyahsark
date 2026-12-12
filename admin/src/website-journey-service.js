@@ -12,7 +12,7 @@ import {listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
-import {createVaultDocument} from './vault-document-service.js';
+import {createVaultDocument, submitVaultDocumentVersion} from './vault-document-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -1665,7 +1665,7 @@ export async function createMemberVaultDocument(database, principal, input) {
   readyPrincipal(principal, 'app:vault:read');
   const request = requestId(input?.requestId);
   const objectKey = `sandbox-obj-${(await sha256Hex(`${request}\nobject`)).slice(0, 24)}`;
-  return createVaultDocument(database, {
+  const created = await createVaultDocument(database, {
     requestId: request,
     projectId: idValue(input?.projectId, 'Project'),
     folderId: input?.folderId ? idValue(input.folderId, 'Folder') : null,
@@ -1674,6 +1674,33 @@ export async function createMemberVaultDocument(database, principal, input) {
     mimeType: 'text/plain',
     byteSize: 1
   }, memberActor(principal));
+  const {object_key: _objectKey, ...rest} = created;
+  return {
+    ...rest,
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false
+  };
+}
+
+export async function submitMemberVaultDocumentVersion(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const submitted = await submitVaultDocumentVersion(database, {
+    requestId: requestId(input?.requestId),
+    documentId: idValue(input?.documentId, 'Document')
+  }, memberActor(principal));
+  const version = await getMemberVaultDocumentVersion(database, principal, submitted.version_id);
+  return {
+    ...submitted,
+    state: 'ready',
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    approval_state: version.approval_state,
+    version_number: version.version_number,
+    title: version.title
+  };
 }
 
 export function memberJourneyCards(principal) {

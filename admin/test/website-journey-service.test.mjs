@@ -28,6 +28,7 @@ import {
   createMemberMarketplaceListing,
   createMemberVaultDocument,
   createMemberVaultFolder,
+  submitMemberVaultDocumentVersion,
   declineMemberFamilyInvitation,
   getMemberArtisanAssignment,
   getMemberArtisanSubmission,
@@ -986,6 +987,9 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   });
   assert.equal(document.title, 'Private notes');
   assert.equal(document.approval_state, 'DRAFT');
+  assert.equal(document.object_key, undefined);
+  assert.equal(document.file_uploaded, false);
+  assert.equal(document.live_storage, false);
   const documentDetail = await getMemberVaultDocument(DB, contributor, document.document_id);
   assert.equal(documentDetail.title, 'Private notes');
   assert.equal(documentDetail.approval_state, 'DRAFT');
@@ -1007,6 +1011,37 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   assert.equal(listedDocuments.state, 'ready');
   assert.equal(versions.versions[0].file_uploaded, false);
   assert.equal(versions.versions[0].approval_state, 'DRAFT');
+  const submitted = await submitMemberVaultDocumentVersion(DB, contributor, {
+    requestId: 'journey-vault-submit-0001',
+    documentId: document.document_id
+  });
+  assert.equal(submitted.approval_state, 'SUBMITTED');
+  assert.equal(submitted.file_uploaded, false);
+  assert.equal(submitted.live_storage, false);
+  assert.equal(submitted.object_key, undefined);
+  const submittedVersion = await getMemberVaultDocumentVersion(DB, contributor, submitted.version_id);
+  assert.equal(submittedVersion.approval_state, 'SUBMITTED');
+  assert.equal(submittedVersion.file_uploaded, false);
+  await assert.rejects(
+    () => submitMemberVaultDocumentVersion(DB, contributor, {
+      requestId: 'journey-vault-submit-0002',
+      documentId: document.document_id
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => submitMemberVaultDocumentVersion(DB, contributor, {
+      requestId: 'journey-vault-submit-0003'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberVaultDocumentVersion(DB, contributor, {
+      requestId: 'journey-vault-submit-0004',
+      documentId: 'vault-doc-missing-document-01'
+    }),
+    (error) => error.status === 404
+  );
   await assert.rejects(
     () => listMemberVaultDocumentVersions(DB, contributor, 'vault-doc-missing-document-01'),
     (error) => error.status === 404

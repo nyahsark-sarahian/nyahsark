@@ -15,6 +15,7 @@ async function respond(assignmentId, action) {
     return;
   }
   await loadWorkspace();
+  if (payload.assignment_id) await openAssignment(payload.assignment_id);
 }
 
 function assignmentActions(item) {

@@ -331,6 +331,10 @@ Local sandbox only. `/app/cart` shows a dedicated sandbox receipt and checkout h
 
 Local sandbox only. Mixed catalog stays later because it would invent Hebrew/Jewish goods. FamilyTies now opens person, event, post, and invitation records for the signed-in member without returning invitation tokens. Artisan workspace opens assignment and time-entry records with IDV still disabled. Vault lists document version metadata only and still does not upload a file. Marketplace opens the signed-in member's TEST_ONLY interest; Hebrew `storefront_key` remains `STOREFRONT_COMMERCE_UNAVAILABLE`. Unknown ids are 404. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
 
+## DEC-047 — Member cart, artisan, and vault GET-after-POST; vault submit is metadata only
+
+Local sandbox only. `/app/cart` now GETs the created line after add/increase/decrease, GETs the catalog item panel, GETs quote after POST quote, and GETs the sandbox receipt after checkout. `/app/artisans` GETs the assignment after ACCEPT/DECLINE/REQUEST_HELP. `/app/vault` can submit a DRAFT version for approval as metadata only: `file_uploaded` false, `live_storage` false, `object_key` never returned. Retry on a submitted draft is 409. Missing document id is 400; unknown is 404. Extra query on the submit POST is 404. Vault file bytes stay later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
 ## DEC-046 — FamilyTies GET-after-POST opens created person, event, post, relationship, comment, RSVP, and space records
 
 Local sandbox only. `/app/family` now GETs the created row after POST person, event, post, relationship, comment, RSVP, invite, and invitation accept. HTTP also GETs tree after person, calendar after event, forum after post, invitations outgoing after invite, space after accept, and RSVP after NO. Invitation tokens are still never returned. Faith is never inferred. Vault file upload stays later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.

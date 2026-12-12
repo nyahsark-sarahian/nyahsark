@@ -305,6 +305,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /application-result/);
   assert.match(contractor, /data-app-state="empty"/);
   assert.match(contractor, /Live KYC is off/);
+  assert.match(contractor, /\/api\/app\/contractor\/storefronts/);
+  assert.match(contractor, /\/api\/app\/contractor\/storefront/);
+  assert.match(contractor, /storefront-result/);
+  assert.match(contractor, /Save sandbox storefront/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -746,6 +750,30 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewContractor.status, 200);
   assert.equal(new URL(observed.url).search, '?application_id=ctr-app-application-000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/application?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/storefronts?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const contractorStorefrontsPost = await proxyPublicRequest(request('/api/app/contractor/storefronts', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(contractorStorefrontsPost.status, 200);
+  const contractorStorefront = await proxyPublicRequest(
+    request('/api/app/contractor/storefront?storefront_id=ctr-sft-storefront-000000001'),
+    env
+  );
+  assert.equal(contractorStorefront.status, 200);
+  assert.equal(new URL(observed.url).search, '?storefront_id=ctr-sft-storefront-000000001');
+  const hebrewContractorStorefront = await proxyPublicRequest(
+    request('/api/app/contractor/storefront?storefront_id=ctr-sft-storefront-000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewContractorStorefront.status, 200);
+  assert.equal(new URL(observed.url).search, '?storefront_id=ctr-sft-storefront-000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/storefront?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

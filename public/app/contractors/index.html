@@ -56,6 +56,26 @@
       <h2>Application</h2>
       <p id="application-result-copy" data-surface-copy>No contractor application is open. Live KYC is off. Live payment is off.</p>
     </section>
+    <section id="storefront-list" class="panel" data-state="empty">
+      <h2>Storefronts</h2>
+      <p id="storefront-list-copy" data-surface-copy>No individual storefront is on file. Live KYC is off. Live payment is off.</p>
+    </section>
+    <form id="storefront-form" class="panel" hidden>
+      <h2>Create an individual storefront</h2>
+      <p>Sandbox DRAFT only. Not published. Payments stay off. Counsel copy is COUNSEL_COPY_PLACEHOLDER, not legal advice.</p>
+      <input name="application_id" type="hidden" required>
+      <label>Display name
+        <input name="display_name" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Slug
+        <input name="slug" type="text" required minlength="3" maxlength="48" pattern="[a-z][a-z0-9-]{2,47}" title="Lowercase letters, numbers, and hyphens">
+      </label>
+      <button class="button" type="submit">Save sandbox storefront</button>
+    </form>
+    <section id="storefront-result" class="panel" data-state="empty">
+      <h2>Storefront</h2>
+      <p id="storefront-result-copy" data-surface-copy>No contractor storefront is open. Live KYC is off. Live payment is off.</p>
+    </section>
   </main>
   <script type="module" src="/app/contractors/contractors.js"></script>
 </body>

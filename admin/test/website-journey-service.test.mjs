@@ -40,6 +40,7 @@ import {
   createMemberFamilyReunion,
   createMemberFamilyRsvp,
   applyMemberContractorQualification,
+  createMemberContractorStorefront,
   createMemberMarketplaceInterest,
   createMemberMarketplaceListing,
   archiveMemberVaultDocument,
@@ -105,6 +106,7 @@ import {
   getMemberFamilyTimeline,
   getMemberFamilyTree,
   getMemberContractorQualification,
+  getMemberContractorStorefront,
   getMemberMarketplace,
   getMemberMarketplaceInterest,
   getMemberMarketplaceListing,
@@ -137,6 +139,7 @@ import {
   listMemberFamilyReunions,
   listMemberFamilyTimelines,
   listMemberContractorQualifications,
+  listMemberContractorStorefronts,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
   listMemberVaultDocumentVersions,
@@ -2697,6 +2700,86 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberContractorQualification(DB, buyer, applied.application_id, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  const vacantStorefronts = await listMemberContractorStorefronts(DB, buyer);
+  assert.equal(vacantStorefronts.state, 'empty');
+  assert.equal(vacantStorefronts.published, false);
+  assert.equal(vacantStorefronts.kyc_live, false);
+  assert.equal(vacantStorefronts.payments_enabled, false);
+  assert.equal(vacantStorefronts.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => createMemberContractorStorefront(DB, buyer, {
+      requestId: 'journey-contractor-sft-0002',
+      applicationId: applied.application_id,
+      displayName: 'Sandbox Shop',
+      slug: 'sandbox-shop',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => createMemberContractorStorefront(DB, buyer, {
+      requestId: 'journey-contractor-sft-0003',
+      applicationId: applied.application_id,
+      displayName: 'Sandbox Shop',
+      slug: 'Bad Slug'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberContractorStorefront(DB, buyer, {
+      requestId: 'journey-contractor-sft-0004',
+      applicationId: applied.application_id,
+      displayName: '',
+      slug: 'sandbox-shop'
+    }),
+    (error) => error.status === 400
+  );
+  const createdStorefront = await createMemberContractorStorefront(DB, buyer, {
+    requestId: 'journey-contractor-sft-0001',
+    applicationId: applied.application_id,
+    displayName: 'Sandbox Shop',
+    slug: 'sandbox-shop'
+  });
+  assert.equal(createdStorefront.status, 'DRAFT');
+  assert.equal(createdStorefront.slug, 'sandbox-shop');
+  assert.equal(createdStorefront.published, false);
+  assert.equal(createdStorefront.kyc_live, false);
+  assert.equal(createdStorefront.payments_enabled, false);
+  assert.equal(createdStorefront.live, false);
+  assert.equal(createdStorefront.hebrew_invented, false);
+  assert.equal(createdStorefront.faith_inferred, false);
+  assert.equal(createdStorefront.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(createdStorefront.self, true);
+  assert.equal('account_subject' in createdStorefront, false);
+  const storefrontDetail = await getMemberContractorStorefront(DB, buyer, createdStorefront.storefront_id);
+  assert.equal(storefrontDetail.display_name, 'Sandbox Shop');
+  const listedStorefronts = await listMemberContractorStorefronts(DB, buyer);
+  assert.equal(listedStorefronts.state, 'ready');
+  assert.equal(listedStorefronts.items[0].storefront_id, createdStorefront.storefront_id);
+  const replayedStorefront = await createMemberContractorStorefront(DB, buyer, {
+    requestId: 'journey-contractor-sft-0001',
+    applicationId: applied.application_id,
+    displayName: 'Sandbox Shop',
+    slug: 'sandbox-shop'
+  });
+  assert.equal(replayedStorefront.idempotent, true);
+  await assert.rejects(
+    () => createMemberContractorStorefront(DB, buyer, {
+      requestId: 'journey-contractor-sft-0005',
+      applicationId: applied.application_id,
+      displayName: 'Second Shop',
+      slug: 'second-shop'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => getMemberContractorStorefront(DB, buyer, 'ctr-sft-missing-storefront-00001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberContractorStorefront(DB, buyer, createdStorefront.storefront_id, 'HEBREW_JEWISH'),
     (error) => error.status === 403
   );
 });

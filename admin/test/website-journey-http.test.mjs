@@ -3148,6 +3148,103 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(makerContractor.response.status, 201);
   assert.equal(makerContractor.payload.seller_type, 'ARTIST');
+  const vacantStorefronts = await call(env, '/api/app/contractor/storefronts', {token: buyer.token});
+  assert.equal(vacantStorefronts.response.status, 200);
+  assert.equal(vacantStorefronts.payload.state, 'empty');
+  assert.equal(vacantStorefronts.payload.published, false);
+  assert.equal(vacantStorefronts.payload.kyc_live, false);
+  assert.equal(vacantStorefronts.payload.payments_enabled, false);
+  assert.equal(vacantStorefronts.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal((await call(env, '/api/app/contractor/storefronts', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/storefronts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-sft-0002',
+      application_id: contractorApplied.payload.application_id,
+      display_name: 'HTTP Shop',
+      slug: 'http-shop',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/storefronts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-sft-0003',
+      application_id: contractorApplied.payload.application_id,
+      display_name: 'HTTP Shop',
+      slug: 'Bad Slug'
+    }
+  })).response.status, 400);
+  const contractorStorefront = await call(env, '/api/app/contractor/storefronts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-sft-0001',
+      application_id: contractorApplied.payload.application_id,
+      display_name: 'HTTP Shop',
+      slug: 'http-shop'
+    }
+  });
+  assert.equal(contractorStorefront.response.status, 201);
+  assert.equal(contractorStorefront.payload.status, 'DRAFT');
+  assert.equal(contractorStorefront.payload.published, false);
+  assert.equal(contractorStorefront.payload.kyc_live, false);
+  assert.equal(contractorStorefront.payload.payments_enabled, false);
+  assert.equal(contractorStorefront.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(contractorStorefront.payload.self, true);
+  assert.equal('account_subject' in contractorStorefront.payload, false);
+  assert.equal(contractorStorefront.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const storefrontDetail = await call(
+    env,
+    `/api/app/contractor/storefront?storefront_id=${contractorStorefront.payload.storefront_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(storefrontDetail.response.status, 200);
+  assert.equal(storefrontDetail.payload.slug, 'http-shop');
+  const listedStorefronts = await call(env, '/api/app/contractor/storefronts', {token: buyer.token});
+  assert.equal(listedStorefronts.response.status, 200);
+  assert.equal(listedStorefronts.payload.state, 'ready');
+  const replayedStorefront = await call(env, '/api/app/contractor/storefronts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-sft-0001',
+      application_id: contractorApplied.payload.application_id,
+      display_name: 'HTTP Shop',
+      slug: 'http-shop'
+    }
+  });
+  assert.equal(replayedStorefront.response.status, 200);
+  assert.equal(replayedStorefront.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/contractor/storefronts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-sft-0004',
+      application_id: contractorApplied.payload.application_id,
+      display_name: 'Second Shop',
+      slug: 'second-shop'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/contractor/storefront?storefront_id=${contractorStorefront.payload.storefront_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/storefront', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/storefront?storefront_id=ctr-sft-missing-storefront-00001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/storefronts?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-sft-0005',
+      application_id: contractorApplied.payload.application_id,
+      display_name: 'Query Shop',
+      slug: 'query-shop'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

@@ -3948,6 +3948,142 @@ export async function applyMemberContractorQualification(database, principal, in
   return {...result, idempotent: false};
 }
 
+function slugValue(value) {
+  if (typeof value !== 'string' || !HANDLE_PATTERN.test(value)) fail(400, 'Storefront slug is invalid');
+  return value;
+}
+
+function mapMemberContractorStorefront(row) {
+  return {
+    storefront_id: row.id || row.storefront_id,
+    application_id: row.application_id,
+    display_name: row.display_name,
+    slug: row.slug,
+    status: row.status,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    published: false,
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    counsel_copy_status: 'PLACEHOLDER',
+    self: true
+  };
+}
+
+export async function listMemberContractorStorefronts(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,application_id,display_name,slug,status
+     FROM contractor_qualification_storefronts
+     WHERE account_id=? AND storefront_key='CATHOLIC_CHRISTIAN' AND hebrew_invented=0
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.accountId).all();
+  const items = (rows.results || []).map((row) => mapMemberContractorStorefront(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    published: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    items
+  };
+}
+
+export async function getMemberContractorStorefront(database, principal, storefrontId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(storefrontId, 'Storefront');
+  const listed = await listMemberContractorStorefronts(database, principal);
+  const found = (listed.items || []).find((item) => item.storefront_id === wanted);
+  if (!found) fail(404, 'Contractor storefront not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function createMemberContractorStorefront(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  const idValue = requestId(input?.requestId);
+  const application = await getMemberContractorQualification(
+    database,
+    principal,
+    input?.applicationId || input?.application_id
+  );
+  const displayName = titleValue(input?.displayName || input?.display_name, 'Display name');
+  const slug = slugValue(input?.slug);
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.contractor-qualification.storefront.v1',
+    request_id: idValue,
+    account_id: principal.accountId,
+    application_id: application.application_id,
+    display_name: displayName,
+    slug,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    kyc_live: 0,
+    payments_enabled: 0
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM contractor_qualification_storefront_commands WHERE request_id=?'
+  ).bind(idValue).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) fail(409, 'Contractor storefront retry conflicts with the original request');
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  const storefrontId = `ctr-sft-${(await sha256Hex(`${idValue}\nstorefront`)).slice(0, 32)}`;
+  const commandId = `ctr-sfc-${(await sha256Hex(`${idValue}\ncommand`)).slice(0, 32)}`;
+  const result = mapMemberContractorStorefront({
+    id: storefrontId,
+    application_id: application.application_id,
+    display_name: displayName,
+    slug,
+    status: 'DRAFT'
+  });
+  try {
+    await database.batch([
+      database.prepare(
+        `INSERT INTO contractor_qualification_storefronts(
+          id,application_id,account_id,display_name,slug,storefront_key,status,published,
+          kyc_live,payments_enabled,live,hebrew_invented,faith_inferred,counsel_placeholder,
+          request_id,request_hash
+        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,'COUNSEL_COPY_PLACEHOLDER',?,?)`
+      ).bind(
+        storefrontId,
+        application.application_id,
+        principal.accountId,
+        displayName,
+        slug,
+        idValue,
+        requestHash
+      ),
+      database.prepare(
+        `INSERT INTO contractor_qualification_storefront_commands(
+          id,storefront_id,account_id,request_id,request_hash,action,result_json
+        ) VALUES(?,?,?,?,?,'CREATE_STOREFRONT',?)`
+      ).bind(commandId, storefrontId, principal.accountId, idValue, requestHash, JSON.stringify(result))
+    ]);
+  } catch (error) {
+    if (error?.status) throw error;
+    const message = String(error);
+    if (message.includes('contractor_qualification_storefronts.slug')) fail(409, 'Storefront slug already exists');
+    if (message.includes('UNIQUE')) fail(409, 'Contractor storefront already exists');
+    throw error;
+  }
+  return {...result, idempotent: false};
+}
+
 export function memberJourneyCards(principal) {
   const cards = [];
   const roles = principal?.roles || [];

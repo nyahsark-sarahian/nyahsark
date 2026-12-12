@@ -131,6 +131,9 @@ import {
   getMemberCharityComparison,
   getMemberCharityInquiry,
   getMemberCharityProgram,
+  getMemberCyberCheck,
+  getMemberCyberGuidance,
+  getMemberCyberModule,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -184,6 +187,9 @@ import {
   listMemberCharityComparisons,
   listMemberCharityInquiries,
   listMemberCharityPrograms,
+  listMemberCyberChecks,
+  listMemberCyberGuidance,
+  listMemberCyberModules,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -194,12 +200,15 @@ import {
   publishMemberSacramentalCustodian,
   publishMemberCatholicCharity,
   publishMemberCharityProgram,
+  publishMemberCyberGuidance,
+  publishMemberCyberModule,
   recordMemberSafeguardingReferral,
   registerMemberVerifiedAnnouncement,
   submitMemberAccommodationRequest,
   submitMemberSafeguardingReport,
   submitMemberSacramentalRecordRequest,
   submitMemberCharityInquiry,
+  submitMemberCyberCheck,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -4141,6 +4150,150 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberCharityInquiry(DB, buyer, 'chn-inq-missing-inquiry-00002'),
+    (error) => error.status === 404
+  );
+  const vacantCoachModules = await listMemberCyberModules(DB, buyer);
+  assert.equal(vacantCoachModules.state, 'empty');
+  assert.equal(vacantCoachModules.safety_guaranteed, false);
+  assert.equal(vacantCoachModules.live_email, false);
+  assert.equal(vacantCoachModules.automated_account_action, false);
+  assert.equal(vacantCoachModules.can_publish, false);
+  await assert.rejects(
+    () => publishMemberCyberModule(DB, buyer, {
+      requestId: 'journey-cyc-mod-0000001',
+      publicSlug: 'spot-phishing-journey',
+      title: 'Spot phishing messages',
+      summary: 'Learn common signs of phishing without sharing passwords.',
+      topic: 'PHISHING'
+    }),
+    (error) => error.status === 403
+  );
+  const coachModule = await publishMemberCyberModule(DB, ownerReady, {
+    requestId: 'journey-cyc-mod-0000001',
+    publicSlug: 'spot-phishing-journey',
+    title: 'Spot phishing messages',
+    summary: 'Learn common signs of phishing without sharing passwords.',
+    topic: 'PHISHING'
+  });
+  assert.equal(coachModule.status, 'PUBLISHED');
+  assert.equal(coachModule.safety_guaranteed, false);
+  assert.equal(coachModule.self, true);
+  assert.equal('content_hash' in coachModule, false);
+  const coachModuleDetail = await getMemberCyberModule(DB, buyer, coachModule.module_id);
+  assert.equal(coachModuleDetail.public_slug, 'spot-phishing-journey');
+  const listedCoachModules = await listMemberCyberModules(DB, buyer, 'PHISHING');
+  assert.equal(listedCoachModules.state, 'ready');
+  const replayedCoachModule = await publishMemberCyberModule(DB, ownerReady, {
+    requestId: 'journey-cyc-mod-0000001',
+    publicSlug: 'spot-phishing-journey',
+    title: 'Spot phishing messages',
+    summary: 'Learn common signs of phishing without sharing passwords.',
+    topic: 'PHISHING'
+  });
+  assert.equal(replayedCoachModule.idempotent, true);
+  await assert.rejects(
+    () => publishMemberCyberModule(DB, ownerReady, {
+      requestId: 'journey-cyc-mod-0000003',
+      publicSlug: 'spot-phishing-journey',
+      title: 'Duplicate slug',
+      summary: 'Duplicate public slug is refused.',
+      topic: 'PHISHING'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => listMemberCyberModules(DB, buyer, undefined, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberCyberModule(DB, buyer, 'cyc-mod-missing-module-00002'),
+    (error) => error.status === 404
+  );
+  const vacantCoachGuidance = await listMemberCyberGuidance(DB, buyer);
+  assert.equal(vacantCoachGuidance.state, 'empty');
+  await assert.rejects(
+    () => publishMemberCyberGuidance(DB, buyer, {
+      requestId: 'journey-cyc-gde-0000001',
+      publicSlug: 'high-risk-journey',
+      title: 'High-risk message guidance',
+      riskLevel: 'HIGH',
+      guidanceBody: 'Do not click links or send money. Report the message to a trusted contact.'
+    }),
+    (error) => error.status === 403
+  );
+  const coachGuidance = await publishMemberCyberGuidance(DB, ownerReady, {
+    requestId: 'journey-cyc-gde-0000001',
+    publicSlug: 'high-risk-journey',
+    title: 'High-risk message guidance',
+    riskLevel: 'HIGH',
+    guidanceBody: 'Do not click links or send money. Report the message to a trusted contact.'
+  });
+  assert.equal(coachGuidance.status, 'PUBLISHED');
+  assert.equal(coachGuidance.automated_account_action, false);
+  assert.equal('content_hash' in coachGuidance, false);
+  const coachGuidanceDetail = await getMemberCyberGuidance(DB, buyer, coachGuidance.guidance_id);
+  assert.equal(coachGuidanceDetail.risk_level, 'HIGH');
+  const listedCoachGuidance = await listMemberCyberGuidance(DB, buyer, 'HIGH');
+  assert.equal(listedCoachGuidance.state, 'ready');
+  const replayedCoachGuidance = await publishMemberCyberGuidance(DB, ownerReady, {
+    requestId: 'journey-cyc-gde-0000001',
+    publicSlug: 'high-risk-journey',
+    title: 'High-risk message guidance',
+    riskLevel: 'HIGH',
+    guidanceBody: 'Do not click links or send money. Report the message to a trusted contact.'
+  });
+  assert.equal(replayedCoachGuidance.idempotent, true);
+  await assert.rejects(
+    () => getMemberCyberGuidance(DB, buyer, 'cyc-gde-missing-guide-000002'),
+    (error) => error.status === 404
+  );
+  const vacantCoachChecks = await listMemberCyberChecks(DB, buyer);
+  assert.equal(vacantCoachChecks.state, 'empty');
+  const coachCheck = await submitMemberCyberCheck(DB, buyer, {
+    requestId: 'journey-cyc-chk-0000001',
+    channel: 'CHAT',
+    redactedExcerpt: 'Please click here immediately and verify your password or your account will be suspended.'
+  });
+  assert.equal(coachCheck.status, 'ASSESSED');
+  assert.equal(coachCheck.assessed_risk, 'HIGH');
+  assert.equal(coachCheck.safety_guaranteed, false);
+  assert.equal(coachCheck.live_email, false);
+  assert.equal(coachCheck.automated_account_action, false);
+  assert.equal(coachCheck.exploit_payload, false);
+  assert.equal(coachCheck.self, true);
+  assert.equal('requester_subject' in coachCheck, false);
+  assert.equal('content_hash' in coachCheck, false);
+  const coachCheckDetail = await getMemberCyberCheck(DB, buyer, coachCheck.check_id);
+  assert.equal(coachCheckDetail.redacted_excerpt.includes('click here immediately'), true);
+  assert.equal('redacted_excerpt' in (await listMemberCyberChecks(DB, buyer)).items[0], false);
+  const listedCoachChecks = await listMemberCyberChecks(DB, buyer);
+  assert.equal(listedCoachChecks.state, 'ready');
+  const replayedCoachCheck = await submitMemberCyberCheck(DB, buyer, {
+    requestId: 'journey-cyc-chk-0000001',
+    channel: 'CHAT',
+    redactedExcerpt: 'Please click here immediately and verify your password or your account will be suspended.'
+  });
+  assert.equal(replayedCoachCheck.idempotent, true);
+  await assert.rejects(
+    () => submitMemberCyberCheck(DB, buyer, {
+      requestId: 'journey-cyc-chk-0000002',
+      channel: 'CHAT',
+      redactedExcerpt: 'Hebrew storefront is refused.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberCyberCheck(DB, buyer, {
+      requestId: 'journey-cyc-chk-0000003',
+      channel: 'CHAT',
+      redactedExcerpt: 'Screenshots are refused.',
+      photo: 'screenshot.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberCyberCheck(DB, buyer, 'cyc-chk-missing-check-0000002'),
     (error) => error.status === 404
   );
 });

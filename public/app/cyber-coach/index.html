@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic cyber coach for redacted message checks, published guidance, and learning modules. No safety guarantee, live email, or live payment.">
+  <title>Cyber coach | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-cyber-coach">
+  <a class="skip" href="#workspace">Skip to cyber coach</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/catholic-charities">Catholic charities</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 15 · Sandbox</p>
+    <h1>Cyber coach</h1>
+    <p class="help">Identify suspicious messages from a redacted excerpt, read published guidance, and learn sandbox cybersecurity practices. This does not guarantee a message is safe. Do not paste passwords, one-time codes, or bank details. Live email is off. Automated account action is off. Screenshots are refused. Faith is never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading cyber coach…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading cyber coach…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <section id="module-list" class="panel" data-state="empty">
+      <h2>Learning modules</h2>
+      <p id="module-list-copy" data-surface-copy>No published learning modules are listed. This does not guarantee a message is safe.</p>
+    </section>
+    <section id="module-result" class="panel" data-state="empty">
+      <h2>Module</h2>
+      <p id="module-result-copy" data-surface-copy>No cyber learning module is open.</p>
+    </section>
+    <form id="publish-module-form" class="panel" hidden>
+      <h2>Publish a module</h2>
+      <p>Owner-only sandbox publish. This is education only.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Summary
+        <textarea name="summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Topic
+        <select name="topic" required>
+          <option value="PHISHING">Phishing</option>
+          <option value="PASSWORDS">Passwords</option>
+          <option value="DEVICES">Devices</option>
+          <option value="PRIVACY">Privacy</option>
+          <option value="REPORTING">Reporting</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Publish module</button>
+    </form>
+    <section id="guidance-list" class="panel" data-state="empty">
+      <h2>Published guidance</h2>
+      <p id="guidance-list-copy" data-surface-copy>No published guidance is listed. This does not guarantee a message is safe.</p>
+    </section>
+    <section id="guidance-result" class="panel" data-state="empty">
+      <h2>Guidance</h2>
+      <p id="guidance-result-copy" data-surface-copy>No cyber guidance is open.</p>
+    </section>
+    <form id="publish-guidance-form" class="panel" hidden>
+      <h2>Publish guidance</h2>
+      <p>Owner-only sandbox publish. Automated account action is off.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Risk level
+        <select name="risk_level" required>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="LOW">Low</option>
+          <option value="UNKNOWN">Unknown</option>
+        </select>
+      </label>
+      <label>Guidance body
+        <textarea name="guidance_body" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Publish guidance</button>
+    </form>
+    <form id="check-form" class="panel">
+      <h2>Identify a suspicious message</h2>
+      <p>Paste a redacted excerpt only. Screenshots are refused. Live email is off. This does not guarantee a message is safe.</p>
+      <label>Channel
+        <select name="channel" required>
+          <option value="CHAT">Chat</option>
+          <option value="EMAIL">Email message source</option>
+          <option value="SMS">SMS</option>
+          <option value="SOCIAL">Social</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <label>Redacted excerpt
+        <textarea name="redacted_excerpt" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Assess excerpt</button>
+    </form>
+    <section id="check-list" class="panel" data-state="empty">
+      <h2>Your checks</h2>
+      <p id="check-list-copy" data-surface-copy>No message checks are listed. This does not guarantee a message is safe.</p>
+    </section>
+    <section id="check-result" class="panel" data-state="empty">
+      <h2>Check</h2>
+      <p id="check-result-copy" data-surface-copy>No cyber check is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/cyber-coach/cyber-coach.js"></script>
+</body>
+</html>

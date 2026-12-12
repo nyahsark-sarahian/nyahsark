@@ -4875,6 +4875,210 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       preferred_contact: 'IN_APP'
     }
   })).response.status, 404);
+  const vacantCoachModules = await call(env, '/api/app/cyber-coach/modules', {token: buyer.token});
+  assert.equal(vacantCoachModules.response.status, 200);
+  assert.equal(vacantCoachModules.payload.state, 'empty');
+  assert.equal(vacantCoachModules.payload.safety_guaranteed, false);
+  assert.equal(vacantCoachModules.payload.live_email, false);
+  assert.equal(vacantCoachModules.payload.automated_account_action, false);
+  assert.equal(vacantCoachModules.payload.can_publish, false);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cyc-mod-0000001',
+      public_slug: 'spot-phishing-http',
+      title: 'Spot phishing messages',
+      summary: 'Learn common signs of phishing without sharing passwords.',
+      topic: 'PHISHING'
+    }
+  })).response.status, 403);
+  const coachModule = await call(env, '/api/app/cyber-coach/modules', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cyc-mod-0000001',
+      public_slug: 'spot-phishing-http',
+      title: 'Spot phishing messages',
+      summary: 'Learn common signs of phishing without sharing passwords.',
+      topic: 'PHISHING'
+    }
+  });
+  assert.equal(coachModule.response.status, 201);
+  assert.equal(coachModule.payload.safety_guaranteed, false);
+  assert.equal(coachModule.payload.self, true);
+  assert.equal('content_hash' in coachModule.payload, false);
+  const coachModuleDetail = await call(
+    env,
+    `/api/app/cyber-coach/module?module_id=${coachModule.payload.module_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(coachModuleDetail.response.status, 200);
+  assert.equal(coachModuleDetail.payload.public_slug, 'spot-phishing-http');
+  const listedCoachModules = await call(
+    env,
+    '/api/app/cyber-coach/modules?topic=PHISHING',
+    {token: buyer.token}
+  );
+  assert.equal(listedCoachModules.payload.state, 'ready');
+  const replayedCoachModule = await call(env, '/api/app/cyber-coach/modules', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cyc-mod-0000001',
+      public_slug: 'spot-phishing-http',
+      title: 'Spot phishing messages',
+      summary: 'Learn common signs of phishing without sharing passwords.',
+      topic: 'PHISHING'
+    }
+  });
+  assert.equal(replayedCoachModule.response.status, 200);
+  assert.equal(replayedCoachModule.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cyc-mod-0000003',
+      public_slug: 'spot-phishing-http',
+      title: 'Duplicate slug',
+      summary: 'Duplicate public slug is refused.',
+      topic: 'PHISHING'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/cyber-coach/module?module_id=${coachModule.payload.module_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/cyber-coach/module', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/module?module_id=cyc-mod-missing-module-00002', {token: buyer.token})).response.status, 404);
+  const vacantCoachGuidance = await call(env, '/api/app/cyber-coach/guidance', {token: buyer.token});
+  assert.equal(vacantCoachGuidance.response.status, 200);
+  assert.equal(vacantCoachGuidance.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/cyber-coach/guidance', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cyc-gde-0000001',
+      public_slug: 'high-risk-http',
+      title: 'High-risk message guidance',
+      risk_level: 'HIGH',
+      guidance_body: 'Do not click links or send money. Report the message to a trusted contact.'
+    }
+  })).response.status, 403);
+  const coachGuidance = await call(env, '/api/app/cyber-coach/guidance', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cyc-gde-0000001',
+      public_slug: 'high-risk-http',
+      title: 'High-risk message guidance',
+      risk_level: 'HIGH',
+      guidance_body: 'Do not click links or send money. Report the message to a trusted contact.'
+    }
+  });
+  assert.equal(coachGuidance.response.status, 201);
+  assert.equal(coachGuidance.payload.automated_account_action, false);
+  const coachGuidanceDetail = await call(
+    env,
+    `/api/app/cyber-coach/guide?guidance_id=${coachGuidance.payload.guidance_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(coachGuidanceDetail.response.status, 200);
+  assert.equal(coachGuidanceDetail.payload.risk_level, 'HIGH');
+  const listedCoachGuidance = await call(
+    env,
+    '/api/app/cyber-coach/guidance?risk_level=HIGH',
+    {token: buyer.token}
+  );
+  assert.equal(listedCoachGuidance.payload.state, 'ready');
+  const replayedCoachGuidance = await call(env, '/api/app/cyber-coach/guidance', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cyc-gde-0000001',
+      public_slug: 'high-risk-http',
+      title: 'High-risk message guidance',
+      risk_level: 'HIGH',
+      guidance_body: 'Do not click links or send money. Report the message to a trusted contact.'
+    }
+  });
+  assert.equal(replayedCoachGuidance.response.status, 200);
+  assert.equal(replayedCoachGuidance.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/cyber-coach/guide', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/guide?guidance_id=cyc-gde-missing-guide-000002', {token: buyer.token})).response.status, 404);
+  const vacantCoachChecks = await call(env, '/api/app/cyber-coach/checks', {token: buyer.token});
+  assert.equal(vacantCoachChecks.response.status, 200);
+  assert.equal(vacantCoachChecks.payload.state, 'empty');
+  const coachCheck = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cyc-chk-0000001',
+      channel: 'CHAT',
+      redacted_excerpt: 'Please click here immediately and verify your password or your account will be suspended.'
+    }
+  });
+  assert.equal(coachCheck.response.status, 201);
+  assert.equal(coachCheck.payload.status, 'ASSESSED');
+  assert.equal(coachCheck.payload.assessed_risk, 'HIGH');
+  assert.equal(coachCheck.payload.safety_guaranteed, false);
+  assert.equal(coachCheck.payload.live_email, false);
+  assert.equal(coachCheck.payload.automated_account_action, false);
+  assert.equal(coachCheck.payload.exploit_payload, false);
+  assert.equal('requester_subject' in coachCheck.payload, false);
+  const coachCheckDetail = await call(
+    env,
+    `/api/app/cyber-coach/check?check_id=${coachCheck.payload.check_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(coachCheckDetail.response.status, 200);
+  assert.match(coachCheckDetail.payload.redacted_excerpt, /click here immediately/);
+  const listedCoachChecks = await call(env, '/api/app/cyber-coach/checks', {token: buyer.token});
+  assert.equal(listedCoachChecks.payload.state, 'ready');
+  assert.equal('redacted_excerpt' in listedCoachChecks.payload.items[0], false);
+  const replayedCoachCheck = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cyc-chk-0000001',
+      channel: 'CHAT',
+      redacted_excerpt: 'Please click here immediately and verify your password or your account will be suspended.'
+    }
+  });
+  assert.equal(replayedCoachCheck.response.status, 200);
+  assert.equal(replayedCoachCheck.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cyc-chk-0000002',
+      channel: 'CHAT',
+      redacted_excerpt: 'Hebrew storefront is refused.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cyc-chk-0000003',
+      channel: 'CHAT',
+      redacted_excerpt: 'Screenshots are refused.',
+      photo: 'screenshot.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/check', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/check?check_id=cyc-chk-missing-check-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cyc-chk-0000004',
+      channel: 'CHAT',
+      redacted_excerpt: 'Extra query refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

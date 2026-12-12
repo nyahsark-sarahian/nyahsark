@@ -72,6 +72,13 @@ import {
   publishCharityProgram,
   submitCharityAssistanceInquiry
 } from './catholic-charity-navigator-service.js';
+import {
+  getCyberCheck,
+  listCyberLearningModules,
+  publishCyberGuidance,
+  publishCyberLearningModule,
+  submitCyberCheck
+} from './cyber-coach-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5205,6 +5212,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/safeguarding', title: 'Safeguarding portal', permission: 'app:safeguarding:read'});
   cards.push({href: '/app/sacramental-records', title: 'Sacramental records', permission: 'app:sacramental:read'});
   cards.push({href: '/app/catholic-charities', title: 'Catholic charities', permission: 'app:charity:read'});
+  cards.push({href: '/app/cyber-coach', title: 'Cyber coach', permission: 'app:cyber:read'});
   return cards;
 }
 
@@ -5909,6 +5917,246 @@ export async function submitMemberCharityInquiry(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberCharityInquiry(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const CYBER_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const CYBER_TOPICS = new Set(['PHISHING', 'PASSWORDS', 'DEVICES', 'PRIVACY', 'REPORTING', 'OTHER']);
+const CYBER_RISKS = new Set(['LOW', 'MEDIUM', 'HIGH', 'UNKNOWN']);
+
+function cyberFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    safety_guaranteed: false,
+    automated_account_action: false,
+    exploit_payload: false,
+    live_email: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    dispatch_promised: false,
+    legal_copy: CYBER_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberCyberModule(row) {
+  return {
+    module_id: row.module_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    summary: row.summary,
+    topic: row.topic,
+    status: row.status,
+    ...cyberFlags()
+  };
+}
+
+function mapMemberCyberGuidance(row) {
+  return {
+    guidance_id: row.guidance_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    risk_level: row.risk_level,
+    guidance_body: row.guidance_body,
+    status: row.status,
+    ...cyberFlags()
+  };
+}
+
+function mapMemberCyberCheck(row, {includeExcerpt = false} = {}) {
+  const mapped = {
+    check_id: row.check_id || row.id,
+    channel: row.channel,
+    assessed_risk: row.assessed_risk,
+    guidance_id: row.guidance_id || null,
+    guidance_title: row.guidance_title || null,
+    guidance_body: row.guidance_body || null,
+    status: row.status,
+    ...cyberFlags()
+  };
+  if (includeExcerpt) mapped.redacted_excerpt = row.redacted_excerpt;
+  return mapped;
+}
+
+export async function listMemberCyberModules(database, principal, topic, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cyber:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (topic) {
+    if (!CYBER_TOPICS.has(topic)) fail(400, 'Topic is invalid');
+  }
+  const listed = await listCyberLearningModules(database);
+  const items = (listed.items || [])
+    .map((row) => mapMemberCyberModule(row))
+    .filter((item) => !topic || item.topic === topic);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...cyberFlags(),
+    items
+  };
+}
+
+export async function getMemberCyberModule(database, principal, moduleId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cyber:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(moduleId, 'Module');
+  const listed = await listMemberCyberModules(database, principal);
+  const found = (listed.items || []).find((item) => item.module_id === wanted);
+  if (!found) fail(404, 'Cyber learning module not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberCyberModule(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cyber:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishCyberLearningModule(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      summary: input?.summary,
+      topic: input?.topic
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Cyber learning module already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberCyberModule(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCyberGuidance(database, principal, riskLevel, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cyber:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (riskLevel) {
+    if (!CYBER_RISKS.has(riskLevel)) fail(400, 'Risk level is invalid');
+  }
+  let sql = `SELECT id,public_slug,title,risk_level,guidance_body,status
+             FROM cyber_guidance_versions WHERE status='PUBLISHED'`;
+  const binds = [];
+  if (riskLevel) {
+    sql += ' AND risk_level=?';
+    binds.push(riskLevel);
+  }
+  sql += ' ORDER BY risk_level,title,id';
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  const items = (rows.results || []).map((row) => mapMemberCyberGuidance(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...cyberFlags(),
+    items
+  };
+}
+
+export async function getMemberCyberGuidance(database, principal, guidanceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cyber:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(guidanceId, 'Guidance');
+  const listed = await listMemberCyberGuidance(database, principal);
+  const found = (listed.items || []).find((item) => item.guidance_id === wanted);
+  if (!found) fail(404, 'Cyber guidance not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberCyberGuidance(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cyber:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishCyberGuidance(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      riskLevel: input?.riskLevel || input?.risk_level,
+      guidanceBody: input?.guidanceBody || input?.guidance_body
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Cyber guidance already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberCyberGuidance(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCyberChecks(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cyber:check');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,channel,assessed_risk,guidance_id,status
+     FROM cyber_check_submissions
+     WHERE requester_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberCyberCheck(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...cyberFlags(),
+    items
+  };
+}
+
+export async function getMemberCyberCheck(database, principal, checkId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cyber:check');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(checkId, 'Check');
+  const row = await getCyberCheck(database, wanted, memberActor(principal));
+  const excerpt = await database.prepare(
+    'SELECT redacted_excerpt FROM cyber_check_submissions WHERE id=?'
+  ).bind(wanted).first();
+  return {
+    state: 'ready',
+    ...mapMemberCyberCheck({...row, redacted_excerpt: excerpt?.redacted_excerpt}, {includeExcerpt: true})
+  };
+}
+
+export async function submitMemberCyberCheck(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cyber:check');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await submitCyberCheck(database, {
+    requestId: input?.requestId,
+    channel: input?.channel,
+    redactedExcerpt: input?.redactedExcerpt || input?.redacted_excerpt
+  }, memberActor(principal));
+  return {
+    ...mapMemberCyberCheck(result),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

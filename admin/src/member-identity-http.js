@@ -196,6 +196,15 @@ import {
   publishMemberCatholicCharity,
   publishMemberCharityProgram,
   submitMemberCharityInquiry,
+  getMemberCyberCheck,
+  getMemberCyberGuidance,
+  getMemberCyberModule,
+  listMemberCyberChecks,
+  listMemberCyberGuidance,
+  listMemberCyberModules,
+  publishMemberCyberGuidance,
+  publishMemberCyberModule,
+  submitMemberCyberCheck,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -385,7 +394,13 @@ const MEMBER_PATHS = new Set([
   '/api/app/catholic-charities/comparisons',
   '/api/app/catholic-charities/comparison',
   '/api/app/catholic-charities/inquiries',
-  '/api/app/catholic-charities/inquiry'
+  '/api/app/catholic-charities/inquiry',
+  '/api/app/cyber-coach/modules',
+  '/api/app/cyber-coach/module',
+  '/api/app/cyber-coach/guidance',
+  '/api/app/cyber-coach/guide',
+  '/api/app/cyber-coach/checks',
+  '/api/app/cyber-coach/check'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -491,7 +506,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/catholic-charities/programs',
   '/api/app/catholic-charities/program',
   '/api/app/catholic-charities/comparison',
-  '/api/app/catholic-charities/inquiry'
+  '/api/app/catholic-charities/inquiry',
+  '/api/app/cyber-coach/modules',
+  '/api/app/cyber-coach/module',
+  '/api/app/cyber-coach/guidance',
+  '/api/app/cyber-coach/guide',
+  '/api/app/cyber-coach/check'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -534,7 +554,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/catholic-charities/programs',
   '/api/app/catholic-charities/program',
   '/api/app/catholic-charities/comparison',
-  '/api/app/catholic-charities/inquiry'
+  '/api/app/catholic-charities/inquiry',
+  '/api/app/cyber-coach/modules',
+  '/api/app/cyber-coach/module',
+  '/api/app/cyber-coach/guidance',
+  '/api/app/cyber-coach/guide',
+  '/api/app/cyber-coach/check'
 ]);
 
 function equalSecret(provided, expected) {
@@ -2532,6 +2557,126 @@ async function dispatchMember(request, env, url) {
       programId: body.program_id,
       needSummary: body.need_summary,
       preferredContact: body.preferred_contact,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cyber-coach/modules') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCyberModules(
+      env.DB,
+      principal,
+      url.searchParams.get('topic'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cyber-coach/module') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCyberModule(
+      env.DB,
+      principal,
+      url.searchParams.get('module_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cyber-coach/modules') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberCyberModule(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      summary: body.summary,
+      topic: body.topic,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cyber-coach/guidance') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCyberGuidance(
+      env.DB,
+      principal,
+      url.searchParams.get('risk_level'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cyber-coach/guide') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCyberGuidance(
+      env.DB,
+      principal,
+      url.searchParams.get('guidance_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cyber-coach/guidance') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberCyberGuidance(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      riskLevel: body.risk_level,
+      guidanceBody: body.guidance_body,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cyber-coach/checks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCyberChecks(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cyber-coach/check') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCyberCheck(
+      env.DB,
+      principal,
+      url.searchParams.get('check_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cyber-coach/checks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberCyberCheck(env.DB, principal, {
+      requestId: body.request_id,
+      channel: body.channel,
+      redactedExcerpt: body.redacted_excerpt,
       photo: body.photo,
       image: body.image,
       file: body.file,

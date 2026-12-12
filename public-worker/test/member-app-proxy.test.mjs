@@ -108,7 +108,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/sacramental-records/sacramental-records.js', import.meta.url), 'utf8');
   const charities = readFileSync(new URL('../../public/app/catholic-charities/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/catholic-charities/catholic-charities.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities;
+  const cyber = readFileSync(new URL('../../public/app/cyber-coach/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/cyber-coach/cyber-coach.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -364,6 +366,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /\/app\/safeguarding/);
   assert.match(html, /\/app\/sacramental-records/);
   assert.match(html, /\/app\/catholic-charities/);
+  assert.match(html, /\/app\/cyber-coach/);
   assert.match(verified, /\/api\/app\/verified\/checks/);
   assert.match(verified, /\/api\/app\/verified\/check/);
   assert.match(verified, /\/api\/app\/verified\/reviews/);
@@ -425,6 +428,17 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(charities, /data-app-state="empty"/);
   assert.match(charities, /IN_APP/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(charities), false);
+  assert.match(cyber, /\/api\/app\/cyber-coach\/modules/);
+  assert.match(cyber, /\/api\/app\/cyber-coach\/module/);
+  assert.match(cyber, /\/api\/app\/cyber-coach\/guidance/);
+  assert.match(cyber, /\/api\/app\/cyber-coach\/guide/);
+  assert.match(cyber, /\/api\/app\/cyber-coach\/checks/);
+  assert.match(cyber, /\/api\/app\/cyber-coach\/check/);
+  assert.match(cyber, /This does not guarantee a message is safe/);
+  assert.match(cyber, /Live email is off/);
+  assert.match(cyber, /Automated account action is off/);
+  assert.match(cyber, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(cyber), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1325,6 +1339,55 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewCharityInquiry.status, 200);
   assert.equal(new URL(observed.url).search, '?inquiry_id=chn-inq-inquiry-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/inquiry?foo=1'), env)).status, 404);
+  const cyberModules = await proxyPublicRequest(request('/api/app/cyber-coach/modules'), env);
+  assert.equal(cyberModules.status, 200);
+  const cyberModulesTopic = await proxyPublicRequest(
+    request('/api/app/cyber-coach/modules?topic=PHISHING'),
+    env
+  );
+  assert.equal(cyberModulesTopic.status, 200);
+  assert.equal(new URL(observed.url).search, '?topic=PHISHING');
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/modules?foo=1'), env)).status, 404);
+  const cyberModule = await proxyPublicRequest(
+    request('/api/app/cyber-coach/module?module_id=cyc-mod-module-0000000001'),
+    env
+  );
+  assert.equal(cyberModule.status, 200);
+  assert.equal(new URL(observed.url).search, '?module_id=cyc-mod-module-0000000001');
+  const cyberGuidance = await proxyPublicRequest(request('/api/app/cyber-coach/guidance'), env);
+  assert.equal(cyberGuidance.status, 200);
+  const cyberGuidanceRisk = await proxyPublicRequest(
+    request('/api/app/cyber-coach/guidance?risk_level=HIGH'),
+    env
+  );
+  assert.equal(cyberGuidanceRisk.status, 200);
+  assert.equal(new URL(observed.url).search, '?risk_level=HIGH');
+  const cyberGuide = await proxyPublicRequest(
+    request('/api/app/cyber-coach/guide?guidance_id=cyc-gde-guidance-000000001'),
+    env
+  );
+  assert.equal(cyberGuide.status, 200);
+  assert.equal(new URL(observed.url).search, '?guidance_id=cyc-gde-guidance-000000001');
+  const cyberChecks = await proxyPublicRequest(request('/api/app/cyber-coach/checks'), env);
+  assert.equal(cyberChecks.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/checks?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const cyberCheck = await proxyPublicRequest(
+    request('/api/app/cyber-coach/check?check_id=cyc-chk-check-000000000001'),
+    env
+  );
+  assert.equal(cyberCheck.status, 200);
+  assert.equal(new URL(observed.url).search, '?check_id=cyc-chk-check-000000000001');
+  const hebrewCyberCheck = await proxyPublicRequest(
+    request('/api/app/cyber-coach/check?check_id=cyc-chk-check-000000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewCyberCheck.status, 200);
+  assert.equal(new URL(observed.url).search, '?check_id=cyc-chk-check-000000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/check?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

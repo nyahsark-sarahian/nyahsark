@@ -252,6 +252,12 @@ function publicRoute(pathname, method) {
       '/api/app/catholic-charities/comparison': ['GET'],
       '/api/app/catholic-charities/inquiries': ['GET', 'POST'],
       '/api/app/catholic-charities/inquiry': ['GET'],
+      '/api/app/cyber-coach/modules': ['GET', 'POST'],
+      '/api/app/cyber-coach/module': ['GET'],
+      '/api/app/cyber-coach/guidance': ['GET', 'POST'],
+      '/api/app/cyber-coach/guide': ['GET'],
+      '/api/app/cyber-coach/checks': ['GET', 'POST'],
+      '/api/app/cyber-coach/check': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -704,7 +710,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/catholic-charities/programs',
       '/api/app/catholic-charities/program',
       '/api/app/catholic-charities/comparison',
-      '/api/app/catholic-charities/inquiry'
+      '/api/app/catholic-charities/inquiry',
+      '/api/app/cyber-coach/modules',
+      '/api/app/cyber-coach/module',
+      '/api/app/cyber-coach/guidance',
+      '/api/app/cyber-coach/guide',
+      '/api/app/cyber-coach/check'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1236,6 +1247,85 @@ function sanitizedMemberAppSearch(url) {
       return `?inquiry_id=${encodeURIComponent(inquiryId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?inquiry_id=${encodeURIComponent(inquiryId)}`;
+  }
+  if (url.pathname === '/api/app/cyber-coach/modules') {
+    const allowed = new Set(['topic', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    const topic = params.get('topic');
+    if (params.has('topic')) {
+      if (params.getAll('topic').length !== 1) return null;
+      if (!['PHISHING', 'PASSWORDS', 'DEVICES', 'PRIVACY', 'REPORTING', 'OTHER'].includes(topic)) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (topic) parts.push(`topic=${encodeURIComponent(topic)}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/cyber-coach/guidance') {
+    const allowed = new Set(['risk_level', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    const risk = params.get('risk_level');
+    if (params.has('risk_level')) {
+      if (params.getAll('risk_level').length !== 1) return null;
+      if (!['LOW', 'MEDIUM', 'HIGH', 'UNKNOWN'].includes(risk)) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (risk) parts.push(`risk_level=${encodeURIComponent(risk)}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/cyber-coach/module') {
+    const moduleId = params.get('module_id');
+    if (!moduleId || params.getAll('module_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(moduleId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?module_id=${encodeURIComponent(moduleId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?module_id=${encodeURIComponent(moduleId)}`;
+  }
+  if (url.pathname === '/api/app/cyber-coach/guide') {
+    const guidanceId = params.get('guidance_id');
+    if (!guidanceId || params.getAll('guidance_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(guidanceId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?guidance_id=${encodeURIComponent(guidanceId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?guidance_id=${encodeURIComponent(guidanceId)}`;
+  }
+  if (url.pathname === '/api/app/cyber-coach/check') {
+    const checkId = params.get('check_id');
+    if (!checkId || params.getAll('check_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(checkId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?check_id=${encodeURIComponent(checkId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?check_id=${encodeURIComponent(checkId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

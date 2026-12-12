@@ -46,6 +46,7 @@ import {
   getMemberFamilyInvitation,
   getMemberFamilyPerson,
   getMemberFamilyPost,
+  getMemberFamilyProposal,
   getMemberFamilyRelationship,
   getMemberFamilyReunion,
   getMemberFamilyReunionExpense,
@@ -68,6 +69,7 @@ import {
   listMemberArtisanTimeEntries,
   listMemberCatholicCatalog,
   listMemberFamilyInvitations,
+  listMemberFamilyProposals,
   listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
   listMemberMarketplaceListings,
@@ -84,6 +86,7 @@ import {
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   rsvpMemberFamilyReunion,
+  submitMemberFamilyProposal,
   sandboxMemberCheckout,
   setMemberCatholicCartLineQuantity,
   voteMemberFamilyReunionLocation
@@ -830,6 +833,46 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     }),
     (error) => error.status === 400
   );
+  const emptyProposals = await listMemberFamilyProposals(DB, contributor, family.family_id);
+  assert.equal(emptyProposals.state, 'empty');
+  assert.equal(emptyProposals.faith_inferred, false);
+  await assert.rejects(
+    () => listMemberFamilyProposals(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyProposal(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyProposal(DB, contributor, 'fam-prop-missing-proposal-0001'),
+    (error) => error.status === 404
+  );
+  const familyProposal = await submitMemberFamilyProposal(DB, contributor, {
+    requestId: 'journey-family-proposal-01',
+    familyId: family.family_id,
+    title: 'Shared cookbook',
+    bodySummary: 'Collect recipes from each branch for a private family book.'
+  });
+  assert.equal(familyProposal.title, 'Shared cookbook');
+  assert.equal(familyProposal.status, 'OPEN');
+  assert.equal(familyProposal.faith_inferred, false);
+  assert.equal(familyProposal.self, true);
+  assert.equal('submitted_by_subject' in familyProposal, false);
+  const familyProposalDetail = await getMemberFamilyProposal(DB, contributor, familyProposal.proposal_id);
+  assert.equal(familyProposalDetail.body_summary, 'Collect recipes from each branch for a private family book.');
+  await assert.rejects(
+    () => submitMemberFamilyProposal(DB, contributor, {
+      requestId: 'journey-family-proposal-02',
+      familyId: family.family_id,
+      title: 'Empty summary',
+      bodySummary: ''
+    }),
+    (error) => error.status === 400
+  );
+  const listedProposals = await listMemberFamilyProposals(DB, contributor, family.family_id);
+  assert.equal(listedProposals.state, 'ready');
+  assert.equal(listedProposals.items[0].proposal_id, familyProposal.proposal_id);
   const thirdPerson = await createMemberFamilyPerson(DB, contributor, {
     requestId: 'journey-family-person-003',
     familyId: family.family_id,

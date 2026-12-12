@@ -111,6 +111,14 @@
       <h2>Reunion expense</h2>
       <p id="expense-result-copy" data-surface-copy>No reunion expense is open. Charged no. Payment is not moved.</p>
     </section>
+    <section id="proposal-list" class="panel" data-state="empty">
+      <h2>Family proposals</h2>
+      <p id="proposal-list-copy" data-surface-copy>No family proposal is listed. Faith is never inferred. No payment runs.</p>
+    </section>
+    <section id="proposal-result" class="panel" data-state="empty">
+      <h2>Family proposal</h2>
+      <p id="proposal-result-copy" data-surface-copy>No family proposal is open. Faith is never inferred. No payment runs.</p>
+    </section>
     <form id="person-form" class="panel" hidden>
       <h2>Add a family person</h2>
       <input type="hidden" name="family_id">
@@ -191,6 +199,14 @@
       <label>Label<input name="label" type="text" required minlength="1" maxlength="160"></label>
       <label>Amount in cents<input name="amount_cents" type="number" required min="1" max="100000000" step="1"></label>
       <button class="button" type="submit">Save reunion expense</button>
+    </form>
+    <form id="proposal-form" class="panel" hidden>
+      <h2>Submit a family proposal</h2>
+      <p>Sandbox consideration only. Faith is never inferred. No payment runs.</p>
+      <input type="hidden" name="family_id">
+      <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Summary<textarea name="body_summary" required minlength="1" maxlength="800" rows="4"></textarea></label>
+      <button class="button" type="submit">Save family proposal</button>
     </form>
   </main>
   <script type="module" src="/app/family/family.js"></script>

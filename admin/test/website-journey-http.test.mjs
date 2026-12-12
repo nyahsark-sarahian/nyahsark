@@ -861,6 +861,51 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       location_label: 'HTTP extra'
     }
   })).response.status, 404);
+  const emptyProposals = await call(env, `/api/app/family/proposals?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(emptyProposals.response.status, 200);
+  assert.equal(emptyProposals.payload.state, 'empty');
+  const familyProposal = await call(env, '/api/app/family/proposals', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-proposal-0001',
+      family_id: family.family_id,
+      title: 'HTTP shared cookbook',
+      body_summary: 'Collect recipes from each branch for a private family book.'
+    }
+  });
+  assert.equal(familyProposal.response.status, 201);
+  assert.equal(familyProposal.payload.title, 'HTTP shared cookbook');
+  assert.equal(familyProposal.payload.status, 'OPEN');
+  assert.equal(familyProposal.payload.faith_inferred, false);
+  assert.equal(familyProposal.payload.self, true);
+  assert.equal('submitted_by_subject' in familyProposal.payload, false);
+  const familyProposalDetail = await call(
+    env,
+    `/api/app/family/proposal?proposal_id=${familyProposal.payload.proposal_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(familyProposalDetail.response.status, 200);
+  assert.equal(familyProposalDetail.payload.body_summary, 'Collect recipes from each branch for a private family book.');
+  const listedProposals = await call(env, `/api/app/family/proposals?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(listedProposals.payload.state, 'ready');
+  assert.equal((await call(env, '/api/app/family/proposals', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/proposal', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/proposal?proposal_id=fam-prop-missing-proposal-0001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/proposals', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-proposal-0002',
+      family_id: family.family_id,
+      title: 'HTTP empty summary',
+      body_summary: ''
+    }
+  })).response.status, 400);
 
   const workspace = await call(env, '/api/app/artisan/workspace', {token: contributor.token});
   assert.equal(workspace.response.status, 403);

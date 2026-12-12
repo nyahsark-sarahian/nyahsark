@@ -167,9 +167,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /vote-result/);
   assert.match(family, /reunion-rsvp-result/);
   assert.match(family, /expense-result/);
+  assert.match(family, /proposal-result/);
   assert.match(family, /\/api\/app\/family\/reunions/);
   assert.match(family, /\/api\/app\/family\/reunion/);
   assert.match(family, /\/api\/app\/family\/reunions\/expenses/);
+  assert.match(family, /\/api\/app\/family\/proposals/);
+  assert.match(family, /\/api\/app\/family\/proposal/);
   assert.match(family, /payload.reunion_id/);
   assert.match(family, /payload.proposal_id/);
   assert.match(family, /payload.vote_id/);
@@ -178,6 +181,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /Save location proposal/);
   assert.match(family, /Save reunion RSVP/);
   assert.match(family, /Save reunion expense/);
+  assert.match(family, /Save family proposal/);
   assert.match(family, /Charged no/);
   assert.match(family, /Payment is not moved/);
   assert.match(artisan, /Identity verification stays disabled/);
@@ -398,6 +402,30 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(distribute.status, 200);
+  const familyProposals = await proxyPublicRequest(
+    request('/api/app/family/proposals?family_id=family-space-000000000001'),
+    env
+  );
+  assert.equal(familyProposals.status, 200);
+  assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const familyProposal = await proxyPublicRequest(
+    request('/api/app/family/proposal?proposal_id=fam-prop-proposal-00000001'),
+    env
+  );
+  assert.equal(familyProposal.status, 200);
+  assert.equal(new URL(observed.url).search, '?proposal_id=fam-prop-proposal-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/proposals?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/proposals?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const familyProposalPost = await proxyPublicRequest(request('/api/app/family/proposals', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(familyProposalPost.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/folder?folder_id=bad'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/document/submit?foo=1', {method: 'POST'}), env)).status, 404);
   const submit = await proxyPublicRequest(request('/api/app/vault/document/submit', {

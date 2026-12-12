@@ -10,6 +10,7 @@ const reunionForm = document.getElementById('reunion-form');
 const locationForm = document.getElementById('location-form');
 const reunionRsvpForm = document.getElementById('reunion-rsvp-form');
 const expenseForm = document.getElementById('expense-form');
+const proposalForm = document.getElementById('proposal-form');
 const familyPicker = document.getElementById('family-picker');
 let selectedFamilyId = '';
 let accountSubject = '';
@@ -27,7 +28,7 @@ function fillSelect(select, items, valueKey, labelKey) {
 
 function setFamilyId(familyId) {
   selectedFamilyId = familyId || '';
-  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm]) {
+  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm, proposalForm]) {
     if (!form) continue;
     form.hidden = !familyId;
     if (form.elements.family_id) form.elements.family_id.value = familyId || '';
@@ -94,7 +95,8 @@ async function openFamilyRecord(kind, id) {
     location: document.getElementById('location-result'),
     vote: document.getElementById('vote-result'),
     reunionRsvp: document.getElementById('reunion-rsvp-result'),
-    expense: document.getElementById('expense-result')
+    expense: document.getElementById('expense-result'),
+    familyProposal: document.getElementById('proposal-result')
   };
   const panel = panels[kind];
   if (!panel) return;
@@ -111,7 +113,8 @@ async function openFamilyRecord(kind, id) {
     location: `/api/app/family/reunions/location?proposal_id=${encodeURIComponent(id)}`,
     vote: `/api/app/family/reunions/vote?vote_id=${encodeURIComponent(id)}`,
     reunionRsvp: `/api/app/family/reunions/rsvp?rsvp_id=${encodeURIComponent(id)}`,
-    expense: `/api/app/family/reunions/expense?expense_id=${encodeURIComponent(id)}`
+    expense: `/api/app/family/reunions/expense?expense_id=${encodeURIComponent(id)}`,
+    familyProposal: `/api/app/family/proposal?proposal_id=${encodeURIComponent(id)}`
   };
   paintSurface(panel, 'loading', `Loading family ${kind}…`);
   const detail = await authorizedJson(paths[kind]);
@@ -216,6 +219,14 @@ async function openFamilyRecord(kind, id) {
     );
     return;
   }
+  if (kind === 'familyProposal') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.title} · ${detail.payload.status}: ${detail.payload.body_summary}. Faith is never inferred. No payment runs.`
+    );
+    return;
+  }
   const comments = (detail.payload.comments || []).map((item) => item.body_text).filter(Boolean).join(' / ');
   paintSurface(
     panel,
@@ -230,6 +241,7 @@ async function renderMemberSurfaces(familyId, node) {
   const calendar = await authorizedJson(`/api/app/family/calendar?family_id=${encodeURIComponent(familyId)}`);
   const forum = await authorizedJson(`/api/app/family/forum?family_id=${encodeURIComponent(familyId)}`);
   const reunions = await authorizedJson(`/api/app/family/reunions?family_id=${encodeURIComponent(familyId)}`);
+  const proposals = await authorizedJson(`/api/app/family/proposals?family_id=${encodeURIComponent(familyId)}`);
   fillSelect(relationshipForm?.elements.person_a_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(relationshipForm?.elements.person_b_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(commentForm?.elements.post_id, forum.payload?.items || [], 'post_id', 'title');
@@ -266,6 +278,19 @@ async function renderMemberSurfaces(familyId, node) {
         : kind === 'error'
           ? (reunions.payload?.error || 'Family reunion expenses could not be loaded.')
           : 'No reunion expense is listed. Charged no. Payment is not moved.'
+    );
+  }
+  const proposalList = document.getElementById('proposal-list');
+  if (proposalList) {
+    const kind = proposals.payload?.state === 'empty' || !proposals.response.ok ? (proposals.response.ok ? 'empty' : 'error') : 'ready';
+    paintSurface(
+      proposalList,
+      kind,
+      kind === 'ready'
+        ? `${(proposals.payload.items || []).map((item) => item.title).join(', ')}. Faith is never inferred. No payment runs.`
+        : kind === 'error'
+          ? (proposals.payload?.error || 'Family proposals could not be loaded.')
+          : 'No family proposal is listed. Faith is never inferred. No payment runs.'
     );
   }
 
@@ -486,7 +511,27 @@ async function renderMemberSurfaces(familyId, node) {
     row.textContent = 'No reunions yet.';
     reunionItems.append(row);
   }
-  node.append(peopleHeading, people, relationshipHeading, relationships, calendarHeading, events, forumHeading, posts, reunionHeading, reunionItems);
+  const proposalHeading = document.createElement('h3');
+  proposalHeading.textContent = 'Proposals';
+  const proposalItems = document.createElement('ul');
+  for (const item of proposals.payload?.items || []) {
+    const row = document.createElement('li');
+    const title = document.createElement('p');
+    title.textContent = `${item.title} · ${item.status}`;
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'button light';
+    open.textContent = 'Open proposal';
+    open.addEventListener('click', () => openFamilyRecord('familyProposal', item.proposal_id));
+    row.append(title, open);
+    proposalItems.append(row);
+  }
+  if (!proposalItems.children.length) {
+    const row = document.createElement('li');
+    row.textContent = 'No family proposals yet.';
+    proposalItems.append(row);
+  }
+  node.append(peopleHeading, people, relationshipHeading, relationships, calendarHeading, events, forumHeading, posts, reunionHeading, reunionItems, proposalHeading, proposalItems);
 }
 
 function renderSpaces(payload, kind) {
@@ -652,6 +697,7 @@ async function loadFamily() {
   if (params.get('vote_id')) await openFamilyRecord('vote', params.get('vote_id'));
   if (params.get('reunion_rsvp_id')) await openFamilyRecord('reunionRsvp', params.get('reunion_rsvp_id'));
   if (params.get('expense_id')) await openFamilyRecord('expense', params.get('expense_id'));
+  if (params.get('family_proposal_id')) await openFamilyRecord('familyProposal', params.get('family_proposal_id'));
 }
 
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
@@ -920,6 +966,34 @@ expenseForm?.addEventListener('submit', async (event) => {
     expenseForm.elements.amount_cents.value = '';
     await loadFamily();
     if (payload.expense_id) await openFamilyRecord('expense', payload.expense_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+proposalForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = proposalForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/proposals', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-proposal'),
+        family_id: proposalForm.elements.family_id.value,
+        title: proposalForm.elements.title.value,
+        body_summary: proposalForm.elements.body_summary.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('proposal-result'), 'error', payload?.error || 'The family proposal could not be saved.');
+      return;
+    }
+    proposalForm.elements.title.value = '';
+    proposalForm.elements.body_summary.value = '';
+    await loadFamily();
+    if (payload.proposal_id) await openFamilyRecord('familyProposal', payload.proposal_id);
   } finally {
     button.disabled = false;
   }

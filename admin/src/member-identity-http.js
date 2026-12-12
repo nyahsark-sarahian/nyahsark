@@ -43,6 +43,7 @@ import {
   getMemberFamilyInvitation,
   getMemberFamilyPerson,
   getMemberFamilyPost,
+  getMemberFamilyProposal,
   getMemberFamilyRelationship,
   getMemberFamilyReunion,
   getMemberFamilyReunionExpense,
@@ -64,6 +65,7 @@ import {
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
   listMemberFamilyInvitations,
+  listMemberFamilyProposals,
   listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
   listMemberMarketplaceListings,
@@ -81,6 +83,7 @@ import {
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   rsvpMemberFamilyReunion,
+  submitMemberFamilyProposal,
   sandboxMemberCheckout,
   setMemberCatholicCartLineQuantity,
   submitMemberVaultDocumentVersion,
@@ -132,6 +135,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/reunions/expenses',
   '/api/app/family/reunions/expense',
   '/api/app/family/reunions/expenses/distribute',
+  '/api/app/family/proposals',
+  '/api/app/family/proposal',
   '/api/app/artisan/workspace',
   '/api/app/artisan/assignments',
   '/api/app/artisan/assignments/respond',
@@ -175,6 +180,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/reunions/rsvp',
   '/api/app/family/reunions/expenses',
   '/api/app/family/reunions/expense',
+  '/api/app/family/proposals',
+  '/api/app/family/proposal',
   '/api/app/family/invitations',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
@@ -686,6 +693,25 @@ async function dispatchMember(request, env, url) {
     const result = await distributeMemberFamilyReunionExpense(env.DB, principal, {
       requestId: body.request_id,
       expenseId: body.expense_id
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/proposals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyProposals(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/proposal') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyProposal(env.DB, principal, url.searchParams.get('proposal_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/proposals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberFamilyProposal(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      title: body.title,
+      bodySummary: body.body_summary
     });
     return publicJson(result, result.idempotent ? 200 : 201);
   }

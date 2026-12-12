@@ -18,6 +18,7 @@ import {
   distributeFamilyReunionExpense,
   recordFamilyReunionExpense
 } from './family-reunion-expense-service.js';
+import {submitFamilyProposal} from './family-governance-service.js';
 import {listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
@@ -1198,6 +1199,66 @@ export async function distributeMemberFamilyReunionExpense(database, principal, 
     expenseId: idValue(input?.expenseId, 'Expense')
   }, memberActor(principal));
   const detail = await getMemberFamilyReunionExpense(database, principal, created.expense_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+function familyProposalPayload(row, space, principalSubject) {
+  return {
+    state: 'ready',
+    faith_inferred: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    proposal_id: row.id,
+    title: row.title,
+    body_summary: row.body_summary,
+    status: row.status,
+    recorded_at: Number(row.created_at),
+    self: row.submitted_by_subject === principalSubject
+  };
+}
+
+export async function listMemberFamilyProposals(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const space = await getMemberFamilySpace(database, principal, familyId);
+  const rows = await database.prepare(
+    `SELECT id,title,body_summary,status,submitted_by_subject,created_at
+     FROM family_proposals WHERE family_id=? ORDER BY created_at`
+  ).bind(space.family_id).all();
+  const items = (rows.results || []).map((row) => familyProposalPayload(row, space, principal.subject));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    items
+  };
+}
+
+export async function getMemberFamilyProposal(database, principal, proposalId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(proposalId, 'Proposal');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const proposals = await listMemberFamilyProposals(database, principal, space.family_id);
+    const found = (proposals.items || []).find((item) => item.proposal_id === wanted);
+    if (!found) continue;
+    return found;
+  }
+  fail(404, 'Family proposal not found');
+}
+
+export async function submitMemberFamilyProposal(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const created = await submitFamilyProposal(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    title: titleValue(input?.title),
+    bodySummary: bodyValue(input?.bodySummary, 'Proposal summary', 800)
+  }, memberActor(principal));
+  const detail = await getMemberFamilyProposal(database, principal, created.proposal_id);
   return {...detail, idempotent: created.idempotent};
 }
 

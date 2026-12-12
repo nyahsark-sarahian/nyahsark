@@ -15,6 +15,7 @@ import {
   addMemberCatholicCartLine,
   createMemberArtisanSubmission,
   createMemberFamilyInvitation,
+  createMemberFamilyArchiveRecord,
   createMemberFamilyCalendarEvent,
   createMemberFamilyComment,
   createMemberFamilyPerson,
@@ -36,6 +37,7 @@ import {
   getMemberCatholicCart,
   getMemberCatholicCartLine,
   getMemberCatholicCatalogItem,
+  getMemberFamilyArchiveRecord,
   getMemberFamilyCalendar,
   getMemberFamilyComment,
   getMemberFamilyEvent,
@@ -64,6 +66,7 @@ import {
   listMemberArtisanAssignments,
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
+  listMemberFamilyArchiveRecords,
   listMemberFamilyInvitations,
   listMemberFamilyProposals,
   listMemberFamilyReunionExpenses,
@@ -137,6 +140,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/reunions/expenses/distribute',
   '/api/app/family/proposals',
   '/api/app/family/proposal',
+  '/api/app/family/archive',
+  '/api/app/family/archive/record',
   '/api/app/artisan/workspace',
   '/api/app/artisan/assignments',
   '/api/app/artisan/assignments/respond',
@@ -182,6 +187,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/reunions/expense',
   '/api/app/family/proposals',
   '/api/app/family/proposal',
+  '/api/app/family/archive',
+  '/api/app/family/archive/record',
   '/api/app/family/invitations',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
@@ -712,6 +719,27 @@ async function dispatchMember(request, env, url) {
       familyId: body.family_id,
       title: body.title,
       bodySummary: body.body_summary
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/archive') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyArchiveRecords(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/archive/record') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyArchiveRecord(env.DB, principal, url.searchParams.get('record_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/archive') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyArchiveRecord(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      personId: body.person_id,
+      recordType: body.record_type,
+      title: body.title,
+      note: body.note
     });
     return publicJson(result, result.idempotent ? 200 : 201);
   }

@@ -906,6 +906,54 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       body_summary: ''
     }
   })).response.status, 400);
+  const emptyArchive = await call(env, `/api/app/family/archive?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(emptyArchive.response.status, 200);
+  assert.equal(emptyArchive.payload.state, 'empty');
+  assert.equal(emptyArchive.payload.file_uploaded, false);
+  const archiveRecord = await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-archive-0001',
+      family_id: family.family_id,
+      record_type: 'MARRIAGE',
+      title: 'HTTP marriage note',
+      note: 'Recorded from family memory.'
+    }
+  });
+  assert.equal(archiveRecord.response.status, 201);
+  assert.equal(archiveRecord.payload.record_type, 'MARRIAGE');
+  assert.equal(archiveRecord.payload.file_uploaded, false);
+  assert.equal(archiveRecord.payload.live_storage, false);
+  assert.equal(archiveRecord.payload.faith_inferred, false);
+  assert.equal('object_key' in archiveRecord.payload, false);
+  const archiveDetail = await call(
+    env,
+    `/api/app/family/archive/record?record_id=${archiveRecord.payload.record_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(archiveDetail.response.status, 200);
+  assert.equal(archiveDetail.payload.title, 'HTTP marriage note');
+  const listedArchive = await call(env, `/api/app/family/archive?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(listedArchive.payload.state, 'ready');
+  assert.equal((await call(env, '/api/app/family/archive', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/archive/record', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/archive/record?record_id=fam-arch-missing-record-000001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-archive-photo',
+      family_id: family.family_id,
+      record_type: 'PHOTO',
+      title: 'HTTP photo',
+      note: 'Would require file bytes.'
+    }
+  })).response.status, 400);
 
   const workspace = await call(env, '/api/app/artisan/workspace', {token: contributor.token});
   assert.equal(workspace.response.status, 403);

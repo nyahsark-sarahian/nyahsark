@@ -168,11 +168,14 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /reunion-rsvp-result/);
   assert.match(family, /expense-result/);
   assert.match(family, /proposal-result/);
+  assert.match(family, /archive-result/);
   assert.match(family, /\/api\/app\/family\/reunions/);
   assert.match(family, /\/api\/app\/family\/reunion/);
   assert.match(family, /\/api\/app\/family\/reunions\/expenses/);
   assert.match(family, /\/api\/app\/family\/proposals/);
   assert.match(family, /\/api\/app\/family\/proposal/);
+  assert.match(family, /\/api\/app\/family\/archive/);
+  assert.match(family, /payload.record_id/);
   assert.match(family, /payload.reunion_id/);
   assert.match(family, /payload.proposal_id/);
   assert.match(family, /payload.vote_id/);
@@ -182,6 +185,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /Save reunion RSVP/);
   assert.match(family, /Save reunion expense/);
   assert.match(family, /Save family proposal/);
+  assert.match(family, /Save family record/);
+  assert.match(family, /Metadata only/);
+  assert.match(family, /No file is uploaded/);
   assert.match(family, /Charged no/);
   assert.match(family, /Payment is not moved/);
   assert.match(artisan, /Identity verification stays disabled/);
@@ -426,6 +432,30 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(familyProposalPost.status, 200);
+  const archiveList = await proxyPublicRequest(
+    request('/api/app/family/archive?family_id=family-space-000000000001'),
+    env
+  );
+  assert.equal(archiveList.status, 200);
+  assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const archiveRecord = await proxyPublicRequest(
+    request('/api/app/family/archive/record?record_id=fam-arch-record-0000000001'),
+    env
+  );
+  assert.equal(archiveRecord.status, 200);
+  assert.equal(new URL(observed.url).search, '?record_id=fam-arch-record-0000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/archive?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/archive?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const archivePost = await proxyPublicRequest(request('/api/app/family/archive', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(archivePost.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/folder?folder_id=bad'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/document/submit?foo=1', {method: 'POST'}), env)).status, 404);
   const submit = await proxyPublicRequest(request('/api/app/vault/document/submit', {

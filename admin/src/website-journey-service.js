@@ -19,6 +19,7 @@ import {
   recordFamilyReunionExpense
 } from './family-reunion-expense-service.js';
 import {submitFamilyProposal} from './family-governance-service.js';
+import {createFamilyArchiveRecord} from './family-archive-service.js';
 import {listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
@@ -1259,6 +1260,81 @@ export async function submitMemberFamilyProposal(database, principal, input) {
     bodySummary: bodyValue(input?.bodySummary, 'Proposal summary', 800)
   }, memberActor(principal));
   const detail = await getMemberFamilyProposal(database, principal, created.proposal_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+const VITAL_RECORD_TYPES = new Set(['BIRTH', 'MARRIAGE', 'DEATH']);
+
+function familyArchivePayload(row, space, principalSubject) {
+  return {
+    state: 'ready',
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    record_id: row.id,
+    person_id: row.person_id || null,
+    person_name: row.display_name || null,
+    record_type: row.record_type,
+    title: row.title,
+    note: row.note,
+    status: row.status,
+    recorded_at: Number(row.created_at),
+    self: row.uploaded_by_subject === principalSubject
+  };
+}
+
+export async function listMemberFamilyArchiveRecords(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const space = await getMemberFamilySpace(database, principal, familyId);
+  const rows = await database.prepare(
+    `SELECT r.id,r.person_id,r.record_type,r.title,r.note,r.uploaded_by_subject,r.status,r.created_at,p.display_name
+     FROM family_archive_records r
+     LEFT JOIN family_people p ON p.id=r.person_id
+     WHERE r.family_id=? AND r.status='ACTIVE'
+     ORDER BY r.created_at`
+  ).bind(space.family_id).all();
+  const items = (rows.results || []).map((row) => familyArchivePayload(row, space, principal.subject));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    items
+  };
+}
+
+export async function getMemberFamilyArchiveRecord(database, principal, recordId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(recordId, 'Archive record');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const records = await listMemberFamilyArchiveRecords(database, principal, space.family_id);
+    const found = (records.items || []).find((item) => item.record_id === wanted);
+    if (!found) continue;
+    return found;
+  }
+  fail(404, 'Family archive record not found');
+}
+
+export async function createMemberFamilyArchiveRecord(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  if (!VITAL_RECORD_TYPES.has(input?.recordType)) fail(400, 'Record type is invalid');
+  const created = await createFamilyArchiveRecord(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    personId: input?.personId || null,
+    recordType: input.recordType,
+    title: titleValue(input?.title),
+    note: bodyValue(input?.note, 'Note', 400)
+  }, memberActor(principal));
+  const detail = await getMemberFamilyArchiveRecord(database, principal, created.record_id);
   return {...detail, idempotent: created.idempotent};
 }
 

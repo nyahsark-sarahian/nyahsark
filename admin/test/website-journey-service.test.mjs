@@ -18,6 +18,7 @@ import {
   addMemberCatholicCartLine,
   createMemberFamilyInvitation,
   createMemberArtisanSubmission,
+  createMemberFamilyArchiveRecord,
   createMemberFamilyCalendarEvent,
   createMemberFamilyComment,
   createMemberFamilyPerson,
@@ -39,6 +40,7 @@ import {
   getMemberCatholicCart,
   getMemberCatholicCartLine,
   getMemberCatholicCatalogItem,
+  getMemberFamilyArchiveRecord,
   getMemberFamilyCalendar,
   getMemberFamilyComment,
   getMemberFamilyEvent,
@@ -68,6 +70,7 @@ import {
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
   listMemberCatholicCatalog,
+  listMemberFamilyArchiveRecords,
   listMemberFamilyInvitations,
   listMemberFamilyProposals,
   listMemberFamilyReunionExpenses,
@@ -873,6 +876,52 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   const listedProposals = await listMemberFamilyProposals(DB, contributor, family.family_id);
   assert.equal(listedProposals.state, 'ready');
   assert.equal(listedProposals.items[0].proposal_id, familyProposal.proposal_id);
+  const emptyArchive = await listMemberFamilyArchiveRecords(DB, contributor, family.family_id);
+  assert.equal(emptyArchive.state, 'empty');
+  assert.equal(emptyArchive.file_uploaded, false);
+  assert.equal(emptyArchive.live_storage, false);
+  await assert.rejects(
+    () => listMemberFamilyArchiveRecords(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyArchiveRecord(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyArchiveRecord(DB, contributor, 'fam-arch-missing-record-000001'),
+    (error) => error.status === 404
+  );
+  const archiveRecord = await createMemberFamilyArchiveRecord(DB, contributor, {
+    requestId: 'journey-family-archive-01',
+    familyId: family.family_id,
+    personId: person.person_id,
+    recordType: 'BIRTH',
+    title: 'Birth note',
+    note: 'Recorded from family memory.'
+  });
+  assert.equal(archiveRecord.record_type, 'BIRTH');
+  assert.equal(archiveRecord.person_id, person.person_id);
+  assert.equal(archiveRecord.file_uploaded, false);
+  assert.equal(archiveRecord.live_storage, false);
+  assert.equal(archiveRecord.faith_inferred, false);
+  assert.equal('object_key' in archiveRecord, false);
+  assert.equal('uploaded_by_subject' in archiveRecord, false);
+  const archiveDetail = await getMemberFamilyArchiveRecord(DB, contributor, archiveRecord.record_id);
+  assert.equal(archiveDetail.title, 'Birth note');
+  await assert.rejects(
+    () => createMemberFamilyArchiveRecord(DB, contributor, {
+      requestId: 'journey-family-archive-photo',
+      familyId: family.family_id,
+      recordType: 'PHOTO',
+      title: 'Family photo',
+      note: 'Would require file bytes.'
+    }),
+    (error) => error.status === 400
+  );
+  const listedArchive = await listMemberFamilyArchiveRecords(DB, contributor, family.family_id);
+  assert.equal(listedArchive.state, 'ready');
+  assert.equal(listedArchive.items[0].record_id, archiveRecord.record_id);
   const thirdPerson = await createMemberFamilyPerson(DB, contributor, {
     requestId: 'journey-family-person-003',
     familyId: family.family_id,

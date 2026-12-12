@@ -527,6 +527,7 @@ test('Offertory expired session returns to sign-in and clears private state', as
   assert.match(expired.error, /expired/i);
   assert.equal(expired.session, null);
   assert.equal(expired.parishes.length, 0);
+  assert.equal(expired.displayName, '');
 });
 
 test('Offertory 401 expires the local session', async () => {
@@ -616,6 +617,25 @@ test('Offertory resources and preferences GET existing parish records', async ()
   } finally {
     api.close();
   }
+});
+
+test('Offertory preferences screen refuses public privacy', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const client = {
+    async getPreferences() {
+      return {
+        home_parish_id: 'parish-aaaaaaaa',
+        privacy_visibility: 'PUBLIC_ANONYMOUS',
+        canonical_registration: false,
+        live_email: false
+      };
+    }
+  };
+  const shell = createOffertoryShell({client, session});
+  const refused = await shell.openPreferences();
+  assert.equal(refused.phase, 'error');
+  assert.match(refused.error, /public home-parish/i);
 });
 
 test('Offertory home parish screen refuses public privacy', async () => {

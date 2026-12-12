@@ -126,6 +126,10 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.ok(listed.requests.length >= 1);
     const detail = await shell.openRequestDetail(listed.requests[0].request_id);
     assert.equal(detail.selectedRequest.dispatch, false);
+    const emptyDetail = await shell.openRequestDetail('');
+    assert.equal(emptyDetail.route, 'request-detail');
+    assert.equal(emptyDetail.phase, 'empty');
+    assert.match(emptyDetail.emptyLabel, /request first/i);
     const queue = await shell.openPriestQueue();
     assert.equal(queue.route, 'priest-queue');
     assert.ok(queue.priestQueue.length >= 1);
@@ -211,6 +215,7 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     const missingIntention = await shell.openIntention('missing-intention-0001');
     assert.equal(missingIntention.phase, 'error');
     shell.setWorkCategory('SPIRITUAL');
+    assert.equal(shell.getView().workCategory, 'SPIRITUAL');
     const emptySpiritual = await shell.openOpportunities();
     assert.equal(emptySpiritual.phase, 'empty');
     assert.match(emptySpiritual.emptyLabel, /mercy opportunity/i);
@@ -282,6 +287,25 @@ test('MyWorks churches screen shows loading then empty', async () => {
   const done = await listed;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /church/i);
+});
+
+test('MyWorks request-detail screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC'}; },
+    async getRequest() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openRequestDetail('request-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'request-detail');
+  pending.resolve({request_id: '', dispatch: false, immediate_availability_promised: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /request first/i);
 });
 
 test('MyWorks priest-review screen shows loading then empty', async () => {
@@ -361,6 +385,7 @@ test('MyWorks expired session returns to sign-in', async () => {
   assert.equal(expired.route, 'sign-in');
   assert.match(expired.error, /expired/i);
   assert.equal(expired.selectedIntention, null);
+  assert.equal(expired.displayName, '');
 });
 
 test('MyWorks events list published parish activities', async () => {

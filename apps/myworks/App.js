@@ -325,7 +325,15 @@ export default function App() {
           <>
             <Body>Mercy opportunities</Body>
             <Muted>{view.status}</Muted>
-            <Field label="Work category" value={view.workCategory} onChangeText={(value) => setView({...shell.setWorkCategory(value)})} placeholder="CORPORAL or SPIRITUAL" />
+            {(view.workCategories || ['', 'CORPORAL', 'SPIRITUAL']).map((name) => (
+              <Card
+                key={name || 'all'}
+                title={name || 'All works'}
+                meta={name === view.workCategory ? 'Selected work category' : 'Tap to select work category'}
+                onPress={() => setView({...shell.setWorkCategory(name)})}
+                accessibilityHint="Select corporal or spiritual works of mercy"
+              />
+            ))}
             <PrimaryButton label="Filter opportunities" onPress={() => run(() => shell.openOpportunities())} />
             {view.opportunities.map((item) => (
               <Card

@@ -62,6 +62,7 @@ export function createParishAssistanceShell({session, client} = {}) {
   }
 
   function clearPrivateState() {
+    displayName = '';
     categories = [];
     categoryId = '';
     notes = '';

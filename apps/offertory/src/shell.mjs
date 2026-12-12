@@ -125,6 +125,14 @@ export function createOffertoryShell({client, session} = {}) {
   }
 
   function clearPrivateState() {
+    displayName = '';
+    query = '';
+    country = '';
+    amountText = '25.00';
+    budgetText = '1000.00';
+    postsFrom = '';
+    pastoralKind = 'PASTORAL';
+    resourceKind = 'FUNERAL';
     parishes = [];
     selectedParish = null;
     funds = [];

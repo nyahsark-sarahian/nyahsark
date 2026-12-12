@@ -231,6 +231,15 @@ export default function App() {
                 : undefined}
               accessibilityHint="Open recorded reminder preference"
             />
+            {(view.reminderCadences || ['CUSTOM_OFF', 'DAILY', 'WEEKLY']).map((name) => (
+              <Card
+                key={name}
+                title={name}
+                meta={name === view.reminderCadence ? 'Selected reminder cadence' : 'Tap to select reminder cadence'}
+                onPress={() => setView({...shell.selectReminderCadence(name)})}
+                accessibilityHint="Select in-app reminder cadence"
+              />
+            ))}
             <PrimaryButton label="Save delivery-off preferences" onPress={() => run(() => shell.saveRemindersOff())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save weekly reminder schedule" onPress={() => run(() => shell.saveWeeklyReminders())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save quiet hours" onPress={() => run(() => shell.saveQuietHours())} disabled={view.phase === 'loading'} />

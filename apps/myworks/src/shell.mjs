@@ -9,6 +9,7 @@ export const PASTORAL_CATEGORIES = [
   'HOSPITAL_VISIT',
   'NONEMERGENCY_APPOINTMENT'
 ];
+export const WORK_CATEGORIES = ['', 'CORPORAL', 'SPIRITUAL'];
 
 export function createMyWorksShell({session, client} = {}) {
   if (!session || !client) throw new Error('MyWorks session and client are required');
@@ -81,6 +82,7 @@ export function createMyWorksShell({session, client} = {}) {
   }
 
   function clearPrivateState() {
+    displayName = '';
     profile = null;
     churches = [];
     selectedChurch = null;
@@ -90,6 +92,7 @@ export function createMyWorksShell({session, client} = {}) {
     country = '';
     testimonyQuery = 'mercy';
     workCategory = '';
+    category = 'PRIEST_ASSISTANCE';
     requests = [];
     selectedRequest = null;
     priestQueue = [];
@@ -139,6 +142,7 @@ export function createMyWorksShell({session, client} = {}) {
       country,
       testimonyQuery,
       workCategory,
+      workCategories: WORK_CATEGORIES,
       churches,
       selectedChurch,
       testimonies,
@@ -238,7 +242,8 @@ export function createMyWorksShell({session, client} = {}) {
       return view();
     },
     setWorkCategory(value) {
-      workCategory = value;
+      if (value && !WORK_CATEGORIES.includes(value)) throw new Error('Work category is not available.');
+      workCategory = value || '';
       return view();
     },
     async signIn() {
@@ -413,15 +418,32 @@ export function createMyWorksShell({session, client} = {}) {
     async openRequestDetail(id) {
       return run(async () => {
         route = 'request-detail';
-        selectedRequest = await client.getRequest(id);
+        const value = id == null
+          ? String(selectedRequest?.request_id || '').trim()
+          : String(id || '').trim();
+        if (!value) {
+          selectedRequest = null;
+          phase = 'empty';
+          status = 'Choose a request first.';
+          return;
+        }
+        selectedRequest = await client.getRequest(value);
         if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        selectedRequest = {
+          ...selectedRequest,
+          dispatch: false,
+          routing: 'HUMAN',
+          immediate_availability_promised: false
+        };
         route = 'request-detail';
-        phase = 'success';
+        phase = selectedRequest?.request_id ? 'success' : 'empty';
         status = selectedRequest.status === 'CANCELLED'
           ? 'Request cancelled. Human routing. No priest is promised.'
-          : 'Human routing. No priest is promised.';
+          : selectedRequest?.request_id
+            ? 'Human routing. No priest is promised.'
+            : 'Choose a request first.';
       });
     },
     async cancelRequest(assistanceRequestId) {

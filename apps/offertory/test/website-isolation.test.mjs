@@ -136,6 +136,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Reload group/);
   assert.match(rosary, /Save quiet hours/);
   assert.match(rosary, /Save weekly reminder schedule/);
+  assert.match(rosary, /Tap to select reminder cadence/);
+  assert.match(rosary, /selectReminderCadence/);
   assert.match(rosary, /Create organization group/);
   assert.match(rosary, /refreshAccount/);
   assert.match(rosary, /reloadPray/);
@@ -176,6 +178,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /openIntention/);
   assert.match(myworks, /Reload request/);
   assert.match(myworks, /Cancel this request/);
+  assert.match(myworks, /Tap to select work category/);
   assert.match(myworks, /Reload intention/);
   assert.match(myworks, /Open private prayer intention/);
   assert.match(myworks, /refreshHome/);

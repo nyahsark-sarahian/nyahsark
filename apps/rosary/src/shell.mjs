@@ -105,6 +105,7 @@ export function createRosaryShell({session, client} = {}) {
   let selectedCapability = null;
   let selectedDevice = null;
   let groupName = 'Local prayer circle';
+  let reminderCadence = 'CUSTOM_OFF';
   let memorials = [];
   let selectedMemorial = null;
   let settings = null;
@@ -135,6 +136,9 @@ export function createRosaryShell({session, client} = {}) {
   }
 
   function clearPrivateState() {
+    displayName = '';
+    groupName = 'Local prayer circle';
+    reminderCadence = 'CUSTOM_OFF';
     account = null;
     prayer = null;
     reminders = null;
@@ -182,6 +186,8 @@ export function createRosaryShell({session, client} = {}) {
       prayerComplete: prayer?.status === 'COMPLETED',
       offlineCheckpoint: Boolean(prayer?.offline_checkpoint),
       reminders,
+      reminderCadence,
+      reminderCadences: ['CUSTOM_OFF', 'DAILY', 'WEEKLY'],
       groups,
       openGroups,
       selectedGroup,
@@ -247,6 +253,11 @@ export function createRosaryShell({session, client} = {}) {
     },
     setGroupName(value) {
       groupName = value;
+      return view();
+    },
+    selectReminderCadence(value) {
+      if (!['CUSTOM_OFF', 'DAILY', 'WEEKLY'].includes(value)) throw new Error('Reminder cadence is not available.');
+      reminderCadence = value;
       return view();
     },
     async signIn() {
@@ -424,12 +435,13 @@ export function createRosaryShell({session, client} = {}) {
           localHour: 8,
           timezone: 'America/New_York',
           channel: 'NONE',
-          cadence: 'WEEKLY'
+          cadence: reminderCadence === 'CUSTOM_OFF' ? 'WEEKLY' : reminderCadence
         });
         reminders = saved?.preference_id ? await client.getReminder(saved.preference_id) : saved;
         if (reminders.live_email || reminders.enabled || reminders.delivery_guaranteed || reminders.channel !== 'NONE') {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        reminderCadence = reminders.cadence || reminderCadence;
         route = 'reminder';
         phase = 'success';
         status = 'Weekly reminder schedule saved with delivery off. No live email or push.';

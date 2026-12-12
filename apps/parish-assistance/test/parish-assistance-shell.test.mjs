@@ -448,6 +448,7 @@ test('Parish assistance expired session returns to sign-in', async () => {
   assert.equal(expired.route, 'sign-in');
   assert.match(expired.error, /expired/i);
   assert.equal(expired.selected, null);
+  assert.equal(expired.displayName, '');
 });
 
 test('Parish assistance settings load queued notification preferences', async () => {

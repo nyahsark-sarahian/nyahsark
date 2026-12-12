@@ -31,7 +31,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:fact:read', 'app:fact:claim', 'app:fact:review',
     'app:ethics:read', 'app:ethics:research', 'app:ethics:publish',
     'app:schedule:read', 'app:schedule:request', 'app:schedule:publish',
-    'app:tribunal:read', 'app:tribunal:submit', 'app:tribunal:publish'
+    'app:tribunal:read', 'app:tribunal:submit', 'app:tribunal:publish',
+    'app:translate:read', 'app:translate:work', 'app:translate:publish'
   ]),
   BUYER: Object.freeze([
     'app:home:read', 'app:buyer:read', 'app:cart:read', 'app:checkout:sandbox',
@@ -47,7 +48,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:fact:read', 'app:fact:claim',
     'app:ethics:read', 'app:ethics:research',
     'app:schedule:read', 'app:schedule:request',
-    'app:tribunal:read', 'app:tribunal:submit'
+    'app:tribunal:read', 'app:tribunal:submit',
+    'app:translate:read', 'app:translate:work'
   ]),
   MAKER: Object.freeze([
     'app:home:read', 'app:maker:read', 'app:family:accept', 'app:artisan:workspace',
@@ -62,7 +64,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:fact:read', 'app:fact:claim',
     'app:ethics:read', 'app:ethics:research',
     'app:schedule:read', 'app:schedule:request',
-    'app:tribunal:read', 'app:tribunal:submit'
+    'app:tribunal:read', 'app:tribunal:submit',
+    'app:translate:read', 'app:translate:work'
   ]),
   CONTRIBUTOR: Object.freeze([
     'app:home:read', 'app:contributor:read', 'app:family:accept', 'app:vault:read',
@@ -77,7 +80,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:fact:read', 'app:fact:claim',
     'app:ethics:read', 'app:ethics:research',
     'app:schedule:read', 'app:schedule:request',
-    'app:tribunal:read', 'app:tribunal:submit'
+    'app:tribunal:read', 'app:tribunal:submit',
+    'app:translate:read', 'app:translate:work'
   ]),
   PARISH_OPERATOR: Object.freeze([
     'app:home:read', 'app:parish:read', 'app:family:accept',
@@ -92,7 +96,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:fact:read', 'app:fact:claim',
     'app:ethics:read', 'app:ethics:research',
     'app:schedule:read', 'app:schedule:request',
-    'app:tribunal:read', 'app:tribunal:submit'
+    'app:tribunal:read', 'app:tribunal:submit',
+    'app:translate:read', 'app:translate:work'
   ]),
   REVIEWER: Object.freeze([
     'app:home:read', 'app:review:read', 'app:family:accept', 'app:marketplace:read',
@@ -107,7 +112,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:fact:read', 'app:fact:claim',
     'app:ethics:read', 'app:ethics:research',
     'app:schedule:read', 'app:schedule:request',
-    'app:tribunal:read', 'app:tribunal:submit'
+    'app:tribunal:read', 'app:tribunal:submit',
+    'app:translate:read', 'app:translate:work'
   ]),
   SUPPORT: Object.freeze([
     'app:home:read', 'app:support:read', 'app:family:accept', 'app:marketplace:read',
@@ -122,7 +128,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:fact:read', 'app:fact:claim',
     'app:ethics:read', 'app:ethics:research',
     'app:schedule:read', 'app:schedule:request',
-    'app:tribunal:read', 'app:tribunal:submit'
+    'app:tribunal:read', 'app:tribunal:submit',
+    'app:translate:read', 'app:translate:work'
   ])
 });
 

@@ -122,7 +122,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/sacramental-scheduling/sacramental-scheduling.js', import.meta.url), 'utf8');
   const tribunal = readFileSync(new URL('../../public/app/tribunal-tracker/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/tribunal-tracker/tribunal-tracker.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal;
+  const translation = readFileSync(new URL('../../public/app/ecclesiastical-translation/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/ecclesiastical-translation/ecclesiastical-translation.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -536,6 +538,19 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(tribunal, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(tribunal, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(tribunal), false);
+  assert.match(translation, /\/api\/app\/translation\/sources/);
+  assert.match(translation, /\/api\/app\/translation\/source/);
+  assert.match(translation, /\/api\/app\/translation\/projects/);
+  assert.match(translation, /\/api\/app\/translation\/project/);
+  assert.match(translation, /\/api\/app\/translation\/terms/);
+  assert.match(translation, /\/api\/app\/translation\/issues/);
+  assert.match(translation, /\/api\/app\/translation\/resolve/);
+  assert.match(translation, /Machine output is never approved/);
+  assert.match(translation, /This is not autonomous theology/);
+  assert.match(translation, /Software has no teaching authority/);
+  assert.match(translation, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(translation, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(translation), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1790,6 +1805,59 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewTribunalEvent.status, 200);
   assert.equal(new URL(observed.url).search, '?event_id=tri-evt-event-0000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/tribunal/event?foo=1'), env)).status, 404);
+  const translationSources = await proxyPublicRequest(request('/api/app/translation/sources'), env);
+  assert.equal(translationSources.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/projects?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const translationSource = await proxyPublicRequest(
+    request('/api/app/translation/source?source_document_id=trn-src-source-0000000000001'),
+    env
+  );
+  assert.equal(translationSource.status, 200);
+  assert.equal(new URL(observed.url).search, '?source_document_id=trn-src-source-0000000000001');
+  const translationProject = await proxyPublicRequest(
+    request('/api/app/translation/project?project_id=trn-prj-project-00000000001'),
+    env
+  );
+  assert.equal(translationProject.status, 200);
+  assert.equal(new URL(observed.url).search, '?project_id=trn-prj-project-00000000001');
+  const translationSegment = await proxyPublicRequest(
+    request('/api/app/translation/segment?segment_id=trn-seg-segment-0000000001'),
+    env
+  );
+  assert.equal(translationSegment.status, 200);
+  assert.equal(new URL(observed.url).search, '?segment_id=trn-seg-segment-0000000001');
+  const translationTerms = await proxyPublicRequest(request('/api/app/translation/terms'), env);
+  assert.equal(translationTerms.status, 200);
+  const translationTerm = await proxyPublicRequest(
+    request('/api/app/translation/term?terminology_entry_id=trn-trm-term-0000000000001'),
+    env
+  );
+  assert.equal(translationTerm.status, 200);
+  assert.equal(new URL(observed.url).search, '?terminology_entry_id=trn-trm-term-0000000000001');
+  const translationIssues = await proxyPublicRequest(request('/api/app/translation/issues'), env);
+  assert.equal(translationIssues.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/issues?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const translationIssue = await proxyPublicRequest(
+    request('/api/app/translation/issue?issue_id=trn-iss-issue-0000000000001'),
+    env
+  );
+  assert.equal(translationIssue.status, 200);
+  assert.equal(new URL(observed.url).search, '?issue_id=trn-iss-issue-0000000000001');
+  const hebrewTranslationIssue = await proxyPublicRequest(
+    request('/api/app/translation/issue?issue_id=trn-iss-issue-0000000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewTranslationIssue.status, 200);
+  assert.equal(new URL(observed.url).search, '?issue_id=trn-iss-issue-0000000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/issue?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

@@ -269,6 +269,20 @@ import {
   openMemberTribunalCase,
   recordMemberTribunalEvent,
   submitMemberTribunalDocument,
+  compareMemberTranslationTerm,
+  flagMemberTranslationIssue,
+  getMemberTranslationIssue,
+  getMemberTranslationProject,
+  getMemberTranslationSegment,
+  getMemberTranslationSource,
+  getMemberTranslationTerm,
+  listMemberTranslationIssues,
+  listMemberTranslationProjects,
+  listMemberTranslationSources,
+  listMemberTranslationTerms,
+  openMemberTranslationProject,
+  registerMemberTranslationSource,
+  resolveMemberTranslationIssue,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -507,7 +521,17 @@ const MEMBER_PATHS = new Set([
   '/api/app/tribunal/documents',
   '/api/app/tribunal/document',
   '/api/app/tribunal/events',
-  '/api/app/tribunal/event'
+  '/api/app/tribunal/event',
+  '/api/app/translation/sources',
+  '/api/app/translation/source',
+  '/api/app/translation/projects',
+  '/api/app/translation/project',
+  '/api/app/translation/segment',
+  '/api/app/translation/terms',
+  '/api/app/translation/term',
+  '/api/app/translation/issues',
+  '/api/app/translation/issue',
+  '/api/app/translation/resolve'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -645,7 +669,14 @@ const SEARCH_PATHS = new Set([
   '/api/app/tribunal/case',
   '/api/app/tribunal/grant',
   '/api/app/tribunal/document',
-  '/api/app/tribunal/event'
+  '/api/app/tribunal/event',
+  '/api/app/translation/source',
+  '/api/app/translation/sources',
+  '/api/app/translation/project',
+  '/api/app/translation/segment',
+  '/api/app/translation/term',
+  '/api/app/translation/terms',
+  '/api/app/translation/issue'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -720,7 +751,14 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/tribunal/case',
   '/api/app/tribunal/grant',
   '/api/app/tribunal/document',
-  '/api/app/tribunal/event'
+  '/api/app/tribunal/event',
+  '/api/app/translation/source',
+  '/api/app/translation/sources',
+  '/api/app/translation/project',
+  '/api/app/translation/segment',
+  '/api/app/translation/term',
+  '/api/app/translation/terms',
+  '/api/app/translation/issue'
 ]);
 
 function equalSecret(provided, expected) {
@@ -3695,6 +3733,200 @@ async function dispatchMember(request, env, url) {
       caseId: body.case_id,
       proceduralStatus: body.procedural_status,
       disclosureLabel: body.disclosure_label,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/translation/sources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTranslationSources(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/translation/source') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTranslationSource(
+      env.DB,
+      principal,
+      url.searchParams.get('source_document_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/translation/sources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberTranslationSource(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      sourceLanguage: body.source_language,
+      rightsStatus: body.rights_status,
+      contentChecksum: body.content_checksum,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/translation/projects') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTranslationProjects(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/translation/project') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTranslationProject(
+      env.DB,
+      principal,
+      url.searchParams.get('project_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/translation/projects') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberTranslationProject(env.DB, principal, {
+      requestId: body.request_id,
+      sourceDocumentId: body.source_document_id,
+      targetLanguage: body.target_language,
+      title: body.title,
+      expectedSourceChecksum: body.expected_source_checksum,
+      segments: body.segments,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/translation/segment') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTranslationSegment(
+      env.DB,
+      principal,
+      url.searchParams.get('segment_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/translation/terms') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTranslationTerms(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/translation/term') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTranslationTerm(
+      env.DB,
+      principal,
+      url.searchParams.get('terminology_entry_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/translation/terms') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await compareMemberTranslationTerm(env.DB, principal, {
+      requestId: body.request_id,
+      sourceTerm: body.source_term,
+      targetTerm: body.target_term,
+      termbaseVersion: body.termbase_version,
+      contextNote: body.context_note,
+      riskLevel: body.risk_level,
+      resolved: body.resolved,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/translation/issues') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTranslationIssues(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/translation/issue') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTranslationIssue(
+      env.DB,
+      principal,
+      url.searchParams.get('issue_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/translation/issues') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await flagMemberTranslationIssue(env.DB, principal, {
+      requestId: body.request_id,
+      projectId: body.project_id,
+      segmentId: body.segment_id,
+      issueType: body.issue_type,
+      summary: body.summary,
+      riskLevel: body.risk_level,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/translation/resolve') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await resolveMemberTranslationIssue(env.DB, principal, {
+      requestId: body.request_id,
+      issueId: body.issue_id,
       photo: body.photo,
       image: body.image,
       file: body.file,

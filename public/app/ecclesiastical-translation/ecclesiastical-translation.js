@@ -1,0 +1,318 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+async function showSource(sourceDocumentId) {
+  const panel = document.getElementById('source-result');
+  paintSurface(panel, 'loading', 'Loading translation source…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/translation/source?source_document_id=${encodeURIComponent(sourceDocumentId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That translation source could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.title} · ${payload.source_language}. Machine output is never approved.`);
+}
+
+async function showProject(projectId) {
+  const panel = document.getElementById('project-result');
+  paintSurface(panel, 'loading', 'Loading translation project…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/translation/project?project_id=${encodeURIComponent(projectId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That translation project could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Machine output is never approved.`);
+}
+
+async function showTerm(terminologyEntryId) {
+  const panel = document.getElementById('term-result');
+  paintSurface(panel, 'loading', 'Loading terminology…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/translation/term?terminology_entry_id=${encodeURIComponent(terminologyEntryId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That terminology entry could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.source_term} → ${payload.target_term}. This is not autonomous theology.`);
+}
+
+async function showIssue(issueId) {
+  const panel = document.getElementById('issue-result');
+  paintSurface(panel, 'loading', 'Loading translation issue…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/translation/issue?issue_id=${encodeURIComponent(issueId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That translation issue could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status} · ${payload.risk_level}. Software has no teaching authority.`);
+}
+
+async function loadSources() {
+  const panel = document.getElementById('source-list');
+  paintSurface(panel, 'loading', 'Loading translation sources…');
+  const listed = await authorizedJson('/api/app/translation/sources');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Translation sources could not be loaded.');
+    return;
+  }
+  const registerForm = document.getElementById('register-source-form');
+  const termForm = document.getElementById('term-form');
+  const resolveForm = document.getElementById('resolve-form');
+  if (registerForm) registerForm.hidden = !listed.payload.can_publish;
+  if (termForm) termForm.hidden = !listed.payload.can_publish;
+  if (resolveForm) resolveForm.hidden = !listed.payload.can_publish;
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No translation sources are listed. Machine output is never approved.');
+    return;
+  }
+  paintSurface(panel, 'ready', items.map((item) => item.title).join('; ') + '. Machine output is never approved.');
+  if (items[0]?.source_document_id) await showSource(items[0].source_document_id);
+}
+
+async function loadProjects() {
+  const panel = document.getElementById('project-list');
+  paintSurface(panel, 'loading', 'Loading translation projects…');
+  const listed = await authorizedJson('/api/app/translation/projects');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Translation projects could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No translation projects are listed. Machine output is never approved.');
+    return;
+  }
+  paintSurface(panel, 'ready', items.map((item) => item.status).join('; ') + '. Machine output is never approved.');
+  if (items[0]?.project_id) await showProject(items[0].project_id);
+}
+
+async function loadTerms() {
+  const panel = document.getElementById('term-list');
+  paintSurface(panel, 'loading', 'Loading terminology…');
+  const listed = await authorizedJson('/api/app/translation/terms');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Terminology could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No approved terms are listed. This is not autonomous theology.');
+    return;
+  }
+  paintSurface(panel, 'ready', items.map((item) => item.source_term).join('; ') + '. This is not autonomous theology.');
+  if (items[0]?.terminology_entry_id) await showTerm(items[0].terminology_entry_id);
+}
+
+async function loadIssues() {
+  const panel = document.getElementById('issue-list');
+  paintSurface(panel, 'loading', 'Loading translation issues…');
+  const listed = await authorizedJson('/api/app/translation/issues');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Translation issues could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No translation issues are listed. Software has no teaching authority.');
+    return;
+  }
+  paintSurface(panel, 'ready', items.map((item) => item.status).join('; ') + '. Software has no teaching authority.');
+  if (items[0]?.issue_id) await showIssue(items[0].issue_id);
+}
+
+async function loadTranslation() {
+  renderJourneyState('loading', 'Loading ecclesiastical translation…');
+  const listed = await authorizedJson('/api/app/translation/sources');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    renderJourneyState('error', listed.payload?.error || 'Ecclesiastical translation could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  renderJourneyState(
+    kind,
+    kind === 'empty'
+      ? 'No translation sources yet. Machine output is never approved. This is not autonomous theology.'
+      : 'Ecclesiastical translation loaded. Machine output is never approved. This is not autonomous theology.'
+  );
+  await loadSources();
+  await loadProjects();
+  await loadTerms();
+  await loadIssues();
+  const query = new URLSearchParams(location.search);
+  if (query.get('source_document_id')) await showSource(query.get('source_document_id'));
+  if (query.get('project_id')) await showProject(query.get('project_id'));
+  if (query.get('terminology_entry_id')) await showTerm(query.get('terminology_entry_id'));
+  if (query.get('issue_id')) await showIssue(query.get('issue_id'));
+}
+
+document.getElementById('register-source-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('source-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Registering translation source…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/translation/sources', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('trn-src'),
+        public_slug: form.elements.public_slug.value,
+        title: form.elements.title.value,
+        source_language: form.elements.source_language.value,
+        rights_status: form.elements.rights_status.value,
+        content_checksum: form.elements.content_checksum.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The translation source could not be registered.');
+      return;
+    }
+    await loadSources();
+    if (payload.source_document_id) await showSource(payload.source_document_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('project-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('project-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Opening translation project…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/translation/projects', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('trn-prj'),
+        source_document_id: form.elements.source_document_id.value,
+        title: form.elements.title.value,
+        target_language: form.elements.target_language.value,
+        expected_source_checksum: form.elements.expected_source_checksum.value,
+        segments: [{
+          source_text: form.elements.source_text.value,
+          target_text: form.elements.target_text.value
+        }]
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The translation project could not be opened.');
+      return;
+    }
+    await loadProjects();
+    if (payload.project_id) await showProject(payload.project_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('term-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('term-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Comparing terminology…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/translation/terms', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('trn-trm'),
+        source_term: form.elements.source_term.value,
+        target_term: form.elements.target_term.value,
+        termbase_version: form.elements.termbase_version.value,
+        context_note: form.elements.context_note.value,
+        risk_level: form.elements.risk_level.value,
+        resolved: form.elements.risk_level.value !== 'HIGH'
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The terminology comparison could not be recorded.');
+      return;
+    }
+    await loadTerms();
+    if (payload.terminology_entry_id) await showTerm(payload.terminology_entry_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('issue-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('issue-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Flagging translation issue…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/translation/issues', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('trn-iss'),
+        project_id: form.elements.project_id.value,
+        segment_id: form.elements.segment_id.value,
+        issue_type: form.elements.issue_type.value,
+        summary: form.elements.summary.value,
+        risk_level: form.elements.risk_level.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The translation issue could not be flagged.');
+      return;
+    }
+    await loadIssues();
+    if (payload.issue_id) await showIssue(payload.issue_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('resolve-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('issue-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Resolving translation issue…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/translation/resolve', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('trn-res'),
+        issue_id: form.elements.issue_id.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The translation issue could not be resolved.');
+      return;
+    }
+    await loadIssues();
+    if (payload.issue_id) await showIssue(payload.issue_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+loadTranslation();

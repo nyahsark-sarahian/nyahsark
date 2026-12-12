@@ -6572,6 +6572,346 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       version_label: 'v1'
     }
   })).response.status, 404);
+  const vacantTranslationSources = await call(env, '/api/app/translation/sources', {token: buyer.token});
+  assert.equal(vacantTranslationSources.response.status, 200);
+  assert.equal(vacantTranslationSources.payload.state, 'empty');
+  assert.equal(vacantTranslationSources.payload.can_publish, false);
+  assert.equal(vacantTranslationSources.payload.machine_approved, false);
+  assert.equal((await call(env, '/api/app/translation/sources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-src-00000001',
+      public_slug: 'demo-encyclical-http',
+      title: 'HTTP encyclical',
+      source_language: 'la',
+      rights_status: 'CLEARED',
+      content_checksum: 'e'.repeat(64)
+    }
+  })).response.status, 403);
+  const translationChecksum = 'e'.repeat(64);
+  const translationSource = await call(env, '/api/app/translation/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-trn-src-00000001',
+      public_slug: 'demo-encyclical-http',
+      title: 'HTTP encyclical',
+      source_language: 'la',
+      rights_status: 'CLEARED',
+      content_checksum: translationChecksum
+    }
+  });
+  assert.equal(translationSource.response.status, 201);
+  assert.equal(translationSource.payload.status, 'READY');
+  assert.equal(translationSource.payload.file_uploaded, false);
+  assert.equal(translationSource.payload.live_storage, false);
+  const translationSourceDetail = await call(
+    env,
+    `/api/app/translation/source?source_document_id=${translationSource.payload.source_document_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(translationSourceDetail.response.status, 200);
+  assert.equal(translationSourceDetail.payload.title, 'HTTP encyclical');
+  const replayedTranslationSource = await call(env, '/api/app/translation/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-trn-src-00000001',
+      public_slug: 'demo-encyclical-http',
+      title: 'HTTP encyclical',
+      source_language: 'la',
+      rights_status: 'CLEARED',
+      content_checksum: translationChecksum
+    }
+  });
+  assert.equal(replayedTranslationSource.response.status, 200);
+  assert.equal(replayedTranslationSource.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/translation/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-trn-src-00000003',
+      public_slug: 'demo-encyclical-http',
+      title: 'Duplicate encyclical',
+      source_language: 'la',
+      rights_status: 'CLEARED',
+      content_checksum: translationChecksum
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/translation/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-trn-src-00000004',
+      public_slug: 'demo-encyclical-photo',
+      title: 'Photo encyclical',
+      source_language: 'la',
+      rights_status: 'CLEARED',
+      content_checksum: translationChecksum,
+      photo: 'source.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(
+    env,
+    `/api/app/translation/source?source_document_id=${translationSource.payload.source_document_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/translation/source', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/source?source_document_id=trn-src-missing-source-00002', {token: buyer.token})).response.status, 404);
+  const vacantTranslationProjects = await call(env, '/api/app/translation/projects', {token: buyer.token});
+  assert.equal(vacantTranslationProjects.response.status, 200);
+  assert.equal(vacantTranslationProjects.payload.state, 'empty');
+  const translationProject = await call(env, '/api/app/translation/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-prj-00000001',
+      source_document_id: translationSource.payload.source_document_id,
+      target_language: 'en',
+      title: 'HTTP translation',
+      expected_source_checksum: translationChecksum,
+      segments: [{source_text: 'Caritas Christi urget nos.', target_text: 'The love of Christ urges us.'}]
+    }
+  });
+  assert.equal(translationProject.response.status, 201);
+  assert.equal(translationProject.payload.status, 'OPEN');
+  assert.equal(translationProject.payload.machine_approved, false);
+  assert.equal(translationProject.payload.autonomous_theology, false);
+  assert.equal(translationProject.payload.segments.length, 1);
+  const translationProjectDetail = await call(
+    env,
+    `/api/app/translation/project?project_id=${translationProject.payload.project_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(translationProjectDetail.response.status, 200);
+  assert.equal(translationProjectDetail.payload.segments.length, 1);
+  const translationSegmentDetail = await call(
+    env,
+    `/api/app/translation/segment?segment_id=${translationProject.payload.segments[0].segment_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(translationSegmentDetail.response.status, 200);
+  assert.equal(translationSegmentDetail.payload.source_text, 'Caritas Christi urget nos.');
+  const replayedTranslationProject = await call(env, '/api/app/translation/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-prj-00000001',
+      source_document_id: translationSource.payload.source_document_id,
+      target_language: 'en',
+      title: 'HTTP translation',
+      expected_source_checksum: translationChecksum,
+      segments: [{source_text: 'Caritas Christi urget nos.', target_text: 'The love of Christ urges us.'}]
+    }
+  });
+  assert.equal(replayedTranslationProject.response.status, 200);
+  assert.equal(replayedTranslationProject.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/translation/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-prj-00000002',
+      source_document_id: translationSource.payload.source_document_id,
+      target_language: 'en',
+      title: 'Hebrew storefront is refused.',
+      expected_source_checksum: translationChecksum,
+      segments: [{source_text: 'Caritas Christi urget nos.'}],
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/translation/project', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/project?project_id=trn-prj-missing-project-0002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/segment', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/segment?segment_id=trn-seg-missing-segment-0002', {token: buyer.token})).response.status, 404);
+  const vacantTranslationTerms = await call(env, '/api/app/translation/terms', {token: buyer.token});
+  assert.equal(vacantTranslationTerms.response.status, 200);
+  assert.equal(vacantTranslationTerms.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-trm-00000002',
+      source_term: 'caritas',
+      target_term: 'charity',
+      termbase_version: 'tb-v1-http',
+      context_note: 'Buyer cannot approve terminology.',
+      risk_level: 'LOW',
+      resolved: true
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-trn-trm-00000003',
+      source_term: 'caritas',
+      target_term: 'charity',
+      termbase_version: 'tb-v1-http',
+      context_note: 'Unresolved high-risk terminology.',
+      risk_level: 'HIGH'
+    }
+  })).response.status, 409);
+  const translationTerm = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-trn-trm-00000001',
+      source_term: 'caritas',
+      target_term: 'charity',
+      termbase_version: 'tb-v1-http',
+      context_note: 'Approved Catholic term.',
+      risk_level: 'LOW',
+      resolved: true
+    }
+  });
+  assert.equal(translationTerm.response.status, 201);
+  assert.equal(translationTerm.payload.status, 'APPROVED');
+  assert.equal(translationTerm.payload.machine_approved, false);
+  const translationTermDetail = await call(
+    env,
+    `/api/app/translation/term?terminology_entry_id=${translationTerm.payload.terminology_entry_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(translationTermDetail.response.status, 200);
+  assert.equal(translationTermDetail.payload.source_term, 'caritas');
+  const listedTranslationTerms = await call(env, '/api/app/translation/terms', {token: buyer.token});
+  assert.equal(listedTranslationTerms.payload.state, 'ready');
+  const replayedTranslationTerm = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-trn-trm-00000001',
+      source_term: 'caritas',
+      target_term: 'charity',
+      termbase_version: 'tb-v1-http',
+      context_note: 'Approved Catholic term.',
+      risk_level: 'LOW',
+      resolved: true
+    }
+  });
+  assert.equal(replayedTranslationTerm.response.status, 200);
+  assert.equal(replayedTranslationTerm.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/translation/term', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/term?terminology_entry_id=trn-trm-missing-term-00000002', {token: buyer.token})).response.status, 404);
+  const vacantTranslationIssues = await call(env, '/api/app/translation/issues', {token: buyer.token});
+  assert.equal(vacantTranslationIssues.response.status, 200);
+  assert.equal(vacantTranslationIssues.payload.state, 'empty');
+  const translationIssue = await call(env, '/api/app/translation/issues', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-iss-00000001',
+      project_id: translationProject.payload.project_id,
+      segment_id: translationProject.payload.segments[0].segment_id,
+      issue_type: 'THEOLOGICAL_RISK',
+      summary: 'The target omits the Christological force of urget.',
+      risk_level: 'HIGH'
+    }
+  });
+  assert.equal(translationIssue.response.status, 201);
+  assert.equal(translationIssue.payload.status, 'OPEN');
+  assert.equal(translationIssue.payload.project_status, 'BLOCKED');
+  assert.equal(translationIssue.payload.machine_approved, false);
+  const translationIssueDetail = await call(
+    env,
+    `/api/app/translation/issue?issue_id=${translationIssue.payload.issue_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(translationIssueDetail.response.status, 200);
+  assert.equal(translationIssueDetail.payload.summary, 'The target omits the Christological force of urget.');
+  assert.equal('summary' in (await call(env, '/api/app/translation/issues', {token: buyer.token})).payload.items[0], false);
+  const replayedTranslationIssue = await call(env, '/api/app/translation/issues', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-iss-00000001',
+      project_id: translationProject.payload.project_id,
+      segment_id: translationProject.payload.segments[0].segment_id,
+      issue_type: 'THEOLOGICAL_RISK',
+      summary: 'The target omits the Christological force of urget.',
+      risk_level: 'HIGH'
+    }
+  });
+  assert.equal(replayedTranslationIssue.response.status, 200);
+  assert.equal(replayedTranslationIssue.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/translation/resolve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-res-00000001',
+      issue_id: translationIssue.payload.issue_id
+    }
+  })).response.status, 403);
+  const resolvedTranslationIssue = await call(env, '/api/app/translation/resolve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-trn-res-00000001',
+      issue_id: translationIssue.payload.issue_id
+    }
+  });
+  assert.equal(resolvedTranslationIssue.response.status, 201);
+  assert.equal(resolvedTranslationIssue.payload.status, 'RESOLVED');
+  assert.equal(resolvedTranslationIssue.payload.machine_approved, false);
+  const resolvedTranslationIssueDetail = await call(
+    env,
+    `/api/app/translation/issue?issue_id=${translationIssue.payload.issue_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(resolvedTranslationIssueDetail.payload.status, 'RESOLVED');
+  assert.equal((await call(env, '/api/app/translation/issues', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-iss-00000002',
+      project_id: translationProject.payload.project_id,
+      segment_id: translationProject.payload.segments[0].segment_id,
+      issue_type: 'THEOLOGICAL_RISK',
+      summary: 'Hebrew storefront is refused.',
+      risk_level: 'HIGH',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/translation/issues', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-iss-00000003',
+      project_id: translationProject.payload.project_id,
+      segment_id: translationProject.payload.segments[0].segment_id,
+      issue_type: 'THEOLOGICAL_RISK',
+      summary: 'Photos are refused.',
+      risk_level: 'HIGH',
+      photo: 'issue.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/issue', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/issue?issue_id=trn-iss-missing-issue-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/projects?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-prj-00000004',
+      source_document_id: translationSource.payload.source_document_id,
+      target_language: 'en',
+      title: 'Extra query is refused.',
+      expected_source_checksum: translationChecksum,
+      segments: [{source_text: 'Caritas Christi urget nos.'}]
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/issues?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-trn-iss-00000004',
+      project_id: translationProject.payload.project_id,
+      segment_id: translationProject.payload.segments[0].segment_id,
+      issue_type: 'THEOLOGICAL_RISK',
+      summary: 'Extra query is refused.',
+      risk_level: 'HIGH'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

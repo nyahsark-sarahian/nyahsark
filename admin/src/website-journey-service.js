@@ -118,6 +118,13 @@ import {
   recordTribunalStatus,
   submitTribunalDocument
 } from './tribunal-tracker-service.js';
+import {
+  compareTranslationTerminology,
+  flagTranslationIssue,
+  openTranslationProject,
+  registerTranslationSource,
+  resolveTranslationIssue
+} from './ecclesiastical-translation-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5258,6 +5265,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/ethics-research', title: 'Catholic ethics research', permission: 'app:ethics:read'});
   cards.push({href: '/app/sacramental-scheduling', title: 'Sacramental scheduling', permission: 'app:schedule:read'});
   cards.push({href: '/app/tribunal-tracker', title: 'Tribunal tracker', permission: 'app:tribunal:read'});
+  cards.push({href: '/app/ecclesiastical-translation', title: 'Ecclesiastical translation', permission: 'app:translate:read'});
   return cards;
 }
 
@@ -7933,6 +7941,433 @@ export async function recordMemberTribunalEvent(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberTribunalEvent(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const TRANSLATION_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const TRANSLATION_ISSUE_TYPES = new Set([
+  'OMISSION', 'ADDITION', 'AMBIGUITY', 'MISTRANSLATION', 'THEOLOGICAL_RISK', 'OTHER'
+]);
+const TRANSLATION_RISK = new Set(['LOW', 'MEDIUM', 'HIGH']);
+const TRANSLATION_LANG = /^[a-z]{2}(?:-[A-Z]{2})?$/;
+const TRANSLATION_HEX64 = /^[0-9a-f]{64}$/;
+
+function translationFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    machine_approved: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    dispatch_promised: false,
+    legal_copy: TRANSLATION_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberTranslationSource(row) {
+  return {
+    source_document_id: row.source_document_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    source_language: row.source_language,
+    rights_status: row.rights_status,
+    content_checksum: row.content_checksum,
+    status: row.status,
+    ...translationFlags()
+  };
+}
+
+function mapMemberTranslationSegment(row) {
+  return {
+    segment_id: row.segment_id || row.id,
+    project_id: row.project_id,
+    segment_order: row.segment_order,
+    source_text: row.source_text,
+    source_hash: row.source_hash,
+    target_text: row.target_text,
+    target_version: row.target_version,
+    status: row.status,
+    ...translationFlags()
+  };
+}
+
+function mapMemberTranslationProject(row, {includeSegments = false} = {}) {
+  const mapped = {
+    project_id: row.project_id || row.id,
+    source_document_id: row.source_document_id,
+    target_language: row.target_language,
+    title: row.title,
+    status: row.status,
+    machine_draft: Boolean(row.machine_draft),
+    ...translationFlags()
+  };
+  if (includeSegments) mapped.segments = row.segments || [];
+  return mapped;
+}
+
+function mapMemberTranslationTerm(row) {
+  return {
+    terminology_entry_id: row.terminology_entry_id || row.id,
+    termbase_version: row.termbase_version,
+    source_term: row.source_term,
+    target_term: row.target_term,
+    context_note: row.context_note,
+    risk_level: row.risk_level,
+    status: row.status,
+    approval_blocked: row.approval_blocked === true,
+    ...translationFlags()
+  };
+}
+
+function mapMemberTranslationIssue(row, {includeSummary = false} = {}) {
+  const mapped = {
+    issue_id: row.issue_id || row.id,
+    project_id: row.project_id,
+    segment_id: row.segment_id,
+    issue_type: row.issue_type,
+    risk_level: row.risk_level,
+    status: row.status,
+    project_status: row.project_status || '',
+    ...translationFlags()
+  };
+  if (includeSummary) mapped.summary = row.summary;
+  return mapped;
+}
+
+export async function listMemberTranslationSources(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Source query is invalid');
+    }
+  }
+  const rows = await database.prepare(
+    `SELECT id,public_slug,title,source_language,rights_status,content_checksum,status
+     FROM translation_source_documents WHERE status='READY' ORDER BY title,id`
+  ).all();
+  const needle = typeof query === 'string' ? query.normalize('NFKC').trim().toLowerCase() : '';
+  const items = (rows.results || [])
+    .filter((row) => {
+      if (!needle) return true;
+      return `${row.title} ${row.public_slug}`.toLowerCase().includes(needle);
+    })
+    .map((row) => mapMemberTranslationSource(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...translationFlags(),
+    items
+  };
+}
+
+export async function getMemberTranslationSource(database, principal, sourceDocumentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(sourceDocumentId, 'Source document');
+  const listed = await listMemberTranslationSources(database, principal);
+  const found = (listed.items || []).find((item) => item.source_document_id === wanted);
+  if (!found) fail(404, 'Translation source not found');
+  return {state: 'ready', ...found};
+}
+
+export async function registerMemberTranslationSource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const sourceLanguage = input?.sourceLanguage || input?.source_language;
+  if (sourceLanguage && !TRANSLATION_LANG.test(sourceLanguage)) fail(400, 'Source language is invalid');
+  const contentChecksum = input?.contentChecksum || input?.content_checksum;
+  if (contentChecksum != null && (typeof contentChecksum !== 'string' || !TRANSLATION_HEX64.test(contentChecksum))) {
+    fail(400, 'Content checksum is invalid');
+  }
+  let result;
+  try {
+    result = await registerTranslationSource(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      sourceLanguage,
+      rightsStatus: input?.rightsStatus || input?.rights_status,
+      contentChecksum
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Translation source already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberTranslationSource(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberTranslationProjects(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:work');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,source_document_id,target_language,title,status,machine_draft
+     FROM translation_projects WHERE owner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberTranslationProject(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...translationFlags(),
+    items
+  };
+}
+
+export async function getMemberTranslationProject(database, principal, projectId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:work');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(projectId, 'Project');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,source_document_id,target_language,title,status,machine_draft
+       FROM translation_projects WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,source_document_id,target_language,title,status,machine_draft
+       FROM translation_projects WHERE id=? AND owner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Translation project not found');
+  const segments = await database.prepare(
+    `SELECT id,project_id,segment_order,source_text,source_hash,target_text,target_version,status
+     FROM translation_segments WHERE project_id=? ORDER BY segment_order,id`
+  ).bind(wanted).all();
+  return {
+    state: 'ready',
+    ...mapMemberTranslationProject(row, {
+      includeSegments: true
+    }),
+    segments: (segments.results || []).map((segment) => mapMemberTranslationSegment(segment))
+  };
+}
+
+export async function openMemberTranslationProject(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:work');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const targetLanguage = input?.targetLanguage || input?.target_language;
+  if (targetLanguage && !TRANSLATION_LANG.test(targetLanguage)) fail(400, 'Target language is invalid');
+  const rawSegments = input?.segments;
+  const segments = Array.isArray(rawSegments)
+    ? rawSegments.map((segment) => ({
+      sourceText: segment?.sourceText || segment?.source_text,
+      targetText: segment?.targetText || segment?.target_text
+    }))
+    : rawSegments;
+  const result = await openTranslationProject(database, {
+    requestId: input?.requestId,
+    sourceDocumentId: input?.sourceDocumentId || input?.source_document_id,
+    targetLanguage,
+    title: input?.title,
+    expectedSourceChecksum: input?.expectedSourceChecksum || input?.expected_source_checksum,
+    machineDraft: false,
+    segments
+  }, memberActor(principal));
+  return {
+    ...mapMemberTranslationProject(result, {includeSegments: true}),
+    segments: (result.segments || []).map((segment) => mapMemberTranslationSegment(segment)),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function getMemberTranslationSegment(database, principal, segmentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:work');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(segmentId, 'Segment');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT s.id,s.project_id,s.segment_order,s.source_text,s.source_hash,s.target_text,s.target_version,s.status
+       FROM translation_segments s WHERE s.id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT s.id,s.project_id,s.segment_order,s.source_text,s.source_hash,s.target_text,s.target_version,s.status
+       FROM translation_segments s
+       JOIN translation_projects p ON p.id=s.project_id
+       WHERE s.id=? AND p.owner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Translation segment not found');
+  return {state: 'ready', ...mapMemberTranslationSegment(row)};
+}
+
+export async function listMemberTranslationTerms(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Term query is invalid');
+    }
+  }
+  const rows = await database.prepare(
+    `SELECT id,termbase_version,source_term,target_term,context_note,risk_level,status
+     FROM translation_terminology_entries WHERE status='APPROVED' ORDER BY source_term,id`
+  ).all();
+  const needle = typeof query === 'string' ? query.normalize('NFKC').trim().toLowerCase() : '';
+  const items = (rows.results || [])
+    .filter((row) => {
+      if (!needle) return true;
+      return `${row.source_term} ${row.target_term} ${row.context_note}`.toLowerCase().includes(needle);
+    })
+    .map((row) => mapMemberTranslationTerm(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...translationFlags(),
+    items
+  };
+}
+
+export async function getMemberTranslationTerm(database, principal, terminologyEntryId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(terminologyEntryId, 'Terminology entry');
+  const listed = await listMemberTranslationTerms(database, principal);
+  const found = (listed.items || []).find((item) => item.terminology_entry_id === wanted);
+  if (!found) fail(404, 'Terminology entry not found');
+  return {state: 'ready', ...found};
+}
+
+export async function compareMemberTranslationTerm(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const riskLevel = input?.riskLevel || input?.risk_level;
+  if (riskLevel && !TRANSLATION_RISK.has(riskLevel)) fail(400, 'Risk level is invalid');
+  let result;
+  try {
+    result = await compareTranslationTerminology(database, {
+      requestId: input?.requestId,
+      sourceTerm: input?.sourceTerm || input?.source_term,
+      targetTerm: input?.targetTerm || input?.target_term,
+      termbaseVersion: input?.termbaseVersion || input?.termbase_version,
+      contextNote: input?.contextNote || input?.context_note,
+      riskLevel,
+      resolved: input?.resolved === true
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Terminology entry already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberTranslationTerm(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberTranslationIssues(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:work');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,project_id,segment_id,issue_type,risk_level,status
+       FROM translation_issues ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT i.id,i.project_id,i.segment_id,i.issue_type,i.risk_level,i.status
+       FROM translation_issues i
+       JOIN translation_projects p ON p.id=i.project_id
+       WHERE p.owner_subject=?
+       ORDER BY i.created_at DESC,i.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberTranslationIssue(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...translationFlags(),
+    items
+  };
+}
+
+export async function getMemberTranslationIssue(database, principal, issueId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:work');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(issueId, 'Issue');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,project_id,segment_id,issue_type,summary,risk_level,status
+       FROM translation_issues WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT i.id,i.project_id,i.segment_id,i.issue_type,i.summary,i.risk_level,i.status
+       FROM translation_issues i
+       JOIN translation_projects p ON p.id=i.project_id
+       WHERE i.id=? AND p.owner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Translation issue not found');
+  return {state: 'ready', ...mapMemberTranslationIssue(row, {includeSummary: true})};
+}
+
+export async function flagMemberTranslationIssue(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:work');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const issueType = input?.issueType || input?.issue_type;
+  if (issueType && !TRANSLATION_ISSUE_TYPES.has(issueType)) fail(400, 'Issue type is invalid');
+  const riskLevel = input?.riskLevel || input?.risk_level;
+  if (riskLevel && !TRANSLATION_RISK.has(riskLevel)) fail(400, 'Risk level is invalid');
+  const result = await flagTranslationIssue(database, {
+    requestId: input?.requestId,
+    projectId: input?.projectId || input?.project_id,
+    segmentId: input?.segmentId || input?.segment_id,
+    issueType,
+    summary: input?.summary,
+    riskLevel
+  }, memberActor(principal));
+  return {
+    ...mapMemberTranslationIssue(result, {includeSummary: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function resolveMemberTranslationIssue(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:translate:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await resolveTranslationIssue(database, {
+    requestId: input?.requestId,
+    issueId: input?.issueId || input?.issue_id,
+    approveProject: false
+  }, memberActor(principal));
+  return {
+    ...mapMemberTranslationIssue(result),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

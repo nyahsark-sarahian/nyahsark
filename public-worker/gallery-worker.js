@@ -301,6 +301,16 @@ function publicRoute(pathname, method) {
       '/api/app/tribunal/document': ['GET'],
       '/api/app/tribunal/events': ['GET', 'POST'],
       '/api/app/tribunal/event': ['GET'],
+      '/api/app/translation/sources': ['GET', 'POST'],
+      '/api/app/translation/source': ['GET'],
+      '/api/app/translation/projects': ['GET', 'POST'],
+      '/api/app/translation/project': ['GET'],
+      '/api/app/translation/segment': ['GET'],
+      '/api/app/translation/terms': ['GET', 'POST'],
+      '/api/app/translation/term': ['GET'],
+      '/api/app/translation/issues': ['GET', 'POST'],
+      '/api/app/translation/issue': ['GET'],
+      '/api/app/translation/resolve': ['POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -785,7 +795,14 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/tribunal/case',
       '/api/app/tribunal/grant',
       '/api/app/tribunal/document',
-      '/api/app/tribunal/event'
+      '/api/app/tribunal/event',
+      '/api/app/translation/source',
+      '/api/app/translation/sources',
+      '/api/app/translation/project',
+      '/api/app/translation/segment',
+      '/api/app/translation/term',
+      '/api/app/translation/terms',
+      '/api/app/translation/issue'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1779,6 +1796,90 @@ function sanitizedMemberAppSearch(url) {
       return `?event_id=${encodeURIComponent(eventId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?event_id=${encodeURIComponent(eventId)}`;
+  }
+  if (url.pathname === '/api/app/translation/sources' || url.pathname === '/api/app/translation/terms') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/translation/source') {
+    const sourceDocumentId = params.get('source_document_id');
+    if (!sourceDocumentId || params.getAll('source_document_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(sourceDocumentId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?source_document_id=${encodeURIComponent(sourceDocumentId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?source_document_id=${encodeURIComponent(sourceDocumentId)}`;
+  }
+  if (url.pathname === '/api/app/translation/project') {
+    const projectId = params.get('project_id');
+    if (!projectId || params.getAll('project_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(projectId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?project_id=${encodeURIComponent(projectId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?project_id=${encodeURIComponent(projectId)}`;
+  }
+  if (url.pathname === '/api/app/translation/segment') {
+    const segmentId = params.get('segment_id');
+    if (!segmentId || params.getAll('segment_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(segmentId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?segment_id=${encodeURIComponent(segmentId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?segment_id=${encodeURIComponent(segmentId)}`;
+  }
+  if (url.pathname === '/api/app/translation/term') {
+    const terminologyEntryId = params.get('terminology_entry_id');
+    if (!terminologyEntryId || params.getAll('terminology_entry_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(terminologyEntryId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?terminology_entry_id=${encodeURIComponent(terminologyEntryId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?terminology_entry_id=${encodeURIComponent(terminologyEntryId)}`;
+  }
+  if (url.pathname === '/api/app/translation/issue') {
+    const issueId = params.get('issue_id');
+    if (!issueId || params.getAll('issue_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(issueId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?issue_id=${encodeURIComponent(issueId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?issue_id=${encodeURIComponent(issueId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

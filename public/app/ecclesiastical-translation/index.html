@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic ecclesiastical translation for checksum-verified sources, terminology comparison, and human issue flags. Machine output is never approved. Autonomous theology is off.">
+  <title>Ecclesiastical translation | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-ecclesiastical-translation">
+  <a class="skip" href="#workspace">Skip to ecclesiastical translation</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/tribunal-tracker">Tribunal tracker</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 22 · Sandbox</p>
+    <h1>Ecclesiastical translation</h1>
+    <p class="help">Open a rights-checked source, compare theological terminology, and flag translation issues for human review. Machine output is never approved. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app. Faith is never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading ecclesiastical translation…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading ecclesiastical translation…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <section id="source-list" class="panel" data-state="empty">
+      <h2>Source documents</h2>
+      <p id="source-list-copy" data-surface-copy>No translation sources are listed. Machine output is never approved.</p>
+    </section>
+    <section id="source-result" class="panel" data-state="empty">
+      <h2>Source</h2>
+      <p id="source-result-copy" data-surface-copy>No translation source is open.</p>
+    </section>
+    <form id="register-source-form" class="panel" hidden>
+      <h2>Register a source</h2>
+      <p>Owner-only checksum metadata. No file is uploaded.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Source language
+        <input name="source_language" type="text" required minlength="2" maxlength="5" value="la">
+      </label>
+      <label>Rights status
+        <select name="rights_status" required>
+          <option value="CLEARED">Cleared</option>
+        </select>
+      </label>
+      <label>Content checksum
+        <input name="content_checksum" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}">
+      </label>
+      <button class="button" type="submit">Register source</button>
+    </form>
+    <form id="project-form" class="panel">
+      <h2>Open a translation project</h2>
+      <p>Text segments only. Machine output is never approved.</p>
+      <label>Source document id
+        <input name="source_document_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Target language
+        <input name="target_language" type="text" required minlength="2" maxlength="5" value="en">
+      </label>
+      <label>Expected checksum
+        <input name="expected_source_checksum" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}">
+      </label>
+      <label>Source text
+        <textarea name="source_text" required minlength="1" maxlength="2000"></textarea>
+      </label>
+      <label>Target text
+        <textarea name="target_text" maxlength="2000"></textarea>
+      </label>
+      <button class="button" type="submit">Open project</button>
+    </form>
+    <section id="project-list" class="panel" data-state="empty">
+      <h2>Your projects</h2>
+      <p id="project-list-copy" data-surface-copy>No translation projects are listed. Machine output is never approved.</p>
+    </section>
+    <section id="project-result" class="panel" data-state="empty">
+      <h2>Project</h2>
+      <p id="project-result-copy" data-surface-copy>No translation project is open.</p>
+    </section>
+    <form id="term-form" class="panel" hidden>
+      <h2>Compare terminology</h2>
+      <p>Owner-only. Unresolved high-risk conflict blocks approval.</p>
+      <label>Source term
+        <input name="source_term" type="text" required minlength="1" maxlength="120">
+      </label>
+      <label>Target term
+        <input name="target_term" type="text" required minlength="1" maxlength="120">
+      </label>
+      <label>Termbase version
+        <input name="termbase_version" type="text" required minlength="1" maxlength="40">
+      </label>
+      <label>Context note
+        <textarea name="context_note" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Risk level
+        <select name="risk_level" required>
+          <option value="LOW">Low</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="HIGH">High</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Compare term</button>
+    </form>
+    <section id="term-list" class="panel" data-state="empty">
+      <h2>Approved terms</h2>
+      <p id="term-list-copy" data-surface-copy>No approved terms are listed. This is not autonomous theology.</p>
+    </section>
+    <section id="term-result" class="panel" data-state="empty">
+      <h2>Term</h2>
+      <p id="term-result-copy" data-surface-copy>No terminology entry is open.</p>
+    </section>
+    <form id="issue-form" class="panel">
+      <h2>Flag an issue</h2>
+      <p>Human review only. Software has no teaching authority.</p>
+      <label>Project id
+        <input name="project_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Segment id
+        <input name="segment_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Issue type
+        <select name="issue_type" required>
+          <option value="THEOLOGICAL_RISK">Theological risk</option>
+          <option value="OMISSION">Omission</option>
+          <option value="ADDITION">Addition</option>
+          <option value="AMBIGUITY">Ambiguity</option>
+          <option value="MISTRANSLATION">Mistranslation</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <label>Risk level
+        <select name="risk_level" required>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="LOW">Low</option>
+        </select>
+      </label>
+      <label>Summary
+        <textarea name="summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Flag issue</button>
+    </form>
+    <form id="resolve-form" class="panel" hidden>
+      <h2>Resolve an issue</h2>
+      <p>Owner-only. Machine draft cannot be approved.</p>
+      <label>Issue id
+        <input name="issue_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <button class="button" type="submit">Resolve issue</button>
+    </form>
+    <section id="issue-list" class="panel" data-state="empty">
+      <h2>Issues</h2>
+      <p id="issue-list-copy" data-surface-copy>No translation issues are listed. Software has no teaching authority.</p>
+    </section>
+    <section id="issue-result" class="panel" data-state="empty">
+      <h2>Issue</h2>
+      <p id="issue-result-copy" data-surface-copy>No translation issue is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/ecclesiastical-translation/ecclesiastical-translation.js"></script>
+</body>
+</html>

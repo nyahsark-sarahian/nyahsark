@@ -155,6 +155,11 @@ import {
   getMemberTribunalDocument,
   getMemberTribunalEvent,
   getMemberTribunalGrant,
+  getMemberTranslationIssue,
+  getMemberTranslationProject,
+  getMemberTranslationSegment,
+  getMemberTranslationSource,
+  getMemberTranslationTerm,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -232,6 +237,10 @@ import {
   listMemberTribunalDocuments,
   listMemberTribunalEvents,
   listMemberTribunalGrants,
+  listMemberTranslationIssues,
+  listMemberTranslationProjects,
+  listMemberTranslationSources,
+  listMemberTranslationTerms,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -273,6 +282,11 @@ import {
   openMemberTribunalCase,
   recordMemberTribunalEvent,
   submitMemberTribunalDocument,
+  compareMemberTranslationTerm,
+  flagMemberTranslationIssue,
+  openMemberTranslationProject,
+  registerMemberTranslationSource,
+  resolveMemberTranslationIssue,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -5461,6 +5475,259 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberTribunalEvent(DB, buyer, 'tri-evt-missing-event-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantTranslationSources = await listMemberTranslationSources(DB, buyer);
+  assert.equal(vacantTranslationSources.state, 'empty');
+  assert.equal(vacantTranslationSources.can_publish, false);
+  assert.equal(vacantTranslationSources.machine_approved, false);
+  assert.equal(vacantTranslationSources.autonomous_theology, false);
+  await assert.rejects(
+    () => registerMemberTranslationSource(DB, buyer, {
+      requestId: 'journey-trn-src-0000001',
+      publicSlug: 'demo-encyclical-journey',
+      title: 'Journey encyclical',
+      sourceLanguage: 'la',
+      rightsStatus: 'CLEARED',
+      contentChecksum: 'd'.repeat(64)
+    }),
+    (error) => error.status === 403
+  );
+  const translationChecksum = 'd'.repeat(64);
+  const translationSource = await registerMemberTranslationSource(DB, ownerReady, {
+    requestId: 'journey-trn-src-0000001',
+    publicSlug: 'demo-encyclical-journey',
+    title: 'Journey encyclical',
+    sourceLanguage: 'la',
+    rightsStatus: 'CLEARED',
+    contentChecksum: translationChecksum
+  });
+  assert.equal(translationSource.status, 'READY');
+  assert.equal(translationSource.file_uploaded, false);
+  assert.equal(translationSource.live_storage, false);
+  assert.equal(translationSource.machine_approved, false);
+  assert.equal('content_hash' in translationSource, false);
+  assert.equal('owner_subject' in translationSource, false);
+  const translationSourceDetail = await getMemberTranslationSource(DB, buyer, translationSource.source_document_id);
+  assert.equal(translationSourceDetail.title, 'Journey encyclical');
+  const replayedTranslationSource = await registerMemberTranslationSource(DB, ownerReady, {
+    requestId: 'journey-trn-src-0000001',
+    publicSlug: 'demo-encyclical-journey',
+    title: 'Journey encyclical',
+    sourceLanguage: 'la',
+    rightsStatus: 'CLEARED',
+    contentChecksum: translationChecksum
+  });
+  assert.equal(replayedTranslationSource.idempotent, true);
+  await assert.rejects(
+    () => registerMemberTranslationSource(DB, ownerReady, {
+      requestId: 'journey-trn-src-0000003',
+      publicSlug: 'demo-encyclical-journey',
+      title: 'Duplicate encyclical',
+      sourceLanguage: 'la',
+      rightsStatus: 'CLEARED',
+      contentChecksum: translationChecksum
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => registerMemberTranslationSource(DB, ownerReady, {
+      requestId: 'journey-trn-src-0000004',
+      publicSlug: 'demo-encyclical-photo',
+      title: 'Photo encyclical',
+      sourceLanguage: 'la',
+      rightsStatus: 'CLEARED',
+      contentChecksum: translationChecksum,
+      photo: 'source.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => listMemberTranslationSources(DB, buyer, null, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberTranslationSource(DB, buyer, 'trn-src-missing-source-00002'),
+    (error) => error.status === 404
+  );
+  const vacantTranslationProjects = await listMemberTranslationProjects(DB, buyer);
+  assert.equal(vacantTranslationProjects.state, 'empty');
+  const translationProject = await openMemberTranslationProject(DB, buyer, {
+    requestId: 'journey-trn-prj-0000001',
+    sourceDocumentId: translationSource.source_document_id,
+    targetLanguage: 'en',
+    title: 'Journey translation',
+    expectedSourceChecksum: translationChecksum,
+    segments: [{sourceText: 'Caritas Christi urget nos.', targetText: 'The love of Christ urges us.'}]
+  });
+  assert.equal(translationProject.status, 'OPEN');
+  assert.equal(translationProject.machine_draft, false);
+  assert.equal(translationProject.machine_approved, false);
+  assert.equal(translationProject.autonomous_theology, false);
+  assert.equal(translationProject.teaching_authority, false);
+  assert.equal(translationProject.segments.length, 1);
+  assert.equal('owner_subject' in translationProject, false);
+  const translationProjectDetail = await getMemberTranslationProject(DB, buyer, translationProject.project_id);
+  assert.equal(translationProjectDetail.segments.length, 1);
+  const translationSegmentDetail = await getMemberTranslationSegment(
+    DB,
+    buyer,
+    translationProject.segments[0].segment_id
+  );
+  assert.equal(translationSegmentDetail.source_text, 'Caritas Christi urget nos.');
+  const replayedTranslationProject = await openMemberTranslationProject(DB, buyer, {
+    requestId: 'journey-trn-prj-0000001',
+    sourceDocumentId: translationSource.source_document_id,
+    targetLanguage: 'en',
+    title: 'Journey translation',
+    expectedSourceChecksum: translationChecksum,
+    segments: [{sourceText: 'Caritas Christi urget nos.', targetText: 'The love of Christ urges us.'}]
+  });
+  assert.equal(replayedTranslationProject.idempotent, true);
+  const listedTranslationProjects = await listMemberTranslationProjects(DB, buyer);
+  assert.equal(listedTranslationProjects.state, 'ready');
+  await assert.rejects(
+    () => openMemberTranslationProject(DB, buyer, {
+      requestId: 'journey-trn-prj-0000002',
+      sourceDocumentId: translationSource.source_document_id,
+      targetLanguage: 'en',
+      title: 'Hebrew storefront is refused.',
+      expectedSourceChecksum: translationChecksum,
+      segments: [{sourceText: 'Caritas Christi urget nos.'}],
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberTranslationProject(DB, buyer, 'trn-prj-missing-project-0002'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberTranslationSegment(DB, buyer, 'trn-seg-missing-segment-0002'),
+    (error) => error.status === 404
+  );
+  const vacantTranslationTerms = await listMemberTranslationTerms(DB, buyer);
+  assert.equal(vacantTranslationTerms.state, 'empty');
+  await assert.rejects(
+    () => compareMemberTranslationTerm(DB, buyer, {
+      requestId: 'journey-trn-trm-0000002',
+      sourceTerm: 'caritas',
+      targetTerm: 'charity',
+      termbaseVersion: 'tb-v1-journey',
+      contextNote: 'Buyer cannot approve terminology.',
+      riskLevel: 'LOW',
+      resolved: true
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => compareMemberTranslationTerm(DB, ownerReady, {
+      requestId: 'journey-trn-trm-0000003',
+      sourceTerm: 'caritas',
+      targetTerm: 'charity',
+      termbaseVersion: 'tb-v1-journey',
+      contextNote: 'Unresolved high-risk terminology.',
+      riskLevel: 'HIGH'
+    }),
+    (error) => error.status === 409
+  );
+  const translationTerm = await compareMemberTranslationTerm(DB, ownerReady, {
+    requestId: 'journey-trn-trm-0000001',
+    sourceTerm: 'caritas',
+    targetTerm: 'charity',
+    termbaseVersion: 'tb-v1-journey',
+    contextNote: 'Approved Catholic term.',
+    riskLevel: 'LOW',
+    resolved: true
+  });
+  assert.equal(translationTerm.status, 'APPROVED');
+  assert.equal(translationTerm.machine_approved, false);
+  assert.equal(translationTerm.autonomous_theology, false);
+  const translationTermDetail = await getMemberTranslationTerm(DB, buyer, translationTerm.terminology_entry_id);
+  assert.equal(translationTermDetail.source_term, 'caritas');
+  const listedTranslationTerms = await listMemberTranslationTerms(DB, buyer);
+  assert.equal(listedTranslationTerms.state, 'ready');
+  const replayedTranslationTerm = await compareMemberTranslationTerm(DB, ownerReady, {
+    requestId: 'journey-trn-trm-0000001',
+    sourceTerm: 'caritas',
+    targetTerm: 'charity',
+    termbaseVersion: 'tb-v1-journey',
+    contextNote: 'Approved Catholic term.',
+    riskLevel: 'LOW',
+    resolved: true
+  });
+  assert.equal(replayedTranslationTerm.idempotent, true);
+  await assert.rejects(
+    () => getMemberTranslationTerm(DB, buyer, 'trn-trm-missing-term-00000002'),
+    (error) => error.status === 404
+  );
+  const vacantTranslationIssues = await listMemberTranslationIssues(DB, buyer);
+  assert.equal(vacantTranslationIssues.state, 'empty');
+  const translationIssue = await flagMemberTranslationIssue(DB, buyer, {
+    requestId: 'journey-trn-iss-0000001',
+    projectId: translationProject.project_id,
+    segmentId: translationProject.segments[0].segment_id,
+    issueType: 'THEOLOGICAL_RISK',
+    summary: 'The target omits the Christological force of urget.',
+    riskLevel: 'HIGH'
+  });
+  assert.equal(translationIssue.status, 'OPEN');
+  assert.equal(translationIssue.project_status, 'BLOCKED');
+  assert.equal(translationIssue.machine_approved, false);
+  assert.equal(translationIssue.teaching_authority, false);
+  const translationIssueDetail = await getMemberTranslationIssue(DB, buyer, translationIssue.issue_id);
+  assert.equal(translationIssueDetail.summary, 'The target omits the Christological force of urget.');
+  assert.equal('summary' in (await listMemberTranslationIssues(DB, buyer)).items[0], false);
+  const replayedTranslationIssue = await flagMemberTranslationIssue(DB, buyer, {
+    requestId: 'journey-trn-iss-0000001',
+    projectId: translationProject.project_id,
+    segmentId: translationProject.segments[0].segment_id,
+    issueType: 'THEOLOGICAL_RISK',
+    summary: 'The target omits the Christological force of urget.',
+    riskLevel: 'HIGH'
+  });
+  assert.equal(replayedTranslationIssue.idempotent, true);
+  await assert.rejects(
+    () => resolveMemberTranslationIssue(DB, buyer, {
+      requestId: 'journey-trn-res-0000001',
+      issueId: translationIssue.issue_id
+    }),
+    (error) => error.status === 403
+  );
+  const resolvedTranslationIssue = await resolveMemberTranslationIssue(DB, ownerReady, {
+    requestId: 'journey-trn-res-0000001',
+    issueId: translationIssue.issue_id
+  });
+  assert.equal(resolvedTranslationIssue.status, 'RESOLVED');
+  assert.equal(resolvedTranslationIssue.machine_approved, false);
+  const resolvedTranslationIssueDetail = await getMemberTranslationIssue(DB, buyer, translationIssue.issue_id);
+  assert.equal(resolvedTranslationIssueDetail.status, 'RESOLVED');
+  await assert.rejects(
+    () => flagMemberTranslationIssue(DB, buyer, {
+      requestId: 'journey-trn-iss-0000002',
+      projectId: translationProject.project_id,
+      segmentId: translationProject.segments[0].segment_id,
+      issueType: 'THEOLOGICAL_RISK',
+      summary: 'Hebrew storefront is refused.',
+      riskLevel: 'HIGH',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => flagMemberTranslationIssue(DB, buyer, {
+      requestId: 'journey-trn-iss-0000003',
+      projectId: translationProject.project_id,
+      segmentId: translationProject.segments[0].segment_id,
+      issueType: 'THEOLOGICAL_RISK',
+      summary: 'Photos are refused.',
+      riskLevel: 'HIGH',
+      photo: 'issue.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberTranslationIssue(DB, buyer, 'trn-iss-missing-issue-0000002'),
     (error) => error.status === 404
   );
 });

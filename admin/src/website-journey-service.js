@@ -25,6 +25,7 @@ import {createArtisanSubmission} from './artisan-submission-service.js';
 import {createArtisanTimeEntry} from './artisan-time-service.js';
 import {createArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createArtisanScheduleEntry, listArtisanSchedules} from './artisan-schedule-service.js';
+import {createArtisanParticipantProfile} from './artisan-participant-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
 import {createVaultDocument, submitVaultDocumentVersion} from './vault-document-service.js';
@@ -1811,6 +1812,53 @@ export async function getMemberCartSwitchPolicy(database, principal) {
     hebrew_inventory: false,
     charged: false,
     notice: 'Switching storefronts preserves the other cart and never merges or discards it. Hebrew/Jewish goods are not invented here.'
+  };
+}
+
+export async function getMemberArtisanProfile(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) {
+    return {
+      state: 'empty',
+      identity_verification: workspace.identity_verification,
+      participant: null,
+      faith_inferred: false
+    };
+  }
+  return {
+    state: 'ready',
+    identity_verification: workspace.identity_verification,
+    participant: workspace.participant,
+    faith_inferred: false
+  };
+}
+
+export async function createMemberArtisanProfile(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const idValueRequest = requestId(input?.requestId);
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const prior = await database.prepare(
+    'SELECT request_id FROM artisan_participant_commands WHERE request_id=? LIMIT 1'
+  ).bind(idValueRequest).first();
+  if (workspace.participant && !prior) fail(409, 'Artisan profile already exists');
+  const result = await createArtisanParticipantProfile(database, {
+    requestId: idValueRequest,
+    displayName: input?.displayName,
+    preferredLanguage: input?.preferredLanguage,
+    communicationPreference: input?.communicationPreference,
+    accessibilityPreferences: input?.accessibilityPreferences,
+    accountSubject: principal.subject
+  }, {
+    subject: principal.subject,
+    ownerSubject: principal.subject
+  });
+  return {
+    ...result,
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    faith_inferred: false
   };
 }
 

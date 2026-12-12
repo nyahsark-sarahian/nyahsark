@@ -11,13 +11,13 @@ import {
   verifyMemberRequest
 } from '../src/member-identity-service.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
-import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
 import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
   createMemberFamilyInvitation,
   createMemberArtisanHelpRequest,
+  createMemberArtisanProfile,
   createMemberArtisanScheduleEntry,
   createMemberArtisanSubmission,
   createMemberArtisanTimeEntry,
@@ -38,6 +38,7 @@ import {
   declineMemberFamilyInvitation,
   getMemberArtisanAssignment,
   getMemberArtisanHelpRequest,
+  getMemberArtisanProfile,
   getMemberArtisanSchedule,
   getMemberArtisanSubmission,
   getMemberArtisanTimeEntry,
@@ -1178,13 +1179,48 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(vacant.identity_verification.enabled, false);
   assert.equal(vacant.identity_verification.status, 'DISABLED');
   assert.deepEqual(vacant.time_entries, []);
-  await createArtisanParticipantProfile(DB, {
+  const vacantProfile = await getMemberArtisanProfile(DB, maker);
+  assert.equal(vacantProfile.state, 'empty');
+  assert.equal(vacantProfile.faith_inferred, false);
+  await assert.rejects(
+    () => createMemberArtisanProfile(DB, maker, {
+      requestId: 'journey-artisan-profile-bad',
+      displayName: 'Private maker',
+      preferredLanguage: 'en',
+      communicationPreference: 'sms'
+    }),
+    (error) => error.status === 400
+  );
+  const createdProfile = await createMemberArtisanProfile(DB, maker, {
     requestId: 'journey-artisan-profile-01',
     displayName: 'Private maker',
     preferredLanguage: 'en',
-    communicationPreference: 'email',
-    accountSubject: maker.subject
-  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+    communicationPreference: 'email'
+  });
+  assert.equal(createdProfile.display_name, 'Private maker');
+  assert.equal(createdProfile.privacy_level, 'PRIVATE');
+  assert.equal(createdProfile.faith_inferred, false);
+  assert.equal(createdProfile.identity_verification.enabled, false);
+  assert.equal('account_subject' in createdProfile, false);
+  const profileDetail = await getMemberArtisanProfile(DB, maker);
+  assert.equal(profileDetail.state, 'ready');
+  assert.equal(profileDetail.participant.display_name, 'Private maker');
+  const replayedProfile = await createMemberArtisanProfile(DB, maker, {
+    requestId: 'journey-artisan-profile-01',
+    displayName: 'Private maker',
+    preferredLanguage: 'en',
+    communicationPreference: 'email'
+  });
+  assert.equal(replayedProfile.idempotent, true);
+  await assert.rejects(
+    () => createMemberArtisanProfile(DB, maker, {
+      requestId: 'journey-artisan-profile-dup',
+      displayName: 'Private maker',
+      preferredLanguage: 'en',
+      communicationPreference: 'email'
+    }),
+    (error) => error.status === 409
+  );
   const workspace = await getMemberArtisanWorkspace(DB, maker);
   assert.equal(workspace.state, 'ready');
   assert.equal(workspace.identity_verification.enabled, false);
@@ -1440,13 +1476,12 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     role: 'MAKER',
     requestPrefix: 'journey-other'
   });
-  await createArtisanParticipantProfile(DB, {
+  await createMemberArtisanProfile(DB, otherMaker, {
     requestId: 'journey-artisan-profile-02',
     displayName: 'Other maker',
     preferredLanguage: 'en',
-    communicationPreference: 'email',
-    accountSubject: otherMaker.subject
-  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+    communicationPreference: 'email'
+  });
   await assert.rejects(
     () => respondMemberArtisanAssignment(DB, otherMaker, {
       requestId: 'journey-artisan-other-0001',

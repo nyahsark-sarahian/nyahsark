@@ -5,7 +5,6 @@ import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
-import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
 
@@ -1262,14 +1261,72 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       ends_at: 1_800_003_600
     }
   })).response.status, 404);
-  const makerSubject = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='http-idd-maker'").get().account_subject;
-  await createArtisanParticipantProfile(env.DB, {
-    requestId: 'http-artisan-profile-01',
-    displayName: 'HTTP maker',
-    preferredLanguage: 'en',
-    communicationPreference: 'email',
-    accountSubject: makerSubject
-  }, {subject: ownerSubject, ownerSubject});
+  const vacantProfile = await call(env, '/api/app/artisan/profile', {token: maker.token});
+  assert.equal(vacantProfile.response.status, 200);
+  assert.equal(vacantProfile.payload.state, 'empty');
+  assert.equal(vacantProfile.payload.faith_inferred, false);
+  assert.equal((await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-profile-bad1',
+      display_name: 'HTTP maker',
+      preferred_language: 'en',
+      communication_preference: 'sms'
+    }
+  })).response.status, 400);
+  const createdProfile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-profile-01',
+      display_name: 'HTTP maker',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(createdProfile.response.status, 201);
+  assert.equal(createdProfile.payload.display_name, 'HTTP maker');
+  assert.equal(createdProfile.payload.privacy_level, 'PRIVATE');
+  assert.equal(createdProfile.payload.faith_inferred, false);
+  assert.equal(createdProfile.payload.identity_verification.enabled, false);
+  assert.equal('account_subject' in createdProfile.payload, false);
+  const profileDetail = await call(env, '/api/app/artisan/profile', {token: maker.token});
+  assert.equal(profileDetail.response.status, 200);
+  assert.equal(profileDetail.payload.state, 'ready');
+  assert.equal(profileDetail.payload.participant.display_name, 'HTTP maker');
+  const replayedProfile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-profile-01',
+      display_name: 'HTTP maker',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(replayedProfile.response.status, 200);
+  assert.equal(replayedProfile.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-profile-dup1',
+      display_name: 'HTTP maker',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/profile?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-profile-qry1',
+      display_name: 'HTTP maker',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  })).response.status, 404);
   const profiled = await call(env, '/api/app/artisan/workspace', {token: maker.token});
   await createArtisanAssignment(env.DB, {
     requestId: 'http-artisan-asg-00001',

@@ -246,6 +246,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /schedule-list/);
   assert.match(artisan, /\/api\/app\/artisan\/schedules/);
   assert.match(artisan, /\/api\/app\/artisan\/schedule/);
+  assert.match(artisan, /profile-form/);
+  assert.match(artisan, /Create private profile/);
+  assert.match(artisan, /profile-history/);
+  assert.match(artisan, /\/api\/app\/artisan\/profile/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -443,6 +447,20 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(schedulesPost.status, 200);
+  const profile = await proxyPublicRequest(request('/api/app/artisan/profile'), env);
+  assert.equal(profile.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/profile?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/profile?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const profilePost = await proxyPublicRequest(request('/api/app/artisan/profile', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(profilePost.status, 200);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

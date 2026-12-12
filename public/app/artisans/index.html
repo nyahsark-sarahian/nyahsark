@@ -30,6 +30,28 @@
     <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
     <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
     <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <section id="profile-history" class="panel" data-state="empty">
+      <h2>Private profile</h2>
+      <p id="profile-history-copy" data-surface-copy>No private artisan profile is linked yet.</p>
+    </section>
+    <form id="profile-form" class="panel" hidden>
+      <h2>Create private profile</h2>
+      <p>Sandbox profile only. Identity verification stays disabled. This is not a public roster. Faith is never inferred.</p>
+      <label>Display name
+        <input name="display_name" type="text" required minlength="1" maxlength="120">
+      </label>
+      <label>Preferred language
+        <input name="preferred_language" type="text" value="en" required minlength="2" maxlength="16">
+      </label>
+      <label>Communication
+        <select name="communication_preference" required>
+          <option value="email">Email</option>
+          <option value="phone">Phone</option>
+          <option value="assisted">Assisted</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Save profile</button>
+    </form>
     <section id="assignment-list" class="panel" data-state="empty">
       <h2>Assignment list</h2>
       <p id="assignment-list-copy" data-surface-copy>No assignments are listed yet. Identity verification stays disabled.</p>

@@ -113,6 +113,27 @@ function fillScheduleForm() {
   if (form) form.hidden = false;
 }
 
+async function loadProfile() {
+  const panel = document.getElementById('profile-history');
+  paintSurface(panel, 'loading', 'Loading private profile…');
+  const detail = await authorizedJson('/api/app/artisan/profile');
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Profile could not be loaded.');
+    return;
+  }
+  if (detail.payload.state === 'empty') {
+    paintSurface(panel, 'empty', 'No private artisan profile is linked yet. Identity verification stays disabled.');
+    return;
+  }
+  const name = detail.payload.participant?.display_name || 'Private profile';
+  paintSurface(
+    panel,
+    'ready',
+    `${name}. Privacy ${detail.payload.participant?.privacy_level || 'PRIVATE'}. Identity verification stays disabled. Faith is never inferred.`
+  );
+}
+
 async function loadScheduleList() {
   const panel = document.getElementById('schedule-list');
   paintSurface(panel, 'loading', 'Loading schedule…');
@@ -285,10 +306,13 @@ async function loadWorkspace() {
   const timeForm = document.getElementById('time-form');
   const helpForm = document.getElementById('help-form');
   const scheduleForm = document.getElementById('schedule-form');
+  const profileForm = document.getElementById('profile-form');
   if (timeForm) timeForm.hidden = true;
   if (helpForm) helpForm.hidden = true;
   if (scheduleForm) scheduleForm.hidden = true;
+  if (profileForm) profileForm.hidden = true;
   if (payload.state === 'empty') {
+    if (profileForm) profileForm.hidden = false;
     renderJourneyState('empty', 'No private artisan profile is linked yet.', (node) => {
       const heading = document.createElement('h2');
       heading.textContent = 'Private workspace is empty';
@@ -296,6 +320,7 @@ async function loadWorkspace() {
       copy.textContent = `Identity verification is ${idv}. No public roster is shown.`;
       node.append(heading, copy);
     });
+    await loadProfile();
     await loadAssignmentList();
     await loadTimeList();
     await loadSubmissionList();
@@ -413,6 +438,7 @@ async function loadWorkspace() {
     }
     node.append(heading, copy, assignmentHeading, list, submissionHeading, submissions, timeHeading, times);
   });
+  await loadProfile();
   await loadAssignmentList();
   await loadTimeList();
   await loadSubmissionList();
@@ -425,6 +451,33 @@ async function loadWorkspace() {
   if (params.get('help_id')) await openHelp(params.get('help_id'));
   if (params.get('schedule_id')) await openSchedule(params.get('schedule_id'));
 }
+
+document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/profile', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-profile'),
+        display_name: form.elements.namedItem('display_name').value,
+        preferred_language: form.elements.namedItem('preferred_language').value,
+        communication_preference: form.elements.namedItem('communication_preference').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('profile-history'), 'error', result?.error || 'The profile could not be saved.');
+      return;
+    }
+    await loadWorkspace();
+    await loadProfile();
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 document.getElementById('schedule-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();

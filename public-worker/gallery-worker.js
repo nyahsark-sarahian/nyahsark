@@ -186,6 +186,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/help': ['GET'],
       '/api/app/artisan/schedules': ['GET', 'POST'],
       '/api/app/artisan/schedule': ['GET'],
+      '/api/app/artisan/profile': ['GET', 'POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],

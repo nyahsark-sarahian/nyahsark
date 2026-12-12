@@ -14,6 +14,7 @@ import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
   createMemberArtisanHelpRequest,
+  createMemberArtisanProfile,
   createMemberArtisanScheduleEntry,
   createMemberArtisanSubmission,
   createMemberArtisanTimeEntry,
@@ -35,6 +36,7 @@ import {
   distributeMemberFamilyReunionExpense,
   getMemberArtisanAssignment,
   getMemberArtisanHelpRequest,
+  getMemberArtisanProfile,
   getMemberArtisanSchedule,
   getMemberArtisanSubmission,
   getMemberArtisanTimeEntry,
@@ -179,6 +181,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/help',
   '/api/app/artisan/schedules',
   '/api/app/artisan/schedule',
+  '/api/app/artisan/profile',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -951,6 +954,22 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/schedule') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanSchedule(env.DB, principal, url.searchParams.get('schedule_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/profile') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanProfile(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/profile') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberArtisanProfile(env.DB, principal, {
+      requestId: body.request_id,
+      displayName: body.display_name,
+      preferredLanguage: body.preferred_language,
+      communicationPreference: body.communication_preference,
+      accessibilityPreferences: body.accessibility_preferences
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/app/marketplace') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

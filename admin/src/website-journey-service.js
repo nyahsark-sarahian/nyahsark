@@ -43,8 +43,16 @@ import {indexVaultDocumentForSearch, searchVaultDocuments} from './vault-search-
 import {createVaultIpRecord} from './vault-ip-service.js';
 import {
   checkVerifiedCommunication,
-  openImpersonationReview
+  openImpersonationReview,
+  registerVerifiedAnnouncement
 } from './verified-communications-service.js';
+import {
+  getAccessibleMedia,
+  listAccessibilityFactsForParish,
+  publishAccessibilityFact,
+  publishAccessibleMedia,
+  submitAccommodationRequest
+} from './parish-accessibility-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -4838,6 +4846,280 @@ export async function openMemberVerifiedReview(database, principal, input) {
   };
 }
 
+function mapMemberVerifiedAnnouncement(row) {
+  return {
+    announcement_id: row.announcement_id || row.id,
+    public_code: row.public_code,
+    title: row.title,
+    channel_label: row.channel_label,
+    status: row.status,
+    ...verifiedFlags()
+  };
+}
+
+export async function listMemberVerifiedAnnouncements(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:verified:check');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,public_code,title,channel_label,status
+     FROM verified_announcements
+     WHERE status='ACTIVE' AND faith_scope='CATHOLIC'
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberVerifiedAnnouncement(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_register: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...verifiedFlags(),
+    items
+  };
+}
+
+export async function getMemberVerifiedAnnouncement(database, principal, announcementId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:verified:check');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(announcementId, 'Announcement');
+  const listed = await listMemberVerifiedAnnouncements(database, principal);
+  const found = (listed.items || []).find((item) => item.announcement_id === wanted);
+  if (!found) fail(404, 'Verified announcement not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function registerMemberVerifiedAnnouncement(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:verified:register');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  let result;
+  try {
+    result = await registerVerifiedAnnouncement(database, {
+      requestId: input?.requestId,
+      publicCode: input?.publicCode || input?.public_code,
+      title: input?.title,
+      bodyText: input?.bodyText || input?.body_text,
+      channelLabel: input?.channelLabel || input?.channel_label
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Verified announcement already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberVerifiedAnnouncement(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+function accessibilityFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    file_uploaded: false,
+    live_storage: false,
+    availability_promised: false
+  };
+}
+
+function mapMemberAccessibilityFact(row) {
+  return {
+    fact_id: row.fact_id || row.id,
+    parish_public_id: row.parish_public_id,
+    feature_category: row.feature_category,
+    fact_summary: row.fact_summary,
+    limitations_note: row.limitations_note,
+    verified_on_date: row.verified_on_date,
+    status: row.status,
+    ...accessibilityFlags()
+  };
+}
+
+function mapMemberAccessibleMedia(row) {
+  return {
+    media_id: row.media_id || row.id,
+    media_public_id: row.media_public_id,
+    title: row.title,
+    language_tag: row.language_tag,
+    caption_status: row.caption_status,
+    transcript_status: row.transcript_status,
+    media_ref: row.media_ref,
+    status: row.status,
+    ...accessibilityFlags()
+  };
+}
+
+function mapMemberAccommodationRequest(row) {
+  return {
+    accommodation_id: row.accommodation_id || row.id,
+    parish_public_id: row.parish_public_id,
+    need_summary: row.need_summary,
+    preferred_contact: row.preferred_contact,
+    consent_version: row.consent_version,
+    status: row.status,
+    ...accessibilityFlags()
+  };
+}
+
+export async function listMemberAccessibilityFacts(database, principal, parishPublicId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accessibility:read');
+  rejectHebrewStorefront(storefrontKey);
+  const parishId = idValue(parishPublicId, 'Parish');
+  const listed = await listAccessibilityFactsForParish(database, parishId);
+  const items = (listed.items || []).map((row) => mapMemberAccessibilityFact(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    parish_public_id: parishId,
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...accessibilityFlags(),
+    items
+  };
+}
+
+export async function getMemberAccessibilityFact(database, principal, factId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accessibility:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(factId, 'Fact');
+  const row = await database.prepare(
+    `SELECT id,parish_public_id,feature_category,fact_summary,limitations_note,verified_on_date,status
+     FROM accessibility_facts WHERE id=? AND status='PUBLISHED' AND faith_scope='CATHOLIC'`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Accessibility fact not found');
+  return {
+    state: 'ready',
+    ...mapMemberAccessibilityFact(row)
+  };
+}
+
+export async function publishMemberAccessibilityFact(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accessibility:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishAccessibilityFact(database, {
+      requestId: input?.requestId,
+      parishPublicId: input?.parishPublicId || input?.parish_public_id,
+      featureCategory: input?.featureCategory || input?.feature_category,
+      factSummary: input?.factSummary || input?.fact_summary,
+      limitationsNote: input?.limitationsNote || input?.limitations_note,
+      verifiedOnDate: input?.verifiedOnDate || input?.verified_on_date
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Parish accessibility fact already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberAccessibilityFact(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function getMemberAccessibleMedia(database, principal, mediaPublicId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accessibility:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(mediaPublicId, 'Media');
+  const row = await getAccessibleMedia(database, wanted);
+  return {
+    state: 'ready',
+    ...mapMemberAccessibleMedia(row)
+  };
+}
+
+export async function publishMemberAccessibleMedia(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accessibility:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishAccessibleMedia(database, {
+      requestId: input?.requestId,
+      mediaPublicId: input?.mediaPublicId || input?.media_public_id,
+      title: input?.title,
+      languageTag: input?.languageTag || input?.language_tag,
+      captionStatus: input?.captionStatus || input?.caption_status,
+      transcriptStatus: input?.transcriptStatus || input?.transcript_status,
+      mediaRef: input?.mediaRef || input?.media_ref
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Accessible media already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberAccessibleMedia(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberAccommodationRequests(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accessibility:request');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,parish_public_id,need_summary,preferred_contact,consent_version,status
+     FROM accommodation_requests
+     WHERE requester_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberAccommodationRequest(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...accessibilityFlags(),
+    items
+  };
+}
+
+export async function getMemberAccommodationRequest(database, principal, accommodationId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accessibility:request');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(accommodationId, 'Accommodation');
+  const listed = await listMemberAccommodationRequests(database, principal);
+  const found = (listed.items || []).find((item) => item.accommodation_id === wanted);
+  if (!found) fail(404, 'Accommodation request not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function submitMemberAccommodationRequest(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accessibility:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const preferred = String(input?.preferredContact || input?.preferred_contact || 'IN_APP').trim().toUpperCase();
+  if (preferred !== 'IN_APP') fail(400, 'Preferred contact must be IN_APP');
+  const result = await submitAccommodationRequest(database, {
+    requestId: input?.requestId,
+    parishPublicId: input?.parishPublicId || input?.parish_public_id,
+    needSummary: input?.needSummary || input?.need_summary,
+    preferredContact: preferred,
+    consentVersion: input?.consentVersion || input?.consent_version || 'sandbox-v1'
+  }, memberActor(principal));
+  return {
+    ...mapMemberAccommodationRequest(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
 export function memberJourneyCards(principal) {
   const cards = [];
   const roles = principal?.roles || [];
@@ -4859,5 +5141,6 @@ export function memberJourneyCards(principal) {
     cards.push({href: '/app/vault', title: 'Project Vault', permission: 'app:vault:read'});
   }
   cards.push({href: '/app/verified', title: 'Verified communications', permission: 'app:verified:check'});
+  cards.push({href: '/app/accessibility', title: 'Parish accessibility', permission: 'app:accessibility:read'});
   return cards;
 }

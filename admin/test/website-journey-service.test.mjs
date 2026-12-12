@@ -118,6 +118,10 @@ import {
   getMemberContractorProtections,
   getMemberContractorSeller,
   getMemberContractorStorefront,
+  getMemberAccessibleMedia,
+  getMemberAccessibilityFact,
+  getMemberAccommodationRequest,
+  getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
   getMemberMarketplace,
@@ -157,9 +161,16 @@ import {
   listMemberContractorListings,
   listMemberContractorQualifications,
   listMemberContractorStorefronts,
+  listMemberAccessibilityFacts,
+  listMemberAccommodationRequests,
+  listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
   openMemberVerifiedReview,
+  publishMemberAccessibleMedia,
+  publishMemberAccessibilityFact,
+  registerMemberVerifiedAnnouncement,
+  submitMemberAccommodationRequest,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -3297,6 +3308,278 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberVerifiedReview(DB, buyer, 'vcc-rev-missing-review-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantAnnouncements = await listMemberVerifiedAnnouncements(DB, buyer);
+  assert.equal(vacantAnnouncements.state, 'ready');
+  assert.equal(vacantAnnouncements.can_register, false);
+  assert.equal(vacantAnnouncements.items.some((item) => item.public_code === 'NYAHS-VCC-2026-J01'), true);
+  const ownerListed = await listMemberVerifiedAnnouncements(DB, ownerReady);
+  assert.equal(ownerListed.can_register, true);
+  const registered = await registerMemberVerifiedAnnouncement(DB, ownerReady, {
+    requestId: 'journey-vcc-reg-00000002',
+    publicCode: 'NYAHS-VCC-2026-F01',
+    title: 'Sandbox Holy Week notice',
+    bodyText: 'Official sandbox Holy Week schedule.',
+    channelLabel: 'Sandbox bulletin'
+  });
+  assert.equal(registered.status, 'ACTIVE');
+  assert.equal(registered.self, true);
+  assert.equal('issuer_subject' in registered, false);
+  assert.equal('body_hash' in registered, false);
+  assert.equal('content_hash' in registered, false);
+  const registeredDetail = await getMemberVerifiedAnnouncement(DB, buyer, registered.announcement_id);
+  assert.equal(registeredDetail.public_code, 'NYAHS-VCC-2026-F01');
+  const replayedRegister = await registerMemberVerifiedAnnouncement(DB, ownerReady, {
+    requestId: 'journey-vcc-reg-00000002',
+    publicCode: 'NYAHS-VCC-2026-F01',
+    title: 'Sandbox Holy Week notice',
+    bodyText: 'Official sandbox Holy Week schedule.',
+    channelLabel: 'Sandbox bulletin'
+  });
+  assert.equal(replayedRegister.idempotent, true);
+  await assert.rejects(
+    () => registerMemberVerifiedAnnouncement(DB, buyer, {
+      requestId: 'journey-vcc-reg-00000003',
+      publicCode: 'NYAHS-VCC-2026-F02',
+      title: 'Sandbox buyer register',
+      bodyText: 'Buyers cannot register announcements.',
+      channelLabel: 'Sandbox bulletin'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => registerMemberVerifiedAnnouncement(DB, ownerReady, {
+      requestId: 'journey-vcc-reg-00000004',
+      publicCode: 'NYAHS-VCC-2026-F01',
+      title: 'Duplicate public code',
+      bodyText: 'Same public code as an ACTIVE announcement.',
+      channelLabel: 'Sandbox bulletin'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => registerMemberVerifiedAnnouncement(DB, ownerReady, {
+      requestId: 'journey-vcc-reg-00000005',
+      publicCode: 'NYAHS-VCC-2026-F03',
+      title: 'Hebrew storefront refused',
+      bodyText: 'Hebrew storefront is unavailable.',
+      channelLabel: 'Sandbox bulletin',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => getMemberVerifiedAnnouncement(DB, buyer, 'vcc-ann-missing-announce-00002'),
+    (error) => error.status === 404
+  );
+  const vacantFacts = await listMemberAccessibilityFacts(DB, buyer, 'parish-demo-0001');
+  assert.equal(vacantFacts.state, 'empty');
+  assert.equal(vacantFacts.can_publish, false);
+  assert.equal(vacantFacts.availability_promised, false);
+  const ownerFacts = await listMemberAccessibilityFacts(DB, ownerReady, 'parish-demo-0001');
+  assert.equal(ownerFacts.can_publish, true);
+  const fact = await publishMemberAccessibilityFact(DB, ownerReady, {
+    requestId: 'journey-acc-fact-00000001',
+    parishPublicId: 'parish-demo-0001',
+    featureCategory: 'ENTRANCE',
+    factSummary: 'Step-free entrance on Elm Street.',
+    limitationsNote: 'Temporary construction may narrow the ramp.',
+    verifiedOnDate: '2026-11-01'
+  });
+  assert.equal(fact.status, 'PUBLISHED');
+  assert.equal(fact.self, true);
+  assert.equal(fact.file_uploaded, false);
+  assert.equal(fact.live_storage, false);
+  assert.equal(fact.availability_promised, false);
+  assert.equal('content_hash' in fact, false);
+  const factDetail = await getMemberAccessibilityFact(DB, buyer, fact.fact_id);
+  assert.equal(factDetail.feature_category, 'ENTRANCE');
+  const listedFacts = await listMemberAccessibilityFacts(DB, buyer, 'parish-demo-0001');
+  assert.equal(listedFacts.state, 'ready');
+  const replayedFact = await publishMemberAccessibilityFact(DB, ownerReady, {
+    requestId: 'journey-acc-fact-00000001',
+    parishPublicId: 'parish-demo-0001',
+    featureCategory: 'ENTRANCE',
+    factSummary: 'Step-free entrance on Elm Street.',
+    limitationsNote: 'Temporary construction may narrow the ramp.',
+    verifiedOnDate: '2026-11-01'
+  });
+  assert.equal(replayedFact.idempotent, true);
+  await assert.rejects(
+    () => publishMemberAccessibilityFact(DB, buyer, {
+      requestId: 'journey-acc-fact-00000002',
+      parishPublicId: 'parish-demo-0001',
+      featureCategory: 'SEATING',
+      factSummary: 'Buyers cannot publish facts.',
+      verifiedOnDate: '2026-11-01'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberAccessibilityFact(DB, ownerReady, {
+      requestId: 'journey-acc-fact-00000003',
+      parishPublicId: 'parish-demo-0001',
+      featureCategory: 'ENTRANCE',
+      factSummary: 'Step-free entrance on Elm Street.',
+      verifiedOnDate: '2026-11-02'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => publishMemberAccessibilityFact(DB, ownerReady, {
+      requestId: 'journey-acc-fact-00000004',
+      parishPublicId: 'parish-demo-0001',
+      featureCategory: 'PARKING',
+      factSummary: 'Photo upload is refused.',
+      verifiedOnDate: '2026-11-01',
+      photo: 'ramp.jpg'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberAccessibilityFact(DB, ownerReady, {
+      requestId: 'journey-acc-fact-00000005',
+      parishPublicId: 'parish-demo-0001',
+      featureCategory: 'PARKING',
+      factSummary: 'Hebrew storefront is refused.',
+      verifiedOnDate: '2026-11-01',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberAccessibilityFact(DB, buyer, 'acc-fact-missing-fact-00000002'),
+    (error) => error.status === 404
+  );
+  const media = await publishMemberAccessibleMedia(DB, ownerReady, {
+    requestId: 'journey-acc-media-0000001',
+    mediaPublicId: 'media-homily-0001',
+    title: 'Sunday homily with captions',
+    languageTag: 'en',
+    captionStatus: 'PUBLISHED',
+    transcriptStatus: 'PUBLISHED',
+    mediaRef: 'media/parish/homily-2026-11-02.vtt'
+  });
+  assert.equal(media.status, 'PUBLISHED');
+  assert.equal(media.file_uploaded, false);
+  assert.equal(media.live_storage, false);
+  assert.equal('content_hash' in media, false);
+  const mediaDetail = await getMemberAccessibleMedia(DB, buyer, 'media-homily-0001');
+  assert.equal(mediaDetail.media_ref, 'media/parish/homily-2026-11-02.vtt');
+  const replayedMedia = await publishMemberAccessibleMedia(DB, ownerReady, {
+    requestId: 'journey-acc-media-0000001',
+    mediaPublicId: 'media-homily-0001',
+    title: 'Sunday homily with captions',
+    languageTag: 'en',
+    captionStatus: 'PUBLISHED',
+    transcriptStatus: 'PUBLISHED',
+    mediaRef: 'media/parish/homily-2026-11-02.vtt'
+  });
+  assert.equal(replayedMedia.idempotent, true);
+  await assert.rejects(
+    () => publishMemberAccessibleMedia(DB, buyer, {
+      requestId: 'journey-acc-media-0000002',
+      mediaPublicId: 'media-homily-0002',
+      title: 'Buyers cannot publish media',
+      languageTag: 'en',
+      captionStatus: 'PUBLISHED',
+      transcriptStatus: 'NONE',
+      mediaRef: 'media/parish/homily-buyer.vtt'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberAccessibleMedia(DB, ownerReady, {
+      requestId: 'journey-acc-media-0000003',
+      mediaPublicId: 'media-homily-0001',
+      title: 'Duplicate media public id',
+      languageTag: 'en',
+      captionStatus: 'PUBLISHED',
+      transcriptStatus: 'NONE',
+      mediaRef: 'media/parish/homily-duplicate.vtt'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => publishMemberAccessibleMedia(DB, ownerReady, {
+      requestId: 'journey-acc-media-0000004',
+      mediaPublicId: 'media-homily-0003',
+      title: 'Photo upload is refused',
+      languageTag: 'en',
+      captionStatus: 'PUBLISHED',
+      transcriptStatus: 'NONE',
+      mediaRef: 'media/parish/homily-photo.vtt',
+      file: 'caption.vtt'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberAccessibleMedia(DB, ownerReady, {
+      requestId: 'journey-acc-media-0000005',
+      mediaPublicId: 'media-homily-0004',
+      title: 'Captions or transcript required',
+      languageTag: 'en',
+      captionStatus: 'NONE',
+      transcriptStatus: 'NONE',
+      mediaRef: 'media/parish/homily-none.vtt'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberAccessibleMedia(DB, buyer, 'media-missing-0001'),
+    (error) => error.status === 404
+  );
+  const vacantRequests = await listMemberAccommodationRequests(DB, buyer);
+  assert.equal(vacantRequests.state, 'empty');
+  const accommodation = await submitMemberAccommodationRequest(DB, buyer, {
+    requestId: 'journey-acc-req-00000001',
+    parishPublicId: 'parish-demo-0001',
+    needSummary: 'Need a reserved aisle seat near the ramp.',
+    preferredContact: 'IN_APP',
+    consentVersion: 'sandbox-v1'
+  });
+  assert.equal(accommodation.status, 'SUBMITTED');
+  assert.equal(accommodation.preferred_contact, 'IN_APP');
+  assert.equal(accommodation.availability_promised, false);
+  assert.equal(accommodation.self, true);
+  assert.equal('requester_subject' in accommodation, false);
+  assert.equal('content_hash' in accommodation, false);
+  const accommodationDetail = await getMemberAccommodationRequest(DB, buyer, accommodation.accommodation_id);
+  assert.equal(accommodationDetail.need_summary, 'Need a reserved aisle seat near the ramp.');
+  const listedRequests = await listMemberAccommodationRequests(DB, buyer);
+  assert.equal(listedRequests.state, 'ready');
+  const replayedRequest = await submitMemberAccommodationRequest(DB, buyer, {
+    requestId: 'journey-acc-req-00000001',
+    parishPublicId: 'parish-demo-0001',
+    needSummary: 'Need a reserved aisle seat near the ramp.',
+    preferredContact: 'IN_APP',
+    consentVersion: 'sandbox-v1'
+  });
+  assert.equal(replayedRequest.idempotent, true);
+  await assert.rejects(
+    () => submitMemberAccommodationRequest(DB, buyer, {
+      requestId: 'journey-acc-req-00000002',
+      parishPublicId: 'parish-demo-0001',
+      needSummary: 'Live email is off.',
+      preferredContact: 'EMAIL',
+      consentVersion: 'sandbox-v1'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberAccommodationRequest(DB, buyer, {
+      requestId: 'journey-acc-req-00000003',
+      parishPublicId: 'parish-demo-0001',
+      needSummary: 'Hebrew storefront is refused.',
+      preferredContact: 'IN_APP',
+      consentVersion: 'sandbox-v1',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberAccommodationRequest(DB, buyer, 'acc-req-missing-request-00002'),
     (error) => error.status === 404
   );
 });

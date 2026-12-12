@@ -19,32 +19,40 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:parish:read', 'app:review:read', 'app:support:read',
     'app:cart:read', 'app:checkout:sandbox', 'app:family:accept',
     'app:artisan:workspace', 'app:marketplace:read', 'app:marketplace:write',
-    'app:contractor:apply', 'app:vault:read', 'app:verified:check', 'app:verified:review'
+    'app:contractor:apply', 'app:vault:read', 'app:verified:check', 'app:verified:review',
+    'app:verified:register', 'app:accessibility:read', 'app:accessibility:request',
+    'app:accessibility:publish'
   ]),
   BUYER: Object.freeze([
     'app:home:read', 'app:buyer:read', 'app:cart:read', 'app:checkout:sandbox',
     'app:family:accept', 'app:marketplace:read', 'app:marketplace:write',
-    'app:contractor:apply', 'app:verified:check', 'app:verified:review'
+    'app:contractor:apply', 'app:verified:check', 'app:verified:review',
+    'app:accessibility:read', 'app:accessibility:request'
   ]),
   MAKER: Object.freeze([
     'app:home:read', 'app:maker:read', 'app:family:accept', 'app:artisan:workspace',
-    'app:marketplace:read', 'app:contractor:apply', 'app:verified:check', 'app:verified:review'
+    'app:marketplace:read', 'app:contractor:apply', 'app:verified:check', 'app:verified:review',
+    'app:accessibility:read', 'app:accessibility:request'
   ]),
   CONTRIBUTOR: Object.freeze([
     'app:home:read', 'app:contributor:read', 'app:family:accept', 'app:vault:read',
-    'app:verified:check', 'app:verified:review'
+    'app:verified:check', 'app:verified:review',
+    'app:accessibility:read', 'app:accessibility:request'
   ]),
   PARISH_OPERATOR: Object.freeze([
     'app:home:read', 'app:parish:read', 'app:family:accept',
-    'app:verified:check', 'app:verified:review'
+    'app:verified:check', 'app:verified:review',
+    'app:accessibility:read', 'app:accessibility:request'
   ]),
   REVIEWER: Object.freeze([
     'app:home:read', 'app:review:read', 'app:family:accept', 'app:marketplace:read',
-    'app:marketplace:write', 'app:verified:check', 'app:verified:review'
+    'app:marketplace:write', 'app:verified:check', 'app:verified:review',
+    'app:accessibility:read', 'app:accessibility:request'
   ]),
   SUPPORT: Object.freeze([
     'app:home:read', 'app:support:read', 'app:family:accept', 'app:marketplace:read',
-    'app:vault:read', 'app:verified:check', 'app:verified:review'
+    'app:vault:read', 'app:verified:check', 'app:verified:review',
+    'app:accessibility:read', 'app:accessibility:request'
   ])
 });
 

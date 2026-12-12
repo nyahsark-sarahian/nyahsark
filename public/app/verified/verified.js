@@ -41,6 +41,49 @@ async function showReview(reviewId) {
   );
 }
 
+async function showAnnouncement(announcementId) {
+  const panel = document.getElementById('announcement-result');
+  paintSurface(panel, 'loading', 'Loading authenticated announcement…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/verified/announcement?announcement_id=${encodeURIComponent(announcementId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That authenticated announcement could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.public_code} · ${payload.title} on ${payload.channel_label}. Faith is never inferred. Live email is off.`
+  );
+}
+
+async function loadAnnouncements() {
+  const panel = document.getElementById('announcement-list');
+  paintSurface(panel, 'loading', 'Loading authenticated announcements…');
+  const listed = await authorizedJson('/api/app/verified/announcements');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Authenticated announcements could not be loaded.');
+    return;
+  }
+  const registerForm = document.getElementById('register-form');
+  if (registerForm) registerForm.hidden = !listed.payload.can_register;
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No authenticated Catholic announcements are listed. Faith is never inferred.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => `${item.public_code} · ${item.title}`).join('; ')
+      + '. Faith is never inferred. Live email is off.'
+  );
+  if (items[0]?.announcement_id) await showAnnouncement(items[0].announcement_id);
+}
+
 async function loadChecks() {
   const panel = document.getElementById('check-list');
   paintSurface(panel, 'loading', 'Loading verification checks…');
@@ -102,12 +145,45 @@ async function loadVerified() {
       ? 'No verification checks yet. Faith is never inferred. Live email is off.'
       : 'Verification checks loaded. Faith is never inferred. Live email is off.'
   );
+  await loadAnnouncements();
   await loadChecks();
   await loadReviews();
   const query = new URLSearchParams(location.search);
+  if (query.get('announcement_id')) await showAnnouncement(query.get('announcement_id'));
   if (query.get('check_id')) await showCheck(query.get('check_id'));
   if (query.get('review_id')) await showReview(query.get('review_id'));
 }
+
+document.getElementById('register-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('announcement-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Registering authenticated announcement…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/verified/announcements', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('verified-reg'),
+        public_code: form.elements.public_code.value,
+        title: form.elements.title.value,
+        body_text: form.elements.body_text.value,
+        channel_label: form.elements.channel_label.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The authenticated announcement could not be registered.');
+      return;
+    }
+    form.reset();
+    await loadVerified();
+    if (payload.announcement_id) await showAnnouncement(payload.announcement_id);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 document.getElementById('check-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();

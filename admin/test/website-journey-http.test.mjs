@@ -3792,6 +3792,380 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       note: 'Suspected spoofed diocese message with no authentic code'
     }
   })).response.status, 404);
+  const vacantAnnouncements = await call(env, '/api/app/verified/announcements', {token: buyer.token});
+  assert.equal(vacantAnnouncements.response.status, 200);
+  assert.equal(vacantAnnouncements.payload.state, 'empty');
+  assert.equal(vacantAnnouncements.payload.can_register, false);
+  const ownerAnnouncements = await call(env, '/api/app/verified/announcements', {token: ownerToken});
+  assert.equal(ownerAnnouncements.payload.can_register, true);
+  assert.equal((await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vcc-reg-00000001',
+      public_code: 'NYAHS-VCC-HTTP-F01',
+      title: 'Sandbox Holy Week notice',
+      body_text: 'Official sandbox Holy Week schedule.',
+      channel_label: 'Sandbox bulletin'
+    }
+  })).response.status, 403);
+  const registered = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-vcc-reg-00000002',
+      public_code: 'NYAHS-VCC-HTTP-F01',
+      title: 'Sandbox Holy Week notice',
+      body_text: 'Official sandbox Holy Week schedule.',
+      channel_label: 'Sandbox bulletin'
+    }
+  });
+  assert.equal(registered.response.status, 201);
+  assert.equal(registered.payload.status, 'ACTIVE');
+  assert.equal(registered.payload.self, true);
+  assert.equal('issuer_subject' in registered.payload, false);
+  assert.equal('body_hash' in registered.payload, false);
+  assert.equal('content_hash' in registered.payload, false);
+  const announcementDetail = await call(
+    env,
+    `/api/app/verified/announcement?announcement_id=${registered.payload.announcement_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(announcementDetail.response.status, 200);
+  assert.equal(announcementDetail.payload.public_code, 'NYAHS-VCC-HTTP-F01');
+  const listedAnnouncements = await call(env, '/api/app/verified/announcements', {token: buyer.token});
+  assert.equal(listedAnnouncements.payload.state, 'ready');
+  const replayedRegister = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-vcc-reg-00000002',
+      public_code: 'NYAHS-VCC-HTTP-F01',
+      title: 'Sandbox Holy Week notice',
+      body_text: 'Official sandbox Holy Week schedule.',
+      channel_label: 'Sandbox bulletin'
+    }
+  });
+  assert.equal(replayedRegister.response.status, 200);
+  assert.equal(replayedRegister.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-vcc-reg-00000003',
+      public_code: 'NYAHS-VCC-HTTP-F01',
+      title: 'Duplicate public code',
+      body_text: 'Same public code as an ACTIVE announcement.',
+      channel_label: 'Sandbox bulletin'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-vcc-reg-00000004',
+      public_code: 'NYAHS-VCC-HTTP-F02',
+      title: 'Hebrew storefront refused',
+      body_text: 'Hebrew storefront is unavailable.',
+      channel_label: 'Sandbox bulletin',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(
+    env,
+    `/api/app/verified/announcement?announcement_id=${registered.payload.announcement_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/verified/announcement', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/announcement?announcement_id=vcc-ann-missing-announce-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/verified/announcements?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-vcc-reg-00000005',
+      public_code: 'NYAHS-VCC-HTTP-F03',
+      title: 'Extra query refused',
+      body_text: 'Extra query on the register POST is 404.',
+      channel_label: 'Sandbox bulletin'
+    }
+  })).response.status, 404);
+  const vacantFacts = await call(env, '/api/app/accessibility/parish?parish_public_id=parish-demo-0001', {token: buyer.token});
+  assert.equal(vacantFacts.response.status, 200);
+  assert.equal(vacantFacts.payload.state, 'empty');
+  assert.equal(vacantFacts.payload.can_publish, false);
+  assert.equal(vacantFacts.payload.availability_promised, false);
+  const ownerFacts = await call(env, '/api/app/accessibility/parish?parish_public_id=parish-demo-0001', {token: ownerToken});
+  assert.equal(ownerFacts.payload.can_publish, true);
+  assert.equal((await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-fact-00000001',
+      parish_public_id: 'parish-demo-0001',
+      feature_category: 'ENTRANCE',
+      fact_summary: 'Buyers cannot publish facts.',
+      verified_on_date: '2026-11-01'
+    }
+  })).response.status, 403);
+  const fact = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-fact-00000002',
+      parish_public_id: 'parish-demo-0001',
+      feature_category: 'ENTRANCE',
+      fact_summary: 'Step-free entrance on Elm Street.',
+      limitations_note: 'Temporary construction may narrow the ramp.',
+      verified_on_date: '2026-11-01'
+    }
+  });
+  assert.equal(fact.response.status, 201);
+  assert.equal(fact.payload.status, 'PUBLISHED');
+  assert.equal(fact.payload.self, true);
+  assert.equal(fact.payload.file_uploaded, false);
+  assert.equal(fact.payload.availability_promised, false);
+  assert.equal('content_hash' in fact.payload, false);
+  const factDetail = await call(
+    env,
+    `/api/app/accessibility/fact?fact_id=${fact.payload.fact_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(factDetail.response.status, 200);
+  assert.equal(factDetail.payload.feature_category, 'ENTRANCE');
+  const listedFacts = await call(env, '/api/app/accessibility/parish?parish_public_id=parish-demo-0001', {token: buyer.token});
+  assert.equal(listedFacts.payload.state, 'ready');
+  const replayedFact = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-fact-00000002',
+      parish_public_id: 'parish-demo-0001',
+      feature_category: 'ENTRANCE',
+      fact_summary: 'Step-free entrance on Elm Street.',
+      limitations_note: 'Temporary construction may narrow the ramp.',
+      verified_on_date: '2026-11-01'
+    }
+  });
+  assert.equal(replayedFact.response.status, 200);
+  assert.equal(replayedFact.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-fact-00000003',
+      parish_public_id: 'parish-demo-0001',
+      feature_category: 'ENTRANCE',
+      fact_summary: 'Step-free entrance on Elm Street.',
+      verified_on_date: '2026-11-02'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-fact-00000004',
+      parish_public_id: 'parish-demo-0001',
+      feature_category: 'PARKING',
+      fact_summary: 'Photo upload is refused.',
+      verified_on_date: '2026-11-01',
+      photo: 'ramp.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-fact-00000005',
+      parish_public_id: 'parish-demo-0001',
+      feature_category: 'PARKING',
+      fact_summary: 'Hebrew storefront is refused.',
+      verified_on_date: '2026-11-01',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(
+    env,
+    `/api/app/accessibility/fact?fact_id=${fact.payload.fact_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/accessibility/parish', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/fact', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/fact?fact_id=acc-fact-missing-fact-00000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-fact-00000006',
+      parish_public_id: 'parish-demo-0001',
+      feature_category: 'SEATING',
+      fact_summary: 'Extra query refused.',
+      verified_on_date: '2026-11-01'
+    }
+  })).response.status, 404);
+  const media = await call(env, '/api/app/accessibility/media', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-media-0000001',
+      media_public_id: 'media-homily-0001',
+      title: 'Sunday homily with captions',
+      language_tag: 'en',
+      caption_status: 'PUBLISHED',
+      transcript_status: 'PUBLISHED',
+      media_ref: 'media/parish/homily-2026-11-02.vtt'
+    }
+  });
+  assert.equal(media.response.status, 201);
+  assert.equal(media.payload.file_uploaded, false);
+  assert.equal(media.payload.live_storage, false);
+  assert.equal('content_hash' in media.payload, false);
+  const mediaDetail = await call(
+    env,
+    '/api/app/accessibility/media?media_public_id=media-homily-0001',
+    {token: buyer.token}
+  );
+  assert.equal(mediaDetail.response.status, 200);
+  assert.equal(mediaDetail.payload.media_ref, 'media/parish/homily-2026-11-02.vtt');
+  const replayedMedia = await call(env, '/api/app/accessibility/media', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-media-0000001',
+      media_public_id: 'media-homily-0001',
+      title: 'Sunday homily with captions',
+      language_tag: 'en',
+      caption_status: 'PUBLISHED',
+      transcript_status: 'PUBLISHED',
+      media_ref: 'media/parish/homily-2026-11-02.vtt'
+    }
+  });
+  assert.equal(replayedMedia.response.status, 200);
+  assert.equal(replayedMedia.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/accessibility/media', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-media-0000002',
+      media_public_id: 'media-homily-0002',
+      title: 'Buyers cannot publish media',
+      language_tag: 'en',
+      caption_status: 'PUBLISHED',
+      transcript_status: 'NONE',
+      media_ref: 'media/parish/homily-buyer.vtt'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/accessibility/media', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-media-0000003',
+      media_public_id: 'media-homily-0001',
+      title: 'Duplicate media public id',
+      language_tag: 'en',
+      caption_status: 'PUBLISHED',
+      transcript_status: 'NONE',
+      media_ref: 'media/parish/homily-duplicate.vtt'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/accessibility/media', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-media-0000004',
+      media_public_id: 'media-homily-0003',
+      title: 'Photo upload is refused',
+      language_tag: 'en',
+      caption_status: 'PUBLISHED',
+      transcript_status: 'NONE',
+      media_ref: 'media/parish/homily-photo.vtt',
+      file: 'caption.vtt'
+    }
+  })).response.status, 400);
+  assert.equal((await call(
+    env,
+    '/api/app/accessibility/media?media_public_id=media-homily-0001&storefront_key=HEBREW_JEWISH',
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/accessibility/media', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/media?media_public_id=media-missing-0001', {token: buyer.token})).response.status, 404);
+  const vacantRequests = await call(env, '/api/app/accessibility/requests', {token: buyer.token});
+  assert.equal(vacantRequests.response.status, 200);
+  assert.equal(vacantRequests.payload.state, 'empty');
+  const accommodation = await call(env, '/api/app/accessibility/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-req-00000001',
+      parish_public_id: 'parish-demo-0001',
+      need_summary: 'Need a reserved aisle seat near the ramp.',
+      preferred_contact: 'IN_APP',
+      consent_version: 'sandbox-v1'
+    }
+  });
+  assert.equal(accommodation.response.status, 201);
+  assert.equal(accommodation.payload.status, 'SUBMITTED');
+  assert.equal(accommodation.payload.preferred_contact, 'IN_APP');
+  assert.equal(accommodation.payload.availability_promised, false);
+  assert.equal(accommodation.payload.self, true);
+  assert.equal('requester_subject' in accommodation.payload, false);
+  const requestDetail = await call(
+    env,
+    `/api/app/accessibility/request?accommodation_id=${accommodation.payload.accommodation_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(requestDetail.response.status, 200);
+  assert.equal(requestDetail.payload.need_summary, 'Need a reserved aisle seat near the ramp.');
+  const listedRequests = await call(env, '/api/app/accessibility/requests', {token: buyer.token});
+  assert.equal(listedRequests.payload.state, 'ready');
+  const replayedRequest = await call(env, '/api/app/accessibility/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-req-00000001',
+      parish_public_id: 'parish-demo-0001',
+      need_summary: 'Need a reserved aisle seat near the ramp.',
+      preferred_contact: 'IN_APP',
+      consent_version: 'sandbox-v1'
+    }
+  });
+  assert.equal(replayedRequest.response.status, 200);
+  assert.equal(replayedRequest.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/accessibility/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-req-00000002',
+      parish_public_id: 'parish-demo-0001',
+      need_summary: 'Live email is off.',
+      preferred_contact: 'EMAIL',
+      consent_version: 'sandbox-v1'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-req-00000003',
+      parish_public_id: 'parish-demo-0001',
+      need_summary: 'Hebrew storefront is refused.',
+      preferred_contact: 'IN_APP',
+      consent_version: 'sandbox-v1',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/accessibility/request', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/request?accommodation_id=acc-req-missing-request-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/requests?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-req-00000004',
+      parish_public_id: 'parish-demo-0001',
+      need_summary: 'Extra query refused.',
+      preferred_contact: 'IN_APP',
+      consent_version: 'sandbox-v1'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

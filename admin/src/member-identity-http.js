@@ -156,6 +156,17 @@ import {
   voteMemberFamilyReunionLocation,
   applyMemberContractorQualification,
   checkMemberVerifiedCommunication,
+  getMemberAccessibleMedia,
+  getMemberAccessibilityFact,
+  getMemberAccommodationRequest,
+  getMemberVerifiedAnnouncement,
+  listMemberAccessibilityFacts,
+  listMemberAccommodationRequests,
+  listMemberVerifiedAnnouncements,
+  publishMemberAccessibleMedia,
+  publishMemberAccessibilityFact,
+  registerMemberVerifiedAnnouncement,
+  submitMemberAccommodationRequest,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -317,7 +328,15 @@ const MEMBER_PATHS = new Set([
   '/api/app/verified/checks',
   '/api/app/verified/check',
   '/api/app/verified/reviews',
-  '/api/app/verified/review'
+  '/api/app/verified/review',
+  '/api/app/verified/announcements',
+  '/api/app/verified/announcement',
+  '/api/app/accessibility/parish',
+  '/api/app/accessibility/facts',
+  '/api/app/accessibility/fact',
+  '/api/app/accessibility/media',
+  '/api/app/accessibility/requests',
+  '/api/app/accessibility/request'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -403,7 +422,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/contractor/seller',
   '/api/app/contractor/protections',
   '/api/app/verified/check',
-  '/api/app/verified/review'
+  '/api/app/verified/review',
+  '/api/app/verified/announcement',
+  '/api/app/accessibility/parish',
+  '/api/app/accessibility/fact',
+  '/api/app/accessibility/media',
+  '/api/app/accessibility/request'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -426,7 +450,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/contractor/seller',
   '/api/app/contractor/protections',
   '/api/app/verified/check',
-  '/api/app/verified/review'
+  '/api/app/verified/review',
+  '/api/app/verified/announcement',
+  '/api/app/accessibility/parish',
+  '/api/app/accessibility/fact',
+  '/api/app/accessibility/media',
+  '/api/app/accessibility/request'
 ]);
 
 function equalSecret(provided, expected) {
@@ -1883,6 +1912,156 @@ async function dispatchMember(request, env, url) {
       checkId: body.check_id,
       suspicionClass: body.suspicion_class,
       note: body.note,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/verified/announcements') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVerifiedAnnouncements(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/verified/announcement') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVerifiedAnnouncement(
+      env.DB,
+      principal,
+      url.searchParams.get('announcement_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/verified/announcements') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberVerifiedAnnouncement(env.DB, principal, {
+      requestId: body.request_id,
+      publicCode: body.public_code,
+      title: body.title,
+      bodyText: body.body_text,
+      channelLabel: body.channel_label,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/accessibility/parish') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAccessibilityFacts(
+      env.DB,
+      principal,
+      url.searchParams.get('parish_public_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/accessibility/fact') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAccessibilityFact(
+      env.DB,
+      principal,
+      url.searchParams.get('fact_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/accessibility/facts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberAccessibilityFact(env.DB, principal, {
+      requestId: body.request_id,
+      parishPublicId: body.parish_public_id,
+      featureCategory: body.feature_category,
+      factSummary: body.fact_summary,
+      limitationsNote: body.limitations_note,
+      verifiedOnDate: body.verified_on_date,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/accessibility/media') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAccessibleMedia(
+      env.DB,
+      principal,
+      url.searchParams.get('media_public_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/accessibility/media') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberAccessibleMedia(env.DB, principal, {
+      requestId: body.request_id,
+      mediaPublicId: body.media_public_id,
+      title: body.title,
+      languageTag: body.language_tag,
+      captionStatus: body.caption_status,
+      transcriptStatus: body.transcript_status,
+      mediaRef: body.media_ref,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/accessibility/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAccommodationRequests(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/accessibility/request') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAccommodationRequest(
+      env.DB,
+      principal,
+      url.searchParams.get('accommodation_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/accessibility/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberAccommodationRequest(env.DB, principal, {
+      requestId: body.request_id,
+      parishPublicId: body.parish_public_id,
+      needSummary: body.need_summary,
+      preferredContact: body.preferred_contact,
+      consentVersion: body.consent_version,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {

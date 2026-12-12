@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic parish accessibility facts, caption metadata, and IN_APP accommodation requests. No photos or live email.">
+  <title>Parish accessibility | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-accessibility">
+  <a class="skip" href="#workspace">Skip to parish accessibility</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/verified">Verified communications</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 11 · Sandbox</p>
+    <h1>Parish accessibility</h1>
+    <p class="help">Catholic parish facts, caption and transcript metadata, and IN_APP accommodation requests. Photos are refused. File uploaded is off. Live storage is off. Availability is not promised. Hebrew/Jewish goods are not invented. Faith is never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading parish accessibility…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading parish accessibility…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="parish-form" class="panel">
+      <h2>Parish accessibility facts</h2>
+      <p>Load published facts for a Catholic parish public id. Direct links bypass the storefront choice.</p>
+      <label>Parish public id
+        <input name="parish_public_id" type="text" required minlength="8" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9._:-]{7,79}" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Load parish facts</button>
+    </form>
+    <section id="fact-list" class="panel" data-state="empty">
+      <h2>Published facts</h2>
+      <p id="fact-list-copy" data-surface-copy>No parish accessibility facts are listed. Availability is not promised.</p>
+    </section>
+    <section id="fact-result" class="panel" data-state="empty">
+      <h2>Fact</h2>
+      <p id="fact-result-copy" data-surface-copy>No accessibility fact is open.</p>
+    </section>
+    <form id="publish-fact-form" class="panel" hidden>
+      <h2>Publish an accessibility fact</h2>
+      <p>Owner-only sandbox publish. Photos are refused. Availability is not promised.</p>
+      <label>Parish public id
+        <input name="parish_public_id" type="text" required minlength="8" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9._:-]{7,79}" autocomplete="off">
+      </label>
+      <label>Feature
+        <select name="feature_category" required>
+          <option value="ENTRANCE">Entrance</option>
+          <option value="SEATING">Seating</option>
+          <option value="RESTROOM">Restroom</option>
+          <option value="SENSORY">Sensory</option>
+          <option value="COMMUNICATION">Communication</option>
+          <option value="CONTACT">Contact</option>
+          <option value="PARKING">Parking</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <label>Fact summary
+        <textarea name="fact_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Limitations
+        <textarea name="limitations_note" maxlength="400"></textarea>
+      </label>
+      <label>Verified on
+        <input name="verified_on_date" type="date" required>
+      </label>
+      <button class="button" type="submit">Publish fact</button>
+    </form>
+    <form id="media-form" class="panel">
+      <h2>Captions and transcripts</h2>
+      <p>Open published caption or transcript metadata by media public id. This is a text media_ref, not a photo upload.</p>
+      <label>Media public id
+        <input name="media_public_id" type="text" required minlength="8" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9._:-]{7,79}" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Open media metadata</button>
+    </form>
+    <section id="media-result" class="panel" data-state="empty">
+      <h2>Accessible media</h2>
+      <p id="media-result-copy" data-surface-copy>No accessible media is open. File uploaded is off.</p>
+    </section>
+    <form id="publish-media-form" class="panel" hidden>
+      <h2>Publish caption or transcript metadata</h2>
+      <p>Owner-only sandbox publish. media_ref is text. Photos and files are refused.</p>
+      <label>Media public id
+        <input name="media_public_id" type="text" required minlength="8" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9._:-]{7,79}" autocomplete="off">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Language
+        <input name="language_tag" type="text" required minlength="2" maxlength="16" value="en">
+      </label>
+      <label>Caption status
+        <select name="caption_status" required>
+          <option value="PUBLISHED">Published</option>
+          <option value="DRAFT">Draft</option>
+          <option value="NONE">None</option>
+        </select>
+      </label>
+      <label>Transcript status
+        <select name="transcript_status" required>
+          <option value="PUBLISHED">Published</option>
+          <option value="DRAFT">Draft</option>
+          <option value="NONE">None</option>
+        </select>
+      </label>
+      <label>Media reference
+        <input name="media_ref" type="text" required minlength="8" maxlength="200" placeholder="media/parish/homily-2026-11-02.vtt">
+      </label>
+      <button class="button" type="submit">Publish media metadata</button>
+    </form>
+    <form id="request-form" class="panel">
+      <h2>Request an accommodation</h2>
+      <p>Submit an IN_APP Catholic parish request. Live email is off. Availability is not promised.</p>
+      <label>Parish public id
+        <input name="parish_public_id" type="text" required minlength="8" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9._:-]{7,79}" autocomplete="off">
+      </label>
+      <label>Need summary
+        <textarea name="need_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <input name="preferred_contact" type="hidden" value="IN_APP">
+      <input name="consent_version" type="hidden" value="sandbox-v1">
+      <button class="button" type="submit">Submit request</button>
+    </form>
+    <section id="request-list" class="panel" data-state="empty">
+      <h2>Your accommodation requests</h2>
+      <p id="request-list-copy" data-surface-copy>No accommodation requests are listed. Availability is not promised.</p>
+    </section>
+    <section id="request-result" class="panel" data-state="empty">
+      <h2>Accommodation request</h2>
+      <p id="request-result-copy" data-surface-copy>No accommodation request is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/accessibility/accessibility.js"></script>
+</body>
+</html>

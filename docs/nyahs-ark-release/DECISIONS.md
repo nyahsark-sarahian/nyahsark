@@ -331,6 +331,22 @@ Local sandbox only. `/app/cart` shows a dedicated sandbox receipt and checkout h
 
 Local sandbox only. Mixed catalog stays later because it would invent Hebrew/Jewish goods. FamilyTies now opens person, event, post, and invitation records for the signed-in member without returning invitation tokens. Artisan workspace opens assignment and time-entry records with IDV still disabled. Vault lists document version metadata only and still does not upload a file. Marketplace opens the signed-in member's TEST_ONLY interest; Hebrew `storefront_key` remains `STOREFRONT_COMMERCE_UNAVAILABLE`. Unknown ids are 404. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
 
+## DEC-090 — Sandbox parish accommodation request on `/app/accessibility`
+
+Local sandbox only. This slice implements SRC-11-F003: disability accommodations via `/app/accessibility` on existing `0066` tables. POST `/api/app/accessibility/requests` then GET `/api/app/accessibility/request?accommodation_id=` records a SUBMITTED IN_APP request for the signed-in member. `requester_subject` and `content_hash` are omitted; the payload uses `self`. Preferred contact EMAIL or PHONE is 400. Availability is not promised. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Extra query on the request POST is 404. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-089 — Sandbox parish captions and transcripts on `/app/accessibility`
+
+Local sandbox only. This slice implements SRC-11-F002: captions and transcripts via `/app/accessibility` on existing `0066` tables. Owner POST `/api/app/accessibility/media` then GET `/api/app/accessibility/media?media_public_id=` publishes caption or transcript metadata. `media_ref` is text. Photos and files are 400. File uploaded and live storage stay false. `content_hash` is omitted. Buyer publish is 403. Duplicate media public id is 409. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-088 — Sandbox parish accessibility facts on `/app/accessibility`
+
+Local sandbox only. This slice implements SRC-11-F001: accessible parish information via `/app/accessibility` on existing `0066` tables. GET `/api/app/accessibility/parish?parish_public_id=` lists PUBLISHED Catholic facts. Owner POST `/api/app/accessibility/facts` then GET `/api/app/accessibility/fact?fact_id=` publishes a fact. Photos are 400. File uploaded and live storage stay false. Availability is not promised. Buyer publish is 403. Duplicate parish/category/summary is 409. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Extra query on the fact POST is 404. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-087 — Sandbox authenticate Church announcements on `/app/verified`
+
+Local sandbox only. This slice implements SRC-10-F001 leftover: authenticate Church announcements via `/app/verified` on existing `0061` tables. Recipients GET `/api/app/verified/announcements` and GET `/api/app/verified/announcement?announcement_id=` for ACTIVE Catholic announcements. Owner POST `/api/app/verified/announcements` registers an ACTIVE announcement. `issuer_subject`, `body_hash`, and `content_hash` are omitted; the payload uses `self`. Buyer register is 403. Duplicate public code is 409. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Extra query on the register POST is 404. Replay is 200. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
 ## DEC-086 — Sandbox impersonation review on `/app/verified`
 
 Local sandbox only. This slice implements SRC-10-F003: identify impersonation and deepfakes via `/app/verified` on existing `0061` tables. POST `/api/app/verified/reviews` then GET `/api/app/verified/review?review_id=` opens an OPEN review on a check the signed-in member already ran. `reviewer_subject` and `content_hash` are omitted; the payload uses `self`. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Extra query on the review POST is 404. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.

@@ -27,7 +27,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:charity:read', 'app:charity:inquire', 'app:charity:publish',
     'app:cyber:read', 'app:cyber:check', 'app:cyber:publish',
     'app:toolkit:read', 'app:toolkit:request', 'app:toolkit:publish',
-    'app:volunteer:read', 'app:volunteer:apply', 'app:volunteer:publish'
+    'app:volunteer:read', 'app:volunteer:apply', 'app:volunteer:publish',
+    'app:fact:read', 'app:fact:claim', 'app:fact:review'
   ]),
   BUYER: Object.freeze([
     'app:home:read', 'app:buyer:read', 'app:cart:read', 'app:checkout:sandbox',
@@ -39,7 +40,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:charity:read', 'app:charity:inquire',
     'app:cyber:read', 'app:cyber:check',
     'app:toolkit:read', 'app:toolkit:request',
-    'app:volunteer:read', 'app:volunteer:apply'
+    'app:volunteer:read', 'app:volunteer:apply',
+    'app:fact:read', 'app:fact:claim'
   ]),
   MAKER: Object.freeze([
     'app:home:read', 'app:maker:read', 'app:family:accept', 'app:artisan:workspace',
@@ -50,7 +52,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:charity:read', 'app:charity:inquire',
     'app:cyber:read', 'app:cyber:check',
     'app:toolkit:read', 'app:toolkit:request',
-    'app:volunteer:read', 'app:volunteer:apply'
+    'app:volunteer:read', 'app:volunteer:apply',
+    'app:fact:read', 'app:fact:claim'
   ]),
   CONTRIBUTOR: Object.freeze([
     'app:home:read', 'app:contributor:read', 'app:family:accept', 'app:vault:read',
@@ -61,7 +64,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:charity:read', 'app:charity:inquire',
     'app:cyber:read', 'app:cyber:check',
     'app:toolkit:read', 'app:toolkit:request',
-    'app:volunteer:read', 'app:volunteer:apply'
+    'app:volunteer:read', 'app:volunteer:apply',
+    'app:fact:read', 'app:fact:claim'
   ]),
   PARISH_OPERATOR: Object.freeze([
     'app:home:read', 'app:parish:read', 'app:family:accept',
@@ -72,7 +76,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:charity:read', 'app:charity:inquire',
     'app:cyber:read', 'app:cyber:check',
     'app:toolkit:read', 'app:toolkit:request',
-    'app:volunteer:read', 'app:volunteer:apply'
+    'app:volunteer:read', 'app:volunteer:apply',
+    'app:fact:read', 'app:fact:claim'
   ]),
   REVIEWER: Object.freeze([
     'app:home:read', 'app:review:read', 'app:family:accept', 'app:marketplace:read',
@@ -83,7 +88,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:charity:read', 'app:charity:inquire',
     'app:cyber:read', 'app:cyber:check',
     'app:toolkit:read', 'app:toolkit:request',
-    'app:volunteer:read', 'app:volunteer:apply'
+    'app:volunteer:read', 'app:volunteer:apply',
+    'app:fact:read', 'app:fact:claim'
   ]),
   SUPPORT: Object.freeze([
     'app:home:read', 'app:support:read', 'app:family:accept', 'app:marketplace:read',
@@ -94,7 +100,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:charity:read', 'app:charity:inquire',
     'app:cyber:read', 'app:cyber:check',
     'app:toolkit:read', 'app:toolkit:request',
-    'app:volunteer:read', 'app:volunteer:apply'
+    'app:volunteer:read', 'app:volunteer:apply',
+    'app:fact:read', 'app:fact:claim'
   ])
 });
 

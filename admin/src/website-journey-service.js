@@ -92,6 +92,12 @@ import {
   queueVolunteerRenewalNotification,
   registerVolunteer
 } from './volunteer-compliance-service.js';
+import {
+  listAuthoritySources,
+  publishAuthoritySource,
+  recordFactReview,
+  submitFactClaim
+} from './catholic-fact-checker-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5228,6 +5234,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/cyber-coach', title: 'Cyber coach', permission: 'app:cyber:read'});
   cards.push({href: '/app/support-toolkit', title: 'Support toolkit', permission: 'app:toolkit:read'});
   cards.push({href: '/app/volunteer', title: 'Volunteer compliance', permission: 'app:volunteer:read'});
+  cards.push({href: '/app/fact-checker', title: 'Catholic fact checker', permission: 'app:fact:read'});
   return cards;
 }
 
@@ -6696,6 +6703,240 @@ export async function queueMemberVolunteerRenewal(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberVolunteerNotification(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const FACT_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const FACT_STANCES = new Set(['SUPPORTING', 'CONTRADICTORY', 'MIXED', 'INSUFFICIENT']);
+
+function factFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    ai_authorized: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    legal_copy: FACT_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberFactClaim(row, {includeText = false} = {}) {
+  const mapped = {
+    claim_id: row.claim_id || row.id,
+    context_note: row.context_note || '',
+    status: row.status,
+    ...factFlags()
+  };
+  if (includeText) mapped.claim_text = row.claim_text;
+  return mapped;
+}
+
+function mapMemberFactSource(row) {
+  return {
+    authority_source_id: row.authority_source_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    edition_label: row.edition_label,
+    locator: row.locator,
+    provenance_summary: row.provenance_summary,
+    status: row.status,
+    ...factFlags()
+  };
+}
+
+function mapMemberFactReview(row, {includeDecision = false} = {}) {
+  const mapped = {
+    review_id: row.review_id || row.id,
+    claim_id: row.claim_id,
+    evidence_stance: row.evidence_stance,
+    authority_source_id: row.authority_source_id || null,
+    status: row.status,
+    ...factFlags()
+  };
+  if (includeDecision) {
+    mapped.decision_summary = row.decision_summary;
+    mapped.uncertainty_note = row.uncertainty_note || '';
+  }
+  return mapped;
+}
+
+export async function listMemberFactClaims(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:fact:claim');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,context_note,status
+     FROM fact_claims
+     WHERE submitter_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberFactClaim(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...factFlags(),
+    items
+  };
+}
+
+export async function getMemberFactClaim(database, principal, claimId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:fact:claim');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(claimId, 'Claim');
+  const row = await database.prepare(
+    `SELECT id,claim_text,context_note,status
+     FROM fact_claims
+     WHERE id=? AND submitter_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Fact claim not found');
+  return {
+    state: 'ready',
+    ...mapMemberFactClaim(row, {includeText: true})
+  };
+}
+
+export async function submitMemberFactClaim(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:fact:claim');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await submitFactClaim(database, {
+    requestId: input?.requestId,
+    claimText: input?.claimText || input?.claim_text,
+    contextNote: input?.contextNote || input?.context_note
+  }, memberActor(principal));
+  return {
+    ...mapMemberFactClaim(result, {includeText: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberFactSources(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:fact:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Source query is invalid');
+    }
+  }
+  const listed = await listAuthoritySources(database, query || '');
+  const items = (listed.items || []).map((row) => mapMemberFactSource(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...factFlags(),
+    items
+  };
+}
+
+export async function getMemberFactSource(database, principal, authoritySourceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:fact:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(authoritySourceId, 'Authority source');
+  const listed = await listMemberFactSources(database, principal);
+  const found = (listed.items || []).find((item) => item.authority_source_id === wanted);
+  if (!found) fail(404, 'Authority source not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberFactSource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:fact:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishAuthoritySource(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      editionLabel: input?.editionLabel || input?.edition_label,
+      locator: input?.locator,
+      provenanceSummary: input?.provenanceSummary || input?.provenance_summary
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Authority source already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberFactSource(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberFactReviews(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:fact:review');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,claim_id,evidence_stance,authority_source_id,status
+     FROM fact_reviews
+     WHERE reviewer_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberFactReview(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...factFlags(),
+    items
+  };
+}
+
+export async function getMemberFactReview(database, principal, reviewId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:fact:review');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(reviewId, 'Review');
+  const row = await database.prepare(
+    `SELECT id,claim_id,evidence_stance,authority_source_id,decision_summary,uncertainty_note,status
+     FROM fact_reviews
+     WHERE id=? AND reviewer_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Fact review not found');
+  return {
+    state: 'ready',
+    ...mapMemberFactReview(row, {includeDecision: true})
+  };
+}
+
+export async function recordMemberFactReview(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:fact:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const stance = input?.evidenceStance || input?.evidence_stance;
+  if (stance && !FACT_STANCES.has(stance)) fail(400, 'Evidence stance is invalid');
+  const result = await recordFactReview(database, {
+    requestId: input?.requestId,
+    claimId: input?.claimId || input?.claim_id,
+    evidenceStance: stance,
+    authoritySourceId: input?.authoritySourceId || input?.authority_source_id,
+    decisionSummary: input?.decisionSummary || input?.decision_summary,
+    uncertaintyNote: input?.uncertaintyNote || input?.uncertainty_note
+  }, memberActor(principal));
+  return {
+    ...mapMemberFactReview(result, {includeDecision: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

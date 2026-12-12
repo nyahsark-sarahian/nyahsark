@@ -272,6 +272,12 @@ function publicRoute(pathname, method) {
       '/api/app/volunteer/completion': ['GET'],
       '/api/app/volunteer/notifications': ['GET', 'POST'],
       '/api/app/volunteer/notification': ['GET'],
+      '/api/app/fact-checker/claims': ['GET', 'POST'],
+      '/api/app/fact-checker/claim': ['GET'],
+      '/api/app/fact-checker/sources': ['GET', 'POST'],
+      '/api/app/fact-checker/source': ['GET'],
+      '/api/app/fact-checker/reviews': ['GET', 'POST'],
+      '/api/app/fact-checker/review': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -739,7 +745,11 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/volunteer/training',
       '/api/app/volunteer/module',
       '/api/app/volunteer/completion',
-      '/api/app/volunteer/notification'
+      '/api/app/volunteer/notification',
+      '/api/app/fact-checker/claim',
+      '/api/app/fact-checker/sources',
+      '/api/app/fact-checker/source',
+      '/api/app/fact-checker/review'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1494,6 +1504,64 @@ function sanitizedMemberAppSearch(url) {
       return `?notification_id=${encodeURIComponent(notificationId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?notification_id=${encodeURIComponent(notificationId)}`;
+  }
+  if (url.pathname === '/api/app/fact-checker/sources') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/fact-checker/claim') {
+    const claimId = params.get('claim_id');
+    if (!claimId || params.getAll('claim_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(claimId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?claim_id=${encodeURIComponent(claimId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?claim_id=${encodeURIComponent(claimId)}`;
+  }
+  if (url.pathname === '/api/app/fact-checker/source') {
+    const sourceId = params.get('authority_source_id');
+    if (!sourceId || params.getAll('authority_source_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(sourceId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?authority_source_id=${encodeURIComponent(sourceId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?authority_source_id=${encodeURIComponent(sourceId)}`;
+  }
+  if (url.pathname === '/api/app/fact-checker/review') {
+    const reviewId = params.get('review_id');
+    if (!reviewId || params.getAll('review_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reviewId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?review_id=${encodeURIComponent(reviewId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?review_id=${encodeURIComponent(reviewId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

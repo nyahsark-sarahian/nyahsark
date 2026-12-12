@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic fact checker for private claims, attributable sources, and human-recorded evidence reviews. Autonomous theology is off. Teaching authority is not claimed.">
+  <title>Catholic fact checker | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-fact-checker">
+  <a class="skip" href="#workspace">Skip to Catholic fact checker</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/volunteer">Volunteer compliance</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 18 · Sandbox</p>
+    <h1>Catholic fact checker</h1>
+    <p class="help">Submit a private religious claim, locate attributable Catholic sources, and record a human evidence review. This is not autonomous theology. Software has no teaching authority. AI is not authorized. Claims stay private. This is website remaining PRD, not the Parish assistance mobile app. Faith is never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading Catholic fact checker…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading Catholic fact checker…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="claim-form" class="panel">
+      <h2>Submit a claim</h2>
+      <p>Private sandbox intake. Photos are refused. This does not classify the submitter.</p>
+      <label>Claim text
+        <textarea name="claim_text" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Context note
+        <textarea name="context_note" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Submit claim</button>
+    </form>
+    <section id="claim-list" class="panel" data-state="empty">
+      <h2>Your claims</h2>
+      <p id="claim-list-copy" data-surface-copy>No fact claims are listed. Claims stay private.</p>
+    </section>
+    <section id="claim-result" class="panel" data-state="empty">
+      <h2>Claim</h2>
+      <p id="claim-result-copy" data-surface-copy>No fact claim is open.</p>
+    </section>
+    <section id="source-list" class="panel" data-state="empty">
+      <h2>Authority sources</h2>
+      <p id="source-list-copy" data-surface-copy>No published authority sources are listed. Teaching authority is not claimed.</p>
+    </section>
+    <section id="source-result" class="panel" data-state="empty">
+      <h2>Source</h2>
+      <p id="source-result-copy" data-surface-copy>No authority source is open.</p>
+    </section>
+    <form id="publish-source-form" class="panel" hidden>
+      <h2>Publish a source</h2>
+      <p>Owner-only sandbox registry. Autonomous theology is off.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Edition label
+        <input name="edition_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Locator
+        <input name="locator" type="text" required minlength="1" maxlength="200">
+      </label>
+      <label>Provenance summary
+        <textarea name="provenance_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Publish source</button>
+    </form>
+    <form id="review-form" class="panel" hidden>
+      <h2>Record a human review</h2>
+      <p>Owner-only. This is not AI-authorized. Autonomous theology is off.</p>
+      <label>Claim id
+        <input name="claim_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Evidence stance
+        <select name="evidence_stance" required>
+          <option value="SUPPORTING">Supporting</option>
+          <option value="CONTRADICTORY">Contradictory</option>
+          <option value="MIXED">Mixed</option>
+          <option value="INSUFFICIENT">Insufficient</option>
+        </select>
+      </label>
+      <label>Authority source id
+        <input name="authority_source_id" type="text" minlength="8" maxlength="80">
+      </label>
+      <label>Decision summary
+        <textarea name="decision_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Uncertainty note
+        <textarea name="uncertainty_note" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Record review</button>
+    </form>
+    <section id="review-list" class="panel" data-state="empty">
+      <h2>Your reviews</h2>
+      <p id="review-list-copy" data-surface-copy>No fact reviews are listed. Autonomous theology is off.</p>
+    </section>
+    <section id="review-result" class="panel" data-state="empty">
+      <h2>Review</h2>
+      <p id="review-result-copy" data-surface-copy>No fact review is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/fact-checker/fact-checker.js"></script>
+</body>
+</html>

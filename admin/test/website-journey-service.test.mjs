@@ -141,6 +141,9 @@ import {
   getMemberVolunteerCompletion,
   getMemberVolunteerNotification,
   getMemberVolunteerTraining,
+  getMemberFactClaim,
+  getMemberFactReview,
+  getMemberFactSource,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -204,6 +207,9 @@ import {
   listMemberVolunteerCompletions,
   listMemberVolunteerNotifications,
   listMemberVolunteerTraining,
+  listMemberFactClaims,
+  listMemberFactReviews,
+  listMemberFactSources,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -230,6 +236,9 @@ import {
   completeMemberVolunteerTraining,
   queueMemberVolunteerRenewal,
   registerMemberVolunteer,
+  publishMemberFactSource,
+  recordMemberFactReview,
+  submitMemberFactClaim,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -4659,6 +4668,180 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberVolunteerNotification(DB, buyer, 'vol-ntf-missing-notify-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantFactClaims = await listMemberFactClaims(DB, buyer);
+  assert.equal(vacantFactClaims.state, 'empty');
+  assert.equal(vacantFactClaims.public, false);
+  assert.equal(vacantFactClaims.ai_authorized, false);
+  assert.equal(vacantFactClaims.autonomous_theology, false);
+  assert.equal(vacantFactClaims.teaching_authority, false);
+  const factClaim = await submitMemberFactClaim(DB, buyer, {
+    requestId: 'journey-fac-clm-0000001',
+    claimText: 'The Catechism teaches the dignity of the human person.',
+    contextNote: 'Private sandbox claim'
+  });
+  assert.equal(factClaim.status, 'SUBMITTED');
+  assert.equal(factClaim.self, true);
+  assert.equal(factClaim.public, false);
+  assert.equal(factClaim.ai_authorized, false);
+  assert.equal('submitter_subject' in factClaim, false);
+  assert.equal('content_hash' in factClaim, false);
+  const factClaimDetail = await getMemberFactClaim(DB, buyer, factClaim.claim_id);
+  assert.equal(factClaimDetail.claim_text, 'The Catechism teaches the dignity of the human person.');
+  assert.equal('claim_text' in (await listMemberFactClaims(DB, buyer)).items[0], false);
+  const replayedFactClaim = await submitMemberFactClaim(DB, buyer, {
+    requestId: 'journey-fac-clm-0000001',
+    claimText: 'The Catechism teaches the dignity of the human person.',
+    contextNote: 'Private sandbox claim'
+  });
+  assert.equal(replayedFactClaim.idempotent, true);
+  await assert.rejects(
+    () => submitMemberFactClaim(DB, buyer, {
+      requestId: 'journey-fac-clm-0000002',
+      claimText: 'Hebrew storefront is refused.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberFactClaim(DB, buyer, {
+      requestId: 'journey-fac-clm-0000003',
+      claimText: 'Photos are refused.',
+      photo: 'claim.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFactClaim(DB, buyer, 'fac-clm-missing-claim-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantFactSources = await listMemberFactSources(DB, buyer);
+  assert.equal(vacantFactSources.state, 'empty');
+  assert.equal(vacantFactSources.can_publish, false);
+  assert.equal(vacantFactSources.teaching_authority, false);
+  await assert.rejects(
+    () => publishMemberFactSource(DB, buyer, {
+      requestId: 'journey-fac-src-0000001',
+      publicSlug: 'catechism-excerpt-journey',
+      title: 'Catechism of the Catholic Church',
+      editionLabel: 'Second edition',
+      locator: 'CCC 1700',
+      provenanceSummary: 'Published Catechism excerpt locator'
+    }),
+    (error) => error.status === 403
+  );
+  const factSource = await publishMemberFactSource(DB, ownerReady, {
+    requestId: 'journey-fac-src-0000001',
+    publicSlug: 'catechism-excerpt-journey',
+    title: 'Catechism of the Catholic Church',
+    editionLabel: 'Second edition',
+    locator: 'CCC 1700',
+    provenanceSummary: 'Published Catechism excerpt locator'
+  });
+  assert.equal(factSource.status, 'PUBLISHED');
+  assert.equal(factSource.autonomous_theology, false);
+  assert.equal('content_hash' in factSource, false);
+  const factSourceDetail = await getMemberFactSource(DB, buyer, factSource.authority_source_id);
+  assert.equal(factSourceDetail.public_slug, 'catechism-excerpt-journey');
+  const listedFactSources = await listMemberFactSources(DB, buyer, 'catechism');
+  assert.equal(listedFactSources.state, 'ready');
+  assert.equal(listedFactSources.items[0].locator, 'CCC 1700');
+  const replayedFactSource = await publishMemberFactSource(DB, ownerReady, {
+    requestId: 'journey-fac-src-0000001',
+    publicSlug: 'catechism-excerpt-journey',
+    title: 'Catechism of the Catholic Church',
+    editionLabel: 'Second edition',
+    locator: 'CCC 1700',
+    provenanceSummary: 'Published Catechism excerpt locator'
+  });
+  assert.equal(replayedFactSource.idempotent, true);
+  await assert.rejects(
+    () => publishMemberFactSource(DB, ownerReady, {
+      requestId: 'journey-fac-src-0000003',
+      publicSlug: 'catechism-excerpt-journey',
+      title: 'Duplicate slug',
+      editionLabel: 'Second edition',
+      locator: 'CCC 1701',
+      provenanceSummary: 'Duplicate slug'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => listMemberFactSources(DB, buyer, 'catechism', 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberFactSource(DB, buyer, 'fac-src-missing-source-000002'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => listMemberFactReviews(DB, buyer),
+    (error) => error.status === 403
+  );
+  const vacantFactReviews = await listMemberFactReviews(DB, ownerReady);
+  assert.equal(vacantFactReviews.state, 'empty');
+  await assert.rejects(
+    () => recordMemberFactReview(DB, buyer, {
+      requestId: 'journey-fac-rev-0000001',
+      claimId: factClaim.claim_id,
+      evidenceStance: 'SUPPORTING',
+      authoritySourceId: factSource.authority_source_id,
+      decisionSummary: 'Human-recorded supporting locator. Autonomous theology is off.'
+    }),
+    (error) => error.status === 403
+  );
+  const factReview = await recordMemberFactReview(DB, ownerReady, {
+    requestId: 'journey-fac-rev-0000001',
+    claimId: factClaim.claim_id,
+    evidenceStance: 'SUPPORTING',
+    authoritySourceId: factSource.authority_source_id,
+    decisionSummary: 'Human-recorded supporting locator. Autonomous theology is off.'
+  });
+  assert.equal(factReview.status, 'RECORDED');
+  assert.equal(factReview.evidence_stance, 'SUPPORTING');
+  assert.equal(factReview.ai_authorized, false);
+  assert.equal(factReview.autonomous_theology, false);
+  assert.equal(factReview.teaching_authority, false);
+  assert.equal('reviewer_subject' in factReview, false);
+  assert.equal('content_hash' in factReview, false);
+  const factReviewDetail = await getMemberFactReview(DB, ownerReady, factReview.review_id);
+  assert.equal(factReviewDetail.decision_summary, 'Human-recorded supporting locator. Autonomous theology is off.');
+  assert.equal('decision_summary' in (await listMemberFactReviews(DB, ownerReady)).items[0], false);
+  const listedFactReviews = await listMemberFactReviews(DB, ownerReady);
+  assert.equal(listedFactReviews.state, 'ready');
+  const replayedFactReview = await recordMemberFactReview(DB, ownerReady, {
+    requestId: 'journey-fac-rev-0000001',
+    claimId: factClaim.claim_id,
+    evidenceStance: 'SUPPORTING',
+    authoritySourceId: factSource.authority_source_id,
+    decisionSummary: 'Human-recorded supporting locator. Autonomous theology is off.'
+  });
+  assert.equal(replayedFactReview.idempotent, true);
+  await assert.rejects(
+    () => recordMemberFactReview(DB, ownerReady, {
+      requestId: 'journey-fac-rev-0000002',
+      claimId: factClaim.claim_id,
+      evidenceStance: 'SUPPORTING',
+      authoritySourceId: factSource.authority_source_id,
+      decisionSummary: 'Hebrew storefront is refused.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => recordMemberFactReview(DB, ownerReady, {
+      requestId: 'journey-fac-rev-0000003',
+      claimId: factClaim.claim_id,
+      evidenceStance: 'SUPPORTING',
+      authoritySourceId: factSource.authority_source_id,
+      decisionSummary: 'Photos are refused.',
+      photo: 'review.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFactReview(DB, ownerReady, 'fac-rev-missing-review-0000002'),
     (error) => error.status === 404
   );
 });

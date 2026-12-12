@@ -114,7 +114,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/support-toolkit/support-toolkit.js', import.meta.url), 'utf8');
   const volunteer = readFileSync(new URL('../../public/app/volunteer/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/volunteer/volunteer.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer;
+  const factChecker = readFileSync(new URL('../../public/app/fact-checker/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/fact-checker/fact-checker.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -474,6 +476,19 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(volunteer, /data-app-state="empty"/);
   assert.match(volunteer, /IN_APP/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(volunteer), false);
+  assert.match(factChecker, /\/api\/app\/fact-checker\/claims/);
+  assert.match(factChecker, /\/api\/app\/fact-checker\/claim/);
+  assert.match(factChecker, /\/api\/app\/fact-checker\/sources/);
+  assert.match(factChecker, /\/api\/app\/fact-checker\/source/);
+  assert.match(factChecker, /\/api\/app\/fact-checker\/reviews/);
+  assert.match(factChecker, /\/api\/app\/fact-checker\/review/);
+  assert.match(factChecker, /This is not autonomous theology/);
+  assert.match(factChecker, /Software has no teaching authority/);
+  assert.match(factChecker, /AI is not authorized/);
+  assert.match(factChecker, /Claims stay private/);
+  assert.match(factChecker, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(factChecker, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(factChecker), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1522,6 +1537,54 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewVolunteerNotification.status, 200);
   assert.equal(new URL(observed.url).search, '?notification_id=vol-ntf-notification-00000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/volunteer/notification?foo=1'), env)).status, 404);
+  const factClaims = await proxyPublicRequest(request('/api/app/fact-checker/claims'), env);
+  assert.equal(factClaims.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/claims?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const factClaim = await proxyPublicRequest(
+    request('/api/app/fact-checker/claim?claim_id=fac-clm-claim-00000000000001'),
+    env
+  );
+  assert.equal(factClaim.status, 200);
+  assert.equal(new URL(observed.url).search, '?claim_id=fac-clm-claim-00000000000001');
+  const factSources = await proxyPublicRequest(request('/api/app/fact-checker/sources'), env);
+  assert.equal(factSources.status, 200);
+  const factSourcesQuery = await proxyPublicRequest(
+    request('/api/app/fact-checker/sources?q=catechism'),
+    env
+  );
+  assert.equal(factSourcesQuery.status, 200);
+  assert.equal(new URL(observed.url).search, '?q=catechism');
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/sources?foo=1'), env)).status, 404);
+  const factSource = await proxyPublicRequest(
+    request('/api/app/fact-checker/source?authority_source_id=fac-src-source-000000000001'),
+    env
+  );
+  assert.equal(factSource.status, 200);
+  assert.equal(new URL(observed.url).search, '?authority_source_id=fac-src-source-000000000001');
+  const factReviews = await proxyPublicRequest(request('/api/app/fact-checker/reviews'), env);
+  assert.equal(factReviews.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/reviews?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const factReview = await proxyPublicRequest(
+    request('/api/app/fact-checker/review?review_id=fac-rev-review-000000000001'),
+    env
+  );
+  assert.equal(factReview.status, 200);
+  assert.equal(new URL(observed.url).search, '?review_id=fac-rev-review-000000000001');
+  const hebrewFactReview = await proxyPublicRequest(
+    request('/api/app/fact-checker/review?review_id=fac-rev-review-000000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewFactReview.status, 200);
+  assert.equal(new URL(observed.url).search, '?review_id=fac-rev-review-000000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/review?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

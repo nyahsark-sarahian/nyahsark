@@ -1,0 +1,250 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+async function showClaim(claimId) {
+  const panel = document.getElementById('claim-result');
+  paintSurface(panel, 'loading', 'Loading fact claim…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/fact-checker/claim?claim_id=${encodeURIComponent(claimId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That fact claim could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.status}. Claims stay private. Autonomous theology is off.`
+  );
+}
+
+async function showSource(authoritySourceId) {
+  const panel = document.getElementById('source-result');
+  paintSurface(panel, 'loading', 'Loading authority source…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/fact-checker/source?authority_source_id=${encodeURIComponent(authoritySourceId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That authority source could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.title} · ${payload.locator}. Teaching authority is not claimed.`
+  );
+}
+
+async function showReview(reviewId) {
+  const panel = document.getElementById('review-result');
+  paintSurface(panel, 'loading', 'Loading fact review…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/fact-checker/review?review_id=${encodeURIComponent(reviewId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That fact review could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.status} · ${payload.evidence_stance}. This is not AI-authorized.`
+  );
+}
+
+async function loadClaims() {
+  const panel = document.getElementById('claim-list');
+  paintSurface(panel, 'loading', 'Loading fact claims…');
+  const listed = await authorizedJson('/api/app/fact-checker/claims');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Fact claims could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No fact claims are listed. Claims stay private.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => item.status).join('; ')
+      + '. Claims stay private.'
+  );
+  if (items[0]?.claim_id) await showClaim(items[0].claim_id);
+}
+
+async function loadSources() {
+  const panel = document.getElementById('source-list');
+  paintSurface(panel, 'loading', 'Loading authority sources…');
+  const listed = await authorizedJson('/api/app/fact-checker/sources');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Authority sources could not be loaded.');
+    return;
+  }
+  const publishForm = document.getElementById('publish-source-form');
+  const reviewForm = document.getElementById('review-form');
+  if (publishForm) publishForm.hidden = !listed.payload.can_publish;
+  if (reviewForm) reviewForm.hidden = !listed.payload.can_publish;
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No published authority sources are listed. Teaching authority is not claimed.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => `${item.title} · ${item.locator}`).join('; ')
+      + '. Teaching authority is not claimed.'
+  );
+  if (items[0]?.authority_source_id) await showSource(items[0].authority_source_id);
+}
+
+async function loadReviews() {
+  const panel = document.getElementById('review-list');
+  paintSurface(panel, 'loading', 'Loading fact reviews…');
+  const listed = await authorizedJson('/api/app/fact-checker/reviews');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (listed.response.status === 403) {
+    paintSurface(panel, 'empty', 'Human review is owner-recorded. Autonomous theology is off.');
+    return;
+  }
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Fact reviews could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No fact reviews are listed. Autonomous theology is off.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => `${item.status} · ${item.evidence_stance}`).join('; ')
+      + '. This is not AI-authorized.'
+  );
+  if (items[0]?.review_id) await showReview(items[0].review_id);
+}
+
+async function loadFactChecker() {
+  renderJourneyState('loading', 'Loading Catholic fact checker…');
+  const listed = await authorizedJson('/api/app/fact-checker/sources');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    renderJourneyState('error', listed.payload?.error || 'Catholic fact checker could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  renderJourneyState(
+    kind,
+    kind === 'empty'
+      ? 'No published sources yet. Autonomous theology is off. Teaching authority is not claimed.'
+      : 'Catholic fact checker loaded. Autonomous theology is off. Teaching authority is not claimed.'
+  );
+  await loadClaims();
+  await loadSources();
+  await loadReviews();
+  const query = new URLSearchParams(location.search);
+  if (query.get('claim_id')) await showClaim(query.get('claim_id'));
+  if (query.get('authority_source_id')) await showSource(query.get('authority_source_id'));
+  if (query.get('review_id')) await showReview(query.get('review_id'));
+}
+
+document.getElementById('claim-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('claim-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Submitting fact claim…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/fact-checker/claims', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('fac-claim'),
+        claim_text: form.elements.claim_text.value,
+        context_note: form.elements.context_note.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The fact claim could not be submitted.');
+      return;
+    }
+    form.elements.claim_text.value = '';
+    form.elements.context_note.value = '';
+    await loadClaims();
+    if (payload.claim_id) await showClaim(payload.claim_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('publish-source-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('source-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Publishing authority source…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/fact-checker/sources', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('fac-source'),
+        public_slug: form.elements.public_slug.value,
+        title: form.elements.title.value,
+        edition_label: form.elements.edition_label.value,
+        locator: form.elements.locator.value,
+        provenance_summary: form.elements.provenance_summary.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The authority source could not be published.');
+      return;
+    }
+    await loadSources();
+    if (payload.authority_source_id) await showSource(payload.authority_source_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('review-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('review-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Recording fact review…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/fact-checker/reviews', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('fac-review'),
+        claim_id: form.elements.claim_id.value,
+        evidence_stance: form.elements.evidence_stance.value,
+        authority_source_id: form.elements.authority_source_id.value || undefined,
+        decision_summary: form.elements.decision_summary.value,
+        uncertainty_note: form.elements.uncertainty_note.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The fact review could not be recorded.');
+      return;
+    }
+    await loadReviews();
+    if (payload.review_id) await showReview(payload.review_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+loadFactChecker();

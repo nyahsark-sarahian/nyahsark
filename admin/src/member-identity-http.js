@@ -226,6 +226,15 @@ import {
   publishMemberVolunteerTraining,
   queueMemberVolunteerRenewal,
   registerMemberVolunteer,
+  getMemberFactClaim,
+  getMemberFactReview,
+  getMemberFactSource,
+  listMemberFactClaims,
+  listMemberFactReviews,
+  listMemberFactSources,
+  publishMemberFactSource,
+  recordMemberFactReview,
+  submitMemberFactClaim,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -435,7 +444,13 @@ const MEMBER_PATHS = new Set([
   '/api/app/volunteer/completions',
   '/api/app/volunteer/completion',
   '/api/app/volunteer/notifications',
-  '/api/app/volunteer/notification'
+  '/api/app/volunteer/notification',
+  '/api/app/fact-checker/claims',
+  '/api/app/fact-checker/claim',
+  '/api/app/fact-checker/sources',
+  '/api/app/fact-checker/source',
+  '/api/app/fact-checker/reviews',
+  '/api/app/fact-checker/review'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -556,7 +571,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/volunteer/training',
   '/api/app/volunteer/module',
   '/api/app/volunteer/completion',
-  '/api/app/volunteer/notification'
+  '/api/app/volunteer/notification',
+  '/api/app/fact-checker/claim',
+  '/api/app/fact-checker/sources',
+  '/api/app/fact-checker/source',
+  '/api/app/fact-checker/review'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -614,7 +633,11 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/volunteer/training',
   '/api/app/volunteer/module',
   '/api/app/volunteer/completion',
-  '/api/app/volunteer/notification'
+  '/api/app/volunteer/notification',
+  '/api/app/fact-checker/claim',
+  '/api/app/fact-checker/sources',
+  '/api/app/fact-checker/source',
+  '/api/app/fact-checker/review'
 ]);
 
 function equalSecret(provided, expected) {
@@ -3009,6 +3032,127 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id,
       trainingModuleId: body.training_module_id,
       channel: body.channel,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/fact-checker/claims') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFactClaims(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/fact-checker/claim') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFactClaim(
+      env.DB,
+      principal,
+      url.searchParams.get('claim_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/fact-checker/claims') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberFactClaim(env.DB, principal, {
+      requestId: body.request_id,
+      claimText: body.claim_text,
+      contextNote: body.context_note,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/fact-checker/sources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFactSources(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/fact-checker/source') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFactSource(
+      env.DB,
+      principal,
+      url.searchParams.get('authority_source_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/fact-checker/sources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberFactSource(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      editionLabel: body.edition_label,
+      locator: body.locator,
+      provenanceSummary: body.provenance_summary,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/fact-checker/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFactReviews(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/fact-checker/review') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFactReview(
+      env.DB,
+      principal,
+      url.searchParams.get('review_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/fact-checker/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberFactReview(env.DB, principal, {
+      requestId: body.request_id,
+      claimId: body.claim_id,
+      evidenceStance: body.evidence_stance,
+      authoritySourceId: body.authority_source_id,
+      decisionSummary: body.decision_summary,
+      uncertaintyNote: body.uncertainty_note,
       photo: body.photo,
       image: body.image,
       file: body.file,

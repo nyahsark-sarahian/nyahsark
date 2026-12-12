@@ -5553,6 +5553,232 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       channel: 'IN_APP'
     }
   })).response.status, 404);
+  const vacantFactClaims = await call(env, '/api/app/fact-checker/claims', {token: buyer.token});
+  assert.equal(vacantFactClaims.response.status, 200);
+  assert.equal(vacantFactClaims.payload.state, 'empty');
+  assert.equal(vacantFactClaims.payload.public, false);
+  assert.equal(vacantFactClaims.payload.ai_authorized, false);
+  assert.equal(vacantFactClaims.payload.autonomous_theology, false);
+  const factClaim = await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-clm-0000001',
+      claim_text: 'The Catechism teaches the dignity of the human person.',
+      context_note: 'Private sandbox claim'
+    }
+  });
+  assert.equal(factClaim.response.status, 201);
+  assert.equal(factClaim.payload.status, 'SUBMITTED');
+  assert.equal(factClaim.payload.public, false);
+  assert.equal(factClaim.payload.ai_authorized, false);
+  const factClaimDetail = await call(
+    env,
+    `/api/app/fact-checker/claim?claim_id=${factClaim.payload.claim_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(factClaimDetail.response.status, 200);
+  assert.equal(factClaimDetail.payload.claim_text, 'The Catechism teaches the dignity of the human person.');
+  assert.equal('claim_text' in (await call(env, '/api/app/fact-checker/claims', {token: buyer.token})).payload.items[0], false);
+  const replayedFactClaim = await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-clm-0000001',
+      claim_text: 'The Catechism teaches the dignity of the human person.',
+      context_note: 'Private sandbox claim'
+    }
+  });
+  assert.equal(replayedFactClaim.response.status, 200);
+  assert.equal(replayedFactClaim.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-clm-0000002',
+      claim_text: 'Hebrew storefront is refused.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-clm-0000003',
+      claim_text: 'Photos are refused.',
+      photo: 'claim.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claim', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claim?claim_id=fac-clm-missing-claim-0000002', {token: buyer.token})).response.status, 404);
+  const vacantFactSources = await call(env, '/api/app/fact-checker/sources', {token: buyer.token});
+  assert.equal(vacantFactSources.response.status, 200);
+  assert.equal(vacantFactSources.payload.state, 'empty');
+  assert.equal(vacantFactSources.payload.can_publish, false);
+  assert.equal((await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-src-0000001',
+      public_slug: 'catechism-excerpt-http',
+      title: 'Catechism of the Catholic Church',
+      edition_label: 'Second edition',
+      locator: 'CCC 1700',
+      provenance_summary: 'Published Catechism excerpt locator'
+    }
+  })).response.status, 403);
+  const factSource = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-src-0000001',
+      public_slug: 'catechism-excerpt-http',
+      title: 'Catechism of the Catholic Church',
+      edition_label: 'Second edition',
+      locator: 'CCC 1700',
+      provenance_summary: 'Published Catechism excerpt locator'
+    }
+  });
+  assert.equal(factSource.response.status, 201);
+  assert.equal(factSource.payload.status, 'PUBLISHED');
+  assert.equal(factSource.payload.teaching_authority, false);
+  const factSourceDetail = await call(
+    env,
+    `/api/app/fact-checker/source?authority_source_id=${factSource.payload.authority_source_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(factSourceDetail.response.status, 200);
+  assert.equal(factSourceDetail.payload.public_slug, 'catechism-excerpt-http');
+  const listedFactSources = await call(
+    env,
+    '/api/app/fact-checker/sources?q=catechism',
+    {token: buyer.token}
+  );
+  assert.equal(listedFactSources.payload.state, 'ready');
+  assert.equal(listedFactSources.payload.items[0].locator, 'CCC 1700');
+  const replayedFactSource = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-src-0000001',
+      public_slug: 'catechism-excerpt-http',
+      title: 'Catechism of the Catholic Church',
+      edition_label: 'Second edition',
+      locator: 'CCC 1700',
+      provenance_summary: 'Published Catechism excerpt locator'
+    }
+  });
+  assert.equal(replayedFactSource.response.status, 200);
+  assert.equal(replayedFactSource.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-src-0000003',
+      public_slug: 'catechism-excerpt-http',
+      title: 'Duplicate slug',
+      edition_label: 'Second edition',
+      locator: 'CCC 1701',
+      provenance_summary: 'Duplicate slug'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/fact-checker/source?authority_source_id=${factSource.payload.authority_source_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/fact-checker/source', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/source?authority_source_id=fac-src-missing-source-000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews', {token: buyer.token})).response.status, 403);
+  const vacantFactReviews = await call(env, '/api/app/fact-checker/reviews', {token: ownerToken});
+  assert.equal(vacantFactReviews.response.status, 200);
+  assert.equal(vacantFactReviews.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/fact-checker/reviews', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-rev-0000001',
+      claim_id: factClaim.payload.claim_id,
+      evidence_stance: 'SUPPORTING',
+      authority_source_id: factSource.payload.authority_source_id,
+      decision_summary: 'Human-recorded supporting locator. Autonomous theology is off.'
+    }
+  })).response.status, 403);
+  const factReview = await call(env, '/api/app/fact-checker/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-rev-0000001',
+      claim_id: factClaim.payload.claim_id,
+      evidence_stance: 'SUPPORTING',
+      authority_source_id: factSource.payload.authority_source_id,
+      decision_summary: 'Human-recorded supporting locator. Autonomous theology is off.'
+    }
+  });
+  assert.equal(factReview.response.status, 201);
+  assert.equal(factReview.payload.status, 'RECORDED');
+  assert.equal(factReview.payload.ai_authorized, false);
+  assert.equal(factReview.payload.autonomous_theology, false);
+  const factReviewDetail = await call(
+    env,
+    `/api/app/fact-checker/review?review_id=${factReview.payload.review_id}`,
+    {token: ownerToken}
+  );
+  assert.equal(factReviewDetail.response.status, 200);
+  assert.equal(factReviewDetail.payload.decision_summary, 'Human-recorded supporting locator. Autonomous theology is off.');
+  const listedFactReviews = await call(env, '/api/app/fact-checker/reviews', {token: ownerToken});
+  assert.equal(listedFactReviews.payload.state, 'ready');
+  assert.equal('decision_summary' in listedFactReviews.payload.items[0], false);
+  const replayedFactReview = await call(env, '/api/app/fact-checker/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-rev-0000001',
+      claim_id: factClaim.payload.claim_id,
+      evidence_stance: 'SUPPORTING',
+      authority_source_id: factSource.payload.authority_source_id,
+      decision_summary: 'Human-recorded supporting locator. Autonomous theology is off.'
+    }
+  });
+  assert.equal(replayedFactReview.response.status, 200);
+  assert.equal(replayedFactReview.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-rev-0000002',
+      claim_id: factClaim.payload.claim_id,
+      evidence_stance: 'SUPPORTING',
+      authority_source_id: factSource.payload.authority_source_id,
+      decision_summary: 'Hebrew storefront is refused.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-rev-0000003',
+      claim_id: factClaim.payload.claim_id,
+      evidence_stance: 'SUPPORTING',
+      authority_source_id: factSource.payload.authority_source_id,
+      decision_summary: 'Photos are refused.',
+      photo: 'review.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/review', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/review?review_id=fac-rev-missing-review-0000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-rev-0000004',
+      claim_id: factClaim.payload.claim_id,
+      evidence_stance: 'SUPPORTING',
+      authority_source_id: factSource.payload.authority_source_id,
+      decision_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

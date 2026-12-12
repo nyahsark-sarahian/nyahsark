@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox canon law research for Catholic source search, licensed jurisprudence retrieval, and potential-issue flags for human review. Issue flags are never findings. This is not legal advice.">
+  <title>Canon law research | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-canon-law">
+  <a class="skip" href="#workspace">Skip to canon law research</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/synodal-consultation">Synodal consultation</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 40 · Sandbox</p>
+    <h1>Canon law research</h1>
+    <p class="help">Search verified Catholic canon sources, retrieve licensed jurisprudence, and flag potential compliance issues for human review. Issue flags are never findings. This is not legal advice. Outcomes are not predicted. Confession content is not collected. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading canon law research…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading canon law research…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="source-form" class="panel" hidden>
+      <h2>Publish a canon source</h2>
+      <p>Owner-only. Verified text metadata only. This is not legal advice.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Jurisdiction
+        <input name="jurisdiction_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Version
+        <input name="version_label" type="text" required minlength="1" maxlength="80">
+      </label>
+      <button class="button" type="submit">Publish source</button>
+    </form>
+    <section id="source-list" class="panel" data-state="empty">
+      <h2>Sources</h2>
+      <p id="source-list-copy" data-surface-copy>No verified canon sources are listed. This is not legal advice.</p>
+    </section>
+    <section id="source-result" class="panel" data-state="empty">
+      <h2>Source</h2>
+      <p id="source-result-copy" data-surface-copy>No source is open.</p>
+    </section>
+    <form id="provision-form" class="panel" hidden>
+      <h2>Add a provision</h2>
+      <p>Owner-only. Citation and snippet only.</p>
+      <label>Source id
+        <input name="source_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Citation
+        <input name="citation_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Topic
+        <input name="topic_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Snippet summary
+        <textarea name="snippet_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Add provision</button>
+    </form>
+    <form id="search-form" class="panel" hidden>
+      <h2>Search canon law</h2>
+      <p>Owner-only recorded search. Unauthorized corpora do not leak.</p>
+      <label>Query
+        <input name="q" type="text" required minlength="1" maxlength="200">
+      </label>
+      <label>Jurisdiction
+        <input name="jurisdiction_label" type="text" maxlength="160">
+      </label>
+      <button class="button" type="submit">Record search</button>
+    </form>
+    <section id="search-result" class="panel" data-state="empty">
+      <h2>Search run</h2>
+      <p id="search-result-copy" data-surface-copy>No search run is open.</p>
+    </section>
+    <form id="jurisprudence-form" class="panel" hidden>
+      <h2>Publish jurisprudence</h2>
+      <p>Owner-only. Private decisions stay compartmented.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Tribunal
+        <input name="tribunal_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Decision date
+        <input name="decision_date_label" type="text" required minlength="1" maxlength="40">
+      </label>
+      <label>Procedural posture
+        <input name="procedural_posture" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Stable locator
+        <input name="stable_locator" type="text" required minlength="1" maxlength="200">
+      </label>
+      <label>Treatment summary
+        <textarea name="treatment_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Access class
+        <select name="access_class">
+          <option value="LICENSED">LICENSED</option>
+          <option value="PRIVATE">PRIVATE</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Publish decision</button>
+    </form>
+    <section id="jurisprudence-list" class="panel" data-state="empty">
+      <h2>Jurisprudence</h2>
+      <p id="jurisprudence-list-copy" data-surface-copy>No licensed jurisprudence is listed. Private decisions stay compartmented.</p>
+    </section>
+    <section id="jurisprudence-result" class="panel" data-state="empty">
+      <h2>Decision</h2>
+      <p id="jurisprudence-result-copy" data-surface-copy>No decision is open.</p>
+    </section>
+    <form id="matter-form" class="panel" hidden>
+      <h2>Open a research matter</h2>
+      <p>Owner-only. This is not a tribunal and not a finding.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Document version
+        <input name="document_version_label" type="text" required minlength="1" maxlength="80">
+      </label>
+      <button class="button" type="submit">Open matter</button>
+    </form>
+    <form id="flag-form" class="panel" hidden>
+      <h2>Flag a potential issue</h2>
+      <p>Owner-only. Issue flags are never findings.</p>
+      <label>Matter id
+        <input name="matter_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Issue summary
+        <textarea name="issue_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Evidence summary
+        <textarea name="evidence_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Record flag</button>
+    </form>
+    <form id="dispose-form" class="panel" hidden>
+      <h2>Dispose a flag</h2>
+      <p>Owner-only. A qualified human must accept, edit, dismiss, or escalate.</p>
+      <label>Flag id
+        <input name="flag_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Disposition
+        <select name="status">
+          <option value="DISMISSED">DISMISSED</option>
+          <option value="ACCEPTED">ACCEPTED</option>
+          <option value="EDITED">EDITED</option>
+          <option value="ESCALATED">ESCALATED</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Record disposition</button>
+    </form>
+    <section id="flag-list" class="panel" data-state="empty">
+      <h2>Issue flags</h2>
+      <p id="flag-list-copy" data-surface-copy>No potential issues are listed. Issue flags are never findings.</p>
+    </section>
+    <section id="flag-result" class="panel" data-state="empty">
+      <h2>Flag</h2>
+      <p id="flag-result-copy" data-surface-copy>No flag is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/canon-law/canon-law.js"></script>
+</body>
+</html>

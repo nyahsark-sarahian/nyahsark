@@ -548,6 +548,25 @@ import {
   recordMemberSynodProgress,
   submitMemberSynodResponse,
   withdrawMemberSynodResponse,
+  addMemberCanonProvision,
+  createMemberCanonFlag,
+  disposeMemberCanonFlag,
+  getMemberCanonFlag,
+  getMemberCanonJurisprudence,
+  getMemberCanonMatter,
+  getMemberCanonProvision,
+  getMemberCanonSearchRun,
+  getMemberCanonSource,
+  listMemberCanonFlags,
+  listMemberCanonJurisprudence,
+  listMemberCanonMatters,
+  listMemberCanonProvisions,
+  listMemberCanonSearchRuns,
+  listMemberCanonSources,
+  openMemberCanonMatter,
+  publishMemberCanonJurisprudence,
+  publishMemberCanonSource,
+  searchMemberCanonLaw,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -977,7 +996,20 @@ const MEMBER_PATHS = new Set([
   '/api/app/synodal-consultation/progress-record',
   '/api/app/synodal-consultation/synthesis',
   '/api/app/synodal-consultation/synthesis-run',
-  '/api/app/synodal-consultation/approve'
+  '/api/app/synodal-consultation/approve',
+  '/api/app/canon-law/sources',
+  '/api/app/canon-law/source',
+  '/api/app/canon-law/provisions',
+  '/api/app/canon-law/provision',
+  '/api/app/canon-law/search',
+  '/api/app/canon-law/search-run',
+  '/api/app/canon-law/jurisprudence',
+  '/api/app/canon-law/decision',
+  '/api/app/canon-law/matters',
+  '/api/app/canon-law/matter',
+  '/api/app/canon-law/flags',
+  '/api/app/canon-law/flag',
+  '/api/app/canon-law/dispose'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1218,7 +1250,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/synodal-consultation/response',
   '/api/app/synodal-consultation/material',
   '/api/app/synodal-consultation/progress-record',
-  '/api/app/synodal-consultation/synthesis-run'
+  '/api/app/synodal-consultation/synthesis-run',
+  '/api/app/canon-law/source',
+  '/api/app/canon-law/provision',
+  '/api/app/canon-law/search-run',
+  '/api/app/canon-law/decision',
+  '/api/app/canon-law/matter',
+  '/api/app/canon-law/flag'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1396,7 +1434,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/synodal-consultation/response',
   '/api/app/synodal-consultation/material',
   '/api/app/synodal-consultation/progress-record',
-  '/api/app/synodal-consultation/synthesis-run'
+  '/api/app/synodal-consultation/synthesis-run',
+  '/api/app/canon-law/source',
+  '/api/app/canon-law/provision',
+  '/api/app/canon-law/search-run',
+  '/api/app/canon-law/decision',
+  '/api/app/canon-law/matter',
+  '/api/app/canon-law/flag'
 ]);
 
 function equalSecret(provided, expected) {
@@ -7508,6 +7552,163 @@ async function dispatchMember(request, env, url) {
       humanApproved: body.human_approved, aiFinalConclusion: body.ai_final_conclusion,
       autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/sources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCanonSources(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/source') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCanonSource(
+      env.DB, principal, url.searchParams.get('source_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/canon-law/sources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberCanonSource(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      jurisdictionLabel: body.jurisdiction_label, versionLabel: body.version_label,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/provisions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCanonProvisions(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/provision') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCanonProvision(
+      env.DB, principal, url.searchParams.get('provision_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/canon-law/provisions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberCanonProvision(env.DB, principal, {
+      requestId: body.request_id, sourceId: body.source_id, citationLabel: body.citation_label,
+      topicLabel: body.topic_label, snippetSummary: body.snippet_summary, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/search') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCanonSearchRuns(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/search-run') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCanonSearchRun(
+      env.DB, principal, url.searchParams.get('search_run_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/canon-law/search') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await searchMemberCanonLaw(env.DB, principal, {
+      requestId: body.request_id, q: body.q, jurisdictionLabel: body.jurisdiction_label,
+      asOfLabel: body.as_of_label, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/jurisprudence') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCanonJurisprudence(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/decision') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCanonJurisprudence(
+      env.DB, principal, url.searchParams.get('jurisprudence_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/canon-law/jurisprudence') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberCanonJurisprudence(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, tribunalLabel: body.tribunal_label,
+      decisionDateLabel: body.decision_date_label, proceduralPosture: body.procedural_posture,
+      stableLocator: body.stable_locator, treatmentSummary: body.treatment_summary,
+      accessClass: body.access_class, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/matters') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCanonMatters(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/matter') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCanonMatter(
+      env.DB, principal, url.searchParams.get('matter_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/canon-law/matters') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberCanonMatter(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      documentVersionLabel: body.document_version_label, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/flags') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCanonFlags(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/flag') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCanonFlag(
+      env.DB, principal, url.searchParams.get('flag_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/canon-law/flags') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberCanonFlag(env.DB, principal, {
+      requestId: body.request_id, matterId: body.matter_id, issueSummary: body.issue_summary,
+      evidenceSummary: body.evidence_summary, isFinding: body.is_finding, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/canon-law/dispose') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await disposeMemberCanonFlag(env.DB, principal, {
+      requestId: body.request_id, flagId: body.flag_id, status: body.status,
+      isFinding: body.is_finding, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

@@ -1,0 +1,221 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+function setOwnerForms(canReview) {
+  for (const id of ['source-form', 'provision-form', 'search-form', 'jurisprudence-form', 'matter-form', 'flag-form', 'dispose-form']) {
+    const form = document.getElementById(id);
+    if (form) form.hidden = !canReview;
+  }
+}
+
+async function showSource(sourceId) {
+  const panel = document.getElementById('source-result');
+  paintSurface(panel, 'loading', 'Loading source…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/canon-law/source?source_id=${encodeURIComponent(sourceId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That source could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. This is not legal advice.`);
+}
+
+async function showSearch(searchRunId) {
+  const panel = document.getElementById('search-result');
+  paintSurface(panel, 'loading', 'Loading search run…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/canon-law/search-run?search_run_id=${encodeURIComponent(searchRunId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That search run could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.result_count} results. This is not legal advice.`);
+}
+
+async function showDecision(jurisprudenceId) {
+  const panel = document.getElementById('jurisprudence-result');
+  paintSurface(panel, 'loading', 'Loading decision…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/canon-law/decision?jurisprudence_id=${encodeURIComponent(jurisprudenceId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That decision could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Private decisions stay compartmented.`);
+}
+
+async function showFlag(flagId) {
+  const panel = document.getElementById('flag-result');
+  paintSurface(panel, 'loading', 'Loading flag…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/canon-law/flag?flag_id=${encodeURIComponent(flagId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That flag could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Issue flags are never findings.`);
+}
+
+async function loadList(path, panelId, emptyCopy, readyCopy, firstId, show) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const listed = await authorizedJson(path);
+  if (!requireSession(listed.response, listed.payload)) return listed;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'The list could not be loaded.');
+    return listed;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', emptyCopy);
+    return listed;
+  }
+  paintSurface(panel, 'ready', readyCopy(items));
+  if (items[0]?.[firstId] && show) await show(items[0][firstId]);
+  return listed;
+}
+
+async function loadCanonLaw() {
+  const home = await authorizedJson('/api/app/home');
+  if (!requireSession(home.response, home.payload)) return;
+  renderJourneyState(home.response, home.payload, {
+    loading: 'Loading canon law research…',
+    empty: 'Sign in to search verified canon sources. This is not legal advice.',
+    error: home.payload?.error || 'Canon law research could not be loaded.'
+  });
+  if (!home.response.ok) return;
+  const sources = await loadList(
+    '/api/app/canon-law/sources',
+    'source-list',
+    'No verified canon sources are listed. This is not legal advice.',
+    (items) => items.map((item) => item.title).join('; ') + '. This is not legal advice.',
+    'source_id',
+    showSource
+  );
+  if (sources?.payload) setOwnerForms(Boolean(sources.payload.can_review));
+  await loadList(
+    '/api/app/canon-law/jurisprudence',
+    'jurisprudence-list',
+    'No licensed jurisprudence is listed. Private decisions stay compartmented.',
+    (items) => items.map((item) => item.tribunal_label).join('; ') + '. Private decisions stay compartmented.',
+    'jurisprudence_id',
+    showDecision
+  );
+  await loadList(
+    '/api/app/canon-law/flags',
+    'flag-list',
+    'No potential issues are listed. Issue flags are never findings.',
+    (items) => items.map((item) => item.status).join('; ') + '. Issue flags are never findings.',
+    'flag_id',
+    showFlag
+  );
+}
+
+async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show, idKey) {
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById(resultId);
+  button.disabled = true;
+  paintSurface(panel, 'loading', loadingCopy);
+  try {
+    const {response, payload} = await authorizedJson(path, {method: 'POST', body: JSON.stringify(body)});
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || errorCopy);
+      return;
+    }
+    await loadCanonLaw();
+    if (payload[idKey] && show) await show(payload[idKey]);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById('source-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/canon-law/sources', {
+    request_id: requestId('can-src'),
+    public_slug: form.elements.public_slug.value,
+    title: form.elements.title.value,
+    jurisdiction_label: form.elements.jurisdiction_label.value,
+    version_label: form.elements.version_label.value
+  }, 'source-result', 'Publishing source…', 'The source could not be published.', showSource, 'source_id');
+});
+
+document.getElementById('provision-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/canon-law/provisions', {
+    request_id: requestId('can-prv'),
+    source_id: form.elements.source_id.value,
+    citation_label: form.elements.citation_label.value,
+    topic_label: form.elements.topic_label.value,
+    snippet_summary: form.elements.snippet_summary.value
+  }, 'source-result', 'Adding provision…', 'The provision could not be added.', showSource, 'source_id');
+});
+
+document.getElementById('search-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/canon-law/search', {
+    request_id: requestId('can-run'),
+    q: form.elements.q.value,
+    jurisdiction_label: form.elements.jurisdiction_label.value || undefined
+  }, 'search-result', 'Recording search…', 'The search could not be recorded.', showSearch, 'search_run_id');
+});
+
+document.getElementById('jurisprudence-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/canon-law/jurisprudence', {
+    request_id: requestId('can-jur'),
+    public_slug: form.elements.public_slug.value,
+    tribunal_label: form.elements.tribunal_label.value,
+    decision_date_label: form.elements.decision_date_label.value,
+    procedural_posture: form.elements.procedural_posture.value,
+    stable_locator: form.elements.stable_locator.value,
+    treatment_summary: form.elements.treatment_summary.value,
+    access_class: form.elements.access_class.value
+  }, 'jurisprudence-result', 'Publishing decision…', 'The decision could not be published.', showDecision, 'jurisprudence_id');
+});
+
+document.getElementById('matter-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/canon-law/matters', {
+    request_id: requestId('can-mat'),
+    public_slug: form.elements.public_slug.value,
+    title: form.elements.title.value,
+    document_version_label: form.elements.document_version_label.value
+  }, 'flag-result', 'Opening matter…', 'The matter could not be opened.', null, 'matter_id');
+});
+
+document.getElementById('flag-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/canon-law/flags', {
+    request_id: requestId('can-flg'),
+    matter_id: form.elements.matter_id.value,
+    issue_summary: form.elements.issue_summary.value,
+    evidence_summary: form.elements.evidence_summary.value
+  }, 'flag-result', 'Recording flag…', 'The flag could not be recorded.', showFlag, 'flag_id');
+});
+
+document.getElementById('dispose-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/canon-law/dispose', {
+    request_id: requestId('can-dsp'),
+    flag_id: form.elements.flag_id.value,
+    status: form.elements.status.value
+  }, 'flag-result', 'Recording disposition…', 'The flag could not be disposed.', showFlag, 'flag_id');
+});
+
+loadCanonLaw();

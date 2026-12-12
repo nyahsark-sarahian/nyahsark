@@ -158,7 +158,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/appointment-dossiers/appointment-dossiers.js', import.meta.url), 'utf8');
   const synodPages = readFileSync(new URL('../../public/app/synodal-consultation/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/synodal-consultation/synodal-consultation.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages;
+  const canonPages = readFileSync(new URL('../../public/app/canon-law/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/canon-law/canon-law.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -784,6 +786,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(synodPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(synodPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(synodPages), false);
+  assert.match(canonPages, /\/api\/app\/canon-law\/sources/);
+  assert.match(canonPages, /\/api\/app\/canon-law\/source/);
+  assert.match(canonPages, /\/api\/app\/canon-law\/search/);
+  assert.match(canonPages, /\/api\/app\/canon-law\/jurisprudence/);
+  assert.match(canonPages, /\/api\/app\/canon-law\/flags/);
+  assert.match(canonPages, /Issue flags are never findings/);
+  assert.match(canonPages, /This is not legal advice/);
+  assert.match(canonPages, /This is not live email/);
+  assert.match(canonPages, /This is not autonomous theology/);
+  assert.match(canonPages, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(canonPages, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(canonPages), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2945,6 +2959,52 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?consultation_id=syn-con-consult-00000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/consultation?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/consultations?foo=1', {method: 'POST'}), env)).status, 404);
+  const canonListProxy = await proxyPublicRequest(request('/api/app/canon-law/sources'), env);
+  assert.equal(canonListProxy.status, 200);
+  const canonSourceRow = await proxyPublicRequest(
+    request('/api/app/canon-law/source?source_id=can-src-source-00000001'),
+    env
+  );
+  assert.equal(canonSourceRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?source_id=can-src-source-00000001');
+  const canonProvisionRow = await proxyPublicRequest(
+    request('/api/app/canon-law/provision?provision_id=can-prv-provision-000001'),
+    env
+  );
+  assert.equal(canonProvisionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?provision_id=can-prv-provision-000001');
+  const canonSearchRow = await proxyPublicRequest(
+    request('/api/app/canon-law/search-run?search_run_id=can-run-searchrun-000001'),
+    env
+  );
+  assert.equal(canonSearchRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?search_run_id=can-run-searchrun-000001');
+  const canonDecisionRow = await proxyPublicRequest(
+    request('/api/app/canon-law/decision?jurisprudence_id=can-jur-juris-0000000001'),
+    env
+  );
+  assert.equal(canonDecisionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?jurisprudence_id=can-jur-juris-0000000001');
+  const canonMatterRow = await proxyPublicRequest(
+    request('/api/app/canon-law/matter?matter_id=can-mat-matter-000000001'),
+    env
+  );
+  assert.equal(canonMatterRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?matter_id=can-mat-matter-000000001');
+  const canonFlagRow = await proxyPublicRequest(
+    request('/api/app/canon-law/flag?flag_id=can-flg-flag-00000000001'),
+    env
+  );
+  assert.equal(canonFlagRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?flag_id=can-flg-flag-00000000001');
+  const hebrewCanon = await proxyPublicRequest(
+    request('/api/app/canon-law/source?source_id=can-src-source-00000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewCanon.status, 200);
+  assert.equal(new URL(observed.url).search, '?source_id=can-src-source-00000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/canon-law/source?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/canon-law/sources?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

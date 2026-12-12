@@ -552,6 +552,25 @@ import {
   recordMemberSynodProgress,
   submitMemberSynodResponse,
   withdrawMemberSynodResponse,
+  addMemberCanonProvision,
+  createMemberCanonFlag,
+  disposeMemberCanonFlag,
+  getMemberCanonFlag,
+  getMemberCanonJurisprudence,
+  getMemberCanonMatter,
+  getMemberCanonProvision,
+  getMemberCanonSearchRun,
+  getMemberCanonSource,
+  listMemberCanonFlags,
+  listMemberCanonJurisprudence,
+  listMemberCanonMatters,
+  listMemberCanonProvisions,
+  listMemberCanonSearchRuns,
+  listMemberCanonSources,
+  openMemberCanonMatter,
+  publishMemberCanonJurisprudence,
+  publishMemberCanonSource,
+  searchMemberCanonLaw,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -9338,6 +9357,167 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberSynodConsultation(DB, buyer, 'syn-con-missing-consult-0002'),
+    (error) => error.status === 404
+  );
+  const vacantCanonSources = await listMemberCanonSources(DB, buyer);
+  assert.equal(vacantCanonSources.state, 'empty');
+  assert.equal(vacantCanonSources.is_finding, false);
+  assert.equal(vacantCanonSources.legal_advice, false);
+  assert.equal(vacantCanonSources.live_email, false);
+  assert.equal(vacantCanonSources.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => publishMemberCanonSource(DB, buyer, {
+      requestId: 'journey-can-src-0000002',
+      publicSlug: 'cic-jrny',
+      title: 'Code of Canon Law journey',
+      jurisdictionLabel: 'Latin Church',
+      versionLabel: '1983-demo'
+    }),
+    (error) => error.status === 403
+  );
+  const canonLawSource = await publishMemberCanonSource(DB, ownerReady, {
+    requestId: 'journey-can-src-0000001',
+    publicSlug: 'cic-jrny',
+    title: 'Code of Canon Law journey',
+    jurisdictionLabel: 'Latin Church',
+    versionLabel: '1983-demo'
+  });
+  assert.equal(canonLawSource.legal_advice, false);
+  assert.match(canonLawSource.source_id, /^can-src-/);
+  const replayedCanonSource = await publishMemberCanonSource(DB, ownerReady, {
+    requestId: 'journey-can-src-0000001',
+    publicSlug: 'cic-jrny',
+    title: 'Code of Canon Law journey',
+    jurisdictionLabel: 'Latin Church',
+    versionLabel: '1983-demo'
+  });
+  assert.equal(replayedCanonSource.idempotent, true);
+  const canonSourceDetail = await getMemberCanonSource(DB, buyer, canonLawSource.source_id);
+  assert.equal(canonSourceDetail.jurisdiction_label.includes('Latin'), true);
+  assert.equal('jurisdiction_label' in (await listMemberCanonSources(DB, buyer)).items[0], false);
+  const canonProvision = await addMemberCanonProvision(DB, ownerReady, {
+    requestId: 'journey-can-prv-0000001',
+    sourceId: canonLawSource.source_id,
+    citationLabel: 'c. 515',
+    topicLabel: 'parish',
+    snippetSummary: 'A parish is a certain community of the Christian faithful.'
+  });
+  assert.equal(canonProvision.citation_label, 'c. 515');
+  const canonProvisionDetail = await getMemberCanonProvision(DB, buyer, canonProvision.provision_id);
+  assert.equal(canonProvisionDetail.snippet_summary.includes('parish'), true);
+  assert.equal('snippet_summary' in (await listMemberCanonProvisions(DB, buyer)).items[0], false);
+  const canonSearch = await searchMemberCanonLaw(DB, ownerReady, {
+    requestId: 'journey-can-run-0000001',
+    q: 'parish',
+    jurisdictionLabel: 'Latin Church'
+  });
+  assert.equal(canonSearch.result_count, 1);
+  const canonSearchDetail = await getMemberCanonSearchRun(DB, buyer, canonSearch.search_run_id);
+  assert.equal(canonSearchDetail.query_text, 'parish');
+  assert.equal('query_text' in (await listMemberCanonSearchRuns(DB, buyer)).items[0], false);
+  const licensedJurisprudence = await publishMemberCanonJurisprudence(DB, ownerReady, {
+    requestId: 'journey-can-jur-0000001',
+    publicSlug: 'licensed-jrny',
+    tribunalLabel: 'Demo Rota',
+    decisionDateLabel: '2020-01-15',
+    proceduralPosture: 'definitive sentence summary',
+    stableLocator: 'rota-jrny-2020-001',
+    treatmentSummary: 'Licensed summary only.',
+    accessClass: 'LICENSED'
+  });
+  assert.equal(licensedJurisprudence.status, 'PUBLISHED');
+  const privateJurisprudence = await publishMemberCanonJurisprudence(DB, ownerReady, {
+    requestId: 'journey-can-jur-0000002',
+    publicSlug: 'private-jrny',
+    tribunalLabel: 'Local tribunal',
+    decisionDateLabel: '2021-03-01',
+    proceduralPosture: 'interlocutory',
+    stableLocator: 'private-jrny-001',
+    treatmentSummary: 'Compartmented private decision.',
+    accessClass: 'PRIVATE'
+  });
+  assert.equal(privateJurisprudence.status, 'COMPARTMENTED');
+  assert.equal((await listMemberCanonJurisprudence(DB, buyer)).items.every((row) => row.access_class === 'LICENSED'), true);
+  await assert.rejects(
+    () => getMemberCanonJurisprudence(DB, buyer, privateJurisprudence.jurisprudence_id),
+    (error) => error.status === 404
+  );
+  const licensedDetail = await getMemberCanonJurisprudence(DB, buyer, licensedJurisprudence.jurisprudence_id);
+  assert.equal(licensedDetail.treatment_summary.includes('Licensed'), true);
+  assert.equal('treatment_summary' in (await listMemberCanonJurisprudence(DB, buyer)).items[0], false);
+  const privateOwnerDetail = await getMemberCanonJurisprudence(DB, ownerReady, privateJurisprudence.jurisprudence_id);
+  assert.equal(privateOwnerDetail.access_class, 'PRIVATE');
+  const canonLawMatter = await openMemberCanonMatter(DB, ownerReady, {
+    requestId: 'journey-can-mat-0000001',
+    publicSlug: 'demo-matter-jrny',
+    title: 'Journey compliance review',
+    documentVersionLabel: 'v1'
+  });
+  assert.equal(canonLawMatter.status, 'OPEN');
+  const canonMatterDetail = await getMemberCanonMatter(DB, buyer, canonLawMatter.matter_id);
+  assert.equal(canonMatterDetail.document_version_label, 'v1');
+  assert.equal('document_version_label' in (await listMemberCanonMatters(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => createMemberCanonFlag(DB, ownerReady, {
+      requestId: 'journey-can-flg-0000002',
+      matterId: canonLawMatter.matter_id,
+      issueSummary: 'Potential parish-statute mismatch',
+      evidenceSummary: 'Compared against c. 515 snippet',
+      isFinding: true
+    }),
+    (error) => error.status === 400
+  );
+  const canonIssueFlag = await createMemberCanonFlag(DB, ownerReady, {
+    requestId: 'journey-can-flg-0000001',
+    matterId: canonLawMatter.matter_id,
+    issueSummary: 'Potential parish-statute mismatch',
+    evidenceSummary: 'Compared against c. 515 snippet'
+  });
+  assert.equal(canonIssueFlag.is_finding, false);
+  const canonFlagDetail = await getMemberCanonFlag(DB, buyer, canonIssueFlag.flag_id);
+  assert.equal(canonFlagDetail.evidence_summary.includes('515'), true);
+  assert.equal('evidence_summary' in (await listMemberCanonFlags(DB, buyer)).items[0], false);
+  const disposedCanonFlag = await disposeMemberCanonFlag(DB, ownerReady, {
+    requestId: 'journey-can-dsp-0000001',
+    flagId: canonIssueFlag.flag_id,
+    status: 'DISMISSED'
+  });
+  assert.equal(disposedCanonFlag.status, 'DISMISSED');
+  assert.equal(disposedCanonFlag.is_finding, false);
+  await assert.rejects(
+    () => publishMemberCanonSource(DB, ownerReady, {
+      requestId: 'journey-can-src-0000008',
+      publicSlug: 'photo-refused-can',
+      title: 'Photos are refused.',
+      jurisdictionLabel: 'Latin Church',
+      versionLabel: '1983-demo',
+      photo: 'canon.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberCanonSource(DB, ownerReady, {
+      requestId: 'journey-can-src-0000009',
+      publicSlug: 'hebrew-refused-can',
+      title: 'Hebrew storefront is refused.',
+      jurisdictionLabel: 'Latin Church',
+      versionLabel: '1983-demo',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberCanonSource(DB, ownerReady, {
+      requestId: 'journey-can-src-0000010',
+      publicSlug: 'confess-refused-ca',
+      title: 'This records a confession of a living person.',
+      jurisdictionLabel: 'Latin Church',
+      versionLabel: '1983-demo'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberCanonSource(DB, buyer, 'can-src-missing-source-0002'),
     (error) => error.status === 404
   );
 });

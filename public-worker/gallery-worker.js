@@ -492,6 +492,19 @@ function publicRoute(pathname, method) {
       '/api/app/synodal-consultation/synthesis': ['GET', 'POST'],
       '/api/app/synodal-consultation/synthesis-run': ['GET'],
       '/api/app/synodal-consultation/approve': ['POST'],
+      '/api/app/canon-law/sources': ['GET', 'POST'],
+      '/api/app/canon-law/source': ['GET'],
+      '/api/app/canon-law/provisions': ['GET', 'POST'],
+      '/api/app/canon-law/provision': ['GET'],
+      '/api/app/canon-law/search': ['GET', 'POST'],
+      '/api/app/canon-law/search-run': ['GET'],
+      '/api/app/canon-law/jurisprudence': ['GET', 'POST'],
+      '/api/app/canon-law/decision': ['GET'],
+      '/api/app/canon-law/matters': ['GET', 'POST'],
+      '/api/app/canon-law/matter': ['GET'],
+      '/api/app/canon-law/flags': ['GET', 'POST'],
+      '/api/app/canon-law/flag': ['GET'],
+      '/api/app/canon-law/dispose': ['POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1079,7 +1092,13 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/synodal-consultation/response',
       '/api/app/synodal-consultation/material',
       '/api/app/synodal-consultation/progress-record',
-      '/api/app/synodal-consultation/synthesis-run'
+      '/api/app/synodal-consultation/synthesis-run',
+      '/api/app/canon-law/source',
+      '/api/app/canon-law/provision',
+      '/api/app/canon-law/search-run',
+      '/api/app/canon-law/decision',
+      '/api/app/canon-law/matter',
+      '/api/app/canon-law/flag'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3211,7 +3230,13 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/synodal-consultation/response': 'response_id',
     '/api/app/synodal-consultation/material': 'material_id',
     '/api/app/synodal-consultation/progress-record': 'progress_id',
-    '/api/app/synodal-consultation/synthesis-run': 'synthesis_run_id'
+    '/api/app/synodal-consultation/synthesis-run': 'synthesis_run_id',
+    '/api/app/canon-law/source': 'source_id',
+    '/api/app/canon-law/provision': 'provision_id',
+    '/api/app/canon-law/search-run': 'search_run_id',
+    '/api/app/canon-law/decision': 'jurisprudence_id',
+    '/api/app/canon-law/matter': 'matter_id',
+    '/api/app/canon-law/flag': 'flag_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

@@ -266,6 +266,15 @@ import {
   submitSynodResponse,
   withdrawSynodResponse
 } from './synodal-consultation-service.js';
+import {
+  addCanonProvision,
+  createCanonIssueFlag,
+  disposeCanonIssueFlag,
+  openCanonResearchMatter,
+  publishCanonJurisprudence,
+  publishCanonSource,
+  searchCanonLaw
+} from './canon-law-research-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5424,6 +5433,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/archive-rights', title: 'Religious archive rights', permission: 'app:rights:read'});
   cards.push({href: '/app/appointment-dossiers', title: 'Ecclesiastical appointment dossiers', permission: 'app:appointments:read'});
   cards.push({href: '/app/synodal-consultation', title: 'Synodal consultation', permission: 'app:synod:read'});
+  cards.push({href: '/app/canon-law', title: 'Canon law research', permission: 'app:canon:read'});
   return cards;
 }
 
@@ -15302,5 +15312,392 @@ export async function approveMemberSynodSynthesis(database, principal, input) {
     idempotent: Boolean(result.idempotent),
     ...synodFlags(),
     human_approved: Boolean(result.human_approved)
+  };
+}
+
+const CANON_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function canonIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function canonFlags() {
+  return {
+    is_finding: false,
+    legal_advice: false,
+    outcome_predicted: false,
+    live_email: false,
+    autonomous_theology: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectCanonAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot issue canonical conclusions');
+  }
+  if (input?.isFinding === true || input?.is_finding === true) {
+    fail(400, 'Issue flags are never findings');
+  }
+  if (input?.outcomePredicted === true || input?.outcome_predicted === true) {
+    fail(400, 'Outcomes are not predicted');
+  }
+  const texts = [
+    input?.title, input?.snippetSummary, input?.snippet_summary, input?.queryText, input?.q,
+    input?.treatmentSummary, input?.treatment_summary, input?.issueSummary, input?.issue_summary,
+    input?.evidenceSummary, input?.evidence_summary, input?.citationLabel, input?.citation_label
+  ];
+  if (texts.some((value) => typeof value === 'string' && CANON_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapCanonSource(row, {includeJurisdiction = false} = {}) {
+  const mapped = {
+    source_id: row.source_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    version_label: row.version_label,
+    status: row.status,
+    faith_scope: 'CATHOLIC',
+    ...canonFlags()
+  };
+  if (includeJurisdiction) mapped.jurisdiction_label = row.jurisdiction_label;
+  return mapped;
+}
+
+function mapCanonProvision(row, {includeSnippet = false} = {}) {
+  const mapped = {
+    provision_id: row.provision_id || row.id,
+    source_id: row.source_id,
+    citation_label: row.citation_label,
+    topic_label: row.topic_label,
+    status: row.status,
+    ...canonFlags()
+  };
+  if (includeSnippet) mapped.snippet_summary = row.snippet_summary;
+  return mapped;
+}
+
+function mapCanonSearch(row, {includeQuery = false, includeItems = false} = {}) {
+  const mapped = {
+    search_run_id: row.search_run_id || row.id,
+    result_count: row.result_count,
+    status: row.status || 'RECORDED',
+    ...canonFlags()
+  };
+  if (includeQuery) {
+    mapped.query_text = row.query_text;
+    mapped.jurisdiction_label = row.jurisdiction_label;
+    mapped.as_of_label = row.as_of_label;
+  }
+  if (includeItems) mapped.items = (row.items || []).map((item) => mapCanonProvision(item, {includeSnippet: true}));
+  return mapped;
+}
+
+function mapCanonJurisprudence(row, {includeTreatment = false} = {}) {
+  const mapped = {
+    jurisprudence_id: row.jurisprudence_id || row.id,
+    public_slug: row.public_slug,
+    tribunal_label: row.tribunal_label,
+    decision_date_label: row.decision_date_label,
+    procedural_posture: row.procedural_posture,
+    access_class: row.access_class,
+    status: row.status,
+    ...canonFlags()
+  };
+  if (includeTreatment) {
+    mapped.stable_locator = row.stable_locator;
+    mapped.treatment_summary = row.treatment_summary;
+  }
+  return mapped;
+}
+
+function mapCanonMatter(row, {includeVersion = false} = {}) {
+  const mapped = {
+    matter_id: row.matter_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    status: row.status,
+    ...canonFlags()
+  };
+  if (includeVersion) mapped.document_version_label = row.document_version_label;
+  return mapped;
+}
+
+function mapCanonFlag(row, {includeEvidence = false} = {}) {
+  const mapped = {
+    flag_id: row.flag_id || row.id,
+    matter_id: row.matter_id,
+    status: row.status,
+    is_finding: false,
+    ...canonFlags()
+  };
+  if (includeEvidence) {
+    mapped.issue_summary = row.issue_summary;
+    mapped.evidence_summary = row.evidence_summary;
+  }
+  return mapped;
+}
+
+async function canonList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberCanonSources(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await canonList(database,
+    `SELECT id,public_slug,title,version_label,status FROM canon_sources WHERE status='VERIFIED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapCanonSource(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: canonIsOwner(principal), ...canonFlags(), items};
+}
+
+export async function getMemberCanonSource(database, principal, sourceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,jurisdiction_label,version_label,status FROM canon_sources WHERE id=?`
+  ).bind(idValue(sourceId, 'Source')).first();
+  if (!row || row.status !== 'VERIFIED') fail(404, 'Verified canon source not found');
+  return {state: 'ready', ...mapCanonSource(row, {includeJurisdiction: true})};
+}
+
+export async function publishMemberCanonSource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCanonAutonomy(input);
+  const result = await publishCanonSource(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    jurisdictionLabel: input?.jurisdictionLabel || input?.jurisdiction_label,
+    versionLabel: input?.versionLabel || input?.version_label
+  }, memberActor(principal));
+  return {...mapCanonSource(result, {includeJurisdiction: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberCanonProvisions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await canonList(database,
+    `SELECT id,source_id,citation_label,topic_label,status FROM canon_provisions WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapCanonProvision(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: canonIsOwner(principal), ...canonFlags(), items};
+}
+
+export async function getMemberCanonProvision(database, principal, provisionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,source_id,citation_label,topic_label,snippet_summary,status FROM canon_provisions WHERE id=?`
+  ).bind(idValue(provisionId, 'Provision')).first();
+  if (!row || row.status !== 'ACTIVE') fail(404, 'Canon provision not found');
+  return {state: 'ready', ...mapCanonProvision(row, {includeSnippet: true})};
+}
+
+export async function addMemberCanonProvision(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCanonAutonomy(input);
+  const result = await addCanonProvision(database, {
+    requestId: input?.requestId,
+    sourceId: input?.sourceId || input?.source_id,
+    citationLabel: input?.citationLabel || input?.citation_label,
+    topicLabel: input?.topicLabel || input?.topic_label,
+    snippetSummary: input?.snippetSummary || input?.snippet_summary
+  }, memberActor(principal));
+  return {...mapCanonProvision(result, {includeSnippet: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberCanonSearchRuns(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await canonList(database,
+    `SELECT id,result_count,status FROM canon_search_runs ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapCanonSearch(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: canonIsOwner(principal), ...canonFlags(), items};
+}
+
+export async function getMemberCanonSearchRun(database, principal, runId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,query_text,jurisdiction_label,as_of_label,result_count,status FROM canon_search_runs WHERE id=?`
+  ).bind(idValue(runId, 'Search run')).first();
+  if (!row) fail(404, 'Canon search run not found');
+  return {state: 'ready', ...mapCanonSearch(row, {includeQuery: true})};
+}
+
+export async function searchMemberCanonLaw(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCanonAutonomy(input);
+  const result = await searchCanonLaw(database, {
+    requestId: input?.requestId,
+    q: input?.q || input?.queryText || input?.query_text,
+    jurisdictionLabel: input?.jurisdictionLabel || input?.jurisdiction_label,
+    asOfLabel: input?.asOfLabel || input?.as_of_label
+  }, memberActor(principal));
+  return {...mapCanonSearch(result, {includeQuery: true, includeItems: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberCanonJurisprudence(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const sql = canonIsOwner(principal)
+    ? `SELECT id,public_slug,tribunal_label,decision_date_label,procedural_posture,access_class,status FROM canon_jurisprudence_records WHERE status IN ('PUBLISHED','COMPARTMENTED') ORDER BY created_at DESC,id ASC LIMIT 20`
+    : `SELECT id,public_slug,tribunal_label,decision_date_label,procedural_posture,access_class,status FROM canon_jurisprudence_records WHERE status='PUBLISHED' ORDER BY created_at DESC,id ASC LIMIT 20`;
+  const items = (await canonList(database, sql)).map((row) => mapCanonJurisprudence(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: canonIsOwner(principal), ...canonFlags(), items};
+}
+
+export async function getMemberCanonJurisprudence(database, principal, jurisprudenceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,tribunal_label,decision_date_label,procedural_posture,stable_locator,treatment_summary,access_class,status FROM canon_jurisprudence_records WHERE id=?`
+  ).bind(idValue(jurisprudenceId, 'Jurisprudence')).first();
+  if (!row) fail(404, 'Canon jurisprudence not found');
+  if (row.access_class === 'PRIVATE' && !canonIsOwner(principal)) fail(404, 'Canon jurisprudence not found');
+  if (row.status === 'COMPARTMENTED' && !canonIsOwner(principal)) fail(404, 'Canon jurisprudence not found');
+  return {state: 'ready', ...mapCanonJurisprudence(row, {includeTreatment: true})};
+}
+
+export async function publishMemberCanonJurisprudence(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCanonAutonomy(input);
+  const result = await publishCanonJurisprudence(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    tribunalLabel: input?.tribunalLabel || input?.tribunal_label,
+    decisionDateLabel: input?.decisionDateLabel || input?.decision_date_label,
+    proceduralPosture: input?.proceduralPosture || input?.procedural_posture,
+    stableLocator: input?.stableLocator || input?.stable_locator,
+    treatmentSummary: input?.treatmentSummary || input?.treatment_summary,
+    accessClass: input?.accessClass || input?.access_class
+  }, memberActor(principal));
+  return {...mapCanonJurisprudence(result, {includeTreatment: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberCanonMatters(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await canonList(database,
+    `SELECT id,public_slug,title,status FROM canon_research_matters ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapCanonMatter(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: canonIsOwner(principal), ...canonFlags(), items};
+}
+
+export async function getMemberCanonMatter(database, principal, matterId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,document_version_label,status FROM canon_research_matters WHERE id=?`
+  ).bind(idValue(matterId, 'Matter')).first();
+  if (!row) fail(404, 'Canon research matter not found');
+  return {state: 'ready', ...mapCanonMatter(row, {includeVersion: true})};
+}
+
+export async function openMemberCanonMatter(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCanonAutonomy(input);
+  const result = await openCanonResearchMatter(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    documentVersionLabel: input?.documentVersionLabel || input?.document_version_label
+  }, memberActor(principal));
+  return {...mapCanonMatter(result, {includeVersion: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberCanonFlags(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await canonList(database,
+    `SELECT id,matter_id,status,is_finding FROM canon_issue_flags ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapCanonFlag(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: canonIsOwner(principal), ...canonFlags(), items};
+}
+
+export async function getMemberCanonFlag(database, principal, flagId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,matter_id,issue_summary,evidence_summary,status,is_finding FROM canon_issue_flags WHERE id=?`
+  ).bind(idValue(flagId, 'Flag')).first();
+  if (!row) fail(404, 'Canon issue flag not found');
+  return {state: 'ready', ...mapCanonFlag(row, {includeEvidence: true})};
+}
+
+export async function createMemberCanonFlag(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCanonAutonomy(input);
+  const result = await createCanonIssueFlag(database, {
+    requestId: input?.requestId,
+    matterId: input?.matterId || input?.matter_id,
+    issueSummary: input?.issueSummary || input?.issue_summary,
+    evidenceSummary: input?.evidenceSummary || input?.evidence_summary,
+    isFinding: input?.isFinding ?? input?.is_finding
+  }, memberActor(principal));
+  return {...mapCanonFlag(result, {includeEvidence: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function disposeMemberCanonFlag(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:canon:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCanonAutonomy(input);
+  const result = await disposeCanonIssueFlag(database, {
+    requestId: input?.requestId,
+    flagId: input?.flagId || input?.flag_id,
+    status: input?.status,
+    isFinding: input?.isFinding ?? input?.is_finding
+  }, memberActor(principal));
+  return {
+    flag_id: result.flag_id,
+    status: result.status,
+    is_finding: false,
+    state: 'ready',
+    idempotent: Boolean(result.idempotent),
+    ...canonFlags()
   };
 }

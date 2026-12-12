@@ -10844,6 +10844,228 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       theme_label: 'Extra'
     }
   })).response.status, 404);
+  const vacantCanonHttp = await call(env, '/api/app/canon-law/sources', {token: buyer.token});
+  assert.equal(vacantCanonHttp.response.status, 200);
+  assert.equal(vacantCanonHttp.payload.state, 'empty');
+  assert.equal(vacantCanonHttp.payload.is_finding, false);
+  assert.equal((await call(env, '/api/app/canon-law/sources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-can-src-000000002',
+      public_slug: 'cic-http',
+      title: 'Code of Canon Law HTTP',
+      jurisdiction_label: 'Latin Church',
+      version_label: '1983-demo'
+    }
+  })).response.status, 403);
+  const canonSourceHttp = await call(env, '/api/app/canon-law/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-src-000000001',
+      public_slug: 'cic-http',
+      title: 'Code of Canon Law HTTP',
+      jurisdiction_label: 'Latin Church',
+      version_label: '1983-demo'
+    }
+  });
+  assert.equal(canonSourceHttp.response.status, 201);
+  assert.equal(canonSourceHttp.payload.legal_advice, false);
+  const canonSourceReplay = await call(env, '/api/app/canon-law/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-src-000000001',
+      public_slug: 'cic-http',
+      title: 'Code of Canon Law HTTP',
+      jurisdiction_label: 'Latin Church',
+      version_label: '1983-demo'
+    }
+  });
+  assert.equal(canonSourceReplay.response.status, 200);
+  assert.equal(canonSourceReplay.payload.idempotent, true);
+  const canonSourceGet = await call(
+    env,
+    `/api/app/canon-law/source?source_id=${canonSourceHttp.payload.source_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(canonSourceGet.payload.jurisdiction_label.includes('Latin'), true);
+  assert.equal('jurisdiction_label' in (await call(env, '/api/app/canon-law/sources', {token: buyer.token})).payload.items[0], false);
+  const canonProvisionHttp = await call(env, '/api/app/canon-law/provisions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-prv-000000001',
+      source_id: canonSourceHttp.payload.source_id,
+      citation_label: 'c. 515',
+      topic_label: 'parish',
+      snippet_summary: 'A parish is a certain community of the Christian faithful.'
+    }
+  });
+  assert.equal(canonProvisionHttp.response.status, 201);
+  const canonProvisionGet = await call(
+    env,
+    `/api/app/canon-law/provision?provision_id=${canonProvisionHttp.payload.provision_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(canonProvisionGet.payload.snippet_summary.includes('parish'), true);
+  const canonSearchHttp = await call(env, '/api/app/canon-law/search', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-run-000000001',
+      q: 'parish',
+      jurisdiction_label: 'Latin Church'
+    }
+  });
+  assert.equal(canonSearchHttp.response.status, 201);
+  assert.equal(canonSearchHttp.payload.result_count, 1);
+  const canonSearchGet = await call(
+    env,
+    `/api/app/canon-law/search-run?search_run_id=${canonSearchHttp.payload.search_run_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(canonSearchGet.payload.query_text, 'parish');
+  const licensedHttp = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-jur-000000001',
+      public_slug: 'licensed-http',
+      tribunal_label: 'Demo Rota',
+      decision_date_label: '2020-01-15',
+      procedural_posture: 'definitive sentence summary',
+      stable_locator: 'rota-http-2020-001',
+      treatment_summary: 'Licensed summary only.',
+      access_class: 'LICENSED'
+    }
+  });
+  assert.equal(licensedHttp.response.status, 201);
+  const privateHttp = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-jur-000000002',
+      public_slug: 'private-http',
+      tribunal_label: 'Local tribunal',
+      decision_date_label: '2021-03-01',
+      procedural_posture: 'interlocutory',
+      stable_locator: 'private-http-001',
+      treatment_summary: 'Compartmented private decision.',
+      access_class: 'PRIVATE'
+    }
+  });
+  assert.equal(privateHttp.response.status, 201);
+  assert.equal(privateHttp.payload.status, 'COMPARTMENTED');
+  assert.equal((await call(
+    env,
+    `/api/app/canon-law/decision?jurisprudence_id=${privateHttp.payload.jurisprudence_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  const licensedGet = await call(
+    env,
+    `/api/app/canon-law/decision?jurisprudence_id=${licensedHttp.payload.jurisprudence_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(licensedGet.payload.treatment_summary.includes('Licensed'), true);
+  const canonMatterHttp = await call(env, '/api/app/canon-law/matters', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-mat-000000001',
+      public_slug: 'demo-matter-http',
+      title: 'HTTP compliance review',
+      document_version_label: 'v1'
+    }
+  });
+  assert.equal(canonMatterHttp.response.status, 201);
+  const canonMatterGet = await call(
+    env,
+    `/api/app/canon-law/matter?matter_id=${canonMatterHttp.payload.matter_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(canonMatterGet.payload.document_version_label, 'v1');
+  assert.equal((await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-flg-000000002',
+      matter_id: canonMatterHttp.payload.matter_id,
+      issue_summary: 'Potential parish-statute mismatch',
+      evidence_summary: 'Compared against c. 515 snippet',
+      is_finding: true
+    }
+  })).response.status, 400);
+  const canonFlagHttp = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-flg-000000001',
+      matter_id: canonMatterHttp.payload.matter_id,
+      issue_summary: 'Potential parish-statute mismatch',
+      evidence_summary: 'Compared against c. 515 snippet'
+    }
+  });
+  assert.equal(canonFlagHttp.response.status, 201);
+  assert.equal(canonFlagHttp.payload.is_finding, false);
+  const canonFlagGet = await call(
+    env,
+    `/api/app/canon-law/flag?flag_id=${canonFlagHttp.payload.flag_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(canonFlagGet.payload.evidence_summary.includes('515'), true);
+  const canonDisposedHttp = await call(env, '/api/app/canon-law/dispose', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-dsp-000000001',
+      flag_id: canonFlagHttp.payload.flag_id,
+      status: 'DISMISSED'
+    }
+  });
+  assert.equal(canonDisposedHttp.response.status, 201);
+  assert.equal(canonDisposedHttp.payload.status, 'DISMISSED');
+  assert.equal((await call(
+    env,
+    `/api/app/canon-law/source?source_id=${canonSourceHttp.payload.source_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/canon-law/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-src-000000008',
+      public_slug: 'photo-refused-can',
+      title: 'Photos are refused.',
+      jurisdiction_label: 'Latin Church',
+      version_label: '1983-demo',
+      photo: 'canon.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/source', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/source?source_id=can-src-missing-source-0002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/sources?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-src-000000010',
+      public_slug: 'extra-query-canon',
+      title: 'Extra query is refused.',
+      jurisdiction_label: 'Latin Church',
+      version_label: '1983-demo'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/flags?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-flg-000000006',
+      matter_id: canonMatterHttp.payload.matter_id,
+      issue_summary: 'Extra query is refused.',
+      evidence_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

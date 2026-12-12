@@ -79,6 +79,13 @@ import {
   publishCyberLearningModule,
   submitCyberCheck
 } from './cyber-coach-service.js';
+import {
+  listPctCommunicationGuides,
+  listPctResources,
+  publishPctCommunicationGuide,
+  publishPctResource,
+  submitPctSupportRequest
+} from './support-toolkit-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5213,6 +5220,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/sacramental-records', title: 'Sacramental records', permission: 'app:sacramental:read'});
   cards.push({href: '/app/catholic-charities', title: 'Catholic charities', permission: 'app:charity:read'});
   cards.push({href: '/app/cyber-coach', title: 'Cyber coach', permission: 'app:cyber:read'});
+  cards.push({href: '/app/support-toolkit', title: 'Support toolkit', permission: 'app:toolkit:read'});
   return cards;
 }
 
@@ -6157,6 +6165,240 @@ export async function submitMemberCyberCheck(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberCyberCheck(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const TOOLKIT_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const TOOLKIT_RESOURCE_KINDS = new Set(['PRAYER', 'SCRIPTURE', 'SAFETY', 'CONTACT', 'OTHER']);
+
+function toolkitFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    safety_guaranteed: false,
+    anonymity_promised: false,
+    dispatch_promised: false,
+    law_evasion: false,
+    live_email: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    legal_copy: TOOLKIT_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberToolkitResource(row) {
+  return {
+    resource_id: row.resource_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    summary: row.summary,
+    resource_kind: row.resource_kind,
+    discreet_mode: Boolean(row.discreet_mode),
+    status: row.status,
+    ...toolkitFlags()
+  };
+}
+
+function mapMemberToolkitGuide(row) {
+  return {
+    guide_id: row.guide_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    summary: row.summary,
+    guide_body: row.guide_body,
+    status: row.status,
+    ...toolkitFlags()
+  };
+}
+
+function mapMemberToolkitRequest(row, {includeNeed = false} = {}) {
+  const mapped = {
+    support_request_id: row.support_request_id || row.id,
+    region_code: row.region_code,
+    preferred_contact: row.preferred_contact || 'IN_APP',
+    status: row.status,
+    ...toolkitFlags()
+  };
+  if (includeNeed) mapped.need_summary = row.need_summary;
+  return mapped;
+}
+
+export async function listMemberToolkitResources(database, principal, resourceKind, discreetOnly, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:toolkit:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (resourceKind && !TOOLKIT_RESOURCE_KINDS.has(resourceKind)) fail(400, 'Resource kind is invalid');
+  const listed = await listPctResources(database, {discreetOnly: Boolean(discreetOnly)});
+  const items = (listed.items || [])
+    .map((row) => mapMemberToolkitResource(row))
+    .filter((item) => !resourceKind || item.resource_kind === resourceKind);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...toolkitFlags(),
+    items
+  };
+}
+
+export async function getMemberToolkitResource(database, principal, resourceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:toolkit:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(resourceId, 'Resource');
+  const listed = await listMemberToolkitResources(database, principal);
+  const found = (listed.items || []).find((item) => item.resource_id === wanted);
+  if (!found) fail(404, 'Support toolkit resource not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberToolkitResource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:toolkit:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const discreet = input?.discreetMode ?? input?.discreet_mode;
+  let result;
+  try {
+    result = await publishPctResource(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      summary: input?.summary,
+      resourceKind: input?.resourceKind || input?.resource_kind,
+      discreetMode: discreet === true || discreet === 1 || discreet === '1'
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Support toolkit resource already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberToolkitResource(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberToolkitGuides(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:toolkit:read');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await listPctCommunicationGuides(database);
+  const items = (listed.items || []).map((row) => mapMemberToolkitGuide(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...toolkitFlags(),
+    items
+  };
+}
+
+export async function getMemberToolkitGuide(database, principal, guideId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:toolkit:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(guideId, 'Guide');
+  const listed = await listMemberToolkitGuides(database, principal);
+  const found = (listed.items || []).find((item) => item.guide_id === wanted);
+  if (!found) fail(404, 'Communication guide not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberToolkitGuide(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:toolkit:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishPctCommunicationGuide(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      summary: input?.summary,
+      guideBody: input?.guideBody || input?.guide_body
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Communication guide already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberToolkitGuide(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberToolkitRequests(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:toolkit:request');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,region_code,preferred_contact,status
+     FROM pct_support_requests
+     WHERE requester_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberToolkitRequest(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...toolkitFlags(),
+    items
+  };
+}
+
+export async function getMemberToolkitRequest(database, principal, supportRequestId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:toolkit:request');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(supportRequestId, 'Support request');
+  const row = await database.prepare(
+    `SELECT id,region_code,need_summary,preferred_contact,status
+     FROM pct_support_requests
+     WHERE id=? AND requester_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Support request not found');
+  return {
+    state: 'ready',
+    ...mapMemberToolkitRequest(row, {includeNeed: true})
+  };
+}
+
+export async function submitMemberToolkitRequest(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:toolkit:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  if (input?.anonymous === true || input?.anonymous === 1 || input?.anonymous === '1') {
+    fail(400, 'Anonymous support requests are refused');
+  }
+  const preferred = String(input?.preferredContact || input?.preferred_contact || 'IN_APP').trim().toUpperCase();
+  if (preferred !== 'IN_APP') fail(400, 'Preferred contact must be IN_APP');
+  const result = await submitPctSupportRequest(database, {
+    requestId: input?.requestId,
+    anonymous: false,
+    regionCode: input?.regionCode || input?.region_code,
+    needSummary: input?.needSummary || input?.need_summary,
+    preferredContact: preferred
+  }, memberActor(principal));
+  return {
+    ...mapMemberToolkitRequest({...result, preferred_contact: preferred, need_summary: input?.needSummary || input?.need_summary}, {includeNeed: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

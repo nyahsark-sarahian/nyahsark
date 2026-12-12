@@ -205,6 +205,15 @@ import {
   publishMemberCyberGuidance,
   publishMemberCyberModule,
   submitMemberCyberCheck,
+  getMemberToolkitGuide,
+  getMemberToolkitRequest,
+  getMemberToolkitResource,
+  listMemberToolkitGuides,
+  listMemberToolkitRequests,
+  listMemberToolkitResources,
+  publishMemberToolkitGuide,
+  publishMemberToolkitResource,
+  submitMemberToolkitRequest,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -400,7 +409,13 @@ const MEMBER_PATHS = new Set([
   '/api/app/cyber-coach/guidance',
   '/api/app/cyber-coach/guide',
   '/api/app/cyber-coach/checks',
-  '/api/app/cyber-coach/check'
+  '/api/app/cyber-coach/check',
+  '/api/app/support-toolkit/resources',
+  '/api/app/support-toolkit/resource',
+  '/api/app/support-toolkit/guides',
+  '/api/app/support-toolkit/guide',
+  '/api/app/support-toolkit/requests',
+  '/api/app/support-toolkit/request'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -511,7 +526,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/cyber-coach/module',
   '/api/app/cyber-coach/guidance',
   '/api/app/cyber-coach/guide',
-  '/api/app/cyber-coach/check'
+  '/api/app/cyber-coach/check',
+  '/api/app/support-toolkit/resources',
+  '/api/app/support-toolkit/resource',
+  '/api/app/support-toolkit/guides',
+  '/api/app/support-toolkit/guide',
+  '/api/app/support-toolkit/request'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -559,7 +579,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/cyber-coach/module',
   '/api/app/cyber-coach/guidance',
   '/api/app/cyber-coach/guide',
-  '/api/app/cyber-coach/check'
+  '/api/app/cyber-coach/check',
+  '/api/app/support-toolkit/resources',
+  '/api/app/support-toolkit/resource',
+  '/api/app/support-toolkit/guides',
+  '/api/app/support-toolkit/guide',
+  '/api/app/support-toolkit/request'
 ]);
 
 function equalSecret(provided, expected) {
@@ -2677,6 +2702,129 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id,
       channel: body.channel,
       redactedExcerpt: body.redacted_excerpt,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/support-toolkit/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberToolkitResources(
+      env.DB,
+      principal,
+      url.searchParams.get('resource_kind'),
+      url.searchParams.get('discreet') === '1',
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/support-toolkit/resource') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberToolkitResource(
+      env.DB,
+      principal,
+      url.searchParams.get('resource_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/support-toolkit/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberToolkitResource(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      summary: body.summary,
+      resourceKind: body.resource_kind,
+      discreetMode: body.discreet_mode,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/support-toolkit/guides') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberToolkitGuides(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/support-toolkit/guide') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberToolkitGuide(
+      env.DB,
+      principal,
+      url.searchParams.get('guide_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/support-toolkit/guides') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberToolkitGuide(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      summary: body.summary,
+      guideBody: body.guide_body,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/support-toolkit/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberToolkitRequests(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/support-toolkit/request') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberToolkitRequest(
+      env.DB,
+      principal,
+      url.searchParams.get('support_request_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/support-toolkit/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberToolkitRequest(env.DB, principal, {
+      requestId: body.request_id,
+      anonymous: body.anonymous,
+      regionCode: body.region_code,
+      needSummary: body.need_summary,
+      preferredContact: body.preferred_contact,
       photo: body.photo,
       image: body.image,
       file: body.file,

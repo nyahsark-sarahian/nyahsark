@@ -134,6 +134,9 @@ import {
   getMemberCyberCheck,
   getMemberCyberGuidance,
   getMemberCyberModule,
+  getMemberToolkitGuide,
+  getMemberToolkitRequest,
+  getMemberToolkitResource,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -190,6 +193,9 @@ import {
   listMemberCyberChecks,
   listMemberCyberGuidance,
   listMemberCyberModules,
+  listMemberToolkitGuides,
+  listMemberToolkitRequests,
+  listMemberToolkitResources,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -202,6 +208,8 @@ import {
   publishMemberCharityProgram,
   publishMemberCyberGuidance,
   publishMemberCyberModule,
+  publishMemberToolkitGuide,
+  publishMemberToolkitResource,
   recordMemberSafeguardingReferral,
   registerMemberVerifiedAnnouncement,
   submitMemberAccommodationRequest,
@@ -209,6 +217,7 @@ import {
   submitMemberSacramentalRecordRequest,
   submitMemberCharityInquiry,
   submitMemberCyberCheck,
+  submitMemberToolkitRequest,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -4294,6 +4303,178 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberCyberCheck(DB, buyer, 'cyc-chk-missing-check-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantToolkitResources = await listMemberToolkitResources(DB, buyer);
+  assert.equal(vacantToolkitResources.state, 'empty');
+  assert.equal(vacantToolkitResources.safety_guaranteed, false);
+  assert.equal(vacantToolkitResources.dispatch_promised, false);
+  assert.equal(vacantToolkitResources.live_email, false);
+  assert.equal(vacantToolkitResources.anonymity_promised, false);
+  assert.equal(vacantToolkitResources.law_evasion, false);
+  assert.equal(vacantToolkitResources.can_publish, false);
+  await assert.rejects(
+    () => publishMemberToolkitResource(DB, buyer, {
+      requestId: 'journey-pct-res-0000001',
+      publicSlug: 'quiet-prayer-journey',
+      title: 'Quiet prayer card',
+      summary: 'A short Catholic prayer for people who need a discreet reminder.',
+      resourceKind: 'PRAYER',
+      discreetMode: true
+    }),
+    (error) => error.status === 403
+  );
+  const toolkitResource = await publishMemberToolkitResource(DB, ownerReady, {
+    requestId: 'journey-pct-res-0000001',
+    publicSlug: 'quiet-prayer-journey',
+    title: 'Quiet prayer card',
+    summary: 'A short Catholic prayer for people who need a discreet reminder.',
+    resourceKind: 'PRAYER',
+    discreetMode: true
+  });
+  assert.equal(toolkitResource.status, 'PUBLISHED');
+  assert.equal(toolkitResource.safety_guaranteed, false);
+  assert.equal(toolkitResource.self, true);
+  assert.equal('content_hash' in toolkitResource, false);
+  const toolkitResourceDetail = await getMemberToolkitResource(DB, buyer, toolkitResource.resource_id);
+  assert.equal(toolkitResourceDetail.public_slug, 'quiet-prayer-journey');
+  const listedToolkitResources = await listMemberToolkitResources(DB, buyer, 'PRAYER', true);
+  assert.equal(listedToolkitResources.state, 'ready');
+  const replayedToolkitResource = await publishMemberToolkitResource(DB, ownerReady, {
+    requestId: 'journey-pct-res-0000001',
+    publicSlug: 'quiet-prayer-journey',
+    title: 'Quiet prayer card',
+    summary: 'A short Catholic prayer for people who need a discreet reminder.',
+    resourceKind: 'PRAYER',
+    discreetMode: true
+  });
+  assert.equal(replayedToolkitResource.idempotent, true);
+  await assert.rejects(
+    () => publishMemberToolkitResource(DB, ownerReady, {
+      requestId: 'journey-pct-res-0000003',
+      publicSlug: 'quiet-prayer-journey',
+      title: 'Duplicate slug',
+      summary: 'Duplicate public slug is refused.',
+      resourceKind: 'PRAYER',
+      discreetMode: true
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => listMemberToolkitResources(DB, buyer, undefined, false, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberToolkitResource(DB, buyer, 'pct-res-missing-resource-0002'),
+    (error) => error.status === 404
+  );
+  const vacantToolkitGuides = await listMemberToolkitGuides(DB, buyer);
+  assert.equal(vacantToolkitGuides.state, 'empty');
+  await assert.rejects(
+    () => publishMemberToolkitGuide(DB, buyer, {
+      requestId: 'journey-pct-gde-0000001',
+      publicSlug: 'safer-messaging-journey',
+      title: 'Safer messaging basics',
+      summary: 'Keep communications ordinary and avoid inventing covert methods.',
+      guideBody: 'Use ordinary language. Do not invent covert channels. This does not teach law evasion.'
+    }),
+    (error) => error.status === 403
+  );
+  const toolkitGuide = await publishMemberToolkitGuide(DB, ownerReady, {
+    requestId: 'journey-pct-gde-0000001',
+    publicSlug: 'safer-messaging-journey',
+    title: 'Safer messaging basics',
+    summary: 'Keep communications ordinary and avoid inventing covert methods.',
+    guideBody: 'Use ordinary language. Do not invent covert channels. This does not teach law evasion.'
+  });
+  assert.equal(toolkitGuide.status, 'PUBLISHED');
+  assert.equal(toolkitGuide.law_evasion, false);
+  assert.equal('content_hash' in toolkitGuide, false);
+  const toolkitGuideDetail = await getMemberToolkitGuide(DB, buyer, toolkitGuide.guide_id);
+  assert.equal(toolkitGuideDetail.public_slug, 'safer-messaging-journey');
+  const listedToolkitGuides = await listMemberToolkitGuides(DB, buyer);
+  assert.equal(listedToolkitGuides.state, 'ready');
+  const replayedToolkitGuide = await publishMemberToolkitGuide(DB, ownerReady, {
+    requestId: 'journey-pct-gde-0000001',
+    publicSlug: 'safer-messaging-journey',
+    title: 'Safer messaging basics',
+    summary: 'Keep communications ordinary and avoid inventing covert methods.',
+    guideBody: 'Use ordinary language. Do not invent covert channels. This does not teach law evasion.'
+  });
+  assert.equal(replayedToolkitGuide.idempotent, true);
+  await assert.rejects(
+    () => getMemberToolkitGuide(DB, buyer, 'pct-gde-missing-guide-000002'),
+    (error) => error.status === 404
+  );
+  const vacantToolkitRequests = await listMemberToolkitRequests(DB, buyer);
+  assert.equal(vacantToolkitRequests.state, 'empty');
+  const toolkitRequest = await submitMemberToolkitRequest(DB, buyer, {
+    requestId: 'journey-pct-sup-0000001',
+    regionCode: 'US-NY',
+    needSummary: 'Need a discreet prayer resource for a friend in a high-risk region.',
+    preferredContact: 'IN_APP'
+  });
+  assert.equal(toolkitRequest.status, 'SUBMITTED');
+  assert.equal(toolkitRequest.safety_guaranteed, false);
+  assert.equal(toolkitRequest.dispatch_promised, false);
+  assert.equal(toolkitRequest.live_email, false);
+  assert.equal(toolkitRequest.anonymity_promised, false);
+  assert.equal(toolkitRequest.self, true);
+  assert.equal('requester_subject' in toolkitRequest, false);
+  assert.equal('content_hash' in toolkitRequest, false);
+  const toolkitRequestDetail = await getMemberToolkitRequest(DB, buyer, toolkitRequest.support_request_id);
+  assert.equal(toolkitRequestDetail.need_summary.includes('discreet prayer'), true);
+  assert.equal('need_summary' in (await listMemberToolkitRequests(DB, buyer)).items[0], false);
+  const listedToolkitRequests = await listMemberToolkitRequests(DB, buyer);
+  assert.equal(listedToolkitRequests.state, 'ready');
+  const replayedToolkitRequest = await submitMemberToolkitRequest(DB, buyer, {
+    requestId: 'journey-pct-sup-0000001',
+    regionCode: 'US-NY',
+    needSummary: 'Need a discreet prayer resource for a friend in a high-risk region.',
+    preferredContact: 'IN_APP'
+  });
+  assert.equal(replayedToolkitRequest.idempotent, true);
+  await assert.rejects(
+    () => submitMemberToolkitRequest(DB, buyer, {
+      requestId: 'journey-pct-sup-0000002',
+      regionCode: 'US-NY',
+      needSummary: 'Hebrew storefront is refused.',
+      preferredContact: 'IN_APP',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberToolkitRequest(DB, buyer, {
+      requestId: 'journey-pct-sup-0000003',
+      regionCode: 'US-NY',
+      needSummary: 'Photos are refused.',
+      preferredContact: 'IN_APP',
+      photo: 'need-photo.jpg'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberToolkitRequest(DB, buyer, {
+      requestId: 'journey-pct-sup-0000005',
+      anonymous: true,
+      regionCode: 'US-NY',
+      needSummary: 'Anonymous intake is refused.',
+      preferredContact: 'IN_APP'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberToolkitRequest(DB, buyer, {
+      requestId: 'journey-pct-sup-0000006',
+      regionCode: 'US-NY',
+      needSummary: 'Live email is refused.',
+      preferredContact: 'EMAIL'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberToolkitRequest(DB, buyer, 'pct-sup-missing-support-00002'),
     (error) => error.status === 404
   );
 });

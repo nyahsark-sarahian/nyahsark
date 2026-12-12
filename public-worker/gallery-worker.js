@@ -258,6 +258,12 @@ function publicRoute(pathname, method) {
       '/api/app/cyber-coach/guide': ['GET'],
       '/api/app/cyber-coach/checks': ['GET', 'POST'],
       '/api/app/cyber-coach/check': ['GET'],
+      '/api/app/support-toolkit/resources': ['GET', 'POST'],
+      '/api/app/support-toolkit/resource': ['GET'],
+      '/api/app/support-toolkit/guides': ['GET', 'POST'],
+      '/api/app/support-toolkit/guide': ['GET'],
+      '/api/app/support-toolkit/requests': ['GET', 'POST'],
+      '/api/app/support-toolkit/request': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -715,7 +721,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/cyber-coach/module',
       '/api/app/cyber-coach/guidance',
       '/api/app/cyber-coach/guide',
-      '/api/app/cyber-coach/check'
+      '/api/app/cyber-coach/check',
+      '/api/app/support-toolkit/resources',
+      '/api/app/support-toolkit/resource',
+      '/api/app/support-toolkit/guides',
+      '/api/app/support-toolkit/guide',
+      '/api/app/support-toolkit/request'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1326,6 +1337,79 @@ function sanitizedMemberAppSearch(url) {
       return `?check_id=${encodeURIComponent(checkId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?check_id=${encodeURIComponent(checkId)}`;
+  }
+  if (url.pathname === '/api/app/support-toolkit/resources') {
+    const allowed = new Set(['resource_kind', 'discreet', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    const kind = params.get('resource_kind');
+    if (params.has('resource_kind')) {
+      if (params.getAll('resource_kind').length !== 1) return null;
+      if (!['PRAYER', 'SCRIPTURE', 'SAFETY', 'CONTACT', 'OTHER'].includes(kind)) return null;
+    }
+    if (params.has('discreet')) {
+      if (params.getAll('discreet').length !== 1) return null;
+      if (params.get('discreet') !== '1') return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (kind) parts.push(`resource_kind=${encodeURIComponent(kind)}`);
+    if (params.get('discreet') === '1') parts.push('discreet=1');
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/support-toolkit/guides') {
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (![...params.keys()].every((key) => key === 'storefront_key' || key === 'storefront')) return null;
+    if (!storefrontKey) return null;
+    if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+      || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+    if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
+  }
+  if (url.pathname === '/api/app/support-toolkit/resource') {
+    const resourceId = params.get('resource_id');
+    if (!resourceId || params.getAll('resource_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(resourceId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?resource_id=${encodeURIComponent(resourceId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?resource_id=${encodeURIComponent(resourceId)}`;
+  }
+  if (url.pathname === '/api/app/support-toolkit/guide') {
+    const guideId = params.get('guide_id');
+    if (!guideId || params.getAll('guide_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(guideId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?guide_id=${encodeURIComponent(guideId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?guide_id=${encodeURIComponent(guideId)}`;
+  }
+  if (url.pathname === '/api/app/support-toolkit/request') {
+    const supportRequestId = params.get('support_request_id');
+    if (!supportRequestId || params.getAll('support_request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(supportRequestId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?support_request_id=${encodeURIComponent(supportRequestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?support_request_id=${encodeURIComponent(supportRequestId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

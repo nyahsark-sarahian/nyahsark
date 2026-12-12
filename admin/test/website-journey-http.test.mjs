@@ -5079,6 +5079,236 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       redacted_excerpt: 'Extra query refused.'
     }
   })).response.status, 404);
+  const vacantToolkitResources = await call(env, '/api/app/support-toolkit/resources', {token: buyer.token});
+  assert.equal(vacantToolkitResources.response.status, 200);
+  assert.equal(vacantToolkitResources.payload.state, 'empty');
+  assert.equal(vacantToolkitResources.payload.safety_guaranteed, false);
+  assert.equal(vacantToolkitResources.payload.dispatch_promised, false);
+  assert.equal(vacantToolkitResources.payload.live_email, false);
+  assert.equal(vacantToolkitResources.payload.anonymity_promised, false);
+  assert.equal(vacantToolkitResources.payload.can_publish, false);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-pct-res-0000001',
+      public_slug: 'quiet-prayer-http',
+      title: 'Quiet prayer card',
+      summary: 'A short Catholic prayer for people who need a discreet reminder.',
+      resource_kind: 'PRAYER',
+      discreet_mode: true
+    }
+  })).response.status, 403);
+  const toolkitResource = await call(env, '/api/app/support-toolkit/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-pct-res-0000001',
+      public_slug: 'quiet-prayer-http',
+      title: 'Quiet prayer card',
+      summary: 'A short Catholic prayer for people who need a discreet reminder.',
+      resource_kind: 'PRAYER',
+      discreet_mode: true
+    }
+  });
+  assert.equal(toolkitResource.response.status, 201);
+  assert.equal(toolkitResource.payload.safety_guaranteed, false);
+  assert.equal(toolkitResource.payload.self, true);
+  assert.equal('content_hash' in toolkitResource.payload, false);
+  const toolkitResourceDetail = await call(
+    env,
+    `/api/app/support-toolkit/resource?resource_id=${toolkitResource.payload.resource_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(toolkitResourceDetail.response.status, 200);
+  assert.equal(toolkitResourceDetail.payload.public_slug, 'quiet-prayer-http');
+  const listedToolkitResources = await call(
+    env,
+    '/api/app/support-toolkit/resources?resource_kind=PRAYER&discreet=1',
+    {token: buyer.token}
+  );
+  assert.equal(listedToolkitResources.payload.state, 'ready');
+  const replayedToolkitResource = await call(env, '/api/app/support-toolkit/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-pct-res-0000001',
+      public_slug: 'quiet-prayer-http',
+      title: 'Quiet prayer card',
+      summary: 'A short Catholic prayer for people who need a discreet reminder.',
+      resource_kind: 'PRAYER',
+      discreet_mode: true
+    }
+  });
+  assert.equal(replayedToolkitResource.response.status, 200);
+  assert.equal(replayedToolkitResource.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-pct-res-0000003',
+      public_slug: 'quiet-prayer-http',
+      title: 'Duplicate slug',
+      summary: 'Duplicate public slug is refused.',
+      resource_kind: 'PRAYER',
+      discreet_mode: true
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/support-toolkit/resource?resource_id=${toolkitResource.payload.resource_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/support-toolkit/resource', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resource?resource_id=pct-res-missing-resource-0002', {token: buyer.token})).response.status, 404);
+  const vacantToolkitGuides = await call(env, '/api/app/support-toolkit/guides', {token: buyer.token});
+  assert.equal(vacantToolkitGuides.response.status, 200);
+  assert.equal(vacantToolkitGuides.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/support-toolkit/guides', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-pct-gde-0000001',
+      public_slug: 'safer-messaging-http',
+      title: 'Safer messaging basics',
+      summary: 'Keep communications ordinary and avoid inventing covert methods.',
+      guide_body: 'Use ordinary language. Do not invent covert channels. This does not teach law evasion.'
+    }
+  })).response.status, 403);
+  const toolkitGuide = await call(env, '/api/app/support-toolkit/guides', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-pct-gde-0000001',
+      public_slug: 'safer-messaging-http',
+      title: 'Safer messaging basics',
+      summary: 'Keep communications ordinary and avoid inventing covert methods.',
+      guide_body: 'Use ordinary language. Do not invent covert channels. This does not teach law evasion.'
+    }
+  });
+  assert.equal(toolkitGuide.response.status, 201);
+  assert.equal(toolkitGuide.payload.law_evasion, false);
+  const toolkitGuideDetail = await call(
+    env,
+    `/api/app/support-toolkit/guide?guide_id=${toolkitGuide.payload.guide_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(toolkitGuideDetail.response.status, 200);
+  assert.equal(toolkitGuideDetail.payload.public_slug, 'safer-messaging-http');
+  const listedToolkitGuides = await call(env, '/api/app/support-toolkit/guides', {token: buyer.token});
+  assert.equal(listedToolkitGuides.payload.state, 'ready');
+  const replayedToolkitGuide = await call(env, '/api/app/support-toolkit/guides', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-pct-gde-0000001',
+      public_slug: 'safer-messaging-http',
+      title: 'Safer messaging basics',
+      summary: 'Keep communications ordinary and avoid inventing covert methods.',
+      guide_body: 'Use ordinary language. Do not invent covert channels. This does not teach law evasion.'
+    }
+  });
+  assert.equal(replayedToolkitGuide.response.status, 200);
+  assert.equal(replayedToolkitGuide.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/support-toolkit/guide', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/guide?guide_id=pct-gde-missing-guide-000002', {token: buyer.token})).response.status, 404);
+  const vacantToolkitRequests = await call(env, '/api/app/support-toolkit/requests', {token: buyer.token});
+  assert.equal(vacantToolkitRequests.response.status, 200);
+  assert.equal(vacantToolkitRequests.payload.state, 'empty');
+  const toolkitRequest = await call(env, '/api/app/support-toolkit/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-pct-sup-0000001',
+      region_code: 'US-NY',
+      need_summary: 'Need a discreet prayer resource for a friend in a high-risk region.',
+      preferred_contact: 'IN_APP'
+    }
+  });
+  assert.equal(toolkitRequest.response.status, 201);
+  assert.equal(toolkitRequest.payload.status, 'SUBMITTED');
+  assert.equal(toolkitRequest.payload.safety_guaranteed, false);
+  assert.equal(toolkitRequest.payload.dispatch_promised, false);
+  assert.equal(toolkitRequest.payload.live_email, false);
+  assert.equal(toolkitRequest.payload.anonymity_promised, false);
+  assert.equal('requester_subject' in toolkitRequest.payload, false);
+  const toolkitRequestDetail = await call(
+    env,
+    `/api/app/support-toolkit/request?support_request_id=${toolkitRequest.payload.support_request_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(toolkitRequestDetail.response.status, 200);
+  assert.match(toolkitRequestDetail.payload.need_summary, /discreet prayer/);
+  const listedToolkitRequests = await call(env, '/api/app/support-toolkit/requests', {token: buyer.token});
+  assert.equal(listedToolkitRequests.payload.state, 'ready');
+  assert.equal('need_summary' in listedToolkitRequests.payload.items[0], false);
+  const replayedToolkitRequest = await call(env, '/api/app/support-toolkit/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-pct-sup-0000001',
+      region_code: 'US-NY',
+      need_summary: 'Need a discreet prayer resource for a friend in a high-risk region.',
+      preferred_contact: 'IN_APP'
+    }
+  });
+  assert.equal(replayedToolkitRequest.response.status, 200);
+  assert.equal(replayedToolkitRequest.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-pct-sup-0000002',
+      region_code: 'US-NY',
+      need_summary: 'Hebrew storefront is refused.',
+      preferred_contact: 'IN_APP',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-pct-sup-0000003',
+      region_code: 'US-NY',
+      need_summary: 'Photos are refused.',
+      preferred_contact: 'IN_APP',
+      photo: 'need-photo.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-pct-sup-0000005',
+      anonymous: true,
+      region_code: 'US-NY',
+      need_summary: 'Anonymous intake is refused.',
+      preferred_contact: 'IN_APP'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-pct-sup-0000006',
+      region_code: 'US-NY',
+      need_summary: 'Live email is refused.',
+      preferred_contact: 'EMAIL'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/request', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/request?support_request_id=pct-sup-missing-support-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-pct-sup-0000004',
+      region_code: 'US-NY',
+      need_summary: 'Extra query refused.',
+      preferred_contact: 'IN_APP'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

@@ -110,7 +110,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/catholic-charities/catholic-charities.js', import.meta.url), 'utf8');
   const cyber = readFileSync(new URL('../../public/app/cyber-coach/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/cyber-coach/cyber-coach.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber;
+  const toolkit = readFileSync(new URL('../../public/app/support-toolkit/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/support-toolkit/support-toolkit.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -367,6 +369,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /\/app\/sacramental-records/);
   assert.match(html, /\/app\/catholic-charities/);
   assert.match(html, /\/app\/cyber-coach/);
+  assert.match(html, /\/app\/support-toolkit/);
   assert.match(verified, /\/api\/app\/verified\/checks/);
   assert.match(verified, /\/api\/app\/verified\/check/);
   assert.match(verified, /\/api\/app\/verified\/reviews/);
@@ -439,6 +442,20 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cyber, /Automated account action is off/);
   assert.match(cyber, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(cyber), false);
+  assert.match(toolkit, /\/api\/app\/support-toolkit\/resources/);
+  assert.match(toolkit, /\/api\/app\/support-toolkit\/resource/);
+  assert.match(toolkit, /\/api\/app\/support-toolkit\/guides/);
+  assert.match(toolkit, /\/api\/app\/support-toolkit\/guide/);
+  assert.match(toolkit, /\/api\/app\/support-toolkit\/requests/);
+  assert.match(toolkit, /\/api\/app\/support-toolkit\/request/);
+  assert.match(toolkit, /Safety is not guaranteed/);
+  assert.match(toolkit, /Dispatch is not promised/);
+  assert.match(toolkit, /Live email is off/);
+  assert.match(toolkit, /Anonymity is not promised/);
+  assert.match(toolkit, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(toolkit, /data-app-state="empty"/);
+  assert.match(toolkit, /IN_APP/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(toolkit), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1388,6 +1405,49 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewCyberCheck.status, 200);
   assert.equal(new URL(observed.url).search, '?check_id=cyc-chk-check-000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/check?foo=1'), env)).status, 404);
+  const toolkitResources = await proxyPublicRequest(request('/api/app/support-toolkit/resources'), env);
+  assert.equal(toolkitResources.status, 200);
+  const toolkitResourcesKind = await proxyPublicRequest(
+    request('/api/app/support-toolkit/resources?resource_kind=PRAYER&discreet=1'),
+    env
+  );
+  assert.equal(toolkitResourcesKind.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_kind=PRAYER&discreet=1');
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/resources?foo=1'), env)).status, 404);
+  const toolkitResource = await proxyPublicRequest(
+    request('/api/app/support-toolkit/resource?resource_id=pct-res-resource-000000001'),
+    env
+  );
+  assert.equal(toolkitResource.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=pct-res-resource-000000001');
+  const toolkitGuides = await proxyPublicRequest(request('/api/app/support-toolkit/guides'), env);
+  assert.equal(toolkitGuides.status, 200);
+  const toolkitGuide = await proxyPublicRequest(
+    request('/api/app/support-toolkit/guide?guide_id=pct-gde-guidance-000000001'),
+    env
+  );
+  assert.equal(toolkitGuide.status, 200);
+  assert.equal(new URL(observed.url).search, '?guide_id=pct-gde-guidance-000000001');
+  const toolkitRequests = await proxyPublicRequest(request('/api/app/support-toolkit/requests'), env);
+  assert.equal(toolkitRequests.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/requests?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const toolkitRequest = await proxyPublicRequest(
+    request('/api/app/support-toolkit/request?support_request_id=pct-sup-support-000000001'),
+    env
+  );
+  assert.equal(toolkitRequest.status, 200);
+  assert.equal(new URL(observed.url).search, '?support_request_id=pct-sup-support-000000001');
+  const hebrewToolkitRequest = await proxyPublicRequest(
+    request('/api/app/support-toolkit/request?support_request_id=pct-sup-support-000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewToolkitRequest.status, 200);
+  assert.equal(new URL(observed.url).search, '?support_request_id=pct-sup-support-000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/request?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

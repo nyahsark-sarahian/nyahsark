@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Persecuted Christians Toolkit for discreet prayer resources, communication guides, and identified IN_APP support requests. Safety is not guaranteed. Dispatch is not promised. Live email is off.">
+  <title>Support toolkit | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-support-toolkit">
+  <a class="skip" href="#workspace">Skip to support toolkit</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/cyber-coach">Cyber coach</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 16 · Sandbox</p>
+    <h1>Support toolkit</h1>
+    <p class="help">Read discreet Catholic prayer and safety resources, open communication guides, and submit an identified in-app support request. Safety is not guaranteed. Dispatch is not promised. Live email is off. Anonymity is not promised. This does not teach law evasion. This is website remaining PRD, not the Parish assistance mobile app. Faith is never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading support toolkit…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading support toolkit…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <section id="resource-list" class="panel" data-state="empty">
+      <h2>Discreet resources</h2>
+      <p id="resource-list-copy" data-surface-copy>No published resources are listed. Safety is not guaranteed.</p>
+    </section>
+    <section id="resource-result" class="panel" data-state="empty">
+      <h2>Resource</h2>
+      <p id="resource-result-copy" data-surface-copy>No support toolkit resource is open.</p>
+    </section>
+    <form id="publish-resource-form" class="panel" hidden>
+      <h2>Publish a resource</h2>
+      <p>Owner-only sandbox publish. Safety is not guaranteed. Photos are refused.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Summary
+        <textarea name="summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Resource kind
+        <select name="resource_kind" required>
+          <option value="PRAYER">Prayer</option>
+          <option value="SCRIPTURE">Scripture</option>
+          <option value="SAFETY">Safety</option>
+          <option value="CONTACT">Contact</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <label>Discreet mode
+        <select name="discreet_mode" required>
+          <option value="true">On</option>
+          <option value="false">Off</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Publish resource</button>
+    </form>
+    <section id="guide-list" class="panel" data-state="empty">
+      <h2>Communication guides</h2>
+      <p id="guide-list-copy" data-surface-copy>No published communication guides are listed. This does not teach law evasion.</p>
+    </section>
+    <section id="guide-result" class="panel" data-state="empty">
+      <h2>Guide</h2>
+      <p id="guide-result-copy" data-surface-copy>No communication guide is open.</p>
+    </section>
+    <form id="publish-guide-form" class="panel" hidden>
+      <h2>Publish a guide</h2>
+      <p>Owner-only sandbox publish. This does not teach law evasion.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Summary
+        <textarea name="summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Guide body
+        <textarea name="guide_body" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Publish guide</button>
+    </form>
+    <form id="request-form" class="panel">
+      <h2>Submit a support request</h2>
+      <p>Identified IN_APP requests only. Anonymous intake is refused. Live email is off. Dispatch is not promised. Safety is not guaranteed. Anonymity is not promised.</p>
+      <label>Region
+        <input name="region_code" type="text" required minlength="2" maxlength="16" pattern="[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}" value="US-NY">
+      </label>
+      <label>Need summary
+        <textarea name="need_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Preferred contact
+        <select name="preferred_contact" required>
+          <option value="IN_APP">In app</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Submit request</button>
+    </form>
+    <section id="request-list" class="panel" data-state="empty">
+      <h2>Your requests</h2>
+      <p id="request-list-copy" data-surface-copy>No support requests are listed. Dispatch is not promised.</p>
+    </section>
+    <section id="request-result" class="panel" data-state="empty">
+      <h2>Request</h2>
+      <p id="request-result-copy" data-surface-copy>No support request is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/support-toolkit/support-toolkit.js"></script>
+</body>
+</html>

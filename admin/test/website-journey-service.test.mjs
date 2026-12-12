@@ -186,6 +186,11 @@ import {
   getMemberLiteracyCourse,
   getMemberLiteracyExercise,
   getMemberLiteracyLesson,
+  getMemberInstitute,
+  getMemberInstituteCollection,
+  getMemberInstituteContribution,
+  getMemberInstituteEvent,
+  getMemberInstituteRecord,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -293,6 +298,11 @@ import {
   listMemberLiteracyCourses,
   listMemberLiteracyExercises,
   listMemberLiteracyLessons,
+  listMemberInstituteCollections,
+  listMemberInstituteContributions,
+  listMemberInstituteEvents,
+  listMemberInstituteRecords,
+  listMemberInstitutes,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -369,6 +379,11 @@ import {
   publishMemberLiteracyExercise,
   publishMemberLiteracyLesson,
   submitMemberLiteracyAttempt,
+  createMemberInstituteCollection,
+  createMemberInstituteRecord,
+  recordMemberInstituteEvent,
+  registerMemberInstitute,
+  submitMemberInstituteContribution,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -7147,6 +7162,179 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberLiteracyAttempt(DB, buyer, 'ail-att-missing-attempt-00002'),
+    (error) => error.status === 404
+  );
+  const instituteChecksum = 'e'.repeat(64);
+  const vacantInstitutes = await listMemberInstitutes(DB, buyer);
+  assert.equal(vacantInstitutes.state, 'empty');
+  await assert.rejects(
+    () => registerMemberInstitute(DB, buyer, {
+      requestId: 'journey-rik-ins-0000002',
+      publicSlug: 'demo-sisters-journey',
+      name: 'Demo Sisters of Mercy',
+      communityLabel: 'Religious institute demo'
+    }),
+    (error) => error.status === 403
+  );
+  const institute = await registerMemberInstitute(DB, ownerReady, {
+    requestId: 'journey-rik-ins-0000001',
+    publicSlug: 'demo-sisters-journey',
+    name: 'Demo Sisters of Mercy',
+    communityLabel: 'Religious institute demo'
+  });
+  assert.equal(institute.status, 'ACTIVE');
+  assert.equal(institute.file_uploaded, false);
+  const instituteDetail = await getMemberInstitute(DB, buyer, institute.institute_id);
+  assert.equal(instituteDetail.community_label.includes('institute'), true);
+  assert.equal('community_label' in (await listMemberInstitutes(DB, buyer)).items[0], false);
+  const replayedInstitute = await registerMemberInstitute(DB, ownerReady, {
+    requestId: 'journey-rik-ins-0000001',
+    publicSlug: 'demo-sisters-journey',
+    name: 'Demo Sisters of Mercy',
+    communityLabel: 'Religious institute demo'
+  });
+  assert.equal(replayedInstitute.idempotent, true);
+  await assert.rejects(
+    () => registerMemberInstitute(DB, ownerReady, {
+      requestId: 'journey-rik-ins-0000004',
+      publicSlug: 'demo-sisters-journey',
+      name: 'Demo Sisters copy',
+      communityLabel: 'Religious institute demo'
+    }),
+    (error) => error.status === 409
+  );
+  const collection = await createMemberInstituteCollection(DB, ownerReady, {
+    requestId: 'journey-rik-col-0000001',
+    instituteId: institute.institute_id,
+    title: 'Founding papers',
+    scopeNote: 'Approved public and restricted founding materials.',
+    accessClass: 'MEMBER'
+  });
+  assert.equal(collection.access_class, 'MEMBER');
+  const collectionDetail = await getMemberInstituteCollection(DB, ownerReady, collection.collection_id);
+  assert.equal(collectionDetail.scope_note.includes('restricted'), true);
+  await assert.rejects(
+    () => getMemberInstituteCollection(DB, buyer, collection.collection_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => createMemberInstituteRecord(DB, ownerReady, {
+      requestId: 'journey-rik-rec-0000002',
+      instituteId: institute.institute_id,
+      collectionId: collection.collection_id,
+      publicIdentifier: 'public-unapproved-jrny',
+      title: 'Unapproved public note',
+      provenanceSummary: 'Needs review',
+      accessClass: 'PUBLIC',
+      approved: false
+    }),
+    (error) => error.status === 400
+  );
+  const publicRecord = await createMemberInstituteRecord(DB, ownerReady, {
+    requestId: 'journey-rik-rec-0000001',
+    instituteId: institute.institute_id,
+    collectionId: collection.collection_id,
+    publicIdentifier: 'founding-charter-jrny',
+    title: 'Founding charter excerpt',
+    provenanceSummary: 'Archivist-approved public excerpt with citation.',
+    accessClass: 'PUBLIC',
+    approved: true
+  });
+  assert.equal(publicRecord.status, 'APPROVED_PUBLIC');
+  const publicRecordDetail = await getMemberInstituteRecord(DB, buyer, publicRecord.record_id);
+  assert.equal(publicRecordDetail.provenance_summary.includes('citation'), true);
+  assert.equal('provenance_summary' in (await listMemberInstituteRecords(DB, buyer)).items[0], false);
+  const restrictedRecord = await createMemberInstituteRecord(DB, ownerReady, {
+    requestId: 'journey-rik-rec-0000003',
+    instituteId: institute.institute_id,
+    collectionId: collection.collection_id,
+    publicIdentifier: 'private-ledger-jrny',
+    title: 'Restricted ledger note',
+    provenanceSummary: 'Member-only provenance.',
+    accessClass: 'RESTRICTED'
+  });
+  await assert.rejects(
+    () => getMemberInstituteRecord(DB, buyer, restrictedRecord.record_id),
+    (error) => error.status === 404
+  );
+  const ownerRestricted = await getMemberInstituteRecord(DB, ownerReady, restrictedRecord.record_id);
+  assert.equal(ownerRestricted.access_class, 'RESTRICTED');
+  assert.equal((await listMemberInstituteRecords(DB, buyer)).items.some((item) => item.record_id === restrictedRecord.record_id), false);
+  const searched = await listMemberInstituteRecords(DB, buyer, {
+    instituteId: institute.institute_id,
+    q: 'founding'
+  });
+  assert.equal(searched.items.length, 1);
+  assert.equal(searched.items[0].record_id, publicRecord.record_id);
+  const vacantContributions = await listMemberInstituteContributions(DB, buyer);
+  assert.equal(vacantContributions.state, 'empty');
+  await assert.rejects(
+    () => submitMemberInstituteContribution(DB, buyer, {
+      requestId: 'journey-rik-dep-0000002',
+      instituteId: institute.institute_id,
+      title: 'Self publish attempt',
+      summary: 'I want this live now',
+      consentVersion: 'v1',
+      selfPublish: true
+    }),
+    (error) => error.status === 400
+  );
+  const contribution = await submitMemberInstituteContribution(DB, buyer, {
+    requestId: 'journey-rik-dep-0000001',
+    instituteId: institute.institute_id,
+    title: 'Oral history note',
+    summary: 'Quarantined contribution awaiting appraisal.',
+    consentVersion: 'v1'
+  });
+  assert.equal(contribution.status, 'QUARANTINED');
+  assert.equal(contribution.self_published, false);
+  const contributionDetail = await getMemberInstituteContribution(DB, buyer, contribution.contribution_id);
+  assert.equal(contributionDetail.summary.includes('Quarantined'), true);
+  assert.equal('summary' in (await listMemberInstituteContributions(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => recordMemberInstituteEvent(DB, buyer, {
+      requestId: 'journey-rik-pre-0000002',
+      contributionId: contribution.contribution_id,
+      eventType: 'FIXITY_CHECK',
+      beforeChecksum: instituteChecksum,
+      afterChecksum: instituteChecksum
+    }),
+    (error) => error.status === 403
+  );
+  const preservation = await recordMemberInstituteEvent(DB, ownerReady, {
+    requestId: 'journey-rik-pre-0000001',
+    contributionId: contribution.contribution_id,
+    eventType: 'FIXITY_CHECK',
+    beforeChecksum: instituteChecksum,
+    afterChecksum: instituteChecksum
+  });
+  assert.equal(preservation.result, 'PASSED');
+  assert.equal(preservation.contribution_status, 'PRESERVED');
+  const preservationDetail = await getMemberInstituteEvent(DB, buyer, preservation.event_id);
+  assert.equal(preservationDetail.before_checksum, instituteChecksum);
+  assert.equal('before_checksum' in (await listMemberInstituteEvents(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => registerMemberInstitute(DB, ownerReady, {
+      requestId: 'journey-rik-ins-0000005',
+      publicSlug: 'photo-refused-inst',
+      name: 'Photos are refused.',
+      communityLabel: 'Religious institute demo',
+      photo: 'institute.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => registerMemberInstitute(DB, ownerReady, {
+      requestId: 'journey-rik-ins-0000006',
+      publicSlug: 'hebrew-refused-inst',
+      name: 'Hebrew storefront is refused.',
+      communityLabel: 'Religious institute demo',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberInstituteEvent(DB, buyer, 'rik-pre-missing-event-0000002'),
     (error) => error.status === 404
   );
 });

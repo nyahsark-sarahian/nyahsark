@@ -174,6 +174,14 @@ import {
   publishAiLiteracyLesson,
   submitAiLiteracyAttempt
 } from './catholic-ai-literacy-service.js';
+import {
+  createArchiveCollection,
+  createArchiveRecord,
+  recordPreservationEvent,
+  registerReligiousInstitute,
+  searchInstituteKnowledge,
+  submitKnowledgeContribution
+} from './religious-institute-knowledge-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5322,6 +5330,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/financial-integrity', title: 'Church financial integrity', permission: 'app:finance:read'});
   cards.push({href: '/app/ecumenical-research', title: 'Ecumenical research', permission: 'app:ecumenical:read'});
   cards.push({href: '/app/ai-literacy', title: 'Catholic AI literacy', permission: 'app:literacy:read'});
+  cards.push({href: '/app/institute-knowledge', title: 'Religious institute knowledge', permission: 'app:institute:read'});
   return cards;
 }
 
@@ -10794,6 +10803,473 @@ export async function submitMemberLiteracyAttempt(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberLiteracyAttempt(result, {includeCritique: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const INSTITUTE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function instituteFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    private: true,
+    file_uploaded: false,
+    live_storage: false,
+    self_published: false,
+    autonomous: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    legal_copy: INSTITUTE_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function rejectInstituteAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI may not appraise or publish institute archives');
+  }
+  if (input?.selfPublish === true || input?.self_publish === true) {
+    fail(400, 'Contributions cannot self-publish; archival appraisal is required');
+  }
+}
+
+function isInstituteOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function mapMemberInstitute(row, {includeLabel = false} = {}) {
+  const mapped = {
+    institute_id: row.institute_id || row.id,
+    public_slug: row.public_slug,
+    name: row.name,
+    status: row.status,
+    ...instituteFlags(),
+    public: true,
+    private: false
+  };
+  if (includeLabel) mapped.community_label = row.community_label;
+  return mapped;
+}
+
+function mapMemberInstituteCollection(row, {includeScope = false} = {}) {
+  const mapped = {
+    collection_id: row.collection_id || row.id,
+    institute_id: row.institute_id,
+    title: row.title,
+    access_class: row.access_class,
+    status: row.status,
+    ...instituteFlags(),
+    public: row.access_class === 'PUBLIC',
+    private: row.access_class !== 'PUBLIC'
+  };
+  if (includeScope) mapped.scope_note = row.scope_note;
+  return mapped;
+}
+
+function mapMemberInstituteRecord(row, {includeProvenance = false} = {}) {
+  const mapped = {
+    record_id: row.record_id || row.id,
+    institute_id: row.institute_id,
+    collection_id: row.collection_id,
+    public_identifier: row.public_identifier,
+    title: row.title,
+    access_class: row.access_class,
+    status: row.status,
+    version: row.version || 1,
+    ...instituteFlags(),
+    public: row.access_class === 'PUBLIC' && row.status === 'APPROVED_PUBLIC',
+    private: !(row.access_class === 'PUBLIC' && row.status === 'APPROVED_PUBLIC')
+  };
+  if (includeProvenance) mapped.provenance_summary = row.provenance_summary;
+  return mapped;
+}
+
+function mapMemberInstituteContribution(row, {includeSummary = false} = {}) {
+  const mapped = {
+    contribution_id: row.contribution_id || row.id,
+    institute_id: row.institute_id,
+    title: row.title,
+    consent_version: row.consent_version,
+    status: row.status,
+    self_published: false,
+    ...instituteFlags()
+  };
+  if (includeSummary) mapped.summary = row.summary;
+  return mapped;
+}
+
+function mapMemberInstituteEvent(row, {includeChecksums = false} = {}) {
+  const mapped = {
+    event_id: row.event_id || row.id,
+    contribution_id: row.contribution_id,
+    event_type: row.event_type,
+    result: row.result,
+    contribution_status: row.contribution_status,
+    status: row.status || 'RECORDED',
+    ...instituteFlags()
+  };
+  if (includeChecksums) {
+    mapped.before_checksum = row.before_checksum;
+    mapped.after_checksum = row.after_checksum;
+  }
+  return mapped;
+}
+
+export async function listMemberInstitutes(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,public_slug,name,status
+     FROM religious_institutes WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberInstitute(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: isInstituteOwner(principal),
+    ...instituteFlags(),
+    public: true,
+    private: false,
+    items
+  };
+}
+
+export async function getMemberInstitute(database, principal, instituteId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(instituteId, 'Institute');
+  const row = await database.prepare(
+    `SELECT id,public_slug,name,community_label,status
+     FROM religious_institutes WHERE id=? AND status='ACTIVE'`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Religious institute not found');
+  return {state: 'ready', ...mapMemberInstitute(row, {includeLabel: true})};
+}
+
+export async function registerMemberInstitute(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectInstituteAutonomy(input);
+  let result;
+  try {
+    result = await registerReligiousInstitute(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      name: input?.name,
+      communityLabel: input?.communityLabel || input?.community_label
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Religious institute already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberInstitute(result, {includeLabel: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberInstituteCollections(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = isInstituteOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,institute_id,title,access_class,status
+       FROM archive_collections WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,institute_id,title,access_class,status
+       FROM archive_collections WHERE status='ACTIVE' AND access_class='PUBLIC'
+       ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all();
+  const items = (rows.results || []).map((row) => mapMemberInstituteCollection(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: owner,
+    ...instituteFlags(),
+    items
+  };
+}
+
+export async function getMemberInstituteCollection(database, principal, collectionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(collectionId, 'Collection');
+  const owner = isInstituteOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,institute_id,title,scope_note,access_class,status
+       FROM archive_collections WHERE id=? AND status='ACTIVE'`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,institute_id,title,scope_note,access_class,status
+       FROM archive_collections WHERE id=? AND status='ACTIVE' AND access_class='PUBLIC'`
+    ).bind(wanted).first();
+  if (!row) fail(404, 'Archive collection not found');
+  return {state: 'ready', ...mapMemberInstituteCollection(row, {includeScope: true})};
+}
+
+export async function createMemberInstituteCollection(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectInstituteAutonomy(input);
+  const result = await createArchiveCollection(database, {
+    requestId: input?.requestId,
+    instituteId: input?.instituteId || input?.institute_id,
+    title: input?.title,
+    scopeNote: input?.scopeNote || input?.scope_note,
+    accessClass: input?.accessClass || input?.access_class
+  }, memberActor(principal));
+  return {
+    ...mapMemberInstituteCollection(result, {includeScope: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberInstituteRecords(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = isInstituteOwner(principal);
+  const instituteId = query?.instituteId || query?.institute_id;
+  const q = query?.q;
+  if (q != null && q !== '') {
+    if (typeof instituteId !== 'string') fail(400, 'Institute is invalid');
+    const listed = await searchInstituteKnowledge(database, {
+      instituteId,
+      q,
+      authorized: owner
+    });
+    const items = (listed.items || []).map((row) => mapMemberInstituteRecord(row));
+    return {
+      state: items.length ? 'ready' : 'empty',
+      can_publish: owner,
+      ...instituteFlags(),
+      items
+    };
+  }
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,institute_id,collection_id,public_identifier,title,access_class,status,version
+       FROM archive_records ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,institute_id,collection_id,public_identifier,title,access_class,status,version
+       FROM archive_records WHERE access_class='PUBLIC' AND status='APPROVED_PUBLIC'
+       ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all();
+  const items = (rows.results || []).map((row) => mapMemberInstituteRecord(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: owner,
+    ...instituteFlags(),
+    items
+  };
+}
+
+export async function getMemberInstituteRecord(database, principal, recordId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(recordId, 'Record');
+  const row = await database.prepare(
+    `SELECT id,institute_id,collection_id,public_identifier,title,provenance_summary,access_class,status,version
+     FROM archive_records WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Archive record not found');
+  const owner = isInstituteOwner(principal);
+  if ((row.access_class !== 'PUBLIC' || row.status !== 'APPROVED_PUBLIC') && !owner) {
+    fail(404, 'Archive record not found');
+  }
+  return {state: 'ready', ...mapMemberInstituteRecord(row, {includeProvenance: true})};
+}
+
+export async function createMemberInstituteRecord(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectInstituteAutonomy(input);
+  let result;
+  try {
+    result = await createArchiveRecord(database, {
+      requestId: input?.requestId,
+      instituteId: input?.instituteId || input?.institute_id,
+      collectionId: input?.collectionId || input?.collection_id,
+      publicIdentifier: input?.publicIdentifier || input?.public_identifier,
+      title: input?.title,
+      provenanceSummary: input?.provenanceSummary || input?.provenance_summary,
+      accessClass: input?.accessClass || input?.access_class,
+      approved: input?.approved === true
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Archive record already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberInstituteRecord(result, {includeProvenance: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberInstituteContributions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = isInstituteOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,institute_id,title,consent_version,status
+       FROM knowledge_contributions ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,institute_id,title,consent_version,status
+       FROM knowledge_contributions WHERE contributor_subject=?
+       ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberInstituteContribution(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: owner,
+    ...instituteFlags(),
+    items
+  };
+}
+
+export async function getMemberInstituteContribution(database, principal, contributionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(contributionId, 'Contribution');
+  const owner = isInstituteOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,institute_id,title,summary,consent_version,status
+       FROM knowledge_contributions WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,institute_id,title,summary,consent_version,status
+       FROM knowledge_contributions WHERE id=? AND contributor_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Knowledge contribution not found');
+  return {state: 'ready', ...mapMemberInstituteContribution(row, {includeSummary: true})};
+}
+
+export async function submitMemberInstituteContribution(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:contribute');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectInstituteAutonomy(input);
+  const result = await submitKnowledgeContribution(database, {
+    requestId: input?.requestId,
+    instituteId: input?.instituteId || input?.institute_id,
+    title: input?.title,
+    summary: input?.summary,
+    consentVersion: input?.consentVersion || input?.consent_version,
+    selfPublish: input?.selfPublish ?? input?.self_publish
+  }, memberActor(principal));
+  return {
+    ...mapMemberInstituteContribution(result, {includeSummary: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberInstituteEvents(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = isInstituteOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT e.id,e.contribution_id,e.event_type,e.result,e.status,c.status AS contribution_status
+       FROM preservation_events e
+       JOIN knowledge_contributions c ON c.id=e.contribution_id
+       ORDER BY e.created_at DESC,e.id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT e.id,e.contribution_id,e.event_type,e.result,e.status,c.status AS contribution_status
+       FROM preservation_events e
+       JOIN knowledge_contributions c ON c.id=e.contribution_id
+       WHERE c.contributor_subject=?
+       ORDER BY e.created_at DESC,e.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberInstituteEvent(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: owner,
+    ...instituteFlags(),
+    items
+  };
+}
+
+export async function getMemberInstituteEvent(database, principal, eventId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(eventId, 'Event');
+  const owner = isInstituteOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT e.id,e.contribution_id,e.event_type,e.before_checksum,e.after_checksum,e.result,e.status,c.status AS contribution_status
+       FROM preservation_events e
+       JOIN knowledge_contributions c ON c.id=e.contribution_id
+       WHERE e.id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT e.id,e.contribution_id,e.event_type,e.before_checksum,e.after_checksum,e.result,e.status,c.status AS contribution_status
+       FROM preservation_events e
+       JOIN knowledge_contributions c ON c.id=e.contribution_id
+       WHERE e.id=? AND c.contributor_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Preservation event not found');
+  return {state: 'ready', ...mapMemberInstituteEvent(row, {includeChecksums: true})};
+}
+
+export async function recordMemberInstituteEvent(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:institute:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectInstituteAutonomy(input);
+  const result = await recordPreservationEvent(database, {
+    requestId: input?.requestId,
+    contributionId: input?.contributionId || input?.contribution_id,
+    eventType: input?.eventType || input?.event_type,
+    beforeChecksum: input?.beforeChecksum || input?.before_checksum,
+    afterChecksum: input?.afterChecksum || input?.after_checksum
+  }, memberActor(principal));
+  return {
+    ...mapMemberInstituteEvent(result, {includeChecksums: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

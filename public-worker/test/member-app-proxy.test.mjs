@@ -138,7 +138,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/ecumenical-research/ecumenical-research.js', import.meta.url), 'utf8');
   const literacy = readFileSync(new URL('../../public/app/ai-literacy/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/ai-literacy/ai-literacy.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy;
+  const institute = readFileSync(new URL('../../public/app/institute-knowledge/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/institute-knowledge/institute-knowledge.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -637,6 +639,17 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(literacy, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(literacy), false);
+  assert.match(institute, /\/api\/app\/institute-knowledge\/institutes/);
+  assert.match(institute, /\/api\/app\/institute-knowledge\/institute/);
+  assert.match(institute, /\/api\/app\/institute-knowledge\/records/);
+  assert.match(institute, /\/api\/app\/institute-knowledge\/contributions/);
+  assert.match(institute, /\/api\/app\/institute-knowledge\/preservation/);
+  assert.match(institute, /Text metadata only/);
+  assert.match(institute, /This is not vault storage/);
+  assert.match(institute, /This is not autonomous theology/);
+  assert.match(institute, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(institute, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(institute), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2247,6 +2260,57 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewLiteracyAttempt.status, 200);
   assert.equal(new URL(observed.url).search, '?attempt_id=ail-att-attempt-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/attempt?foo=1'), env)).status, 404);
+  const institutes = await proxyPublicRequest(request('/api/app/institute-knowledge/institutes'), env);
+  assert.equal(institutes.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/institutes?foo=1', {
+    method: 'POST',
+    body: '{}'
+  }), env)).status, 404);
+  const instituteRow = await proxyPublicRequest(
+    request('/api/app/institute-knowledge/institute?institute_id=rik-ins-institute-000000001'),
+    env
+  );
+  assert.equal(instituteRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?institute_id=rik-ins-institute-000000001');
+  const collections = await proxyPublicRequest(request('/api/app/institute-knowledge/collections'), env);
+  assert.equal(collections.status, 200);
+  const collectionRow = await proxyPublicRequest(
+    request('/api/app/institute-knowledge/collection?collection_id=rik-col-collection-00000001'),
+    env
+  );
+  assert.equal(collectionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?collection_id=rik-col-collection-00000001');
+  const records = await proxyPublicRequest(request('/api/app/institute-knowledge/records'), env);
+  assert.equal(records.status, 200);
+  const recordRow = await proxyPublicRequest(
+    request('/api/app/institute-knowledge/record?record_id=rik-rec-record-00000000001'),
+    env
+  );
+  assert.equal(recordRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?record_id=rik-rec-record-00000000001');
+  const contributions = await proxyPublicRequest(request('/api/app/institute-knowledge/contributions'), env);
+  assert.equal(contributions.status, 200);
+  const contributionRow = await proxyPublicRequest(
+    request('/api/app/institute-knowledge/contribution?contribution_id=rik-dep-deposit-0000000001'),
+    env
+  );
+  assert.equal(contributionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?contribution_id=rik-dep-deposit-0000000001');
+  const preservation = await proxyPublicRequest(request('/api/app/institute-knowledge/preservation'), env);
+  assert.equal(preservation.status, 200);
+  const eventRow = await proxyPublicRequest(
+    request('/api/app/institute-knowledge/event?event_id=rik-pre-event-000000000001'),
+    env
+  );
+  assert.equal(eventRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?event_id=rik-pre-event-000000000001');
+  const hebrewEvent = await proxyPublicRequest(
+    request('/api/app/institute-knowledge/event?event_id=rik-pre-event-000000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewEvent.status, 200);
+  assert.equal(new URL(observed.url).search, '?event_id=rik-pre-event-000000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/event?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

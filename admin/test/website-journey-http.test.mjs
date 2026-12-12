@@ -8519,6 +8519,176 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       recognized_fabricated_citation: true
     }
   })).response.status, 404);
+  const instituteChecksum = 'c'.repeat(64);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes', {token: buyer.token})).payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-rik-ins-000000002',
+      public_slug: 'demo-sisters-http',
+      name: 'Demo Sisters of Mercy',
+      community_label: 'Religious institute demo'
+    }
+  })).response.status, 403);
+  const institute = await call(env, '/api/app/institute-knowledge/institutes', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rik-ins-000000001',
+      public_slug: 'demo-sisters-http',
+      name: 'Demo Sisters of Mercy',
+      community_label: 'Religious institute demo'
+    }
+  });
+  assert.equal(institute.response.status, 201);
+  assert.equal(institute.payload.file_uploaded, false);
+  const instituteDetail = await call(
+    env,
+    `/api/app/institute-knowledge/institute?institute_id=${institute.payload.institute_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(instituteDetail.response.status, 200);
+  assert.equal(instituteDetail.payload.community_label.includes('institute'), true);
+  assert.equal('community_label' in (await call(env, '/api/app/institute-knowledge/institutes', {token: buyer.token})).payload.items[0], false);
+  const replayedInstitute = await call(env, '/api/app/institute-knowledge/institutes', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rik-ins-000000001',
+      public_slug: 'demo-sisters-http',
+      name: 'Demo Sisters of Mercy',
+      community_label: 'Religious institute demo'
+    }
+  });
+  assert.equal(replayedInstitute.response.status, 200);
+  assert.equal(replayedInstitute.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rik-ins-000000004',
+      public_slug: 'demo-sisters-http',
+      name: 'Demo Sisters copy',
+      community_label: 'Religious institute demo'
+    }
+  })).response.status, 409);
+  const collection = await call(env, '/api/app/institute-knowledge/collections', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rik-col-000000001',
+      institute_id: institute.payload.institute_id,
+      title: 'Founding papers',
+      scope_note: 'Approved public and restricted founding materials.',
+      access_class: 'MEMBER'
+    }
+  });
+  assert.equal(collection.response.status, 201);
+  const publicRecord = await call(env, '/api/app/institute-knowledge/records', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rik-rec-000000001',
+      institute_id: institute.payload.institute_id,
+      collection_id: collection.payload.collection_id,
+      public_identifier: 'founding-charter-http',
+      title: 'Founding charter excerpt',
+      provenance_summary: 'Archivist-approved public excerpt with citation.',
+      access_class: 'PUBLIC',
+      approved: true
+    }
+  });
+  assert.equal(publicRecord.response.status, 201);
+  const publicRecordDetail = await call(
+    env,
+    `/api/app/institute-knowledge/record?record_id=${publicRecord.payload.record_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(publicRecordDetail.response.status, 200);
+  const restrictedRecord = await call(env, '/api/app/institute-knowledge/records', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rik-rec-000000003',
+      institute_id: institute.payload.institute_id,
+      collection_id: collection.payload.collection_id,
+      public_identifier: 'private-ledger-http',
+      title: 'Restricted ledger note',
+      provenance_summary: 'Member-only provenance.',
+      access_class: 'RESTRICTED'
+    }
+  });
+  assert.equal((await call(
+    env,
+    `/api/app/institute-knowledge/record?record_id=${restrictedRecord.payload.record_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  const contribution = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-rik-dep-000000001',
+      institute_id: institute.payload.institute_id,
+      title: 'Oral history note',
+      summary: 'Quarantined contribution awaiting appraisal.',
+      consent_version: 'v1'
+    }
+  });
+  assert.equal(contribution.response.status, 201);
+  assert.equal(contribution.payload.self_published, false);
+  const preservation = await call(env, '/api/app/institute-knowledge/preservation', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rik-pre-000000001',
+      contribution_id: contribution.payload.contribution_id,
+      event_type: 'FIXITY_CHECK',
+      before_checksum: instituteChecksum,
+      after_checksum: instituteChecksum
+    }
+  });
+  assert.equal(preservation.response.status, 201);
+  assert.equal(preservation.payload.result, 'PASSED');
+  assert.equal((await call(
+    env,
+    `/api/app/institute-knowledge/institute?institute_id=${institute.payload.institute_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rik-ins-000000005',
+      public_slug: 'photo-refused-http',
+      name: 'Photos are refused.',
+      community_label: 'Religious institute demo',
+      photo: 'institute.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/event', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/event?event_id=rik-pre-missing-event-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rik-ins-000000006',
+      public_slug: 'extra-query-inst',
+      name: 'Extra query is refused.',
+      community_label: 'Religious institute demo'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-rik-dep-000000005',
+      institute_id: institute.payload.institute_id,
+      title: 'Extra query is refused.',
+      summary: 'Quarantined contribution awaiting appraisal.',
+      consent_version: 'v1'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

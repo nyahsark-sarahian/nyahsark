@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox religious institute knowledge base for text metadata, approved public records, quarantined contributions, and checksum preservation. Vault bytes are not stored.">
+  <title>Religious institute knowledge | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-institute-knowledge">
+  <a class="skip" href="#workspace">Skip to institute knowledge</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/ai-literacy">Catholic AI literacy</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 30 · Sandbox</p>
+    <h1>Religious institute knowledge</h1>
+    <p class="help">Browse approved public congregational history as text metadata. Restricted records do not leak. Contributions stay quarantined until appraisal. Checksums are metadata, not vault bytes. This is not vault storage. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading institute knowledge…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading institute knowledge…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="institute-form" class="panel" hidden>
+      <h2>Register an institute</h2>
+      <p>Owner-only. Text metadata only.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Name
+        <input name="name" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Community label
+        <input name="community_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Register institute</button>
+    </form>
+    <section id="institute-list" class="panel" data-state="empty">
+      <h2>Institutes</h2>
+      <p id="institute-list-copy" data-surface-copy>No religious institutes are listed. Text metadata only.</p>
+    </section>
+    <section id="institute-result" class="panel" data-state="empty">
+      <h2>Institute</h2>
+      <p id="institute-result-copy" data-surface-copy>No institute is open.</p>
+    </section>
+    <form id="collection-form" class="panel" hidden>
+      <h2>Create a collection</h2>
+      <p>Owner-only. Restricted collections do not leak.</p>
+      <label>Institute id
+        <input name="institute_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Scope note
+        <textarea name="scope_note" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Access class
+        <select name="access_class" required>
+          <option value="PUBLIC">Public</option>
+          <option value="MEMBER">Member</option>
+          <option value="RESTRICTED">Restricted</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Create collection</button>
+    </form>
+    <section id="collection-list" class="panel" data-state="empty">
+      <h2>Collections</h2>
+      <p id="collection-list-copy" data-surface-copy>No collections are listed. Restricted records do not leak.</p>
+    </section>
+    <section id="collection-result" class="panel" data-state="empty">
+      <h2>Collection</h2>
+      <p id="collection-result-copy" data-surface-copy>No collection is open.</p>
+    </section>
+    <form id="record-form" class="panel" hidden>
+      <h2>Create an archive record</h2>
+      <p>Owner-only. Public records require archival approval. Text metadata only.</p>
+      <label>Institute id
+        <input name="institute_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Collection id
+        <input name="collection_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Public identifier
+        <input name="public_identifier" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Provenance summary
+        <textarea name="provenance_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Access class
+        <select name="access_class" required>
+          <option value="PUBLIC">Public</option>
+          <option value="MEMBER">Member</option>
+          <option value="RESTRICTED">Restricted</option>
+        </select>
+      </label>
+      <label>
+        <input name="approved" type="checkbox" value="true">
+        Archival approval
+      </label>
+      <button class="button" type="submit">Create record</button>
+    </form>
+    <section id="record-list" class="panel" data-state="empty">
+      <h2>Approved public records</h2>
+      <p id="record-list-copy" data-surface-copy>No approved public records are listed. Restricted records do not leak.</p>
+    </section>
+    <section id="record-result" class="panel" data-state="empty">
+      <h2>Record</h2>
+      <p id="record-result-copy" data-surface-copy>No record is open.</p>
+    </section>
+    <form id="contribution-form" class="panel">
+      <h2>Submit a contribution</h2>
+      <p>Quarantined until appraisal. Self-publication is not allowed.</p>
+      <label>Institute id
+        <input name="institute_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Summary
+        <textarea name="summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Consent version
+        <input name="consent_version" type="text" required minlength="1" maxlength="40" value="v1">
+      </label>
+      <button class="button" type="submit">Submit contribution</button>
+    </form>
+    <section id="contribution-list" class="panel" data-state="empty">
+      <h2>Your contributions</h2>
+      <p id="contribution-list-copy" data-surface-copy>No contributions are listed. Self-publication is not allowed.</p>
+    </section>
+    <section id="contribution-result" class="panel" data-state="empty">
+      <h2>Contribution</h2>
+      <p id="contribution-result-copy" data-surface-copy>No contribution is open.</p>
+    </section>
+    <form id="preservation-form" class="panel" hidden>
+      <h2>Record a preservation checksum</h2>
+      <p>Owner-only. Checksums are metadata, not vault bytes.</p>
+      <label>Contribution id
+        <input name="contribution_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Event type
+        <select name="event_type" required>
+          <option value="INGEST">Ingest</option>
+          <option value="FIXITY_CHECK">Fixity check</option>
+          <option value="RESTORE_PROOF">Restore proof</option>
+        </select>
+      </label>
+      <label>Before checksum
+        <input name="before_checksum" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}">
+      </label>
+      <label>After checksum
+        <input name="after_checksum" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}">
+      </label>
+      <button class="button" type="submit">Record preservation</button>
+    </form>
+    <section id="event-list" class="panel" data-state="empty">
+      <h2>Preservation events</h2>
+      <p id="event-list-copy" data-surface-copy>No preservation events are listed. This is not vault storage.</p>
+    </section>
+    <section id="event-result" class="panel" data-state="empty">
+      <h2>Preservation event</h2>
+      <p id="event-result-copy" data-surface-copy>No preservation event is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/institute-knowledge/institute-knowledge.js"></script>
+</body>
+</html>

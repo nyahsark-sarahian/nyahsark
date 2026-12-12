@@ -365,6 +365,21 @@ import {
   publishMemberLiteracyExercise,
   publishMemberLiteracyLesson,
   submitMemberLiteracyAttempt,
+  createMemberInstituteCollection,
+  createMemberInstituteRecord,
+  getMemberInstitute,
+  getMemberInstituteCollection,
+  getMemberInstituteContribution,
+  getMemberInstituteEvent,
+  getMemberInstituteRecord,
+  listMemberInstituteCollections,
+  listMemberInstituteContributions,
+  listMemberInstituteEvents,
+  listMemberInstituteRecords,
+  listMemberInstitutes,
+  recordMemberInstituteEvent,
+  registerMemberInstitute,
+  submitMemberInstituteContribution,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -669,7 +684,17 @@ const MEMBER_PATHS = new Set([
   '/api/app/ai-literacy/exercises',
   '/api/app/ai-literacy/exercise',
   '/api/app/ai-literacy/attempts',
-  '/api/app/ai-literacy/attempt'
+  '/api/app/ai-literacy/attempt',
+  '/api/app/institute-knowledge/institutes',
+  '/api/app/institute-knowledge/institute',
+  '/api/app/institute-knowledge/collections',
+  '/api/app/institute-knowledge/collection',
+  '/api/app/institute-knowledge/records',
+  '/api/app/institute-knowledge/record',
+  '/api/app/institute-knowledge/contributions',
+  '/api/app/institute-knowledge/contribution',
+  '/api/app/institute-knowledge/preservation',
+  '/api/app/institute-knowledge/event'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -847,7 +872,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/ai-literacy/course',
   '/api/app/ai-literacy/lesson',
   '/api/app/ai-literacy/exercise',
-  '/api/app/ai-literacy/attempt'
+  '/api/app/ai-literacy/attempt',
+  '/api/app/institute-knowledge/institute',
+  '/api/app/institute-knowledge/collection',
+  '/api/app/institute-knowledge/records',
+  '/api/app/institute-knowledge/record',
+  '/api/app/institute-knowledge/contribution',
+  '/api/app/institute-knowledge/event'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -962,7 +993,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/ai-literacy/course',
   '/api/app/ai-literacy/lesson',
   '/api/app/ai-literacy/exercise',
-  '/api/app/ai-literacy/attempt'
+  '/api/app/ai-literacy/attempt',
+  '/api/app/institute-knowledge/institute',
+  '/api/app/institute-knowledge/collection',
+  '/api/app/institute-knowledge/records',
+  '/api/app/institute-knowledge/record',
+  '/api/app/institute-knowledge/contribution',
+  '/api/app/institute-knowledge/event'
 ]);
 
 function equalSecret(provided, expected) {
@@ -5278,6 +5315,218 @@ async function dispatchMember(request, env, url) {
       recognizedFabricatedCitation: body.recognized_fabricated_citation,
       autonomous: body.autonomous,
       conformityScore: body.conformity_score,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/institutes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberInstitutes(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/institute') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberInstitute(
+      env.DB,
+      principal,
+      url.searchParams.get('institute_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/institute-knowledge/institutes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberInstitute(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      name: body.name,
+      communityLabel: body.community_label,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/collections') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberInstituteCollections(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/collection') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberInstituteCollection(
+      env.DB,
+      principal,
+      url.searchParams.get('collection_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/institute-knowledge/collections') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberInstituteCollection(env.DB, principal, {
+      requestId: body.request_id,
+      instituteId: body.institute_id,
+      title: body.title,
+      scopeNote: body.scope_note,
+      accessClass: body.access_class,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/records') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberInstituteRecords(
+      env.DB,
+      principal,
+      {
+        q: url.searchParams.get('q'),
+        instituteId: url.searchParams.get('institute_id')
+      },
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/record') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberInstituteRecord(
+      env.DB,
+      principal,
+      url.searchParams.get('record_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/institute-knowledge/records') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberInstituteRecord(env.DB, principal, {
+      requestId: body.request_id,
+      instituteId: body.institute_id,
+      collectionId: body.collection_id,
+      publicIdentifier: body.public_identifier,
+      title: body.title,
+      provenanceSummary: body.provenance_summary,
+      accessClass: body.access_class,
+      approved: body.approved,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/contributions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberInstituteContributions(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/contribution') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberInstituteContribution(
+      env.DB,
+      principal,
+      url.searchParams.get('contribution_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/institute-knowledge/contributions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberInstituteContribution(env.DB, principal, {
+      requestId: body.request_id,
+      instituteId: body.institute_id,
+      title: body.title,
+      summary: body.summary,
+      consentVersion: body.consent_version,
+      selfPublish: body.self_publish,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/preservation') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberInstituteEvents(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/event') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberInstituteEvent(
+      env.DB,
+      principal,
+      url.searchParams.get('event_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/institute-knowledge/preservation') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberInstituteEvent(env.DB, principal, {
+      requestId: body.request_id,
+      contributionId: body.contribution_id,
+      eventType: body.event_type,
+      beforeChecksum: body.before_checksum,
+      afterChecksum: body.after_checksum,
+      autonomous: body.autonomous,
       photo: body.photo,
       image: body.image,
       file: body.file,

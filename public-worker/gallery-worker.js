@@ -367,6 +367,16 @@ function publicRoute(pathname, method) {
       '/api/app/ai-literacy/exercise': ['GET'],
       '/api/app/ai-literacy/attempts': ['GET', 'POST'],
       '/api/app/ai-literacy/attempt': ['GET'],
+      '/api/app/institute-knowledge/institutes': ['GET', 'POST'],
+      '/api/app/institute-knowledge/institute': ['GET'],
+      '/api/app/institute-knowledge/collections': ['GET', 'POST'],
+      '/api/app/institute-knowledge/collection': ['GET'],
+      '/api/app/institute-knowledge/records': ['GET', 'POST'],
+      '/api/app/institute-knowledge/record': ['GET'],
+      '/api/app/institute-knowledge/contributions': ['GET', 'POST'],
+      '/api/app/institute-knowledge/contribution': ['GET'],
+      '/api/app/institute-knowledge/preservation': ['GET', 'POST'],
+      '/api/app/institute-knowledge/event': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -891,7 +901,13 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/ai-literacy/course',
       '/api/app/ai-literacy/lesson',
       '/api/app/ai-literacy/exercise',
-      '/api/app/ai-literacy/attempt'
+      '/api/app/ai-literacy/attempt',
+      '/api/app/institute-knowledge/institute',
+      '/api/app/institute-knowledge/collection',
+      '/api/app/institute-knowledge/records',
+      '/api/app/institute-knowledge/record',
+      '/api/app/institute-knowledge/contribution',
+      '/api/app/institute-knowledge/event'
     ].includes(url.pathname)) {
     return null;
   }
@@ -2421,6 +2437,95 @@ function sanitizedMemberAppSearch(url) {
       return `?attempt_id=${encodeURIComponent(attemptId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?attempt_id=${encodeURIComponent(attemptId)}`;
+  }
+  if (url.pathname === '/api/app/institute-knowledge/records') {
+    const allowed = new Set(['q', 'institute_id', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    if (params.has('institute_id')) {
+      if (params.getAll('institute_id').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(params.get('institute_id'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (params.get('institute_id')) parts.push(`institute_id=${encodeURIComponent(params.get('institute_id'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/institute-knowledge/institute') {
+    const instituteId = params.get('institute_id');
+    if (!instituteId || params.getAll('institute_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(instituteId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?institute_id=${encodeURIComponent(instituteId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?institute_id=${encodeURIComponent(instituteId)}`;
+  }
+  if (url.pathname === '/api/app/institute-knowledge/collection') {
+    const collectionId = params.get('collection_id');
+    if (!collectionId || params.getAll('collection_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(collectionId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?collection_id=${encodeURIComponent(collectionId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?collection_id=${encodeURIComponent(collectionId)}`;
+  }
+  if (url.pathname === '/api/app/institute-knowledge/record') {
+    const recordId = params.get('record_id');
+    if (!recordId || params.getAll('record_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(recordId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?record_id=${encodeURIComponent(recordId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?record_id=${encodeURIComponent(recordId)}`;
+  }
+  if (url.pathname === '/api/app/institute-knowledge/contribution') {
+    const contributionId = params.get('contribution_id');
+    if (!contributionId || params.getAll('contribution_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(contributionId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?contribution_id=${encodeURIComponent(contributionId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?contribution_id=${encodeURIComponent(contributionId)}`;
+  }
+  if (url.pathname === '/api/app/institute-knowledge/event') {
+    const eventId = params.get('event_id');
+    if (!eventId || params.getAll('event_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(eventId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?event_id=${encodeURIComponent(eventId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?event_id=${encodeURIComponent(eventId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

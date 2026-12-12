@@ -48,6 +48,7 @@ import {
   getMemberFamilyPost,
   getMemberFamilyRelationship,
   getMemberFamilyReunion,
+  getMemberFamilyReunionExpense,
   getMemberFamilyReunionProposal,
   getMemberFamilyReunionRsvp,
   getMemberFamilyReunionVote,
@@ -67,6 +68,7 @@ import {
   listMemberArtisanTimeEntries,
   listMemberCatholicCatalog,
   listMemberFamilyInvitations,
+  listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
   listMemberMarketplaceListings,
   listMemberVaultDocumentVersions,
@@ -76,6 +78,8 @@ import {
   listMemberSandboxCheckouts,
   listMemberVault,
   proposeMemberFamilyReunionLocation,
+  recordMemberFamilyReunionExpense,
+  distributeMemberFamilyReunionExpense,
   quoteMemberCatholicCart,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
@@ -736,6 +740,93 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     () => rsvpMemberFamilyReunion(DB, contributor, {
       requestId: 'journey-family-reu-rsvp-02',
       reunionId: reunion.reunion_id
+    }),
+    (error) => error.status === 400
+  );
+  const emptyExpenses = await listMemberFamilyReunionExpenses(DB, contributor, reunion.reunion_id);
+  assert.equal(emptyExpenses.state, 'empty');
+  assert.equal(emptyExpenses.charged, false);
+  assert.equal(emptyExpenses.live_payment, false);
+  assert.equal(emptyExpenses.payment_moved, false);
+  await assert.rejects(
+    () => listMemberFamilyReunionExpenses(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyReunionExpense(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyReunionExpense(DB, contributor, 'fam-exp-missing-expense-000001'),
+    (error) => error.status === 404
+  );
+  const expense = await recordMemberFamilyReunionExpense(DB, contributor, {
+    requestId: 'journey-family-reu-exp-01',
+    reunionId: reunion.reunion_id,
+    label: 'Picnic food',
+    amountCents: 1000,
+    currencyCode: 'USD'
+  });
+  assert.equal(expense.label, 'Picnic food');
+  assert.equal(expense.status, 'RECORDED');
+  assert.equal(expense.amount_cents, 1000);
+  assert.equal(expense.currency_code, 'USD');
+  assert.equal(expense.charged, false);
+  assert.equal(expense.live_payment, false);
+  assert.equal(expense.payment_moved, false);
+  assert.equal(expense.faith_inferred, false);
+  assert.equal('account_subject' in expense, false);
+  const expenseDetail = await getMemberFamilyReunionExpense(DB, contributor, expense.expense_id);
+  assert.equal(expenseDetail.expense_id, expense.expense_id);
+  assert.equal(expenseDetail.status, 'RECORDED');
+  await assert.rejects(
+    () => recordMemberFamilyReunionExpense(DB, contributor, {
+      requestId: 'journey-family-reu-exp-eur',
+      reunionId: reunion.reunion_id,
+      label: 'Euro picnic',
+      amountCents: 1000,
+      currencyCode: 'EUR'
+    }),
+    (error) => error.status === 400
+  );
+  const listedExpenses = await listMemberFamilyReunionExpenses(DB, contributor, reunion.reunion_id);
+  assert.equal(listedExpenses.state, 'ready');
+  assert.equal(listedExpenses.items[0].expense_id, expense.expense_id);
+  const distributed = await distributeMemberFamilyReunionExpense(DB, contributor, {
+    requestId: 'journey-family-reu-exp-dist-01',
+    expenseId: expense.expense_id
+  });
+  assert.equal(distributed.status, 'DISTRIBUTED');
+  assert.equal(distributed.shares.length, 1);
+  assert.equal(distributed.shares[0].share_cents, 1000);
+  assert.equal(distributed.shares[0].self, true);
+  assert.equal('account_subject' in distributed.shares[0], false);
+  assert.equal(distributed.charged, false);
+  assert.equal(distributed.payment_moved, false);
+  const distributedDetail = await getMemberFamilyReunionExpense(DB, contributor, expense.expense_id);
+  assert.equal(distributedDetail.status, 'DISTRIBUTED');
+  await assert.rejects(
+    () => distributeMemberFamilyReunionExpense(DB, contributor, {
+      requestId: 'journey-family-reu-exp-dist-02',
+      expenseId: expense.expense_id
+    }),
+    (error) => error.status === 409
+  );
+  const unpaidReunion = await createMemberFamilyReunion(DB, contributor, {
+    requestId: 'journey-family-reunion-02',
+    familyId: family.family_id,
+    title: 'Unpaid reunion'
+  });
+  const unpaidExpense = await recordMemberFamilyReunionExpense(DB, contributor, {
+    requestId: 'journey-family-reu-exp-02',
+    reunionId: unpaidReunion.reunion_id,
+    label: 'Hall rental',
+    amountCents: 500
+  });
+  await assert.rejects(
+    () => distributeMemberFamilyReunionExpense(DB, contributor, {
+      requestId: 'journey-family-reu-exp-dist-03',
+      expenseId: unpaidExpense.expense_id
     }),
     (error) => error.status === 400
   );

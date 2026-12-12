@@ -756,6 +756,99 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: contributor.token}
   );
   assert.equal(reunionRsvpDetail.response.status, 200);
+  const emptyExpenses = await call(
+    env,
+    `/api/app/family/reunions/expenses?reunion_id=${reunion.payload.reunion_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(emptyExpenses.response.status, 200);
+  assert.equal(emptyExpenses.payload.state, 'empty');
+  assert.equal(emptyExpenses.payload.charged, false);
+  assert.equal(emptyExpenses.payload.payment_moved, false);
+  const expense = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-reu-exp-0001',
+      reunion_id: reunion.payload.reunion_id,
+      label: 'HTTP picnic food',
+      amount_cents: 1000,
+      currency_code: 'USD'
+    }
+  });
+  assert.equal(expense.response.status, 201);
+  assert.equal(expense.payload.label, 'HTTP picnic food');
+  assert.equal(expense.payload.status, 'RECORDED');
+  assert.equal(expense.payload.charged, false);
+  assert.equal(expense.payload.live_payment, false);
+  assert.equal(expense.payload.payment_moved, false);
+  assert.equal(expense.payload.faith_inferred, false);
+  const expenseDetail = await call(
+    env,
+    `/api/app/family/reunions/expense?expense_id=${expense.payload.expense_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(expenseDetail.response.status, 200);
+  assert.equal(expenseDetail.payload.amount_cents, 1000);
+  const listedExpenses = await call(
+    env,
+    `/api/app/family/reunions/expenses?reunion_id=${reunion.payload.reunion_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(listedExpenses.payload.state, 'ready');
+  const distributed = await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-reu-exp-dist-0001',
+      expense_id: expense.payload.expense_id
+    }
+  });
+  assert.equal(distributed.response.status, 201);
+  assert.equal(distributed.payload.status, 'DISTRIBUTED');
+  assert.equal(distributed.payload.shares.length, 1);
+  assert.equal(distributed.payload.shares[0].share_cents, 1000);
+  assert.equal(distributed.payload.shares[0].self, true);
+  assert.equal('account_subject' in distributed.payload.shares[0], false);
+  assert.equal(distributed.payload.charged, false);
+  assert.equal(distributed.payload.payment_moved, false);
+  const distributedDetail = await call(
+    env,
+    `/api/app/family/reunions/expense?expense_id=${expense.payload.expense_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(distributedDetail.response.status, 200);
+  assert.equal(distributedDetail.payload.status, 'DISTRIBUTED');
+  assert.equal((await call(env, '/api/app/family/reunions/expenses', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expense', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expense?expense_id=fam-exp-missing-expense-000001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-reu-exp-eur-0001',
+      reunion_id: reunion.payload.reunion_id,
+      label: 'HTTP euro picnic',
+      amount_cents: 1000,
+      currency_code: 'EUR'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/distribute?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-reu-exp-dist-0002',
+      expense_id: expense.payload.expense_id
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-reu-exp-dist-0003',
+      expense_id: expense.payload.expense_id
+    }
+  })).response.status, 409);
   assert.equal((await call(env, '/api/app/family/reunion', {token: contributor.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/family/reunion?reunion_id=fam-reu-missing-reunion-00001', {token: contributor.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/family/reunions', {token: contributor.token})).response.status, 400);

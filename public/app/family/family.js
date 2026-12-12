@@ -9,6 +9,7 @@ const inviteForm = document.getElementById('invite-form');
 const reunionForm = document.getElementById('reunion-form');
 const locationForm = document.getElementById('location-form');
 const reunionRsvpForm = document.getElementById('reunion-rsvp-form');
+const expenseForm = document.getElementById('expense-form');
 const familyPicker = document.getElementById('family-picker');
 let selectedFamilyId = '';
 let accountSubject = '';
@@ -26,7 +27,7 @@ function fillSelect(select, items, valueKey, labelKey) {
 
 function setFamilyId(familyId) {
   selectedFamilyId = familyId || '';
-  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm]) {
+  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm]) {
     if (!form) continue;
     form.hidden = !familyId;
     if (form.elements.family_id) form.elements.family_id.value = familyId || '';
@@ -92,7 +93,8 @@ async function openFamilyRecord(kind, id) {
     reunion: document.getElementById('reunion-result'),
     location: document.getElementById('location-result'),
     vote: document.getElementById('vote-result'),
-    reunionRsvp: document.getElementById('reunion-rsvp-result')
+    reunionRsvp: document.getElementById('reunion-rsvp-result'),
+    expense: document.getElementById('expense-result')
   };
   const panel = panels[kind];
   if (!panel) return;
@@ -108,7 +110,8 @@ async function openFamilyRecord(kind, id) {
     reunion: `/api/app/family/reunion?reunion_id=${encodeURIComponent(id)}`,
     location: `/api/app/family/reunions/location?proposal_id=${encodeURIComponent(id)}`,
     vote: `/api/app/family/reunions/vote?vote_id=${encodeURIComponent(id)}`,
-    reunionRsvp: `/api/app/family/reunions/rsvp?rsvp_id=${encodeURIComponent(id)}`
+    reunionRsvp: `/api/app/family/reunions/rsvp?rsvp_id=${encodeURIComponent(id)}`,
+    expense: `/api/app/family/reunions/expense?expense_id=${encodeURIComponent(id)}`
   };
   paintSurface(panel, 'loading', `Loading family ${kind}…`);
   const detail = await authorizedJson(paths[kind]);
@@ -204,6 +207,15 @@ async function openFamilyRecord(kind, id) {
     );
     return;
   }
+  if (kind === 'expense') {
+    const shares = (detail.payload.shares || []).length;
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.label} · ${detail.payload.amount_cents} ${detail.payload.currency_code} · ${detail.payload.status} · ${shares} share${shares === 1 ? '' : 's'}. Charged no. Payment is not moved.`
+    );
+    return;
+  }
   const comments = (detail.payload.comments || []).map((item) => item.body_text).filter(Boolean).join(' / ');
   paintSurface(
     panel,
@@ -223,10 +235,12 @@ async function renderMemberSurfaces(familyId, node) {
   fillSelect(commentForm?.elements.post_id, forum.payload?.items || [], 'post_id', 'title');
   fillSelect(locationForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   fillSelect(reunionRsvpForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
+  fillSelect(expenseForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   if (relationshipForm) relationshipForm.hidden = !(tree.payload?.people || []).length;
   if (commentForm) commentForm.hidden = !(forum.payload?.items || []).length;
   if (locationForm) locationForm.hidden = !(reunions.payload?.items || []).length;
   if (reunionRsvpForm) reunionRsvpForm.hidden = !(reunions.payload?.items || []).length;
+  if (expenseForm) expenseForm.hidden = !(reunions.payload?.items || []).length;
   const reunionList = document.getElementById('reunion-list');
   if (reunionList) {
     const kind = reunions.payload?.state === 'empty' || !reunions.response.ok ? (reunions.response.ok ? 'empty' : 'error') : 'ready';
@@ -238,6 +252,20 @@ async function renderMemberSurfaces(familyId, node) {
         : kind === 'error'
           ? (reunions.payload?.error || 'Family reunions could not be loaded.')
           : 'No family reunion is listed. Faith is never inferred. No payment runs.'
+    );
+  }
+  const expenseList = document.getElementById('expense-list');
+  if (expenseList) {
+    const expenses = (reunions.payload?.items || []).flatMap((item) => item.expenses || []);
+    const kind = !reunions.response.ok ? 'error' : expenses.length ? 'ready' : 'empty';
+    paintSurface(
+      expenseList,
+      kind,
+      kind === 'ready'
+        ? `${expenses.map((item) => `${item.label} (${item.status})`).join(', ')}. Charged no. Payment is not moved.`
+        : kind === 'error'
+          ? (reunions.payload?.error || 'Family reunion expenses could not be loaded.')
+          : 'No reunion expense is listed. Charged no. Payment is not moved.'
     );
   }
 
@@ -412,6 +440,45 @@ async function renderMemberSurfaces(familyId, node) {
       rsvpOpen.addEventListener('click', () => openFamilyRecord('reunionRsvp', entry.rsvp_id));
       row.append(rsvpOpen);
     }
+    for (const expense of item.expenses || []) {
+      const expenseRow = document.createElement('div');
+      expenseRow.className = 'action-row';
+      const expenseOpen = document.createElement('button');
+      expenseOpen.type = 'button';
+      expenseOpen.className = 'button light';
+      expenseOpen.textContent = `Open ${expense.label}`;
+      expenseOpen.addEventListener('click', () => openFamilyRecord('expense', expense.expense_id));
+      expenseRow.append(expenseOpen);
+      if (expense.status === 'RECORDED') {
+        const distribute = document.createElement('button');
+        distribute.type = 'button';
+        distribute.className = 'button light';
+        distribute.textContent = 'Distribute';
+        distribute.addEventListener('click', async () => {
+          distribute.disabled = true;
+          try {
+            const {response, payload} = await authorizedJson('/api/app/family/reunions/expenses/distribute', {
+              method: 'POST',
+              body: JSON.stringify({
+                request_id: requestId('family-reu-exp-dist'),
+                expense_id: expense.expense_id
+              })
+            });
+            if (!requireSession(response, payload)) return;
+            if (!response.ok) {
+              paintSurface(document.getElementById('expense-result'), 'error', payload?.error || 'The reunion expense could not be distributed.');
+              return;
+            }
+            await loadFamily();
+            if (payload.expense_id) await openFamilyRecord('expense', payload.expense_id);
+          } finally {
+            distribute.disabled = false;
+          }
+        });
+        expenseRow.append(distribute);
+      }
+      row.append(expenseRow);
+    }
     reunionItems.append(row);
   }
   if (!reunionItems.children.length) {
@@ -584,6 +651,7 @@ async function loadFamily() {
   if (params.get('proposal_id')) await openFamilyRecord('location', params.get('proposal_id'));
   if (params.get('vote_id')) await openFamilyRecord('vote', params.get('vote_id'));
   if (params.get('reunion_rsvp_id')) await openFamilyRecord('reunionRsvp', params.get('reunion_rsvp_id'));
+  if (params.get('expense_id')) await openFamilyRecord('expense', params.get('expense_id'));
 }
 
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
@@ -823,6 +891,35 @@ reunionRsvpForm?.addEventListener('submit', async (event) => {
     }
     await loadFamily();
     if (payload.rsvp_id) await openFamilyRecord('reunionRsvp', payload.rsvp_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+expenseForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = expenseForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/reunions/expenses', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-reu-exp'),
+        reunion_id: expenseForm.elements.reunion_id.value,
+        label: expenseForm.elements.label.value,
+        amount_cents: Number(expenseForm.elements.amount_cents.value),
+        currency_code: expenseForm.elements.currency_code.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('expense-result'), 'error', payload?.error || 'The reunion expense could not be saved.');
+      return;
+    }
+    expenseForm.elements.label.value = '';
+    expenseForm.elements.amount_cents.value = '';
+    await loadFamily();
+    if (payload.expense_id) await openFamilyRecord('expense', payload.expense_id);
   } finally {
     button.disabled = false;
   }

@@ -103,6 +103,14 @@
       <h2>Reunion RSVP</h2>
       <p id="reunion-rsvp-result-copy" data-surface-copy>No reunion RSVP is open. Faith is never inferred. No payment runs.</p>
     </section>
+    <section id="expense-list" class="panel" data-state="empty">
+      <h2>Reunion expenses</h2>
+      <p id="expense-list-copy" data-surface-copy>No reunion expense is listed. Charged no. Payment is not moved.</p>
+    </section>
+    <section id="expense-result" class="panel" data-state="empty">
+      <h2>Reunion expense</h2>
+      <p id="expense-result-copy" data-surface-copy>No reunion expense is open. Charged no. Payment is not moved.</p>
+    </section>
     <form id="person-form" class="panel" hidden>
       <h2>Add a family person</h2>
       <input type="hidden" name="family_id">
@@ -173,6 +181,16 @@
         </select>
       </label>
       <button class="button" type="submit">Save reunion RSVP</button>
+    </form>
+    <form id="expense-form" class="panel" hidden>
+      <h2>Record a reunion expense</h2>
+      <p>Sandbox split only. Amount is recorded in cents. No payment is taken or moved.</p>
+      <input type="hidden" name="family_id">
+      <input type="hidden" name="currency_code" value="USD">
+      <label>Reunion<select name="reunion_id" required></select></label>
+      <label>Label<input name="label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Amount in cents<input name="amount_cents" type="number" required min="1" max="100000000" step="1"></label>
+      <button class="button" type="submit">Save reunion expense</button>
     </form>
   </main>
   <script type="module" src="/app/family/family.js"></script>

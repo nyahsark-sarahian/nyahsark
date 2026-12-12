@@ -14,6 +14,10 @@ import {
   rsvpFamilyReunion,
   voteFamilyReunionLocation
 } from './family-reunion-service.js';
+import {
+  distributeFamilyReunionExpense,
+  recordFamilyReunionExpense
+} from './family-reunion-expense-service.js';
 import {listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
@@ -866,7 +870,35 @@ export async function createMemberFamilyRelationship(database, principal, input)
   }, memberActor(principal));
 }
 
-async function reunionRecord(database, space, reunionId) {
+function expensePayload(expense, reunion, shares, principalSubject) {
+  return {
+    state: 'ready',
+    faith_inferred: false,
+    charged: false,
+    live_payment: false,
+    payment_moved: false,
+    family_id: reunion.family_id,
+    family_name: reunion.family_name,
+    reunion_id: reunion.reunion_id,
+    reunion_title: reunion.title,
+    expense_id: expense.id,
+    label: expense.label,
+    amount_cents: Number(expense.amount_cents),
+    currency_code: expense.currency_code,
+    status: expense.status,
+    recorded_at: Number(expense.created_at),
+    shares: (shares || []).map((row) => ({
+      share_id: row.id,
+      share_cents: Number(row.share_cents),
+      self: row.account_subject === principalSubject,
+      faith_inferred: false,
+      charged: false,
+      payment_moved: false
+    }))
+  };
+}
+
+async function reunionRecord(database, space, reunionId, principalSubject) {
   const reunion = await database.prepare(
     `SELECT id,title,status,created_at FROM family_reunions WHERE id=? AND family_id=?`
   ).bind(reunionId, space.family_id).first();
@@ -883,6 +915,14 @@ async function reunionRecord(database, space, reunionId) {
     `SELECT id,response,guest_count,created_at FROM family_reunion_rsvps
      WHERE reunion_id=? ORDER BY created_at`
   ).bind(reunion.id).all();
+  const expenses = await database.prepare(
+    `SELECT id,label,amount_cents,currency_code,status,created_at FROM family_reunion_expenses
+     WHERE reunion_id=? ORDER BY created_at`
+  ).bind(reunion.id).all();
+  const shares = await database.prepare(
+    `SELECT id,expense_id,account_subject,share_cents FROM family_reunion_expense_shares
+     WHERE reunion_id=? ORDER BY created_at`
+  ).bind(reunion.id).all();
   const voteItems = (votes.results || []).map((row) => ({
     vote_id: row.id,
     proposal_id: row.proposal_id,
@@ -890,6 +930,12 @@ async function reunionRecord(database, space, reunionId) {
     recorded_at: Number(row.created_at),
     faith_inferred: false
   }));
+  const reunionView = {
+    family_id: space.family_id,
+    family_name: space.display_name,
+    reunion_id: reunion.id,
+    title: reunion.title
+  };
   return {
     state: 'ready',
     faith_inferred: false,
@@ -899,6 +945,8 @@ async function reunionRecord(database, space, reunionId) {
     title: reunion.title,
     status: reunion.status,
     recorded_at: Number(reunion.created_at),
+    charged: false,
+    payment_moved: false,
     proposals: (proposals.results || []).map((row) => ({
       proposal_id: row.id,
       location_label: row.location_label,
@@ -913,7 +961,13 @@ async function reunionRecord(database, space, reunionId) {
       guest_count: Number(row.guest_count),
       recorded_at: Number(row.created_at),
       faith_inferred: false
-    }))
+    })),
+    expenses: (expenses.results || []).map((row) => expensePayload(
+      row,
+      reunionView,
+      (shares.results || []).filter((item) => item.expense_id === row.id),
+      principalSubject
+    ))
   };
 }
 
@@ -926,7 +980,7 @@ export async function listMemberFamilyReunions(database, principal, familyId) {
   ).bind(space.family_id).all();
   const items = [];
   for (const row of rows.results || []) {
-    items.push(await reunionRecord(database, space, row.id));
+    items.push(await reunionRecord(database, space, row.id, principal.subject));
   }
   return {
     state: items.length ? 'ready' : 'empty',
@@ -943,7 +997,7 @@ export async function getMemberFamilyReunion(database, principal, reunionId) {
   const wanted = idValue(reunionId, 'Reunion');
   const listed = await listMemberFamily(database, principal);
   for (const space of listed.items || []) {
-    const found = await reunionRecord(database, space, wanted);
+    const found = await reunionRecord(database, space, wanted, principal.subject);
     if (found) return found;
   }
   fail(404, 'Family reunion not found');
@@ -1073,6 +1127,77 @@ export async function rsvpMemberFamilyReunion(database, principal, input) {
     accountSubject: principal.subject
   }, memberActor(principal));
   const detail = await getMemberFamilyReunionRsvp(database, principal, created.rsvp_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+function usdCents(value) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > 100000000) fail(400, 'Amount is invalid');
+  return value;
+}
+
+function usdCurrency(value) {
+  if (value == null || value === '') return 'USD';
+  if (value !== 'USD') fail(400, 'Currency is invalid');
+  return 'USD';
+}
+
+export async function listMemberFamilyReunionExpenses(database, principal, reunionId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const reunion = await getMemberFamilyReunion(database, principal, reunionId);
+  const items = reunion.expenses || [];
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    charged: false,
+    live_payment: false,
+    payment_moved: false,
+    family_id: reunion.family_id,
+    family_name: reunion.family_name,
+    reunion_id: reunion.reunion_id,
+    reunion_title: reunion.title,
+    items
+  };
+}
+
+export async function getMemberFamilyReunionExpense(database, principal, expenseId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(expenseId, 'Expense');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const reunions = await listMemberFamilyReunions(database, principal, space.family_id);
+    for (const reunion of reunions.items || []) {
+      const found = (reunion.expenses || []).find((item) => item.expense_id === wanted);
+      if (!found) continue;
+      return found;
+    }
+  }
+  fail(404, 'Family reunion expense not found');
+}
+
+export async function recordMemberFamilyReunionExpense(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const created = await recordFamilyReunionExpense(database, {
+    requestId: requestId(input?.requestId),
+    reunionId: idValue(input?.reunionId, 'Reunion'),
+    label: titleValue(input?.label, 'Expense label'),
+    amountCents: usdCents(input?.amountCents),
+    currencyCode: usdCurrency(input?.currencyCode)
+  }, memberActor(principal));
+  const detail = await getMemberFamilyReunionExpense(database, principal, created.expense_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+export async function distributeMemberFamilyReunionExpense(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const created = await distributeFamilyReunionExpense(database, {
+    requestId: requestId(input?.requestId),
+    expenseId: idValue(input?.expenseId, 'Expense')
+  }, memberActor(principal));
+  const detail = await getMemberFamilyReunionExpense(database, principal, created.expense_id);
   return {...detail, idempotent: created.idempotent};
 }
 

@@ -175,6 +175,10 @@ import {
   getMemberAccommodateProfile,
   getMemberAccommodateRequest,
   getMemberAccommodateResource,
+  getMemberFinanceAnomaly,
+  getMemberFinanceBatch,
+  getMemberFinanceFund,
+  getMemberFinanceReport,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -271,6 +275,10 @@ import {
   listMemberAccommodateProfiles,
   listMemberAccommodateRequests,
   listMemberAccommodateResources,
+  listMemberFinanceAnomalies,
+  listMemberFinanceBatches,
+  listMemberFinanceFunds,
+  listMemberFinanceReports,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -335,6 +343,11 @@ import {
   publishMemberAccommodateResource,
   recordMemberAccommodatePlan,
   submitMemberAccommodateRequest,
+  createMemberFinanceReport,
+  flagMemberFinanceAnomaly,
+  importMemberFinanceBatch,
+  registerMemberFinanceFund,
+  resolveMemberFinanceAnomaly,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -6581,6 +6594,224 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberAccommodateResource(DB, buyer, 'acc-res-missing-resource-0002'),
+    (error) => error.status === 404
+  );
+  const vacantFinanceFunds = await listMemberFinanceFunds(DB, buyer);
+  assert.equal(vacantFinanceFunds.state, 'empty');
+  await assert.rejects(
+    () => registerMemberFinanceFund(DB, buyer, {
+      requestId: 'journey-fin-fnd-0000002',
+      orgId: 'parish-fin-jrny-1',
+      publicSlug: 'building-fund-journey',
+      title: 'Building fund',
+      restrictionVersion: 'rest-v1',
+      restrictionSummary: 'Capital improvements only.'
+    }),
+    (error) => error.status === 403
+  );
+  const financeFund = await registerMemberFinanceFund(DB, ownerReady, {
+    requestId: 'journey-fin-fnd-0000001',
+    orgId: 'parish-fin-jrny-1',
+    publicSlug: 'building-fund-journey',
+    title: 'Building fund',
+    restrictionVersion: 'rest-v1',
+    restrictionSummary: 'Capital improvements only.'
+  });
+  assert.equal(financeFund.status, 'ACTIVE');
+  assert.equal(financeFund.silent_move_allowed, false);
+  const financeFundDetail = await getMemberFinanceFund(DB, buyer, financeFund.fund_id);
+  assert.equal(financeFundDetail.restriction_summary.includes('Capital'), true);
+  assert.equal('restriction_summary' in (await listMemberFinanceFunds(DB, buyer)).items[0], false);
+  const replayedFinanceFund = await registerMemberFinanceFund(DB, ownerReady, {
+    requestId: 'journey-fin-fnd-0000001',
+    orgId: 'parish-fin-jrny-1',
+    publicSlug: 'building-fund-journey',
+    title: 'Building fund',
+    restrictionVersion: 'rest-v1',
+    restrictionSummary: 'Capital improvements only.'
+  });
+  assert.equal(replayedFinanceFund.idempotent, true);
+  await assert.rejects(
+    () => registerMemberFinanceFund(DB, ownerReady, {
+      requestId: 'journey-fin-fnd-0000004',
+      orgId: 'parish-fin-jrny-1',
+      publicSlug: 'building-fund-journey',
+      title: 'Building fund copy',
+      restrictionVersion: 'rest-v1',
+      restrictionSummary: 'Capital improvements only.'
+    }),
+    (error) => error.status === 409
+  );
+  const vacantFinanceBatches = await listMemberFinanceBatches(DB, buyer);
+  assert.equal(vacantFinanceBatches.state, 'empty');
+  const journeyChecksum = 'b'.repeat(64);
+  await assert.rejects(
+    () => importMemberFinanceBatch(DB, buyer, {
+      requestId: 'journey-fin-bat-0000002',
+      orgId: 'parish-fin-jrny-1',
+      periodLabel: '2026-Q1',
+      sourceChecksum: journeyChecksum,
+      transactions: [{direction: 'INFLOW', amountCents: 5000, memo: 'Designated gift', fundId: financeFund.fund_id}]
+    }),
+    (error) => error.status === 403
+  );
+  const financeBatch = await importMemberFinanceBatch(DB, ownerReady, {
+    requestId: 'journey-fin-bat-0000001',
+    orgId: 'parish-fin-jrny-1',
+    periodLabel: '2026-Q1',
+    sourceChecksum: journeyChecksum,
+    transactions: [
+      {direction: 'INFLOW', amountCents: 5000, memo: 'Designated gift', fundId: financeFund.fund_id},
+      {direction: 'OUTFLOW', amountCents: 2000, memo: 'Approved capital invoice', fundId: financeFund.fund_id}
+    ]
+  });
+  assert.equal(financeBatch.status, 'IMPORTED');
+  assert.equal(financeBatch.money_moved, false);
+  const financeBatchDetail = await getMemberFinanceBatch(DB, buyer, financeBatch.batch_id);
+  assert.equal(financeBatchDetail.source_checksum, journeyChecksum);
+  assert.equal('source_checksum' in (await listMemberFinanceBatches(DB, buyer)).items[0], false);
+  const replayedFinanceBatch = await importMemberFinanceBatch(DB, ownerReady, {
+    requestId: 'journey-fin-bat-0000001',
+    orgId: 'parish-fin-jrny-1',
+    periodLabel: '2026-Q1',
+    sourceChecksum: journeyChecksum,
+    transactions: [
+      {direction: 'INFLOW', amountCents: 5000, memo: 'Designated gift', fundId: financeFund.fund_id},
+      {direction: 'OUTFLOW', amountCents: 2000, memo: 'Approved capital invoice', fundId: financeFund.fund_id}
+    ]
+  });
+  assert.equal(replayedFinanceBatch.idempotent, true);
+  const vacantFinanceReports = await listMemberFinanceReports(DB, buyer);
+  assert.equal(vacantFinanceReports.state, 'empty');
+  await assert.rejects(
+    () => createMemberFinanceReport(DB, buyer, {
+      requestId: 'journey-fin-rpt-0000002',
+      batchId: financeBatch.batch_id,
+      expectedInflowCents: 5000,
+      expectedOutflowCents: 2000
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => createMemberFinanceReport(DB, ownerReady, {
+      requestId: 'journey-fin-rpt-0000003',
+      batchId: financeBatch.batch_id,
+      expectedInflowCents: 5000,
+      expectedOutflowCents: 2000,
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberFinanceReport(DB, ownerReady, {
+      requestId: 'journey-fin-rpt-0000004',
+      batchId: financeBatch.batch_id,
+      expectedInflowCents: 4000,
+      expectedOutflowCents: 2000
+    }),
+    (error) => error.status === 409
+  );
+  const financeReport = await createMemberFinanceReport(DB, ownerReady, {
+    requestId: 'journey-fin-rpt-0000001',
+    batchId: financeBatch.batch_id,
+    expectedInflowCents: 5000,
+    expectedOutflowCents: 2000
+  });
+  assert.equal(financeReport.review_status, 'APPROVED');
+  assert.equal(financeReport.money_moved, false);
+  const financeReportDetail = await getMemberFinanceReport(DB, buyer, financeReport.report_id);
+  assert.equal(financeReportDetail.total_inflow_cents, 5000);
+  assert.equal('total_inflow_cents' in (await listMemberFinanceReports(DB, buyer)).items[0], false);
+  const replayedFinanceReport = await createMemberFinanceReport(DB, ownerReady, {
+    requestId: 'journey-fin-rpt-0000001',
+    batchId: financeBatch.batch_id,
+    expectedInflowCents: 5000,
+    expectedOutflowCents: 2000
+  });
+  assert.equal(replayedFinanceReport.idempotent, true);
+  const vacantFinanceAnomalies = await listMemberFinanceAnomalies(DB, buyer);
+  assert.equal(vacantFinanceAnomalies.state, 'empty');
+  await assert.rejects(
+    () => flagMemberFinanceAnomaly(DB, buyer, {
+      requestId: 'journey-fin-anm-0000002',
+      transactionId: financeBatch.transactions[1].transaction_id,
+      ruleVersion: 'rule-v1',
+      rationale: 'Outflow near threshold for capital review.'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => flagMemberFinanceAnomaly(DB, ownerReady, {
+      requestId: 'journey-fin-anm-0000003',
+      transactionId: financeBatch.transactions[1].transaction_id,
+      ruleVersion: 'rule-v1',
+      rationale: 'Automated accusation',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  const financeAnomaly = await flagMemberFinanceAnomaly(DB, ownerReady, {
+    requestId: 'journey-fin-anm-0000001',
+    transactionId: financeBatch.transactions[1].transaction_id,
+    ruleVersion: 'rule-v1',
+    rationale: 'Outflow near threshold for capital review.'
+  });
+  assert.equal(financeAnomaly.status, 'OPEN');
+  assert.equal(financeAnomaly.conclusive, false);
+  assert.equal(financeAnomaly.automated_accusation, false);
+  const financeAnomalyDetail = await getMemberFinanceAnomaly(DB, buyer, financeAnomaly.anomaly_id);
+  assert.equal(financeAnomalyDetail.rationale.includes('capital review'), true);
+  assert.equal('rationale' in (await listMemberFinanceAnomalies(DB, buyer)).items[0], false);
+  const replayedFinanceAnomaly = await flagMemberFinanceAnomaly(DB, ownerReady, {
+    requestId: 'journey-fin-anm-0000001',
+    transactionId: financeBatch.transactions[1].transaction_id,
+    ruleVersion: 'rule-v1',
+    rationale: 'Outflow near threshold for capital review.'
+  });
+  assert.equal(replayedFinanceAnomaly.idempotent, true);
+  await assert.rejects(
+    () => resolveMemberFinanceAnomaly(DB, buyer, {
+      requestId: 'journey-fin-res-0000002',
+      anomalyId: financeAnomaly.anomaly_id,
+      decision: 'EXPLAINED',
+      explanation: 'Invoice matched approved capital package.'
+    }),
+    (error) => error.status === 403
+  );
+  const resolvedFinanceAnomaly = await resolveMemberFinanceAnomaly(DB, ownerReady, {
+    requestId: 'journey-fin-res-0000001',
+    anomalyId: financeAnomaly.anomaly_id,
+    decision: 'EXPLAINED',
+    explanation: 'Invoice matched approved capital package.'
+  });
+  assert.equal(resolvedFinanceAnomaly.status, 'EXPLAINED');
+  assert.equal(resolvedFinanceAnomaly.automated_action, false);
+  await assert.rejects(
+    () => registerMemberFinanceFund(DB, ownerReady, {
+      requestId: 'journey-fin-fnd-0000005',
+      orgId: 'parish-fin-jrny-1',
+      publicSlug: 'hebrew-refused-fund',
+      title: 'Hebrew storefront is refused.',
+      restrictionVersion: 'rest-v1',
+      restrictionSummary: 'Capital improvements only.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => registerMemberFinanceFund(DB, ownerReady, {
+      requestId: 'journey-fin-fnd-0000006',
+      orgId: 'parish-fin-jrny-1',
+      publicSlug: 'photo-refused-fund',
+      title: 'Photos are refused.',
+      restrictionVersion: 'rest-v1',
+      restrictionSummary: 'Capital improvements only.',
+      photo: 'fund.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFinanceFund(DB, buyer, 'fin-fnd-missing-fund-0000002'),
     (error) => error.status === 404
   );
 });

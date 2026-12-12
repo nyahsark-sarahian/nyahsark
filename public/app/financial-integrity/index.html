@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox church financial integrity for Catholic reconciled reports, nonconclusive anomalies, and designated-fund restrictions. Money is not moved.">
+  <title>Church financial integrity | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-financial-integrity">
+  <a class="skip" href="#workspace">Skip to financial integrity</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/disability-accommodation">Disability accommodation</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 27 · Sandbox</p>
+    <h1>Church financial integrity</h1>
+    <p class="help">Review a reconciled Catholic report, flag a nonconclusive anomaly, and monitor designated-fund restrictions. Money is not moved. This is not live payment. Anomalies are not accusations. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading financial integrity…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading financial integrity…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="fund-form" class="panel" hidden>
+      <h2>Register a designated fund</h2>
+      <p>Owner-only. Silent moves are not allowed.</p>
+      <label>Organization id
+        <input name="org_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Restriction summary
+        <textarea name="restriction_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Register fund</button>
+    </form>
+    <section id="fund-list" class="panel" data-state="empty">
+      <h2>Designated funds</h2>
+      <p id="fund-list-copy" data-surface-copy>No designated funds are listed. Money is not moved.</p>
+    </section>
+    <section id="fund-result" class="panel" data-state="empty">
+      <h2>Fund</h2>
+      <p id="fund-result-copy" data-surface-copy>No designated fund is open.</p>
+    </section>
+    <form id="batch-form" class="panel" hidden>
+      <h2>Import a checksum batch</h2>
+      <p>Owner-only. Ledger metadata only. Money is not moved.</p>
+      <label>Organization id
+        <input name="org_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Period label
+        <input name="period_label" type="text" required minlength="1" maxlength="40">
+      </label>
+      <label>Source checksum
+        <input name="source_checksum" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}">
+      </label>
+      <label>Fund id
+        <input name="fund_id" type="text" minlength="8" maxlength="80">
+      </label>
+      <label>Inflow cents
+        <input name="inflow_cents" type="number" required min="1" step="1">
+      </label>
+      <label>Outflow cents
+        <input name="outflow_cents" type="number" required min="1" step="1">
+      </label>
+      <button class="button" type="submit">Import batch</button>
+    </form>
+    <section id="batch-list" class="panel" data-state="empty">
+      <h2>Import batches</h2>
+      <p id="batch-list-copy" data-surface-copy>No financial batches are listed. Money is not moved.</p>
+    </section>
+    <section id="batch-result" class="panel" data-state="empty">
+      <h2>Batch</h2>
+      <p id="batch-result-copy" data-surface-copy>No financial batch is open.</p>
+    </section>
+    <form id="report-form" class="panel" hidden>
+      <h2>Reconcile a report</h2>
+      <p>Imbalance blocks approval. Software does not move money.</p>
+      <label>Batch id
+        <input name="batch_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Expected inflow cents
+        <input name="expected_inflow_cents" type="number" required min="0" step="1">
+      </label>
+      <label>Expected outflow cents
+        <input name="expected_outflow_cents" type="number" required min="0" step="1">
+      </label>
+      <button class="button" type="submit">Create report</button>
+    </form>
+    <section id="report-list" class="panel" data-state="empty">
+      <h2>Reports</h2>
+      <p id="report-list-copy" data-surface-copy>No financial reports are listed.</p>
+    </section>
+    <section id="report-result" class="panel" data-state="empty">
+      <h2>Report</h2>
+      <p id="report-result-copy" data-surface-copy>No financial report is open.</p>
+    </section>
+    <form id="anomaly-form" class="panel" hidden>
+      <h2>Flag an anomaly</h2>
+      <p>Candidates are not accusations. Human resolution is required.</p>
+      <label>Transaction id
+        <input name="transaction_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Rationale
+        <textarea name="rationale" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Flag anomaly</button>
+    </form>
+    <form id="resolve-form" class="panel" hidden>
+      <h2>Resolve an anomaly</h2>
+      <p>Explain, dismiss, or escalate. Automated action is off.</p>
+      <label>Anomaly id
+        <input name="anomaly_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Decision
+        <select name="decision" required>
+          <option value="EXPLAINED">Explained</option>
+          <option value="DISMISSED">Dismissed</option>
+          <option value="ESCALATED">Escalated</option>
+        </select>
+      </label>
+      <label>Explanation
+        <textarea name="explanation" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Record resolution</button>
+    </form>
+    <section id="anomaly-list" class="panel" data-state="empty">
+      <h2>Anomalies</h2>
+      <p id="anomaly-list-copy" data-surface-copy>No anomalies are listed. This is not an accusation.</p>
+    </section>
+    <section id="anomaly-result" class="panel" data-state="empty">
+      <h2>Anomaly</h2>
+      <p id="anomaly-result-copy" data-surface-copy>No anomaly is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/financial-integrity/financial-integrity.js"></script>
+</body>
+</html>

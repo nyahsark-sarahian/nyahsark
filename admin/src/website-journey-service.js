@@ -155,6 +155,13 @@ import {
   recordAccommodationPlan,
   submitAccommodationRequest as submitDisabilityAccommodationRequest
 } from './disability-accommodation-service.js';
+import {
+  createFinancialReport,
+  flagFinancialAnomaly,
+  importFinancialBatch,
+  registerDesignatedFund,
+  resolveFinancialAnomaly
+} from './church-financial-integrity-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5300,6 +5307,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/seeker-ocia', title: 'Catholic seeker and OCIA', permission: 'app:ocia:read'});
   cards.push({href: '/app/assistance-triage', title: 'Parish assistance triage', permission: 'app:triage:read'});
   cards.push({href: '/app/disability-accommodation', title: 'Disability accommodation', permission: 'app:accommodate:read'});
+  cards.push({href: '/app/financial-integrity', title: 'Church financial integrity', permission: 'app:finance:read'});
   return cards;
 }
 
@@ -9780,6 +9788,382 @@ export async function publishMemberAccommodateResource(database, principal, inpu
   }
   return {
     ...mapMemberAccommodateResource(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const FINANCE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function financeFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    private: true,
+    money_moved: false,
+    live_payment: false,
+    payments_enabled: false,
+    kyc_live: false,
+    live_email: false,
+    email_sent: false,
+    file_uploaded: false,
+    live_storage: false,
+    autonomous: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    automated_accusation: false,
+    automated_action: false,
+    silent_move_allowed: false,
+    legal_copy: FINANCE_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberFinanceBatch(row, {includeChecksum = false, includeTransactions = false} = {}) {
+  const mapped = {
+    batch_id: row.batch_id || row.id,
+    org_id: row.org_id,
+    period_label: row.period_label,
+    status: row.status,
+    ...financeFlags()
+  };
+  if (includeChecksum) mapped.source_checksum = row.source_checksum;
+  if (includeTransactions) mapped.transactions = row.transactions || [];
+  return mapped;
+}
+
+function mapMemberFinanceReport(row, {includeTotals = false} = {}) {
+  const mapped = {
+    report_id: row.report_id || row.id,
+    batch_id: row.batch_id,
+    org_id: row.org_id,
+    review_status: row.review_status,
+    ...financeFlags()
+  };
+  if (includeTotals) {
+    mapped.total_inflow_cents = row.total_inflow_cents;
+    mapped.total_outflow_cents = row.total_outflow_cents;
+    mapped.variance_cents = row.variance_cents;
+    mapped.source_checksum = row.source_checksum;
+  }
+  return mapped;
+}
+
+function mapMemberFinanceAnomaly(row, {includeRationale = false} = {}) {
+  const mapped = {
+    anomaly_id: row.anomaly_id || row.id,
+    org_id: row.org_id,
+    transaction_id: row.transaction_id,
+    rule_version: row.rule_version,
+    conclusive: false,
+    status: row.status,
+    ...financeFlags()
+  };
+  if (includeRationale) {
+    mapped.rationale = row.rationale;
+    if (row.explanation) mapped.explanation = row.explanation;
+  }
+  return mapped;
+}
+
+function mapMemberFinanceFund(row, {includeRestriction = false, includeActivity = false} = {}) {
+  const mapped = {
+    fund_id: row.fund_id || row.id,
+    org_id: row.org_id,
+    public_slug: row.public_slug,
+    title: row.title,
+    restriction_version: row.restriction_version,
+    status: row.status,
+    ...financeFlags()
+  };
+  if (includeRestriction) mapped.restriction_summary = row.restriction_summary;
+  if (includeActivity) {
+    mapped.activity = row.activity || [];
+    mapped.balance_cents = row.balance_cents;
+    mapped.mismatch_review_required = Boolean(row.mismatch_review_required);
+  }
+  return mapped;
+}
+
+export async function listMemberFinanceBatches(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,org_id,period_label,status
+     FROM financial_import_batches ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberFinanceBatch(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...financeFlags(),
+    items
+  };
+}
+
+export async function getMemberFinanceBatch(database, principal, batchId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(batchId, 'Batch');
+  const row = await database.prepare(
+    `SELECT id,org_id,period_label,source_checksum,status
+     FROM financial_import_batches WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Financial import batch not found');
+  const txns = await database.prepare(
+    `SELECT id AS transaction_id,direction,amount_cents,memo,fund_id
+     FROM financial_transactions WHERE batch_id=? ORDER BY created_at,id`
+  ).bind(wanted).all();
+  return {
+    state: 'ready',
+    ...mapMemberFinanceBatch({...row, transactions: txns.results || []}, {
+      includeChecksum: true,
+      includeTransactions: true
+    })
+  };
+}
+
+export async function importMemberFinanceBatch(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  const transactions = Array.isArray(input?.transactions)
+    ? input.transactions.map((row) => ({
+      direction: row?.direction,
+      amountCents: row?.amountCents ?? row?.amount_cents,
+      memo: row?.memo,
+      fundId: row?.fundId ?? row?.fund_id
+    }))
+    : input?.transactions;
+  const result = await importFinancialBatch(database, {
+    requestId: input?.requestId,
+    orgId: input?.orgId || input?.org_id,
+    periodLabel: input?.periodLabel || input?.period_label,
+    sourceChecksum: input?.sourceChecksum || input?.source_checksum,
+    transactions
+  }, memberActor(principal));
+  return {
+    ...mapMemberFinanceBatch(result, {includeChecksum: true, includeTransactions: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberFinanceReports(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,batch_id,org_id,review_status
+     FROM financial_reports ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberFinanceReport(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...financeFlags(),
+    items
+  };
+}
+
+export async function getMemberFinanceReport(database, principal, reportId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(reportId, 'Report');
+  const row = await database.prepare(
+    `SELECT r.id,r.batch_id,r.org_id,r.total_inflow_cents,r.total_outflow_cents,r.variance_cents,r.review_status,
+            b.source_checksum
+     FROM financial_reports r
+     JOIN financial_import_batches b ON b.id=r.batch_id
+     WHERE r.id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Financial report not found');
+  return {state: 'ready', ...mapMemberFinanceReport(row, {includeTotals: true})};
+}
+
+export async function createMemberFinanceReport(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  if (input?.autonomous === true) fail(400, 'AI may not approve financial reports');
+  const result = await createFinancialReport(database, {
+    requestId: input?.requestId,
+    batchId: input?.batchId || input?.batch_id,
+    expectedInflowCents: input?.expectedInflowCents ?? input?.expected_inflow_cents,
+    expectedOutflowCents: input?.expectedOutflowCents ?? input?.expected_outflow_cents
+  }, memberActor(principal));
+  return {
+    ...mapMemberFinanceReport(result, {includeTotals: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberFinanceAnomalies(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,org_id,transaction_id,rule_version,status
+     FROM financial_anomaly_candidates ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberFinanceAnomaly(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...financeFlags(),
+    items
+  };
+}
+
+export async function getMemberFinanceAnomaly(database, principal, anomalyId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(anomalyId, 'Anomaly');
+  const row = await database.prepare(
+    `SELECT id,org_id,transaction_id,rule_version,rationale,status
+     FROM financial_anomaly_candidates WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Financial anomaly not found');
+  return {state: 'ready', ...mapMemberFinanceAnomaly(row, {includeRationale: true})};
+}
+
+export async function flagMemberFinanceAnomaly(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  if (input?.autonomous === true) fail(400, 'AI may not accuse financial anomalies');
+  const result = await flagFinancialAnomaly(database, {
+    requestId: input?.requestId,
+    transactionId: input?.transactionId || input?.transaction_id,
+    ruleVersion: input?.ruleVersion || input?.rule_version,
+    rationale: input?.rationale
+  }, memberActor(principal));
+  return {
+    ...mapMemberFinanceAnomaly(result, {includeRationale: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function resolveMemberFinanceAnomaly(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  if (input?.autonomous === true) fail(400, 'AI may not resolve financial anomalies');
+  const result = await resolveFinancialAnomaly(database, {
+    requestId: input?.requestId,
+    anomalyId: input?.anomalyId || input?.anomaly_id,
+    decision: input?.decision,
+    explanation: input?.explanation
+  }, memberActor(principal));
+  return {
+    ...mapMemberFinanceAnomaly(result, {includeRationale: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberFinanceFunds(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Fund query is invalid');
+    }
+  }
+  const rows = await database.prepare(
+    `SELECT id,org_id,public_slug,title,restriction_version,status
+     FROM designated_funds WHERE status='ACTIVE' ORDER BY title,id ASC LIMIT 20`
+  ).all();
+  const needle = typeof query === 'string' ? query.normalize('NFKC').trim().toLowerCase() : '';
+  const items = (rows.results || [])
+    .filter((row) => {
+      if (!needle) return true;
+      return `${row.title} ${row.public_slug}`.toLowerCase().includes(needle);
+    })
+    .map((row) => mapMemberFinanceFund(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...financeFlags(),
+    items
+  };
+}
+
+export async function getMemberFinanceFund(database, principal, fundId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(fundId, 'Fund');
+  const row = await database.prepare(
+    `SELECT id,org_id,public_slug,title,restriction_version,restriction_summary,status
+     FROM designated_funds WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Designated fund not found');
+  const txns = await database.prepare(
+    `SELECT id AS transaction_id,direction,amount_cents,memo,batch_id
+     FROM financial_transactions WHERE fund_id=? ORDER BY created_at,id`
+  ).bind(wanted).all();
+  let inflow = 0;
+  let outflow = 0;
+  const activity = txns.results || [];
+  for (const txn of activity) {
+    if (txn.direction === 'INFLOW') inflow += txn.amount_cents;
+    else outflow += txn.amount_cents;
+  }
+  return {
+    state: 'ready',
+    ...mapMemberFinanceFund({
+      ...row,
+      activity,
+      balance_cents: inflow - outflow,
+      mismatch_review_required: activity.some((txn) => !txn.batch_id)
+    }, {includeRestriction: true, includeActivity: true})
+  };
+}
+
+export async function registerMemberFinanceFund(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:finance:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  let result;
+  try {
+    result = await registerDesignatedFund(database, {
+      requestId: input?.requestId,
+      orgId: input?.orgId || input?.org_id,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      restrictionVersion: input?.restrictionVersion || input?.restriction_version,
+      restrictionSummary: input?.restrictionSummary || input?.restriction_summary
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Designated fund already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberFinanceFund(result, {includeRestriction: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

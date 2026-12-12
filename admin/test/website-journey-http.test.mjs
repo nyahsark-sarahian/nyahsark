@@ -7982,6 +7982,238 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       request_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/funds', {token: buyer.token})).payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/financial-integrity/funds', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fin-fnd-000000002',
+      org_id: 'parish-fin-http-01',
+      public_slug: 'building-fund-http',
+      title: 'Building fund',
+      restriction_version: 'rest-v1',
+      restriction_summary: 'Capital improvements only.'
+    }
+  })).response.status, 403);
+  const financeFund = await call(env, '/api/app/financial-integrity/funds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-fnd-000000001',
+      org_id: 'parish-fin-http-01',
+      public_slug: 'building-fund-http',
+      title: 'Building fund',
+      restriction_version: 'rest-v1',
+      restriction_summary: 'Capital improvements only.'
+    }
+  });
+  assert.equal(financeFund.response.status, 201);
+  assert.equal(financeFund.payload.silent_move_allowed, false);
+  const financeFundDetail = await call(
+    env,
+    `/api/app/financial-integrity/fund?fund_id=${financeFund.payload.fund_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(financeFundDetail.response.status, 200);
+  assert.equal(financeFundDetail.payload.restriction_summary.includes('Capital'), true);
+  assert.equal('restriction_summary' in (await call(env, '/api/app/financial-integrity/funds', {token: buyer.token})).payload.items[0], false);
+  const replayedFinanceFund = await call(env, '/api/app/financial-integrity/funds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-fnd-000000001',
+      org_id: 'parish-fin-http-01',
+      public_slug: 'building-fund-http',
+      title: 'Building fund',
+      restriction_version: 'rest-v1',
+      restriction_summary: 'Capital improvements only.'
+    }
+  });
+  assert.equal(replayedFinanceFund.response.status, 200);
+  assert.equal(replayedFinanceFund.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/financial-integrity/funds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-fnd-000000004',
+      org_id: 'parish-fin-http-01',
+      public_slug: 'building-fund-http',
+      title: 'Building fund copy',
+      restriction_version: 'rest-v1',
+      restriction_summary: 'Capital improvements only.'
+    }
+  })).response.status, 409);
+  const httpChecksum = 'a'.repeat(64);
+  const financeBatch = await call(env, '/api/app/financial-integrity/batches', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-bat-000000001',
+      org_id: 'parish-fin-http-01',
+      period_label: '2026-Q1',
+      source_checksum: httpChecksum,
+      transactions: [
+        {direction: 'INFLOW', amount_cents: 5000, memo: 'Designated gift', fund_id: financeFund.payload.fund_id},
+        {direction: 'OUTFLOW', amount_cents: 2000, memo: 'Approved capital invoice', fund_id: financeFund.payload.fund_id}
+      ]
+    }
+  });
+  assert.equal(financeBatch.response.status, 201);
+  assert.equal(financeBatch.payload.money_moved, false);
+  const financeBatchDetail = await call(
+    env,
+    `/api/app/financial-integrity/batch?batch_id=${financeBatch.payload.batch_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(financeBatchDetail.response.status, 200);
+  assert.equal(financeBatchDetail.payload.source_checksum, httpChecksum);
+  assert.equal('source_checksum' in (await call(env, '/api/app/financial-integrity/batches', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/financial-integrity/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fin-rpt-000000002',
+      batch_id: financeBatch.payload.batch_id,
+      expected_inflow_cents: 5000,
+      expected_outflow_cents: 2000
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/financial-integrity/reports', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-rpt-000000003',
+      batch_id: financeBatch.payload.batch_id,
+      expected_inflow_cents: 5000,
+      expected_outflow_cents: 2000,
+      autonomous: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/reports', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-rpt-000000004',
+      batch_id: financeBatch.payload.batch_id,
+      expected_inflow_cents: 4000,
+      expected_outflow_cents: 2000
+    }
+  })).response.status, 409);
+  const financeReport = await call(env, '/api/app/financial-integrity/reports', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-rpt-000000001',
+      batch_id: financeBatch.payload.batch_id,
+      expected_inflow_cents: 5000,
+      expected_outflow_cents: 2000
+    }
+  });
+  assert.equal(financeReport.response.status, 201);
+  assert.equal(financeReport.payload.review_status, 'APPROVED');
+  const financeReportDetail = await call(
+    env,
+    `/api/app/financial-integrity/report?report_id=${financeReport.payload.report_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(financeReportDetail.response.status, 200);
+  assert.equal(financeReportDetail.payload.total_inflow_cents, 5000);
+  assert.equal('total_inflow_cents' in (await call(env, '/api/app/financial-integrity/reports', {token: buyer.token})).payload.items[0], false);
+  const replayedFinanceReport = await call(env, '/api/app/financial-integrity/reports', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-rpt-000000001',
+      batch_id: financeBatch.payload.batch_id,
+      expected_inflow_cents: 5000,
+      expected_outflow_cents: 2000
+    }
+  });
+  assert.equal(replayedFinanceReport.response.status, 200);
+  assert.equal(replayedFinanceReport.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fin-anm-000000002',
+      transaction_id: financeBatch.payload.transactions[1].transaction_id,
+      rule_version: 'rule-v1',
+      rationale: 'Outflow near threshold for capital review.'
+    }
+  })).response.status, 403);
+  const financeAnomaly = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-anm-000000001',
+      transaction_id: financeBatch.payload.transactions[1].transaction_id,
+      rule_version: 'rule-v1',
+      rationale: 'Outflow near threshold for capital review.'
+    }
+  });
+  assert.equal(financeAnomaly.response.status, 201);
+  assert.equal(financeAnomaly.payload.conclusive, false);
+  const financeAnomalyDetail = await call(
+    env,
+    `/api/app/financial-integrity/anomaly?anomaly_id=${financeAnomaly.payload.anomaly_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(financeAnomalyDetail.response.status, 200);
+  assert.equal(financeAnomalyDetail.payload.rationale.includes('capital review'), true);
+  assert.equal('rationale' in (await call(env, '/api/app/financial-integrity/anomalies', {token: buyer.token})).payload.items[0], false);
+  const resolvedFinanceAnomaly = await call(env, '/api/app/financial-integrity/anomalies/resolve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-res-000000001',
+      anomaly_id: financeAnomaly.payload.anomaly_id,
+      decision: 'EXPLAINED',
+      explanation: 'Invoice matched approved capital package.'
+    }
+  });
+  assert.equal(resolvedFinanceAnomaly.response.status, 201);
+  assert.equal(resolvedFinanceAnomaly.payload.status, 'EXPLAINED');
+  assert.equal((await call(
+    env,
+    `/api/app/financial-integrity/fund?fund_id=${financeFund.payload.fund_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/financial-integrity/funds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-fnd-000000006',
+      org_id: 'parish-fin-http-01',
+      public_slug: 'photo-refused-fund',
+      title: 'Photos are refused.',
+      restriction_version: 'rest-v1',
+      restriction_summary: 'Capital improvements only.',
+      photo: 'fund.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/fund', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/fund?fund_id=fin-fnd-missing-fund-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-bat-000000005',
+      org_id: 'parish-fin-http-01',
+      period_label: '2026-Q1',
+      source_checksum: httpChecksum,
+      transactions: [{direction: 'INFLOW', amount_cents: 1000, memo: 'Extra query is refused.'}]
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/reports?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fin-rpt-000000005',
+      batch_id: financeBatch.payload.batch_id,
+      expected_inflow_cents: 5000,
+      expected_outflow_cents: 2000
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

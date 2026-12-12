@@ -344,6 +344,15 @@ function publicRoute(pathname, method) {
       '/api/app/disability-accommodation/appeals': ['POST'],
       '/api/app/disability-accommodation/resources': ['GET', 'POST'],
       '/api/app/disability-accommodation/resource': ['GET'],
+      '/api/app/financial-integrity/batches': ['GET', 'POST'],
+      '/api/app/financial-integrity/batch': ['GET'],
+      '/api/app/financial-integrity/reports': ['GET', 'POST'],
+      '/api/app/financial-integrity/report': ['GET'],
+      '/api/app/financial-integrity/anomalies': ['GET', 'POST'],
+      '/api/app/financial-integrity/anomaly': ['GET'],
+      '/api/app/financial-integrity/anomalies/resolve': ['POST'],
+      '/api/app/financial-integrity/funds': ['GET', 'POST'],
+      '/api/app/financial-integrity/fund': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -855,7 +864,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/disability-accommodation/request',
       '/api/app/disability-accommodation/plan',
       '/api/app/disability-accommodation/resource',
-      '/api/app/disability-accommodation/resources'
+      '/api/app/disability-accommodation/resources',
+      '/api/app/financial-integrity/batch',
+      '/api/app/financial-integrity/report',
+      '/api/app/financial-integrity/anomaly',
+      '/api/app/financial-integrity/fund',
+      '/api/app/financial-integrity/funds'
     ].includes(url.pathname)) {
     return null;
   }
@@ -2204,6 +2218,77 @@ function sanitizedMemberAppSearch(url) {
       return `?resource_id=${encodeURIComponent(resourceId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?resource_id=${encodeURIComponent(resourceId)}`;
+  }
+  if (url.pathname === '/api/app/financial-integrity/funds') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/financial-integrity/batch') {
+    const batchId = params.get('batch_id');
+    if (!batchId || params.getAll('batch_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(batchId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?batch_id=${encodeURIComponent(batchId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?batch_id=${encodeURIComponent(batchId)}`;
+  }
+  if (url.pathname === '/api/app/financial-integrity/report') {
+    const reportId = params.get('report_id');
+    if (!reportId || params.getAll('report_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reportId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?report_id=${encodeURIComponent(reportId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?report_id=${encodeURIComponent(reportId)}`;
+  }
+  if (url.pathname === '/api/app/financial-integrity/anomaly') {
+    const anomalyId = params.get('anomaly_id');
+    if (!anomalyId || params.getAll('anomaly_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(anomalyId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?anomaly_id=${encodeURIComponent(anomalyId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?anomaly_id=${encodeURIComponent(anomalyId)}`;
+  }
+  if (url.pathname === '/api/app/financial-integrity/fund') {
+    const fundId = params.get('fund_id');
+    if (!fundId || params.getAll('fund_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(fundId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?fund_id=${encodeURIComponent(fundId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?fund_id=${encodeURIComponent(fundId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

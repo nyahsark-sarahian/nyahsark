@@ -331,6 +331,19 @@ import {
   publishMemberAccommodateResource,
   recordMemberAccommodatePlan,
   submitMemberAccommodateRequest,
+  createMemberFinanceReport,
+  flagMemberFinanceAnomaly,
+  getMemberFinanceAnomaly,
+  getMemberFinanceBatch,
+  getMemberFinanceFund,
+  getMemberFinanceReport,
+  importMemberFinanceBatch,
+  listMemberFinanceAnomalies,
+  listMemberFinanceBatches,
+  listMemberFinanceFunds,
+  listMemberFinanceReports,
+  registerMemberFinanceFund,
+  resolveMemberFinanceAnomaly,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -612,7 +625,16 @@ const MEMBER_PATHS = new Set([
   '/api/app/disability-accommodation/plan',
   '/api/app/disability-accommodation/appeals',
   '/api/app/disability-accommodation/resources',
-  '/api/app/disability-accommodation/resource'
+  '/api/app/disability-accommodation/resource',
+  '/api/app/financial-integrity/batches',
+  '/api/app/financial-integrity/batch',
+  '/api/app/financial-integrity/reports',
+  '/api/app/financial-integrity/report',
+  '/api/app/financial-integrity/anomalies',
+  '/api/app/financial-integrity/anomaly',
+  '/api/app/financial-integrity/anomalies/resolve',
+  '/api/app/financial-integrity/funds',
+  '/api/app/financial-integrity/fund'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -777,7 +799,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/disability-accommodation/request',
   '/api/app/disability-accommodation/plan',
   '/api/app/disability-accommodation/resource',
-  '/api/app/disability-accommodation/resources'
+  '/api/app/disability-accommodation/resources',
+  '/api/app/financial-integrity/batch',
+  '/api/app/financial-integrity/report',
+  '/api/app/financial-integrity/anomaly',
+  '/api/app/financial-integrity/fund',
+  '/api/app/financial-integrity/funds'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -879,7 +906,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/disability-accommodation/request',
   '/api/app/disability-accommodation/plan',
   '/api/app/disability-accommodation/resource',
-  '/api/app/disability-accommodation/resources'
+  '/api/app/disability-accommodation/resources',
+  '/api/app/financial-integrity/batch',
+  '/api/app/financial-integrity/report',
+  '/api/app/financial-integrity/anomaly',
+  '/api/app/financial-integrity/fund',
+  '/api/app/financial-integrity/funds'
 ]);
 
 function equalSecret(provided, expected) {
@@ -4721,6 +4753,187 @@ async function dispatchMember(request, env, url) {
       accessibilityMetadata: body.accessibility_metadata,
       versionLabel: body.version_label,
       rightsStatus: body.rights_status,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/batches') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFinanceBatches(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/batch') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFinanceBatch(
+      env.DB,
+      principal,
+      url.searchParams.get('batch_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/financial-integrity/batches') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await importMemberFinanceBatch(env.DB, principal, {
+      requestId: body.request_id,
+      orgId: body.org_id,
+      periodLabel: body.period_label,
+      sourceChecksum: body.source_checksum,
+      transactions: body.transactions,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/reports') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFinanceReports(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/report') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFinanceReport(
+      env.DB,
+      principal,
+      url.searchParams.get('report_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/financial-integrity/reports') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFinanceReport(env.DB, principal, {
+      requestId: body.request_id,
+      batchId: body.batch_id,
+      expectedInflowCents: body.expected_inflow_cents,
+      expectedOutflowCents: body.expected_outflow_cents,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/anomalies') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFinanceAnomalies(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/anomaly') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFinanceAnomaly(
+      env.DB,
+      principal,
+      url.searchParams.get('anomaly_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/financial-integrity/anomalies') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await flagMemberFinanceAnomaly(env.DB, principal, {
+      requestId: body.request_id,
+      transactionId: body.transaction_id,
+      ruleVersion: body.rule_version,
+      rationale: body.rationale,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/financial-integrity/anomalies/resolve') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await resolveMemberFinanceAnomaly(env.DB, principal, {
+      requestId: body.request_id,
+      anomalyId: body.anomaly_id,
+      decision: body.decision,
+      explanation: body.explanation,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/funds') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFinanceFunds(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/fund') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFinanceFund(
+      env.DB,
+      principal,
+      url.searchParams.get('fund_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/financial-integrity/funds') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberFinanceFund(env.DB, principal, {
+      requestId: body.request_id,
+      orgId: body.org_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      restrictionVersion: body.restriction_version,
+      restrictionSummary: body.restriction_summary,
       photo: body.photo,
       image: body.image,
       file: body.file,

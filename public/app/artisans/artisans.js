@@ -157,6 +157,42 @@ function fillSkillsEnrollForm(programs) {
   form.hidden = select.options.length < 2;
 }
 
+function fillSkillsModuleForm(programs) {
+  const form = document.getElementById('skills-module-form');
+  if (!form) return;
+  const select = form.elements.namedItem('program_id');
+  while (select.options.length > 1) select.remove(1);
+  for (const item of programs || []) {
+    const option = document.createElement('option');
+    option.value = item.program_id;
+    option.textContent = item.title;
+    select.append(option);
+  }
+  form.hidden = select.options.length < 2;
+}
+
+function fillSkillsProgressForm(enrollments, modules) {
+  const form = document.getElementById('skills-progress-form');
+  if (!form) return;
+  const enrollmentSelect = form.elements.namedItem('enrollment_id');
+  const moduleSelect = form.elements.namedItem('module_id');
+  while (enrollmentSelect.options.length > 1) enrollmentSelect.remove(1);
+  while (moduleSelect.options.length > 1) moduleSelect.remove(1);
+  for (const item of enrollments || []) {
+    const option = document.createElement('option');
+    option.value = item.enrollment_id;
+    option.textContent = item.status;
+    enrollmentSelect.append(option);
+  }
+  for (const item of modules || []) {
+    const option = document.createElement('option');
+    option.value = item.module_id;
+    option.textContent = `${item.title} (${item.step_order})`;
+    moduleSelect.append(option);
+  }
+  form.hidden = enrollmentSelect.options.length < 2 || moduleSelect.options.length < 2;
+}
+
 async function loadProfile() {
   const panel = document.getElementById('profile-history');
   paintSurface(panel, 'loading', 'Loading private profile…');
@@ -408,6 +444,7 @@ async function loadSkillsProgramList() {
       : `${notes}. Identity verification stays disabled. Punitive grading stays off.`
   );
   fillSkillsEnrollForm(listed.payload.items);
+  fillSkillsModuleForm(listed.payload.items);
   return listed.payload;
 }
 
@@ -445,6 +482,82 @@ async function loadSkillsEnrollmentList() {
     kind === 'empty'
       ? 'No skills enrollments yet. Identity verification stays disabled. Punitive grading stays off.'
       : `${listed.payload.items.length} enrollments. Identity verification stays disabled. Punitive grading stays off.`
+  );
+}
+
+async function loadSkillsModuleList() {
+  const panel = document.getElementById('skills-module-list');
+  paintSurface(panel, 'loading', 'Loading skills modules…');
+  const listed = await authorizedJson('/api/app/artisan/skills/modules');
+  if (!requireSession(listed.response, listed.payload)) return listed.payload;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Skills modules could not be loaded.');
+    return listed.payload;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  const notes = (listed.payload.items || []).map((item) => item.title).join(', ');
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No skills modules yet. Identity verification stays disabled. Punitive grading stays off.'
+      : `${notes}. Identity verification stays disabled. Punitive grading stays off.`
+  );
+  return listed.payload;
+}
+
+async function openSkillsModule(moduleId) {
+  const panel = document.getElementById('skills-module-history');
+  paintSurface(panel, 'loading', 'Loading skills module…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/skills/module?module_id=${encodeURIComponent(moduleId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Skills module could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title} step ${detail.payload.step_order}. Punitive grading stays off. Faith is never inferred. Identity verification stays disabled.`
+  );
+}
+
+async function loadSkillsProgressList() {
+  const panel = document.getElementById('skills-progress-list');
+  paintSurface(panel, 'loading', 'Loading skills progress…');
+  const listed = await authorizedJson('/api/app/artisan/skills/progress');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Skills progress could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No skills progress yet. Identity verification stays disabled. Punitive grading stays off.'
+      : `${listed.payload.items.length} progress rows. Identity verification stays disabled. Punitive grading stays off.`
+  );
+}
+
+async function openSkillsProgress(progressId) {
+  const panel = document.getElementById('skills-progress-history');
+  paintSurface(panel, 'loading', 'Loading skills progress…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/skills/progress/item?progress_id=${encodeURIComponent(progressId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Skills progress could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.status}. Punitive grading stays off. Faith is never inferred. Identity verification stays disabled.`
   );
 }
 
@@ -605,6 +718,8 @@ async function loadWorkspace() {
   const abilityForm = document.getElementById('ability-form');
   const skillsProgramForm = document.getElementById('skills-program-form');
   const skillsEnrollForm = document.getElementById('skills-enroll-form');
+  const skillsModuleForm = document.getElementById('skills-module-form');
+  const skillsProgressForm = document.getElementById('skills-progress-form');
   const profileForm = document.getElementById('profile-form');
   if (timeForm) timeForm.hidden = true;
   if (helpForm) helpForm.hidden = true;
@@ -617,6 +732,8 @@ async function loadWorkspace() {
   if (abilityForm) abilityForm.hidden = true;
   if (skillsProgramForm) skillsProgramForm.hidden = true;
   if (skillsEnrollForm) skillsEnrollForm.hidden = true;
+  if (skillsModuleForm) skillsModuleForm.hidden = true;
+  if (skillsProgressForm) skillsProgressForm.hidden = true;
   if (profileForm) profileForm.hidden = true;
   if (payload.state === 'empty') {
     if (profileForm) profileForm.hidden = false;
@@ -639,6 +756,8 @@ async function loadWorkspace() {
     await loadInstructionList();
     await loadSkillsProgramList();
     await loadSkillsEnrollmentList();
+    await loadSkillsModuleList();
+    await loadSkillsProgressList();
     return;
   }
   fillTimeForm(payload.assignments);
@@ -769,7 +888,13 @@ async function loadWorkspace() {
   await loadAbilityList();
   await loadInstructionList();
   await loadSkillsProgramList();
+  const enrollments = await authorizedJson('/api/app/artisan/skills/enrollments');
   await loadSkillsEnrollmentList();
+  const modules = await loadSkillsModuleList();
+  if (enrollments.response.ok) {
+    fillSkillsProgressForm(enrollments.payload.items, modules?.items);
+  }
+  await loadSkillsProgressList();
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
@@ -781,6 +906,8 @@ async function loadWorkspace() {
   if (params.get('pack_id')) await openInstruction(params.get('pack_id'));
   if (params.get('program_id')) await openSkillsProgram(params.get('program_id'));
   if (params.get('enrollment_id')) await openSkillsEnrollment(params.get('enrollment_id'));
+  if (params.get('module_id')) await openSkillsModule(params.get('module_id'));
+  if (params.get('progress_id')) await openSkillsProgress(params.get('progress_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
@@ -1002,6 +1129,64 @@ document.getElementById('skills-program-form')?.addEventListener('submit', async
     }
     await loadWorkspace();
     if (result.program_id) await openSkillsProgram(result.program_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('skills-module-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const body = {
+      request_id: requestId('artisan-skm'),
+      program_id: form.elements.namedItem('program_id').value,
+      step_order: Number(form.elements.namedItem('step_order').value),
+      title: form.elements.namedItem('title').value,
+      body_summary: form.elements.namedItem('body_summary').value
+    };
+    const milestone = form.elements.namedItem('optional_milestone_label').value;
+    if (milestone) body.optional_milestone_label = milestone;
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/skills/modules', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('skills-module-history'), 'error', result?.error || 'The skills module could not be saved.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.module_id) await openSkillsModule(result.module_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('skills-progress-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/skills/progress', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-skg'),
+        enrollment_id: form.elements.namedItem('enrollment_id').value,
+        module_id: form.elements.namedItem('module_id').value,
+        status: form.elements.namedItem('status').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('skills-progress-history'), 'error', result?.error || 'The skills progress could not be saved.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.progress_id) await openSkillsProgress(result.progress_id);
   } finally {
     submit.disabled = false;
   }

@@ -286,6 +286,14 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Enroll in skills program/);
   assert.match(artisan, /\/api\/app\/artisan\/skills\/enrollments/);
   assert.match(artisan, /\/api\/app\/artisan\/skills\/enrollment/);
+  assert.match(artisan, /skills-module-form/);
+  assert.match(artisan, /Add skills module/);
+  assert.match(artisan, /\/api\/app\/artisan\/skills\/modules/);
+  assert.match(artisan, /\/api\/app\/artisan\/skills\/module/);
+  assert.match(artisan, /skills-progress-form/);
+  assert.match(artisan, /Record skills progress/);
+  assert.match(artisan, /\/api\/app\/artisan\/skills\/progress/);
+  assert.match(artisan, /\/api\/app\/artisan\/skills\/progress\/item/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -667,6 +675,42 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(skillsEnrollment.status, 200);
   assert.equal(new URL(observed.url).search, '?enrollment_id=artisan-ske-enroll-000000001');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/enrollment?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/modules?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const skillsModulesPost = await proxyPublicRequest(request('/api/app/artisan/skills/modules', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(skillsModulesPost.status, 200);
+  const skillsModule = await proxyPublicRequest(
+    request('/api/app/artisan/skills/module?module_id=artisan-skm-module-0000000001'),
+    env
+  );
+  assert.equal(skillsModule.status, 200);
+  assert.equal(new URL(observed.url).search, '?module_id=artisan-skm-module-0000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/module?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/progress?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const skillsProgressPost = await proxyPublicRequest(request('/api/app/artisan/skills/progress', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(skillsProgressPost.status, 200);
+  const skillsProgress = await proxyPublicRequest(
+    request('/api/app/artisan/skills/progress/item?progress_id=artisan-skg-progress-00000001'),
+    env
+  );
+  assert.equal(skillsProgress.status, 200);
+  assert.equal(new URL(observed.url).search, '?progress_id=artisan-skg-progress-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/progress/item?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

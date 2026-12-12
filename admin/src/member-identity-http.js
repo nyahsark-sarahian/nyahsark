@@ -33,10 +33,12 @@ import {
   createMemberArtisanHelpRequest,
   createMemberArtisanInstructionPack,
   createMemberArtisanProfile,
+  addMemberArtisanSkillsModule,
   enrollMemberArtisanSkills,
   linkMemberArtisanAbility,
   publishMemberArtisanInstructionPack,
   publishMemberArtisanSkillsProgram,
+  recordMemberArtisanSkillsProgress,
   requestMemberArtisanScheduleChange,
   createMemberArtisanScheduleEntry,
   createMemberArtisanSubmission,
@@ -66,7 +68,9 @@ import {
   getMemberArtisanSchedule,
   getMemberArtisanScheduleChange,
   getMemberArtisanSkillsEnrollment,
+  getMemberArtisanSkillsModule,
   getMemberArtisanSkillsProgram,
+  getMemberArtisanSkillsProgress,
   getMemberArtisanSubmission,
   getMemberArtisanTimeEntry,
   getMemberArtisanWorkspace,
@@ -113,7 +117,9 @@ import {
   listMemberArtisanScheduleChanges,
   listMemberArtisanSchedules,
   listMemberArtisanSkillsEnrollments,
+  listMemberArtisanSkillsModules,
   listMemberArtisanSkillsPrograms,
+  listMemberArtisanSkillsProgress,
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
   listMemberFamilyArchiveRecords,
@@ -234,6 +240,10 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/skills/program',
   '/api/app/artisan/skills/enrollments',
   '/api/app/artisan/skills/enrollment',
+  '/api/app/artisan/skills/modules',
+  '/api/app/artisan/skills/module',
+  '/api/app/artisan/skills/progress',
+  '/api/app/artisan/skills/progress/item',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -321,6 +331,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/instruction',
   '/api/app/artisan/skills/program',
   '/api/app/artisan/skills/enrollment',
+  '/api/app/artisan/skills/module',
+  '/api/app/artisan/skills/progress/item',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -1188,6 +1200,48 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/enrollment') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanSkillsEnrollment(env.DB, principal, url.searchParams.get('enrollment_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/modules') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanSkillsModules(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/skills/modules') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberArtisanSkillsModule(env.DB, principal, {
+      requestId: body.request_id,
+      programId: body.program_id,
+      stepOrder: body.step_order,
+      title: body.title,
+      bodySummary: body.body_summary,
+      optionalMilestoneLabel: body.optional_milestone_label
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/module') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanSkillsModule(env.DB, principal, url.searchParams.get('module_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/progress') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanSkillsProgress(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/skills/progress') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberArtisanSkillsProgress(env.DB, principal, {
+      requestId: body.request_id,
+      enrollmentId: body.enrollment_id,
+      moduleId: body.module_id,
+      status: body.status,
+      reviewNote: body.review_note,
+      gradeScore: body.grade_score
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/progress/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanSkillsProgress(env.DB, principal, url.searchParams.get('progress_id')));
   }
   if (request.method === 'GET' && url.pathname === '/api/app/marketplace') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

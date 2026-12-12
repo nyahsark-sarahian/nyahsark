@@ -28,7 +28,12 @@ import {createArtisanScheduleEntry, listArtisanSchedules, requestArtisanSchedule
 import {createArtisanSkillAssessment, listArtisanSkillAssessments, submitArtisanSkillAssessment} from './artisan-skill-assessment-service.js';
 import {createArtisanInstructionPack, getArtisanInstructionPack, publishArtisanInstructionPack} from './artisan-instruction-service.js';
 import {createArtisanParticipantProfile} from './artisan-participant-service.js';
-import {enrollArtisanSkillsParticipant, publishArtisanSkillsProgram} from './artisan-skills-program-service.js';
+import {
+  addArtisanSkillsModule,
+  enrollArtisanSkillsParticipant,
+  publishArtisanSkillsProgram,
+  recordArtisanSkillsModuleProgress
+} from './artisan-skills-program-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
 import {createVaultDocument, submitVaultDocumentVersion} from './vault-document-service.js';
@@ -2549,6 +2554,178 @@ export async function enrollMemberArtisanSkills(database, principal, input) {
   }
   return {
     ...mapMemberArtisanSkillsEnrollment(result),
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: result.idempotent
+  };
+}
+
+function mapMemberArtisanSkillsModule(item) {
+  return {
+    module_id: item.module_id || item.id,
+    program_id: item.program_id,
+    title: item.title,
+    body_summary: item.body_summary,
+    step_order: Number(item.step_order),
+    optional_milestone_label: item.optional_milestone_label || null,
+    status: item.status,
+    punitive_grading: false,
+    faith_inferred: false,
+    self: true
+  };
+}
+
+function mapMemberArtisanSkillsProgress(item) {
+  return {
+    progress_id: item.progress_id || item.id,
+    enrollment_id: item.enrollment_id,
+    module_id: item.module_id,
+    status: item.status,
+    punitive_grading: false,
+    faith_inferred: false,
+    self: true
+  };
+}
+
+export async function listMemberArtisanSkillsModules(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const identityVerification = workspace.identity_verification;
+  if (!workspace.participant) {
+    return {state: 'empty', identity_verification: identityVerification, items: []};
+  }
+  const rows = await database.prepare(
+    `SELECT id,program_id,title,body_summary,step_order,optional_milestone_label,status
+     FROM artisan_skills_modules
+     WHERE status='PUBLISHED'
+     ORDER BY program_id ASC,step_order ASC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberArtisanSkillsModule({
+    module_id: row.id,
+    program_id: row.program_id,
+    title: row.title,
+    body_summary: row.body_summary,
+    step_order: row.step_order,
+    optional_milestone_label: row.optional_milestone_label,
+    status: row.status
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: identityVerification,
+    items
+  };
+}
+
+export async function getMemberArtisanSkillsModule(database, principal, moduleId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(moduleId, 'Skills module');
+  const listed = await listMemberArtisanSkillsModules(database, principal);
+  const found = (listed.items || []).find((item) => item.module_id === wanted);
+  if (!found) fail(404, 'Skills module not found');
+  return {
+    state: 'ready',
+    identity_verification: listed.identity_verification,
+    ...found
+  };
+}
+
+export async function addMemberArtisanSkillsModule(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const program = await getMemberArtisanSkillsProgram(database, principal, input?.programId);
+  let result;
+  try {
+    result = await addArtisanSkillsModule(database, {
+      requestId: requestId(input?.requestId),
+      programId: program.program_id,
+      stepOrder: input?.stepOrder,
+      title: input?.title,
+      bodySummary: input?.bodySummary,
+      optionalMilestoneLabel: input?.optionalMilestoneLabel
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Module step already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberArtisanSkillsModule(result),
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: result.idempotent
+  };
+}
+
+export async function listMemberArtisanSkillsProgress(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const identityVerification = workspace.identity_verification;
+  if (!workspace.participant) {
+    return {state: 'empty', identity_verification: identityVerification, items: []};
+  }
+  const rows = await database.prepare(
+    `SELECT p.id,p.enrollment_id,p.module_id,p.status
+     FROM artisan_skills_module_progress p
+     JOIN artisan_skills_enrollments e ON e.id=p.enrollment_id
+     WHERE e.participant_id=?
+     ORDER BY p.created_at DESC,p.id DESC LIMIT 20`
+  ).bind(workspace.participant.participant_id).all();
+  const items = (rows.results || []).map((row) => mapMemberArtisanSkillsProgress({
+    progress_id: row.id,
+    enrollment_id: row.enrollment_id,
+    module_id: row.module_id,
+    status: row.status
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: identityVerification,
+    items
+  };
+}
+
+export async function getMemberArtisanSkillsProgress(database, principal, progressId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(progressId, 'Skills progress');
+  const listed = await listMemberArtisanSkillsProgress(database, principal);
+  const found = (listed.items || []).find((item) => item.progress_id === wanted);
+  if (!found) fail(404, 'Skills progress not found');
+  return {
+    state: 'ready',
+    identity_verification: listed.identity_verification,
+    ...found
+  };
+}
+
+export async function recordMemberArtisanSkillsProgress(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const enrollment = await getMemberArtisanSkillsEnrollment(database, principal, input?.enrollmentId);
+  const moduleRow = await getMemberArtisanSkillsModule(database, principal, input?.moduleId);
+  if (input?.gradeScore != null) fail(400, 'Punitive grading scores are not allowed');
+  let result;
+  try {
+    result = await recordArtisanSkillsModuleProgress(database, {
+      requestId: requestId(input?.requestId),
+      enrollmentId: enrollment.enrollment_id,
+      moduleId: moduleRow.module_id,
+      status: input?.status,
+      reviewNote: input?.reviewNote
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Module progress already recorded');
+    throw error;
+  }
+  return {
+    ...mapMemberArtisanSkillsProgress(result),
     identity_verification: {enabled: false, status: 'DISABLED'},
     idempotent: result.idempotent
   };

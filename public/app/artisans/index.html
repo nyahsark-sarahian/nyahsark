@@ -349,6 +349,66 @@
       </label>
       <button class="button" type="submit">Enroll</button>
     </form>
+    <section id="skills-module-list" class="panel" data-state="empty">
+      <h2>Skills module list</h2>
+      <p id="skills-module-list-copy" data-surface-copy>No skills modules are listed yet.</p>
+    </section>
+    <section id="skills-module-history" class="panel" data-state="empty">
+      <h2>Skills module</h2>
+      <p id="skills-module-history-copy" data-surface-copy>No skills module is open.</p>
+    </section>
+    <form id="skills-module-form" class="panel" hidden>
+      <h2>Add skills module</h2>
+      <p>Sandbox module only. Punitive grading stays off. Faith is never inferred. Identity verification stays disabled.</p>
+      <label>Program
+        <select name="program_id" required>
+          <option value="">Choose program</option>
+        </select>
+      </label>
+      <label>Step order
+        <input name="step_order" type="number" min="1" max="100" value="1" required>
+      </label>
+      <label>Title
+        <input name="title" type="text" required maxlength="160">
+      </label>
+      <label>Body
+        <input name="body_summary" type="text" required maxlength="800">
+      </label>
+      <label>Milestone label
+        <input name="optional_milestone_label" type="text" maxlength="160">
+      </label>
+      <button class="button" type="submit">Add module</button>
+    </form>
+    <section id="skills-progress-list" class="panel" data-state="empty">
+      <h2>Skills progress list</h2>
+      <p id="skills-progress-list-copy" data-surface-copy>No skills progress is listed yet.</p>
+    </section>
+    <section id="skills-progress-history" class="panel" data-state="empty">
+      <h2>Skills progress</h2>
+      <p id="skills-progress-history-copy" data-surface-copy>No skills progress is open.</p>
+    </section>
+    <form id="skills-progress-form" class="panel" hidden>
+      <h2>Record skills progress</h2>
+      <p>Sandbox progress only. Punitive grading stays off. No grade scores. Faith is never inferred. Identity verification stays disabled.</p>
+      <label>Enrollment
+        <select name="enrollment_id" required>
+          <option value="">Choose enrollment</option>
+        </select>
+      </label>
+      <label>Module
+        <select name="module_id" required>
+          <option value="">Choose module</option>
+        </select>
+      </label>
+      <label>Status
+        <select name="status">
+          <option value="STARTED">Started</option>
+          <option value="COMPLETED">Completed</option>
+          <option value="NEEDS_REVIEW">Needs review</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Record progress</button>
+    </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>
 </body>

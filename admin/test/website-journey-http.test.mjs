@@ -1264,6 +1264,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const vacantEnrollments = await call(env, '/api/app/artisan/skills/enrollments', {token: maker.token});
   assert.equal(vacantEnrollments.response.status, 200);
   assert.equal(vacantEnrollments.payload.state, 'empty');
+  const vacantModules = await call(env, '/api/app/artisan/skills/modules', {token: maker.token});
+  assert.equal(vacantModules.response.status, 200);
+  assert.equal(vacantModules.payload.state, 'empty');
+  const vacantProgress = await call(env, '/api/app/artisan/skills/progress', {token: maker.token});
+  assert.equal(vacantProgress.response.status, 200);
+  assert.equal(vacantProgress.payload.state, 'empty');
   assert.equal((await call(env, '/api/app/artisan/schedules', {
     method: 'POST',
     token: maker.token,
@@ -2169,6 +2175,162 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     body: {
       request_id: 'http-artisan-ske-00003',
       program_id: publishedProgram.payload.program_id
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skm-00002',
+      program_id: publishedProgram.payload.program_id,
+      step_order: 0,
+      title: 'Tape the first edge',
+      body_summary: 'Hold the large grip and press slowly'
+    }
+  })).response.status, 400);
+  const addedModule = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skm-00001',
+      program_id: publishedProgram.payload.program_id,
+      step_order: 1,
+      title: 'Tape the first edge',
+      body_summary: 'Hold the large grip and press slowly',
+      optional_milestone_label: 'First edge taped'
+    }
+  });
+  assert.equal(addedModule.response.status, 201);
+  assert.equal(addedModule.payload.status, 'PUBLISHED');
+  assert.equal(addedModule.payload.punitive_grading, false);
+  assert.equal(addedModule.payload.faith_inferred, false);
+  assert.equal('faith_scope' in addedModule.payload, false);
+  const moduleDetail = await call(
+    env,
+    `/api/app/artisan/skills/module?module_id=${addedModule.payload.module_id}`,
+    {token: maker.token}
+  );
+  assert.equal(moduleDetail.response.status, 200);
+  assert.equal(moduleDetail.payload.title, 'Tape the first edge');
+  const listedModules = await call(env, '/api/app/artisan/skills/modules', {token: maker.token});
+  assert.equal(listedModules.response.status, 200);
+  assert.equal(listedModules.payload.state, 'ready');
+  const replayedModule = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skm-00001',
+      program_id: publishedProgram.payload.program_id,
+      step_order: 1,
+      title: 'Tape the first edge',
+      body_summary: 'Hold the large grip and press slowly',
+      optional_milestone_label: 'First edge taped'
+    }
+  });
+  assert.equal(replayedModule.response.status, 200);
+  assert.equal(replayedModule.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skm-00003',
+      program_id: publishedProgram.payload.program_id,
+      step_order: 1,
+      title: 'Tape the second edge',
+      body_summary: 'Hold the large grip and press slowly'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skg-00002',
+      enrollment_id: enrolled.payload.enrollment_id,
+      module_id: addedModule.payload.module_id,
+      status: 'GRADED'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skg-00003',
+      enrollment_id: enrolled.payload.enrollment_id,
+      module_id: addedModule.payload.module_id,
+      status: 'STARTED',
+      grade_score: 100
+    }
+  })).response.status, 400);
+  const recordedProgress = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skg-00001',
+      enrollment_id: enrolled.payload.enrollment_id,
+      module_id: addedModule.payload.module_id,
+      status: 'STARTED'
+    }
+  });
+  assert.equal(recordedProgress.response.status, 201);
+  assert.equal(recordedProgress.payload.status, 'STARTED');
+  assert.equal(recordedProgress.payload.punitive_grading, false);
+  assert.equal(recordedProgress.payload.self, true);
+  assert.equal('grade_score' in recordedProgress.payload, false);
+  const progressDetail = await call(
+    env,
+    `/api/app/artisan/skills/progress/item?progress_id=${recordedProgress.payload.progress_id}`,
+    {token: maker.token}
+  );
+  assert.equal(progressDetail.response.status, 200);
+  assert.equal(progressDetail.payload.module_id, addedModule.payload.module_id);
+  const listedProgress = await call(env, '/api/app/artisan/skills/progress', {token: maker.token});
+  assert.equal(listedProgress.response.status, 200);
+  assert.equal(listedProgress.payload.state, 'ready');
+  const replayedProgress = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skg-00001',
+      enrollment_id: enrolled.payload.enrollment_id,
+      module_id: addedModule.payload.module_id,
+      status: 'STARTED'
+    }
+  });
+  assert.equal(replayedProgress.response.status, 200);
+  assert.equal(replayedProgress.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skg-00004',
+      enrollment_id: enrolled.payload.enrollment_id,
+      module_id: addedModule.payload.module_id,
+      status: 'COMPLETED'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/skills/module', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/module?module_id=artisan-skm-missing-module-01', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/item', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/item?progress_id=artisan-skg-missing-progress1', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skm-00004',
+      program_id: publishedProgram.payload.program_id,
+      step_order: 2,
+      title: 'Tape the second edge',
+      body_summary: 'Hold the large grip and press slowly'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skg-00005',
+      enrollment_id: enrolled.payload.enrollment_id,
+      module_id: addedModule.payload.module_id,
+      status: 'STARTED'
     }
   })).response.status, 404);
   const helped = await call(env, '/api/app/artisan/assignments/respond', {

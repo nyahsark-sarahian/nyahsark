@@ -201,6 +201,10 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/skills/program': ['GET'],
       '/api/app/artisan/skills/enrollments': ['GET', 'POST'],
       '/api/app/artisan/skills/enrollment': ['GET'],
+      '/api/app/artisan/skills/modules': ['GET', 'POST'],
+      '/api/app/artisan/skills/module': ['GET'],
+      '/api/app/artisan/skills/progress': ['GET', 'POST'],
+      '/api/app/artisan/skills/progress/item': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -741,6 +745,18 @@ function sanitizedMemberAppSearch(url) {
     if (!enrollmentId || params.getAll('enrollment_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(enrollmentId)) return null;
     return `?enrollment_id=${encodeURIComponent(enrollmentId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/skills/module') {
+    const moduleId = params.get('module_id');
+    if (!moduleId || params.getAll('module_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(moduleId)) return null;
+    return `?module_id=${encodeURIComponent(moduleId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/skills/progress/item') {
+    const progressId = params.get('progress_id');
+    if (!progressId || params.getAll('progress_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(progressId)) return null;
+    return `?progress_id=${encodeURIComponent(progressId)}`;
   }
   if (url.pathname === '/api/app/artisan/assessment') {
     const assessmentId = params.get('assessment_id');

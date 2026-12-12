@@ -108,6 +108,52 @@ function fillHelpForm(assignments) {
   fillAssignmentSelect(document.getElementById('help-form'), assignments);
 }
 
+function fillScheduleForm() {
+  const form = document.getElementById('schedule-form');
+  if (form) form.hidden = false;
+}
+
+async function loadScheduleList() {
+  const panel = document.getElementById('schedule-list');
+  paintSurface(panel, 'loading', 'Loading schedule…');
+  const listed = await authorizedJson('/api/app/artisan/schedules');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Schedule could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  const notes = (listed.payload.items || []).map((item) => `${item.category} (${item.status})`).join(', ');
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No schedule entries yet. Identity verification stays disabled.'
+      : `${notes}. Identity verification stays disabled.`
+  );
+}
+
+async function openSchedule(scheduleId) {
+  const panel = document.getElementById('schedule-history');
+  paintSurface(panel, 'loading', 'Loading schedule…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/schedule?schedule_id=${encodeURIComponent(scheduleId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Schedule could not be loaded.');
+    return;
+  }
+  const starts = new Date(detail.payload.starts_at * 1000).toLocaleString();
+  const ends = new Date(detail.payload.ends_at * 1000).toLocaleString();
+  const note = detail.payload.note ? `: ${detail.payload.note}` : '';
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.category} (${detail.payload.status}) · ${detail.payload.timezone} · ${starts} → ${ends}${note}. Identity verification stays disabled.`
+  );
+}
+
 async function loadAssignmentList() {
   const panel = document.getElementById('assignment-list');
   paintSurface(panel, 'loading', 'Loading assignments…');
@@ -238,8 +284,10 @@ async function loadWorkspace() {
   const idv = payload.identity_verification?.enabled ? 'enabled' : 'disabled';
   const timeForm = document.getElementById('time-form');
   const helpForm = document.getElementById('help-form');
+  const scheduleForm = document.getElementById('schedule-form');
   if (timeForm) timeForm.hidden = true;
   if (helpForm) helpForm.hidden = true;
+  if (scheduleForm) scheduleForm.hidden = true;
   if (payload.state === 'empty') {
     renderJourneyState('empty', 'No private artisan profile is linked yet.', (node) => {
       const heading = document.createElement('h2');
@@ -252,10 +300,12 @@ async function loadWorkspace() {
     await loadTimeList();
     await loadSubmissionList();
     await loadHelpList();
+    await loadScheduleList();
     return;
   }
   fillTimeForm(payload.assignments);
   fillHelpForm(payload.assignments);
+  fillScheduleForm();
   renderJourneyState('ready', 'Private artisan workspace loaded.', (node) => {
     const heading = document.createElement('h2');
     heading.textContent = payload.participant?.display_name || 'Private workspace';
@@ -367,12 +417,49 @@ async function loadWorkspace() {
   await loadTimeList();
   await loadSubmissionList();
   await loadHelpList();
+  await loadScheduleList();
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
   if (params.get('submission_id')) await openSubmission(params.get('submission_id'));
   if (params.get('help_id')) await openHelp(params.get('help_id'));
+  if (params.get('schedule_id')) await openSchedule(params.get('schedule_id'));
 }
+
+document.getElementById('schedule-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  const startsAt = unixFromLocal(form.elements.namedItem('starts_at').value);
+  const endsAt = unixFromLocal(form.elements.namedItem('ends_at').value);
+  if (startsAt == null || endsAt == null) {
+    paintSurface(document.getElementById('schedule-history'), 'error', 'Start and end times are required.');
+    return;
+  }
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/schedules', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-sched'),
+        timezone: form.elements.namedItem('timezone').value,
+        starts_at: startsAt,
+        ends_at: endsAt,
+        category: form.elements.namedItem('category').value,
+        note: form.elements.namedItem('note').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('schedule-history'), 'error', result?.error || 'The schedule could not be saved.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.schedule_id) await openSchedule(result.schedule_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 document.getElementById('help-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();

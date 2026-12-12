@@ -184,6 +184,8 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/time': ['GET'],
       '/api/app/artisan/helps': ['GET', 'POST'],
       '/api/app/artisan/help': ['GET'],
+      '/api/app/artisan/schedules': ['GET', 'POST'],
+      '/api/app/artisan/schedule': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -678,6 +680,12 @@ function sanitizedMemberAppSearch(url) {
     if (!helpId || params.getAll('help_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(helpId)) return null;
     return `?help_id=${encodeURIComponent(helpId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/schedule') {
+    const scheduleId = params.get('schedule_id');
+    if (!scheduleId || params.getAll('schedule_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(scheduleId)) return null;
+    return `?schedule_id=${encodeURIComponent(scheduleId)}`;
   }
   if (url.pathname === '/api/app/family/invitation') {
     const invitationId = params.get('invitation_id');

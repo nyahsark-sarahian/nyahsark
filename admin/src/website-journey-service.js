@@ -24,6 +24,7 @@ import {listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
 import {createArtisanTimeEntry} from './artisan-time-service.js';
 import {createArtisanHelpRequest} from './artisan-coaching-service.js';
+import {createArtisanScheduleEntry, listArtisanSchedules} from './artisan-schedule-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
 import {createVaultDocument, submitVaultDocumentVersion} from './vault-document-service.js';
@@ -2118,6 +2119,74 @@ export async function createMemberArtisanHelpRequest(database, principal, input)
     summary: input?.summary
   }, {
     subject: workspace.participant.participant_id,
+    ownerSubject: principal.subject
+  });
+  return {
+    ...result,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+function mapMemberArtisanSchedule(item) {
+  return {
+    schedule_id: item.schedule_id,
+    timezone: item.timezone,
+    starts_at: Number(item.starts_at),
+    ends_at: Number(item.ends_at),
+    category: item.category,
+    status: item.status,
+    note: item.note || ''
+  };
+}
+
+export async function listMemberArtisanSchedules(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const identityVerification = workspace.identity_verification;
+  if (!workspace.participant) {
+    return {state: 'empty', identity_verification: identityVerification, items: []};
+  }
+  const listed = await listArtisanSchedules(database, workspace.participant.participant_id);
+  const items = (listed.items || []).slice(0, 20).map(mapMemberArtisanSchedule);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: identityVerification,
+    items
+  };
+}
+
+export async function getMemberArtisanSchedule(database, principal, scheduleId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(scheduleId, 'Schedule');
+  const listed = await listMemberArtisanSchedules(database, principal);
+  const found = (listed.items || []).find((item) => item.schedule_id === wanted);
+  if (!found) fail(404, 'Schedule not found');
+  return {
+    state: 'ready',
+    identity_verification: listed.identity_verification,
+    ...found
+  };
+}
+
+export async function createMemberArtisanScheduleEntry(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Participant not found');
+  if (!Number.isSafeInteger(input?.startsAt) || input.startsAt < 0) fail(400, 'Start time is invalid');
+  if (!Number.isSafeInteger(input?.endsAt) || input.endsAt < 0) fail(400, 'End time is invalid');
+  const result = await createArtisanScheduleEntry(database, {
+    requestId: requestId(input?.requestId),
+    participantId: workspace.participant.participant_id,
+    timezone: input?.timezone,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    category: input?.category,
+    note: input?.note
+  }, {
+    subject: principal.subject,
     ownerSubject: principal.subject
   });
   return {

@@ -1250,6 +1250,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       summary: 'Need a simpler step'
     }
   })).response.status, 404);
+  const vacantSchedules = await call(env, '/api/app/artisan/schedules', {token: maker.token});
+  assert.equal(vacantSchedules.response.status, 200);
+  assert.equal(vacantSchedules.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/artisan/schedules', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sched-empty1',
+      starts_at: 1_800_000_000,
+      ends_at: 1_800_003_600
+    }
+  })).response.status, 404);
   const makerSubject = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='http-idd-maker'").get().account_subject;
   await createArtisanParticipantProfile(env.DB, {
     requestId: 'http-artisan-profile-01',
@@ -1423,6 +1435,90 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     body: {
       request_id: 'http-artisan-coach-00005',
       summary: 'Need a simpler step'
+    }
+  })).response.status, 404);
+  const scheduled = await call(env, '/api/app/artisan/schedules', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sched-00001',
+      timezone: 'America/New_York',
+      starts_at: 1_800_000_000,
+      ends_at: 1_800_003_600,
+      category: 'WORK',
+      note: 'HTTP studio morning'
+    }
+  });
+  assert.equal(scheduled.response.status, 201);
+  assert.equal(scheduled.payload.status, 'SCHEDULED');
+  assert.equal(scheduled.payload.identity_verification.enabled, false);
+  const scheduleDetail = await call(
+    env,
+    `/api/app/artisan/schedule?schedule_id=${scheduled.payload.schedule_id}`,
+    {token: maker.token}
+  );
+  assert.equal(scheduleDetail.response.status, 200);
+  assert.equal(scheduleDetail.payload.note, 'HTTP studio morning');
+  const listedSchedules = await call(env, '/api/app/artisan/schedules', {token: maker.token});
+  assert.equal(listedSchedules.response.status, 200);
+  assert.equal(listedSchedules.payload.state, 'ready');
+  assert.equal(listedSchedules.payload.items[0].schedule_id, scheduled.payload.schedule_id);
+  const replayedSchedule = await call(env, '/api/app/artisan/schedules', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sched-00001',
+      timezone: 'America/New_York',
+      starts_at: 1_800_000_000,
+      ends_at: 1_800_003_600,
+      category: 'WORK',
+      note: 'HTTP studio morning'
+    }
+  });
+  assert.equal(replayedSchedule.response.status, 200);
+  assert.equal(replayedSchedule.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/schedules', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sched-00002',
+      timezone: 'America/New_York',
+      starts_at: 1_800_001_800,
+      ends_at: 1_800_005_000,
+      category: 'WORK'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/schedules', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sched-00003',
+      timezone: 'America/New_York',
+      starts_at: 1_800_000_000,
+      ends_at: 1_800_000_000,
+      category: 'WORK'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sched-00004',
+      timezone: 'America/New_York',
+      starts_at: 1_800_010_000,
+      ends_at: 1_800_010_600,
+      category: 'PAYROLL'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedule', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedule?schedule_id=artisan-sched-missing-entry-001', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sched-00005',
+      starts_at: 1_800_020_000,
+      ends_at: 1_800_020_600
     }
   })).response.status, 404);
   const helped = await call(env, '/api/app/artisan/assignments/respond', {

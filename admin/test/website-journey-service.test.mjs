@@ -18,6 +18,7 @@ import {
   addMemberCatholicCartLine,
   createMemberFamilyInvitation,
   createMemberArtisanHelpRequest,
+  createMemberArtisanScheduleEntry,
   createMemberArtisanSubmission,
   createMemberArtisanTimeEntry,
   createMemberFamilyArchiveRecord,
@@ -37,6 +38,7 @@ import {
   declineMemberFamilyInvitation,
   getMemberArtisanAssignment,
   getMemberArtisanHelpRequest,
+  getMemberArtisanSchedule,
   getMemberArtisanSubmission,
   getMemberArtisanTimeEntry,
   getMemberArtisanWorkspace,
@@ -76,6 +78,7 @@ import {
   getMemberVaultProject,
   listMemberArtisanAssignments,
   listMemberArtisanHelpRequests,
+  listMemberArtisanSchedules,
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
   listMemberCatholicCatalog,
@@ -1316,6 +1319,67 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   );
   await assert.rejects(
     () => getMemberArtisanHelpRequest(DB, maker, 'artisan-help-missing-request01'),
+    (error) => error.status === 404
+  );
+  const vacantSchedules = await listMemberArtisanSchedules(DB, maker);
+  assert.equal(vacantSchedules.state, 'empty');
+  const scheduled = await createMemberArtisanScheduleEntry(DB, maker, {
+    requestId: 'journey-artisan-sched-0001',
+    timezone: 'America/New_York',
+    startsAt: 1_800_000_000,
+    endsAt: 1_800_003_600,
+    category: 'WORK',
+    note: 'Studio morning'
+  });
+  assert.equal(scheduled.status, 'SCHEDULED');
+  assert.equal(scheduled.category, 'WORK');
+  assert.equal(scheduled.identity_verification.enabled, false);
+  const scheduleDetail = await getMemberArtisanSchedule(DB, maker, scheduled.schedule_id);
+  assert.equal(scheduleDetail.note, 'Studio morning');
+  const listedSchedules = await listMemberArtisanSchedules(DB, maker);
+  assert.equal(listedSchedules.state, 'ready');
+  assert.equal(listedSchedules.items[0].schedule_id, scheduled.schedule_id);
+  const replayedSchedule = await createMemberArtisanScheduleEntry(DB, maker, {
+    requestId: 'journey-artisan-sched-0001',
+    timezone: 'America/New_York',
+    startsAt: 1_800_000_000,
+    endsAt: 1_800_003_600,
+    category: 'WORK',
+    note: 'Studio morning'
+  });
+  assert.equal(replayedSchedule.idempotent, true);
+  await assert.rejects(
+    () => createMemberArtisanScheduleEntry(DB, maker, {
+      requestId: 'journey-artisan-sched-0002',
+      timezone: 'America/New_York',
+      startsAt: 1_800_001_800,
+      endsAt: 1_800_005_000,
+      category: 'WORK'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => createMemberArtisanScheduleEntry(DB, maker, {
+      requestId: 'journey-artisan-sched-0003',
+      timezone: 'America/New_York',
+      startsAt: 1_800_000_000,
+      endsAt: 1_800_000_000,
+      category: 'WORK'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberArtisanScheduleEntry(DB, maker, {
+      requestId: 'journey-artisan-sched-0004',
+      timezone: 'America/New_York',
+      startsAt: 1_800_010_000,
+      endsAt: 1_800_010_600,
+      category: 'PAYROLL'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberArtisanSchedule(DB, maker, 'artisan-sched-missing-entry-001'),
     (error) => error.status === 404
   );
   const helped = await respondMemberArtisanAssignment(DB, maker, {

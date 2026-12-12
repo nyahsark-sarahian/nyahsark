@@ -94,6 +94,40 @@
       </label>
       <button class="button" type="submit">Request help</button>
     </form>
+    <section id="schedule-list" class="panel" data-state="empty">
+      <h2>Schedule list</h2>
+      <p id="schedule-list-copy" data-surface-copy>No schedule entries are listed yet.</p>
+    </section>
+    <section id="schedule-history" class="panel" data-state="empty">
+      <h2>Schedule</h2>
+      <p id="schedule-history-copy" data-surface-copy>No schedule entry is open.</p>
+    </section>
+    <form id="schedule-form" class="panel" hidden>
+      <h2>Save schedule</h2>
+      <p>Sandbox schedule only. Identity verification stays disabled. No payment runs.</p>
+      <label>Category
+        <select name="category">
+          <option value="WORK">Work</option>
+          <option value="BREAK">Break</option>
+          <option value="COACHING">Coaching</option>
+          <option value="TRAINING">Training</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <label>Timezone
+        <input name="timezone" type="text" value="America/New_York" required maxlength="64">
+      </label>
+      <label>Starts
+        <input name="starts_at" type="datetime-local" required>
+      </label>
+      <label>Ends
+        <input name="ends_at" type="datetime-local" required>
+      </label>
+      <label>Note
+        <input name="note" type="text" maxlength="2000">
+      </label>
+      <button class="button" type="submit">Save schedule</button>
+    </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>
 </body>

@@ -240,6 +240,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /help-list/);
   assert.match(artisan, /\/api\/app\/artisan\/helps/);
   assert.match(artisan, /\/api\/app\/artisan\/help/);
+  assert.match(artisan, /schedule-form/);
+  assert.match(artisan, /Save schedule/);
+  assert.match(artisan, /schedule-history/);
+  assert.match(artisan, /schedule-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/schedules/);
+  assert.match(artisan, /\/api\/app\/artisan\/schedule/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -417,6 +423,26 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(helpsPost.status, 200);
+  const schedules = await proxyPublicRequest(request('/api/app/artisan/schedules'), env);
+  assert.equal(schedules.status, 200);
+  const schedule = await proxyPublicRequest(
+    request('/api/app/artisan/schedule?schedule_id=artisan-sched-sched-0000000001'),
+    env
+  );
+  assert.equal(schedule.status, 200);
+  assert.equal(new URL(observed.url).search, '?schedule_id=artisan-sched-sched-0000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/schedule?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/schedules?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const schedulesPost = await proxyPublicRequest(request('/api/app/artisan/schedules', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(schedulesPost.status, 200);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

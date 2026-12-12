@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic evangelization for unranked formation resources, cited apologetics research, and consented nonemergency pastoral referrals. Answers are never fabricated. Emergency dispatch is off.">
+  <title>Catholic evangelization | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-evangelization">
+  <a class="skip" href="#workspace">Skip to evangelization</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/formation-journal">Formation journal</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 45 · Sandbox</p>
+    <h1>Catholic evangelization</h1>
+    <p class="help">Browse unranked formation resources, research cited apologetics questions, and submit consented nonemergency pastoral referrals. Ranking is never inferred. Answers are never fabricated. Giving and purchases are irrelevant. This is not emergency dispatch. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading evangelization…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading evangelization…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="resource-form" class="panel" hidden>
+      <h2>Publish a formation resource</h2>
+      <p>Owner-only. Ranking is never inferred.</p>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Title <input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Audience <input name="audience_label" type="text" required minlength="1" maxlength="120"></label>
+      <label>Language <input name="language_label" type="text" required minlength="1" maxlength="80"></label>
+      <label>Accessibility <input name="accessibility_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Source <input name="source_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Dated <input name="dated_label" type="text" required minlength="1" maxlength="80"></label>
+      <button class="button" type="submit">Publish resource</button>
+    </form>
+    <section id="resource-list" class="panel" data-state="empty">
+      <h2>Resources</h2>
+      <p id="resource-list-copy" data-surface-copy>No approved formation resources are listed. Ranking is never inferred.</p>
+    </section>
+    <section id="resource-result" class="panel" data-state="empty">
+      <h2>Resource</h2>
+      <p id="resource-result-copy" data-surface-copy>No resource is open.</p>
+    </section>
+    <form id="question-form" class="panel" hidden>
+      <h2>Open a research question</h2>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Question <textarea name="question_text" required minlength="1" maxlength="800"></textarea></label>
+      <button class="button" type="submit">Open question</button>
+    </form>
+    <form id="packet-form" class="panel" hidden>
+      <h2>Create a research packet</h2>
+      <p>Owner-only. Cited sources only. Fabricated answers are refused.</p>
+      <label>Question id <input name="question_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Cited source <input name="cited_source_label" type="text" required minlength="1" maxlength="200"></label>
+      <label>Competing qualification <textarea name="competing_qualification" required minlength="1" maxlength="800"></textarea></label>
+      <label>Contextual qualification <textarea name="contextual_qualification" required minlength="1" maxlength="800"></textarea></label>
+      <button class="button" type="submit">Create packet</button>
+    </form>
+    <form id="publish-form" class="panel" hidden>
+      <h2>Publish a reviewed packet</h2>
+      <label>Packet id <input name="packet_id" type="text" required minlength="8" maxlength="80"></label>
+      <button class="button" type="submit">Publish packet</button>
+    </form>
+    <section id="question-list" class="panel" data-state="empty">
+      <h2>Questions</h2>
+      <p id="question-list-copy" data-surface-copy>No research questions are listed. Answers are never fabricated.</p>
+    </section>
+    <section id="question-result" class="panel" data-state="empty">
+      <h2>Question</h2>
+      <p id="question-result-copy" data-surface-copy>No question is open.</p>
+    </section>
+    <section id="packet-list" class="panel" data-state="empty">
+      <h2>Packets</h2>
+      <p id="packet-list-copy" data-surface-copy>No research packets are listed.</p>
+    </section>
+    <section id="packet-result" class="panel" data-state="empty">
+      <h2>Packet</h2>
+      <p id="packet-result-copy" data-surface-copy>No packet is open.</p>
+    </section>
+    <form id="contact-form" class="panel" hidden>
+      <h2>Register a pastoral contact</h2>
+      <p>Owner-only. Verified contacts only. This is not emergency dispatch. This is not live email.</p>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Display name <input name="display_name" type="text" required minlength="1" maxlength="160"></label>
+      <label>Contact channel <input name="contact_channel" type="text" required minlength="1" maxlength="160" value="IN_APP parish office"></label>
+      <label>Nonemergency warning <textarea name="nonemergency_warning" required minlength="1" maxlength="400">This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER</textarea></label>
+      <button class="button" type="submit">Register contact</button>
+    </form>
+    <form id="referral-form" class="panel" hidden>
+      <h2>Submit a consented referral</h2>
+      <p>Giving and purchases are irrelevant. This is not emergency dispatch.</p>
+      <label>Contact id <input name="contact_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Consented summary <textarea name="consented_summary" required minlength="1" maxlength="400"></textarea></label>
+      <button class="button" type="submit">Submit referral</button>
+    </form>
+    <section id="contact-list" class="panel" data-state="empty">
+      <h2>Pastoral contacts</h2>
+      <p id="contact-list-copy" data-surface-copy>No verified pastoral contacts are listed. This is not emergency dispatch.</p>
+    </section>
+    <section id="contact-result" class="panel" data-state="empty">
+      <h2>Contact</h2>
+      <p id="contact-result-copy" data-surface-copy>No contact is open.</p>
+    </section>
+    <section id="referral-list" class="panel" data-state="empty">
+      <h2>Referrals</h2>
+      <p id="referral-list-copy" data-surface-copy>No consented referrals are listed. Giving and purchases are irrelevant.</p>
+    </section>
+    <section id="referral-result" class="panel" data-state="empty">
+      <h2>Referral</h2>
+      <p id="referral-result-copy" data-surface-copy>No referral is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/evangelization/evangelization.js"></script>
+</body>
+</html>

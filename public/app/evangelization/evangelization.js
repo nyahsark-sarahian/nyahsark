@@ -1,0 +1,199 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+function setForms(canReview, canAsk) {
+  for (const id of ['resource-form', 'packet-form', 'publish-form', 'contact-form']) {
+    const form = document.getElementById(id);
+    if (form) form.hidden = !canReview;
+  }
+  for (const id of ['question-form', 'referral-form']) {
+    const form = document.getElementById(id);
+    if (form) form.hidden = !canAsk;
+  }
+}
+
+async function showOne(path, panelId, errorCopy, readyCopy) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const {response, payload} = await authorizedJson(path);
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || errorCopy);
+    return;
+  }
+  paintSurface(panel, 'ready', readyCopy(payload));
+}
+
+async function loadList(path, panelId, emptyCopy, readyCopy, firstId, show) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const listed = await authorizedJson(path);
+  if (!requireSession(listed.response, listed.payload)) return listed;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'The list could not be loaded.');
+    return listed;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', emptyCopy);
+    return listed;
+  }
+  paintSurface(panel, 'ready', readyCopy(items));
+  if (items[0]?.[firstId] && show) await show(items[0][firstId]);
+  return listed;
+}
+
+async function loadEvangelization() {
+  const home = await authorizedJson('/api/app/home');
+  if (!requireSession(home.response, home.payload)) return;
+  renderJourneyState(home.response, home.payload, {
+    loading: 'Loading evangelization…',
+    empty: 'Sign in to browse unranked formation resources. Ranking is never inferred.',
+    error: home.payload?.error || 'Evangelization could not be loaded.'
+  });
+  if (!home.response.ok) return;
+  const resources = await loadList(
+    '/api/app/evangelization/resources',
+    'resource-list',
+    'No approved formation resources are listed. Ranking is never inferred.',
+    (items) => items.map((item) => item.title).join('; ') + '. Ranking is never inferred.',
+    'resource_id',
+    (id) => showOne(`/api/app/evangelization/resource?resource_id=${encodeURIComponent(id)}`, 'resource-result', 'That resource could not be loaded.', (p) => `${p.status}. Ranking is never inferred.`)
+  );
+  setForms(Boolean(resources?.payload?.can_review), true);
+  await loadList(
+    '/api/app/evangelization/questions',
+    'question-list',
+    'No research questions are listed. Answers are never fabricated.',
+    (items) => items.map((item) => item.public_slug).join('; ') + '. Answers are never fabricated.',
+    'question_id',
+    (id) => showOne(`/api/app/evangelization/question?question_id=${encodeURIComponent(id)}`, 'question-result', 'That question could not be loaded.', (p) => `${p.status}. Answers are never fabricated.`)
+  );
+  await loadList(
+    '/api/app/evangelization/packets',
+    'packet-list',
+    'No research packets are listed.',
+    (items) => items.map((item) => item.status).join('; ') + '. Answers are never fabricated.',
+    'packet_id',
+    (id) => showOne(`/api/app/evangelization/packet?packet_id=${encodeURIComponent(id)}`, 'packet-result', 'That packet could not be loaded.', (p) => `${p.status}. Answers are never fabricated.`)
+  );
+  await loadList(
+    '/api/app/evangelization/contacts',
+    'contact-list',
+    'No verified pastoral contacts are listed. This is not emergency dispatch.',
+    (items) => items.map((item) => item.display_name).join('; ') + '. This is not emergency dispatch.',
+    'contact_id',
+    (id) => showOne(`/api/app/evangelization/contact?contact_id=${encodeURIComponent(id)}`, 'contact-result', 'That contact could not be loaded.', (p) => `${p.status}. This is not emergency dispatch.`)
+  );
+  await loadList(
+    '/api/app/evangelization/referrals',
+    'referral-list',
+    'No consented referrals are listed. Giving and purchases are irrelevant.',
+    (items) => items.map((item) => item.status).join('; ') + '. Giving and purchases are irrelevant.',
+    'referral_id',
+    (id) => showOne(`/api/app/evangelization/referral?referral_id=${encodeURIComponent(id)}`, 'referral-result', 'That referral could not be loaded.', (p) => `${p.status}. This is not emergency dispatch.`)
+  );
+}
+
+async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show, idKey) {
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById(resultId);
+  button.disabled = true;
+  paintSurface(panel, 'loading', loadingCopy);
+  try {
+    const {response, payload} = await authorizedJson(path, {method: 'POST', body: JSON.stringify(body)});
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || errorCopy);
+      return;
+    }
+    await loadEvangelization();
+    if (payload[idKey] && show) await show(payload[idKey]);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById('resource-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/evangelization/resources', {
+    request_id: requestId('eva-res'),
+    public_slug: form.elements.public_slug.value,
+    title: form.elements.title.value,
+    audience_label: form.elements.audience_label.value,
+    language_label: form.elements.language_label.value,
+    accessibility_label: form.elements.accessibility_label.value,
+    source_label: form.elements.source_label.value,
+    dated_label: form.elements.dated_label.value
+  }, 'resource-result', 'Publishing resource…', 'The resource could not be published.',
+  (id) => showOne(`/api/app/evangelization/resource?resource_id=${encodeURIComponent(id)}`, 'resource-result', 'That resource could not be loaded.', (p) => `${p.status}. Ranking is never inferred.`),
+  'resource_id');
+});
+
+document.getElementById('question-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/evangelization/questions', {
+    request_id: requestId('eva-qst'),
+    public_slug: form.elements.public_slug.value,
+    question_text: form.elements.question_text.value
+  }, 'question-result', 'Opening question…', 'The question could not be opened.',
+  (id) => showOne(`/api/app/evangelization/question?question_id=${encodeURIComponent(id)}`, 'question-result', 'That question could not be loaded.', (p) => `${p.status}. Answers are never fabricated.`),
+  'question_id');
+});
+
+document.getElementById('packet-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/evangelization/packets', {
+    request_id: requestId('eva-pkt'),
+    question_id: form.elements.question_id.value,
+    cited_source_label: form.elements.cited_source_label.value,
+    competing_qualification: form.elements.competing_qualification.value,
+    contextual_qualification: form.elements.contextual_qualification.value
+  }, 'packet-result', 'Creating packet…', 'The packet could not be created.',
+  (id) => showOne(`/api/app/evangelization/packet?packet_id=${encodeURIComponent(id)}`, 'packet-result', 'That packet could not be loaded.', (p) => `${p.status}. Answers are never fabricated.`),
+  'packet_id');
+});
+
+document.getElementById('publish-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/evangelization/publish', {
+    request_id: requestId('eva-pub'),
+    packet_id: form.elements.packet_id.value,
+    human_reviewed: true
+  }, 'packet-result', 'Publishing packet…', 'The packet could not be published.',
+  (id) => showOne(`/api/app/evangelization/packet?packet_id=${encodeURIComponent(id)}`, 'packet-result', 'That packet could not be loaded.', (p) => `${p.status}. Answers are never fabricated.`),
+  'packet_id');
+});
+
+document.getElementById('contact-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/evangelization/contacts', {
+    request_id: requestId('eva-ctc'),
+    public_slug: form.elements.public_slug.value,
+    display_name: form.elements.display_name.value,
+    contact_channel: form.elements.contact_channel.value,
+    verified: true,
+    nonemergency_warning: form.elements.nonemergency_warning.value
+  }, 'contact-result', 'Registering contact…', 'The contact could not be registered.',
+  (id) => showOne(`/api/app/evangelization/contact?contact_id=${encodeURIComponent(id)}`, 'contact-result', 'That contact could not be loaded.', (p) => `${p.status}. This is not emergency dispatch.`),
+  'contact_id');
+});
+
+document.getElementById('referral-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/evangelization/referrals', {
+    request_id: requestId('eva-ref'),
+    contact_id: form.elements.contact_id.value,
+    consented_summary: form.elements.consented_summary.value,
+    consent_given: true
+  }, 'referral-result', 'Submitting referral…', 'The referral could not be submitted.',
+  (id) => showOne(`/api/app/evangelization/referral?referral_id=${encodeURIComponent(id)}`, 'referral-result', 'That referral could not be loaded.', (p) => `${p.status}. This is not emergency dispatch.`),
+  'referral_id');
+});
+
+loadEvangelization();

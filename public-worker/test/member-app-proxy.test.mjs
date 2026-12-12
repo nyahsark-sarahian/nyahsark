@@ -168,7 +168,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/sacred-music/sacred-music.js', import.meta.url), 'utf8');
   const journalPages = readFileSync(new URL('../../public/app/formation-journal/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/formation-journal/formation-journal.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages;
+  const evangelPages = readFileSync(new URL('../../public/app/evangelization/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/evangelization/evangelization.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -854,6 +856,20 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(journalPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(journalPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(journalPages), false);
+  assert.match(evangelPages, /\/api\/app\/evangelization\/resources/);
+  assert.match(evangelPages, /\/api\/app\/evangelization\/resource/);
+  assert.match(evangelPages, /\/api\/app\/evangelization\/questions/);
+  assert.match(evangelPages, /\/api\/app\/evangelization\/packets/);
+  assert.match(evangelPages, /\/api\/app\/evangelization\/contacts/);
+  assert.match(evangelPages, /\/api\/app\/evangelization\/referrals/);
+  assert.match(evangelPages, /Ranking is never inferred/);
+  assert.match(evangelPages, /Answers are never fabricated/);
+  assert.match(evangelPages, /This is not emergency dispatch/);
+  assert.match(evangelPages, /This is not live email/);
+  assert.match(evangelPages, /This is not autonomous theology/);
+  assert.match(evangelPages, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(evangelPages, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(evangelPages), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -3245,6 +3261,46 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?entry_id=frm-ent-entry-000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/entry?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/entries?foo=1', {method: 'POST'}), env)).status, 404);
+  const evangelListProxy = await proxyPublicRequest(request('/api/app/evangelization/resources'), env);
+  assert.equal(evangelListProxy.status, 200);
+  const evangelResourceRow = await proxyPublicRequest(
+    request('/api/app/evangelization/resource?resource_id=eva-res-resource-000001'),
+    env
+  );
+  assert.equal(evangelResourceRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=eva-res-resource-000001');
+  const evangelQuestionRow = await proxyPublicRequest(
+    request('/api/app/evangelization/question?question_id=eva-qst-question-000001'),
+    env
+  );
+  assert.equal(evangelQuestionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?question_id=eva-qst-question-000001');
+  const evangelPacketRow = await proxyPublicRequest(
+    request('/api/app/evangelization/packet?packet_id=eva-pkt-packet-000000001'),
+    env
+  );
+  assert.equal(evangelPacketRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?packet_id=eva-pkt-packet-000000001');
+  const evangelContactRow = await proxyPublicRequest(
+    request('/api/app/evangelization/contact?contact_id=eva-ctc-contact-000000001'),
+    env
+  );
+  assert.equal(evangelContactRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?contact_id=eva-ctc-contact-000000001');
+  const evangelReferralRow = await proxyPublicRequest(
+    request('/api/app/evangelization/referral?referral_id=eva-ref-referral-000001'),
+    env
+  );
+  assert.equal(evangelReferralRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?referral_id=eva-ref-referral-000001');
+  const hebrewEvangel = await proxyPublicRequest(
+    request('/api/app/evangelization/resource?resource_id=eva-res-resource-000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewEvangel.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=eva-res-resource-000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/resource?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/resources?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

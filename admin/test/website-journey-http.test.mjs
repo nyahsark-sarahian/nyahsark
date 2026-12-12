@@ -11919,6 +11919,333 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       source_label: 'St. Francis de Sales'
     }
   })).response.status, 404);
+  const vacantEvangelHttp = await call(env, '/api/app/evangelization/resources', {token: buyer.token});
+  assert.equal(vacantEvangelHttp.response.status, 200);
+  assert.equal(vacantEvangelHttp.payload.state, 'empty');
+  assert.equal(vacantEvangelHttp.payload.ranking_inferred, false);
+  assert.equal((await call(env, '/api/app/evangelization/resources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eva-res-000000003',
+      public_slug: 'buyer-guide-http',
+      title: 'Buyer cannot publish',
+      audience_label: 'Inquirers',
+      language_label: 'English',
+      accessibility_label: 'Large print',
+      source_label: 'Catechism of the Catholic Church',
+      dated_label: '2024 edition'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/evangelization/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-res-000000002',
+      public_slug: 'seeker-guide-http',
+      title: 'A seeker guide',
+      audience_label: 'Inquirers',
+      language_label: 'English',
+      accessibility_label: 'Large print',
+      source_label: 'Catechism of the Catholic Church',
+      dated_label: '2024 edition',
+      ranking_inferred: true
+    }
+  })).response.status, 400);
+  const evangelResourceHttp = await call(env, '/api/app/evangelization/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-res-000000001',
+      public_slug: 'seeker-guide-http',
+      title: 'A seeker guide',
+      audience_label: 'Inquirers',
+      language_label: 'English',
+      accessibility_label: 'Large print',
+      source_label: 'Catechism of the Catholic Church',
+      dated_label: '2024 edition'
+    }
+  });
+  assert.equal(evangelResourceHttp.response.status, 201);
+  assert.equal(evangelResourceHttp.payload.ranking_inferred, false);
+  const evangelResourceReplay = await call(env, '/api/app/evangelization/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-res-000000001',
+      public_slug: 'seeker-guide-http',
+      title: 'A seeker guide',
+      audience_label: 'Inquirers',
+      language_label: 'English',
+      accessibility_label: 'Large print',
+      source_label: 'Catechism of the Catholic Church',
+      dated_label: '2024 edition'
+    }
+  });
+  assert.equal(evangelResourceReplay.response.status, 200);
+  assert.equal(evangelResourceReplay.payload.idempotent, true);
+  const evangelResourceGet = await call(
+    env,
+    `/api/app/evangelization/resource?resource_id=${evangelResourceHttp.payload.resource_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(evangelResourceGet.payload.dated_label, '2024 edition');
+  assert.equal('dated_label' in (await call(env, '/api/app/evangelization/resources', {token: buyer.token})).payload.items[0], false);
+  const evangelQuestionHttp = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eva-qst-000000001',
+      public_slug: 'why-suffering-http',
+      question_text: 'Why does God allow suffering?'
+    }
+  });
+  assert.equal(evangelQuestionHttp.response.status, 201);
+  assert.equal(evangelQuestionHttp.payload.status, 'OPEN');
+  const evangelQuestionReplay = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eva-qst-000000001',
+      public_slug: 'why-suffering-http',
+      question_text: 'Why does God allow suffering?'
+    }
+  });
+  assert.equal(evangelQuestionReplay.response.status, 200);
+  assert.equal((await call(
+    env,
+    `/api/app/evangelization/question?question_id=${evangelQuestionHttp.payload.question_id}`,
+    {token: ownerToken}
+  )).payload.question_text, 'Why does God allow suffering?');
+  assert.equal('question_text' in (await call(env, '/api/app/evangelization/questions', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/evangelization/packets', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eva-pkt-000000003',
+      question_id: evangelQuestionHttp.payload.question_id,
+      cited_source_label: 'CCC 309',
+      competing_qualification: 'Some answers overclaim certainty.',
+      contextual_qualification: 'This cites the Catechism, not a private revelation.'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/evangelization/packets', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-pkt-000000002',
+      question_id: evangelQuestionHttp.payload.question_id,
+      cited_source_label: 'CCC 309',
+      competing_qualification: 'Some answers overclaim certainty.',
+      contextual_qualification: 'This cites the Catechism, not a private revelation.',
+      fabricated_answer: true
+    }
+  })).response.status, 400);
+  const evangelPacketHttp = await call(env, '/api/app/evangelization/packets', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-pkt-000000001',
+      question_id: evangelQuestionHttp.payload.question_id,
+      cited_source_label: 'CCC 309',
+      competing_qualification: 'Some answers overclaim certainty.',
+      contextual_qualification: 'This cites the Catechism, not a private revelation.'
+    }
+  });
+  assert.equal(evangelPacketHttp.response.status, 201);
+  assert.equal(evangelPacketHttp.payload.fabricated_answer, false);
+  const evangelPacketReplay = await call(env, '/api/app/evangelization/packets', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-pkt-000000001',
+      question_id: evangelQuestionHttp.payload.question_id,
+      cited_source_label: 'CCC 309',
+      competing_qualification: 'Some answers overclaim certainty.',
+      contextual_qualification: 'This cites the Catechism, not a private revelation.'
+    }
+  });
+  assert.equal(evangelPacketReplay.response.status, 200);
+  assert.equal((await call(env, '/api/app/evangelization/publish', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-pub-000000002',
+      packet_id: evangelPacketHttp.payload.packet_id,
+      human_reviewed: false
+    }
+  })).response.status, 400);
+  const evangelPublishHttp = await call(env, '/api/app/evangelization/publish', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-pub-000000001',
+      packet_id: evangelPacketHttp.payload.packet_id,
+      human_reviewed: true
+    }
+  });
+  assert.equal(evangelPublishHttp.response.status, 201);
+  assert.equal(evangelPublishHttp.payload.status, 'PUBLISHED');
+  assert.equal((await call(
+    env,
+    `/api/app/evangelization/packet?packet_id=${evangelPacketHttp.payload.packet_id}`,
+    {token: buyer.token}
+  )).payload.competing_qualification, 'Some answers overclaim certainty.');
+  assert.equal('competing_qualification' in (await call(env, '/api/app/evangelization/packets', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/evangelization/contacts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eva-ctc-000000003',
+      public_slug: 'buyer-office-http',
+      display_name: 'Buyer office',
+      contact_channel: 'IN_APP parish office',
+      verified: true,
+      nonemergency_warning: 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }
+  })).response.status, 403);
+  const evangelContactHttp = await call(env, '/api/app/evangelization/contacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-ctc-000000001',
+      public_slug: 'parish-office-http',
+      display_name: 'Parish office',
+      contact_channel: 'IN_APP parish office',
+      verified: true,
+      nonemergency_warning: 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }
+  });
+  assert.equal(evangelContactHttp.response.status, 201);
+  assert.equal(evangelContactHttp.payload.emergency_dispatch, false);
+  const evangelContactReplay = await call(env, '/api/app/evangelization/contacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-ctc-000000001',
+      public_slug: 'parish-office-http',
+      display_name: 'Parish office',
+      contact_channel: 'IN_APP parish office',
+      verified: true,
+      nonemergency_warning: 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }
+  });
+  assert.equal(evangelContactReplay.response.status, 200);
+  assert.equal((await call(
+    env,
+    `/api/app/evangelization/contact?contact_id=${evangelContactHttp.payload.contact_id}`,
+    {token: buyer.token}
+  )).payload.nonemergency_warning, 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER');
+  assert.equal('nonemergency_warning' in (await call(env, '/api/app/evangelization/contacts', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/evangelization/referrals', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eva-ref-000000002',
+      contact_id: evangelContactHttp.payload.contact_id,
+      consented_summary: 'Please share the seeker guide.',
+      consent_given: true,
+      giving_or_purchase_involved: true
+    }
+  })).response.status, 400);
+  const evangelReferralHttp = await call(env, '/api/app/evangelization/referrals', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eva-ref-000000001',
+      contact_id: evangelContactHttp.payload.contact_id,
+      consented_summary: 'Please share the seeker guide.',
+      consent_given: true
+    }
+  });
+  assert.equal(evangelReferralHttp.response.status, 201);
+  assert.equal(evangelReferralHttp.payload.giving_or_purchase_involved, false);
+  const evangelReferralReplay = await call(env, '/api/app/evangelization/referrals', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eva-ref-000000001',
+      contact_id: evangelContactHttp.payload.contact_id,
+      consented_summary: 'Please share the seeker guide.',
+      consent_given: true
+    }
+  });
+  assert.equal(evangelReferralReplay.response.status, 200);
+  assert.equal((await call(
+    env,
+    `/api/app/evangelization/referral?referral_id=${evangelReferralHttp.payload.referral_id}`,
+    {token: buyer.token}
+  )).payload.consented_summary, 'Please share the seeker guide.');
+  assert.equal('consented_summary' in (await call(env, '/api/app/evangelization/referrals', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(
+    env,
+    `/api/app/evangelization/referral?referral_id=${evangelReferralHttp.payload.referral_id}`,
+    {token: ownerToken}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-res-000000004',
+      public_slug: 'photo-guide-http',
+      title: 'Photo is refused',
+      audience_label: 'Inquirers',
+      language_label: 'English',
+      accessibility_label: 'Large print',
+      source_label: 'Catechism of the Catholic Church',
+      dated_label: '2024 edition',
+      photo: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/evangelization/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-res-000000005',
+      public_slug: 'hebrew-guide-http',
+      title: 'Hebrew is refused',
+      audience_label: 'Inquirers',
+      language_label: 'English',
+      accessibility_label: 'Large print',
+      source_label: 'Catechism of the Catholic Church',
+      dated_label: '2024 edition',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eva-qst-000000004',
+      public_slug: 'confession-qst-http',
+      question_text: 'This records a confession of a living person.'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/evangelization/resource', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/evangelization/resource?resource_id=eva-res-missing-resource-0002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eva-res-000000010',
+      public_slug: 'extra-query-http',
+      title: 'Extra query is refused.',
+      audience_label: 'Inquirers',
+      language_label: 'English',
+      accessibility_label: 'Large print',
+      source_label: 'Catechism of the Catholic Church',
+      dated_label: '2024 edition'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/questions?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eva-qst-000000006',
+      public_slug: 'extra-question-http',
+      question_text: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

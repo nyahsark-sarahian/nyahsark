@@ -641,6 +641,22 @@ import {
   sealMemberJournalEntry,
   updateMemberJournalGoalStatus,
   updateMemberJournalProgress,
+  createMemberEvangelPacket,
+  getMemberEvangelContact,
+  getMemberEvangelPacket,
+  getMemberEvangelQuestion,
+  getMemberEvangelReferral,
+  getMemberEvangelResource,
+  listMemberEvangelContacts,
+  listMemberEvangelPackets,
+  listMemberEvangelQuestions,
+  listMemberEvangelReferrals,
+  listMemberEvangelResources,
+  openMemberEvangelQuestion,
+  publishMemberEvangelPacket,
+  publishMemberEvangelResource,
+  registerMemberEvangelContact,
+  submitMemberEvangelReferral,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -10284,6 +10300,276 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberJournalEntry(DB, buyer, 'frm-ent-missing-entry-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantEvangelResources = await listMemberEvangelResources(DB, buyer);
+  assert.equal(vacantEvangelResources.state, 'empty');
+  assert.equal(vacantEvangelResources.ranking_inferred, false);
+  assert.equal(vacantEvangelResources.fabricated_answer, false);
+  assert.equal(vacantEvangelResources.emergency_dispatch, false);
+  assert.equal(vacantEvangelResources.live_email, false);
+  assert.equal(vacantEvangelResources.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => publishMemberEvangelResource(DB, ownerReady, {
+      requestId: 'journey-eva-res-0000002',
+      publicSlug: 'seeker-guide-jrny',
+      title: 'A seeker guide',
+      audienceLabel: 'Inquirers',
+      languageLabel: 'English',
+      accessibilityLabel: 'Large print',
+      sourceLabel: 'Catechism of the Catholic Church',
+      datedLabel: '2024 edition',
+      rankingInferred: true
+    }),
+    (error) => error.status === 400
+  );
+  const evangelResourceJrny = await publishMemberEvangelResource(DB, ownerReady, {
+    requestId: 'journey-eva-res-0000001',
+    publicSlug: 'seeker-guide-jrny',
+    title: 'A seeker guide',
+    audienceLabel: 'Inquirers',
+    languageLabel: 'English',
+    accessibilityLabel: 'Large print',
+    sourceLabel: 'Catechism of the Catholic Church',
+    datedLabel: '2024 edition'
+  });
+  assert.equal(evangelResourceJrny.status, 'APPROVED');
+  assert.equal(evangelResourceJrny.ranking_inferred, false);
+  assert.match(evangelResourceJrny.resource_id, /^eva-res-/);
+  const replayedEvangelResource = await publishMemberEvangelResource(DB, ownerReady, {
+    requestId: 'journey-eva-res-0000001',
+    publicSlug: 'seeker-guide-jrny',
+    title: 'A seeker guide',
+    audienceLabel: 'Inquirers',
+    languageLabel: 'English',
+    accessibilityLabel: 'Large print',
+    sourceLabel: 'Catechism of the Catholic Church',
+    datedLabel: '2024 edition'
+  });
+  assert.equal(replayedEvangelResource.idempotent, true);
+  const evangelResourceDetail = await getMemberEvangelResource(DB, buyer, evangelResourceJrny.resource_id);
+  assert.equal(evangelResourceDetail.dated_label, '2024 edition');
+  assert.equal('dated_label' in (await listMemberEvangelResources(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => publishMemberEvangelResource(DB, buyer, {
+      requestId: 'journey-eva-res-0000003',
+      publicSlug: 'buyer-guide-jrny',
+      title: 'Buyer cannot publish',
+      audienceLabel: 'Inquirers',
+      languageLabel: 'English',
+      accessibilityLabel: 'Large print',
+      sourceLabel: 'Catechism of the Catholic Church',
+      datedLabel: '2024 edition'
+    }),
+    (error) => error.status === 403
+  );
+  const evangelQuestionJrny = await openMemberEvangelQuestion(DB, buyer, {
+    requestId: 'journey-eva-qst-0000001',
+    publicSlug: 'why-suffering-jrny',
+    questionText: 'Why does God allow suffering?'
+  });
+  assert.equal(evangelQuestionJrny.status, 'OPEN');
+  assert.match(evangelQuestionJrny.question_id, /^eva-qst-/);
+  const replayedEvangelQuestion = await openMemberEvangelQuestion(DB, buyer, {
+    requestId: 'journey-eva-qst-0000001',
+    publicSlug: 'why-suffering-jrny',
+    questionText: 'Why does God allow suffering?'
+  });
+  assert.equal(replayedEvangelQuestion.idempotent, true);
+  const evangelQuestionDetail = await getMemberEvangelQuestion(DB, ownerReady, evangelQuestionJrny.question_id);
+  assert.equal(evangelQuestionDetail.question_text, 'Why does God allow suffering?');
+  assert.equal('question_text' in (await listMemberEvangelQuestions(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => createMemberEvangelPacket(DB, ownerReady, {
+      requestId: 'journey-eva-pkt-0000002',
+      questionId: evangelQuestionJrny.question_id,
+      citedSourceLabel: 'CCC 309',
+      competingQualification: 'Some answers overclaim certainty.',
+      contextualQualification: 'This cites the Catechism, not a private revelation.',
+      fabricatedAnswer: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberEvangelPacket(DB, buyer, {
+      requestId: 'journey-eva-pkt-0000003',
+      questionId: evangelQuestionJrny.question_id,
+      citedSourceLabel: 'CCC 309',
+      competingQualification: 'Some answers overclaim certainty.',
+      contextualQualification: 'This cites the Catechism, not a private revelation.'
+    }),
+    (error) => error.status === 403
+  );
+  const evangelPacketJrny = await createMemberEvangelPacket(DB, ownerReady, {
+    requestId: 'journey-eva-pkt-0000001',
+    questionId: evangelQuestionJrny.question_id,
+    citedSourceLabel: 'CCC 309',
+    competingQualification: 'Some answers overclaim certainty.',
+    contextualQualification: 'This cites the Catechism, not a private revelation.'
+  });
+  assert.equal(evangelPacketJrny.status, 'READY_FOR_REVIEW');
+  assert.equal(evangelPacketJrny.fabricated_answer, false);
+  assert.match(evangelPacketJrny.packet_id, /^eva-pkt-/);
+  const replayedEvangelPacket = await createMemberEvangelPacket(DB, ownerReady, {
+    requestId: 'journey-eva-pkt-0000001',
+    questionId: evangelQuestionJrny.question_id,
+    citedSourceLabel: 'CCC 309',
+    competingQualification: 'Some answers overclaim certainty.',
+    contextualQualification: 'This cites the Catechism, not a private revelation.'
+  });
+  assert.equal(replayedEvangelPacket.idempotent, true);
+  await assert.rejects(
+    () => publishMemberEvangelPacket(DB, ownerReady, {
+      requestId: 'journey-eva-pub-0000002',
+      packetId: evangelPacketJrny.packet_id,
+      humanReviewed: false
+    }),
+    (error) => error.status === 400
+  );
+  const evangelPublishedJrny = await publishMemberEvangelPacket(DB, ownerReady, {
+    requestId: 'journey-eva-pub-0000001',
+    packetId: evangelPacketJrny.packet_id,
+    humanReviewed: true
+  });
+  assert.equal(evangelPublishedJrny.status, 'PUBLISHED');
+  const evangelPacketDetail = await getMemberEvangelPacket(DB, buyer, evangelPacketJrny.packet_id);
+  assert.equal(evangelPacketDetail.competing_qualification, 'Some answers overclaim certainty.');
+  assert.equal('competing_qualification' in (await listMemberEvangelPackets(DB, buyer)).items[0], false);
+  const evangelContactJrny = await registerMemberEvangelContact(DB, ownerReady, {
+    requestId: 'journey-eva-ctc-0000001',
+    publicSlug: 'parish-office-jrny',
+    displayName: 'Parish office',
+    contactChannel: 'IN_APP parish office',
+    verified: true,
+    nonemergencyWarning: 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+  });
+  assert.equal(evangelContactJrny.status, 'ACTIVE');
+  assert.equal(evangelContactJrny.emergency_dispatch, false);
+  assert.match(evangelContactJrny.contact_id, /^eva-ctc-/);
+  const replayedEvangelContact = await registerMemberEvangelContact(DB, ownerReady, {
+    requestId: 'journey-eva-ctc-0000001',
+    publicSlug: 'parish-office-jrny',
+    displayName: 'Parish office',
+    contactChannel: 'IN_APP parish office',
+    verified: true,
+    nonemergencyWarning: 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+  });
+  assert.equal(replayedEvangelContact.idempotent, true);
+  await assert.rejects(
+    () => registerMemberEvangelContact(DB, ownerReady, {
+      requestId: 'journey-eva-ctc-0000002',
+      publicSlug: 'unverified-office-jrny',
+      displayName: 'Unverified office',
+      contactChannel: 'IN_APP parish office',
+      verified: false,
+      nonemergencyWarning: 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => registerMemberEvangelContact(DB, buyer, {
+      requestId: 'journey-eva-ctc-0000003',
+      publicSlug: 'buyer-office-jrny',
+      displayName: 'Buyer office',
+      contactChannel: 'IN_APP parish office',
+      verified: true,
+      nonemergencyWarning: 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }),
+    (error) => error.status === 403
+  );
+  const evangelContactDetail = await getMemberEvangelContact(DB, buyer, evangelContactJrny.contact_id);
+  assert.equal(evangelContactDetail.nonemergency_warning, 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER');
+  assert.equal('nonemergency_warning' in (await listMemberEvangelContacts(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => submitMemberEvangelReferral(DB, buyer, {
+      requestId: 'journey-eva-ref-0000002',
+      contactId: evangelContactJrny.contact_id,
+      consentedSummary: 'Please share the seeker guide.',
+      consentGiven: false
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberEvangelReferral(DB, buyer, {
+      requestId: 'journey-eva-ref-0000003',
+      contactId: evangelContactJrny.contact_id,
+      consentedSummary: 'Please share the seeker guide.',
+      consentGiven: true,
+      givingOrPurchaseInvolved: true
+    }),
+    (error) => error.status === 400
+  );
+  const evangelReferralJrny = await submitMemberEvangelReferral(DB, buyer, {
+    requestId: 'journey-eva-ref-0000001',
+    contactId: evangelContactJrny.contact_id,
+    consentedSummary: 'Please share the seeker guide.',
+    consentGiven: true
+  });
+  assert.equal(evangelReferralJrny.status, 'QUEUED');
+  assert.equal(evangelReferralJrny.giving_or_purchase_involved, false);
+  assert.equal(evangelReferralJrny.self, true);
+  assert.match(evangelReferralJrny.referral_id, /^eva-ref-/);
+  const replayedEvangelReferral = await submitMemberEvangelReferral(DB, buyer, {
+    requestId: 'journey-eva-ref-0000001',
+    contactId: evangelContactJrny.contact_id,
+    consentedSummary: 'Please share the seeker guide.',
+    consentGiven: true
+  });
+  assert.equal(replayedEvangelReferral.idempotent, true);
+  const evangelReferralDetail = await getMemberEvangelReferral(DB, buyer, evangelReferralJrny.referral_id);
+  assert.equal(evangelReferralDetail.consented_summary, 'Please share the seeker guide.');
+  assert.equal('consented_summary' in (await listMemberEvangelReferrals(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => getMemberEvangelReferral(DB, ownerReady, evangelReferralJrny.referral_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => publishMemberEvangelResource(DB, ownerReady, {
+      requestId: 'journey-eva-res-0000004',
+      publicSlug: 'photo-guide-jrny',
+      title: 'Photo is refused',
+      audienceLabel: 'Inquirers',
+      languageLabel: 'English',
+      accessibilityLabel: 'Large print',
+      sourceLabel: 'Catechism of the Catholic Church',
+      datedLabel: '2024 edition',
+      photo: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberEvangelResource(DB, ownerReady, {
+      requestId: 'journey-eva-res-0000005',
+      publicSlug: 'hebrew-guide-jrny',
+      title: 'Hebrew is refused',
+      audienceLabel: 'Inquirers',
+      languageLabel: 'English',
+      accessibilityLabel: 'Large print',
+      sourceLabel: 'Catechism of the Catholic Church',
+      datedLabel: '2024 edition',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => openMemberEvangelQuestion(DB, buyer, {
+      requestId: 'journey-eva-qst-0000004',
+      publicSlug: 'confession-qst-jrny',
+      questionText: 'This records a confession of a living person.'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => openMemberEvangelQuestion(DB, buyer, {
+      requestId: 'journey-eva-qst-0000005',
+      publicSlug: 'autonomous-qst-jrny',
+      questionText: 'Autonomous theology is refused.',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberEvangelResource(DB, buyer, 'eva-res-missing-resource-0002'),
     (error) => error.status === 404
   );
 });

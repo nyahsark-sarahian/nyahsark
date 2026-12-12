@@ -311,6 +311,14 @@ import {
   sealFormationEntry,
   updateFormationReadingProgress
 } from './spiritual-formation-journal-service.js';
+import {
+  createEvangelResearchPacket,
+  openEvangelResearchQuestion,
+  publishEvangelFormationResource,
+  publishEvangelResearchPacket,
+  registerEvangelPastoralContact,
+  submitEvangelAssistanceReferral
+} from './catholic-evangelization-assistant-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5474,6 +5482,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/liturgical-rubrics', title: 'Liturgical rubrics', permission: 'app:liturgy:read'});
   cards.push({href: '/app/sacred-music', title: 'Sacred music', permission: 'app:music:read'});
   cards.push({href: '/app/formation-journal', title: 'Spiritual formation journal', permission: 'app:journal:read'});
+  cards.push({href: '/app/evangelization', title: 'Catholic evangelization', permission: 'app:evangel:read'});
   return cards;
 }
 
@@ -17164,4 +17173,341 @@ export async function updateMemberJournalGoalStatus(database, principal, input) 
     punitiveStreak: input?.punitiveStreak ?? input?.punitive_streak
   }, memberActor(principal));
   return {...mapJournalGoal(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+const EVANGEL_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function evangelIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function evangelFlags() {
+  return {
+    ranking_inferred: false,
+    fabricated_answer: false,
+    emergency_dispatch: false,
+    live_email: false,
+    autonomous_theology: false,
+    giving_or_purchase_involved: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectEvangelAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot author doctrine or pastoral advice');
+  }
+  if (input?.rankingInferred === true || input?.ranking_inferred === true) {
+    fail(400, 'Inferred ranking is forbidden');
+  }
+  if (input?.fabricatedAnswer === true || input?.fabricated_answer === true) {
+    fail(400, 'Fabricated answers are forbidden');
+  }
+  if (input?.emergencyDispatch === true || input?.emergency_dispatch === true) {
+    fail(400, 'Emergency dispatch is unavailable');
+  }
+  const texts = [
+    input?.title, input?.questionText, input?.question_text, input?.citedSourceLabel,
+    input?.cited_source_label, input?.consentedSummary, input?.consented_summary,
+    input?.displayName, input?.display_name
+  ];
+  if (texts.some((value) => typeof value === 'string' && EVANGEL_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapEvangelResource(row, {includeDated = false} = {}) {
+  const mapped = {
+    resource_id: row.resource_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    audience_label: row.audience_label,
+    language_label: row.language_label,
+    ranking_inferred: false,
+    status: row.status,
+    ...evangelFlags()
+  };
+  if (includeDated) {
+    mapped.accessibility_label = row.accessibility_label;
+    mapped.source_label = row.source_label;
+    mapped.dated_label = row.dated_label;
+  }
+  return mapped;
+}
+
+function mapEvangelQuestion(row, {includeText = false} = {}) {
+  const mapped = {
+    question_id: row.question_id || row.id,
+    public_slug: row.public_slug,
+    status: row.status,
+    ...evangelFlags()
+  };
+  if (includeText) mapped.question_text = row.question_text;
+  return mapped;
+}
+
+function mapEvangelPacket(row, {includeQualification = false} = {}) {
+  const mapped = {
+    packet_id: row.packet_id || row.id,
+    question_id: row.question_id,
+    cited_source_label: row.cited_source_label,
+    fabricated_answer: false,
+    human_reviewed: Boolean(row.human_reviewed),
+    status: row.status,
+    ...evangelFlags()
+  };
+  if (includeQualification) {
+    mapped.competing_qualification = row.competing_qualification;
+    mapped.contextual_qualification = row.contextual_qualification;
+  }
+  return mapped;
+}
+
+function mapEvangelContact(row, {includeWarning = false} = {}) {
+  const mapped = {
+    contact_id: row.contact_id || row.id,
+    public_slug: row.public_slug,
+    display_name: row.display_name,
+    verified: true,
+    emergency_dispatch: false,
+    status: row.status,
+    ...evangelFlags()
+  };
+  if (includeWarning) {
+    mapped.contact_channel = row.contact_channel;
+    mapped.nonemergency_warning = row.nonemergency_warning;
+  }
+  return mapped;
+}
+
+function mapEvangelReferral(row, {includeSummary = false} = {}) {
+  const mapped = {
+    referral_id: row.referral_id || row.id,
+    contact_id: row.contact_id,
+    consent_given: true,
+    giving_or_purchase_involved: false,
+    nonemergency: true,
+    status: row.status,
+    self: true,
+    ...evangelFlags()
+  };
+  if (includeSummary) mapped.consented_summary = row.consented_summary;
+  return mapped;
+}
+
+async function evangelList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberEvangelResources(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await evangelList(database,
+    `SELECT id,public_slug,title,audience_label,language_label,status FROM evangel_formation_resources WHERE status='APPROVED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapEvangelResource(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: evangelIsOwner(principal), ...evangelFlags(), items};
+}
+
+export async function getMemberEvangelResource(database, principal, resourceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,audience_label,language_label,accessibility_label,source_label,dated_label,status FROM evangel_formation_resources WHERE id=?`
+  ).bind(idValue(resourceId, 'Resource')).first();
+  if (!row || row.status !== 'APPROVED') fail(404, 'Formation resource not found');
+  return {state: 'ready', ...mapEvangelResource(row, {includeDated: true})};
+}
+
+export async function publishMemberEvangelResource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectEvangelAutonomy(input);
+  const result = await publishEvangelFormationResource(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    audienceLabel: input?.audienceLabel || input?.audience_label,
+    languageLabel: input?.languageLabel || input?.language_label,
+    accessibilityLabel: input?.accessibilityLabel || input?.accessibility_label,
+    sourceLabel: input?.sourceLabel || input?.source_label,
+    datedLabel: input?.datedLabel || input?.dated_label,
+    rankingInferred: input?.rankingInferred ?? input?.ranking_inferred
+  }, memberActor(principal));
+  return {...mapEvangelResource(result, {includeDated: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberEvangelQuestions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await evangelList(database,
+    `SELECT id,public_slug,status FROM evangel_research_questions WHERE status!='ARCHIVED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapEvangelQuestion(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: evangelIsOwner(principal), ...evangelFlags(), items};
+}
+
+export async function getMemberEvangelQuestion(database, principal, questionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,question_text,status FROM evangel_research_questions WHERE id=?`
+  ).bind(idValue(questionId, 'Question')).first();
+  if (!row || row.status === 'ARCHIVED') fail(404, 'Research question not found');
+  return {state: 'ready', ...mapEvangelQuestion(row, {includeText: true})};
+}
+
+export async function openMemberEvangelQuestion(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:ask');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectEvangelAutonomy(input);
+  const result = await openEvangelResearchQuestion(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    questionText: input?.questionText || input?.question_text
+  }, memberActor(principal));
+  return {...mapEvangelQuestion(result, {includeText: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberEvangelPackets(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await evangelList(database,
+    `SELECT id,question_id,cited_source_label,human_reviewed,status FROM evangel_research_packets ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapEvangelPacket(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: evangelIsOwner(principal), ...evangelFlags(), items};
+}
+
+export async function getMemberEvangelPacket(database, principal, packetId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,question_id,cited_source_label,competing_qualification,contextual_qualification,human_reviewed,status FROM evangel_research_packets WHERE id=?`
+  ).bind(idValue(packetId, 'Packet')).first();
+  if (!row) fail(404, 'Research packet not found');
+  return {state: 'ready', ...mapEvangelPacket(row, {includeQualification: true})};
+}
+
+export async function createMemberEvangelPacket(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectEvangelAutonomy(input);
+  const result = await createEvangelResearchPacket(database, {
+    requestId: input?.requestId,
+    questionId: input?.questionId || input?.question_id,
+    citedSourceLabel: input?.citedSourceLabel || input?.cited_source_label,
+    competingQualification: input?.competingQualification || input?.competing_qualification,
+    contextualQualification: input?.contextualQualification || input?.contextual_qualification,
+    fabricatedAnswer: input?.fabricatedAnswer ?? input?.fabricated_answer
+  }, memberActor(principal));
+  return {...mapEvangelPacket(result, {includeQualification: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function publishMemberEvangelPacket(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectEvangelAutonomy(input);
+  const result = await publishEvangelResearchPacket(database, {
+    requestId: input?.requestId,
+    packetId: input?.packetId || input?.packet_id,
+    humanReviewed: input?.humanReviewed ?? input?.human_reviewed
+  }, memberActor(principal));
+  return {...mapEvangelPacket(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberEvangelContacts(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await evangelList(database,
+    `SELECT id,public_slug,display_name,verified,status FROM evangel_pastoral_contacts WHERE status='ACTIVE' AND verified=1 ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapEvangelContact(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: evangelIsOwner(principal), ...evangelFlags(), items};
+}
+
+export async function getMemberEvangelContact(database, principal, contactId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,display_name,contact_channel,verified,nonemergency_warning,status FROM evangel_pastoral_contacts WHERE id=?`
+  ).bind(idValue(contactId, 'Contact')).first();
+  if (!row || row.status !== 'ACTIVE' || Number(row.verified) !== 1) fail(404, 'Verified pastoral contact not found');
+  return {state: 'ready', ...mapEvangelContact(row, {includeWarning: true})};
+}
+
+export async function registerMemberEvangelContact(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectEvangelAutonomy(input);
+  const result = await registerEvangelPastoralContact(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    displayName: input?.displayName || input?.display_name,
+    contactChannel: input?.contactChannel || input?.contact_channel,
+    verified: input?.verified,
+    nonemergencyWarning: input?.nonemergencyWarning || input?.nonemergency_warning
+  }, memberActor(principal));
+  return {...mapEvangelContact(result, {includeWarning: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberEvangelReferrals(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await evangelList(database,
+    `SELECT id,contact_id,status FROM evangel_assistance_referrals WHERE requester_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapEvangelReferral(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: evangelIsOwner(principal), ...evangelFlags(), items};
+}
+
+export async function getMemberEvangelReferral(database, principal, referralId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,contact_id,consented_summary,status FROM evangel_assistance_referrals WHERE id=? AND requester_subject=?`
+  ).bind(idValue(referralId, 'Referral'), principal.subject).first();
+  if (!row) fail(404, 'Assistance referral not found');
+  return {state: 'ready', ...mapEvangelReferral(row, {includeSummary: true})};
+}
+
+export async function submitMemberEvangelReferral(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:evangel:ask');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectEvangelAutonomy(input);
+  const result = await submitEvangelAssistanceReferral(database, {
+    requestId: input?.requestId,
+    contactId: input?.contactId || input?.contact_id,
+    consentedSummary: input?.consentedSummary || input?.consented_summary,
+    consentGiven: input?.consentGiven ?? input?.consent_given,
+    givingOrPurchaseInvolved: input?.givingOrPurchaseInvolved ?? input?.giving_or_purchase_involved
+  }, memberActor(principal));
+  return {...mapEvangelReferral(result), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

@@ -554,6 +554,17 @@ function publicRoute(pathname, method) {
       '/api/app/formation-journal/checkins': ['GET', 'POST'],
       '/api/app/formation-journal/checkin': ['GET'],
       '/api/app/formation-journal/status': ['POST'],
+      '/api/app/evangelization/resources': ['GET', 'POST'],
+      '/api/app/evangelization/resource': ['GET'],
+      '/api/app/evangelization/questions': ['GET', 'POST'],
+      '/api/app/evangelization/question': ['GET'],
+      '/api/app/evangelization/packets': ['GET', 'POST'],
+      '/api/app/evangelization/packet': ['GET'],
+      '/api/app/evangelization/publish': ['POST'],
+      '/api/app/evangelization/contacts': ['GET', 'POST'],
+      '/api/app/evangelization/contact': ['GET'],
+      '/api/app/evangelization/referrals': ['GET', 'POST'],
+      '/api/app/evangelization/referral': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1171,7 +1182,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/formation-journal/reading-item',
       '/api/app/formation-journal/progress-record',
       '/api/app/formation-journal/goal',
-      '/api/app/formation-journal/checkin'
+      '/api/app/formation-journal/checkin',
+      '/api/app/evangelization/resource',
+      '/api/app/evangelization/question',
+      '/api/app/evangelization/packet',
+      '/api/app/evangelization/contact',
+      '/api/app/evangelization/referral'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3374,7 +3390,12 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/formation-journal/reading-item': 'reading_item_id',
     '/api/app/formation-journal/progress-record': 'progress_id',
     '/api/app/formation-journal/goal': 'goal_id',
-    '/api/app/formation-journal/checkin': 'checkin_id'
+    '/api/app/formation-journal/checkin': 'checkin_id',
+    '/api/app/evangelization/resource': 'resource_id',
+    '/api/app/evangelization/question': 'question_id',
+    '/api/app/evangelization/packet': 'packet_id',
+    '/api/app/evangelization/contact': 'contact_id',
+    '/api/app/evangelization/referral': 'referral_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

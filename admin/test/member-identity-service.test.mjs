@@ -302,6 +302,7 @@ test('roles are server-enforced, deny-by-default, and ignore browser-sent role v
   assert.throws(() => requirePermission(buyer, 'app:homily:review'), (error) => error.status === 403);
   assert.throws(() => requirePermission(buyer, 'app:liturgy:review'), (error) => error.status === 403);
   assert.throws(() => requirePermission(buyer, 'app:music:direct'), (error) => error.status === 403);
+  assert.throws(() => requirePermission(buyer, 'app:evangel:review'), (error) => error.status === 403);
   assert.throws(() => requirePermission(buyer, 'app:members:write'), (error) => error.status === 403);
   assert.throws(() => requirePermission(buyer, 'app:review:read'), (error) => error.status === 403);
   const buyerHome = await getAppHome(DB, buyer);

@@ -648,6 +648,9 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     response: 'NO'
   });
   assert.equal(rsvpNo.response, 'NO');
+  const rsvpNoDetail = await getMemberFamilyRsvp(DB, contributor, rsvpNo.rsvp_id);
+  assert.equal(rsvpNoDetail.response, 'NO');
+  assert.equal(rsvpNoDetail.event_id, secondEvent.event_id);
   const maybeEvent = await createMemberFamilyCalendarEvent(DB, contributor, {
     requestId: 'journey-family-event-0003',
     familyId: family.family_id,
@@ -661,6 +664,8 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     response: 'MAYBE'
   });
   assert.equal(rsvpMaybe.response, 'MAYBE');
+  const rsvpMaybeDetail = await getMemberFamilyRsvp(DB, contributor, rsvpMaybe.rsvp_id);
+  assert.equal(rsvpMaybeDetail.response, 'MAYBE');
   const thirdPerson = await createMemberFamilyPerson(DB, contributor, {
     requestId: 'journey-family-person-003',
     familyId: family.family_id,

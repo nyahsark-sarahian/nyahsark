@@ -66,6 +66,7 @@ function rsvpButtons(familyId, eventId, existing = []) {
           return;
         }
         await loadFamily();
+        if (payload.rsvp_id) await openFamilyRecord('rsvp', payload.rsvp_id);
       } finally {
         button.disabled = false;
       }
@@ -331,6 +332,7 @@ function renderSpaces(payload, kind) {
             }
             selectedFamilyId = result.family_id || selectedFamilyId;
             await loadFamily();
+            if (result.family_id) await openFamilyRecord('space', result.family_id);
           } finally {
             button.disabled = false;
           }
@@ -462,7 +464,9 @@ document.getElementById('accept-form')?.addEventListener('submit', async (event)
       return;
     }
     form.reset();
+    selectedFamilyId = payload.family_id || selectedFamilyId;
     await loadFamily();
+    if (payload.family_id) await openFamilyRecord('space', payload.family_id);
   } catch {
     renderJourneyState('error', 'The invitation could not be accepted.');
   } finally {
@@ -516,6 +520,7 @@ personForm?.addEventListener('submit', async (event) => {
     }
     personForm.elements.display_name.value = '';
     await loadFamily();
+    if (payload.person_id) await openFamilyRecord('person', payload.person_id);
   } finally {
     button.disabled = false;
   }
@@ -543,6 +548,7 @@ calendarForm?.addEventListener('submit', async (event) => {
     }
     calendarForm.elements.title.value = '';
     await loadFamily();
+    if (payload.event_id) await openFamilyRecord('event', payload.event_id);
   } finally {
     button.disabled = false;
   }
@@ -569,6 +575,7 @@ relationshipForm?.addEventListener('submit', async (event) => {
       return;
     }
     await loadFamily();
+    if (payload.relationship_id) await openFamilyRecord('relationship', payload.relationship_id);
   } finally {
     button.disabled = false;
   }
@@ -596,6 +603,7 @@ forumForm?.addEventListener('submit', async (event) => {
     forumForm.elements.title.value = '';
     forumForm.elements.body_text.value = '';
     await loadFamily();
+    if (payload.post_id) await openFamilyRecord('post', payload.post_id);
   } finally {
     button.disabled = false;
   }
@@ -622,6 +630,7 @@ commentForm?.addEventListener('submit', async (event) => {
     }
     commentForm.elements.body_text.value = '';
     await loadFamily();
+    if (payload.comment_id) await openFamilyRecord('comment', payload.comment_id);
   } finally {
     button.disabled = false;
   }

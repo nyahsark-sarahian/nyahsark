@@ -425,6 +425,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(accepted.response.status, 200);
   assert.equal(accepted.payload.status, 'ACCEPTED');
   assert.equal(accepted.payload.invitation_id, invitation.invitation_id);
+  const spaceAfterAccept = await call(env, `/api/app/family/space?family_id=${accepted.payload.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(spaceAfterAccept.response.status, 200);
+  assert.equal(spaceAfterAccept.payload.invitation_only, true);
   const invitee = await readyMember(env, ownerToken, {
     handle: 'http-invitee',
     role: 'BUYER',
@@ -442,6 +447,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(sent.response.status, 201);
   assert.equal(sent.payload.invitee_handle, 'http-invitee');
   assert.equal(sent.payload.invitation_token, undefined);
+  const outgoingList = await call(env, '/api/app/family/invitations', {token: ownerToken});
+  assert.equal(outgoingList.response.status, 200);
+  assert.equal(outgoingList.payload.outgoing.some((item) => item.invitation_id === sent.payload.invitation_id), true);
+  assert.equal(outgoingList.payload.invitation_only, true);
   const stealInvite = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: contributor.token,
@@ -510,6 +519,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(person.response.status, 201);
+  const treeReady = await call(env, `/api/app/family/tree?family_id=${family.family_id}`, {token: contributor.token});
+  assert.equal(treeReady.response.status, 200);
+  assert.equal(treeReady.payload.state, 'ready');
   const personDetail = await call(env, `/api/app/family/person?person_id=${person.payload.person_id}`, {
     token: contributor.token
   });
@@ -527,6 +539,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(event.response.status, 201);
+  const calendarReady = await call(env, `/api/app/family/calendar?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(calendarReady.response.status, 200);
+  assert.equal(calendarReady.payload.state, 'ready');
   const eventDetail = await call(env, `/api/app/family/event?event_id=${event.payload.event_id}`, {
     token: contributor.token
   });
@@ -548,6 +565,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(post.response.status, 201);
+  const forumReady = await call(env, `/api/app/family/forum?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(forumReady.response.status, 200);
+  assert.equal(forumReady.payload.state, 'ready');
   const postDetail = await call(env, `/api/app/family/post?post_id=${post.payload.post_id}`, {
     token: contributor.token
   });
@@ -593,6 +615,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(rsvpNo.response.status, 201);
   assert.equal(rsvpNo.payload.response, 'NO');
+  const rsvpNoDetail = await call(env, `/api/app/family/rsvp?rsvp_id=${rsvpNo.payload.rsvp_id}`, {
+    token: contributor.token
+  });
+  assert.equal(rsvpNoDetail.response.status, 200);
+  assert.equal(rsvpNoDetail.payload.response, 'NO');
   const secondPerson = await call(env, '/api/app/family/people', {
     method: 'POST',
     token: contributor.token,

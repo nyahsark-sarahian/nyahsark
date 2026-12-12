@@ -154,6 +154,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /invitation-list/);
   assert.match(family, /rsvp-result/);
   assert.match(family, /rsvp_id/);
+  assert.match(family, /payload.person_id/);
+  assert.match(family, /payload.event_id/);
+  assert.match(family, /payload.post_id/);
+  assert.match(family, /payload.relationship_id/);
+  assert.match(family, /payload.comment_id/);
+  assert.match(family, /payload.family_id/);
   assert.match(artisan, /Identity verification stays disabled/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments\/respond/);
   assert.match(artisan, /\/api\/app\/artisan\/submissions/);

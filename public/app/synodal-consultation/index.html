@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox synodal consultation for Catholic response submission, approved discussion materials, and human-approved summaries. AI cannot author a final consultation conclusion. Faith is never inferred.">
+  <title>Synodal consultation | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-synodal-consultation">
+  <a class="skip" href="#workspace">Skip to synodal consultation</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/appointment-dossiers">Appointment dossiers</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 39 · Sandbox</p>
+    <h1>Synodal consultation</h1>
+    <p class="help">Submit Catholic consultation responses, review approved discussion materials, and record human-approved summaries of collective feedback. AI cannot author a final consultation conclusion. Faith is never inferred. This is not an election. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading synodal consultation…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading synodal consultation…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="consultation-form" class="panel" hidden>
+      <h2>Open a consultation</h2>
+      <p>Owner-only. Catholic text metadata only. Faith is never inferred.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Purpose summary
+        <textarea name="purpose_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Participation mode
+        <select name="participation_mode">
+          <option value="INVITED">INVITED</option>
+          <option value="PUBLIC">PUBLIC</option>
+          <option value="ANONYMOUS">ANONYMOUS</option>
+          <option value="PSEUDONYMOUS">PSEUDONYMOUS</option>
+          <option value="IDENTIFIED">IDENTIFIED</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Open consultation</button>
+    </form>
+    <section id="consultation-list" class="panel" data-state="empty">
+      <h2>Consultations</h2>
+      <p id="consultation-list-copy" data-surface-copy>No synodal consultations are listed. Faith is never inferred.</p>
+    </section>
+    <section id="consultation-result" class="panel" data-state="empty">
+      <h2>Consultation</h2>
+      <p id="consultation-result-copy" data-surface-copy>No consultation is open.</p>
+    </section>
+    <form id="grant-form" class="panel" hidden>
+      <h2>Grant participation</h2>
+      <p>Owner-only. Named participant only. Identity is not faith.</p>
+      <label>Consultation id
+        <input name="consultation_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Participant subject
+        <input name="participant_subject" type="text" required minlength="8" maxlength="120">
+      </label>
+      <button class="button" type="submit">Record grant</button>
+    </form>
+    <form id="response-form" class="panel" hidden>
+      <h2>Submit a response</h2>
+      <p>Owner-only sandbox. Duplicate retry is safe. Faith is never inferred.</p>
+      <label>Consultation id
+        <input name="consultation_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Participant subject
+        <input name="participant_subject" type="text" required minlength="8" maxlength="120">
+      </label>
+      <label>Answer summary
+        <textarea name="answer_summary" required minlength="1" maxlength="2000"></textarea>
+      </label>
+      <label>Privacy choice
+        <select name="privacy_choice">
+          <option value="PSEUDONYMOUS">PSEUDONYMOUS</option>
+          <option value="IDENTIFIED">IDENTIFIED</option>
+          <option value="ANONYMOUS">ANONYMOUS</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Submit response</button>
+    </form>
+    <form id="withdraw-form" class="panel" hidden>
+      <h2>Withdraw a response</h2>
+      <p>Owner-only. Withdrawal is explained and preserves required audit.</p>
+      <label>Response id
+        <input name="response_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <button class="button" type="submit">Withdraw response</button>
+    </form>
+    <section id="response-result" class="panel" data-state="empty">
+      <h2>Response</h2>
+      <p id="response-result-copy" data-surface-copy>No response is open.</p>
+    </section>
+    <form id="material-form" class="panel" hidden>
+      <h2>Publish discussion material</h2>
+      <p>Owner-only. Drafts are not published. No file is uploaded.</p>
+      <label>Consultation id
+        <input name="consultation_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Source label
+        <input name="source_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Body summary
+        <textarea name="body_summary" required minlength="1" maxlength="2000"></textarea>
+      </label>
+      <button class="button" type="submit">Publish material</button>
+    </form>
+    <section id="material-list" class="panel" data-state="empty">
+      <h2>Materials</h2>
+      <p id="material-list-copy" data-surface-copy>No approved discussion materials are listed. Drafts do not leak.</p>
+    </section>
+    <section id="material-result" class="panel" data-state="empty">
+      <h2>Material</h2>
+      <p id="material-result-copy" data-surface-copy>No material is open.</p>
+    </section>
+    <form id="progress-form" class="panel" hidden>
+      <h2>Record reading progress</h2>
+      <p>Owner-only. Percent complete only.</p>
+      <label>Material id
+        <input name="material_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Participant subject
+        <input name="participant_subject" type="text" required minlength="8" maxlength="120">
+      </label>
+      <label>Progress percent
+        <input name="progress_percent" type="number" required min="0" max="100" value="100">
+      </label>
+      <button class="button" type="submit">Record progress</button>
+    </form>
+    <form id="synthesis-form" class="panel" hidden>
+      <h2>Create a synthesis draft</h2>
+      <p>Owner-only. AI cannot author a final consultation conclusion. Human approval is a separate step.</p>
+      <label>Consultation id
+        <input name="consultation_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Method summary
+        <textarea name="method_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Coverage summary
+        <textarea name="coverage_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Minority themes summary
+        <textarea name="minority_themes_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Theme label
+        <input name="theme_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Create draft</button>
+    </form>
+    <form id="approve-form" class="panel" hidden>
+      <h2>Approve a synthesis</h2>
+      <p>Owner-only. Explicit human approval is required.</p>
+      <label>Synthesis run id
+        <input name="synthesis_run_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label><input name="human_approved" type="checkbox" value="true" required> Human approved</label>
+      <button class="button" type="submit">Approve synthesis</button>
+    </form>
+    <section id="synthesis-list" class="panel" data-state="empty">
+      <h2>Synthesis runs</h2>
+      <p id="synthesis-list-copy" data-surface-copy>No synthesis drafts are listed. AI cannot author a final consultation conclusion.</p>
+    </section>
+    <section id="synthesis-result" class="panel" data-state="empty">
+      <h2>Synthesis</h2>
+      <p id="synthesis-result-copy" data-surface-copy>No synthesis run is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/synodal-consultation/synodal-consultation.js"></script>
+</body>
+</html>

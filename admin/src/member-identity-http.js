@@ -528,6 +528,26 @@ import {
   openMemberAppointmentStage,
   recordMemberAppointmentFinding,
   transitionMemberAppointmentStage,
+  approveMemberSynodSynthesis,
+  createMemberSynodSynthesis,
+  getMemberSynodConsultation,
+  getMemberSynodGrant,
+  getMemberSynodMaterial,
+  getMemberSynodProgress,
+  getMemberSynodResponse,
+  getMemberSynodSynthesis,
+  grantMemberSynodParticipation,
+  listMemberSynodConsultations,
+  listMemberSynodGrants,
+  listMemberSynodMaterials,
+  listMemberSynodProgress,
+  listMemberSynodResponses,
+  listMemberSynodSynthesis,
+  openMemberSynodConsultation,
+  publishMemberSynodMaterial,
+  recordMemberSynodProgress,
+  submitMemberSynodResponse,
+  withdrawMemberSynodResponse,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -943,7 +963,21 @@ const MEMBER_PATHS = new Set([
   '/api/app/appointment-dossiers/stage',
   '/api/app/appointment-dossiers/transitions',
   '/api/app/appointment-dossiers/transition',
-  '/api/app/appointment-dossiers/queue'
+  '/api/app/appointment-dossiers/queue',
+  '/api/app/synodal-consultation/consultations',
+  '/api/app/synodal-consultation/consultation',
+  '/api/app/synodal-consultation/grants',
+  '/api/app/synodal-consultation/grant',
+  '/api/app/synodal-consultation/responses',
+  '/api/app/synodal-consultation/response',
+  '/api/app/synodal-consultation/withdraw',
+  '/api/app/synodal-consultation/materials',
+  '/api/app/synodal-consultation/material',
+  '/api/app/synodal-consultation/progress',
+  '/api/app/synodal-consultation/progress-record',
+  '/api/app/synodal-consultation/synthesis',
+  '/api/app/synodal-consultation/synthesis-run',
+  '/api/app/synodal-consultation/approve'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1178,7 +1212,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/appointment-dossiers/requirement-set',
   '/api/app/appointment-dossiers/finding',
   '/api/app/appointment-dossiers/stage',
-  '/api/app/appointment-dossiers/transition'
+  '/api/app/appointment-dossiers/transition',
+  '/api/app/synodal-consultation/consultation',
+  '/api/app/synodal-consultation/grant',
+  '/api/app/synodal-consultation/response',
+  '/api/app/synodal-consultation/material',
+  '/api/app/synodal-consultation/progress-record',
+  '/api/app/synodal-consultation/synthesis-run'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1350,7 +1390,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/appointment-dossiers/requirement-set',
   '/api/app/appointment-dossiers/finding',
   '/api/app/appointment-dossiers/stage',
-  '/api/app/appointment-dossiers/transition'
+  '/api/app/appointment-dossiers/transition',
+  '/api/app/synodal-consultation/consultation',
+  '/api/app/synodal-consultation/grant',
+  '/api/app/synodal-consultation/response',
+  '/api/app/synodal-consultation/material',
+  '/api/app/synodal-consultation/progress-record',
+  '/api/app/synodal-consultation/synthesis-run'
 ]);
 
 function equalSecret(provided, expected) {
@@ -7293,6 +7339,177 @@ async function dispatchMember(request, env, url) {
     return publicJson(await listMemberAppointmentQueue(
       env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/consultations') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSynodConsultations(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/consultation') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSynodConsultation(
+      env.DB, principal, url.searchParams.get('consultation_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/synodal-consultation/consultations') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberSynodConsultation(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      purposeSummary: body.purpose_summary, participationMode: body.participation_mode,
+      faithInferred: body.faith_inferred, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/grants') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSynodGrants(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/grant') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSynodGrant(
+      env.DB, principal, url.searchParams.get('grant_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/synodal-consultation/grants') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await grantMemberSynodParticipation(env.DB, principal, {
+      requestId: body.request_id, consultationId: body.consultation_id,
+      participantSubject: body.participant_subject, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/responses') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSynodResponses(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/response') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSynodResponse(
+      env.DB, principal, url.searchParams.get('response_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/synodal-consultation/responses') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberSynodResponse(env.DB, principal, {
+      requestId: body.request_id, consultationId: body.consultation_id,
+      participantSubject: body.participant_subject, answerSummary: body.answer_summary,
+      privacyChoice: body.privacy_choice, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/synodal-consultation/withdraw') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await withdrawMemberSynodResponse(env.DB, principal, {
+      requestId: body.request_id, responseId: body.response_id, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/materials') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSynodMaterials(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/material') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSynodMaterial(
+      env.DB, principal, url.searchParams.get('material_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/synodal-consultation/materials') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberSynodMaterial(env.DB, principal, {
+      requestId: body.request_id, consultationId: body.consultation_id, publicSlug: body.public_slug,
+      title: body.title, sourceLabel: body.source_label, languageTag: body.language_tag,
+      bodySummary: body.body_summary, status: body.status, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/progress') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSynodProgress(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/progress-record') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSynodProgress(
+      env.DB, principal, url.searchParams.get('progress_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/synodal-consultation/progress') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberSynodProgress(env.DB, principal, {
+      requestId: body.request_id, materialId: body.material_id,
+      participantSubject: body.participant_subject, progressPercent: body.progress_percent,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/synthesis') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSynodSynthesis(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/synthesis-run') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSynodSynthesis(
+      env.DB, principal, url.searchParams.get('synthesis_run_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/synodal-consultation/synthesis') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberSynodSynthesis(env.DB, principal, {
+      requestId: body.request_id, consultationId: body.consultation_id,
+      methodSummary: body.method_summary, coverageSummary: body.coverage_summary,
+      minorityThemesSummary: body.minority_themes_summary, themeLabel: body.theme_label,
+      themeSummary: body.theme_summary, sourceLinkSummary: body.source_link_summary,
+      aiFinalConclusion: body.ai_final_conclusion, humanApproved: body.human_approved,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/synodal-consultation/approve') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await approveMemberSynodSynthesis(env.DB, principal, {
+      requestId: body.request_id, synthesisRunId: body.synthesis_run_id,
+      humanApproved: body.human_approved, aiFinalConclusion: body.ai_final_conclusion,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   throw new HttpError(404, 'Not found');
 }

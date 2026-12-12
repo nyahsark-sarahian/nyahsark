@@ -532,6 +532,26 @@ import {
   openMemberAppointmentStage,
   recordMemberAppointmentFinding,
   transitionMemberAppointmentStage,
+  approveMemberSynodSynthesis,
+  createMemberSynodSynthesis,
+  getMemberSynodConsultation,
+  getMemberSynodGrant,
+  getMemberSynodMaterial,
+  getMemberSynodProgress,
+  getMemberSynodResponse,
+  getMemberSynodSynthesis,
+  grantMemberSynodParticipation,
+  listMemberSynodConsultations,
+  listMemberSynodGrants,
+  listMemberSynodMaterials,
+  listMemberSynodProgress,
+  listMemberSynodResponses,
+  listMemberSynodSynthesis,
+  openMemberSynodConsultation,
+  publishMemberSynodMaterial,
+  recordMemberSynodProgress,
+  submitMemberSynodResponse,
+  withdrawMemberSynodResponse,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -9122,6 +9142,202 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberAppointmentDossier(DB, buyer, 'dos-doss-missing-dossier-0002'),
+    (error) => error.status === 404
+  );
+  const vacantConsultations = await listMemberSynodConsultations(DB, buyer);
+  assert.equal(vacantConsultations.state, 'empty');
+  assert.equal(vacantConsultations.ai_final_conclusion, false);
+  assert.equal(vacantConsultations.faith_inferred, false);
+  assert.equal(vacantConsultations.live_email, false);
+  assert.equal(vacantConsultations.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => openMemberSynodConsultation(DB, buyer, {
+      requestId: 'journey-syn-con-0000002',
+      publicSlug: 'demo-synod-jrny',
+      title: 'Journey synodal consultation',
+      purposeSummary: 'Collect parish feedback on pastoral priorities.',
+      participationMode: 'INVITED'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => openMemberSynodConsultation(DB, ownerReady, {
+      requestId: 'journey-syn-con-0000003',
+      publicSlug: 'demo-synod-jrny',
+      title: 'Journey synodal consultation',
+      purposeSummary: 'Collect parish feedback on pastoral priorities.',
+      participationMode: 'INVITED',
+      faithInferred: true
+    }),
+    (error) => error.status === 400
+  );
+  const synodConsultation = await openMemberSynodConsultation(DB, ownerReady, {
+    requestId: 'journey-syn-con-0000001',
+    publicSlug: 'demo-synod-jrny',
+    title: 'Journey synodal consultation',
+    purposeSummary: 'Collect parish feedback on pastoral priorities.',
+    participationMode: 'INVITED'
+  });
+  assert.equal(synodConsultation.faith_inferred, false);
+  assert.match(synodConsultation.consultation_id, /^syn-con-/);
+  const replayedConsultation = await openMemberSynodConsultation(DB, ownerReady, {
+    requestId: 'journey-syn-con-0000001',
+    publicSlug: 'demo-synod-jrny',
+    title: 'Journey synodal consultation',
+    purposeSummary: 'Collect parish feedback on pastoral priorities.',
+    participationMode: 'INVITED'
+  });
+  assert.equal(replayedConsultation.idempotent, true);
+  const consultationDetail = await getMemberSynodConsultation(DB, buyer, synodConsultation.consultation_id);
+  assert.equal(consultationDetail.purpose_summary.includes('pastoral'), true);
+  assert.equal('purpose_summary' in (await listMemberSynodConsultations(DB, buyer)).items[0], false);
+  const synodGrant = await grantMemberSynodParticipation(DB, ownerReady, {
+    requestId: 'journey-syn-grn-0000001',
+    consultationId: synodConsultation.consultation_id,
+    participantSubject: 'participant-subject-0001'
+  });
+  assert.equal(synodGrant.status, 'ACTIVE');
+  assert.equal('participant_subject' in synodGrant, false);
+  const synodGrantDetail = await getMemberSynodGrant(DB, buyer, synodGrant.grant_id);
+  assert.equal(synodGrantDetail.self, true);
+  const synodResponse = await submitMemberSynodResponse(DB, ownerReady, {
+    requestId: 'journey-syn-rsp-0000001',
+    consultationId: synodConsultation.consultation_id,
+    participantSubject: 'participant-subject-0001',
+    answerSummary: 'Prioritize family formation and accessibility.',
+    privacyChoice: 'PSEUDONYMOUS'
+  });
+  assert.equal(synodResponse.status, 'SUBMITTED');
+  assert.equal('participant_subject' in synodResponse, false);
+  const synodResponseDetail = await getMemberSynodResponse(DB, buyer, synodResponse.response_id);
+  assert.equal(synodResponseDetail.answer_summary.includes('accessibility'), true);
+  assert.equal('answer_summary' in (await listMemberSynodResponses(DB, buyer)).items[0], false);
+  const withdrawnSynod = await withdrawMemberSynodResponse(DB, ownerReady, {
+    requestId: 'journey-syn-wdr-0000001',
+    responseId: synodResponse.response_id
+  });
+  assert.equal(withdrawnSynod.status, 'WITHDRAWN');
+  await assert.rejects(
+    () => publishMemberSynodMaterial(DB, ownerReady, {
+      requestId: 'journey-syn-mat-0000002',
+      consultationId: synodConsultation.consultation_id,
+      publicSlug: 'working-paper-jrny',
+      title: 'Working paper',
+      sourceLabel: 'Diocese demo',
+      languageTag: 'en',
+      bodySummary: 'Approved discussion text.',
+      status: 'DRAFT'
+    }),
+    (error) => error.status === 400
+  );
+  const synodMaterial = await publishMemberSynodMaterial(DB, ownerReady, {
+    requestId: 'journey-syn-mat-0000001',
+    consultationId: synodConsultation.consultation_id,
+    publicSlug: 'working-paper-jrny',
+    title: 'Working paper',
+    sourceLabel: 'Diocese demo',
+    languageTag: 'en',
+    bodySummary: 'Approved discussion text.'
+  });
+  assert.equal(synodMaterial.status, 'APPROVED');
+  const synodMaterialDetail = await getMemberSynodMaterial(DB, buyer, synodMaterial.material_id);
+  assert.equal(synodMaterialDetail.body_summary.includes('Approved'), true);
+  assert.equal('body_summary' in (await listMemberSynodMaterials(DB, buyer)).items[0], false);
+  const synodProgress = await recordMemberSynodProgress(DB, ownerReady, {
+    requestId: 'journey-syn-prg-0000001',
+    materialId: synodMaterial.material_id,
+    participantSubject: 'participant-subject-0001',
+    progressPercent: 100
+  });
+  assert.equal(synodProgress.progress_percent, 100);
+  const synodProgressDetail = await getMemberSynodProgress(DB, buyer, synodProgress.progress_id);
+  assert.equal(synodProgressDetail.status, 'RECORDED');
+  await assert.rejects(
+    () => createMemberSynodSynthesis(DB, ownerReady, {
+      requestId: 'journey-syn-syn-0000002',
+      consultationId: synodConsultation.consultation_id,
+      methodSummary: 'Theme coding with minority retention',
+      coverageSummary: 'All submitted responses in scope',
+      minorityThemesSummary: 'Accessibility concerns retained',
+      themeLabel: 'Accessibility',
+      aiFinalConclusion: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberSynodSynthesis(DB, ownerReady, {
+      requestId: 'journey-syn-syn-0000003',
+      consultationId: synodConsultation.consultation_id,
+      methodSummary: 'Theme coding with minority retention',
+      coverageSummary: 'All submitted responses in scope',
+      minorityThemesSummary: 'Accessibility concerns retained',
+      themeLabel: 'Accessibility',
+      humanApproved: true
+    }),
+    (error) => error.status === 400
+  );
+  const synodSynthesis = await createMemberSynodSynthesis(DB, ownerReady, {
+    requestId: 'journey-syn-syn-0000001',
+    consultationId: synodConsultation.consultation_id,
+    methodSummary: 'Theme coding with minority retention',
+    coverageSummary: 'All submitted responses in scope',
+    minorityThemesSummary: 'Accessibility concerns retained',
+    themeLabel: 'Accessibility'
+  });
+  assert.equal(synodSynthesis.human_approved, false);
+  assert.equal(synodSynthesis.ai_final_conclusion, false);
+  const synodSynthesisDetail = await getMemberSynodSynthesis(DB, buyer, synodSynthesis.synthesis_run_id);
+  assert.equal(synodSynthesisDetail.method_summary.includes('Theme'), true);
+  assert.equal('method_summary' in (await listMemberSynodSynthesis(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => approveMemberSynodSynthesis(DB, ownerReady, {
+      requestId: 'journey-syn-apr-0000002',
+      synthesisRunId: synodSynthesis.synthesis_run_id,
+      humanApproved: false
+    }),
+    (error) => error.status === 400
+  );
+  const synodApproved = await approveMemberSynodSynthesis(DB, ownerReady, {
+    requestId: 'journey-syn-apr-0000001',
+    synthesisRunId: synodSynthesis.synthesis_run_id,
+    humanApproved: true
+  });
+  assert.equal(synodApproved.status, 'APPROVED');
+  assert.equal(synodApproved.human_approved, true);
+  await assert.rejects(
+    () => openMemberSynodConsultation(DB, ownerReady, {
+      requestId: 'journey-syn-con-0000008',
+      publicSlug: 'photo-refused-syn',
+      title: 'Photos are refused.',
+      purposeSummary: 'Photos are refused.',
+      participationMode: 'PUBLIC',
+      photo: 'synod.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => openMemberSynodConsultation(DB, ownerReady, {
+      requestId: 'journey-syn-con-0000009',
+      publicSlug: 'hebrew-refused-syn',
+      title: 'Hebrew storefront is refused.',
+      purposeSummary: 'Hebrew storefront is refused.',
+      participationMode: 'PUBLIC',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => openMemberSynodConsultation(DB, ownerReady, {
+      requestId: 'journey-syn-con-0000010',
+      publicSlug: 'confess-refused-sy',
+      title: 'Confession is refused.',
+      purposeSummary: 'This records a confession of a living person.',
+      participationMode: 'PUBLIC'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberSynodConsultation(DB, buyer, 'syn-con-missing-consult-0002'),
     (error) => error.status === 404
   );
 });

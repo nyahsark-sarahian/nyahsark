@@ -156,7 +156,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/archive-rights/archive-rights.js', import.meta.url), 'utf8');
   const dossiers = readFileSync(new URL('../../public/app/appointment-dossiers/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/appointment-dossiers/appointment-dossiers.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers;
+  const synodPages = readFileSync(new URL('../../public/app/synodal-consultation/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/synodal-consultation/synodal-consultation.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -770,6 +772,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(dossiers, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(dossiers, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(dossiers), false);
+  assert.match(synodPages, /\/api\/app\/synodal-consultation\/consultations/);
+  assert.match(synodPages, /\/api\/app\/synodal-consultation\/consultation/);
+  assert.match(synodPages, /\/api\/app\/synodal-consultation\/responses/);
+  assert.match(synodPages, /\/api\/app\/synodal-consultation\/materials/);
+  assert.match(synodPages, /\/api\/app\/synodal-consultation\/synthesis/);
+  assert.match(synodPages, /AI cannot author a final consultation conclusion/);
+  assert.match(synodPages, /Faith is never inferred/);
+  assert.match(synodPages, /This is not live email/);
+  assert.match(synodPages, /This is not autonomous theology/);
+  assert.match(synodPages, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(synodPages, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(synodPages), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2885,6 +2899,52 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?dossier_id=dos-doss-dossier-00000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/dossier?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/dossiers?foo=1', {method: 'POST'}), env)).status, 404);
+  const synodListProxy = await proxyPublicRequest(request('/api/app/synodal-consultation/consultations'), env);
+  assert.equal(synodListProxy.status, 200);
+  const synodConsultationRow = await proxyPublicRequest(
+    request('/api/app/synodal-consultation/consultation?consultation_id=syn-con-consult-00000001'),
+    env
+  );
+  assert.equal(synodConsultationRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?consultation_id=syn-con-consult-00000001');
+  const synodGrantRow = await proxyPublicRequest(
+    request('/api/app/synodal-consultation/grant?grant_id=syn-grn-grant-0000000001'),
+    env
+  );
+  assert.equal(synodGrantRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?grant_id=syn-grn-grant-0000000001');
+  const synodResponseRow = await proxyPublicRequest(
+    request('/api/app/synodal-consultation/response?response_id=syn-rsp-response-000001'),
+    env
+  );
+  assert.equal(synodResponseRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?response_id=syn-rsp-response-000001');
+  const synodMaterialRow = await proxyPublicRequest(
+    request('/api/app/synodal-consultation/material?material_id=syn-mat-material-000001'),
+    env
+  );
+  assert.equal(synodMaterialRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?material_id=syn-mat-material-000001');
+  const synodProgressRow = await proxyPublicRequest(
+    request('/api/app/synodal-consultation/progress-record?progress_id=syn-prg-progress-000001'),
+    env
+  );
+  assert.equal(synodProgressRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?progress_id=syn-prg-progress-000001');
+  const synodSynthesisRow = await proxyPublicRequest(
+    request('/api/app/synodal-consultation/synthesis-run?synthesis_run_id=syn-syn-synthesis-00001'),
+    env
+  );
+  assert.equal(synodSynthesisRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?synthesis_run_id=syn-syn-synthesis-00001');
+  const hebrewSynod = await proxyPublicRequest(
+    request('/api/app/synodal-consultation/consultation?consultation_id=syn-con-consult-00000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewSynod.status, 200);
+  assert.equal(new URL(observed.url).search, '?consultation_id=syn-con-consult-00000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/consultation?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/consultations?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

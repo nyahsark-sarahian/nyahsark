@@ -1,0 +1,234 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+function setOwnerForms(canModerate) {
+  for (const id of [
+    'consultation-form', 'grant-form', 'response-form', 'withdraw-form',
+    'material-form', 'progress-form', 'synthesis-form', 'approve-form'
+  ]) {
+    const form = document.getElementById(id);
+    if (form) form.hidden = !canModerate;
+  }
+}
+
+async function showConsultation(consultationId) {
+  const panel = document.getElementById('consultation-result');
+  paintSurface(panel, 'loading', 'Loading consultation…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/synodal-consultation/consultation?consultation_id=${encodeURIComponent(consultationId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That consultation could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Faith is never inferred.`);
+}
+
+async function showResponse(responseId) {
+  const panel = document.getElementById('response-result');
+  paintSurface(panel, 'loading', 'Loading response…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/synodal-consultation/response?response_id=${encodeURIComponent(responseId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That response could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Faith is never inferred.`);
+}
+
+async function showMaterial(materialId) {
+  const panel = document.getElementById('material-result');
+  paintSurface(panel, 'loading', 'Loading material…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/synodal-consultation/material?material_id=${encodeURIComponent(materialId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That material could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Drafts do not leak.`);
+}
+
+async function showSynthesis(synthesisRunId) {
+  const panel = document.getElementById('synthesis-result');
+  paintSurface(panel, 'loading', 'Loading synthesis…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/synodal-consultation/synthesis-run?synthesis_run_id=${encodeURIComponent(synthesisRunId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That synthesis run could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. AI cannot author a final consultation conclusion.`);
+}
+
+async function loadList(path, panelId, emptyCopy, readyCopy, firstId, show) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const listed = await authorizedJson(path);
+  if (!requireSession(listed.response, listed.payload)) return listed;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'The list could not be loaded.');
+    return listed;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', emptyCopy);
+    return listed;
+  }
+  paintSurface(panel, 'ready', readyCopy(items));
+  if (items[0]?.[firstId] && show) await show(items[0][firstId]);
+  return listed;
+}
+
+async function loadSynodalConsultation() {
+  const home = await authorizedJson('/api/app/home');
+  if (!requireSession(home.response, home.payload)) return;
+  renderJourneyState(home.response, home.payload, {
+    loading: 'Loading synodal consultation…',
+    empty: 'Sign in to submit Catholic consultation responses. Faith is never inferred.',
+    error: home.payload?.error || 'Synodal consultation could not be loaded.'
+  });
+  if (!home.response.ok) return;
+  const consultations = await loadList(
+    '/api/app/synodal-consultation/consultations',
+    'consultation-list',
+    'No synodal consultations are listed. Faith is never inferred.',
+    (items) => items.map((item) => item.title).join('; ') + '. Faith is never inferred.',
+    'consultation_id',
+    showConsultation
+  );
+  if (consultations?.payload) setOwnerForms(Boolean(consultations.payload.can_moderate));
+  await loadList(
+    '/api/app/synodal-consultation/materials',
+    'material-list',
+    'No approved discussion materials are listed. Drafts do not leak.',
+    (items) => items.map((item) => item.title).join('; ') + '. Drafts do not leak.',
+    'material_id',
+    showMaterial
+  );
+  await loadList(
+    '/api/app/synodal-consultation/synthesis',
+    'synthesis-list',
+    'No synthesis drafts are listed. AI cannot author a final consultation conclusion.',
+    (items) => items.map((item) => item.status).join('; ') + '. AI cannot author a final consultation conclusion.',
+    'synthesis_run_id',
+    showSynthesis
+  );
+}
+
+async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show, idKey) {
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById(resultId);
+  button.disabled = true;
+  paintSurface(panel, 'loading', loadingCopy);
+  try {
+    const {response, payload} = await authorizedJson(path, {method: 'POST', body: JSON.stringify(body)});
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || errorCopy);
+      return;
+    }
+    await loadSynodalConsultation();
+    if (payload[idKey] && show) await show(payload[idKey]);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById('consultation-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/synodal-consultation/consultations', {
+    request_id: requestId('syn-con'),
+    public_slug: form.elements.public_slug.value,
+    title: form.elements.title.value,
+    purpose_summary: form.elements.purpose_summary.value,
+    participation_mode: form.elements.participation_mode.value
+  }, 'consultation-result', 'Opening consultation…', 'The consultation could not be opened.', showConsultation, 'consultation_id');
+});
+
+document.getElementById('grant-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/synodal-consultation/grants', {
+    request_id: requestId('syn-grn'),
+    consultation_id: form.elements.consultation_id.value,
+    participant_subject: form.elements.participant_subject.value
+  }, 'consultation-result', 'Recording grant…', 'The grant could not be recorded.', showConsultation, 'consultation_id');
+});
+
+document.getElementById('response-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/synodal-consultation/responses', {
+    request_id: requestId('syn-rsp'),
+    consultation_id: form.elements.consultation_id.value,
+    participant_subject: form.elements.participant_subject.value,
+    answer_summary: form.elements.answer_summary.value,
+    privacy_choice: form.elements.privacy_choice.value
+  }, 'response-result', 'Submitting response…', 'The response could not be submitted.', showResponse, 'response_id');
+});
+
+document.getElementById('withdraw-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/synodal-consultation/withdraw', {
+    request_id: requestId('syn-wdr'),
+    response_id: form.elements.response_id.value
+  }, 'response-result', 'Withdrawing response…', 'The response could not be withdrawn.', showResponse, 'response_id');
+});
+
+document.getElementById('material-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/synodal-consultation/materials', {
+    request_id: requestId('syn-mat'),
+    consultation_id: form.elements.consultation_id.value,
+    public_slug: form.elements.public_slug.value,
+    title: form.elements.title.value,
+    source_label: form.elements.source_label.value,
+    language_tag: 'en',
+    body_summary: form.elements.body_summary.value
+  }, 'material-result', 'Publishing material…', 'The material could not be published.', showMaterial, 'material_id');
+});
+
+document.getElementById('progress-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/synodal-consultation/progress', {
+    request_id: requestId('syn-prg'),
+    material_id: form.elements.material_id.value,
+    participant_subject: form.elements.participant_subject.value,
+    progress_percent: Number(form.elements.progress_percent.value)
+  }, 'material-result', 'Recording progress…', 'Progress could not be recorded.', showMaterial, 'material_id');
+});
+
+document.getElementById('synthesis-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/synodal-consultation/synthesis', {
+    request_id: requestId('syn-syn'),
+    consultation_id: form.elements.consultation_id.value,
+    method_summary: form.elements.method_summary.value,
+    coverage_summary: form.elements.coverage_summary.value,
+    minority_themes_summary: form.elements.minority_themes_summary.value,
+    theme_label: form.elements.theme_label.value
+  }, 'synthesis-result', 'Creating synthesis…', 'The synthesis could not be created.', showSynthesis, 'synthesis_run_id');
+});
+
+document.getElementById('approve-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/synodal-consultation/approve', {
+    request_id: requestId('syn-apr'),
+    synthesis_run_id: form.elements.synthesis_run_id.value,
+    human_approved: form.elements.human_approved.checked
+  }, 'synthesis-result', 'Approving synthesis…', 'The synthesis could not be approved.', showSynthesis, 'synthesis_run_id');
+});
+
+loadSynodalConsultation();

@@ -478,6 +478,20 @@ function publicRoute(pathname, method) {
       '/api/app/appointment-dossiers/transitions': ['GET', 'POST'],
       '/api/app/appointment-dossiers/transition': ['GET'],
       '/api/app/appointment-dossiers/queue': ['GET'],
+      '/api/app/synodal-consultation/consultations': ['GET', 'POST'],
+      '/api/app/synodal-consultation/consultation': ['GET'],
+      '/api/app/synodal-consultation/grants': ['GET', 'POST'],
+      '/api/app/synodal-consultation/grant': ['GET'],
+      '/api/app/synodal-consultation/responses': ['GET', 'POST'],
+      '/api/app/synodal-consultation/response': ['GET'],
+      '/api/app/synodal-consultation/withdraw': ['POST'],
+      '/api/app/synodal-consultation/materials': ['GET', 'POST'],
+      '/api/app/synodal-consultation/material': ['GET'],
+      '/api/app/synodal-consultation/progress': ['GET', 'POST'],
+      '/api/app/synodal-consultation/progress-record': ['GET'],
+      '/api/app/synodal-consultation/synthesis': ['GET', 'POST'],
+      '/api/app/synodal-consultation/synthesis-run': ['GET'],
+      '/api/app/synodal-consultation/approve': ['POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1059,7 +1073,13 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/appointment-dossiers/requirement-set',
       '/api/app/appointment-dossiers/finding',
       '/api/app/appointment-dossiers/stage',
-      '/api/app/appointment-dossiers/transition'
+      '/api/app/appointment-dossiers/transition',
+      '/api/app/synodal-consultation/consultation',
+      '/api/app/synodal-consultation/grant',
+      '/api/app/synodal-consultation/response',
+      '/api/app/synodal-consultation/material',
+      '/api/app/synodal-consultation/progress-record',
+      '/api/app/synodal-consultation/synthesis-run'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3185,7 +3205,13 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/appointment-dossiers/requirement-set': 'requirement_set_id',
     '/api/app/appointment-dossiers/finding': 'finding_id',
     '/api/app/appointment-dossiers/stage': 'stage_id',
-    '/api/app/appointment-dossiers/transition': 'transition_id'
+    '/api/app/appointment-dossiers/transition': 'transition_id',
+    '/api/app/synodal-consultation/consultation': 'consultation_id',
+    '/api/app/synodal-consultation/grant': 'grant_id',
+    '/api/app/synodal-consultation/response': 'response_id',
+    '/api/app/synodal-consultation/material': 'material_id',
+    '/api/app/synodal-consultation/progress-record': 'progress_id',
+    '/api/app/synodal-consultation/synthesis-run': 'synthesis_run_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

@@ -256,6 +256,16 @@ import {
   recordAppointmentRequirementFinding,
   transitionAppointmentReviewStage
 } from './ecclesiastical-appointment-dossiers-service.js';
+import {
+  approveSynodSynthesis,
+  createSynodSynthesis,
+  grantSynodParticipation,
+  openSynodConsultation,
+  publishSynodMaterial,
+  recordSynodMaterialProgress,
+  submitSynodResponse,
+  withdrawSynodResponse
+} from './synodal-consultation-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5413,6 +5423,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/curial-drafting', title: 'Curial drafting workbench', permission: 'app:curia:read'});
   cards.push({href: '/app/archive-rights', title: 'Religious archive rights', permission: 'app:rights:read'});
   cards.push({href: '/app/appointment-dossiers', title: 'Ecclesiastical appointment dossiers', permission: 'app:appointments:read'});
+  cards.push({href: '/app/synodal-consultation', title: 'Synodal consultation', permission: 'app:synod:read'});
   return cards;
 }
 
@@ -14878,4 +14889,418 @@ export async function listMemberAppointmentQueue(database, principal, storefront
     : {assigneeSubject: principal.subject});
   const items = (listed.items || []).map((row) => mapReviewStage(row, {includeDue: true}));
   return {state: items.length ? 'ready' : 'empty', can_coordinate: dossierIsOwner(principal), ...dossierFlags(), items};
+}
+
+const SYNOD_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function synodIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function synodFlags() {
+  return {
+    ai_final_conclusion: false,
+    human_approved: false,
+    faith_inferred: false,
+    live_email: false,
+    autonomous_theology: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectSynodAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot author a final consultation conclusion');
+  }
+  if (input?.faithInferred === true || input?.faith_inferred === true) {
+    fail(400, 'Faith is not inferred from consultation participation');
+  }
+  const texts = [
+    input?.title, input?.purposeSummary, input?.purpose_summary, input?.answerSummary, input?.answer_summary,
+    input?.bodySummary, input?.body_summary, input?.methodSummary, input?.method_summary,
+    input?.coverageSummary, input?.coverage_summary, input?.minorityThemesSummary, input?.minority_themes_summary,
+    input?.themeLabel, input?.theme_label, input?.themeSummary, input?.theme_summary
+  ];
+  if (texts.some((value) => typeof value === 'string' && SYNOD_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapSynodConsultation(row, {includePurpose = false} = {}) {
+  const mapped = {
+    consultation_id: row.consultation_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    participation_mode: row.participation_mode,
+    status: row.status,
+    faith_scope: 'CATHOLIC',
+    ...synodFlags()
+  };
+  if (includePurpose) mapped.purpose_summary = row.purpose_summary;
+  return mapped;
+}
+
+function mapSynodGrant(row) {
+  return {
+    grant_id: row.grant_id || row.id,
+    consultation_id: row.consultation_id,
+    status: row.status,
+    self: true,
+    ...synodFlags()
+  };
+}
+
+function mapSynodResponse(row, {includeAnswer = false} = {}) {
+  const mapped = {
+    response_id: row.response_id || row.id,
+    consultation_id: row.consultation_id,
+    privacy_choice: row.privacy_choice,
+    status: row.status,
+    acknowledgment_code: row.acknowledgment_code,
+    self: true,
+    ...synodFlags()
+  };
+  if (includeAnswer) mapped.answer_summary = row.answer_summary;
+  return mapped;
+}
+
+function mapSynodMaterial(row, {includeBody = false} = {}) {
+  const mapped = {
+    material_id: row.material_id || row.id,
+    consultation_id: row.consultation_id,
+    public_slug: row.public_slug,
+    title: row.title,
+    source_label: row.source_label,
+    language_tag: row.language_tag,
+    version_number: row.version_number,
+    status: row.status,
+    ...synodFlags()
+  };
+  if (includeBody) mapped.body_summary = row.body_summary;
+  return mapped;
+}
+
+function mapSynodProgress(row) {
+  return {
+    progress_id: row.progress_id || row.id,
+    material_id: row.material_id,
+    progress_percent: row.progress_percent,
+    status: row.status,
+    self: true,
+    ...synodFlags()
+  };
+}
+
+function mapSynodSynthesis(row, {includeMethod = false} = {}) {
+  const mapped = {
+    synthesis_run_id: row.synthesis_run_id || row.id,
+    consultation_id: row.consultation_id,
+    theme_id: row.theme_id,
+    theme_label: row.theme_label,
+    status: row.status,
+    ai_final_conclusion: false,
+    human_approved: Boolean(row.human_approved),
+    ...synodFlags(),
+    human_approved: Boolean(row.human_approved)
+  };
+  if (includeMethod) {
+    mapped.method_summary = row.method_summary;
+    mapped.coverage_summary = row.coverage_summary;
+    mapped.minority_themes_summary = row.minority_themes_summary;
+    mapped.theme_summary = row.theme_summary;
+    mapped.source_link_summary = row.source_link_summary;
+  }
+  return mapped;
+}
+
+async function synodList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberSynodConsultations(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await synodList(database,
+    `SELECT id,public_slug,title,participation_mode,status FROM synod_consultations ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapSynodConsultation(row));
+  return {state: items.length ? 'ready' : 'empty', can_moderate: synodIsOwner(principal), ...synodFlags(), items};
+}
+
+export async function getMemberSynodConsultation(database, principal, consultationId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,purpose_summary,participation_mode,status FROM synod_consultations WHERE id=?`
+  ).bind(idValue(consultationId, 'Consultation')).first();
+  if (!row) fail(404, 'Synodal consultation not found');
+  return {state: 'ready', ...mapSynodConsultation(row, {includePurpose: true})};
+}
+
+export async function openMemberSynodConsultation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:moderate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSynodAutonomy(input);
+  const result = await openSynodConsultation(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    purposeSummary: input?.purposeSummary || input?.purpose_summary,
+    participationMode: input?.participationMode || input?.participation_mode
+  }, memberActor(principal));
+  return {...mapSynodConsultation(result, {includePurpose: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberSynodGrants(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await synodList(database,
+    `SELECT id,consultation_id,status FROM synod_participation_grants ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapSynodGrant(row));
+  return {state: items.length ? 'ready' : 'empty', can_moderate: synodIsOwner(principal), ...synodFlags(), items};
+}
+
+export async function getMemberSynodGrant(database, principal, grantId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,consultation_id,status FROM synod_participation_grants WHERE id=?`
+  ).bind(idValue(grantId, 'Grant')).first();
+  if (!row) fail(404, 'Participation grant not found');
+  return {state: 'ready', ...mapSynodGrant(row)};
+}
+
+export async function grantMemberSynodParticipation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:moderate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSynodAutonomy(input);
+  const result = await grantSynodParticipation(database, {
+    requestId: input?.requestId,
+    consultationId: input?.consultationId || input?.consultation_id,
+    participantSubject: input?.participantSubject || input?.participant_subject
+  }, memberActor(principal));
+  return {...mapSynodGrant(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberSynodResponses(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await synodList(database,
+    `SELECT id,consultation_id,privacy_choice,status,acknowledgment_code FROM synod_consultation_responses ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapSynodResponse(row));
+  return {state: items.length ? 'ready' : 'empty', can_moderate: synodIsOwner(principal), ...synodFlags(), items};
+}
+
+export async function getMemberSynodResponse(database, principal, responseId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,consultation_id,privacy_choice,status,acknowledgment_code,answer_summary FROM synod_consultation_responses WHERE id=?`
+  ).bind(idValue(responseId, 'Response')).first();
+  if (!row) fail(404, 'Synodal response not found');
+  return {state: 'ready', ...mapSynodResponse(row, {includeAnswer: true})};
+}
+
+export async function submitMemberSynodResponse(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:moderate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSynodAutonomy(input);
+  const result = await submitSynodResponse(database, {
+    requestId: input?.requestId,
+    consultationId: input?.consultationId || input?.consultation_id,
+    participantSubject: input?.participantSubject || input?.participant_subject,
+    answerSummary: input?.answerSummary || input?.answer_summary,
+    privacyChoice: input?.privacyChoice || input?.privacy_choice
+  }, memberActor(principal));
+  return {...mapSynodResponse(result, {includeAnswer: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function withdrawMemberSynodResponse(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:moderate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSynodAutonomy(input);
+  const result = await withdrawSynodResponse(database, {
+    requestId: input?.requestId,
+    responseId: input?.responseId || input?.response_id
+  }, memberActor(principal));
+  return {
+    response_id: result.response_id,
+    status: result.status,
+    state: 'ready',
+    idempotent: Boolean(result.idempotent),
+    ...synodFlags()
+  };
+}
+
+export async function listMemberSynodMaterials(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await synodList(database,
+    `SELECT id,consultation_id,public_slug,title,source_label,language_tag,version_number,status FROM synod_discussion_materials WHERE status='APPROVED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapSynodMaterial(row));
+  return {state: items.length ? 'ready' : 'empty', can_moderate: synodIsOwner(principal), ...synodFlags(), items};
+}
+
+export async function getMemberSynodMaterial(database, principal, materialId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,consultation_id,public_slug,title,source_label,language_tag,body_summary,version_number,status FROM synod_discussion_materials WHERE id=?`
+  ).bind(idValue(materialId, 'Material')).first();
+  if (!row || row.status !== 'APPROVED') fail(404, 'Approved material not found');
+  return {state: 'ready', ...mapSynodMaterial(row, {includeBody: true})};
+}
+
+export async function publishMemberSynodMaterial(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:moderate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSynodAutonomy(input);
+  const result = await publishSynodMaterial(database, {
+    requestId: input?.requestId,
+    consultationId: input?.consultationId || input?.consultation_id,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    sourceLabel: input?.sourceLabel || input?.source_label,
+    languageTag: input?.languageTag || input?.language_tag,
+    bodySummary: input?.bodySummary || input?.body_summary,
+    status: input?.status
+  }, memberActor(principal));
+  return {...mapSynodMaterial(result, {includeBody: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberSynodProgress(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await synodList(database,
+    `SELECT id,material_id,progress_percent,status FROM synod_material_progress ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapSynodProgress(row));
+  return {state: items.length ? 'ready' : 'empty', can_moderate: synodIsOwner(principal), ...synodFlags(), items};
+}
+
+export async function getMemberSynodProgress(database, principal, progressId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,material_id,progress_percent,status FROM synod_material_progress WHERE id=?`
+  ).bind(idValue(progressId, 'Progress')).first();
+  if (!row) fail(404, 'Material progress not found');
+  return {state: 'ready', ...mapSynodProgress(row)};
+}
+
+export async function recordMemberSynodProgress(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:moderate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSynodAutonomy(input);
+  const result = await recordSynodMaterialProgress(database, {
+    requestId: input?.requestId,
+    materialId: input?.materialId || input?.material_id,
+    participantSubject: input?.participantSubject || input?.participant_subject,
+    progressPercent: input?.progressPercent ?? input?.progress_percent
+  }, memberActor(principal));
+  return {...mapSynodProgress(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberSynodSynthesis(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await synodList(database,
+    `SELECT r.id,r.consultation_id,r.status,r.human_approved,t.id AS theme_id,t.theme_label
+     FROM synod_synthesis_runs r
+     LEFT JOIN synod_synthesis_themes t ON t.synthesis_run_id=r.id
+     ORDER BY r.created_at DESC,r.id ASC LIMIT 20`
+  )).map((row) => mapSynodSynthesis(row));
+  return {state: items.length ? 'ready' : 'empty', can_moderate: synodIsOwner(principal), ...synodFlags(), items};
+}
+
+export async function getMemberSynodSynthesis(database, principal, synthesisRunId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT r.id,r.consultation_id,r.method_summary,r.coverage_summary,r.minority_themes_summary,r.status,r.human_approved,
+            t.id AS theme_id,t.theme_label,t.theme_summary,t.source_link_summary
+     FROM synod_synthesis_runs r
+     LEFT JOIN synod_synthesis_themes t ON t.synthesis_run_id=r.id
+     WHERE r.id=?`
+  ).bind(idValue(synthesisRunId, 'Synthesis run')).first();
+  if (!row) fail(404, 'Synthesis run not found');
+  return {state: 'ready', ...mapSynodSynthesis(row, {includeMethod: true})};
+}
+
+export async function createMemberSynodSynthesis(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:moderate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSynodAutonomy(input);
+  const result = await createSynodSynthesis(database, {
+    requestId: input?.requestId,
+    consultationId: input?.consultationId || input?.consultation_id,
+    methodSummary: input?.methodSummary || input?.method_summary,
+    coverageSummary: input?.coverageSummary || input?.coverage_summary,
+    minorityThemesSummary: input?.minorityThemesSummary || input?.minority_themes_summary,
+    themeLabel: input?.themeLabel || input?.theme_label,
+    themeSummary: input?.themeSummary || input?.theme_summary,
+    sourceLinkSummary: input?.sourceLinkSummary || input?.source_link_summary,
+    aiFinalConclusion: input?.aiFinalConclusion ?? input?.ai_final_conclusion,
+    humanApproved: input?.humanApproved ?? input?.human_approved
+  }, memberActor(principal));
+  return {...mapSynodSynthesis(result, {includeMethod: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function approveMemberSynodSynthesis(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:synod:moderate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSynodAutonomy(input);
+  const result = await approveSynodSynthesis(database, {
+    requestId: input?.requestId,
+    synthesisRunId: input?.synthesisRunId || input?.synthesis_run_id,
+    humanApproved: input?.humanApproved ?? input?.human_approved,
+    aiFinalConclusion: input?.aiFinalConclusion ?? input?.ai_final_conclusion
+  }, memberActor(principal));
+  return {
+    synthesis_run_id: result.synthesis_run_id,
+    status: result.status,
+    ai_final_conclusion: false,
+    human_approved: Boolean(result.human_approved),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent),
+    ...synodFlags(),
+    human_approved: Boolean(result.human_approved)
+  };
 }

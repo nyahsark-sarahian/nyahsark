@@ -10593,6 +10593,257 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       evidence_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  const vacantConsultationHttp = await call(env, '/api/app/synodal-consultation/consultations', {token: buyer.token});
+  assert.equal(vacantConsultationHttp.response.status, 200);
+  assert.equal(vacantConsultationHttp.payload.state, 'empty');
+  assert.equal(vacantConsultationHttp.payload.ai_final_conclusion, false);
+  assert.equal((await call(env, '/api/app/synodal-consultation/consultations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-syn-con-000000002',
+      public_slug: 'demo-synod-http',
+      title: 'HTTP synodal consultation',
+      purpose_summary: 'Collect parish feedback on pastoral priorities.',
+      participation_mode: 'INVITED'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/synodal-consultation/consultations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-con-000000003',
+      public_slug: 'demo-synod-http',
+      title: 'HTTP synodal consultation',
+      purpose_summary: 'Collect parish feedback on pastoral priorities.',
+      participation_mode: 'INVITED',
+      faith_inferred: true
+    }
+  })).response.status, 400);
+  const consultationHttp = await call(env, '/api/app/synodal-consultation/consultations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-con-000000001',
+      public_slug: 'demo-synod-http',
+      title: 'HTTP synodal consultation',
+      purpose_summary: 'Collect parish feedback on pastoral priorities.',
+      participation_mode: 'INVITED'
+    }
+  });
+  assert.equal(consultationHttp.response.status, 201);
+  assert.equal(consultationHttp.payload.faith_inferred, false);
+  const consultationReplay = await call(env, '/api/app/synodal-consultation/consultations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-con-000000001',
+      public_slug: 'demo-synod-http',
+      title: 'HTTP synodal consultation',
+      purpose_summary: 'Collect parish feedback on pastoral priorities.',
+      participation_mode: 'INVITED'
+    }
+  });
+  assert.equal(consultationReplay.response.status, 200);
+  assert.equal(consultationReplay.payload.idempotent, true);
+  const consultationGet = await call(
+    env,
+    `/api/app/synodal-consultation/consultation?consultation_id=${consultationHttp.payload.consultation_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(consultationGet.payload.purpose_summary.includes('pastoral'), true);
+  assert.equal('purpose_summary' in (await call(env, '/api/app/synodal-consultation/consultations', {token: buyer.token})).payload.items[0], false);
+  const grantSynodHttp = await call(env, '/api/app/synodal-consultation/grants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-grn-000000001',
+      consultation_id: consultationHttp.payload.consultation_id,
+      participant_subject: 'participant-subject-0001'
+    }
+  });
+  assert.equal(grantSynodHttp.response.status, 201);
+  assert.equal('participant_subject' in grantSynodHttp.payload, false);
+  const grantSynodGet = await call(
+    env,
+    `/api/app/synodal-consultation/grant?grant_id=${grantSynodHttp.payload.grant_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(grantSynodGet.payload.self, true);
+  const responseHttp = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-rsp-000000001',
+      consultation_id: consultationHttp.payload.consultation_id,
+      participant_subject: 'participant-subject-0001',
+      answer_summary: 'Prioritize family formation and accessibility.',
+      privacy_choice: 'PSEUDONYMOUS'
+    }
+  });
+  assert.equal(responseHttp.response.status, 201);
+  const responseGet = await call(
+    env,
+    `/api/app/synodal-consultation/response?response_id=${responseHttp.payload.response_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(responseGet.payload.answer_summary.includes('accessibility'), true);
+  const withdrawnHttp = await call(env, '/api/app/synodal-consultation/withdraw', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-wdr-000000001',
+      response_id: responseHttp.payload.response_id
+    }
+  });
+  assert.equal(withdrawnHttp.response.status, 201);
+  assert.equal(withdrawnHttp.payload.status, 'WITHDRAWN');
+  assert.equal((await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-mat-000000002',
+      consultation_id: consultationHttp.payload.consultation_id,
+      public_slug: 'working-paper-http',
+      title: 'Working paper',
+      source_label: 'Diocese demo',
+      language_tag: 'en',
+      body_summary: 'Approved discussion text.',
+      status: 'DRAFT'
+    }
+  })).response.status, 400);
+  const materialHttp = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-mat-000000001',
+      consultation_id: consultationHttp.payload.consultation_id,
+      public_slug: 'working-paper-http',
+      title: 'Working paper',
+      source_label: 'Diocese demo',
+      language_tag: 'en',
+      body_summary: 'Approved discussion text.'
+    }
+  });
+  assert.equal(materialHttp.response.status, 201);
+  const materialGet = await call(
+    env,
+    `/api/app/synodal-consultation/material?material_id=${materialHttp.payload.material_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(materialGet.payload.body_summary.includes('Approved'), true);
+  const progressHttp = await call(env, '/api/app/synodal-consultation/progress', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-prg-000000001',
+      material_id: materialHttp.payload.material_id,
+      participant_subject: 'participant-subject-0001',
+      progress_percent: 100
+    }
+  });
+  assert.equal(progressHttp.response.status, 201);
+  const progressGet = await call(
+    env,
+    `/api/app/synodal-consultation/progress-record?progress_id=${progressHttp.payload.progress_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(progressGet.payload.progress_percent, 100);
+  assert.equal((await call(env, '/api/app/synodal-consultation/synthesis', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-syn-000000002',
+      consultation_id: consultationHttp.payload.consultation_id,
+      method_summary: 'Theme coding with minority retention',
+      coverage_summary: 'All submitted responses in scope',
+      minority_themes_summary: 'Accessibility concerns retained',
+      theme_label: 'Accessibility',
+      ai_final_conclusion: true
+    }
+  })).response.status, 400);
+  const synthesisHttp = await call(env, '/api/app/synodal-consultation/synthesis', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-syn-000000001',
+      consultation_id: consultationHttp.payload.consultation_id,
+      method_summary: 'Theme coding with minority retention',
+      coverage_summary: 'All submitted responses in scope',
+      minority_themes_summary: 'Accessibility concerns retained',
+      theme_label: 'Accessibility'
+    }
+  });
+  assert.equal(synthesisHttp.response.status, 201);
+  assert.equal(synthesisHttp.payload.human_approved, false);
+  const synthesisGet = await call(
+    env,
+    `/api/app/synodal-consultation/synthesis-run?synthesis_run_id=${synthesisHttp.payload.synthesis_run_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(synthesisGet.payload.method_summary.includes('Theme'), true);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-apr-000000002',
+      synthesis_run_id: synthesisHttp.payload.synthesis_run_id,
+      human_approved: false
+    }
+  })).response.status, 400);
+  const approvedHttp = await call(env, '/api/app/synodal-consultation/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-apr-000000001',
+      synthesis_run_id: synthesisHttp.payload.synthesis_run_id,
+      human_approved: true
+    }
+  });
+  assert.equal(approvedHttp.response.status, 201);
+  assert.equal(approvedHttp.payload.human_approved, true);
+  assert.equal((await call(
+    env,
+    `/api/app/synodal-consultation/consultation?consultation_id=${consultationHttp.payload.consultation_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/synodal-consultation/consultations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-con-000000008',
+      public_slug: 'photo-refused-syn',
+      title: 'Photos are refused.',
+      purpose_summary: 'Photos are refused.',
+      participation_mode: 'PUBLIC',
+      photo: 'synod.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/consultation', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/consultation?consultation_id=syn-con-missing-consult-0002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/consultations?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-con-000000010',
+      public_slug: 'extra-query-synod',
+      title: 'Extra query is refused.',
+      purpose_summary: 'Extra query is refused.',
+      participation_mode: 'PUBLIC'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/synthesis?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-syn-syn-000000006',
+      consultation_id: consultationHttp.payload.consultation_id,
+      method_summary: 'Extra query is refused.',
+      coverage_summary: 'Extra query is refused.',
+      minority_themes_summary: 'Extra query is refused.',
+      theme_label: 'Extra'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

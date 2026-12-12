@@ -18,7 +18,7 @@ import {
   distributeFamilyReunionExpense,
   recordFamilyReunionExpense
 } from './family-reunion-expense-service.js';
-import {submitFamilyProposal} from './family-governance-service.js';
+import {castFamilyBallotVote, openFamilyBallot, submitFamilyProposal} from './family-governance-service.js';
 import {createFamilyArchiveRecord} from './family-archive-service.js';
 import {listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
@@ -1263,6 +1263,147 @@ export async function submitMemberFamilyProposal(database, principal, input) {
     bodySummary: bodyValue(input?.bodySummary, 'Proposal summary', 800)
   }, memberActor(principal));
   const detail = await getMemberFamilyProposal(database, principal, created.proposal_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+const SIX_MONTHS_SECONDS = 15552000;
+
+function familyBallotVotePayload(row, space, principalSubject) {
+  return {
+    vote_id: row.id,
+    ballot_id: row.ballot_id,
+    proposal_id: row.proposal_id,
+    vote_value: row.vote_value,
+    self: row.voter_subject === principalSubject
+  };
+}
+
+function familyBallotPayload(row, space, principalSubject, proposalIds, votes) {
+  const opensAt = Number(row.opens_at);
+  const closesAt = Number(row.closes_at);
+  return {
+    state: 'ready',
+    faith_inferred: false,
+    six_month: (closesAt - opensAt) >= (SIX_MONTHS_SECONDS - 86400)
+      && (closesAt - opensAt) <= (SIX_MONTHS_SECONDS + 86400),
+    family_id: space.family_id,
+    family_name: space.display_name,
+    ballot_id: row.id,
+    title: row.title,
+    opens_at: opensAt,
+    closes_at: closesAt,
+    status: row.status,
+    proposal_ids: proposalIds,
+    votes: votes.map((vote) => familyBallotVotePayload(vote, space, principalSubject))
+  };
+}
+
+export async function listMemberFamilyBallots(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const space = await getMemberFamilySpace(database, principal, familyId);
+  const rows = await database.prepare(
+    `SELECT id,title,opens_at,closes_at,status,created_at
+     FROM family_ballots WHERE family_id=? ORDER BY created_at`
+  ).bind(space.family_id).all();
+  const links = await database.prepare(
+    `SELECT ballot_id,proposal_id FROM family_ballot_proposals WHERE family_id=? ORDER BY proposal_id`
+  ).bind(space.family_id).all();
+  const votes = await database.prepare(
+    `SELECT v.id,v.ballot_id,v.proposal_id,v.voter_subject,v.vote_value
+     FROM family_ballot_votes v
+     JOIN family_ballots b ON b.id=v.ballot_id
+     WHERE b.family_id=? ORDER BY v.created_at`
+  ).bind(space.family_id).all();
+  const proposalIdsByBallot = new Map();
+  for (const row of links.results || []) {
+    const items = proposalIdsByBallot.get(row.ballot_id) || [];
+    items.push(row.proposal_id);
+    proposalIdsByBallot.set(row.ballot_id, items);
+  }
+  const votesByBallot = new Map();
+  for (const row of votes.results || []) {
+    const items = votesByBallot.get(row.ballot_id) || [];
+    items.push(row);
+    votesByBallot.set(row.ballot_id, items);
+  }
+  const items = (rows.results || []).map((row) => familyBallotPayload(
+    row,
+    space,
+    principal.subject,
+    proposalIdsByBallot.get(row.id) || [],
+    votesByBallot.get(row.id) || []
+  ));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    six_month: true,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    items
+  };
+}
+
+export async function getMemberFamilyBallot(database, principal, ballotId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(ballotId, 'Ballot');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const ballots = await listMemberFamilyBallots(database, principal, space.family_id);
+    const found = (ballots.items || []).find((item) => item.ballot_id === wanted);
+    if (!found) continue;
+    return found;
+  }
+  fail(404, 'Family ballot not found');
+}
+
+export async function getMemberFamilyBallotVote(database, principal, voteId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(voteId, 'Ballot vote');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const ballots = await listMemberFamilyBallots(database, principal, space.family_id);
+    for (const ballot of ballots.items || []) {
+      const found = (ballot.votes || []).find((item) => item.vote_id === wanted);
+      if (!found) continue;
+      return {
+        state: 'ready',
+        faith_inferred: false,
+        family_id: space.family_id,
+        family_name: space.display_name,
+        ballot_title: ballot.title,
+        ...found
+      };
+    }
+  }
+  fail(404, 'Family ballot vote not found');
+}
+
+export async function openMemberFamilyBallot(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const created = await openFamilyBallot(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    title: titleValue(input?.title, 'Ballot title'),
+    proposalIds: Array.isArray(input?.proposalIds) ? input.proposalIds : []
+  }, memberActor(principal));
+  const detail = await getMemberFamilyBallot(database, principal, created.ballot_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+export async function voteMemberFamilyBallot(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const created = await castFamilyBallotVote(database, {
+    requestId: requestId(input?.requestId),
+    ballotId: idValue(input?.ballotId, 'Ballot'),
+    proposalId: idValue(input?.proposalId, 'Proposal'),
+    voteValue: input?.voteValue
+  }, memberActor(principal));
+  const detail = await getMemberFamilyBallotVote(database, principal, created.vote_id);
   return {...detail, idempotent: created.idempotent};
 }
 

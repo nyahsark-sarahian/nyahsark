@@ -127,6 +127,18 @@
       <h2>Family proposal</h2>
       <p id="proposal-result-copy" data-surface-copy>No family proposal is open. Faith is never inferred. No payment runs.</p>
     </section>
+    <section id="ballot-list" class="panel" data-state="empty">
+      <h2>Family ballots</h2>
+      <p id="ballot-list-copy" data-surface-copy>No family ballot is listed. Six-month window. Faith is never inferred. No payment runs.</p>
+    </section>
+    <section id="ballot-result" class="panel" data-state="empty">
+      <h2>Family ballot</h2>
+      <p id="ballot-result-copy" data-surface-copy>No family ballot is open. Six-month window. Faith is never inferred. No payment runs.</p>
+    </section>
+    <section id="ballot-vote-result" class="panel" data-state="empty">
+      <h2>Family ballot vote</h2>
+      <p id="ballot-vote-result-copy" data-surface-copy>No family ballot vote is open. Faith is never inferred. No payment runs.</p>
+    </section>
     <section id="archive-list" class="panel" data-state="empty">
       <h2>Family records</h2>
       <p id="archive-list-copy" data-surface-copy>No family record is listed. Metadata only. No file is uploaded.</p>
@@ -239,6 +251,29 @@
       <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
       <label>Summary<textarea name="body_summary" required minlength="1" maxlength="800" rows="4"></textarea></label>
       <button class="button" type="submit">Save family proposal</button>
+    </form>
+    <form id="ballot-form" class="panel" hidden>
+      <h2>Open a family ballot</h2>
+      <p>Sandbox six-month ballot. Faith is never inferred. No payment runs.</p>
+      <input type="hidden" name="family_id">
+      <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Proposal<select name="proposal_id" required></select></label>
+      <button class="button" type="submit">Save family ballot</button>
+    </form>
+    <form id="ballot-vote-form" class="panel" hidden>
+      <h2>Vote on a family ballot</h2>
+      <p>Six-month window. Faith is never inferred. No payment runs.</p>
+      <input type="hidden" name="family_id">
+      <label>Ballot<select name="ballot_id" required></select></label>
+      <label>Proposal<select name="proposal_id" required></select></label>
+      <label>Vote
+        <select name="vote_value" required>
+          <option value="FOR">For</option>
+          <option value="AGAINST">Against</option>
+          <option value="ABSTAIN">Abstain</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Save ballot vote</button>
     </form>
     <form id="archive-form" class="panel" hidden>
       <h2>Preserve a family record</h2>

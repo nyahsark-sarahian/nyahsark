@@ -11,6 +11,8 @@ const locationForm = document.getElementById('location-form');
 const reunionRsvpForm = document.getElementById('reunion-rsvp-form');
 const expenseForm = document.getElementById('expense-form');
 const proposalForm = document.getElementById('proposal-form');
+const ballotForm = document.getElementById('ballot-form');
+const ballotVoteForm = document.getElementById('ballot-vote-form');
 const archiveForm = document.getElementById('archive-form');
 const timelineForm = document.getElementById('timeline-form');
 const familyPicker = document.getElementById('family-picker');
@@ -30,7 +32,7 @@ function fillSelect(select, items, valueKey, labelKey) {
 
 function setFamilyId(familyId) {
   selectedFamilyId = familyId || '';
-  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm, proposalForm, archiveForm, timelineForm]) {
+  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm, proposalForm, ballotForm, ballotVoteForm, archiveForm, timelineForm]) {
     if (!form) continue;
     form.hidden = !familyId;
     if (form.elements.family_id) form.elements.family_id.value = familyId || '';
@@ -101,7 +103,9 @@ async function openFamilyRecord(kind, id) {
     familyProposal: document.getElementById('proposal-result'),
     archive: document.getElementById('archive-result'),
     memorial: document.getElementById('memorial-result'),
-    timeline: document.getElementById('timeline-result')
+    timeline: document.getElementById('timeline-result'),
+    ballot: document.getElementById('ballot-result'),
+    ballotVote: document.getElementById('ballot-vote-result')
   };
   const panel = panels[kind];
   if (!panel) return;
@@ -122,7 +126,9 @@ async function openFamilyRecord(kind, id) {
     familyProposal: `/api/app/family/proposal?proposal_id=${encodeURIComponent(id)}`,
     archive: `/api/app/family/archive/record?record_id=${encodeURIComponent(id)}`,
     memorial: `/api/app/family/memorial?person_id=${encodeURIComponent(id)}`,
-    timeline: `/api/app/family/timeline?person_id=${encodeURIComponent(id)}`
+    timeline: `/api/app/family/timeline?person_id=${encodeURIComponent(id)}`,
+    ballot: `/api/app/family/ballot?ballot_id=${encodeURIComponent(id)}`,
+    ballotVote: `/api/app/family/ballots/vote?vote_id=${encodeURIComponent(id)}`
   };
   paintSurface(panel, 'loading', `Loading family ${kind}…`);
   const detail = await authorizedJson(paths[kind]);
@@ -264,6 +270,22 @@ async function openFamilyRecord(kind, id) {
     );
     return;
   }
+  if (kind === 'ballot') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.title} · ${detail.payload.status} · ${(detail.payload.proposal_ids || []).length} proposal${(detail.payload.proposal_ids || []).length === 1 ? '' : 's'}. Six-month window. Faith is never inferred. No payment runs.`
+    );
+    return;
+  }
+  if (kind === 'ballotVote') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.vote_value} on ${detail.payload.ballot_title || 'ballot'}. Faith is never inferred. No payment runs.`
+    );
+    return;
+  }
   const comments = (detail.payload.comments || []).map((item) => item.body_text).filter(Boolean).join(' / ');
   paintSurface(
     panel,
@@ -282,6 +304,7 @@ async function renderMemberSurfaces(familyId, node) {
   const archive = await authorizedJson(`/api/app/family/archive?family_id=${encodeURIComponent(familyId)}`);
   const memorials = await authorizedJson(`/api/app/family/memorials?family_id=${encodeURIComponent(familyId)}`);
   const timelines = await authorizedJson(`/api/app/family/timelines?family_id=${encodeURIComponent(familyId)}`);
+  const ballots = await authorizedJson(`/api/app/family/ballots?family_id=${encodeURIComponent(familyId)}`);
   fillSelect(relationshipForm?.elements.person_a_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(relationshipForm?.elements.person_b_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(commentForm?.elements.post_id, forum.payload?.items || [], 'post_id', 'title');
@@ -290,6 +313,18 @@ async function renderMemberSurfaces(familyId, node) {
   fillSelect(expenseForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   fillSelect(archiveForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(timelineForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
+  const openProposals = (proposals.payload?.items || []).filter((item) => item.status === 'OPEN');
+  fillSelect(ballotForm?.elements.proposal_id, openProposals, 'proposal_id', 'title');
+  fillSelect(ballotVoteForm?.elements.ballot_id, ballots.payload?.items || [], 'ballot_id', 'title');
+  const selectedBallot = (ballots.payload?.items || []).find((item) => item.ballot_id === ballotVoteForm?.elements.ballot_id.value)
+    || (ballots.payload?.items || [])[0];
+  const ballotProposalIds = new Set(selectedBallot?.proposal_ids || []);
+  fillSelect(
+    ballotVoteForm?.elements.proposal_id,
+    (proposals.payload?.items || []).filter((item) => ballotProposalIds.has(item.proposal_id)),
+    'proposal_id',
+    'title'
+  );
   if (archiveForm?.elements.person_id) {
     const blank = document.createElement('option');
     blank.value = '';
@@ -303,6 +338,8 @@ async function renderMemberSurfaces(familyId, node) {
   if (reunionRsvpForm) reunionRsvpForm.hidden = !(reunions.payload?.items || []).length;
   if (expenseForm) expenseForm.hidden = !(reunions.payload?.items || []).length;
   if (timelineForm) timelineForm.hidden = !(tree.payload?.people || []).length;
+  if (ballotForm) ballotForm.hidden = !openProposals.length;
+  if (ballotVoteForm) ballotVoteForm.hidden = !(ballots.payload?.items || []).length;
   const reunionList = document.getElementById('reunion-list');
   if (reunionList) {
     const kind = reunions.payload?.state === 'empty' || !reunions.response.ok ? (reunions.response.ok ? 'empty' : 'error') : 'ready';
@@ -380,6 +417,19 @@ async function renderMemberSurfaces(familyId, node) {
         : kind === 'error'
           ? (timelines.payload?.error || 'Life-event timelines could not be loaded.')
           : 'No life-event timeline is listed. Metadata only. No file is uploaded.'
+    );
+  }
+  const ballotList = document.getElementById('ballot-list');
+  if (ballotList) {
+    const kind = ballots.payload?.state === 'empty' || !ballots.response.ok ? (ballots.response.ok ? 'empty' : 'error') : 'ready';
+    paintSurface(
+      ballotList,
+      kind,
+      kind === 'ready'
+        ? `${(ballots.payload.items || []).map((item) => item.title).join(', ')}. Six-month window. Faith is never inferred. No payment runs.`
+        : kind === 'error'
+          ? (ballots.payload?.error || 'Family ballots could not be loaded.')
+          : 'No family ballot is listed. Six-month window. Faith is never inferred. No payment runs.'
     );
   }
 
@@ -810,6 +860,8 @@ async function loadFamily() {
   if (params.get('record_id')) await openFamilyRecord('archive', params.get('record_id'));
   if (params.get('memorial_id')) await openFamilyRecord('memorial', params.get('memorial_id'));
   if (params.get('timeline_person_id')) await openFamilyRecord('timeline', params.get('timeline_person_id'));
+  if (params.get('ballot_id')) await openFamilyRecord('ballot', params.get('ballot_id'));
+  if (params.get('ballot_vote_id')) await openFamilyRecord('ballotVote', params.get('ballot_vote_id'));
 }
 
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
@@ -1111,6 +1163,59 @@ proposalForm?.addEventListener('submit', async (event) => {
     proposalForm.elements.body_summary.value = '';
     await loadFamily();
     if (payload.proposal_id) await openFamilyRecord('familyProposal', payload.proposal_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+ballotForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = ballotForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/ballots', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-ballot'),
+        family_id: ballotForm.elements.family_id.value,
+        title: ballotForm.elements.title.value,
+        proposal_ids: [ballotForm.elements.proposal_id.value]
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('ballot-result'), 'error', payload?.error || 'The family ballot could not be saved.');
+      return;
+    }
+    ballotForm.elements.title.value = '';
+    await loadFamily();
+    if (payload.ballot_id) await openFamilyRecord('ballot', payload.ballot_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+ballotVoteForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = ballotVoteForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/ballots/votes', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-ballot-vote'),
+        ballot_id: ballotVoteForm.elements.ballot_id.value,
+        proposal_id: ballotVoteForm.elements.proposal_id.value,
+        vote_value: ballotVoteForm.elements.vote_value.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('ballot-vote-result'), 'error', payload?.error || 'The ballot vote could not be saved.');
+      return;
+    }
+    await loadFamily();
+    if (payload.vote_id) await openFamilyRecord('ballotVote', payload.vote_id);
   } finally {
     button.disabled = false;
   }

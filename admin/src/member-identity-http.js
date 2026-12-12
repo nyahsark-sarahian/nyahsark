@@ -39,6 +39,8 @@ import {
   getMemberCatholicCartLine,
   getMemberCatholicCatalogItem,
   getMemberFamilyArchiveRecord,
+  getMemberFamilyBallot,
+  getMemberFamilyBallotVote,
   getMemberFamilyCalendar,
   getMemberFamilyComment,
   getMemberFamilyEvent,
@@ -70,6 +72,7 @@ import {
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
   listMemberFamilyArchiveRecords,
+  listMemberFamilyBallots,
   listMemberFamilyInvitations,
   listMemberFamilyMemorials,
   listMemberFamilyProposals,
@@ -85,6 +88,7 @@ import {
   listMemberSandboxCheckouts,
   listMemberVault,
   memberJourneyCards,
+  openMemberFamilyBallot,
   proposeMemberFamilyReunionLocation,
   recordMemberFamilyReunionExpense,
   quoteMemberCatholicCart,
@@ -95,6 +99,7 @@ import {
   sandboxMemberCheckout,
   setMemberCatholicCartLineQuantity,
   submitMemberVaultDocumentVersion,
+  voteMemberFamilyBallot,
   voteMemberFamilyReunionLocation
 } from './website-journey-service.js';
 
@@ -151,6 +156,10 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/memorial',
   '/api/app/family/timelines',
   '/api/app/family/timeline',
+  '/api/app/family/ballots',
+  '/api/app/family/ballot',
+  '/api/app/family/ballots/votes',
+  '/api/app/family/ballots/vote',
   '/api/app/artisan/workspace',
   '/api/app/artisan/assignments',
   '/api/app/artisan/assignments/respond',
@@ -202,6 +211,9 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/memorial',
   '/api/app/family/timelines',
   '/api/app/family/timeline',
+  '/api/app/family/ballots',
+  '/api/app/family/ballot',
+  '/api/app/family/ballots/vote',
   '/api/app/family/invitations',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
@@ -782,6 +794,40 @@ async function dispatchMember(request, env, url) {
       recordType: body.record_type,
       title: body.title,
       note: body.note
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/ballots') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyBallots(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/ballot') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyBallot(env.DB, principal, url.searchParams.get('ballot_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/ballots') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberFamilyBallot(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      title: body.title,
+      proposalIds: body.proposal_ids
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/ballots/vote') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyBallotVote(env.DB, principal, url.searchParams.get('vote_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/ballots/votes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await voteMemberFamilyBallot(env.DB, principal, {
+      requestId: body.request_id,
+      ballotId: body.ballot_id,
+      proposalId: body.proposal_id,
+      voteValue: body.vote_value
     });
     return publicJson(result, result.idempotent ? 200 : 201);
   }

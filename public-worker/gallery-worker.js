@@ -170,6 +170,10 @@ function publicRoute(pathname, method) {
       '/api/app/family/memorial': ['GET'],
       '/api/app/family/timelines': ['GET'],
       '/api/app/family/timeline': ['GET', 'POST'],
+      '/api/app/family/ballots': ['GET', 'POST'],
+      '/api/app/family/ballot': ['GET'],
+      '/api/app/family/ballots/votes': ['POST'],
+      '/api/app/family/ballots/vote': ['GET'],
       '/api/app/artisan/workspace': ['GET'],
       '/api/app/artisan/assignments': ['GET'],
       '/api/app/artisan/assignments/respond': ['POST'],
@@ -586,7 +590,7 @@ function sanitizedMemberAppSearch(url) {
     ].includes(url.pathname)) {
     return null;
   }
-  if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum', '/api/app/family/reunions', '/api/app/family/proposals', '/api/app/family/archive', '/api/app/family/memorials', '/api/app/family/timelines'].includes(url.pathname)) {
+  if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum', '/api/app/family/reunions', '/api/app/family/proposals', '/api/app/family/archive', '/api/app/family/memorials', '/api/app/family/timelines', '/api/app/family/ballots'].includes(url.pathname)) {
     const familyId = params.get('family_id');
     if (!familyId || params.getAll('family_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
@@ -778,7 +782,13 @@ function sanitizedMemberAppSearch(url) {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(proposalId)) return null;
     return `?proposal_id=${encodeURIComponent(proposalId)}`;
   }
-  if (url.pathname === '/api/app/family/reunions/vote') {
+  if (url.pathname === '/api/app/family/ballot') {
+    const ballotId = params.get('ballot_id');
+    if (!ballotId || params.getAll('ballot_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(ballotId)) return null;
+    return `?ballot_id=${encodeURIComponent(ballotId)}`;
+  }
+  if (url.pathname === '/api/app/family/reunions/vote' || url.pathname === '/api/app/family/ballots/vote') {
     const voteId = params.get('vote_id');
     if (!voteId || params.getAll('vote_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(voteId)) return null;

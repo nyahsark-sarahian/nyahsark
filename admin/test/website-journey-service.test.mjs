@@ -42,6 +42,8 @@ import {
   getMemberCatholicCartLine,
   getMemberCatholicCatalogItem,
   getMemberFamilyArchiveRecord,
+  getMemberFamilyBallot,
+  getMemberFamilyBallotVote,
   getMemberFamilyCalendar,
   getMemberFamilyComment,
   getMemberFamilyEvent,
@@ -74,6 +76,7 @@ import {
   listMemberArtisanTimeEntries,
   listMemberCatholicCatalog,
   listMemberFamilyArchiveRecords,
+  listMemberFamilyBallots,
   listMemberFamilyInvitations,
   listMemberFamilyMemorials,
   listMemberFamilyProposals,
@@ -87,6 +90,7 @@ import {
   listMemberFamily,
   listMemberSandboxCheckouts,
   listMemberVault,
+  openMemberFamilyBallot,
   proposeMemberFamilyReunionLocation,
   recordMemberFamilyReunionExpense,
   distributeMemberFamilyReunionExpense,
@@ -97,6 +101,7 @@ import {
   submitMemberFamilyProposal,
   sandboxMemberCheckout,
   setMemberCatholicCartLineQuantity,
+  voteMemberFamilyBallot,
   voteMemberFamilyReunionLocation
 } from '../src/website-journey-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
@@ -1052,6 +1057,91 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(timelineDetail.items.some((item) => item.record_id === timelineEvent.record_id), true);
   const listedTimelinesReady = await listMemberFamilyTimelines(DB, contributor, family.family_id);
   assert.equal(listedTimelinesReady.items.some((item) => item.person_id === memorialPerson.person_id), true);
+  const emptyBallots = await listMemberFamilyBallots(DB, contributor, family.family_id);
+  assert.equal(emptyBallots.state, 'empty');
+  assert.equal(emptyBallots.six_month, true);
+  await assert.rejects(
+    () => listMemberFamilyBallots(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyBallot(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyBallot(DB, contributor, 'fam-bal-missing-ballot-000000001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => openMemberFamilyBallot(DB, contributor, {
+      requestId: 'journey-family-ballot-01',
+      familyId: family.family_id,
+      title: 'Empty proposals',
+      proposalIds: []
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => openMemberFamilyBallot(DB, contributor, {
+      requestId: 'journey-family-ballot-02',
+      familyId: family.family_id,
+      title: 'Unknown proposal',
+      proposalIds: ['fam-prop-missing-proposal-000001']
+    }),
+    (error) => error.status === 404
+  );
+  const ballot = await openMemberFamilyBallot(DB, contributor, {
+    requestId: 'journey-family-ballot-03',
+    familyId: family.family_id,
+    title: 'Midyear family ballot',
+    proposalIds: [familyProposal.proposal_id]
+  });
+  assert.equal(ballot.status, 'OPEN');
+  assert.equal(ballot.six_month, true);
+  assert.equal(ballot.faith_inferred, false);
+  assert.deepEqual(ballot.proposal_ids, [familyProposal.proposal_id]);
+  const ballotDetail = await getMemberFamilyBallot(DB, contributor, ballot.ballot_id);
+  assert.equal(ballotDetail.title, 'Midyear family ballot');
+  const listedBallots = await listMemberFamilyBallots(DB, contributor, family.family_id);
+  assert.equal(listedBallots.state, 'ready');
+  assert.equal(listedBallots.items[0].ballot_id, ballot.ballot_id);
+  const ballotedProposal = await getMemberFamilyProposal(DB, contributor, familyProposal.proposal_id);
+  assert.equal(ballotedProposal.status, 'BALLOTED');
+  await assert.rejects(
+    () => getMemberFamilyBallotVote(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyBallotVote(DB, contributor, 'fam-bvote-missing-vote-00000001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => voteMemberFamilyBallot(DB, contributor, {
+      requestId: 'journey-family-ballot-vote-01',
+      ballotId: ballot.ballot_id,
+      proposalId: familyProposal.proposal_id,
+      voteValue: 'MAYBE'
+    }),
+    (error) => error.status === 400
+  );
+  const ballotVote = await voteMemberFamilyBallot(DB, contributor, {
+    requestId: 'journey-family-ballot-vote-02',
+    ballotId: ballot.ballot_id,
+    proposalId: familyProposal.proposal_id,
+    voteValue: 'FOR'
+  });
+  assert.equal(ballotVote.vote_value, 'FOR');
+  assert.equal(ballotVote.self, true);
+  assert.equal('voter_subject' in ballotVote, false);
+  const ballotVoteDetail = await getMemberFamilyBallotVote(DB, contributor, ballotVote.vote_id);
+  assert.equal(ballotVoteDetail.vote_value, 'FOR');
+  const replayedBallotVote = await voteMemberFamilyBallot(DB, contributor, {
+    requestId: 'journey-family-ballot-vote-02',
+    ballotId: ballot.ballot_id,
+    proposalId: familyProposal.proposal_id,
+    voteValue: 'FOR'
+  });
+  assert.equal(replayedBallotVote.idempotent, true);
   const thirdPerson = await createMemberFamilyPerson(DB, contributor, {
     requestId: 'journey-family-person-003',
     familyId: family.family_id,

@@ -1111,6 +1111,108 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(listedTimelinesReady.payload.state, 'ready');
   assert.equal(listedTimelinesReady.payload.items.some((item) => item.person_id === memorialPerson.payload.person_id), true);
+  const emptyBallots = await call(env, `/api/app/family/ballots?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(emptyBallots.response.status, 200);
+  assert.equal(emptyBallots.payload.state, 'empty');
+  assert.equal(emptyBallots.payload.six_month, true);
+  assert.equal((await call(env, '/api/app/family/ballots', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/ballot', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/ballot?ballot_id=fam-bal-missing-ballot-000000001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-ballot-0001',
+      family_id: family.family_id,
+      title: 'HTTP empty proposals',
+      proposal_ids: []
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-ballot-0002',
+      family_id: family.family_id,
+      title: 'HTTP unknown proposal',
+      proposal_ids: ['fam-prop-missing-proposal-000001']
+    }
+  })).response.status, 404);
+  const ballot = await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-ballot-0003',
+      family_id: family.family_id,
+      title: 'HTTP midyear ballot',
+      proposal_ids: [familyProposal.payload.proposal_id]
+    }
+  });
+  assert.equal(ballot.response.status, 201);
+  assert.equal(ballot.payload.status, 'OPEN');
+  assert.equal(ballot.payload.six_month, true);
+  assert.equal(ballot.payload.faith_inferred, false);
+  const ballotDetail = await call(
+    env,
+    `/api/app/family/ballot?ballot_id=${ballot.payload.ballot_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(ballotDetail.response.status, 200);
+  assert.equal(ballotDetail.payload.title, 'HTTP midyear ballot');
+  const listedBallots = await call(env, `/api/app/family/ballots?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(listedBallots.payload.state, 'ready');
+  assert.equal((await call(env, `/api/app/family/proposal?proposal_id=${familyProposal.payload.proposal_id}`, {
+    token: contributor.token
+  })).payload.status, 'BALLOTED');
+  assert.equal((await call(env, '/api/app/family/ballots/vote', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/ballots/vote?vote_id=fam-bvote-missing-vote-00000001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/ballots/votes', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-ballot-vote-0001',
+      ballot_id: ballot.payload.ballot_id,
+      proposal_id: familyProposal.payload.proposal_id,
+      vote_value: 'MAYBE'
+    }
+  })).response.status, 400);
+  const ballotVote = await call(env, '/api/app/family/ballots/votes', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-ballot-vote-0002',
+      ballot_id: ballot.payload.ballot_id,
+      proposal_id: familyProposal.payload.proposal_id,
+      vote_value: 'FOR'
+    }
+  });
+  assert.equal(ballotVote.response.status, 201);
+  assert.equal(ballotVote.payload.vote_value, 'FOR');
+  assert.equal(ballotVote.payload.self, true);
+  assert.equal('voter_subject' in ballotVote.payload, false);
+  const ballotVoteDetail = await call(
+    env,
+    `/api/app/family/ballots/vote?vote_id=${ballotVote.payload.vote_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(ballotVoteDetail.response.status, 200);
+  assert.equal(ballotVoteDetail.payload.vote_value, 'FOR');
+  const replayedBallotVote = await call(env, '/api/app/family/ballots/votes', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-ballot-vote-0002',
+      ballot_id: ballot.payload.ballot_id,
+      proposal_id: familyProposal.payload.proposal_id,
+      vote_value: 'FOR'
+    }
+  });
+  assert.equal(replayedBallotVote.response.status, 200);
+  assert.equal(replayedBallotVote.payload.idempotent, true);
 
   const workspace = await call(env, '/api/app/artisan/workspace', {token: contributor.token});
   assert.equal(workspace.response.status, 403);

@@ -571,6 +571,26 @@ import {
   publishMemberCanonJurisprudence,
   publishMemberCanonSource,
   searchMemberCanonLaw,
+  addMemberHomilyPatristicPassage,
+  addMemberHomilyScripturePassage,
+  createMemberHomilyPacket,
+  getMemberHomilyContext,
+  getMemberHomilyEdition,
+  getMemberHomilyPacket,
+  getMemberHomilyPatristicPassage,
+  getMemberHomilyScripturePassage,
+  getMemberHomilyWork,
+  listMemberHomilyContext,
+  listMemberHomilyEditions,
+  listMemberHomilyPackets,
+  listMemberHomilyPatristicPassages,
+  listMemberHomilyScripturePassages,
+  listMemberHomilyWorks,
+  publishMemberHomilyEdition,
+  publishMemberHomilyWork,
+  reviewMemberHomilyContext,
+  searchMemberHomilyPatristics,
+  searchMemberHomilyScripture,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -9518,6 +9538,162 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberCanonSource(DB, buyer, 'can-src-missing-source-0002'),
+    (error) => error.status === 404
+  );
+  const vacantHomilyEditions = await listMemberHomilyEditions(DB, buyer);
+  assert.equal(vacantHomilyEditions.state, 'empty');
+  assert.equal(vacantHomilyEditions.invented_or_conflated, false);
+  assert.equal(vacantHomilyEditions.presented_as_doctrine, false);
+  assert.equal(vacantHomilyEditions.final_homily, false);
+  assert.equal(vacantHomilyEditions.live_email, false);
+  assert.equal(vacantHomilyEditions.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => publishMemberHomilyEdition(DB, buyer, {
+      requestId: 'journey-hom-edt-0000002',
+      publicSlug: 'nabre-jrny',
+      title: 'NABRE journey',
+      languageTag: 'en'
+    }),
+    (error) => error.status === 403
+  );
+  const homilyEditionJrny = await publishMemberHomilyEdition(DB, ownerReady, {
+    requestId: 'journey-hom-edt-0000001',
+    publicSlug: 'nabre-jrny',
+    title: 'NABRE journey',
+    languageTag: 'en'
+  });
+  assert.equal(homilyEditionJrny.invented_or_conflated, false);
+  assert.match(homilyEditionJrny.edition_id, /^hom-edt-/);
+  const replayedHomilyEdition = await publishMemberHomilyEdition(DB, ownerReady, {
+    requestId: 'journey-hom-edt-0000001',
+    publicSlug: 'nabre-jrny',
+    title: 'NABRE journey',
+    languageTag: 'en'
+  });
+  assert.equal(replayedHomilyEdition.idempotent, true);
+  const homilyEditionDetail = await getMemberHomilyEdition(DB, buyer, homilyEditionJrny.edition_id);
+  assert.equal(homilyEditionDetail.language_tag, 'en');
+  assert.equal('language_tag' in (await listMemberHomilyEditions(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => addMemberHomilyScripturePassage(DB, ownerReady, {
+      requestId: 'journey-hom-scp-0000002',
+      editionId: homilyEditionJrny.edition_id,
+      citationLabel: 'Jn 1:1',
+      verseText: 'Invented text',
+      sourceLink: 'https://example.test/jn1-jrny',
+      inventedOrConflated: true
+    }),
+    (error) => error.status === 400
+  );
+  const homilyScriptureJrny = await addMemberHomilyScripturePassage(DB, ownerReady, {
+    requestId: 'journey-hom-scp-0000001',
+    editionId: homilyEditionJrny.edition_id,
+    citationLabel: 'Jn 1:1',
+    lectionaryLabel: 'Christmas Day',
+    verseText: 'In the beginning was the Word.',
+    sourceLink: 'https://example.test/jn1-jrny'
+  });
+  assert.equal(homilyScriptureJrny.invented_or_conflated, false);
+  const homilyScriptureDetail = await getMemberHomilyScripturePassage(DB, buyer, homilyScriptureJrny.passage_id);
+  assert.equal(homilyScriptureDetail.verse_text.includes('Word'), true);
+  assert.equal('verse_text' in (await listMemberHomilyScripturePassages(DB, buyer)).items[0], false);
+  const homilySearched = await searchMemberHomilyScripture(DB, buyer, 'Jn 1');
+  assert.equal(homilySearched.items.length, 1);
+  const homilyWorkJrny = await publishMemberHomilyWork(DB, ownerReady, {
+    requestId: 'journey-hom-pat-0000001',
+    publicSlug: 'augustine-jrny',
+    authorLabel: 'Augustine',
+    title: 'Tractates on John journey',
+    editionLabel: 'Demo edition',
+    translatorLabel: 'Demo translator',
+    rightsClass: 'PUBLIC_DOMAIN'
+  });
+  assert.equal(homilyWorkJrny.status, 'PUBLISHED');
+  const homilyWorkDetail = await getMemberHomilyWork(DB, buyer, homilyWorkJrny.work_id);
+  assert.equal(homilyWorkDetail.translator_label, 'Demo translator');
+  assert.equal('translator_label' in (await listMemberHomilyWorks(DB, buyer)).items[0], false);
+  const homilyPatristicJrny = await addMemberHomilyPatristicPassage(DB, ownerReady, {
+    requestId: 'journey-hom-pps-0000001',
+    workId: homilyWorkJrny.work_id,
+    locatorLabel: 'Tractate 1.1',
+    themeLabel: 'Incarnation',
+    passageSummary: 'Reflection on the Word made flesh.',
+    qualificationNote: 'Historical commentary, not magisterial text.'
+  });
+  const homilyPatristicDetail = await getMemberHomilyPatristicPassage(DB, buyer, homilyPatristicJrny.passage_id);
+  assert.equal(homilyPatristicDetail.passage_summary.includes('Word'), true);
+  assert.equal('passage_summary' in (await listMemberHomilyPatristicPassages(DB, buyer)).items[0], false);
+  const homilyPatristicSearched = await searchMemberHomilyPatristics(DB, buyer, 'Incarnation');
+  assert.equal(homilyPatristicSearched.items.length, 1);
+  await assert.rejects(
+    () => reviewMemberHomilyContext(DB, ownerReady, {
+      requestId: 'journey-hom-ctx-0000002',
+      publicSlug: 'demo-context-jrny',
+      title: 'Historical setting',
+      contextSummary: 'First-century Judea',
+      sourceCitation: 'Demo handbook',
+      limitationsSummary: 'Summary only',
+      presentedAsDoctrine: true,
+      humanReviewed: true
+    }),
+    (error) => error.status === 400
+  );
+  const homilyContextJrny = await reviewMemberHomilyContext(DB, ownerReady, {
+    requestId: 'journey-hom-ctx-0000001',
+    publicSlug: 'demo-context-jrny',
+    title: 'Historical setting',
+    contextSummary: 'First-century Judea',
+    sourceCitation: 'Demo handbook p. 12',
+    limitationsSummary: 'Interpretive assistance only',
+    humanReviewed: true
+  });
+  assert.equal(homilyContextJrny.presented_as_doctrine, false);
+  const homilyContextDetail = await getMemberHomilyContext(DB, buyer, homilyContextJrny.context_entry_id);
+  assert.equal(homilyContextDetail.context_summary.includes('Judea'), true);
+  assert.equal('context_summary' in (await listMemberHomilyContext(DB, buyer)).items[0], false);
+  const homilyPacketJrny = await createMemberHomilyPacket(DB, ownerReady, {
+    requestId: 'journey-hom-pkt-0000001',
+    publicSlug: 'christmas-jrny',
+    title: 'Christmas Day packet journey',
+    scripturePassageId: homilyScriptureJrny.passage_id,
+    patristicPassageId: homilyPatristicJrny.passage_id,
+    contextEntryId: homilyContextJrny.context_entry_id
+  });
+  assert.equal(homilyPacketJrny.presented_as_doctrine, false);
+  const homilyPacketDetail = await getMemberHomilyPacket(DB, buyer, homilyPacketJrny.packet_id);
+  assert.equal(homilyPacketDetail.scripture_passage_id, homilyScriptureJrny.passage_id);
+  assert.equal('scripture_passage_id' in (await listMemberHomilyPackets(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => publishMemberHomilyEdition(DB, ownerReady, {
+      requestId: 'journey-hom-edt-0000008',
+      publicSlug: 'photo-refused-hom',
+      title: 'Photos are refused.',
+      languageTag: 'en',
+      photo: 'homily.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberHomilyEdition(DB, ownerReady, {
+      requestId: 'journey-hom-edt-0000009',
+      publicSlug: 'hebrew-refused-hom',
+      title: 'Hebrew storefront is refused.',
+      languageTag: 'en',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberHomilyEdition(DB, ownerReady, {
+      requestId: 'journey-hom-edt-0000010',
+      publicSlug: 'confess-refused-hm',
+      title: 'This records a confession of a living person.',
+      languageTag: 'en'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberHomilyEdition(DB, buyer, 'hom-edt-missing-edition-0002'),
     (error) => error.status === 404
   );
 });

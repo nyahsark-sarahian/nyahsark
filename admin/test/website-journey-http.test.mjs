@@ -11066,6 +11066,231 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       evidence_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  const vacantHomilyHttp = await call(env, '/api/app/homily-research/editions', {token: buyer.token});
+  assert.equal(vacantHomilyHttp.response.status, 200);
+  assert.equal(vacantHomilyHttp.payload.state, 'empty');
+  assert.equal(vacantHomilyHttp.payload.invented_or_conflated, false);
+  assert.equal((await call(env, '/api/app/homily-research/editions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hom-edt-000000002',
+      public_slug: 'nabre-http',
+      title: 'NABRE HTTP',
+      language_tag: 'en'
+    }
+  })).response.status, 403);
+  const editionHttp = await call(env, '/api/app/homily-research/editions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-edt-000000001',
+      public_slug: 'nabre-http',
+      title: 'NABRE HTTP',
+      language_tag: 'en'
+    }
+  });
+  assert.equal(editionHttp.response.status, 201);
+  assert.equal(editionHttp.payload.invented_or_conflated, false);
+  const editionReplay = await call(env, '/api/app/homily-research/editions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-edt-000000001',
+      public_slug: 'nabre-http',
+      title: 'NABRE HTTP',
+      language_tag: 'en'
+    }
+  });
+  assert.equal(editionReplay.response.status, 200);
+  assert.equal(editionReplay.payload.idempotent, true);
+  const editionGet = await call(
+    env,
+    `/api/app/homily-research/edition?edition_id=${editionHttp.payload.edition_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(editionGet.payload.language_tag, 'en');
+  assert.equal('language_tag' in (await call(env, '/api/app/homily-research/editions', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-scp-000000002',
+      edition_id: editionHttp.payload.edition_id,
+      citation_label: 'Jn 1:1',
+      verse_text: 'Invented text',
+      source_link: 'https://example.test/jn1-http',
+      invented_or_conflated: true
+    }
+  })).response.status, 400);
+  const scriptureHttp = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-scp-000000001',
+      edition_id: editionHttp.payload.edition_id,
+      citation_label: 'Jn 1:1',
+      lectionary_label: 'Christmas Day',
+      verse_text: 'In the beginning was the Word.',
+      source_link: 'https://example.test/jn1-http'
+    }
+  });
+  assert.equal(scriptureHttp.response.status, 201);
+  const scriptureGet = await call(
+    env,
+    `/api/app/homily-research/passage?passage_id=${scriptureHttp.payload.passage_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(scriptureGet.payload.verse_text.includes('Word'), true);
+  const scriptureSearchHttp = await call(
+    env,
+    '/api/app/homily-research/scripture-search?q=Jn%201',
+    {token: buyer.token}
+  );
+  assert.equal(scriptureSearchHttp.response.status, 200);
+  assert.equal(scriptureSearchHttp.payload.items.length, 1);
+  const workHttp = await call(env, '/api/app/homily-research/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-pat-000000001',
+      public_slug: 'augustine-http',
+      author_label: 'Augustine',
+      title: 'Tractates on John HTTP',
+      edition_label: 'Demo edition',
+      translator_label: 'Demo translator',
+      rights_class: 'PUBLIC_DOMAIN'
+    }
+  });
+  assert.equal(workHttp.response.status, 201);
+  const workGet = await call(
+    env,
+    `/api/app/homily-research/work?work_id=${workHttp.payload.work_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(workGet.payload.translator_label, 'Demo translator');
+  const patristicHttp = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-pps-000000001',
+      work_id: workHttp.payload.work_id,
+      locator_label: 'Tractate 1.1',
+      theme_label: 'Incarnation',
+      passage_summary: 'Reflection on the Word made flesh.',
+      qualification_note: 'Historical commentary, not magisterial text.'
+    }
+  });
+  assert.equal(patristicHttp.response.status, 201);
+  const patristicGet = await call(
+    env,
+    `/api/app/homily-research/patristic-passage?patristic_passage_id=${patristicHttp.payload.passage_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(patristicGet.payload.passage_summary.includes('Word'), true);
+  const patristicsSearchHttp = await call(
+    env,
+    '/api/app/homily-research/patristics-search?q=Incarnation',
+    {token: buyer.token}
+  );
+  assert.equal(patristicsSearchHttp.response.status, 200);
+  assert.equal(patristicsSearchHttp.payload.items.length, 1);
+  assert.equal((await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-ctx-000000002',
+      public_slug: 'demo-context-http',
+      title: 'Historical setting',
+      context_summary: 'First-century Judea',
+      source_citation: 'Demo handbook',
+      limitations_summary: 'Summary only',
+      presented_as_doctrine: true,
+      human_reviewed: true
+    }
+  })).response.status, 400);
+  const contextHttp = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-ctx-000000001',
+      public_slug: 'demo-context-http',
+      title: 'Historical setting',
+      context_summary: 'First-century Judea',
+      source_citation: 'Demo handbook p. 12',
+      limitations_summary: 'Interpretive assistance only',
+      human_reviewed: true
+    }
+  });
+  assert.equal(contextHttp.response.status, 201);
+  assert.equal(contextHttp.payload.presented_as_doctrine, false);
+  const contextGet = await call(
+    env,
+    `/api/app/homily-research/context-entry?context_entry_id=${contextHttp.payload.context_entry_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(contextGet.payload.context_summary.includes('Judea'), true);
+  const packetHttp = await call(env, '/api/app/homily-research/packets', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-pkt-000000001',
+      public_slug: 'christmas-http',
+      title: 'Christmas Day packet HTTP',
+      scripture_passage_id: scriptureHttp.payload.passage_id,
+      patristic_passage_id: patristicHttp.payload.passage_id,
+      context_entry_id: contextHttp.payload.context_entry_id
+    }
+  });
+  assert.equal(packetHttp.response.status, 201);
+  assert.equal(packetHttp.payload.presented_as_doctrine, false);
+  const packetGet = await call(
+    env,
+    `/api/app/homily-research/packet?packet_id=${packetHttp.payload.packet_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(packetGet.payload.scripture_passage_id, scriptureHttp.payload.passage_id);
+  assert.equal((await call(
+    env,
+    `/api/app/homily-research/edition?edition_id=${editionHttp.payload.edition_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/homily-research/editions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-edt-000000008',
+      public_slug: 'photo-refused-hom',
+      title: 'Photos are refused.',
+      language_tag: 'en',
+      photo: 'homily.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/edition', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/edition?edition_id=hom-edt-missing-edition-0002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/editions?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-edt-000000010',
+      public_slug: 'extra-query-homily',
+      title: 'Extra query is refused.',
+      language_tag: 'en'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/context?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-ctx-000000006',
+      public_slug: 'extra-context-http',
+      title: 'Extra query is refused.',
+      context_summary: 'Extra query is refused.',
+      source_citation: 'Extra query is refused.',
+      limitations_summary: 'Extra query is refused.',
+      human_reviewed: true
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

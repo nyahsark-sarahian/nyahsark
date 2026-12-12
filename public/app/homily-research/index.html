@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox homily research for authorized Catholic Scripture editions, qualified patristic writings, and human-reviewed context. Scripture is never invented. Assistance is never doctrine.">
+  <title>Homily research | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-homily-research">
+  <a class="skip" href="#workspace">Skip to homily research</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/canon-law">Canon law</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 41 · Sandbox</p>
+    <h1>Homily research</h1>
+    <p class="help">Search authorized Catholic Scripture editions, locate licensed or public-domain patristic writings, and open human-reviewed historical context. Scripture passages may not invent or silently conflate text. Context assistance may not be presented as doctrine. AI cannot draft a final approved homily. Confession content is not collected. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading homily research…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading homily research…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="edition-form" class="panel" hidden>
+      <h2>Publish a Scripture edition</h2>
+      <p>Owner-only. Authorized text metadata only. Scripture is never invented.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Language tag
+        <input name="language_tag" type="text" required minlength="2" maxlength="16" value="en">
+      </label>
+      <button class="button" type="submit">Publish edition</button>
+    </form>
+    <section id="edition-list" class="panel" data-state="empty">
+      <h2>Editions</h2>
+      <p id="edition-list-copy" data-surface-copy>No authorized Scripture editions are listed. Scripture is never invented.</p>
+    </section>
+    <section id="edition-result" class="panel" data-state="empty">
+      <h2>Edition</h2>
+      <p id="edition-result-copy" data-surface-copy>No edition is open.</p>
+    </section>
+    <form id="passage-form" class="panel" hidden>
+      <h2>Add a Scripture passage</h2>
+      <p>Owner-only. Exact citation, lectionary label, and source link. Invented text is refused.</p>
+      <label>Edition id
+        <input name="edition_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Citation
+        <input name="citation_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Lectionary
+        <input name="lectionary_label" type="text" maxlength="160">
+      </label>
+      <label>Verse text
+        <textarea name="verse_text" required minlength="1" maxlength="2000"></textarea>
+      </label>
+      <label>Source link
+        <input name="source_link" type="text" required minlength="1" maxlength="400">
+      </label>
+      <button class="button" type="submit">Add passage</button>
+    </form>
+    <form id="scripture-search-form" class="panel">
+      <h2>Search Scripture</h2>
+      <p>Browse authorized editions. No invented or silently conflated text.</p>
+      <label>Query
+        <input name="q" type="text" minlength="1" maxlength="120">
+      </label>
+      <button class="button" type="submit">Search Scripture</button>
+    </form>
+    <section id="scripture-result" class="panel" data-state="empty">
+      <h2>Scripture search</h2>
+      <p id="scripture-result-copy" data-surface-copy>No Scripture search is open.</p>
+    </section>
+    <form id="work-form" class="panel" hidden>
+      <h2>Publish a patristic work</h2>
+      <p>Owner-only. Licensed or public-domain metadata with edition and translator.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Author
+        <input name="author_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Edition
+        <input name="edition_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Translator
+        <input name="translator_label" type="text" maxlength="160">
+      </label>
+      <label>Rights class
+        <select name="rights_class">
+          <option value="PUBLIC_DOMAIN">Public domain</option>
+          <option value="LICENSED">Licensed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Publish work</button>
+    </form>
+    <section id="work-list" class="panel" data-state="empty">
+      <h2>Patristic works</h2>
+      <p id="work-list-copy" data-surface-copy>No qualified patristic works are listed.</p>
+    </section>
+    <section id="work-result" class="panel" data-state="empty">
+      <h2>Patristic work</h2>
+      <p id="work-result-copy" data-surface-copy>No work is open.</p>
+    </section>
+    <form id="patristic-form" class="panel" hidden>
+      <h2>Add a patristic passage</h2>
+      <p>Owner-only. Locator, theme, summary, and qualification.</p>
+      <label>Work id
+        <input name="work_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Locator
+        <input name="locator_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Theme
+        <input name="theme_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Passage summary
+        <textarea name="passage_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Qualification
+        <textarea name="qualification_note" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Add passage</button>
+    </form>
+    <form id="patristics-search-form" class="panel">
+      <h2>Search patristics</h2>
+      <p>Retrieve licensed or public-domain writings by author, work, or theme.</p>
+      <label>Query
+        <input name="q" type="text" minlength="1" maxlength="120">
+      </label>
+      <button class="button" type="submit">Search patristics</button>
+    </form>
+    <section id="patristic-result" class="panel" data-state="empty">
+      <h2>Patristic search</h2>
+      <p id="patristic-result-copy" data-surface-copy>No patristic search is open.</p>
+    </section>
+    <form id="context-form" class="panel" hidden>
+      <h2>Review a context entry</h2>
+      <p>Owner-only. Human-reviewed assistance that is never presented as doctrine.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Context summary
+        <textarea name="context_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Source citation
+        <input name="source_citation" type="text" required minlength="1" maxlength="400">
+      </label>
+      <label>Limitations
+        <textarea name="limitations_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Review context</button>
+    </form>
+    <section id="context-list" class="panel" data-state="empty">
+      <h2>Context</h2>
+      <p id="context-list-copy" data-surface-copy>No reviewed context is listed. Assistance is never doctrine.</p>
+    </section>
+    <section id="context-result" class="panel" data-state="empty">
+      <h2>Context entry</h2>
+      <p id="context-result-copy" data-surface-copy>No context entry is open.</p>
+    </section>
+    <form id="packet-form" class="panel" hidden>
+      <h2>Create a research packet</h2>
+      <p>Owner-only. Cite Scripture, patristics, and reviewed context. Never presented as doctrine.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Scripture passage id
+        <input name="scripture_passage_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Patristic passage id
+        <input name="patristic_passage_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Context entry id
+        <input name="context_entry_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <button class="button" type="submit">Create packet</button>
+    </form>
+    <section id="packet-list" class="panel" data-state="empty">
+      <h2>Packets</h2>
+      <p id="packet-list-copy" data-surface-copy>No research packets are listed. Assistance is never doctrine.</p>
+    </section>
+    <section id="packet-result" class="panel" data-state="empty">
+      <h2>Packet</h2>
+      <p id="packet-result-copy" data-surface-copy>No packet is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/homily-research/homily-research.js"></script>
+</body>
+</html>

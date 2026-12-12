@@ -160,7 +160,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/synodal-consultation/synodal-consultation.js', import.meta.url), 'utf8');
   const canonPages = readFileSync(new URL('../../public/app/canon-law/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/canon-law/canon-law.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages;
+  const homilyPages = readFileSync(new URL('../../public/app/homily-research/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/homily-research/homily-research.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -798,6 +800,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(canonPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(canonPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(canonPages), false);
+  assert.match(homilyPages, /\/api\/app\/homily-research\/editions/);
+  assert.match(homilyPages, /\/api\/app\/homily-research\/edition/);
+  assert.match(homilyPages, /\/api\/app\/homily-research\/scripture-search/);
+  assert.match(homilyPages, /\/api\/app\/homily-research\/patristics-search/);
+  assert.match(homilyPages, /\/api\/app\/homily-research\/packets/);
+  assert.match(homilyPages, /Scripture is never invented/);
+  assert.match(homilyPages, /Assistance is never doctrine/);
+  assert.match(homilyPages, /This is not live email/);
+  assert.match(homilyPages, /This is not autonomous theology/);
+  assert.match(homilyPages, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(homilyPages, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(homilyPages), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -3005,6 +3019,64 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?source_id=can-src-source-00000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/canon-law/source?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/canon-law/sources?foo=1', {method: 'POST'}), env)).status, 404);
+  const homilyListProxy = await proxyPublicRequest(request('/api/app/homily-research/editions'), env);
+  assert.equal(homilyListProxy.status, 200);
+  const homilyEditionRow = await proxyPublicRequest(
+    request('/api/app/homily-research/edition?edition_id=hom-edt-edition-0000001'),
+    env
+  );
+  assert.equal(homilyEditionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?edition_id=hom-edt-edition-0000001');
+  const homilyPassageRow = await proxyPublicRequest(
+    request('/api/app/homily-research/passage?passage_id=hom-scp-passage-0000001'),
+    env
+  );
+  assert.equal(homilyPassageRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?passage_id=hom-scp-passage-0000001');
+  const homilyScriptureSearchRow = await proxyPublicRequest(
+    request('/api/app/homily-research/scripture-search?q=Jn%201'),
+    env
+  );
+  assert.equal(homilyScriptureSearchRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?q=Jn%201');
+  const homilyWorkRow = await proxyPublicRequest(
+    request('/api/app/homily-research/work?work_id=hom-pat-work-0000000001'),
+    env
+  );
+  assert.equal(homilyWorkRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?work_id=hom-pat-work-0000000001');
+  const homilyPatristicRow = await proxyPublicRequest(
+    request('/api/app/homily-research/patristic-passage?patristic_passage_id=hom-pps-ppassage-000001'),
+    env
+  );
+  assert.equal(homilyPatristicRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?patristic_passage_id=hom-pps-ppassage-000001');
+  const homilyPatristicsSearchRow = await proxyPublicRequest(
+    request('/api/app/homily-research/patristics-search?q=Incarnation'),
+    env
+  );
+  assert.equal(homilyPatristicsSearchRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?q=Incarnation');
+  const homilyContextRow = await proxyPublicRequest(
+    request('/api/app/homily-research/context-entry?context_entry_id=hom-ctx-context-0000001'),
+    env
+  );
+  assert.equal(homilyContextRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?context_entry_id=hom-ctx-context-0000001');
+  const homilyPacketRow = await proxyPublicRequest(
+    request('/api/app/homily-research/packet?packet_id=hom-pkt-packet-00000001'),
+    env
+  );
+  assert.equal(homilyPacketRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?packet_id=hom-pkt-packet-00000001');
+  const hebrewHomily = await proxyPublicRequest(
+    request('/api/app/homily-research/edition?edition_id=hom-edt-edition-0000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewHomily.status, 200);
+  assert.equal(new URL(observed.url).search, '?edition_id=hom-edt-edition-0000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/homily-research/edition?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/homily-research/editions?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

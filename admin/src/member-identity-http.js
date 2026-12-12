@@ -567,6 +567,26 @@ import {
   publishMemberCanonJurisprudence,
   publishMemberCanonSource,
   searchMemberCanonLaw,
+  addMemberHomilyPatristicPassage,
+  addMemberHomilyScripturePassage,
+  createMemberHomilyPacket,
+  getMemberHomilyContext,
+  getMemberHomilyEdition,
+  getMemberHomilyPacket,
+  getMemberHomilyPatristicPassage,
+  getMemberHomilyScripturePassage,
+  getMemberHomilyWork,
+  listMemberHomilyContext,
+  listMemberHomilyEditions,
+  listMemberHomilyPackets,
+  listMemberHomilyPatristicPassages,
+  listMemberHomilyScripturePassages,
+  listMemberHomilyWorks,
+  publishMemberHomilyEdition,
+  publishMemberHomilyWork,
+  reviewMemberHomilyContext,
+  searchMemberHomilyPatristics,
+  searchMemberHomilyScripture,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -1009,7 +1029,21 @@ const MEMBER_PATHS = new Set([
   '/api/app/canon-law/matter',
   '/api/app/canon-law/flags',
   '/api/app/canon-law/flag',
-  '/api/app/canon-law/dispose'
+  '/api/app/canon-law/dispose',
+  '/api/app/homily-research/editions',
+  '/api/app/homily-research/edition',
+  '/api/app/homily-research/passages',
+  '/api/app/homily-research/passage',
+  '/api/app/homily-research/scripture-search',
+  '/api/app/homily-research/works',
+  '/api/app/homily-research/work',
+  '/api/app/homily-research/patristic-passages',
+  '/api/app/homily-research/patristic-passage',
+  '/api/app/homily-research/patristics-search',
+  '/api/app/homily-research/context',
+  '/api/app/homily-research/context-entry',
+  '/api/app/homily-research/packets',
+  '/api/app/homily-research/packet'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1256,7 +1290,15 @@ const SEARCH_PATHS = new Set([
   '/api/app/canon-law/search-run',
   '/api/app/canon-law/decision',
   '/api/app/canon-law/matter',
-  '/api/app/canon-law/flag'
+  '/api/app/canon-law/flag',
+  '/api/app/homily-research/edition',
+  '/api/app/homily-research/passage',
+  '/api/app/homily-research/scripture-search',
+  '/api/app/homily-research/work',
+  '/api/app/homily-research/patristic-passage',
+  '/api/app/homily-research/patristics-search',
+  '/api/app/homily-research/context-entry',
+  '/api/app/homily-research/packet'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1440,7 +1482,15 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/canon-law/search-run',
   '/api/app/canon-law/decision',
   '/api/app/canon-law/matter',
-  '/api/app/canon-law/flag'
+  '/api/app/canon-law/flag',
+  '/api/app/homily-research/edition',
+  '/api/app/homily-research/passage',
+  '/api/app/homily-research/scripture-search',
+  '/api/app/homily-research/work',
+  '/api/app/homily-research/patristic-passage',
+  '/api/app/homily-research/patristics-search',
+  '/api/app/homily-research/context-entry',
+  '/api/app/homily-research/packet'
 ]);
 
 function equalSecret(provided, expected) {
@@ -7709,6 +7759,170 @@ async function dispatchMember(request, env, url) {
       isFinding: body.is_finding, autonomous: body.autonomous, photo: body.photo,
       image: body.image, file: body.file, object_key: body.object_key,
       storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/editions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHomilyEditions(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/edition') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHomilyEdition(
+      env.DB, principal, url.searchParams.get('edition_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/homily-research/editions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberHomilyEdition(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      languageTag: body.language_tag, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/passages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHomilyScripturePassages(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/passage') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHomilyScripturePassage(
+      env.DB, principal, url.searchParams.get('passage_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/homily-research/passages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberHomilyScripturePassage(env.DB, principal, {
+      requestId: body.request_id, editionId: body.edition_id, citationLabel: body.citation_label,
+      lectionaryLabel: body.lectionary_label, verseText: body.verse_text, sourceLink: body.source_link,
+      inventedOrConflated: body.invented_or_conflated, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/scripture-search') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await searchMemberHomilyScripture(
+      env.DB, principal, url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/works') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHomilyWorks(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/work') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHomilyWork(
+      env.DB, principal, url.searchParams.get('work_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/homily-research/works') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberHomilyWork(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, authorLabel: body.author_label,
+      title: body.title, editionLabel: body.edition_label, translatorLabel: body.translator_label,
+      rightsClass: body.rights_class, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/patristic-passages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHomilyPatristicPassages(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/patristic-passage') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHomilyPatristicPassage(
+      env.DB, principal, url.searchParams.get('patristic_passage_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/homily-research/patristic-passages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberHomilyPatristicPassage(env.DB, principal, {
+      requestId: body.request_id, workId: body.work_id, locatorLabel: body.locator_label,
+      themeLabel: body.theme_label, passageSummary: body.passage_summary,
+      qualificationNote: body.qualification_note, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/patristics-search') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await searchMemberHomilyPatristics(
+      env.DB, principal, url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/context') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHomilyContext(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/context-entry') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHomilyContext(
+      env.DB, principal, url.searchParams.get('context_entry_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/homily-research/context') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reviewMemberHomilyContext(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      contextSummary: body.context_summary, sourceCitation: body.source_citation,
+      limitationsSummary: body.limitations_summary, presentedAsDoctrine: body.presented_as_doctrine,
+      humanReviewed: body.human_reviewed, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/packets') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHomilyPackets(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/packet') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHomilyPacket(
+      env.DB, principal, url.searchParams.get('packet_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/homily-research/packets') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberHomilyPacket(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      scripturePassageId: body.scripture_passage_id, patristicPassageId: body.patristic_passage_id,
+      contextEntryId: body.context_entry_id, presentedAsDoctrine: body.presented_as_doctrine,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

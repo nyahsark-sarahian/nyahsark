@@ -505,6 +505,20 @@ function publicRoute(pathname, method) {
       '/api/app/canon-law/flags': ['GET', 'POST'],
       '/api/app/canon-law/flag': ['GET'],
       '/api/app/canon-law/dispose': ['POST'],
+      '/api/app/homily-research/editions': ['GET', 'POST'],
+      '/api/app/homily-research/edition': ['GET'],
+      '/api/app/homily-research/passages': ['GET', 'POST'],
+      '/api/app/homily-research/passage': ['GET'],
+      '/api/app/homily-research/scripture-search': ['GET'],
+      '/api/app/homily-research/works': ['GET', 'POST'],
+      '/api/app/homily-research/work': ['GET'],
+      '/api/app/homily-research/patristic-passages': ['GET', 'POST'],
+      '/api/app/homily-research/patristic-passage': ['GET'],
+      '/api/app/homily-research/patristics-search': ['GET'],
+      '/api/app/homily-research/context': ['GET', 'POST'],
+      '/api/app/homily-research/context-entry': ['GET'],
+      '/api/app/homily-research/packets': ['GET', 'POST'],
+      '/api/app/homily-research/packet': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1098,7 +1112,15 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/canon-law/search-run',
       '/api/app/canon-law/decision',
       '/api/app/canon-law/matter',
-      '/api/app/canon-law/flag'
+      '/api/app/canon-law/flag',
+      '/api/app/homily-research/edition',
+      '/api/app/homily-research/passage',
+      '/api/app/homily-research/scripture-search',
+      '/api/app/homily-research/work',
+      '/api/app/homily-research/patristic-passage',
+      '/api/app/homily-research/patristics-search',
+      '/api/app/homily-research/context-entry',
+      '/api/app/homily-research/packet'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3164,6 +3186,26 @@ function sanitizedMemberAppSearch(url) {
     }
     return `?revision_id=${encodeURIComponent(revisionId)}`;
   }
+  if (url.pathname === '/api/app/homily-research/scripture-search'
+    || url.pathname === '/api/app/homily-research/patristics-search') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
   if (url.pathname === '/api/app/curial-drafting/precedents') {
     const allowed = new Set(['q', 'storefront_key', 'storefront']);
     if (![...params.keys()].every((key) => allowed.has(key))) return null;
@@ -3236,7 +3278,13 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/canon-law/search-run': 'search_run_id',
     '/api/app/canon-law/decision': 'jurisprudence_id',
     '/api/app/canon-law/matter': 'matter_id',
-    '/api/app/canon-law/flag': 'flag_id'
+    '/api/app/canon-law/flag': 'flag_id',
+    '/api/app/homily-research/edition': 'edition_id',
+    '/api/app/homily-research/passage': 'passage_id',
+    '/api/app/homily-research/work': 'work_id',
+    '/api/app/homily-research/patristic-passage': 'patristic_passage_id',
+    '/api/app/homily-research/context-entry': 'context_entry_id',
+    '/api/app/homily-research/packet': 'packet_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

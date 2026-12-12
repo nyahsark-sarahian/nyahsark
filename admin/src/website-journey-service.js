@@ -275,6 +275,16 @@ import {
   publishCanonSource,
   searchCanonLaw
 } from './canon-law-research-service.js';
+import {
+  addHomilyPatristicPassage,
+  addHomilyScripturePassage,
+  createHomilyResearchPacket,
+  publishHomilyPatristicWork,
+  publishHomilyScriptureEdition,
+  reviewHomilyContextEntry,
+  searchHomilyPatristics,
+  searchHomilyScripture
+} from './homily-research-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5434,6 +5444,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/appointment-dossiers', title: 'Ecclesiastical appointment dossiers', permission: 'app:appointments:read'});
   cards.push({href: '/app/synodal-consultation', title: 'Synodal consultation', permission: 'app:synod:read'});
   cards.push({href: '/app/canon-law', title: 'Canon law research', permission: 'app:canon:read'});
+  cards.push({href: '/app/homily-research', title: 'Homily research', permission: 'app:homily:read'});
   return cards;
 }
 
@@ -15700,4 +15711,399 @@ export async function disposeMemberCanonFlag(database, principal, input) {
     idempotent: Boolean(result.idempotent),
     ...canonFlags()
   };
+}
+
+const HOMILY_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function homilyIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function homilyFlags() {
+  return {
+    invented_or_conflated: false,
+    presented_as_doctrine: false,
+    final_homily: false,
+    live_email: false,
+    autonomous_theology: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectHomilyAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot draft a final approved homily');
+  }
+  if (input?.inventedOrConflated === true || input?.invented_or_conflated === true) {
+    fail(400, 'Scripture passages may not invent or silently conflate text');
+  }
+  if (input?.presentedAsDoctrine === true || input?.presented_as_doctrine === true) {
+    fail(400, 'Context assistance may not be presented as doctrine');
+  }
+  const texts = [
+    input?.title, input?.verseText, input?.verse_text, input?.passageSummary, input?.passage_summary,
+    input?.contextSummary, input?.context_summary, input?.qualificationNote, input?.qualification_note
+  ];
+  if (texts.some((value) => typeof value === 'string' && HOMILY_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapHomilyEdition(row, {includeLanguage = false} = {}) {
+  const mapped = {
+    edition_id: row.edition_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    status: row.status,
+    faith_scope: 'CATHOLIC',
+    ...homilyFlags()
+  };
+  if (includeLanguage) mapped.language_tag = row.language_tag;
+  return mapped;
+}
+
+function mapHomilyScripturePassage(row, {includeVerse = false} = {}) {
+  const mapped = {
+    passage_id: row.passage_id || row.id,
+    edition_id: row.edition_id,
+    citation_label: row.citation_label,
+    lectionary_label: row.lectionary_label,
+    status: row.status || 'ACTIVE',
+    invented_or_conflated: false,
+    ...homilyFlags()
+  };
+  if (includeVerse) {
+    mapped.verse_text = row.verse_text;
+    mapped.source_link = row.source_link;
+  }
+  return mapped;
+}
+
+function mapHomilyWork(row, {includeTranslator = false} = {}) {
+  const mapped = {
+    work_id: row.work_id || row.id,
+    public_slug: row.public_slug,
+    author_label: row.author_label,
+    title: row.title,
+    edition_label: row.edition_label,
+    rights_class: row.rights_class,
+    status: row.status,
+    ...homilyFlags()
+  };
+  if (includeTranslator) mapped.translator_label = row.translator_label;
+  return mapped;
+}
+
+function mapHomilyPatristicPassage(row, {includeSummary = false} = {}) {
+  const mapped = {
+    passage_id: row.passage_id || row.id,
+    work_id: row.work_id,
+    locator_label: row.locator_label,
+    theme_label: row.theme_label,
+    status: row.status || 'ACTIVE',
+    ...homilyFlags()
+  };
+  if (includeSummary) {
+    mapped.passage_summary = row.passage_summary;
+    mapped.qualification_note = row.qualification_note;
+  }
+  return mapped;
+}
+
+function mapHomilyContext(row, {includeSummary = false} = {}) {
+  const mapped = {
+    context_entry_id: row.context_entry_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    status: row.status,
+    presented_as_doctrine: false,
+    human_reviewed: Boolean(row.human_reviewed),
+    ...homilyFlags(),
+    human_reviewed: Boolean(row.human_reviewed)
+  };
+  if (includeSummary) {
+    mapped.context_summary = row.context_summary;
+    mapped.source_citation = row.source_citation;
+    mapped.limitations_summary = row.limitations_summary;
+  }
+  return mapped;
+}
+
+function mapHomilyPacket(row, {includeLinks = false} = {}) {
+  const mapped = {
+    packet_id: row.packet_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    status: row.status,
+    presented_as_doctrine: false,
+    ...homilyFlags()
+  };
+  if (includeLinks) {
+    mapped.scripture_passage_id = row.scripture_passage_id;
+    mapped.patristic_passage_id = row.patristic_passage_id;
+    mapped.context_entry_id = row.context_entry_id;
+  }
+  return mapped;
+}
+
+async function homilyList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberHomilyEditions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await homilyList(database,
+    `SELECT id,public_slug,title,status FROM homily_scripture_editions WHERE status='AUTHORIZED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapHomilyEdition(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: homilyIsOwner(principal), ...homilyFlags(), items};
+}
+
+export async function getMemberHomilyEdition(database, principal, editionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,language_tag,status FROM homily_scripture_editions WHERE id=?`
+  ).bind(idValue(editionId, 'Edition')).first();
+  if (!row || row.status !== 'AUTHORIZED') fail(404, 'Authorized scripture edition not found');
+  return {state: 'ready', ...mapHomilyEdition(row, {includeLanguage: true})};
+}
+
+export async function publishMemberHomilyEdition(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHomilyAutonomy(input);
+  const result = await publishHomilyScriptureEdition(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    languageTag: input?.languageTag || input?.language_tag
+  }, memberActor(principal));
+  return {...mapHomilyEdition(result, {includeLanguage: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberHomilyScripturePassages(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await homilyList(database,
+    `SELECT id,edition_id,citation_label,lectionary_label,status FROM homily_scripture_passages WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapHomilyScripturePassage(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: homilyIsOwner(principal), ...homilyFlags(), items};
+}
+
+export async function getMemberHomilyScripturePassage(database, principal, passageId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,edition_id,citation_label,lectionary_label,verse_text,source_link,status FROM homily_scripture_passages WHERE id=?`
+  ).bind(idValue(passageId, 'Passage')).first();
+  if (!row || row.status !== 'ACTIVE') fail(404, 'Scripture passage not found');
+  return {state: 'ready', ...mapHomilyScripturePassage(row, {includeVerse: true})};
+}
+
+export async function addMemberHomilyScripturePassage(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHomilyAutonomy(input);
+  const result = await addHomilyScripturePassage(database, {
+    requestId: input?.requestId,
+    editionId: input?.editionId || input?.edition_id,
+    citationLabel: input?.citationLabel || input?.citation_label,
+    lectionaryLabel: input?.lectionaryLabel || input?.lectionary_label,
+    verseText: input?.verseText || input?.verse_text,
+    sourceLink: input?.sourceLink || input?.source_link,
+    inventedOrConflated: input?.inventedOrConflated ?? input?.invented_or_conflated
+  }, memberActor(principal));
+  return {...mapHomilyScripturePassage(result, {includeVerse: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function searchMemberHomilyScripture(database, principal, q, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await searchHomilyScripture(database, {q});
+  const items = (listed.items || []).map((row) => mapHomilyScripturePassage(row, {includeVerse: true}));
+  return {state: items.length ? 'ready' : 'empty', can_review: homilyIsOwner(principal), ...homilyFlags(), items};
+}
+
+export async function listMemberHomilyWorks(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await homilyList(database,
+    `SELECT id,public_slug,author_label,title,edition_label,rights_class,status FROM homily_patristic_works WHERE status='PUBLISHED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapHomilyWork(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: homilyIsOwner(principal), ...homilyFlags(), items};
+}
+
+export async function getMemberHomilyWork(database, principal, workId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,author_label,title,edition_label,translator_label,rights_class,status FROM homily_patristic_works WHERE id=?`
+  ).bind(idValue(workId, 'Work')).first();
+  if (!row || row.status !== 'PUBLISHED') fail(404, 'Patristic work not found');
+  return {state: 'ready', ...mapHomilyWork(row, {includeTranslator: true})};
+}
+
+export async function publishMemberHomilyWork(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHomilyAutonomy(input);
+  const result = await publishHomilyPatristicWork(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    authorLabel: input?.authorLabel || input?.author_label,
+    title: input?.title,
+    editionLabel: input?.editionLabel || input?.edition_label,
+    translatorLabel: input?.translatorLabel || input?.translator_label,
+    rightsClass: input?.rightsClass || input?.rights_class
+  }, memberActor(principal));
+  return {...mapHomilyWork(result, {includeTranslator: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberHomilyPatristicPassages(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await homilyList(database,
+    `SELECT id,work_id,locator_label,theme_label,status FROM homily_patristic_passages WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapHomilyPatristicPassage(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: homilyIsOwner(principal), ...homilyFlags(), items};
+}
+
+export async function getMemberHomilyPatristicPassage(database, principal, passageId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,work_id,locator_label,theme_label,passage_summary,qualification_note,status FROM homily_patristic_passages WHERE id=?`
+  ).bind(idValue(passageId, 'Patristic passage')).first();
+  if (!row || row.status !== 'ACTIVE') fail(404, 'Patristic passage not found');
+  return {state: 'ready', ...mapHomilyPatristicPassage(row, {includeSummary: true})};
+}
+
+export async function addMemberHomilyPatristicPassage(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHomilyAutonomy(input);
+  const result = await addHomilyPatristicPassage(database, {
+    requestId: input?.requestId,
+    workId: input?.workId || input?.work_id,
+    locatorLabel: input?.locatorLabel || input?.locator_label,
+    themeLabel: input?.themeLabel || input?.theme_label,
+    passageSummary: input?.passageSummary || input?.passage_summary,
+    qualificationNote: input?.qualificationNote || input?.qualification_note
+  }, memberActor(principal));
+  return {...mapHomilyPatristicPassage(result, {includeSummary: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function searchMemberHomilyPatristics(database, principal, q, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await searchHomilyPatristics(database, {q});
+  const items = (listed.items || []).map((row) => mapHomilyPatristicPassage(row, {includeSummary: true}));
+  return {state: items.length ? 'ready' : 'empty', can_review: homilyIsOwner(principal), ...homilyFlags(), items};
+}
+
+export async function listMemberHomilyContext(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await homilyList(database,
+    `SELECT id,public_slug,title,status,human_reviewed FROM homily_context_entries WHERE status='REVIEWED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapHomilyContext(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: homilyIsOwner(principal), ...homilyFlags(), items};
+}
+
+export async function getMemberHomilyContext(database, principal, entryId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,context_summary,source_citation,limitations_summary,human_reviewed,status FROM homily_context_entries WHERE id=?`
+  ).bind(idValue(entryId, 'Context entry')).first();
+  if (!row || row.status !== 'REVIEWED') fail(404, 'Reviewed context entry not found');
+  return {state: 'ready', ...mapHomilyContext(row, {includeSummary: true})};
+}
+
+export async function reviewMemberHomilyContext(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHomilyAutonomy(input);
+  const result = await reviewHomilyContextEntry(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    contextSummary: input?.contextSummary || input?.context_summary,
+    sourceCitation: input?.sourceCitation || input?.source_citation,
+    limitationsSummary: input?.limitationsSummary || input?.limitations_summary,
+    presentedAsDoctrine: input?.presentedAsDoctrine ?? input?.presented_as_doctrine,
+    humanReviewed: input?.humanReviewed ?? input?.human_reviewed
+  }, memberActor(principal));
+  return {...mapHomilyContext(result, {includeSummary: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberHomilyPackets(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await homilyList(database,
+    `SELECT id,public_slug,title,status FROM homily_research_packets ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapHomilyPacket(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: homilyIsOwner(principal), ...homilyFlags(), items};
+}
+
+export async function getMemberHomilyPacket(database, principal, packetId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,scripture_passage_id,patristic_passage_id,context_entry_id,status FROM homily_research_packets WHERE id=?`
+  ).bind(idValue(packetId, 'Packet')).first();
+  if (!row) fail(404, 'Homily research packet not found');
+  return {state: 'ready', ...mapHomilyPacket(row, {includeLinks: true})};
+}
+
+export async function createMemberHomilyPacket(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:homily:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHomilyAutonomy(input);
+  const result = await createHomilyResearchPacket(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    scripturePassageId: input?.scripturePassageId || input?.scripture_passage_id,
+    patristicPassageId: input?.patristicPassageId || input?.patristic_passage_id,
+    contextEntryId: input?.contextEntryId || input?.context_entry_id,
+    presentedAsDoctrine: input?.presentedAsDoctrine ?? input?.presented_as_doctrine
+  }, memberActor(principal));
+  return {...mapHomilyPacket(result, {includeLinks: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

@@ -50,7 +50,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:rights:read', 'app:rights:research', 'app:rights:review',
     'app:appointments:read', 'app:appointments:track', 'app:appointments:coordinate',
     'app:synod:read', 'app:synod:respond', 'app:synod:moderate',
-    'app:canon:read', 'app:canon:research', 'app:canon:review'
+    'app:canon:read', 'app:canon:research', 'app:canon:review',
+    'app:homily:read', 'app:homily:research', 'app:homily:review'
   ]),
   BUYER: Object.freeze([
     'app:home:read', 'app:buyer:read', 'app:cart:read', 'app:checkout:sandbox',
@@ -85,7 +86,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:rights:read', 'app:rights:research',
     'app:appointments:read', 'app:appointments:track',
     'app:synod:read', 'app:synod:respond',
-    'app:canon:read', 'app:canon:research'
+    'app:canon:read', 'app:canon:research',
+    'app:homily:read', 'app:homily:research'
   ]),
   MAKER: Object.freeze([
     'app:home:read', 'app:maker:read', 'app:family:accept', 'app:artisan:workspace',
@@ -119,7 +121,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:rights:read', 'app:rights:research',
     'app:appointments:read', 'app:appointments:track',
     'app:synod:read', 'app:synod:respond',
-    'app:canon:read', 'app:canon:research'
+    'app:canon:read', 'app:canon:research',
+    'app:homily:read', 'app:homily:research'
   ]),
   CONTRIBUTOR: Object.freeze([
     'app:home:read', 'app:contributor:read', 'app:family:accept', 'app:vault:read',
@@ -153,7 +156,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:rights:read', 'app:rights:research',
     'app:appointments:read', 'app:appointments:track',
     'app:synod:read', 'app:synod:respond',
-    'app:canon:read', 'app:canon:research'
+    'app:canon:read', 'app:canon:research',
+    'app:homily:read', 'app:homily:research'
   ]),
   PARISH_OPERATOR: Object.freeze([
     'app:home:read', 'app:parish:read', 'app:family:accept',
@@ -187,7 +191,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:rights:read', 'app:rights:research',
     'app:appointments:read', 'app:appointments:track',
     'app:synod:read', 'app:synod:respond',
-    'app:canon:read', 'app:canon:research'
+    'app:canon:read', 'app:canon:research',
+    'app:homily:read', 'app:homily:research'
   ]),
   REVIEWER: Object.freeze([
     'app:home:read', 'app:review:read', 'app:family:accept', 'app:marketplace:read',
@@ -221,7 +226,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:rights:read', 'app:rights:research',
     'app:appointments:read', 'app:appointments:track',
     'app:synod:read', 'app:synod:respond',
-    'app:canon:read', 'app:canon:research'
+    'app:canon:read', 'app:canon:research',
+    'app:homily:read', 'app:homily:research'
   ]),
   SUPPORT: Object.freeze([
     'app:home:read', 'app:support:read', 'app:family:accept', 'app:marketplace:read',
@@ -255,7 +261,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:rights:read', 'app:rights:research',
     'app:appointments:read', 'app:appointments:track',
     'app:synod:read', 'app:synod:respond',
-    'app:canon:read', 'app:canon:research'
+    'app:canon:read', 'app:canon:research',
+    'app:homily:read', 'app:homily:research'
   ])
 });
 

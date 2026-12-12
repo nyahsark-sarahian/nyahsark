@@ -324,7 +324,7 @@ async function renderMemberSurfaces(familyId, node) {
         ? `${(archive.payload.items || []).map((item) => `${item.record_type} ${item.title}`).join(', ')}. Metadata only. No file is uploaded.`
         : kind === 'error'
           ? (archive.payload?.error || 'Family records could not be loaded.')
-          : 'No birth, marriage, or death record is listed. Metadata only. No file is uploaded.'
+          : 'No family record is listed. Metadata only. No file is uploaded.'
     );
   }
 

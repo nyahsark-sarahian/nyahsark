@@ -954,6 +954,40 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       note: 'Would require file bytes.'
     }
   })).response.status, 400);
+  const diploma = await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-archive-diploma',
+      family_id: family.family_id,
+      record_type: 'DIPLOMA',
+      title: 'HTTP diploma note',
+      note: 'Recorded from family memory.'
+    }
+  });
+  assert.equal(diploma.response.status, 201);
+  assert.equal(diploma.payload.record_type, 'DIPLOMA');
+  assert.equal(diploma.payload.file_uploaded, false);
+  assert.equal(diploma.payload.live_storage, false);
+  assert.equal('object_key' in diploma.payload, false);
+  const diplomaDetail = await call(
+    env,
+    `/api/app/family/archive/record?record_id=${diploma.payload.record_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(diplomaDetail.response.status, 200);
+  assert.equal(diplomaDetail.payload.title, 'HTTP diploma note');
+  assert.equal((await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-archive-video',
+      family_id: family.family_id,
+      record_type: 'VIDEO',
+      title: 'HTTP video',
+      note: 'Would require file bytes.'
+    }
+  })).response.status, 400);
 
   const workspace = await call(env, '/api/app/artisan/workspace', {token: contributor.token});
   assert.equal(workspace.response.status, 403);

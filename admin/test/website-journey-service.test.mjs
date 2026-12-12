@@ -919,9 +919,24 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     }),
     (error) => error.status === 400
   );
+  const diploma = await createMemberFamilyArchiveRecord(DB, contributor, {
+    requestId: 'journey-family-archive-diploma',
+    familyId: family.family_id,
+    personId: person.person_id,
+    recordType: 'DIPLOMA',
+    title: 'School diploma',
+    note: 'Recorded from family memory.'
+  });
+  assert.equal(diploma.record_type, 'DIPLOMA');
+  assert.equal(diploma.file_uploaded, false);
+  assert.equal(diploma.live_storage, false);
+  assert.equal('object_key' in diploma, false);
+  const diplomaDetail = await getMemberFamilyArchiveRecord(DB, contributor, diploma.record_id);
+  assert.equal(diplomaDetail.title, 'School diploma');
   const listedArchive = await listMemberFamilyArchiveRecords(DB, contributor, family.family_id);
   assert.equal(listedArchive.state, 'ready');
-  assert.equal(listedArchive.items[0].record_id, archiveRecord.record_id);
+  assert.equal(listedArchive.items.some((item) => item.record_id === archiveRecord.record_id), true);
+  assert.equal(listedArchive.items.some((item) => item.record_id === diploma.record_id), true);
   const thirdPerson = await createMemberFamilyPerson(DB, contributor, {
     requestId: 'journey-family-person-003',
     familyId: family.family_id,

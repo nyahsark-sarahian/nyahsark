@@ -121,7 +121,7 @@
     </section>
     <section id="archive-list" class="panel" data-state="empty">
       <h2>Family records</h2>
-      <p id="archive-list-copy" data-surface-copy>No birth, marriage, or death record is listed. Metadata only. No file is uploaded.</p>
+      <p id="archive-list-copy" data-surface-copy>No family record is listed. Metadata only. No file is uploaded.</p>
     </section>
     <section id="archive-result" class="panel" data-state="empty">
       <h2>Family record</h2>
@@ -218,13 +218,16 @@
     </form>
     <form id="archive-form" class="panel" hidden>
       <h2>Preserve a family record</h2>
-      <p>Birth, marriage, and death notes only. Metadata only. No file is uploaded. Faith is never inferred.</p>
+      <p>Birth, marriage, death, diploma, certificate, and accomplishment notes. Metadata only. No file is uploaded. Faith is never inferred.</p>
       <input type="hidden" name="family_id">
       <label>Type
         <select name="record_type" required>
           <option value="BIRTH">Birth</option>
           <option value="MARRIAGE">Marriage</option>
           <option value="DEATH">Death</option>
+          <option value="DIPLOMA">Diploma</option>
+          <option value="CERTIFICATE">Certificate</option>
+          <option value="ACCOMPLISHMENT">Accomplishment</option>
         </select>
       </label>
       <label>Person<select name="person_id"></select></label>

@@ -1263,7 +1263,9 @@ export async function submitMemberFamilyProposal(database, principal, input) {
   return {...detail, idempotent: created.idempotent};
 }
 
-const VITAL_RECORD_TYPES = new Set(['BIRTH', 'MARRIAGE', 'DEATH']);
+const METADATA_RECORD_TYPES = new Set([
+  'BIRTH', 'MARRIAGE', 'DEATH', 'DIPLOMA', 'CERTIFICATE', 'ACCOMPLISHMENT'
+]);
 
 function familyArchivePayload(row, space, principalSubject) {
   return {
@@ -1325,7 +1327,7 @@ export async function getMemberFamilyArchiveRecord(database, principal, recordId
 export async function createMemberFamilyArchiveRecord(database, principal, input) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:family:accept');
-  if (!VITAL_RECORD_TYPES.has(input?.recordType)) fail(400, 'Record type is invalid');
+  if (!METADATA_RECORD_TYPES.has(input?.recordType)) fail(400, 'Record type is invalid');
   const created = await createFamilyArchiveRecord(database, {
     requestId: requestId(input?.requestId),
     familyId: familyIdValue(input?.familyId),

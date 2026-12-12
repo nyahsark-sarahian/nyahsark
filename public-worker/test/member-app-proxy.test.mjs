@@ -186,6 +186,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /Save reunion expense/);
   assert.match(family, /Save family proposal/);
   assert.match(family, /Save family record/);
+  assert.match(family, /value="DIPLOMA"/);
+  assert.match(family, /value="CERTIFICATE"/);
+  assert.match(family, /value="ACCOMPLISHMENT"/);
   assert.match(family, /Metadata only/);
   assert.match(family, /No file is uploaded/);
   assert.match(family, /Charged no/);

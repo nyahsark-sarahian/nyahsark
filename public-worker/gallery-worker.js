@@ -398,6 +398,20 @@ function publicRoute(pathname, method) {
       '/api/app/clergy-office/draft': ['GET'],
       '/api/app/clergy-office/tasks': ['GET', 'POST'],
       '/api/app/clergy-office/task': ['GET'],
+      '/api/app/seminary-formation/programs': ['GET', 'POST'],
+      '/api/app/seminary-formation/program': ['GET'],
+      '/api/app/seminary-formation/enrollments': ['GET', 'POST'],
+      '/api/app/seminary-formation/enrollment': ['GET'],
+      '/api/app/seminary-formation/modules': ['GET', 'POST'],
+      '/api/app/seminary-formation/module': ['GET'],
+      '/api/app/seminary-formation/assignments': ['GET', 'POST'],
+      '/api/app/seminary-formation/assignment': ['GET'],
+      '/api/app/seminary-formation/submissions': ['GET', 'POST'],
+      '/api/app/seminary-formation/submission': ['GET'],
+      '/api/app/seminary-formation/reviews': ['GET', 'POST'],
+      '/api/app/seminary-formation/review': ['GET'],
+      '/api/app/seminary-formation/resources': ['GET', 'POST'],
+      '/api/app/seminary-formation/resource': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -938,7 +952,15 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/clergy-office/offer',
       '/api/app/clergy-office/item',
       '/api/app/clergy-office/draft',
-      '/api/app/clergy-office/task'
+      '/api/app/clergy-office/task',
+      '/api/app/seminary-formation/program',
+      '/api/app/seminary-formation/enrollment',
+      '/api/app/seminary-formation/module',
+      '/api/app/seminary-formation/assignment',
+      '/api/app/seminary-formation/submission',
+      '/api/app/seminary-formation/review',
+      '/api/app/seminary-formation/resources',
+      '/api/app/seminary-formation/resource'
     ].includes(url.pathname)) {
     return null;
   }
@@ -2687,6 +2709,116 @@ function sanitizedMemberAppSearch(url) {
       return `?task_id=${encodeURIComponent(clergyTaskId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?task_id=${encodeURIComponent(clergyTaskId)}`;
+  }
+  if (url.pathname === '/api/app/seminary-formation/program') {
+    const programId = params.get('program_id');
+    if (!programId || params.getAll('program_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(programId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?program_id=${encodeURIComponent(programId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?program_id=${encodeURIComponent(programId)}`;
+  }
+  if (url.pathname === '/api/app/seminary-formation/enrollment') {
+    const enrollmentId = params.get('enrollment_id');
+    if (!enrollmentId || params.getAll('enrollment_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(enrollmentId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?enrollment_id=${encodeURIComponent(enrollmentId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?enrollment_id=${encodeURIComponent(enrollmentId)}`;
+  }
+  if (url.pathname === '/api/app/seminary-formation/module') {
+    const moduleId = params.get('module_id');
+    if (!moduleId || params.getAll('module_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(moduleId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?module_id=${encodeURIComponent(moduleId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?module_id=${encodeURIComponent(moduleId)}`;
+  }
+  if (url.pathname === '/api/app/seminary-formation/assignment') {
+    const assignmentId = params.get('assignment_id');
+    if (!assignmentId || params.getAll('assignment_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(assignmentId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?assignment_id=${encodeURIComponent(assignmentId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?assignment_id=${encodeURIComponent(assignmentId)}`;
+  }
+  if (url.pathname === '/api/app/seminary-formation/submission') {
+    const submissionId = params.get('submission_id');
+    if (!submissionId || params.getAll('submission_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(submissionId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?submission_id=${encodeURIComponent(submissionId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?submission_id=${encodeURIComponent(submissionId)}`;
+  }
+  if (url.pathname === '/api/app/seminary-formation/review') {
+    const reviewId = params.get('review_id');
+    if (!reviewId || params.getAll('review_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reviewId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?review_id=${encodeURIComponent(reviewId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?review_id=${encodeURIComponent(reviewId)}`;
+  }
+  if (url.pathname === '/api/app/seminary-formation/resources') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/seminary-formation/resource') {
+    const resourceId = params.get('resource_id');
+    if (!resourceId || params.getAll('resource_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(resourceId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?resource_id=${encodeURIComponent(resourceId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?resource_id=${encodeURIComponent(resourceId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

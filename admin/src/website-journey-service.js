@@ -197,6 +197,16 @@ import {
   registerClergyOffice,
   requestClergyAppointment
 } from './clergy-administrative-assistant-service.js';
+import {
+  assignSeminaryFormationWork,
+  enrollSeminaryLearner,
+  publishSeminaryProgram,
+  publishSeminaryResearchResource,
+  publishSeminaryStudyModule,
+  recordSeminaryFormationReview,
+  searchSeminaryResearch,
+  submitSeminaryAssignment
+} from './seminary-formation-companion-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5348,6 +5358,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/institute-knowledge', title: 'Religious institute knowledge', permission: 'app:institute:read'});
   cards.push({href: '/app/crisis-coordination', title: 'Church crisis coordination', permission: 'app:crisis:read'});
   cards.push({href: '/app/clergy-office', title: 'Clergy administrative assistant', permission: 'app:clergy:read'});
+  cards.push({href: '/app/seminary-formation', title: 'Seminary formation companion', permission: 'app:seminary:read'});
   return cards;
 }
 
@@ -12074,6 +12085,567 @@ export async function createMemberClergyTask(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberClergyTask(result, {includeRule: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const SEMINARY_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function seminaryFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    private: true,
+    vocation_score: null,
+    confession_content: false,
+    ai_completed: false,
+    autonomous: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    legal_copy: SEMINARY_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function rejectSeminaryAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI may not evaluate seminary formation');
+  }
+  if (input?.aiCompleted === true || input?.ai_completed === true) {
+    fail(400, 'AI cannot complete formation evaluation');
+  }
+  if (input?.vocationScore != null || input?.vocation_score != null) {
+    fail(400, 'Hidden vocation scores are not allowed');
+  }
+}
+
+function seminaryIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function mapMemberSeminaryProgram(row, {includeCurriculum = false} = {}) {
+  const mapped = {
+    program_id: row.program_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    status: row.status,
+    vocation_score: null,
+    ...seminaryFlags()
+  };
+  if (includeCurriculum) mapped.curriculum_summary = row.curriculum_summary;
+  return mapped;
+}
+
+function mapMemberSeminaryEnrollment(row) {
+  return {
+    enrollment_id: row.enrollment_id || row.id,
+    program_id: row.program_id,
+    status: row.status,
+    vocation_score: null,
+    ...seminaryFlags()
+  };
+}
+
+function mapMemberSeminaryModule(row, {includeReadings = false} = {}) {
+  const mapped = {
+    module_id: row.module_id || row.id,
+    program_id: row.program_id,
+    module_order: row.module_order,
+    title: row.title,
+    due_at: row.due_at,
+    status: row.status,
+    ...seminaryFlags()
+  };
+  if (includeReadings) mapped.readings_summary = row.readings_summary;
+  return mapped;
+}
+
+function mapMemberSeminaryAssignment(row, {includeInstructions = false} = {}) {
+  const mapped = {
+    assignment_id: row.assignment_id || row.id,
+    enrollment_id: row.enrollment_id,
+    title: row.title,
+    status: row.status,
+    ...seminaryFlags()
+  };
+  if (includeInstructions) mapped.instructions_summary = row.instructions_summary;
+  return mapped;
+}
+
+function mapMemberSeminarySubmission(row, {includeEvidence = false} = {}) {
+  const mapped = {
+    submission_id: row.submission_id || row.id,
+    assignment_id: row.assignment_id,
+    status: row.status,
+    ...seminaryFlags()
+  };
+  if (includeEvidence) mapped.evidence_summary = row.evidence_summary;
+  return mapped;
+}
+
+function mapMemberSeminaryReview(row, {includeFeedback = false} = {}) {
+  const mapped = {
+    review_id: row.review_id || row.id,
+    assignment_id: row.assignment_id,
+    ai_completed: false,
+    status: row.status,
+    ...seminaryFlags()
+  };
+  if (includeFeedback) mapped.feedback_summary = row.feedback_summary;
+  return mapped;
+}
+
+function mapMemberSeminaryResource(row, {includeCitation = false} = {}) {
+  const mapped = {
+    resource_id: row.resource_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    license_status: row.license_status,
+    access_class: row.access_class,
+    status: row.status || 'PUBLISHED',
+    ...seminaryFlags()
+  };
+  if (includeCitation) mapped.citation = row.citation;
+  return mapped;
+}
+
+function seminaryBuyerResourceVisible(row) {
+  return row.access_class === 'PUBLIC' && row.license_status === 'ACTIVE' && (row.status === 'PUBLISHED' || !row.status);
+}
+
+export async function listMemberSeminaryPrograms(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,public_slug,title,status
+     FROM seminary_formation_programs WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberSeminaryProgram(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_form: seminaryIsOwner(principal),
+    ...seminaryFlags(),
+    items
+  };
+}
+
+export async function getMemberSeminaryProgram(database, principal, programId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(programId, 'Program');
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,curriculum_summary,status FROM seminary_formation_programs WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Seminary program not found');
+  return {state: 'ready', ...mapMemberSeminaryProgram(row, {includeCurriculum: true})};
+}
+
+export async function publishMemberSeminaryProgram(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:form');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSeminaryAutonomy(input);
+  const result = await publishSeminaryProgram(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    curriculumSummary: input?.curriculumSummary || input?.curriculum_summary,
+    vocationScore: input?.vocationScore ?? input?.vocation_score
+  }, memberActor(principal));
+  return {
+    ...mapMemberSeminaryProgram(result, {includeCurriculum: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSeminaryEnrollments(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = seminaryIsOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,program_id,status FROM seminary_enrollments ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,program_id,status FROM seminary_enrollments WHERE learner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberSeminaryEnrollment(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_form: owner,
+    ...seminaryFlags(),
+    items
+  };
+}
+
+export async function getMemberSeminaryEnrollment(database, principal, enrollmentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(enrollmentId, 'Enrollment');
+  const owner = seminaryIsOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,program_id,status FROM seminary_enrollments WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,program_id,status FROM seminary_enrollments WHERE id=? AND learner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Seminary enrollment not found');
+  return {state: 'ready', ...mapMemberSeminaryEnrollment(row)};
+}
+
+export async function enrollMemberSeminaryLearner(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:form');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSeminaryAutonomy(input);
+  const result = await enrollSeminaryLearner(database, {
+    requestId: input?.requestId,
+    programId: input?.programId || input?.program_id,
+    learnerSubject: input?.learnerSubject || input?.learner_subject
+  }, memberActor(principal));
+  return {
+    ...mapMemberSeminaryEnrollment(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSeminaryModules(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,program_id,module_order,title,due_at,status
+     FROM seminary_study_modules WHERE status='PUBLISHED' ORDER BY module_order ASC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberSeminaryModule(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_form: seminaryIsOwner(principal),
+    ...seminaryFlags(),
+    items
+  };
+}
+
+export async function getMemberSeminaryModule(database, principal, moduleId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(moduleId, 'Module');
+  const row = await database.prepare(
+    `SELECT id,program_id,module_order,title,readings_summary,due_at,status
+     FROM seminary_study_modules WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Study module not found');
+  return {state: 'ready', ...mapMemberSeminaryModule(row, {includeReadings: true})};
+}
+
+export async function publishMemberSeminaryModule(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:form');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSeminaryAutonomy(input);
+  const result = await publishSeminaryStudyModule(database, {
+    requestId: input?.requestId,
+    programId: input?.programId || input?.program_id,
+    moduleOrder: input?.moduleOrder ?? input?.module_order,
+    title: input?.title,
+    readingsSummary: input?.readingsSummary || input?.readings_summary,
+    dueAt: input?.dueAt ?? input?.due_at
+  }, memberActor(principal));
+  return {
+    ...mapMemberSeminaryModule(result, {includeReadings: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSeminaryAssignments(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = seminaryIsOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,enrollment_id,title,status FROM seminary_formation_assignments ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT a.id,a.enrollment_id,a.title,a.status
+       FROM seminary_formation_assignments a
+       JOIN seminary_enrollments e ON e.id=a.enrollment_id
+       WHERE e.learner_subject=?
+       ORDER BY a.created_at DESC,a.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberSeminaryAssignment(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_form: owner,
+    ...seminaryFlags(),
+    items
+  };
+}
+
+export async function getMemberSeminaryAssignment(database, principal, assignmentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(assignmentId, 'Assignment');
+  const owner = seminaryIsOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,enrollment_id,title,instructions_summary,status FROM seminary_formation_assignments WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT a.id,a.enrollment_id,a.title,a.instructions_summary,a.status
+       FROM seminary_formation_assignments a
+       JOIN seminary_enrollments e ON e.id=a.enrollment_id
+       WHERE a.id=? AND e.learner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Formation assignment not found');
+  return {state: 'ready', ...mapMemberSeminaryAssignment(row, {includeInstructions: true})};
+}
+
+export async function assignMemberSeminaryWork(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:form');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSeminaryAutonomy(input);
+  const result = await assignSeminaryFormationWork(database, {
+    requestId: input?.requestId,
+    enrollmentId: input?.enrollmentId || input?.enrollment_id,
+    formatorSubject: input?.formatorSubject || input?.formator_subject || principal.subject,
+    title: input?.title,
+    instructionsSummary: input?.instructionsSummary || input?.instructions_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberSeminaryAssignment(result, {includeInstructions: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSeminarySubmissions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:study');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = seminaryIsOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,assignment_id,status FROM seminary_assignment_submissions ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,assignment_id,status FROM seminary_assignment_submissions WHERE learner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberSeminarySubmission(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_form: owner,
+    ...seminaryFlags(),
+    items
+  };
+}
+
+export async function getMemberSeminarySubmission(database, principal, submissionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:study');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(submissionId, 'Submission');
+  const owner = seminaryIsOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,assignment_id,evidence_summary,status FROM seminary_assignment_submissions WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,assignment_id,evidence_summary,status FROM seminary_assignment_submissions WHERE id=? AND learner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Formation submission not found');
+  return {state: 'ready', ...mapMemberSeminarySubmission(row, {includeEvidence: true})};
+}
+
+export async function submitMemberSeminaryAssignment(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:study');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSeminaryAutonomy(input);
+  const result = await submitSeminaryAssignment(database, {
+    requestId: input?.requestId,
+    assignmentId: input?.assignmentId || input?.assignment_id,
+    learnerSubject: principal.subject,
+    evidenceSummary: input?.evidenceSummary || input?.evidence_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberSeminarySubmission(result, {includeEvidence: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSeminaryReviews(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = seminaryIsOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,assignment_id,status FROM seminary_formation_reviews ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT r.id,r.assignment_id,r.status
+       FROM seminary_formation_reviews r
+       JOIN seminary_formation_assignments a ON a.id=r.assignment_id
+       JOIN seminary_enrollments e ON e.id=a.enrollment_id
+       WHERE e.learner_subject=?
+       ORDER BY r.created_at DESC,r.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberSeminaryReview(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_form: owner,
+    ...seminaryFlags(),
+    items
+  };
+}
+
+export async function getMemberSeminaryReview(database, principal, reviewId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(reviewId, 'Review');
+  const owner = seminaryIsOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,assignment_id,feedback_summary,status FROM seminary_formation_reviews WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT r.id,r.assignment_id,r.feedback_summary,r.status
+       FROM seminary_formation_reviews r
+       JOIN seminary_formation_assignments a ON a.id=r.assignment_id
+       JOIN seminary_enrollments e ON e.id=a.enrollment_id
+       WHERE r.id=? AND e.learner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Formation review not found');
+  return {state: 'ready', ...mapMemberSeminaryReview(row, {includeFeedback: true})};
+}
+
+export async function recordMemberSeminaryReview(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:form');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSeminaryAutonomy(input);
+  const result = await recordSeminaryFormationReview(database, {
+    requestId: input?.requestId,
+    assignmentId: input?.assignmentId || input?.assignment_id,
+    reviewerSubject: principal.subject,
+    feedbackSummary: input?.feedbackSummary || input?.feedback_summary,
+    aiCompleted: input?.aiCompleted ?? input?.ai_completed
+  }, memberActor(principal));
+  return {
+    ...mapMemberSeminaryReview(result, {includeFeedback: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSeminaryResources(database, principal, storefrontKey, q) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = seminaryIsOwner(principal);
+  if (q) {
+    const searched = await searchSeminaryResearch(database, {q, authorized: owner});
+    const items = (searched.items || []).map((row) => mapMemberSeminaryResource(row, {includeCitation: true}));
+    return {
+      state: items.length ? 'ready' : 'empty',
+      can_form: owner,
+      ...seminaryFlags(),
+      items
+    };
+  }
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,public_slug,title,license_status,access_class,status
+       FROM seminary_research_resources
+       WHERE status='PUBLISHED' AND license_status='ACTIVE' AND access_class IN ('PUBLIC','AUTHORIZED')
+       ORDER BY title ASC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,public_slug,title,license_status,access_class,status
+       FROM seminary_research_resources
+       WHERE status='PUBLISHED' AND license_status='ACTIVE' AND access_class='PUBLIC'
+       ORDER BY title ASC,id ASC LIMIT 20`
+    ).all();
+  const items = (rows.results || []).map((row) => mapMemberSeminaryResource(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_form: owner,
+    ...seminaryFlags(),
+    items
+  };
+}
+
+export async function getMemberSeminaryResource(database, principal, resourceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(resourceId, 'Resource');
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,citation,license_status,access_class,status
+     FROM seminary_research_resources WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Research resource not found');
+  if (!seminaryIsOwner(principal) && !seminaryBuyerResourceVisible(row)) {
+    fail(404, 'Research resource not found');
+  }
+  return {state: 'ready', ...mapMemberSeminaryResource(row, {includeCitation: true})};
+}
+
+export async function publishMemberSeminaryResource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:seminary:form');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectSeminaryAutonomy(input);
+  const result = await publishSeminaryResearchResource(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    citation: input?.citation,
+    licenseStatus: input?.licenseStatus || input?.license_status,
+    accessClass: input?.accessClass || input?.access_class
+  }, memberActor(principal));
+  return {
+    ...mapMemberSeminaryResource(result, {includeCitation: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

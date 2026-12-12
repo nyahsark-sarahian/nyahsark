@@ -144,7 +144,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/crisis-coordination/crisis-coordination.js', import.meta.url), 'utf8');
   const clergy = readFileSync(new URL('../../public/app/clergy-office/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/clergy-office/clergy-office.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy;
+  const seminary = readFileSync(new URL('../../public/app/seminary-formation/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/seminary-formation/seminary-formation.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -678,6 +680,20 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(clergy, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(clergy, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(clergy), false);
+  assert.match(seminary, /\/api\/app\/seminary-formation\/programs/);
+  assert.match(seminary, /\/api\/app\/seminary-formation\/program/);
+  assert.match(seminary, /\/api\/app\/seminary-formation\/enrollments/);
+  assert.match(seminary, /\/api\/app\/seminary-formation\/assignments/);
+  assert.match(seminary, /\/api\/app\/seminary-formation\/submissions/);
+  assert.match(seminary, /\/api\/app\/seminary-formation\/reviews/);
+  assert.match(seminary, /\/api\/app\/seminary-formation\/resources/);
+  assert.match(seminary, /Confession, spiritual-direction, and vocation-score content is not collected/);
+  assert.match(seminary, /AI cannot complete formation evaluation/);
+  assert.match(seminary, /This is not live email/);
+  assert.match(seminary, /This is not autonomous theology/);
+  assert.match(seminary, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(seminary, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(seminary), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2441,6 +2457,79 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewClergyOffice.status, 200);
   assert.equal(new URL(observed.url).search, '?office_id=caa-off-office-00000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/draft?foo=1'), env)).status, 404);
+  const seminaryPrograms = await proxyPublicRequest(request('/api/app/seminary-formation/programs'), env);
+  assert.equal(seminaryPrograms.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/programs?foo=1', {
+    method: 'POST',
+    body: '{}'
+  }), env)).status, 404);
+  const seminaryProgramRow = await proxyPublicRequest(
+    request('/api/app/seminary-formation/program?program_id=sfc-prg-program-0000000001'),
+    env
+  );
+  assert.equal(seminaryProgramRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?program_id=sfc-prg-program-0000000001');
+  const seminaryEnrollments = await proxyPublicRequest(request('/api/app/seminary-formation/enrollments'), env);
+  assert.equal(seminaryEnrollments.status, 200);
+  const seminaryEnrollmentRow = await proxyPublicRequest(
+    request('/api/app/seminary-formation/enrollment?enrollment_id=sfc-enr-enroll-00000000001'),
+    env
+  );
+  assert.equal(seminaryEnrollmentRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?enrollment_id=sfc-enr-enroll-00000000001');
+  const seminaryModules = await proxyPublicRequest(request('/api/app/seminary-formation/modules'), env);
+  assert.equal(seminaryModules.status, 200);
+  const seminaryModuleRow = await proxyPublicRequest(
+    request('/api/app/seminary-formation/module?module_id=sfc-mod-module-00000000001'),
+    env
+  );
+  assert.equal(seminaryModuleRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?module_id=sfc-mod-module-00000000001');
+  const seminaryAssignments = await proxyPublicRequest(request('/api/app/seminary-formation/assignments'), env);
+  assert.equal(seminaryAssignments.status, 200);
+  const seminaryAssignmentRow = await proxyPublicRequest(
+    request('/api/app/seminary-formation/assignment?assignment_id=sfc-asg-assign-00000000001'),
+    env
+  );
+  assert.equal(seminaryAssignmentRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?assignment_id=sfc-asg-assign-00000000001');
+  const seminarySubmissions = await proxyPublicRequest(request('/api/app/seminary-formation/submissions'), env);
+  assert.equal(seminarySubmissions.status, 200);
+  const seminarySubmissionRow = await proxyPublicRequest(
+    request('/api/app/seminary-formation/submission?submission_id=sfc-sub-submit-00000000001'),
+    env
+  );
+  assert.equal(seminarySubmissionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?submission_id=sfc-sub-submit-00000000001');
+  const seminaryReviews = await proxyPublicRequest(request('/api/app/seminary-formation/reviews'), env);
+  assert.equal(seminaryReviews.status, 200);
+  const seminaryReviewRow = await proxyPublicRequest(
+    request('/api/app/seminary-formation/review?review_id=sfc-rev-review-00000000001'),
+    env
+  );
+  assert.equal(seminaryReviewRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?review_id=sfc-rev-review-00000000001');
+  const seminaryResources = await proxyPublicRequest(request('/api/app/seminary-formation/resources'), env);
+  assert.equal(seminaryResources.status, 200);
+  const seminaryResourceSearch = await proxyPublicRequest(
+    request('/api/app/seminary-formation/resources?q=Catechism'),
+    env
+  );
+  assert.equal(seminaryResourceSearch.status, 200);
+  assert.equal(new URL(observed.url).search, '?q=Catechism');
+  const seminaryResourceRow = await proxyPublicRequest(
+    request('/api/app/seminary-formation/resource?resource_id=sfc-res-resource-000000001'),
+    env
+  );
+  assert.equal(seminaryResourceRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=sfc-res-resource-000000001');
+  const hebrewSeminaryProgram = await proxyPublicRequest(
+    request('/api/app/seminary-formation/program?program_id=sfc-prg-program-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewSeminaryProgram.status, 200);
+  assert.equal(new URL(observed.url).search, '?program_id=sfc-prg-program-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/review?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

@@ -201,6 +201,13 @@ import {
   getMemberClergyOffer,
   getMemberClergyOffice,
   getMemberClergyTask,
+  getMemberSeminaryAssignment,
+  getMemberSeminaryEnrollment,
+  getMemberSeminaryModule,
+  getMemberSeminaryProgram,
+  getMemberSeminaryResource,
+  getMemberSeminaryReview,
+  getMemberSeminarySubmission,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -323,6 +330,13 @@ import {
   listMemberClergyOffers,
   listMemberClergyOffices,
   listMemberClergyTasks,
+  listMemberSeminaryAssignments,
+  listMemberSeminaryEnrollments,
+  listMemberSeminaryModules,
+  listMemberSeminaryPrograms,
+  listMemberSeminaryResources,
+  listMemberSeminaryReviews,
+  listMemberSeminarySubmissions,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -415,6 +429,13 @@ import {
   offerMemberClergyTime,
   registerMemberClergyOffice,
   submitMemberClergyAppointment,
+  assignMemberSeminaryWork,
+  enrollMemberSeminaryLearner,
+  publishMemberSeminaryModule,
+  publishMemberSeminaryProgram,
+  publishMemberSeminaryResource,
+  recordMemberSeminaryReview,
+  submitMemberSeminaryAssignment,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -7721,6 +7742,212 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberClergyOffice(DB, buyer, 'caa-off-missing-office-000002'),
+    (error) => error.status === 404
+  );
+  const vacantSeminaryPrograms = await listMemberSeminaryPrograms(DB, buyer);
+  assert.equal(vacantSeminaryPrograms.state, 'empty');
+  await assert.rejects(
+    () => publishMemberSeminaryProgram(DB, buyer, {
+      requestId: 'journey-sfc-prg-0000002',
+      publicSlug: 'theology-year-1-journey',
+      title: 'Theology Year One',
+      curriculumSummary: 'Introductory Catholic theology for first-year seminarians.'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberSeminaryProgram(DB, ownerReady, {
+      requestId: 'journey-sfc-prg-0000005',
+      publicSlug: 'confession-refused-journey',
+      title: 'Confession practicum',
+      curriculumSummary: 'Internal forum notes are refused.'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberSeminaryProgram(DB, ownerReady, {
+      requestId: 'journey-sfc-prg-0000006',
+      publicSlug: 'score-refused-journey',
+      title: 'Theology Year One',
+      curriculumSummary: 'Introductory Catholic theology for first-year seminarians.',
+      vocationScore: 7
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberSeminaryProgram(DB, ownerReady, {
+      requestId: 'journey-sfc-prg-0000007',
+      publicSlug: 'autonomy-refused-jrny',
+      title: 'Theology Year One',
+      curriculumSummary: 'Introductory Catholic theology for first-year seminarians.',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  const seminaryProgram = await publishMemberSeminaryProgram(DB, ownerReady, {
+    requestId: 'journey-sfc-prg-0000001',
+    publicSlug: 'theology-year-1-journey',
+    title: 'Theology Year One',
+    curriculumSummary: 'Introductory Catholic theology for first-year seminarians.'
+  });
+  assert.equal(seminaryProgram.status, 'ACTIVE');
+  assert.equal(seminaryProgram.vocation_score, null);
+  assert.equal(seminaryProgram.autonomous_theology, false);
+  const seminaryProgramDetail = await getMemberSeminaryProgram(DB, buyer, seminaryProgram.program_id);
+  assert.equal(seminaryProgramDetail.curriculum_summary.includes('seminarians'), true);
+  assert.equal('curriculum_summary' in (await listMemberSeminaryPrograms(DB, buyer)).items[0], false);
+  const replayedSeminaryProgram = await publishMemberSeminaryProgram(DB, ownerReady, {
+    requestId: 'journey-sfc-prg-0000001',
+    publicSlug: 'theology-year-1-journey',
+    title: 'Theology Year One',
+    curriculumSummary: 'Introductory Catholic theology for first-year seminarians.'
+  });
+  assert.equal(replayedSeminaryProgram.idempotent, true);
+  await assert.rejects(
+    () => enrollMemberSeminaryLearner(DB, buyer, {
+      requestId: 'journey-sfc-enr-0000002',
+      programId: seminaryProgram.program_id,
+      learnerSubject: buyer.subject
+    }),
+    (error) => error.status === 403
+  );
+  const seminaryEnrollment = await enrollMemberSeminaryLearner(DB, ownerReady, {
+    requestId: 'journey-sfc-enr-0000001',
+    programId: seminaryProgram.program_id,
+    learnerSubject: buyer.subject
+  });
+  assert.equal(seminaryEnrollment.status, 'ACTIVE');
+  assert.equal(seminaryEnrollment.vocation_score, null);
+  const seminaryEnrollmentDetail = await getMemberSeminaryEnrollment(DB, buyer, seminaryEnrollment.enrollment_id);
+  assert.equal(seminaryEnrollmentDetail.program_id, seminaryProgram.program_id);
+  const seminaryModule = await publishMemberSeminaryModule(DB, ownerReady, {
+    requestId: 'journey-sfc-mod-0000001',
+    programId: seminaryProgram.program_id,
+    moduleOrder: 1,
+    title: 'Introduction to the Catechism',
+    readingsSummary: 'Catechism excerpts on revelation and faith.'
+  });
+  assert.equal(seminaryModule.status, 'PUBLISHED');
+  const seminaryModuleDetail = await getMemberSeminaryModule(DB, buyer, seminaryModule.module_id);
+  assert.equal(seminaryModuleDetail.readings_summary.includes('Catechism'), true);
+  assert.equal('readings_summary' in (await listMemberSeminaryModules(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => assignMemberSeminaryWork(DB, buyer, {
+      requestId: 'journey-sfc-asg-0000002',
+      enrollmentId: seminaryEnrollment.enrollment_id,
+      title: 'Write a synthesis of revelation',
+      instructionsSummary: 'Summarize the assigned Catechism excerpts in your own words.'
+    }),
+    (error) => error.status === 403
+  );
+  const seminaryAssignment = await assignMemberSeminaryWork(DB, ownerReady, {
+    requestId: 'journey-sfc-asg-0000001',
+    enrollmentId: seminaryEnrollment.enrollment_id,
+    formatorSubject: ownerReady.subject,
+    title: 'Write a synthesis of revelation',
+    instructionsSummary: 'Summarize the assigned Catechism excerpts in your own words.'
+  });
+  assert.equal(seminaryAssignment.status, 'ASSIGNED');
+  const seminaryAssignmentDetail = await getMemberSeminaryAssignment(DB, buyer, seminaryAssignment.assignment_id);
+  assert.equal(seminaryAssignmentDetail.instructions_summary.includes('Catechism'), true);
+  assert.equal('instructions_summary' in (await listMemberSeminaryAssignments(DB, buyer)).items[0], false);
+  const seminarySubmission = await submitMemberSeminaryAssignment(DB, buyer, {
+    requestId: 'journey-sfc-sub-0000001',
+    assignmentId: seminaryAssignment.assignment_id,
+    evidenceSummary: 'Revelation is received in Scripture and Tradition, not invented by the student.'
+  });
+  assert.equal(seminarySubmission.status, 'SUBMITTED');
+  const seminarySubmissionDetail = await getMemberSeminarySubmission(DB, buyer, seminarySubmission.submission_id);
+  assert.equal(seminarySubmissionDetail.evidence_summary.includes('Tradition'), true);
+  assert.equal('evidence_summary' in (await listMemberSeminarySubmissions(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => recordMemberSeminaryReview(DB, buyer, {
+      requestId: 'journey-sfc-rev-0000002',
+      assignmentId: seminaryAssignment.assignment_id,
+      feedbackSummary: 'Buyer review is refused.'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => recordMemberSeminaryReview(DB, ownerReady, {
+      requestId: 'journey-sfc-rev-0000003',
+      assignmentId: seminaryAssignment.assignment_id,
+      feedbackSummary: 'AI review is refused.',
+      aiCompleted: true
+    }),
+    (error) => error.status === 400
+  );
+  const seminaryReview = await recordMemberSeminaryReview(DB, ownerReady, {
+    requestId: 'journey-sfc-rev-0000001',
+    assignmentId: seminaryAssignment.assignment_id,
+    feedbackSummary: 'The synthesis correctly distinguishes received revelation from private opinion.'
+  });
+  assert.equal(seminaryReview.status, 'RECORDED');
+  assert.equal(seminaryReview.ai_completed, false);
+  const seminaryReviewDetail = await getMemberSeminaryReview(DB, buyer, seminaryReview.review_id);
+  assert.equal(seminaryReviewDetail.feedback_summary.includes('revelation'), true);
+  assert.equal('feedback_summary' in (await listMemberSeminaryReviews(DB, buyer)).items[0], false);
+  const publicResource = await publishMemberSeminaryResource(DB, ownerReady, {
+    requestId: 'journey-sfc-res-0000001',
+    publicSlug: 'ccc-excerpt-journey',
+    title: 'Catechism excerpt on revelation',
+    citation: 'Catechism of the Catholic Church, nn. 50-73.',
+    licenseStatus: 'ACTIVE',
+    accessClass: 'PUBLIC'
+  });
+  assert.equal(publicResource.status, 'PUBLISHED');
+  const publicResourceDetail = await getMemberSeminaryResource(DB, buyer, publicResource.resource_id);
+  assert.equal(publicResourceDetail.citation.includes('Catechism'), true);
+  assert.equal('citation' in (await listMemberSeminaryResources(DB, buyer)).items.find((item) => item.resource_id === publicResource.resource_id), false);
+  const restrictedResource = await publishMemberSeminaryResource(DB, ownerReady, {
+    requestId: 'journey-sfc-res-0000002',
+    publicSlug: 'restricted-archive-jrny',
+    title: 'Restricted seminary archive note',
+    citation: 'Internal formation archive, unpublished.',
+    licenseStatus: 'ACTIVE',
+    accessClass: 'RESTRICTED'
+  });
+  await assert.rejects(
+    () => getMemberSeminaryResource(DB, buyer, restrictedResource.resource_id),
+    (error) => error.status === 404
+  );
+  assert.equal((await listMemberSeminaryResources(DB, buyer)).items.some((item) => item.resource_id === restrictedResource.resource_id), false);
+  const seminarySearched = await listMemberSeminaryResources(DB, buyer, undefined, 'Catechism');
+  assert.equal(seminarySearched.items.some((item) => item.resource_id === publicResource.resource_id), true);
+  assert.equal(seminarySearched.items.some((item) => item.resource_id === restrictedResource.resource_id), false);
+  await assert.rejects(
+    () => publishMemberSeminaryResource(DB, buyer, {
+      requestId: 'journey-sfc-res-0000003',
+      publicSlug: 'buyer-resource-journey',
+      title: 'Buyer resource is refused',
+      citation: 'Not published.',
+      licenseStatus: 'ACTIVE',
+      accessClass: 'PUBLIC'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberSeminaryProgram(DB, ownerReady, {
+      requestId: 'journey-sfc-prg-0000008',
+      publicSlug: 'photo-refused-program',
+      title: 'Photos are refused.',
+      curriculumSummary: 'Photos are refused.',
+      photo: 'program.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberSeminaryProgram(DB, ownerReady, {
+      requestId: 'journey-sfc-prg-0000009',
+      publicSlug: 'hebrew-refused-program',
+      title: 'Hebrew storefront is refused.',
+      curriculumSummary: 'Hebrew storefront is refused.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberSeminaryProgram(DB, buyer, 'sfc-prg-missing-program-00002'),
     (error) => error.status === 404
   );
 });

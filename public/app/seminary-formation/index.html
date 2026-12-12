@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox seminary formation companion for Catholic programs, enrollments, study modules, formation assignments, human reviews, and rights-filtered research citations. Confession content is not collected. AI cannot complete formation evaluation.">
+  <title>Seminary formation companion | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-seminary-formation">
+  <a class="skip" href="#workspace">Skip to seminary formation</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/clergy-office">Clergy office</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 33 · Sandbox</p>
+    <h1>Seminary formation companion</h1>
+    <p class="help">Review Catholic seminary programs, enroll a learner, publish study modules, assign formation work, submit text evidence, and record a human review. Confession, spiritual-direction, and vocation-score content is not collected. AI cannot complete formation evaluation. Restricted research does not leak. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading seminary formation…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading seminary formation…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="program-form" class="panel" hidden>
+      <h2>Publish a program</h2>
+      <p>Owner-only. Catholic text metadata only. Hidden vocation scores are refused.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Curriculum summary
+        <textarea name="curriculum_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Publish program</button>
+    </form>
+    <section id="program-list" class="panel" data-state="empty">
+      <h2>Programs</h2>
+      <p id="program-list-copy" data-surface-copy>No seminary programs are listed. Confession content is not collected.</p>
+    </section>
+    <section id="program-result" class="panel" data-state="empty">
+      <h2>Program</h2>
+      <p id="program-result-copy" data-surface-copy>No program is open.</p>
+    </section>
+    <form id="enroll-form" class="panel" hidden>
+      <h2>Enroll a learner</h2>
+      <p>Owner-only. Vocation scores stay hidden.</p>
+      <label>Program id
+        <input name="program_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Learner subject
+        <input name="learner_subject" type="text" required minlength="8" maxlength="120">
+      </label>
+      <button class="button" type="submit">Enroll learner</button>
+    </form>
+    <section id="enrollment-list" class="panel" data-state="empty">
+      <h2>Enrollments</h2>
+      <p id="enrollment-list-copy" data-surface-copy>No enrollments are listed.</p>
+    </section>
+    <section id="enrollment-result" class="panel" data-state="empty">
+      <h2>Enrollment</h2>
+      <p id="enrollment-result-copy" data-surface-copy>No enrollment is open.</p>
+    </section>
+    <form id="module-form" class="panel" hidden>
+      <h2>Publish a study module</h2>
+      <p>Owner-only. Catholic readings metadata only.</p>
+      <label>Program id
+        <input name="program_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Module order
+        <input name="module_order" type="number" required min="1" max="1000" value="1">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Readings summary
+        <textarea name="readings_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Publish module</button>
+    </form>
+    <section id="module-list" class="panel" data-state="empty">
+      <h2>Modules</h2>
+      <p id="module-list-copy" data-surface-copy>No study modules are listed.</p>
+    </section>
+    <section id="module-result" class="panel" data-state="empty">
+      <h2>Module</h2>
+      <p id="module-result-copy" data-surface-copy>No module is open.</p>
+    </section>
+    <form id="assign-form" class="panel" hidden>
+      <h2>Assign formation work</h2>
+      <p>Owner-only. Human formators only.</p>
+      <label>Enrollment id
+        <input name="enrollment_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Instructions summary
+        <textarea name="instructions_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Assign work</button>
+    </form>
+    <section id="assignment-list" class="panel" data-state="empty">
+      <h2>Assignments</h2>
+      <p id="assignment-list-copy" data-surface-copy>No formation assignments are listed.</p>
+    </section>
+    <section id="assignment-result" class="panel" data-state="empty">
+      <h2>Assignment</h2>
+      <p id="assignment-result-copy" data-surface-copy>No assignment is open.</p>
+    </section>
+    <form id="submit-form" class="panel">
+      <h2>Submit formation work</h2>
+      <p>Text evidence only. Files are not uploaded.</p>
+      <label>Assignment id
+        <input name="assignment_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Evidence summary
+        <textarea name="evidence_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Submit work</button>
+    </form>
+    <section id="submission-list" class="panel" data-state="empty">
+      <h2>Submissions</h2>
+      <p id="submission-list-copy" data-surface-copy>No submissions are listed.</p>
+    </section>
+    <section id="submission-result" class="panel" data-state="empty">
+      <h2>Submission</h2>
+      <p id="submission-result-copy" data-surface-copy>No submission is open.</p>
+    </section>
+    <form id="review-form" class="panel" hidden>
+      <h2>Record a formation review</h2>
+      <p>Owner-only. AI cannot complete formation evaluation.</p>
+      <label>Assignment id
+        <input name="assignment_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Feedback summary
+        <textarea name="feedback_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Record review</button>
+    </form>
+    <section id="review-list" class="panel" data-state="empty">
+      <h2>Reviews</h2>
+      <p id="review-list-copy" data-surface-copy>No reviews are listed. AI cannot complete formation evaluation.</p>
+    </section>
+    <section id="review-result" class="panel" data-state="empty">
+      <h2>Review</h2>
+      <p id="review-result-copy" data-surface-copy>No review is open.</p>
+    </section>
+    <form id="resource-form" class="panel" hidden>
+      <h2>Publish a research citation</h2>
+      <p>Owner-only. Citation metadata only. Restricted items do not leak.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Citation
+        <input name="citation" type="text" required minlength="1" maxlength="400">
+      </label>
+      <label>License status
+        <input name="license_status" type="text" required value="ACTIVE">
+      </label>
+      <label>Access class
+        <input name="access_class" type="text" required value="PUBLIC">
+      </label>
+      <button class="button" type="submit">Publish resource</button>
+    </form>
+    <section id="resource-list" class="panel" data-state="empty">
+      <h2>Research</h2>
+      <p id="resource-list-copy" data-surface-copy>No public research citations are listed. Restricted research does not leak.</p>
+    </section>
+    <section id="resource-result" class="panel" data-state="empty">
+      <h2>Resource</h2>
+      <p id="resource-result-copy" data-surface-copy>No resource is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/seminary-formation/seminary-formation.js"></script>
+</body>
+</html>

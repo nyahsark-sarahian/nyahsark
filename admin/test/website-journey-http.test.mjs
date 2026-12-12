@@ -9097,6 +9097,290 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       preferred_window_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  const seminaryBuyerSubject = sqlite.prepare(
+    "SELECT account_subject FROM member_accounts WHERE handle='http-ctr-buyer'"
+  ).get().account_subject;
+  assert.equal((await call(env, '/api/app/seminary-formation/programs', {token: buyer.token})).payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/seminary-formation/programs', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sfc-prg-000000002',
+      public_slug: 'theology-year-1-http',
+      title: 'Theology Year One',
+      curriculum_summary: 'Introductory Catholic theology for first-year seminarians.'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-prg-000000005',
+      public_slug: 'confession-refused-http',
+      title: 'Confession practicum',
+      curriculum_summary: 'Internal forum notes are refused.'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-prg-000000006',
+      public_slug: 'score-refused-http',
+      title: 'Theology Year One',
+      curriculum_summary: 'Introductory Catholic theology for first-year seminarians.',
+      vocation_score: 7
+    }
+  })).response.status, 400);
+  const seminaryProgram = await call(env, '/api/app/seminary-formation/programs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-prg-000000001',
+      public_slug: 'theology-year-1-http',
+      title: 'Theology Year One',
+      curriculum_summary: 'Introductory Catholic theology for first-year seminarians.'
+    }
+  });
+  assert.equal(seminaryProgram.response.status, 201);
+  assert.equal(seminaryProgram.payload.vocation_score, null);
+  assert.equal(seminaryProgram.payload.live_email, false);
+  const seminaryProgramDetail = await call(
+    env,
+    `/api/app/seminary-formation/program?program_id=${seminaryProgram.payload.program_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(seminaryProgramDetail.response.status, 200);
+  assert.equal(seminaryProgramDetail.payload.curriculum_summary.includes('seminarians'), true);
+  assert.equal('curriculum_summary' in (await call(env, '/api/app/seminary-formation/programs', {token: buyer.token})).payload.items[0], false);
+  const replayedSeminaryProgram = await call(env, '/api/app/seminary-formation/programs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-prg-000000001',
+      public_slug: 'theology-year-1-http',
+      title: 'Theology Year One',
+      curriculum_summary: 'Introductory Catholic theology for first-year seminarians.'
+    }
+  });
+  assert.equal(replayedSeminaryProgram.response.status, 200);
+  assert.equal(replayedSeminaryProgram.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sfc-enr-000000002',
+      program_id: seminaryProgram.payload.program_id,
+      learner_subject: seminaryBuyerSubject
+    }
+  })).response.status, 403);
+  const seminaryEnrollment = await call(env, '/api/app/seminary-formation/enrollments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-enr-000000001',
+      program_id: seminaryProgram.payload.program_id,
+      learner_subject: seminaryBuyerSubject
+    }
+  });
+  assert.equal(seminaryEnrollment.response.status, 201);
+  const seminaryEnrollmentDetail = await call(
+    env,
+    `/api/app/seminary-formation/enrollment?enrollment_id=${seminaryEnrollment.payload.enrollment_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(seminaryEnrollmentDetail.response.status, 200);
+  const seminaryModule = await call(env, '/api/app/seminary-formation/modules', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-mod-000000001',
+      program_id: seminaryProgram.payload.program_id,
+      module_order: 1,
+      title: 'Introduction to the Catechism',
+      readings_summary: 'Catechism excerpts on revelation and faith.'
+    }
+  });
+  assert.equal(seminaryModule.response.status, 201);
+  const seminaryModuleDetail = await call(
+    env,
+    `/api/app/seminary-formation/module?module_id=${seminaryModule.payload.module_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(seminaryModuleDetail.payload.readings_summary.includes('Catechism'), true);
+  assert.equal('readings_summary' in (await call(env, '/api/app/seminary-formation/modules', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sfc-asg-000000002',
+      enrollment_id: seminaryEnrollment.payload.enrollment_id,
+      title: 'Write a synthesis of revelation',
+      instructions_summary: 'Summarize the assigned Catechism excerpts in your own words.'
+    }
+  })).response.status, 403);
+  const seminaryAssignment = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-asg-000000001',
+      enrollment_id: seminaryEnrollment.payload.enrollment_id,
+      formator_subject: ownerSubject,
+      title: 'Write a synthesis of revelation',
+      instructions_summary: 'Summarize the assigned Catechism excerpts in your own words.'
+    }
+  });
+  assert.equal(seminaryAssignment.response.status, 201);
+  const seminaryAssignmentDetail = await call(
+    env,
+    `/api/app/seminary-formation/assignment?assignment_id=${seminaryAssignment.payload.assignment_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(seminaryAssignmentDetail.payload.instructions_summary.includes('Catechism'), true);
+  assert.equal('instructions_summary' in (await call(env, '/api/app/seminary-formation/assignments', {token: buyer.token})).payload.items[0], false);
+  const seminarySubmission = await call(env, '/api/app/seminary-formation/submissions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sfc-sub-000000001',
+      assignment_id: seminaryAssignment.payload.assignment_id,
+      evidence_summary: 'Revelation is received in Scripture and Tradition, not invented by the student.'
+    }
+  });
+  assert.equal(seminarySubmission.response.status, 201);
+  const seminarySubmissionDetail = await call(
+    env,
+    `/api/app/seminary-formation/submission?submission_id=${seminarySubmission.payload.submission_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(seminarySubmissionDetail.payload.evidence_summary.includes('Tradition'), true);
+  assert.equal('evidence_summary' in (await call(env, '/api/app/seminary-formation/submissions', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sfc-rev-000000002',
+      assignment_id: seminaryAssignment.payload.assignment_id,
+      feedback_summary: 'Buyer review is refused.'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-rev-000000003',
+      assignment_id: seminaryAssignment.payload.assignment_id,
+      feedback_summary: 'AI review is refused.',
+      ai_completed: true
+    }
+  })).response.status, 400);
+  const seminaryReview = await call(env, '/api/app/seminary-formation/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-rev-000000001',
+      assignment_id: seminaryAssignment.payload.assignment_id,
+      feedback_summary: 'The synthesis correctly distinguishes received revelation from private opinion.'
+    }
+  });
+  assert.equal(seminaryReview.response.status, 201);
+  assert.equal(seminaryReview.payload.ai_completed, false);
+  const seminaryReviewDetail = await call(
+    env,
+    `/api/app/seminary-formation/review?review_id=${seminaryReview.payload.review_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(seminaryReviewDetail.payload.feedback_summary.includes('revelation'), true);
+  assert.equal('feedback_summary' in (await call(env, '/api/app/seminary-formation/reviews', {token: buyer.token})).payload.items[0], false);
+  const publicResource = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-res-000000001',
+      public_slug: 'ccc-excerpt-http',
+      title: 'Catechism excerpt on revelation',
+      citation: 'Catechism of the Catholic Church, nn. 50-73.',
+      license_status: 'ACTIVE',
+      access_class: 'PUBLIC'
+    }
+  });
+  assert.equal(publicResource.response.status, 201);
+  const publicResourceDetail = await call(
+    env,
+    `/api/app/seminary-formation/resource?resource_id=${publicResource.payload.resource_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(publicResourceDetail.payload.citation.includes('Catechism'), true);
+  const restrictedResource = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-res-000000002',
+      public_slug: 'restricted-archive-http',
+      title: 'Restricted seminary archive note',
+      citation: 'Internal formation archive, unpublished.',
+      license_status: 'ACTIVE',
+      access_class: 'RESTRICTED'
+    }
+  });
+  assert.equal((await call(
+    env,
+    `/api/app/seminary-formation/resource?resource_id=${restrictedResource.payload.resource_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources', {token: buyer.token})).payload.items.some(
+    (item) => item.resource_id === restrictedResource.payload.resource_id
+  ), false);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sfc-res-000000003',
+      public_slug: 'buyer-resource-http',
+      title: 'Buyer resource is refused',
+      citation: 'Not published.',
+      license_status: 'ACTIVE',
+      access_class: 'PUBLIC'
+    }
+  })).response.status, 403);
+  assert.equal((await call(
+    env,
+    `/api/app/seminary-formation/program?program_id=${seminaryProgram.payload.program_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-prg-000000008',
+      public_slug: 'photo-refused-program',
+      title: 'Photos are refused.',
+      curriculum_summary: 'Photos are refused.',
+      photo: 'program.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/program', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/program?program_id=sfc-prg-missing-program-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-prg-000000010',
+      public_slug: 'extra-query-program',
+      title: 'Extra query is refused.',
+      curriculum_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sfc-asg-000000006',
+      enrollment_id: seminaryEnrollment.payload.enrollment_id,
+      title: 'Extra query is refused',
+      instructions_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

@@ -411,6 +411,27 @@ import {
   offerMemberClergyTime,
   registerMemberClergyOffice,
   submitMemberClergyAppointment,
+  assignMemberSeminaryWork,
+  enrollMemberSeminaryLearner,
+  getMemberSeminaryAssignment,
+  getMemberSeminaryEnrollment,
+  getMemberSeminaryModule,
+  getMemberSeminaryProgram,
+  getMemberSeminaryResource,
+  getMemberSeminaryReview,
+  getMemberSeminarySubmission,
+  listMemberSeminaryAssignments,
+  listMemberSeminaryEnrollments,
+  listMemberSeminaryModules,
+  listMemberSeminaryPrograms,
+  listMemberSeminaryResources,
+  listMemberSeminaryReviews,
+  listMemberSeminarySubmissions,
+  publishMemberSeminaryModule,
+  publishMemberSeminaryProgram,
+  publishMemberSeminaryResource,
+  recordMemberSeminaryReview,
+  submitMemberSeminaryAssignment,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -746,7 +767,21 @@ const MEMBER_PATHS = new Set([
   '/api/app/clergy-office/drafts',
   '/api/app/clergy-office/draft',
   '/api/app/clergy-office/tasks',
-  '/api/app/clergy-office/task'
+  '/api/app/clergy-office/task',
+  '/api/app/seminary-formation/programs',
+  '/api/app/seminary-formation/program',
+  '/api/app/seminary-formation/enrollments',
+  '/api/app/seminary-formation/enrollment',
+  '/api/app/seminary-formation/modules',
+  '/api/app/seminary-formation/module',
+  '/api/app/seminary-formation/assignments',
+  '/api/app/seminary-formation/assignment',
+  '/api/app/seminary-formation/submissions',
+  '/api/app/seminary-formation/submission',
+  '/api/app/seminary-formation/reviews',
+  '/api/app/seminary-formation/review',
+  '/api/app/seminary-formation/resources',
+  '/api/app/seminary-formation/resource'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -940,7 +975,15 @@ const SEARCH_PATHS = new Set([
   '/api/app/clergy-office/offer',
   '/api/app/clergy-office/item',
   '/api/app/clergy-office/draft',
-  '/api/app/clergy-office/task'
+  '/api/app/clergy-office/task',
+  '/api/app/seminary-formation/program',
+  '/api/app/seminary-formation/enrollment',
+  '/api/app/seminary-formation/module',
+  '/api/app/seminary-formation/assignment',
+  '/api/app/seminary-formation/submission',
+  '/api/app/seminary-formation/review',
+  '/api/app/seminary-formation/resources',
+  '/api/app/seminary-formation/resource'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1071,7 +1114,15 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/clergy-office/offer',
   '/api/app/clergy-office/item',
   '/api/app/clergy-office/draft',
-  '/api/app/clergy-office/task'
+  '/api/app/clergy-office/task',
+  '/api/app/seminary-formation/program',
+  '/api/app/seminary-formation/enrollment',
+  '/api/app/seminary-formation/module',
+  '/api/app/seminary-formation/assignment',
+  '/api/app/seminary-formation/submission',
+  '/api/app/seminary-formation/review',
+  '/api/app/seminary-formation/resources',
+  '/api/app/seminary-formation/resource'
 ]);
 
 function equalSecret(provided, expected) {
@@ -6048,6 +6099,174 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/programs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSeminaryPrograms(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/program') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSeminaryProgram(
+      env.DB, principal, url.searchParams.get('program_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/seminary-formation/programs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberSeminaryProgram(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      curriculumSummary: body.curriculum_summary, vocationScore: body.vocation_score,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/enrollments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSeminaryEnrollments(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/enrollment') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSeminaryEnrollment(
+      env.DB, principal, url.searchParams.get('enrollment_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/seminary-formation/enrollments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await enrollMemberSeminaryLearner(env.DB, principal, {
+      requestId: body.request_id, programId: body.program_id, learnerSubject: body.learner_subject,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/modules') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSeminaryModules(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/module') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSeminaryModule(
+      env.DB, principal, url.searchParams.get('module_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/seminary-formation/modules') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberSeminaryModule(env.DB, principal, {
+      requestId: body.request_id, programId: body.program_id, moduleOrder: body.module_order,
+      title: body.title, readingsSummary: body.readings_summary, dueAt: body.due_at,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/assignments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSeminaryAssignments(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/assignment') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSeminaryAssignment(
+      env.DB, principal, url.searchParams.get('assignment_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/seminary-formation/assignments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await assignMemberSeminaryWork(env.DB, principal, {
+      requestId: body.request_id, enrollmentId: body.enrollment_id, formatorSubject: body.formator_subject,
+      title: body.title, instructionsSummary: body.instructions_summary,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/submissions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSeminarySubmissions(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/submission') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSeminarySubmission(
+      env.DB, principal, url.searchParams.get('submission_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/seminary-formation/submissions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberSeminaryAssignment(env.DB, principal, {
+      requestId: body.request_id, assignmentId: body.assignment_id, evidenceSummary: body.evidence_summary,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSeminaryReviews(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/review') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSeminaryReview(
+      env.DB, principal, url.searchParams.get('review_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/seminary-formation/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberSeminaryReview(env.DB, principal, {
+      requestId: body.request_id, assignmentId: body.assignment_id, feedbackSummary: body.feedback_summary,
+      aiCompleted: body.ai_completed, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSeminaryResources(
+      env.DB, principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront'),
+      url.searchParams.get('q')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/resource') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSeminaryResource(
+      env.DB, principal, url.searchParams.get('resource_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/seminary-formation/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberSeminaryResource(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title, citation: body.citation,
+      licenseStatus: body.license_status, accessClass: body.access_class,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   throw new HttpError(404, 'Not found');
 }

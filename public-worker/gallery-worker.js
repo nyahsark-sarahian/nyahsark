@@ -317,6 +317,15 @@ function publicRoute(pathname, method) {
       '/api/app/healthcare-ethics/directive': ['GET'],
       '/api/app/healthcare-ethics/findings': ['GET', 'POST'],
       '/api/app/healthcare-ethics/finding': ['GET'],
+      '/api/app/ocia/topics': ['GET', 'POST'],
+      '/api/app/ocia/topic': ['GET'],
+      '/api/app/ocia/programs': ['GET', 'POST'],
+      '/api/app/ocia/program': ['GET'],
+      '/api/app/ocia/plans': ['GET', 'POST'],
+      '/api/app/ocia/plan': ['GET'],
+      '/api/app/ocia/plans/clear': ['POST'],
+      '/api/app/ocia/inquiries': ['GET', 'POST'],
+      '/api/app/ocia/inquiry': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -812,7 +821,13 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/healthcare-ethics/project',
       '/api/app/healthcare-ethics/directive',
       '/api/app/healthcare-ethics/directives',
-      '/api/app/healthcare-ethics/finding'
+      '/api/app/healthcare-ethics/finding',
+      '/api/app/ocia/topic',
+      '/api/app/ocia/topics',
+      '/api/app/ocia/program',
+      '/api/app/ocia/programs',
+      '/api/app/ocia/plan',
+      '/api/app/ocia/inquiry'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1948,6 +1963,77 @@ function sanitizedMemberAppSearch(url) {
       return `?finding_id=${encodeURIComponent(findingId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?finding_id=${encodeURIComponent(findingId)}`;
+  }
+  if (url.pathname === '/api/app/ocia/topics' || url.pathname === '/api/app/ocia/programs') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/ocia/topic') {
+    const topicId = params.get('topic_id');
+    if (!topicId || params.getAll('topic_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(topicId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?topic_id=${encodeURIComponent(topicId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?topic_id=${encodeURIComponent(topicId)}`;
+  }
+  if (url.pathname === '/api/app/ocia/program') {
+    const programId = params.get('program_id');
+    if (!programId || params.getAll('program_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(programId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?program_id=${encodeURIComponent(programId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?program_id=${encodeURIComponent(programId)}`;
+  }
+  if (url.pathname === '/api/app/ocia/plan') {
+    const planId = params.get('plan_id');
+    if (!planId || params.getAll('plan_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(planId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?plan_id=${encodeURIComponent(planId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?plan_id=${encodeURIComponent(planId)}`;
+  }
+  if (url.pathname === '/api/app/ocia/inquiry') {
+    const inquiryId = params.get('inquiry_id');
+    if (!inquiryId || params.getAll('inquiry_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(inquiryId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?inquiry_id=${encodeURIComponent(inquiryId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?inquiry_id=${encodeURIComponent(inquiryId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

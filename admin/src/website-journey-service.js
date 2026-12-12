@@ -131,6 +131,15 @@ import {
   publishHealthcareDirective,
   recordHealthEthicsFinding
 } from './catholic-healthcare-ethics-service.js';
+import {
+  clearFormationPlan,
+  createFormationPlan,
+  listFormationTopics,
+  listOciaPrograms,
+  publishFormationTopic,
+  publishOciaProgram,
+  submitOciaInquiry
+} from './catholic-seeker-ocia-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5273,6 +5282,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/tribunal-tracker', title: 'Tribunal tracker', permission: 'app:tribunal:read'});
   cards.push({href: '/app/ecclesiastical-translation', title: 'Ecclesiastical translation', permission: 'app:translate:read'});
   cards.push({href: '/app/healthcare-ethics', title: 'Catholic healthcare ethics', permission: 'app:health:read'});
+  cards.push({href: '/app/seeker-ocia', title: 'Catholic seeker and OCIA', permission: 'app:ocia:read'});
   return cards;
 }
 
@@ -8644,6 +8654,367 @@ export async function recordMemberHealthFinding(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberHealthFinding(result, {includeSummary: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const OCIA_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const OCIA_LANG = /^[a-z]{2}(?:-[A-Z]{2})?$/;
+
+function ociaFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    account_required: false,
+    faith_inference: false,
+    location_retained: false,
+    distance_available: false,
+    automatic_enrollment: false,
+    cross_parish_sharing: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    dispatch_promised: false,
+    legal_copy: OCIA_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function parseOciaInterests(row) {
+  if (Array.isArray(row.interests)) return row.interests;
+  if (typeof row.interests_json === 'string') {
+    try {
+      const parsed = JSON.parse(row.interests_json);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function mapMemberOciaTopic(row) {
+  return {
+    topic_id: row.topic_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    summary: row.summary,
+    sources_summary: row.sources_summary,
+    accessibility_formats: row.accessibility_formats,
+    status: row.status,
+    ...ociaFlags()
+  };
+}
+
+function mapMemberOciaProgram(row) {
+  return {
+    program_id: row.program_id || row.id,
+    public_slug: row.public_slug,
+    parish_label: row.parish_label,
+    region_code: row.region_code,
+    schedule_summary: row.schedule_summary,
+    accessibility_summary: row.accessibility_summary,
+    contact_summary: row.contact_summary,
+    verified_at: row.verified_at,
+    status: row.status,
+    ...ociaFlags()
+  };
+}
+
+function mapMemberOciaPlan(row, {includeInterests = false} = {}) {
+  const mapped = {
+    plan_id: row.plan_id || row.id,
+    title: row.title,
+    language_preference: row.language_preference,
+    accessibility_needs: row.accessibility_needs,
+    status: row.status,
+    ...ociaFlags()
+  };
+  if (includeInterests) mapped.interests = parseOciaInterests(row);
+  return mapped;
+}
+
+function mapMemberOciaInquiry(row, {includeMessage = false} = {}) {
+  const mapped = {
+    inquiry_id: row.inquiry_id || row.id,
+    plan_id: row.plan_id || null,
+    program_id: row.program_id,
+    consent_version: row.consent_version,
+    status: row.status,
+    ...ociaFlags()
+  };
+  if (includeMessage) mapped.message_summary = row.message_summary;
+  return mapped;
+}
+
+export async function listMemberOciaTopics(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Topic query is invalid');
+    }
+  }
+  const listed = await listFormationTopics(database);
+  const needle = typeof query === 'string' ? query.normalize('NFKC').trim().toLowerCase() : '';
+  const items = (listed.items || [])
+    .filter((row) => {
+      if (!needle) return true;
+      return `${row.title} ${row.public_slug} ${row.summary}`.toLowerCase().includes(needle);
+    })
+    .map((row) => mapMemberOciaTopic(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...ociaFlags(),
+    items
+  };
+}
+
+export async function getMemberOciaTopic(database, principal, topicId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(topicId, 'Topic');
+  const listed = await listMemberOciaTopics(database, principal);
+  const found = (listed.items || []).find((item) => item.topic_id === wanted);
+  if (!found) fail(404, 'Formation topic not found');
+  return {state: 'ready', ...found};
+}
+
+export async function publishMemberOciaTopic(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishFormationTopic(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      summary: input?.summary,
+      sourcesSummary: input?.sourcesSummary || input?.sources_summary,
+      accessibilityFormats: input?.accessibilityFormats || input?.accessibility_formats
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Formation topic already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberOciaTopic(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberOciaPrograms(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Program query is invalid');
+    }
+  }
+  const listed = await listOciaPrograms(database, {});
+  const needle = typeof query === 'string' ? query.normalize('NFKC').trim().toLowerCase() : '';
+  const items = (listed.items || [])
+    .filter((row) => {
+      if (!needle) return true;
+      return `${row.parish_label} ${row.public_slug} ${row.schedule_summary}`.toLowerCase().includes(needle);
+    })
+    .map((row) => mapMemberOciaProgram(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    browse_without_location: true,
+    ...ociaFlags(),
+    items
+  };
+}
+
+export async function getMemberOciaProgram(database, principal, programId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(programId, 'Program');
+  const listed = await listMemberOciaPrograms(database, principal);
+  const found = (listed.items || []).find((item) => item.program_id === wanted);
+  if (!found) fail(404, 'OCIA program not found');
+  return {state: 'ready', ...found};
+}
+
+export async function publishMemberOciaProgram(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishOciaProgram(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      parishLabel: input?.parishLabel || input?.parish_label,
+      regionCode: input?.regionCode || input?.region_code,
+      scheduleSummary: input?.scheduleSummary || input?.schedule_summary,
+      accessibilitySummary: input?.accessibilitySummary || input?.accessibility_summary,
+      contactSummary: input?.contactSummary || input?.contact_summary,
+      verifiedAt: input?.verifiedAt || input?.verified_at
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'OCIA program already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberOciaProgram(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberOciaPlans(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:plan');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,title,language_preference,accessibility_needs,status
+     FROM formation_plans WHERE owner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberOciaPlan(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...ociaFlags(),
+    items
+  };
+}
+
+export async function getMemberOciaPlan(database, principal, planId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:plan');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(planId, 'Plan');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,title,language_preference,accessibility_needs,interests_json,status
+       FROM formation_plans WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,title,language_preference,accessibility_needs,interests_json,status
+       FROM formation_plans WHERE id=? AND owner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Formation plan not found');
+  return {state: 'ready', ...mapMemberOciaPlan(row, {includeInterests: true})};
+}
+
+export async function createMemberOciaPlan(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:plan');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const languagePreference = input?.languagePreference || input?.language_preference;
+  if (languagePreference && !OCIA_LANG.test(languagePreference)) fail(400, 'Language preference is invalid');
+  const result = await createFormationPlan(database, {
+    requestId: input?.requestId,
+    title: input?.title,
+    languagePreference,
+    accessibilityNeeds: input?.accessibilityNeeds || input?.accessibility_needs,
+    interests: input?.interests
+  }, memberActor(principal));
+  return {
+    ...mapMemberOciaPlan(result, {includeInterests: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function clearMemberOciaPlan(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:plan');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await clearFormationPlan(database, {
+    requestId: input?.requestId,
+    planId: input?.planId || input?.plan_id
+  }, memberActor(principal));
+  return {
+    ...mapMemberOciaPlan(result, {includeInterests: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberOciaInquiries(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:plan');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,plan_id,program_id,consent_version,status
+       FROM ocia_inquiries ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,plan_id,program_id,consent_version,status
+       FROM ocia_inquiries WHERE requester_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberOciaInquiry(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...ociaFlags(),
+    items
+  };
+}
+
+export async function getMemberOciaInquiry(database, principal, inquiryId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:plan');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(inquiryId, 'Inquiry');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,plan_id,program_id,consent_version,message_summary,status
+       FROM ocia_inquiries WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,plan_id,program_id,consent_version,message_summary,status
+       FROM ocia_inquiries WHERE id=? AND requester_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'OCIA inquiry not found');
+  return {state: 'ready', ...mapMemberOciaInquiry(row, {includeMessage: true})};
+}
+
+export async function submitMemberOciaInquiry(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ocia:plan');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await submitOciaInquiry(database, {
+    requestId: input?.requestId,
+    programId: input?.programId || input?.program_id,
+    planId: input?.planId || input?.plan_id,
+    consent: input?.consent === true,
+    consentVersion: input?.consentVersion || input?.consent_version,
+    messageSummary: input?.messageSummary || input?.message_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberOciaInquiry(result, {includeMessage: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

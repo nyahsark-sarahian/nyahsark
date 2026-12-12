@@ -7164,6 +7164,314 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       unresolved_review: false
     }
   })).response.status, 404);
+  const vacantOciaTopics = await call(env, '/api/app/ocia/topics', {token: buyer.token});
+  assert.equal(vacantOciaTopics.response.status, 200);
+  assert.equal(vacantOciaTopics.payload.state, 'empty');
+  assert.equal(vacantOciaTopics.payload.account_required, false);
+  assert.equal((await call(env, '/api/app/ocia/topics', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-top-00000001',
+      public_slug: 'what-is-the-mass-http',
+      title: 'What is the Mass?',
+      summary: 'A reviewed introduction to the Mass for seekers.',
+      sources_summary: 'Catechism excerpts for local testing.',
+      accessibility_formats: 'text, large-text'
+    }
+  })).response.status, 403);
+  const ociaTopic = await call(env, '/api/app/ocia/topics', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ocia-top-00000001',
+      public_slug: 'what-is-the-mass-http',
+      title: 'What is the Mass?',
+      summary: 'A reviewed introduction to the Mass for seekers.',
+      sources_summary: 'Catechism excerpts for local testing.',
+      accessibility_formats: 'text, large-text'
+    }
+  });
+  assert.equal(ociaTopic.response.status, 201);
+  assert.equal(ociaTopic.payload.status, 'PUBLISHED');
+  assert.equal(ociaTopic.payload.faith_inference, false);
+  const ociaTopicDetail = await call(
+    env,
+    `/api/app/ocia/topic?topic_id=${ociaTopic.payload.topic_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(ociaTopicDetail.response.status, 200);
+  assert.equal(ociaTopicDetail.payload.title, 'What is the Mass?');
+  const replayedOciaTopic = await call(env, '/api/app/ocia/topics', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ocia-top-00000001',
+      public_slug: 'what-is-the-mass-http',
+      title: 'What is the Mass?',
+      summary: 'A reviewed introduction to the Mass for seekers.',
+      sources_summary: 'Catechism excerpts for local testing.',
+      accessibility_formats: 'text, large-text'
+    }
+  });
+  assert.equal(replayedOciaTopic.response.status, 200);
+  assert.equal(replayedOciaTopic.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ocia/topics', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ocia-top-00000003',
+      public_slug: 'what-is-the-mass-http',
+      title: 'Duplicate topic',
+      summary: 'A reviewed introduction to the Mass for seekers.',
+      sources_summary: 'Catechism excerpts for local testing.',
+      accessibility_formats: 'text, large-text'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/ocia/topics', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ocia-top-00000004',
+      public_slug: 'what-is-the-mass-photo',
+      title: 'Photo topic',
+      summary: 'A reviewed introduction to the Mass for seekers.',
+      sources_summary: 'Catechism excerpts for local testing.',
+      accessibility_formats: 'text, large-text',
+      photo: 'topic.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(
+    env,
+    `/api/app/ocia/topic?topic_id=${ociaTopic.payload.topic_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/ocia/topic', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/topic?topic_id=ocia-top-missing-topic-000002', {token: buyer.token})).response.status, 404);
+  const vacantOciaPrograms = await call(env, '/api/app/ocia/programs', {token: buyer.token});
+  assert.equal(vacantOciaPrograms.response.status, 200);
+  assert.equal(vacantOciaPrograms.payload.state, 'empty');
+  assert.equal(vacantOciaPrograms.payload.location_retained, false);
+  assert.equal((await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-prg-00000001',
+      public_slug: 'demo-parish-ocia-http',
+      parish_label: 'HTTP Parish',
+      region_code: 'NY',
+      schedule_summary: 'Tuesday evenings',
+      accessibility_summary: 'Wheelchair accessible hall',
+      contact_summary: 'Coordinator contact on file'
+    }
+  })).response.status, 403);
+  const ociaProgram = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ocia-prg-00000001',
+      public_slug: 'demo-parish-ocia-http',
+      parish_label: 'HTTP Parish',
+      region_code: 'NY',
+      schedule_summary: 'Tuesday evenings',
+      accessibility_summary: 'Wheelchair accessible hall',
+      contact_summary: 'Coordinator contact on file'
+    }
+  });
+  assert.equal(ociaProgram.response.status, 201);
+  assert.equal(ociaProgram.payload.status, 'PUBLISHED');
+  const ociaProgramDetail = await call(
+    env,
+    `/api/app/ocia/program?program_id=${ociaProgram.payload.program_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(ociaProgramDetail.response.status, 200);
+  assert.equal(ociaProgramDetail.payload.parish_label, 'HTTP Parish');
+  const replayedOciaProgram = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ocia-prg-00000001',
+      public_slug: 'demo-parish-ocia-http',
+      parish_label: 'HTTP Parish',
+      region_code: 'NY',
+      schedule_summary: 'Tuesday evenings',
+      accessibility_summary: 'Wheelchair accessible hall',
+      contact_summary: 'Coordinator contact on file'
+    }
+  });
+  assert.equal(replayedOciaProgram.response.status, 200);
+  assert.equal(replayedOciaProgram.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ocia-prg-00000003',
+      public_slug: 'demo-parish-ocia-http',
+      parish_label: 'Duplicate parish',
+      region_code: 'NY',
+      schedule_summary: 'Tuesday evenings',
+      accessibility_summary: 'Wheelchair accessible hall',
+      contact_summary: 'Coordinator contact on file'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/ocia/program', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/program?program_id=ocia-prg-missing-program-0002', {token: buyer.token})).response.status, 404);
+  const vacantOciaPlans = await call(env, '/api/app/ocia/plans', {token: buyer.token});
+  assert.equal(vacantOciaPlans.response.status, 200);
+  assert.equal(vacantOciaPlans.payload.state, 'empty');
+  const ociaPlan = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-pln-00000001',
+      title: 'HTTP seeker plan',
+      language_preference: 'en',
+      accessibility_needs: 'Large text preferred',
+      interests: [ociaTopic.payload.topic_id]
+    }
+  });
+  assert.equal(ociaPlan.response.status, 201);
+  assert.equal(ociaPlan.payload.status, 'ACTIVE');
+  assert.equal(ociaPlan.payload.automatic_enrollment, false);
+  const ociaPlanDetail = await call(
+    env,
+    `/api/app/ocia/plan?plan_id=${ociaPlan.payload.plan_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(ociaPlanDetail.response.status, 200);
+  assert.equal(ociaPlanDetail.payload.interests.length, 1);
+  assert.equal('interests' in (await call(env, '/api/app/ocia/plans', {token: buyer.token})).payload.items[0], false);
+  const replayedOciaPlan = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-pln-00000001',
+      title: 'HTTP seeker plan',
+      language_preference: 'en',
+      accessibility_needs: 'Large text preferred',
+      interests: [ociaTopic.payload.topic_id]
+    }
+  });
+  assert.equal(replayedOciaPlan.response.status, 200);
+  assert.equal(replayedOciaPlan.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ocia/plan', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/plan?plan_id=ocia-pln-missing-plan-0000002', {token: buyer.token})).response.status, 404);
+  const vacantOciaInquiries = await call(env, '/api/app/ocia/inquiries', {token: buyer.token});
+  assert.equal(vacantOciaInquiries.response.status, 200);
+  assert.equal(vacantOciaInquiries.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/ocia/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-inq-00000002',
+      program_id: ociaProgram.payload.program_id,
+      consent: false,
+      message_summary: 'I would like to learn more.'
+    }
+  })).response.status, 400);
+  const ociaInquiry = await call(env, '/api/app/ocia/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-inq-00000001',
+      program_id: ociaProgram.payload.program_id,
+      plan_id: ociaPlan.payload.plan_id,
+      consent: true,
+      consent_version: 'consent-v1',
+      message_summary: 'I would like to learn more about OCIA at this parish.'
+    }
+  });
+  assert.equal(ociaInquiry.response.status, 201);
+  assert.equal(ociaInquiry.payload.status, 'SUBMITTED');
+  assert.equal(ociaInquiry.payload.automatic_enrollment, false);
+  const ociaInquiryDetail = await call(
+    env,
+    `/api/app/ocia/inquiry?inquiry_id=${ociaInquiry.payload.inquiry_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(ociaInquiryDetail.response.status, 200);
+  assert.equal(ociaInquiryDetail.payload.message_summary.includes('learn more about OCIA'), true);
+  assert.equal('message_summary' in (await call(env, '/api/app/ocia/inquiries', {token: buyer.token})).payload.items[0], false);
+  const replayedOciaInquiry = await call(env, '/api/app/ocia/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-inq-00000001',
+      program_id: ociaProgram.payload.program_id,
+      plan_id: ociaPlan.payload.plan_id,
+      consent: true,
+      consent_version: 'consent-v1',
+      message_summary: 'I would like to learn more about OCIA at this parish.'
+    }
+  });
+  assert.equal(replayedOciaInquiry.response.status, 200);
+  assert.equal(replayedOciaInquiry.payload.idempotent, true);
+  const clearedOciaPlan = await call(env, '/api/app/ocia/plans/clear', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-clr-00000001',
+      plan_id: ociaPlan.payload.plan_id
+    }
+  });
+  assert.equal(clearedOciaPlan.response.status, 201);
+  assert.equal(clearedOciaPlan.payload.status, 'CLEARED');
+  const replayedClearedOciaPlan = await call(env, '/api/app/ocia/plans/clear', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-clr-00000001',
+      plan_id: ociaPlan.payload.plan_id
+    }
+  });
+  assert.equal(replayedClearedOciaPlan.response.status, 200);
+  assert.equal(replayedClearedOciaPlan.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ocia/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-inq-00000003',
+      program_id: ociaProgram.payload.program_id,
+      consent: true,
+      message_summary: 'Hebrew storefront is refused.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/ocia/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-inq-00000004',
+      program_id: ociaProgram.payload.program_id,
+      consent: true,
+      message_summary: 'Photos are refused.',
+      photo: 'inquiry.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/inquiry', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/inquiry?inquiry_id=ocia-inq-missing-inquiry-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/plans?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-pln-00000004',
+      title: 'Extra query is refused.',
+      language_preference: 'en',
+      accessibility_needs: 'Large text preferred',
+      interests: [ociaTopic.payload.topic_id]
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/inquiries?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-inq-00000005',
+      program_id: ociaProgram.payload.program_id,
+      consent: true,
+      message_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

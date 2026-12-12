@@ -33,7 +33,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:schedule:read', 'app:schedule:request', 'app:schedule:publish',
     'app:tribunal:read', 'app:tribunal:submit', 'app:tribunal:publish',
     'app:translate:read', 'app:translate:work', 'app:translate:publish',
-    'app:health:read', 'app:health:research', 'app:health:publish'
+    'app:health:read', 'app:health:research', 'app:health:publish',
+    'app:ocia:read', 'app:ocia:plan', 'app:ocia:publish'
   ]),
   BUYER: Object.freeze([
     'app:home:read', 'app:buyer:read', 'app:cart:read', 'app:checkout:sandbox',
@@ -51,7 +52,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:schedule:read', 'app:schedule:request',
     'app:tribunal:read', 'app:tribunal:submit',
     'app:translate:read', 'app:translate:work',
-    'app:health:read', 'app:health:research'
+    'app:health:read', 'app:health:research',
+    'app:ocia:read', 'app:ocia:plan'
   ]),
   MAKER: Object.freeze([
     'app:home:read', 'app:maker:read', 'app:family:accept', 'app:artisan:workspace',
@@ -68,7 +70,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:schedule:read', 'app:schedule:request',
     'app:tribunal:read', 'app:tribunal:submit',
     'app:translate:read', 'app:translate:work',
-    'app:health:read', 'app:health:research'
+    'app:health:read', 'app:health:research',
+    'app:ocia:read', 'app:ocia:plan'
   ]),
   CONTRIBUTOR: Object.freeze([
     'app:home:read', 'app:contributor:read', 'app:family:accept', 'app:vault:read',
@@ -85,7 +88,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:schedule:read', 'app:schedule:request',
     'app:tribunal:read', 'app:tribunal:submit',
     'app:translate:read', 'app:translate:work',
-    'app:health:read', 'app:health:research'
+    'app:health:read', 'app:health:research',
+    'app:ocia:read', 'app:ocia:plan'
   ]),
   PARISH_OPERATOR: Object.freeze([
     'app:home:read', 'app:parish:read', 'app:family:accept',
@@ -102,7 +106,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:schedule:read', 'app:schedule:request',
     'app:tribunal:read', 'app:tribunal:submit',
     'app:translate:read', 'app:translate:work',
-    'app:health:read', 'app:health:research'
+    'app:health:read', 'app:health:research',
+    'app:ocia:read', 'app:ocia:plan'
   ]),
   REVIEWER: Object.freeze([
     'app:home:read', 'app:review:read', 'app:family:accept', 'app:marketplace:read',
@@ -119,7 +124,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:schedule:read', 'app:schedule:request',
     'app:tribunal:read', 'app:tribunal:submit',
     'app:translate:read', 'app:translate:work',
-    'app:health:read', 'app:health:research'
+    'app:health:read', 'app:health:research',
+    'app:ocia:read', 'app:ocia:plan'
   ]),
   SUPPORT: Object.freeze([
     'app:home:read', 'app:support:read', 'app:family:accept', 'app:marketplace:read',
@@ -136,7 +142,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:schedule:read', 'app:schedule:request',
     'app:tribunal:read', 'app:tribunal:submit',
     'app:translate:read', 'app:translate:work',
-    'app:health:read', 'app:health:research'
+    'app:health:read', 'app:health:research',
+    'app:ocia:read', 'app:ocia:plan'
   ])
 });
 

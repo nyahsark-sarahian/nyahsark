@@ -126,7 +126,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/ecclesiastical-translation/ecclesiastical-translation.js', import.meta.url), 'utf8');
   const healthcare = readFileSync(new URL('../../public/app/healthcare-ethics/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/healthcare-ethics/healthcare-ethics.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare;
+  const ocia = readFileSync(new URL('../../public/app/seeker-ocia/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/seeker-ocia/seeker-ocia.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -565,6 +567,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(healthcare, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(healthcare, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(healthcare), false);
+  assert.match(ocia, /\/api\/app\/ocia\/topics/);
+  assert.match(ocia, /\/api\/app\/ocia\/topic/);
+  assert.match(ocia, /\/api\/app\/ocia\/programs/);
+  assert.match(ocia, /\/api\/app\/ocia\/program/);
+  assert.match(ocia, /\/api\/app\/ocia\/plans/);
+  assert.match(ocia, /\/api\/app\/ocia\/inquiries/);
+  assert.match(ocia, /Faith is never inferred/);
+  assert.match(ocia, /Enrollment is not automatic/);
+  assert.match(ocia, /This is not autonomous theology/);
+  assert.match(ocia, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(ocia, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(ocia), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1913,6 +1927,55 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewHealthFinding.status, 200);
   assert.equal(new URL(observed.url).search, '?finding_id=hlth-fnd-finding-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/finding?foo=1'), env)).status, 404);
+  const ociaTopics = await proxyPublicRequest(request('/api/app/ocia/topics'), env);
+  assert.equal(ociaTopics.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/plans?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const ociaTopic = await proxyPublicRequest(
+    request('/api/app/ocia/topic?topic_id=ocia-top-topic-0000000000001'),
+    env
+  );
+  assert.equal(ociaTopic.status, 200);
+  assert.equal(new URL(observed.url).search, '?topic_id=ocia-top-topic-0000000000001');
+  const ociaPrograms = await proxyPublicRequest(request('/api/app/ocia/programs'), env);
+  assert.equal(ociaPrograms.status, 200);
+  const ociaProgram = await proxyPublicRequest(
+    request('/api/app/ocia/program?program_id=ocia-prg-program-0000000001'),
+    env
+  );
+  assert.equal(ociaProgram.status, 200);
+  assert.equal(new URL(observed.url).search, '?program_id=ocia-prg-program-0000000001');
+  const ociaPlans = await proxyPublicRequest(request('/api/app/ocia/plans'), env);
+  assert.equal(ociaPlans.status, 200);
+  const ociaPlan = await proxyPublicRequest(
+    request('/api/app/ocia/plan?plan_id=ocia-pln-plan-0000000000001'),
+    env
+  );
+  assert.equal(ociaPlan.status, 200);
+  assert.equal(new URL(observed.url).search, '?plan_id=ocia-pln-plan-0000000000001');
+  const ociaInquiries = await proxyPublicRequest(request('/api/app/ocia/inquiries'), env);
+  assert.equal(ociaInquiries.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/inquiries?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const ociaInquiry = await proxyPublicRequest(
+    request('/api/app/ocia/inquiry?inquiry_id=ocia-inq-inquiry-0000000001'),
+    env
+  );
+  assert.equal(ociaInquiry.status, 200);
+  assert.equal(new URL(observed.url).search, '?inquiry_id=ocia-inq-inquiry-0000000001');
+  const hebrewOciaInquiry = await proxyPublicRequest(
+    request('/api/app/ocia/inquiry?inquiry_id=ocia-inq-inquiry-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewOciaInquiry.status, 200);
+  assert.equal(new URL(observed.url).search, '?inquiry_id=ocia-inq-inquiry-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/inquiry?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

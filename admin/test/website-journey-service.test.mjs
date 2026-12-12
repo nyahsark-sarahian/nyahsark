@@ -163,6 +163,10 @@ import {
   getMemberHealthDirective,
   getMemberHealthFinding,
   getMemberHealthProject,
+  getMemberOciaInquiry,
+  getMemberOciaPlan,
+  getMemberOciaProgram,
+  getMemberOciaTopic,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -247,6 +251,10 @@ import {
   listMemberHealthDirectives,
   listMemberHealthFindings,
   listMemberHealthProjects,
+  listMemberOciaInquiries,
+  listMemberOciaPlans,
+  listMemberOciaPrograms,
+  listMemberOciaTopics,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -296,6 +304,11 @@ import {
   createMemberHealthProject,
   publishMemberHealthDirective,
   recordMemberHealthFinding,
+  clearMemberOciaPlan,
+  createMemberOciaPlan,
+  publishMemberOciaProgram,
+  publishMemberOciaTopic,
+  submitMemberOciaInquiry,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -5921,6 +5934,230 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberHealthFinding(DB, buyer, 'hlth-fnd-missing-finding-00002'),
+    (error) => error.status === 404
+  );
+  const vacantOciaTopics = await listMemberOciaTopics(DB, buyer);
+  assert.equal(vacantOciaTopics.state, 'empty');
+  assert.equal(vacantOciaTopics.account_required, false);
+  assert.equal(vacantOciaTopics.faith_inference, false);
+  assert.equal(vacantOciaTopics.can_publish, false);
+  await assert.rejects(
+    () => publishMemberOciaTopic(DB, buyer, {
+      requestId: 'journey-ocia-top-000001',
+      publicSlug: 'what-is-the-mass-journey',
+      title: 'What is the Mass?',
+      summary: 'A reviewed introduction to the Mass for seekers.',
+      sourcesSummary: 'Catechism excerpts for local testing.',
+      accessibilityFormats: 'text, large-text'
+    }),
+    (error) => error.status === 403
+  );
+  const ociaTopic = await publishMemberOciaTopic(DB, ownerReady, {
+    requestId: 'journey-ocia-top-000001',
+    publicSlug: 'what-is-the-mass-journey',
+    title: 'What is the Mass?',
+    summary: 'A reviewed introduction to the Mass for seekers.',
+    sourcesSummary: 'Catechism excerpts for local testing.',
+    accessibilityFormats: 'text, large-text'
+  });
+  assert.equal(ociaTopic.status, 'PUBLISHED');
+  assert.equal(ociaTopic.account_required, false);
+  assert.equal(ociaTopic.faith_inference, false);
+  assert.equal('content_hash' in ociaTopic, false);
+  const ociaTopicDetail = await getMemberOciaTopic(DB, buyer, ociaTopic.topic_id);
+  assert.equal(ociaTopicDetail.title, 'What is the Mass?');
+  const replayedOciaTopic = await publishMemberOciaTopic(DB, ownerReady, {
+    requestId: 'journey-ocia-top-000001',
+    publicSlug: 'what-is-the-mass-journey',
+    title: 'What is the Mass?',
+    summary: 'A reviewed introduction to the Mass for seekers.',
+    sourcesSummary: 'Catechism excerpts for local testing.',
+    accessibilityFormats: 'text, large-text'
+  });
+  assert.equal(replayedOciaTopic.idempotent, true);
+  await assert.rejects(
+    () => publishMemberOciaTopic(DB, ownerReady, {
+      requestId: 'journey-ocia-top-000003',
+      publicSlug: 'what-is-the-mass-journey',
+      title: 'Duplicate topic',
+      summary: 'A reviewed introduction to the Mass for seekers.',
+      sourcesSummary: 'Catechism excerpts for local testing.',
+      accessibilityFormats: 'text, large-text'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => publishMemberOciaTopic(DB, ownerReady, {
+      requestId: 'journey-ocia-top-000004',
+      publicSlug: 'what-is-the-mass-photo',
+      title: 'Photo topic',
+      summary: 'A reviewed introduction to the Mass for seekers.',
+      sourcesSummary: 'Catechism excerpts for local testing.',
+      accessibilityFormats: 'text, large-text',
+      photo: 'topic.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => listMemberOciaTopics(DB, buyer, null, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberOciaTopic(DB, buyer, 'ocia-top-missing-topic-000002'),
+    (error) => error.status === 404
+  );
+  const vacantOciaPrograms = await listMemberOciaPrograms(DB, buyer);
+  assert.equal(vacantOciaPrograms.state, 'empty');
+  assert.equal(vacantOciaPrograms.location_retained, false);
+  assert.equal(vacantOciaPrograms.browse_without_location, true);
+  await assert.rejects(
+    () => publishMemberOciaProgram(DB, buyer, {
+      requestId: 'journey-ocia-prg-000001',
+      publicSlug: 'demo-parish-ocia-journey',
+      parishLabel: 'Journey Parish',
+      regionCode: 'NY',
+      scheduleSummary: 'Tuesday evenings',
+      accessibilitySummary: 'Wheelchair accessible hall',
+      contactSummary: 'Coordinator contact on file'
+    }),
+    (error) => error.status === 403
+  );
+  const ociaProgram = await publishMemberOciaProgram(DB, ownerReady, {
+    requestId: 'journey-ocia-prg-000001',
+    publicSlug: 'demo-parish-ocia-journey',
+    parishLabel: 'Journey Parish',
+    regionCode: 'NY',
+    scheduleSummary: 'Tuesday evenings',
+    accessibilitySummary: 'Wheelchair accessible hall',
+    contactSummary: 'Coordinator contact on file'
+  });
+  assert.equal(ociaProgram.status, 'PUBLISHED');
+  assert.equal(ociaProgram.location_retained, false);
+  assert.equal(ociaProgram.distance_available, false);
+  const ociaProgramDetail = await getMemberOciaProgram(DB, buyer, ociaProgram.program_id);
+  assert.equal(ociaProgramDetail.parish_label, 'Journey Parish');
+  const replayedOciaProgram = await publishMemberOciaProgram(DB, ownerReady, {
+    requestId: 'journey-ocia-prg-000001',
+    publicSlug: 'demo-parish-ocia-journey',
+    parishLabel: 'Journey Parish',
+    regionCode: 'NY',
+    scheduleSummary: 'Tuesday evenings',
+    accessibilitySummary: 'Wheelchair accessible hall',
+    contactSummary: 'Coordinator contact on file'
+  });
+  assert.equal(replayedOciaProgram.idempotent, true);
+  await assert.rejects(
+    () => publishMemberOciaProgram(DB, ownerReady, {
+      requestId: 'journey-ocia-prg-000003',
+      publicSlug: 'demo-parish-ocia-journey',
+      parishLabel: 'Duplicate parish',
+      regionCode: 'NY',
+      scheduleSummary: 'Tuesday evenings',
+      accessibilitySummary: 'Wheelchair accessible hall',
+      contactSummary: 'Coordinator contact on file'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => getMemberOciaProgram(DB, buyer, 'ocia-prg-missing-program-0002'),
+    (error) => error.status === 404
+  );
+  const vacantOciaPlans = await listMemberOciaPlans(DB, buyer);
+  assert.equal(vacantOciaPlans.state, 'empty');
+  const ociaPlan = await createMemberOciaPlan(DB, buyer, {
+    requestId: 'journey-ocia-pln-000001',
+    title: 'Journey seeker plan',
+    languagePreference: 'en',
+    accessibilityNeeds: 'Large text preferred',
+    interests: [ociaTopic.topic_id]
+  });
+  assert.equal(ociaPlan.status, 'ACTIVE');
+  assert.equal(ociaPlan.automatic_enrollment, false);
+  assert.equal(ociaPlan.cross_parish_sharing, false);
+  assert.equal(ociaPlan.interests[0].why, 'Explicitly selected');
+  assert.equal('owner_subject' in ociaPlan, false);
+  const ociaPlanDetail = await getMemberOciaPlan(DB, buyer, ociaPlan.plan_id);
+  assert.equal(ociaPlanDetail.interests.length, 1);
+  assert.equal('interests' in (await listMemberOciaPlans(DB, buyer)).items[0], false);
+  const replayedOciaPlan = await createMemberOciaPlan(DB, buyer, {
+    requestId: 'journey-ocia-pln-000001',
+    title: 'Journey seeker plan',
+    languagePreference: 'en',
+    accessibilityNeeds: 'Large text preferred',
+    interests: [ociaTopic.topic_id]
+  });
+  assert.equal(replayedOciaPlan.idempotent, true);
+  await assert.rejects(
+    () => getMemberOciaPlan(DB, buyer, 'ocia-pln-missing-plan-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantOciaInquiries = await listMemberOciaInquiries(DB, buyer);
+  assert.equal(vacantOciaInquiries.state, 'empty');
+  await assert.rejects(
+    () => submitMemberOciaInquiry(DB, buyer, {
+      requestId: 'journey-ocia-inq-000002',
+      programId: ociaProgram.program_id,
+      consent: false,
+      messageSummary: 'I would like to learn more.'
+    }),
+    (error) => error.status === 400
+  );
+  const ociaInquiry = await submitMemberOciaInquiry(DB, buyer, {
+    requestId: 'journey-ocia-inq-000001',
+    programId: ociaProgram.program_id,
+    planId: ociaPlan.plan_id,
+    consent: true,
+    consentVersion: 'consent-v1',
+    messageSummary: 'I would like to learn more about OCIA at this parish.'
+  });
+  assert.equal(ociaInquiry.status, 'SUBMITTED');
+  assert.equal(ociaInquiry.automatic_enrollment, false);
+  assert.equal('requester_subject' in ociaInquiry, false);
+  const ociaInquiryDetail = await getMemberOciaInquiry(DB, buyer, ociaInquiry.inquiry_id);
+  assert.equal(ociaInquiryDetail.message_summary.includes('learn more about OCIA'), true);
+  assert.equal('message_summary' in (await listMemberOciaInquiries(DB, buyer)).items[0], false);
+  const replayedOciaInquiry = await submitMemberOciaInquiry(DB, buyer, {
+    requestId: 'journey-ocia-inq-000001',
+    programId: ociaProgram.program_id,
+    planId: ociaPlan.plan_id,
+    consent: true,
+    consentVersion: 'consent-v1',
+    messageSummary: 'I would like to learn more about OCIA at this parish.'
+  });
+  assert.equal(replayedOciaInquiry.idempotent, true);
+  const clearedOciaPlan = await clearMemberOciaPlan(DB, buyer, {
+    requestId: 'journey-ocia-clr-000001',
+    planId: ociaPlan.plan_id
+  });
+  assert.equal(clearedOciaPlan.status, 'CLEARED');
+  assert.deepEqual(clearedOciaPlan.interests, []);
+  const replayedClearedOciaPlan = await clearMemberOciaPlan(DB, buyer, {
+    requestId: 'journey-ocia-clr-000001',
+    planId: ociaPlan.plan_id
+  });
+  assert.equal(replayedClearedOciaPlan.idempotent, true);
+  await assert.rejects(
+    () => submitMemberOciaInquiry(DB, buyer, {
+      requestId: 'journey-ocia-inq-000003',
+      programId: ociaProgram.program_id,
+      consent: true,
+      messageSummary: 'Hebrew storefront is refused.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberOciaInquiry(DB, buyer, {
+      requestId: 'journey-ocia-inq-000004',
+      programId: ociaProgram.program_id,
+      consent: true,
+      messageSummary: 'Photos are refused.',
+      photo: 'inquiry.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberOciaInquiry(DB, buyer, 'ocia-inq-missing-inquiry-00002'),
     (error) => error.status === 404
   );
 });

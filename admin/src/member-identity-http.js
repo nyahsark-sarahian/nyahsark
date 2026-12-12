@@ -292,6 +292,19 @@ import {
   listMemberHealthProjects,
   publishMemberHealthDirective,
   recordMemberHealthFinding,
+  clearMemberOciaPlan,
+  createMemberOciaPlan,
+  getMemberOciaInquiry,
+  getMemberOciaPlan,
+  getMemberOciaProgram,
+  getMemberOciaTopic,
+  listMemberOciaInquiries,
+  listMemberOciaPlans,
+  listMemberOciaPrograms,
+  listMemberOciaTopics,
+  publishMemberOciaProgram,
+  publishMemberOciaTopic,
+  submitMemberOciaInquiry,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -546,7 +559,16 @@ const MEMBER_PATHS = new Set([
   '/api/app/healthcare-ethics/directives',
   '/api/app/healthcare-ethics/directive',
   '/api/app/healthcare-ethics/findings',
-  '/api/app/healthcare-ethics/finding'
+  '/api/app/healthcare-ethics/finding',
+  '/api/app/ocia/topics',
+  '/api/app/ocia/topic',
+  '/api/app/ocia/programs',
+  '/api/app/ocia/program',
+  '/api/app/ocia/plans',
+  '/api/app/ocia/plan',
+  '/api/app/ocia/plans/clear',
+  '/api/app/ocia/inquiries',
+  '/api/app/ocia/inquiry'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -695,7 +717,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/healthcare-ethics/project',
   '/api/app/healthcare-ethics/directive',
   '/api/app/healthcare-ethics/directives',
-  '/api/app/healthcare-ethics/finding'
+  '/api/app/healthcare-ethics/finding',
+  '/api/app/ocia/topic',
+  '/api/app/ocia/topics',
+  '/api/app/ocia/program',
+  '/api/app/ocia/programs',
+  '/api/app/ocia/plan',
+  '/api/app/ocia/inquiry'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -781,7 +809,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/healthcare-ethics/project',
   '/api/app/healthcare-ethics/directive',
   '/api/app/healthcare-ethics/directives',
-  '/api/app/healthcare-ethics/finding'
+  '/api/app/healthcare-ethics/finding',
+  '/api/app/ocia/topic',
+  '/api/app/ocia/topics',
+  '/api/app/ocia/program',
+  '/api/app/ocia/programs',
+  '/api/app/ocia/plan',
+  '/api/app/ocia/inquiry'
 ]);
 
 function equalSecret(provided, expected) {
@@ -4076,6 +4110,189 @@ async function dispatchMember(request, env, url) {
       findingSummary: body.finding_summary,
       uncertaintyNote: body.uncertainty_note,
       unresolvedReview: body.unresolved_review,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ocia/topics') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberOciaTopics(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ocia/topic') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberOciaTopic(
+      env.DB,
+      principal,
+      url.searchParams.get('topic_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ocia/topics') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberOciaTopic(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      summary: body.summary,
+      sourcesSummary: body.sources_summary,
+      accessibilityFormats: body.accessibility_formats,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ocia/programs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberOciaPrograms(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ocia/program') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberOciaProgram(
+      env.DB,
+      principal,
+      url.searchParams.get('program_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ocia/programs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberOciaProgram(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      parishLabel: body.parish_label,
+      regionCode: body.region_code,
+      scheduleSummary: body.schedule_summary,
+      accessibilitySummary: body.accessibility_summary,
+      contactSummary: body.contact_summary,
+      verifiedAt: body.verified_at,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ocia/plans') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberOciaPlans(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ocia/plan') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberOciaPlan(
+      env.DB,
+      principal,
+      url.searchParams.get('plan_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ocia/plans') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberOciaPlan(env.DB, principal, {
+      requestId: body.request_id,
+      title: body.title,
+      languagePreference: body.language_preference,
+      accessibilityNeeds: body.accessibility_needs,
+      interests: body.interests,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ocia/plans/clear') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await clearMemberOciaPlan(env.DB, principal, {
+      requestId: body.request_id,
+      planId: body.plan_id,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ocia/inquiries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberOciaInquiries(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ocia/inquiry') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberOciaInquiry(
+      env.DB,
+      principal,
+      url.searchParams.get('inquiry_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ocia/inquiries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberOciaInquiry(env.DB, principal, {
+      requestId: body.request_id,
+      programId: body.program_id,
+      planId: body.plan_id,
+      consent: body.consent,
+      consentVersion: body.consent_version,
+      messageSummary: body.message_summary,
       photo: body.photo,
       image: body.image,
       file: body.file,

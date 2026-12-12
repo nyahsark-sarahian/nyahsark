@@ -172,7 +172,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/evangelization/evangelization.js', import.meta.url), 'utf8');
   const vocationPages = readFileSync(new URL('../../public/app/vocation-resources/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/vocation-resources/vocation-resources.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages + vocationPages;
+  const adorationPages = readFileSync(new URL('../../public/app/adoration-scheduler/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/adoration-scheduler/adoration-scheduler.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages + vocationPages + adorationPages;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -885,6 +887,20 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vocationPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(vocationPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(vocationPages), false);
+  assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/schedules/);
+  assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/schedule/);
+  assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/commitments/);
+  assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/preferences/);
+  assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/reminders/);
+  assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/substitutes/);
+  assert.match(adorationPages, /Capacity is one/);
+  assert.match(adorationPages, /Public rosters are never shown/);
+  assert.match(adorationPages, /This is not emergency dispatch/);
+  assert.match(adorationPages, /This is not live email/);
+  assert.match(adorationPages, /This is not autonomous theology/);
+  assert.match(adorationPages, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(adorationPages, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(adorationPages), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -3350,6 +3366,52 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?path_id=voc-pth-path-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/path?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/paths?foo=1', {method: 'POST'}), env)).status, 404);
+  const adorationListProxy = await proxyPublicRequest(request('/api/app/adoration-scheduler/schedules'), env);
+  assert.equal(adorationListProxy.status, 200);
+  const adorationScheduleRow = await proxyPublicRequest(
+    request('/api/app/adoration-scheduler/schedule?schedule_id=ado-sch-schedule-00000001'),
+    env
+  );
+  assert.equal(adorationScheduleRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?schedule_id=ado-sch-schedule-00000001');
+  const adorationCommitmentRow = await proxyPublicRequest(
+    request('/api/app/adoration-scheduler/commitment?commitment_id=ado-cmt-commitment-00001'),
+    env
+  );
+  assert.equal(adorationCommitmentRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?commitment_id=ado-cmt-commitment-00001');
+  const adorationPreferenceRow = await proxyPublicRequest(
+    request('/api/app/adoration-scheduler/preference?preference_id=ado-prf-preference-00001'),
+    env
+  );
+  assert.equal(adorationPreferenceRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?preference_id=ado-prf-preference-00001');
+  const adorationReminderRow = await proxyPublicRequest(
+    request('/api/app/adoration-scheduler/reminder?reminder_id=ado-rmd-reminder-0000001'),
+    env
+  );
+  assert.equal(adorationReminderRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?reminder_id=ado-rmd-reminder-0000001');
+  const adorationSubstituteRow = await proxyPublicRequest(
+    request('/api/app/adoration-scheduler/substitute?substitute_request_id=ado-sub-substitute-00001'),
+    env
+  );
+  assert.equal(adorationSubstituteRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?substitute_request_id=ado-sub-substitute-00001');
+  const adorationOfferRow = await proxyPublicRequest(
+    request('/api/app/adoration-scheduler/offer?offer_id=ado-off-offer-0000000001'),
+    env
+  );
+  assert.equal(adorationOfferRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?offer_id=ado-off-offer-0000000001');
+  const hebrewAdoration = await proxyPublicRequest(
+    request('/api/app/adoration-scheduler/schedule?schedule_id=ado-sch-schedule-00000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewAdoration.status, 200);
+  assert.equal(new URL(observed.url).search, '?schedule_id=ado-sch-schedule-00000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedule?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedules?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

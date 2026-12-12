@@ -574,6 +574,18 @@ function publicRoute(pathname, method) {
       '/api/app/vocation-resources/inquiries': ['GET', 'POST'],
       '/api/app/vocation-resources/inquiry': ['GET'],
       '/api/app/vocation-resources/acknowledge': ['POST'],
+      '/api/app/adoration-scheduler/schedules': ['GET', 'POST'],
+      '/api/app/adoration-scheduler/schedule': ['GET'],
+      '/api/app/adoration-scheduler/commitments': ['GET', 'POST'],
+      '/api/app/adoration-scheduler/commitment': ['GET'],
+      '/api/app/adoration-scheduler/preferences': ['GET', 'POST'],
+      '/api/app/adoration-scheduler/preference': ['GET'],
+      '/api/app/adoration-scheduler/reminders': ['GET', 'POST'],
+      '/api/app/adoration-scheduler/reminder': ['GET'],
+      '/api/app/adoration-scheduler/substitutes': ['GET', 'POST'],
+      '/api/app/adoration-scheduler/substitute': ['GET'],
+      '/api/app/adoration-scheduler/offers': ['GET', 'POST'],
+      '/api/app/adoration-scheduler/offer': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1200,7 +1212,13 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/vocation-resources/path',
       '/api/app/vocation-resources/community',
       '/api/app/vocation-resources/director',
-      '/api/app/vocation-resources/inquiry'
+      '/api/app/vocation-resources/inquiry',
+      '/api/app/adoration-scheduler/schedule',
+      '/api/app/adoration-scheduler/commitment',
+      '/api/app/adoration-scheduler/preference',
+      '/api/app/adoration-scheduler/reminder',
+      '/api/app/adoration-scheduler/substitute',
+      '/api/app/adoration-scheduler/offer'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3412,7 +3430,13 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/vocation-resources/path': 'path_id',
     '/api/app/vocation-resources/community': 'community_id',
     '/api/app/vocation-resources/director': 'director_id',
-    '/api/app/vocation-resources/inquiry': 'inquiry_id'
+    '/api/app/vocation-resources/inquiry': 'inquiry_id',
+    '/api/app/adoration-scheduler/schedule': 'schedule_id',
+    '/api/app/adoration-scheduler/commitment': 'commitment_id',
+    '/api/app/adoration-scheduler/preference': 'preference_id',
+    '/api/app/adoration-scheduler/reminder': 'reminder_id',
+    '/api/app/adoration-scheduler/substitute': 'substitute_request_id',
+    '/api/app/adoration-scheduler/offer': 'offer_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

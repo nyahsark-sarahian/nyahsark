@@ -670,6 +670,24 @@ import {
   registerMemberVocationCommunity,
   registerMemberVocationDirector,
   submitMemberVocationInquiry,
+  acceptMemberAdorationSubstitute,
+  getMemberAdorationCommitment,
+  getMemberAdorationOffer,
+  getMemberAdorationPreference,
+  getMemberAdorationReminder,
+  getMemberAdorationSchedule,
+  getMemberAdorationSubstitute,
+  listMemberAdorationCommitments,
+  listMemberAdorationOffers,
+  listMemberAdorationPreferences,
+  listMemberAdorationReminders,
+  listMemberAdorationSchedules,
+  listMemberAdorationSubstitutes,
+  openMemberAdorationSchedule,
+  queueMemberAdorationReminder,
+  requestMemberAdorationSubstitute,
+  reserveMemberAdorationHour,
+  setMemberAdorationPreference,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -10860,6 +10878,233 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberVocationPath(DB, buyer, 'voc-pth-missing-path-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantAdorationSchedules = await listMemberAdorationSchedules(DB, buyer);
+  assert.equal(vacantAdorationSchedules.state, 'empty');
+  assert.equal(vacantAdorationSchedules.public_roster, false);
+  assert.equal(vacantAdorationSchedules.emergency_dispatch, false);
+  assert.equal(vacantAdorationSchedules.live_email, false);
+  assert.equal(vacantAdorationSchedules.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  const adorationScheduleJrny = await openMemberAdorationSchedule(DB, ownerReady, {
+    requestId: 'journey-ado-sch-0000001',
+    publicSlug: 'friday-noon-jrny',
+    title: 'Friday noon adoration',
+    hourLabel: 'Friday 12:00',
+    timezoneLabel: 'America/New_York'
+  });
+  assert.equal(adorationScheduleJrny.status, 'OPEN');
+  assert.equal(adorationScheduleJrny.capacity, 1);
+  assert.equal(adorationScheduleJrny.public_roster, false);
+  assert.match(adorationScheduleJrny.schedule_id, /^ado-sch-/);
+  const replayedAdorationSchedule = await openMemberAdorationSchedule(DB, ownerReady, {
+    requestId: 'journey-ado-sch-0000001',
+    publicSlug: 'friday-noon-jrny',
+    title: 'Friday noon adoration',
+    hourLabel: 'Friday 12:00',
+    timezoneLabel: 'America/New_York'
+  });
+  assert.equal(replayedAdorationSchedule.idempotent, true);
+  const adorationScheduleDetail = await getMemberAdorationSchedule(DB, buyer, adorationScheduleJrny.schedule_id);
+  assert.equal(adorationScheduleDetail.hour_label, 'Friday 12:00');
+  assert.equal('hour_label' in (await listMemberAdorationSchedules(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => openMemberAdorationSchedule(DB, buyer, {
+      requestId: 'journey-ado-sch-0000003',
+      publicSlug: 'buyer-hour-jrny',
+      title: 'Buyer cannot open',
+      hourLabel: 'Saturday 12:00',
+      timezoneLabel: 'America/New_York'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => openMemberAdorationSchedule(DB, ownerReady, {
+      requestId: 'journey-ado-sch-0000004',
+      publicSlug: 'capacity-two-jrny',
+      title: 'Capacity two is refused',
+      hourLabel: 'Sunday 12:00',
+      timezoneLabel: 'America/New_York',
+      capacity: 2
+    }),
+    (error) => error.status === 400
+  );
+  const adorationCommitmentJrny = await reserveMemberAdorationHour(DB, buyer, {
+    requestId: 'journey-ado-cmt-0000001',
+    scheduleId: adorationScheduleJrny.schedule_id
+  });
+  assert.equal(adorationCommitmentJrny.status, 'RESERVED');
+  assert.equal(adorationCommitmentJrny.confirmation, true);
+  assert.equal(adorationCommitmentJrny.self, true);
+  assert.match(adorationCommitmentJrny.commitment_id, /^ado-cmt-/);
+  const adorationCommitmentDetail = await getMemberAdorationCommitment(DB, buyer, adorationCommitmentJrny.commitment_id);
+  assert.equal(adorationCommitmentDetail.schedule_id, adorationScheduleJrny.schedule_id);
+  assert.equal('schedule_id' in (await listMemberAdorationCommitments(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => reserveMemberAdorationHour(DB, contributor, {
+      requestId: 'journey-ado-cmt-0000003',
+      scheduleId: adorationScheduleJrny.schedule_id
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberAdorationCommitment(DB, contributor, adorationCommitmentJrny.commitment_id),
+    (error) => error.status === 404
+  );
+  const adorationPreferenceJrny = await setMemberAdorationPreference(DB, buyer, {
+    requestId: 'journey-ado-prf-0000001',
+    channelLabel: 'IN_APP',
+    timingLabel: '24h-before',
+    timezoneLabel: 'America/New_York',
+    consentGiven: true
+  });
+  assert.equal(adorationPreferenceJrny.status, 'ACTIVE');
+  assert.equal(adorationPreferenceJrny.consent_given, true);
+  assert.equal(adorationPreferenceJrny.live_email, false);
+  assert.match(adorationPreferenceJrny.preference_id, /^ado-prf-/);
+  const replayedAdorationPreference = await setMemberAdorationPreference(DB, buyer, {
+    requestId: 'journey-ado-prf-0000001',
+    channelLabel: 'IN_APP',
+    timingLabel: '24h-before',
+    timezoneLabel: 'America/New_York',
+    consentGiven: true
+  });
+  assert.equal(replayedAdorationPreference.idempotent, true);
+  const adorationPreferenceDetail = await getMemberAdorationPreference(DB, buyer, adorationPreferenceJrny.preference_id);
+  assert.equal(adorationPreferenceDetail.timing_label, '24h-before');
+  assert.equal('timing_label' in (await listMemberAdorationPreferences(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => setMemberAdorationPreference(DB, buyer, {
+      requestId: 'journey-ado-prf-0000003',
+      channelLabel: 'IN_APP',
+      timingLabel: '24h-before',
+      timezoneLabel: 'America/New_York',
+      consentGiven: false
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => setMemberAdorationPreference(DB, buyer, {
+      requestId: 'journey-ado-prf-0000004',
+      channelLabel: 'EMAIL',
+      timingLabel: '24h-before',
+      timezoneLabel: 'America/New_York',
+      consentGiven: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => queueMemberAdorationReminder(DB, buyer, {
+      requestId: 'journey-ado-rmd-0000003',
+      commitmentId: adorationCommitmentJrny.commitment_id,
+      preferenceId: adorationPreferenceJrny.preference_id,
+      genericMessage: 'Upcoming adoration hour reminder'
+    }),
+    (error) => error.status === 403
+  );
+  const adorationReminderJrny = await queueMemberAdorationReminder(DB, ownerReady, {
+    requestId: 'journey-ado-rmd-0000001',
+    commitmentId: adorationCommitmentJrny.commitment_id,
+    preferenceId: adorationPreferenceJrny.preference_id,
+    genericMessage: 'Upcoming adoration hour reminder'
+  });
+  assert.equal(adorationReminderJrny.status, 'QUEUED');
+  assert.equal(adorationReminderJrny.live_email, false);
+  assert.match(adorationReminderJrny.reminder_id, /^ado-rmd-/);
+  const replayedAdorationReminder = await queueMemberAdorationReminder(DB, ownerReady, {
+    requestId: 'journey-ado-rmd-0000001',
+    commitmentId: adorationCommitmentJrny.commitment_id,
+    preferenceId: adorationPreferenceJrny.preference_id,
+    genericMessage: 'Upcoming adoration hour reminder'
+  });
+  assert.equal(replayedAdorationReminder.idempotent, true);
+  const adorationReminderDetail = await getMemberAdorationReminder(DB, buyer, adorationReminderJrny.reminder_id);
+  assert.equal(adorationReminderDetail.generic_message, 'Upcoming adoration hour reminder');
+  assert.equal('generic_message' in (await listMemberAdorationReminders(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => requestMemberAdorationSubstitute(DB, buyer, {
+      requestId: 'journey-ado-sub-0000002',
+      commitmentId: adorationCommitmentJrny.commitment_id,
+      publicIdentityExposed: true
+    }),
+    (error) => error.status === 400
+  );
+  const adorationSubstituteJrny = await requestMemberAdorationSubstitute(DB, buyer, {
+    requestId: 'journey-ado-sub-0000001',
+    commitmentId: adorationCommitmentJrny.commitment_id
+  });
+  assert.equal(adorationSubstituteJrny.status, 'OPEN');
+  assert.equal(adorationSubstituteJrny.public_identity_exposed, false);
+  assert.match(adorationSubstituteJrny.substitute_request_id, /^ado-sub-/);
+  const replayedAdorationSubstitute = await requestMemberAdorationSubstitute(DB, buyer, {
+    requestId: 'journey-ado-sub-0000001',
+    commitmentId: adorationCommitmentJrny.commitment_id
+  });
+  assert.equal(replayedAdorationSubstitute.idempotent, true);
+  const adorationSubstituteDetail = await getMemberAdorationSubstitute(DB, contributor, adorationSubstituteJrny.substitute_request_id);
+  assert.equal(adorationSubstituteDetail.commitment_id, adorationCommitmentJrny.commitment_id);
+  assert.equal('requester_subject' in (await listMemberAdorationSubstitutes(DB, contributor)).items[0], false);
+  const adorationOfferJrny = await acceptMemberAdorationSubstitute(DB, contributor, {
+    requestId: 'journey-ado-off-0000001',
+    substituteRequestId: adorationSubstituteJrny.substitute_request_id
+  });
+  assert.equal(adorationOfferJrny.status, 'ACCEPTED');
+  assert.equal(adorationOfferJrny.self, true);
+  assert.match(adorationOfferJrny.offer_id, /^ado-off-/);
+  await assert.rejects(
+    () => getMemberAdorationCommitment(DB, buyer, adorationCommitmentJrny.commitment_id),
+    (error) => error.status === 404
+  );
+  const coveredAdorationHour = await getMemberAdorationCommitment(DB, contributor, adorationCommitmentJrny.commitment_id);
+  assert.equal(coveredAdorationHour.status, 'COVERED');
+  const adorationOfferDetail = await getMemberAdorationOffer(DB, contributor, adorationOfferJrny.offer_id);
+  assert.equal(adorationOfferDetail.substitute_request_id, adorationSubstituteJrny.substitute_request_id);
+  assert.equal('volunteer_subject' in (await listMemberAdorationOffers(DB, contributor)).items[0], false);
+  await assert.rejects(
+    () => openMemberAdorationSchedule(DB, ownerReady, {
+      requestId: 'journey-ado-sch-0000005',
+      publicSlug: 'photo-hour-jrny',
+      title: 'Photo is refused',
+      hourLabel: 'Monday 12:00',
+      timezoneLabel: 'America/New_York',
+      photo: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => openMemberAdorationSchedule(DB, ownerReady, {
+      requestId: 'journey-ado-sch-0000006',
+      publicSlug: 'hebrew-hour-jrny',
+      title: 'Hebrew is refused',
+      hourLabel: 'Tuesday 12:00',
+      timezoneLabel: 'America/New_York',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => openMemberAdorationSchedule(DB, ownerReady, {
+      requestId: 'journey-ado-sch-0000007',
+      publicSlug: 'confession-hour-jrny',
+      title: 'This records a confession of a living person.',
+      hourLabel: 'Wednesday 12:00',
+      timezoneLabel: 'America/New_York'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => openMemberAdorationSchedule(DB, ownerReady, {
+      requestId: 'journey-ado-sch-0000008',
+      publicSlug: 'autonomous-hour-jrny',
+      title: 'Autonomous theology is refused.',
+      hourLabel: 'Thursday 12:00',
+      timezoneLabel: 'America/New_York',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberAdorationSchedule(DB, buyer, 'ado-sch-missing-hour-0000002'),
     (error) => error.status === 404
   );
 });

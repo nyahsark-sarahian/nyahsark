@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Eucharistic adoration scheduler for capacity-one hours, queued consented reminders, and private substitutes. Rosters stay private. Emergency dispatch is off.">
+  <title>Eucharistic adoration scheduler | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-adoration-scheduler">
+  <a class="skip" href="#workspace">Skip to adoration scheduler</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/vocation-resources">Vocation resources</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 47 · Sandbox</p>
+    <h1>Eucharistic adoration scheduler</h1>
+    <p class="help">Reserve a capacity-one adoration hour, queue consented generic reminders, and request a private substitute. Public rosters are never shown. Outcomes are never scored. This is not emergency dispatch. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading adoration scheduler…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading adoration scheduler…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="schedule-form" class="panel" hidden>
+      <h2>Open an adoration hour</h2>
+      <p>Owner-only. Capacity is one. Overbooking is refused.</p>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Title <input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Hour <input name="hour_label" type="text" required minlength="1" maxlength="120"></label>
+      <label>Timezone <input name="timezone_label" type="text" required minlength="1" maxlength="80" value="America/New_York"></label>
+      <button class="button" type="submit">Open schedule</button>
+    </form>
+    <form id="reserve-form" class="panel" hidden>
+      <h2>Reserve an hour</h2>
+      <label>Schedule id <input name="schedule_id" type="text" required minlength="8" maxlength="80"></label>
+      <button class="button" type="submit">Reserve hour</button>
+    </form>
+    <section id="schedule-list" class="panel" data-state="empty">
+      <h2>Schedules</h2>
+      <p id="schedule-list-copy" data-surface-copy>No open adoration hours are listed. Capacity is one.</p>
+    </section>
+    <section id="schedule-result" class="panel" data-state="empty">
+      <h2>Schedule</h2>
+      <p id="schedule-result-copy" data-surface-copy>No schedule is open.</p>
+    </section>
+    <section id="commitment-list" class="panel" data-state="empty">
+      <h2>Commitments</h2>
+      <p id="commitment-list-copy" data-surface-copy>No reserved hours are listed. Public rosters are never shown.</p>
+    </section>
+    <section id="commitment-result" class="panel" data-state="empty">
+      <h2>Commitment</h2>
+      <p id="commitment-result-copy" data-surface-copy>No commitment is open.</p>
+    </section>
+    <form id="preference-form" class="panel" hidden>
+      <h2>Set a reminder preference</h2>
+      <p>Reminders are queued generic notices. This is not live email.</p>
+      <label>Channel <input name="channel_label" type="text" required minlength="1" maxlength="80" value="IN_APP"></label>
+      <label>Timing <input name="timing_label" type="text" required minlength="1" maxlength="80" value="24h-before"></label>
+      <label>Timezone <input name="timezone_label" type="text" required minlength="1" maxlength="80" value="America/New_York"></label>
+      <button class="button" type="submit">Save preference</button>
+    </form>
+    <form id="reminder-form" class="panel" hidden>
+      <h2>Queue a reminder</h2>
+      <p>Owner-only. Status is QUEUED. Email is not sent.</p>
+      <label>Commitment id <input name="commitment_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Preference id <input name="preference_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Generic message <textarea name="generic_message" required minlength="1" maxlength="400">Upcoming adoration hour reminder</textarea></label>
+      <button class="button" type="submit">Queue reminder</button>
+    </form>
+    <section id="preference-list" class="panel" data-state="empty">
+      <h2>Preferences</h2>
+      <p id="preference-list-copy" data-surface-copy>No reminder preferences are listed. This is not live email.</p>
+    </section>
+    <section id="preference-result" class="panel" data-state="empty">
+      <h2>Preference</h2>
+      <p id="preference-result-copy" data-surface-copy>No preference is open.</p>
+    </section>
+    <section id="reminder-list" class="panel" data-state="empty">
+      <h2>Reminders</h2>
+      <p id="reminder-list-copy" data-surface-copy>No queued reminders are listed. This is not live email.</p>
+    </section>
+    <section id="reminder-result" class="panel" data-state="empty">
+      <h2>Reminder</h2>
+      <p id="reminder-result-copy" data-surface-copy>No reminder is open.</p>
+    </section>
+    <form id="substitute-form" class="panel" hidden>
+      <h2>Request a substitute</h2>
+      <p>Public identity is never exposed.</p>
+      <label>Commitment id <input name="commitment_id" type="text" required minlength="8" maxlength="80"></label>
+      <button class="button" type="submit">Request substitute</button>
+    </form>
+    <form id="offer-form" class="panel" hidden>
+      <h2>Accept a substitute offer</h2>
+      <label>Substitute request id <input name="substitute_request_id" type="text" required minlength="8" maxlength="80"></label>
+      <button class="button" type="submit">Accept substitute</button>
+    </form>
+    <section id="substitute-list" class="panel" data-state="empty">
+      <h2>Substitute requests</h2>
+      <p id="substitute-list-copy" data-surface-copy>No substitute requests are listed. Public identity is never exposed.</p>
+    </section>
+    <section id="substitute-result" class="panel" data-state="empty">
+      <h2>Substitute request</h2>
+      <p id="substitute-result-copy" data-surface-copy>No substitute request is open.</p>
+    </section>
+    <section id="offer-list" class="panel" data-state="empty">
+      <h2>Offers</h2>
+      <p id="offer-list-copy" data-surface-copy>No substitute offers are listed.</p>
+    </section>
+    <section id="offer-result" class="panel" data-state="empty">
+      <h2>Offer</h2>
+      <p id="offer-result-copy" data-surface-copy>No offer is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/adoration-scheduler/adoration-scheduler.js"></script>
+</body>
+</html>

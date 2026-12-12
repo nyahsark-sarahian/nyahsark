@@ -12554,6 +12554,298 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
     }
   })).response.status, 404);
+  const vacantAdorationHttp = await call(env, '/api/app/adoration-scheduler/schedules', {token: buyer.token});
+  assert.equal(vacantAdorationHttp.response.status, 200);
+  assert.equal(vacantAdorationHttp.payload.state, 'empty');
+  assert.equal(vacantAdorationHttp.payload.public_roster, false);
+  assert.equal(vacantAdorationHttp.payload.live_email, false);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ado-sch-000000003',
+      public_slug: 'buyer-hour-http',
+      title: 'Buyer cannot open',
+      hour_label: 'Saturday 12:00',
+      timezone_label: 'America/New_York'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ado-sch-000000004',
+      public_slug: 'capacity-two-http',
+      title: 'Capacity two is refused',
+      hour_label: 'Sunday 12:00',
+      timezone_label: 'America/New_York',
+      capacity: 2
+    }
+  })).response.status, 400);
+  const adorationScheduleHttp = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ado-sch-000000001',
+      public_slug: 'friday-noon-http',
+      title: 'Friday noon adoration',
+      hour_label: 'Friday 12:00',
+      timezone_label: 'America/New_York'
+    }
+  });
+  assert.equal(adorationScheduleHttp.response.status, 201);
+  assert.equal(adorationScheduleHttp.payload.status, 'OPEN');
+  assert.equal(adorationScheduleHttp.payload.capacity, 1);
+  assert.match(adorationScheduleHttp.payload.schedule_id, /^ado-sch-/);
+  const adorationScheduleReplay = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ado-sch-000000001',
+      public_slug: 'friday-noon-http',
+      title: 'Friday noon adoration',
+      hour_label: 'Friday 12:00',
+      timezone_label: 'America/New_York'
+    }
+  });
+  assert.equal(adorationScheduleReplay.response.status, 200);
+  assert.equal(adorationScheduleReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/adoration-scheduler/schedule?schedule_id=${adorationScheduleHttp.payload.schedule_id}`,
+    {token: buyer.token}
+  )).payload.hour_label, 'Friday 12:00');
+  assert.equal('hour_label' in (await call(env, '/api/app/adoration-scheduler/schedules', {token: buyer.token})).payload.items[0], false);
+  const adorationCommitmentHttp = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ado-cmt-000000001',
+      schedule_id: adorationScheduleHttp.payload.schedule_id
+    }
+  });
+  assert.equal(adorationCommitmentHttp.response.status, 201);
+  assert.equal(adorationCommitmentHttp.payload.status, 'RESERVED');
+  assert.equal(adorationCommitmentHttp.payload.confirmation, true);
+  assert.match(adorationCommitmentHttp.payload.commitment_id, /^ado-cmt-/);
+  assert.equal((await call(
+    env,
+    `/api/app/adoration-scheduler/commitment?commitment_id=${adorationCommitmentHttp.payload.commitment_id}`,
+    {token: buyer.token}
+  )).payload.schedule_id, adorationScheduleHttp.payload.schedule_id);
+  assert.equal('schedule_id' in (await call(env, '/api/app/adoration-scheduler/commitments', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-ado-cmt-000000003',
+      schedule_id: adorationScheduleHttp.payload.schedule_id
+    }
+  })).response.status, 400);
+  assert.equal((await call(
+    env,
+    `/api/app/adoration-scheduler/commitment?commitment_id=${adorationCommitmentHttp.payload.commitment_id}`,
+    {token: contributor.token}
+  )).response.status, 404);
+  const adorationPreferenceHttp = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ado-prf-000000001',
+      channel_label: 'IN_APP',
+      timing_label: '24h-before',
+      timezone_label: 'America/New_York',
+      consent_given: true
+    }
+  });
+  assert.equal(adorationPreferenceHttp.response.status, 201);
+  assert.equal(adorationPreferenceHttp.payload.status, 'ACTIVE');
+  assert.equal(adorationPreferenceHttp.payload.live_email, false);
+  assert.match(adorationPreferenceHttp.payload.preference_id, /^ado-prf-/);
+  const adorationPreferenceReplay = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ado-prf-000000001',
+      channel_label: 'IN_APP',
+      timing_label: '24h-before',
+      timezone_label: 'America/New_York',
+      consent_given: true
+    }
+  });
+  assert.equal(adorationPreferenceReplay.response.status, 200);
+  assert.equal(adorationPreferenceReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/adoration-scheduler/preference?preference_id=${adorationPreferenceHttp.payload.preference_id}`,
+    {token: buyer.token}
+  )).payload.timing_label, '24h-before');
+  assert.equal('timing_label' in (await call(env, '/api/app/adoration-scheduler/preferences', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ado-prf-000000003',
+      channel_label: 'IN_APP',
+      timing_label: '24h-before',
+      timezone_label: 'America/New_York',
+      consent_given: false
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ado-rmd-000000003',
+      commitment_id: adorationCommitmentHttp.payload.commitment_id,
+      preference_id: adorationPreferenceHttp.payload.preference_id,
+      generic_message: 'Upcoming adoration hour reminder'
+    }
+  })).response.status, 403);
+  const adorationReminderHttp = await call(env, '/api/app/adoration-scheduler/reminders', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ado-rmd-000000001',
+      commitment_id: adorationCommitmentHttp.payload.commitment_id,
+      preference_id: adorationPreferenceHttp.payload.preference_id,
+      generic_message: 'Upcoming adoration hour reminder'
+    }
+  });
+  assert.equal(adorationReminderHttp.response.status, 201);
+  assert.equal(adorationReminderHttp.payload.status, 'QUEUED');
+  assert.equal(adorationReminderHttp.payload.live_email, false);
+  assert.match(adorationReminderHttp.payload.reminder_id, /^ado-rmd-/);
+  const adorationReminderReplay = await call(env, '/api/app/adoration-scheduler/reminders', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ado-rmd-000000001',
+      commitment_id: adorationCommitmentHttp.payload.commitment_id,
+      preference_id: adorationPreferenceHttp.payload.preference_id,
+      generic_message: 'Upcoming adoration hour reminder'
+    }
+  });
+  assert.equal(adorationReminderReplay.response.status, 200);
+  assert.equal(adorationReminderReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/adoration-scheduler/reminder?reminder_id=${adorationReminderHttp.payload.reminder_id}`,
+    {token: buyer.token}
+  )).payload.generic_message, 'Upcoming adoration hour reminder');
+  assert.equal('generic_message' in (await call(env, '/api/app/adoration-scheduler/reminders', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ado-sub-000000002',
+      commitment_id: adorationCommitmentHttp.payload.commitment_id,
+      public_identity_exposed: true
+    }
+  })).response.status, 400);
+  const adorationSubstituteHttp = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ado-sub-000000001',
+      commitment_id: adorationCommitmentHttp.payload.commitment_id
+    }
+  });
+  assert.equal(adorationSubstituteHttp.response.status, 201);
+  assert.equal(adorationSubstituteHttp.payload.status, 'OPEN');
+  assert.equal(adorationSubstituteHttp.payload.public_identity_exposed, false);
+  assert.match(adorationSubstituteHttp.payload.substitute_request_id, /^ado-sub-/);
+  const adorationSubstituteReplay = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ado-sub-000000001',
+      commitment_id: adorationCommitmentHttp.payload.commitment_id
+    }
+  });
+  assert.equal(adorationSubstituteReplay.response.status, 200);
+  assert.equal(adorationSubstituteReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/adoration-scheduler/substitute?substitute_request_id=${adorationSubstituteHttp.payload.substitute_request_id}`,
+    {token: contributor.token}
+  )).payload.commitment_id, adorationCommitmentHttp.payload.commitment_id);
+  assert.equal('requester_subject' in (await call(env, '/api/app/adoration-scheduler/substitutes', {token: contributor.token})).payload.items[0], false);
+  const adorationOfferHttp = await call(env, '/api/app/adoration-scheduler/offers', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-ado-off-000000001',
+      substitute_request_id: adorationSubstituteHttp.payload.substitute_request_id
+    }
+  });
+  assert.equal(adorationOfferHttp.response.status, 201);
+  assert.equal(adorationOfferHttp.payload.status, 'ACCEPTED');
+  assert.match(adorationOfferHttp.payload.offer_id, /^ado-off-/);
+  assert.equal((await call(
+    env,
+    `/api/app/adoration-scheduler/commitment?commitment_id=${adorationCommitmentHttp.payload.commitment_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(
+    env,
+    `/api/app/adoration-scheduler/commitment?commitment_id=${adorationCommitmentHttp.payload.commitment_id}`,
+    {token: contributor.token}
+  )).payload.status, 'COVERED');
+  assert.equal((await call(
+    env,
+    `/api/app/adoration-scheduler/offer?offer_id=${adorationOfferHttp.payload.offer_id}`,
+    {token: contributor.token}
+  )).payload.substitute_request_id, adorationSubstituteHttp.payload.substitute_request_id);
+  assert.equal('volunteer_subject' in (await call(env, '/api/app/adoration-scheduler/offers', {token: contributor.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ado-sch-000000005',
+      public_slug: 'photo-hour-http',
+      title: 'Photo is refused',
+      hour_label: 'Monday 12:00',
+      timezone_label: 'America/New_York',
+      photo: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ado-sch-000000006',
+      public_slug: 'hebrew-hour-http',
+      title: 'Hebrew is refused',
+      hour_label: 'Tuesday 12:00',
+      timezone_label: 'America/New_York',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ado-sch-000000007',
+      public_slug: 'confession-hour-http',
+      title: 'This records a confession of a living person.',
+      hour_label: 'Wednesday 12:00',
+      timezone_label: 'America/New_York'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedule', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedule?schedule_id=ado-sch-missing-hour-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedules?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ado-sch-000000010',
+      public_slug: 'extra-hour-http',
+      title: 'Extra query is refused.',
+      hour_label: 'Friday 13:00',
+      timezone_label: 'America/New_York'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

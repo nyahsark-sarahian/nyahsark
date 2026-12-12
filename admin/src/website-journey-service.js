@@ -326,6 +326,14 @@ import {
   registerVocationDirector,
   submitVocationInquiry
 } from './catholic-vocation-resources-service.js';
+import {
+  acceptAdorationSubstitute,
+  openAdorationSchedule,
+  queueAdorationReminder,
+  requestAdorationSubstitute,
+  reserveAdorationHour,
+  setAdorationReminderPreference
+} from './eucharistic-adoration-scheduler-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5491,6 +5499,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/formation-journal', title: 'Spiritual formation journal', permission: 'app:journal:read'});
   cards.push({href: '/app/evangelization', title: 'Catholic evangelization', permission: 'app:evangel:read'});
   cards.push({href: '/app/vocation-resources', title: 'Catholic vocation resources', permission: 'app:vocation:read'});
+  cards.push({href: '/app/adoration-scheduler', title: 'Eucharistic adoration scheduler', permission: 'app:adoration:read'});
   return cards;
 }
 
@@ -17808,4 +17817,358 @@ export async function acknowledgeMemberVocationInquiry(database, principal, inpu
     inquiryId: input?.inquiryId || input?.inquiry_id
   }, memberActor(principal));
   return {...mapVocationInquiry(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+const ADORATION_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function adorationIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function adorationFlags() {
+  return {
+    public_roster: false,
+    emergency_dispatch: false,
+    live_email: false,
+    autonomous_theology: false,
+    live_payment: false,
+    public_identity_exposed: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectAdorationAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot author doctrine or devotion scoring');
+  }
+  if (input?.publicIdentityExposed === true || input?.public_identity_exposed === true) {
+    fail(400, 'Substitute requests must not expose public identity');
+  }
+  if (input?.emergencyDispatch === true || input?.emergency_dispatch === true) {
+    fail(400, 'Emergency dispatch is unavailable');
+  }
+  if (input?.publicRoster === true || input?.public_roster === true) {
+    fail(400, 'Public attendance rosters are forbidden');
+  }
+  const texts = [input?.title, input?.genericMessage, input?.generic_message];
+  if (texts.some((value) => typeof value === 'string' && ADORATION_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapAdorationSchedule(row, {includeHour = false} = {}) {
+  const mapped = {
+    schedule_id: row.schedule_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    timezone_label: row.timezone_label,
+    capacity: 1,
+    status: row.status,
+    ...adorationFlags()
+  };
+  if (includeHour) mapped.hour_label = row.hour_label;
+  return mapped;
+}
+
+function mapAdorationCommitment(row, {includeSchedule = false} = {}) {
+  const mapped = {
+    commitment_id: row.commitment_id || row.id,
+    status: row.status,
+    confirmation: row.status === 'RESERVED' || row.confirmation === true,
+    self: true,
+    ...adorationFlags()
+  };
+  if (includeSchedule) mapped.schedule_id = row.schedule_id;
+  return mapped;
+}
+
+function mapAdorationPreference(row, {includeTiming = false} = {}) {
+  const mapped = {
+    preference_id: row.preference_id || row.id,
+    channel_label: row.channel_label,
+    timezone_label: row.timezone_label,
+    consent_given: true,
+    opted_out: Boolean(row.opted_out),
+    status: row.status,
+    self: true,
+    ...adorationFlags()
+  };
+  if (includeTiming) mapped.timing_label = row.timing_label;
+  return mapped;
+}
+
+function mapAdorationReminder(row, {includeMessage = false} = {}) {
+  const mapped = {
+    reminder_id: row.reminder_id || row.id,
+    commitment_id: row.commitment_id,
+    preference_id: row.preference_id,
+    status: row.status,
+    live_email: false,
+    ...adorationFlags()
+  };
+  if (includeMessage) mapped.generic_message = row.generic_message;
+  return mapped;
+}
+
+function mapAdorationSubstitute(row, {includeCommitment = false} = {}) {
+  const mapped = {
+    substitute_request_id: row.substitute_request_id || row.id,
+    status: row.status,
+    public_identity_exposed: false,
+    ...adorationFlags()
+  };
+  if (includeCommitment) mapped.commitment_id = row.commitment_id;
+  return mapped;
+}
+
+function mapAdorationOffer(row, {includeRequest = false} = {}) {
+  const mapped = {
+    offer_id: row.offer_id || row.id,
+    status: row.status,
+    self: true,
+    ...adorationFlags()
+  };
+  if (includeRequest) {
+    mapped.substitute_request_id = row.substitute_request_id || row.request_id;
+    mapped.commitment_id = row.commitment_id;
+  }
+  return mapped;
+}
+
+async function adorationList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberAdorationSchedules(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await adorationList(database,
+    `SELECT id,public_slug,title,timezone_label,status FROM adoration_schedules WHERE status='OPEN' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapAdorationSchedule(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: adorationIsOwner(principal), ...adorationFlags(), items};
+}
+
+export async function getMemberAdorationSchedule(database, principal, scheduleId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,hour_label,timezone_label,capacity,status FROM adoration_schedules WHERE id=?`
+  ).bind(idValue(scheduleId, 'Schedule')).first();
+  if (!row || row.status !== 'OPEN') fail(404, 'Open adoration schedule not found');
+  return {state: 'ready', ...mapAdorationSchedule(row, {includeHour: true})};
+}
+
+export async function openMemberAdorationSchedule(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectAdorationAutonomy(input);
+  const result = await openAdorationSchedule(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    hourLabel: input?.hourLabel || input?.hour_label,
+    timezoneLabel: input?.timezoneLabel || input?.timezone_label,
+    capacity: input?.capacity
+  }, memberActor(principal));
+  return {...mapAdorationSchedule(result, {includeHour: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAdorationCommitments(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await adorationList(database,
+    `SELECT id,schedule_id,status FROM adoration_commitments WHERE holder_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapAdorationCommitment(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: adorationIsOwner(principal), ...adorationFlags(), items};
+}
+
+export async function getMemberAdorationCommitment(database, principal, commitmentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,schedule_id,status FROM adoration_commitments WHERE id=? AND holder_subject=?`
+  ).bind(idValue(commitmentId, 'Commitment'), principal.subject).first();
+  if (!row) fail(404, 'Adoration commitment not found');
+  return {state: 'ready', ...mapAdorationCommitment(row, {includeSchedule: true})};
+}
+
+export async function reserveMemberAdorationHour(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:reserve');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectAdorationAutonomy(input);
+  const result = await reserveAdorationHour(database, {
+    requestId: input?.requestId,
+    scheduleId: input?.scheduleId || input?.schedule_id
+  }, memberActor(principal));
+  return {...mapAdorationCommitment(result, {includeSchedule: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAdorationPreferences(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await adorationList(database,
+    `SELECT id,channel_label,timezone_label,opted_out,status FROM adoration_reminder_preferences WHERE owner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapAdorationPreference(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: adorationIsOwner(principal), ...adorationFlags(), items};
+}
+
+export async function getMemberAdorationPreference(database, principal, preferenceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,channel_label,timing_label,timezone_label,opted_out,status FROM adoration_reminder_preferences WHERE id=? AND owner_subject=?`
+  ).bind(idValue(preferenceId, 'Preference'), principal.subject).first();
+  if (!row) fail(404, 'Reminder preference not found');
+  return {state: 'ready', ...mapAdorationPreference(row, {includeTiming: true})};
+}
+
+export async function setMemberAdorationPreference(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:reserve');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact({...input, channel: input?.channelLabel || input?.channel_label});
+  rejectAdorationAutonomy(input);
+  const result = await setAdorationReminderPreference(database, {
+    requestId: input?.requestId,
+    channelLabel: input?.channelLabel || input?.channel_label,
+    timingLabel: input?.timingLabel || input?.timing_label,
+    timezoneLabel: input?.timezoneLabel || input?.timezone_label,
+    consentGiven: input?.consentGiven ?? input?.consent_given,
+    optedOut: input?.optedOut ?? input?.opted_out
+  }, memberActor(principal));
+  return {...mapAdorationPreference(result, {includeTiming: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAdorationReminders(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await adorationList(database,
+    `SELECT r.id,r.commitment_id,r.preference_id,r.status FROM adoration_reminders r
+     JOIN adoration_reminder_preferences p ON p.id=r.preference_id
+     WHERE p.owner_subject=? ORDER BY r.created_at DESC,r.id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapAdorationReminder(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: adorationIsOwner(principal), ...adorationFlags(), items};
+}
+
+export async function getMemberAdorationReminder(database, principal, reminderId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT r.id,r.commitment_id,r.preference_id,r.generic_message,r.status FROM adoration_reminders r
+     JOIN adoration_reminder_preferences p ON p.id=r.preference_id
+     WHERE r.id=? AND p.owner_subject=?`
+  ).bind(idValue(reminderId, 'Reminder'), principal.subject).first();
+  if (!row) fail(404, 'Adoration reminder not found');
+  return {state: 'ready', ...mapAdorationReminder(row, {includeMessage: true})};
+}
+
+export async function queueMemberAdorationReminder(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectAdorationAutonomy(input);
+  const result = await queueAdorationReminder(database, {
+    requestId: input?.requestId,
+    commitmentId: input?.commitmentId || input?.commitment_id,
+    preferenceId: input?.preferenceId || input?.preference_id,
+    genericMessage: input?.genericMessage || input?.generic_message
+  }, memberActor(principal));
+  return {...mapAdorationReminder(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAdorationSubstitutes(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await adorationList(database,
+    `SELECT id,commitment_id,status,public_identity_exposed FROM adoration_substitute_requests
+     WHERE status='OPEN' OR requester_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapAdorationSubstitute(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: adorationIsOwner(principal), ...adorationFlags(), items};
+}
+
+export async function getMemberAdorationSubstitute(database, principal, substituteRequestId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,commitment_id,status,public_identity_exposed FROM adoration_substitute_requests
+     WHERE id=? AND (status='OPEN' OR requester_subject=?)`
+  ).bind(idValue(substituteRequestId, 'Substitute request'), principal.subject).first();
+  if (!row) fail(404, 'Substitute request not found');
+  return {state: 'ready', ...mapAdorationSubstitute(row, {includeCommitment: true})};
+}
+
+export async function requestMemberAdorationSubstitute(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:reserve');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectAdorationAutonomy(input);
+  const result = await requestAdorationSubstitute(database, {
+    requestId: input?.requestId,
+    commitmentId: input?.commitmentId || input?.commitment_id,
+    publicIdentityExposed: input?.publicIdentityExposed ?? input?.public_identity_exposed
+  }, memberActor(principal));
+  return {...mapAdorationSubstitute(result, {includeCommitment: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAdorationOffers(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await adorationList(database,
+    `SELECT id,request_id,status FROM adoration_substitute_offers WHERE volunteer_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapAdorationOffer(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: adorationIsOwner(principal), ...adorationFlags(), items};
+}
+
+export async function getMemberAdorationOffer(database, principal, offerId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,request_id,status FROM adoration_substitute_offers WHERE id=? AND volunteer_subject=?`
+  ).bind(idValue(offerId, 'Offer'), principal.subject).first();
+  if (!row) fail(404, 'Substitute offer not found');
+  return {state: 'ready', ...mapAdorationOffer(row, {includeRequest: true})};
+}
+
+export async function acceptMemberAdorationSubstitute(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:adoration:reserve');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectAdorationAutonomy(input);
+  const result = await acceptAdorationSubstitute(database, {
+    requestId: input?.requestId,
+    substituteRequestId: input?.substituteRequestId || input?.substitute_request_id
+  }, memberActor(principal));
+  return {...mapAdorationOffer(result, {includeRequest: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

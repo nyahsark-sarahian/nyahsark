@@ -666,6 +666,24 @@ import {
   registerMemberVocationCommunity,
   registerMemberVocationDirector,
   submitMemberVocationInquiry,
+  acceptMemberAdorationSubstitute,
+  getMemberAdorationCommitment,
+  getMemberAdorationOffer,
+  getMemberAdorationPreference,
+  getMemberAdorationReminder,
+  getMemberAdorationSchedule,
+  getMemberAdorationSubstitute,
+  listMemberAdorationCommitments,
+  listMemberAdorationOffers,
+  listMemberAdorationPreferences,
+  listMemberAdorationReminders,
+  listMemberAdorationSchedules,
+  listMemberAdorationSubstitutes,
+  openMemberAdorationSchedule,
+  queueMemberAdorationReminder,
+  requestMemberAdorationSubstitute,
+  reserveMemberAdorationHour,
+  setMemberAdorationPreference,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -1177,7 +1195,19 @@ const MEMBER_PATHS = new Set([
   '/api/app/vocation-resources/director',
   '/api/app/vocation-resources/inquiries',
   '/api/app/vocation-resources/inquiry',
-  '/api/app/vocation-resources/acknowledge'
+  '/api/app/vocation-resources/acknowledge',
+  '/api/app/adoration-scheduler/schedules',
+  '/api/app/adoration-scheduler/schedule',
+  '/api/app/adoration-scheduler/commitments',
+  '/api/app/adoration-scheduler/commitment',
+  '/api/app/adoration-scheduler/preferences',
+  '/api/app/adoration-scheduler/preference',
+  '/api/app/adoration-scheduler/reminders',
+  '/api/app/adoration-scheduler/reminder',
+  '/api/app/adoration-scheduler/substitutes',
+  '/api/app/adoration-scheduler/substitute',
+  '/api/app/adoration-scheduler/offers',
+  '/api/app/adoration-scheduler/offer'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1457,7 +1487,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/vocation-resources/path',
   '/api/app/vocation-resources/community',
   '/api/app/vocation-resources/director',
-  '/api/app/vocation-resources/inquiry'
+  '/api/app/vocation-resources/inquiry',
+  '/api/app/adoration-scheduler/schedule',
+  '/api/app/adoration-scheduler/commitment',
+  '/api/app/adoration-scheduler/preference',
+  '/api/app/adoration-scheduler/reminder',
+  '/api/app/adoration-scheduler/substitute',
+  '/api/app/adoration-scheduler/offer'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1674,7 +1710,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/vocation-resources/path',
   '/api/app/vocation-resources/community',
   '/api/app/vocation-resources/director',
-  '/api/app/vocation-resources/inquiry'
+  '/api/app/vocation-resources/inquiry',
+  '/api/app/adoration-scheduler/schedule',
+  '/api/app/adoration-scheduler/commitment',
+  '/api/app/adoration-scheduler/preference',
+  '/api/app/adoration-scheduler/reminder',
+  '/api/app/adoration-scheduler/substitute',
+  '/api/app/adoration-scheduler/offer'
 ]);
 
 function equalSecret(provided, expected) {
@@ -8768,6 +8810,148 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id, inquiryId: body.inquiry_id, autonomous: body.autonomous,
       photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
       storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/schedules') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAdorationSchedules(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/schedule') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAdorationSchedule(
+      env.DB, principal, url.searchParams.get('schedule_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/adoration-scheduler/schedules') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberAdorationSchedule(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      hourLabel: body.hour_label, timezoneLabel: body.timezone_label, capacity: body.capacity,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/commitments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAdorationCommitments(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/commitment') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAdorationCommitment(
+      env.DB, principal, url.searchParams.get('commitment_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/adoration-scheduler/commitments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reserveMemberAdorationHour(env.DB, principal, {
+      requestId: body.request_id, scheduleId: body.schedule_id, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/preferences') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAdorationPreferences(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/preference') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAdorationPreference(
+      env.DB, principal, url.searchParams.get('preference_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/adoration-scheduler/preferences') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await setMemberAdorationPreference(env.DB, principal, {
+      requestId: body.request_id, channelLabel: body.channel_label, timingLabel: body.timing_label,
+      timezoneLabel: body.timezone_label, consentGiven: body.consent_given, optedOut: body.opted_out,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, email: body.email, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/reminders') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAdorationReminders(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/reminder') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAdorationReminder(
+      env.DB, principal, url.searchParams.get('reminder_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/adoration-scheduler/reminders') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await queueMemberAdorationReminder(env.DB, principal, {
+      requestId: body.request_id, commitmentId: body.commitment_id, preferenceId: body.preference_id,
+      genericMessage: body.generic_message, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/substitutes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAdorationSubstitutes(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/substitute') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAdorationSubstitute(
+      env.DB, principal, url.searchParams.get('substitute_request_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/adoration-scheduler/substitutes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await requestMemberAdorationSubstitute(env.DB, principal, {
+      requestId: body.request_id, commitmentId: body.commitment_id,
+      publicIdentityExposed: body.public_identity_exposed, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/offers') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAdorationOffers(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/offer') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAdorationOffer(
+      env.DB, principal, url.searchParams.get('offer_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/adoration-scheduler/offers') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await acceptMemberAdorationSubstitute(env.DB, principal, {
+      requestId: body.request_id, substituteRequestId: body.substitute_request_id,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

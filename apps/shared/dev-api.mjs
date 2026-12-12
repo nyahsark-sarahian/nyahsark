@@ -491,6 +491,79 @@ async function getUnchargedHandoffIntent(database, actor, intentId, extra = {}, 
   };
 }
 
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function reminderCadence(body) {
+  return body?.cadence === 'DAILY' || body?.cadence === 'WEEKLY' ? body.cadence : 'CUSTOM_OFF';
+}
+
+async function cancelMyWorksPastoralRequest(database, actor, assistanceRequestId, requestId) {
+  if (typeof requestId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) {
+    throw new HttpError(400, 'Request is invalid');
+  }
+  const record = await getMyWorksPastoralRequest(database, assistanceRequestId, actor);
+  if (record.status === 'CANCELLED') {
+    return {...record, dispatch: false, routing: 'HUMAN', immediate_availability_promised: false, idempotent: true};
+  }
+  if (record.status !== 'SUBMITTED') {
+    throw new HttpError(409, 'Pastoral request cannot be cancelled');
+  }
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.myworks-pastoral-request.v1',
+    requester_subject: record.requester_subject,
+    category: record.category,
+    for_self: record.for_self,
+    authority_note: record.authority_note,
+    summary: record.summary,
+    urgency: record.urgency,
+    status: 'CANCELLED',
+    emergency_guidance_shown: record.emergency_guidance_shown,
+    immediate_availability_promised: false,
+    faith_scope: 'CATHOLIC'
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.myworks-pastoral-request-cancel.v1',
+    request_id: requestId,
+    content_hash: contentHash,
+    actor: actor.subject
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM myworks_pastoral_request_commands WHERE request_id=?'
+  ).bind(requestId).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) {
+      throw new HttpError(409, 'MyWorks pastoral cancel retry conflicts with the original request');
+    }
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  const commandId = `myworks-rcmd-${(await sha256Hex(`${requestId}\ncancel`)).slice(0, 32)}`;
+  const result = {
+    ...record,
+    status: 'CANCELLED',
+    content_hash: contentHash,
+    content_version: Number(record.content_version || 1) + 1,
+    dispatch: false,
+    routing: 'HUMAN',
+    immediate_availability_promised: false
+  };
+  await database.batch([
+    database.prepare(
+      `UPDATE myworks_pastoral_requests
+       SET status='CANCELLED',content_version=content_version+1,content_hash=?,updated_at=unixepoch()
+       WHERE id=? AND status='SUBMITTED'`
+    ).bind(contentHash, assistanceRequestId),
+    database.prepare(
+      `INSERT INTO myworks_pastoral_request_commands(
+        id,request_record_id,request_id,request_hash,action,result_json
+      ) VALUES(?,?,?,?,'CANCEL',?)`
+    ).bind(commandId, assistanceRequestId, requestId, requestHash, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}
+
 function overlayQuestion(row) {
   return {
     question_id: row.id || row.intention_id,
@@ -1191,7 +1264,7 @@ async function handleRosary(DB, request, url) {
       requestId: body.request_id,
       accountId: account.account_id,
       enabled: false,
-      cadence: 'CUSTOM_OFF',
+      cadence: reminderCadence(body),
       localHour: Number.isInteger(body.local_hour) ? body.local_hour : 8,
       timezone: body.timezone || 'America/New_York',
       channel: 'NONE',
@@ -1213,7 +1286,7 @@ async function handleRosary(DB, request, url) {
       requestId: body.request_id,
       accountId: account.account_id,
       enabled: false,
-      cadence: 'CUSTOM_OFF',
+      cadence: reminderCadence(body),
       localHour: Number.isInteger(body.local_hour) ? body.local_hour : 8,
       timezone: body.timezone || 'America/New_York',
       channel: 'NONE',
@@ -1581,6 +1654,18 @@ async function handleMyWorks(DB, request, url) {
       summary: body.summary
     }, actor);
     return json({...created, dispatch: false, routing: 'HUMAN'}, created.idempotent ? 200 : 201);
+  }
+  const requestCancel = /^\/api\/myworks\/requests\/([^/]+)\/cancel$/.exec(url.pathname);
+  if (request.method === 'POST' && requestCancel) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const cancelled = await cancelMyWorksPastoralRequest(
+      DB,
+      actor,
+      decodeURIComponent(requestCancel[1]),
+      body.request_id
+    );
+    return json({...cancelled, dispatch: false, routing: 'HUMAN'}, cancelled.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/requests') {
     const actor = memberActor(request);

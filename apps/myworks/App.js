@@ -242,6 +242,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedRequest?.request_id && view.selectedRequest?.status === 'SUBMITTED' ? (
+              <PrimaryButton
+                label="Cancel this request"
+                onPress={() => run(() => shell.cancelRequest(view.selectedRequest.request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="Back to my requests" onPress={() => run(() => shell.openMyRequests())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>

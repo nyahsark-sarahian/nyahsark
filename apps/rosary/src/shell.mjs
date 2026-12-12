@@ -417,6 +417,24 @@ export function createRosaryShell({session, client} = {}) {
         status = 'Quiet hours saved with delivery off.';
       });
     },
+    async saveWeeklyReminders() {
+      return run(async () => {
+        const saved = await client.saveReminders({
+          requestId: newRequestId('ros'),
+          localHour: 8,
+          timezone: 'America/New_York',
+          channel: 'NONE',
+          cadence: 'WEEKLY'
+        });
+        reminders = saved?.preference_id ? await client.getReminder(saved.preference_id) : saved;
+        if (reminders.live_email || reminders.enabled || reminders.delivery_guaranteed || reminders.channel !== 'NONE') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        route = 'reminder';
+        phase = 'success';
+        status = 'Weekly reminder schedule saved with delivery off. No live email or push.';
+      });
+    },
     async refuseEmailReminder() {
       return run(async () => {
         await client.saveReminders({

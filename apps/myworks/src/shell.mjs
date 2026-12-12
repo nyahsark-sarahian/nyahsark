@@ -4,6 +4,7 @@ import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 
 export const PASTORAL_CATEGORIES = [
   'PRIEST_ASSISTANCE',
+  'ANOINTING',
   'HOMEBOUND_COMMUNION',
   'HOSPITAL_VISIT',
   'NONEMERGENCY_APPOINTMENT'
@@ -317,7 +318,7 @@ export function createMyWorksShell({session, client} = {}) {
       return run(async () => {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the request before submitting.');
-        if (category === 'URGENT_DISPATCH' || category === 'ANOINTING') {
+        if (category === 'URGENT_DISPATCH') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         const created = await client.createRequest({
@@ -343,7 +344,9 @@ export function createMyWorksShell({session, client} = {}) {
         };
         route = 'request-detail';
         phase = 'success';
-        status = created.emergency_guidance || 'Submitted for human priest routing. Not dispatched.';
+        status = category === 'ANOINTING'
+          ? (created.emergency_guidance || 'Anointing of the Sick submitted for human clergy. Call 911 for an emergency. Not dispatched.')
+          : created.emergency_guidance || 'Submitted for human priest routing. Not dispatched.';
       });
     },
     async submitOnBehalf() {
@@ -416,7 +419,36 @@ export function createMyWorksShell({session, client} = {}) {
         }
         route = 'request-detail';
         phase = 'success';
-        status = 'Human routing. No priest is promised.';
+        status = selectedRequest.status === 'CANCELLED'
+          ? 'Request cancelled. Human routing. No priest is promised.'
+          : 'Human routing. No priest is promised.';
+      });
+    },
+    async cancelRequest(assistanceRequestId) {
+      return run(async () => {
+        const value = assistanceRequestId == null
+          ? String(selectedRequest?.request_id || '').trim()
+          : String(assistanceRequestId || '').trim();
+        if (!value) throw new Error('Choose a pastoral request first.');
+        await client.cancelRequest({
+          requestId: newRequestId('myw'),
+          assistanceRequestId: value
+        });
+        const listed = await client.listRequests();
+        requests = Array.isArray(listed.items) ? listed.items : [];
+        selectedRequest = await client.getRequest(value);
+        if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        selectedRequest = {
+          ...selectedRequest,
+          dispatch: false,
+          routing: 'HUMAN',
+          immediate_availability_promised: false
+        };
+        route = 'request-detail';
+        phase = 'success';
+        status = 'Request cancelled. Human routing. No priest is promised.';
       });
     },
     async openPriestQueue() {

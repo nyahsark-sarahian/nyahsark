@@ -55,6 +55,12 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     getRequest(id) {
       return json(`/api/myworks/requests/${encodeURIComponent(id)}`);
     },
+    cancelRequest({requestId, assistanceRequestId}) {
+      return json(`/api/myworks/requests/${encodeURIComponent(assistanceRequestId)}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     priestQueue() {
       return json('/api/myworks/priest-queue');
     },

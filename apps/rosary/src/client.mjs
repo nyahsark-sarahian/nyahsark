@@ -46,13 +46,14 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     getReminder(preferenceId) {
       return json(`/api/rosary/reminders/${encodeURIComponent(preferenceId)}`);
     },
-    saveReminders({requestId, localHour, timezone, channel, quietHoursStart, quietHoursEnd}) {
+    saveReminders({requestId, localHour, timezone, channel, cadence, quietHoursStart, quietHoursEnd}) {
       const body = {
         request_id: requestId,
         local_hour: localHour,
         timezone,
         channel
       };
+      if (cadence) body.cadence = cadence;
       if (quietHoursStart != null) body.quiet_hours_start = quietHoursStart;
       if (quietHoursEnd != null) body.quiet_hours_end = quietHoursEnd;
       return json('/api/rosary/reminders', {

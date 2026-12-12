@@ -237,6 +237,14 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(quiet.reminders.quiet_hours_start, 22);
     assert.equal(quiet.reminders.quiet_hours_end, 6);
     assert.equal(quiet.reminders.channel, 'NONE');
+    const weekly = await shell.saveWeeklyReminders();
+    assert.equal(weekly.route, 'reminder');
+    assert.equal(weekly.reminders.cadence, 'WEEKLY');
+    assert.equal(weekly.reminders.channel, 'NONE');
+    assert.equal(weekly.reminders.enabled, false);
+    assert.equal(weekly.reminders.live_email, false);
+    const reloadedWeekly = await shell.openReminder(weekly.reminders.preference_id);
+    assert.equal(reloadedWeekly.reminders.cadence, 'WEEKLY');
     const refused = await shell.refuseEmailReminder();
     assert.equal(refused.phase, 'error');
     assert.match(refused.error, /refus/i);

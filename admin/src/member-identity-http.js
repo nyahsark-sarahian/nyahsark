@@ -305,6 +305,19 @@ import {
   publishMemberOciaProgram,
   publishMemberOciaTopic,
   submitMemberOciaInquiry,
+  createMemberTriageReferral,
+  decideMemberTriageReferral,
+  getMemberTriageDecision,
+  getMemberTriageMinistry,
+  getMemberTriageReferral,
+  getMemberTriageRequest,
+  listMemberTriageDecisions,
+  listMemberTriageMinistries,
+  listMemberTriageReferrals,
+  listMemberTriageRequests,
+  publishMemberTriageMinistry,
+  recordMemberTriageDecision,
+  submitMemberTriageRequest,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -568,7 +581,16 @@ const MEMBER_PATHS = new Set([
   '/api/app/ocia/plan',
   '/api/app/ocia/plans/clear',
   '/api/app/ocia/inquiries',
-  '/api/app/ocia/inquiry'
+  '/api/app/ocia/inquiry',
+  '/api/app/assistance-triage/requests',
+  '/api/app/assistance-triage/request',
+  '/api/app/assistance-triage/ministries',
+  '/api/app/assistance-triage/ministry',
+  '/api/app/assistance-triage/decisions',
+  '/api/app/assistance-triage/decision',
+  '/api/app/assistance-triage/referrals',
+  '/api/app/assistance-triage/referral',
+  '/api/app/assistance-triage/referrals/decide'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -723,7 +745,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/ocia/program',
   '/api/app/ocia/programs',
   '/api/app/ocia/plan',
-  '/api/app/ocia/inquiry'
+  '/api/app/ocia/inquiry',
+  '/api/app/assistance-triage/request',
+  '/api/app/assistance-triage/ministry',
+  '/api/app/assistance-triage/ministries',
+  '/api/app/assistance-triage/decision',
+  '/api/app/assistance-triage/referral'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -815,7 +842,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/ocia/program',
   '/api/app/ocia/programs',
   '/api/app/ocia/plan',
-  '/api/app/ocia/inquiry'
+  '/api/app/ocia/inquiry',
+  '/api/app/assistance-triage/request',
+  '/api/app/assistance-triage/ministry',
+  '/api/app/assistance-triage/ministries',
+  '/api/app/assistance-triage/decision',
+  '/api/app/assistance-triage/referral'
 ]);
 
 function equalSecret(provided, expected) {
@@ -4293,6 +4325,189 @@ async function dispatchMember(request, env, url) {
       consent: body.consent,
       consentVersion: body.consent_version,
       messageSummary: body.message_summary,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/assistance-triage/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTriageRequests(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/assistance-triage/request') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTriageRequest(
+      env.DB,
+      principal,
+      url.searchParams.get('triage_request_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/assistance-triage/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberTriageRequest(env.DB, principal, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      needSummary: body.need_summary,
+      safeContactPreference: body.safe_contact_preference,
+      riskScreen: body.risk_screen,
+      preferred_contact: body.preferred_contact,
+      channel: body.channel,
+      email: body.email,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/assistance-triage/ministries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTriageMinistries(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/assistance-triage/ministry') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTriageMinistry(
+      env.DB,
+      principal,
+      url.searchParams.get('ministry_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/assistance-triage/ministries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberTriageMinistry(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      parishId: body.parish_id,
+      displayName: body.display_name,
+      serviceArea: body.service_area,
+      capacityNote: body.capacity_note,
+      verifiedAt: body.verified_at,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/assistance-triage/decisions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTriageDecisions(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/assistance-triage/decision') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTriageDecision(
+      env.DB,
+      principal,
+      url.searchParams.get('decision_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/assistance-triage/decisions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberTriageDecision(env.DB, principal, {
+      requestId: body.request_id,
+      triageRequestId: body.triage_request_id,
+      ministryId: body.ministry_id,
+      rationale: body.rationale,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/assistance-triage/referrals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTriageReferrals(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/assistance-triage/referral') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTriageReferral(
+      env.DB,
+      principal,
+      url.searchParams.get('referral_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/assistance-triage/referrals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberTriageReferral(env.DB, principal, {
+      requestId: body.request_id,
+      triageRequestId: body.triage_request_id,
+      ministryId: body.ministry_id,
+      consentVersion: body.consent_version,
+      sharedFields: body.shared_fields,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/assistance-triage/referrals/decide') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await decideMemberTriageReferral(env.DB, principal, {
+      requestId: body.request_id,
+      referralId: body.referral_id,
+      decision: body.decision,
       photo: body.photo,
       image: body.image,
       file: body.file,

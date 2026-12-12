@@ -140,6 +140,13 @@ import {
   publishOciaProgram,
   submitOciaInquiry
 } from './catholic-seeker-ocia-service.js';
+import {
+  createAssistanceReferral,
+  decideAssistanceReferral,
+  publishMinistryProfile,
+  recordTriageDecision,
+  submitAssistanceTriageRequest
+} from './parish-assistance-triage-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5283,6 +5290,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/ecclesiastical-translation', title: 'Ecclesiastical translation', permission: 'app:translate:read'});
   cards.push({href: '/app/healthcare-ethics', title: 'Catholic healthcare ethics', permission: 'app:health:read'});
   cards.push({href: '/app/seeker-ocia', title: 'Catholic seeker and OCIA', permission: 'app:ocia:read'});
+  cards.push({href: '/app/assistance-triage', title: 'Parish assistance triage', permission: 'app:triage:read'});
   return cards;
 }
 
@@ -9015,6 +9023,389 @@ export async function submitMemberOciaInquiry(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberOciaInquiry(result, {includeMessage: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const TRIAGE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const TRIAGE_EMERGENCY_PLACEHOLDER = 'EMERGENCY_NOTICE_PLACEHOLDER';
+
+function triageFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    aid_promised: false,
+    emergency_dispatch: false,
+    autonomous: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    dispatch_promised: false,
+    legal_copy: TRIAGE_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER',
+    emergency_notice: TRIAGE_EMERGENCY_PLACEHOLDER
+  };
+}
+
+function rejectLiveEmailContact(input) {
+  const channel = input?.preferred_contact || input?.preferredContact || input?.channel;
+  if (channel && String(channel).toUpperCase() === 'EMAIL') fail(400, 'Live email is unavailable');
+  if (input?.email) fail(400, 'Live email is unavailable');
+}
+
+function parseTriageSharedFields(row) {
+  if (row.shared_fields && typeof row.shared_fields === 'object') return row.shared_fields;
+  if (typeof row.shared_fields_json === 'string') {
+    try {
+      const parsed = JSON.parse(row.shared_fields_json);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function mapMemberTriageRequest(row, {includeNeed = false} = {}) {
+  const mapped = {
+    triage_request_id: row.triage_request_id || row.id,
+    parish_id: row.parish_id,
+    safe_contact_preference: row.safe_contact_preference,
+    risk_screen: row.risk_screen,
+    status: row.status,
+    ...triageFlags()
+  };
+  if (includeNeed) mapped.need_summary = row.need_summary;
+  return mapped;
+}
+
+function mapMemberTriageMinistry(row) {
+  return {
+    ministry_id: row.ministry_id || row.id,
+    public_slug: row.public_slug,
+    parish_id: row.parish_id,
+    display_name: row.display_name,
+    service_area: row.service_area,
+    capacity_note: row.capacity_note,
+    verified_at: row.verified_at,
+    status: row.status,
+    ...triageFlags()
+  };
+}
+
+function mapMemberTriageDecision(row, {includeRationale = false} = {}) {
+  const mapped = {
+    decision_id: row.decision_id || row.id,
+    triage_request_id: row.triage_request_id || row.request_id,
+    ministry_id: row.ministry_id || null,
+    autonomous: false,
+    status: row.status,
+    ...triageFlags()
+  };
+  if (includeRationale) mapped.rationale = row.rationale;
+  return mapped;
+}
+
+function mapMemberTriageReferral(row, {includeShared = false} = {}) {
+  const mapped = {
+    referral_id: row.referral_id || row.id,
+    triage_request_id: row.triage_request_id || row.request_id,
+    ministry_id: row.ministry_id,
+    consent_version: row.consent_version,
+    status: row.status,
+    request_status: row.request_status,
+    ...triageFlags()
+  };
+  if (includeShared) mapped.shared_fields = parseTriageSharedFields(row);
+  return mapped;
+}
+
+export async function listMemberTriageRequests(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,parish_id,safe_contact_preference,risk_screen,status
+       FROM assistance_triage_requests ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,parish_id,safe_contact_preference,risk_screen,status
+       FROM assistance_triage_requests WHERE requester_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberTriageRequest(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...triageFlags(),
+    items
+  };
+}
+
+export async function getMemberTriageRequest(database, principal, requestId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(requestId, 'Triage request');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,parish_id,need_summary,safe_contact_preference,risk_screen,status
+       FROM assistance_triage_requests WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,parish_id,need_summary,safe_contact_preference,risk_screen,status
+       FROM assistance_triage_requests WHERE id=? AND requester_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Assistance triage request not found');
+  return {state: 'ready', ...mapMemberTriageRequest(row, {includeNeed: true})};
+}
+
+export async function submitMemberTriageRequest(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  const result = await submitAssistanceTriageRequest(database, {
+    requestId: input?.requestId,
+    parishId: input?.parishId || input?.parish_id,
+    needSummary: input?.needSummary || input?.need_summary,
+    safeContactPreference: input?.safeContactPreference || input?.safe_contact_preference,
+    riskScreen: input?.riskScreen || input?.risk_screen
+  }, memberActor(principal));
+  return {
+    ...mapMemberTriageRequest(result, {includeNeed: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberTriageMinistries(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Ministry query is invalid');
+    }
+  }
+  const rows = await database.prepare(
+    `SELECT id,public_slug,parish_id,display_name,service_area,capacity_note,verified_at,status
+     FROM ministry_profiles WHERE status='PUBLISHED' ORDER BY display_name,id LIMIT 20`
+  ).all();
+  const needle = typeof query === 'string' ? query.normalize('NFKC').trim().toLowerCase() : '';
+  const items = (rows.results || [])
+    .filter((row) => {
+      if (!needle) return true;
+      return `${row.display_name} ${row.public_slug} ${row.service_area}`.toLowerCase().includes(needle);
+    })
+    .map((row) => mapMemberTriageMinistry(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...triageFlags(),
+    items
+  };
+}
+
+export async function getMemberTriageMinistry(database, principal, ministryId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(ministryId, 'Ministry');
+  const listed = await listMemberTriageMinistries(database, principal);
+  const found = (listed.items || []).find((item) => item.ministry_id === wanted);
+  if (!found) fail(404, 'Ministry profile not found');
+  return {state: 'ready', ...found};
+}
+
+export async function publishMemberTriageMinistry(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  let result;
+  try {
+    result = await publishMinistryProfile(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      parishId: input?.parishId || input?.parish_id,
+      displayName: input?.displayName || input?.display_name,
+      serviceArea: input?.serviceArea || input?.service_area,
+      capacityNote: input?.capacityNote || input?.capacity_note,
+      verifiedAt: input?.verifiedAt || input?.verified_at
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Ministry profile already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberTriageMinistry(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberTriageDecisions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,request_id,ministry_id,status
+       FROM triage_decisions ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT d.id,d.request_id,d.ministry_id,d.status
+       FROM triage_decisions d
+       JOIN assistance_triage_requests r ON r.id=d.request_id
+       WHERE r.requester_subject=? ORDER BY d.created_at DESC,d.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberTriageDecision(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...triageFlags(),
+    items
+  };
+}
+
+export async function getMemberTriageDecision(database, principal, decisionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(decisionId, 'Decision');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,request_id,ministry_id,rationale,status
+       FROM triage_decisions WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT d.id,d.request_id,d.ministry_id,d.rationale,d.status
+       FROM triage_decisions d
+       JOIN assistance_triage_requests r ON r.id=d.request_id
+       WHERE d.id=? AND r.requester_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Triage decision not found');
+  return {state: 'ready', ...mapMemberTriageDecision(row, {includeRationale: true})};
+}
+
+export async function recordMemberTriageDecision(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  const result = await recordTriageDecision(database, {
+    requestId: input?.requestId,
+    triageRequestId: input?.triageRequestId || input?.triage_request_id,
+    ministryId: input?.ministryId || input?.ministry_id,
+    rationale: input?.rationale,
+    autonomous: input?.autonomous === true
+  }, memberActor(principal));
+  return {
+    ...mapMemberTriageDecision(result, {includeRationale: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberTriageReferrals(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,request_id,ministry_id,consent_version,status
+       FROM assistance_triage_referrals ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT f.id,f.request_id,f.ministry_id,f.consent_version,f.status
+       FROM assistance_triage_referrals f
+       JOIN assistance_triage_requests r ON r.id=f.request_id
+       WHERE r.requester_subject=? ORDER BY f.created_at DESC,f.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberTriageReferral(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...triageFlags(),
+    items
+  };
+}
+
+export async function getMemberTriageReferral(database, principal, referralId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(referralId, 'Referral');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,request_id,ministry_id,consent_version,shared_fields_json,status
+       FROM assistance_triage_referrals WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT f.id,f.request_id,f.ministry_id,f.consent_version,f.shared_fields_json,f.status
+       FROM assistance_triage_referrals f
+       JOIN assistance_triage_requests r ON r.id=f.request_id
+       WHERE f.id=? AND r.requester_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Assistance referral not found');
+  return {state: 'ready', ...mapMemberTriageReferral(row, {includeShared: true})};
+}
+
+export async function createMemberTriageReferral(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  const result = await createAssistanceReferral(database, {
+    requestId: input?.requestId,
+    triageRequestId: input?.triageRequestId || input?.triage_request_id,
+    ministryId: input?.ministryId || input?.ministry_id,
+    consentVersion: input?.consentVersion || input?.consent_version,
+    sharedFields: input?.sharedFields || input?.shared_fields
+  }, memberActor(principal));
+  return {
+    ...mapMemberTriageReferral(result, {includeShared: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function decideMemberTriageReferral(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:triage:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  const result = await decideAssistanceReferral(database, {
+    requestId: input?.requestId,
+    referralId: input?.referralId || input?.referral_id,
+    decision: input?.decision
+  }, memberActor(principal));
+  return {
+    ...mapMemberTriageReferral(result, {includeShared: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

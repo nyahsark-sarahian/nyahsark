@@ -167,6 +167,10 @@ import {
   getMemberOciaPlan,
   getMemberOciaProgram,
   getMemberOciaTopic,
+  getMemberTriageDecision,
+  getMemberTriageMinistry,
+  getMemberTriageReferral,
+  getMemberTriageRequest,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -255,6 +259,10 @@ import {
   listMemberOciaPlans,
   listMemberOciaPrograms,
   listMemberOciaTopics,
+  listMemberTriageDecisions,
+  listMemberTriageMinistries,
+  listMemberTriageReferrals,
+  listMemberTriageRequests,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -309,6 +317,11 @@ import {
   publishMemberOciaProgram,
   publishMemberOciaTopic,
   submitMemberOciaInquiry,
+  createMemberTriageReferral,
+  decideMemberTriageReferral,
+  publishMemberTriageMinistry,
+  recordMemberTriageDecision,
+  submitMemberTriageRequest,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -6158,6 +6171,213 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberOciaInquiry(DB, buyer, 'ocia-inq-missing-inquiry-00002'),
+    (error) => error.status === 404
+  );
+  const vacantTriageRequests = await listMemberTriageRequests(DB, buyer);
+  assert.equal(vacantTriageRequests.state, 'empty');
+  assert.equal(vacantTriageRequests.aid_promised, false);
+  assert.equal(vacantTriageRequests.emergency_dispatch, false);
+  await assert.rejects(
+    () => submitMemberTriageRequest(DB, buyer, {
+      requestId: 'journey-triage-req-00002',
+      parishId: 'parish-triage-jrny-1',
+      needSummary: 'Immediate danger with a weapon in the home.',
+      safeContactPreference: 'IN_APP after 5pm'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberTriageRequest(DB, buyer, {
+      requestId: 'journey-triage-req-00003',
+      parishId: 'parish-triage-jrny-1',
+      needSummary: 'Need temporary food assistance this week.',
+      safeContactPreference: 'IN_APP after 5pm',
+      preferred_contact: 'EMAIL'
+    }),
+    (error) => error.status === 400
+  );
+  const triageRequest = await submitMemberTriageRequest(DB, buyer, {
+    requestId: 'journey-triage-req-00001',
+    parishId: 'parish-triage-jrny-1',
+    needSummary: 'Need temporary food assistance this week.',
+    safeContactPreference: 'IN_APP after 5pm',
+    preferred_contact: 'IN_APP',
+    riskScreen: 'CLEAR'
+  });
+  assert.equal(triageRequest.status, 'SUBMITTED');
+  assert.equal(triageRequest.aid_promised, false);
+  assert.equal('requester_subject' in triageRequest, false);
+  const triageRequestDetail = await getMemberTriageRequest(DB, buyer, triageRequest.triage_request_id);
+  assert.equal(triageRequestDetail.need_summary.includes('food assistance'), true);
+  assert.equal('need_summary' in (await listMemberTriageRequests(DB, buyer)).items[0], false);
+  const replayedTriageRequest = await submitMemberTriageRequest(DB, buyer, {
+    requestId: 'journey-triage-req-00001',
+    parishId: 'parish-triage-jrny-1',
+    needSummary: 'Need temporary food assistance this week.',
+    safeContactPreference: 'IN_APP after 5pm',
+    preferred_contact: 'IN_APP',
+    riskScreen: 'CLEAR'
+  });
+  assert.equal(replayedTriageRequest.idempotent, true);
+  await assert.rejects(
+    () => getMemberTriageRequest(DB, buyer, 'triage-req-missing-request-0002'),
+    (error) => error.status === 404
+  );
+  const vacantTriageMinistries = await listMemberTriageMinistries(DB, buyer);
+  assert.equal(vacantTriageMinistries.state, 'empty');
+  await assert.rejects(
+    () => publishMemberTriageMinistry(DB, buyer, {
+      requestId: 'journey-triage-min-00001',
+      publicSlug: 'st-demo-food-pantry-journey',
+      parishId: 'parish-triage-jrny-1',
+      displayName: 'Journey Food Pantry',
+      serviceArea: 'Local parish bounds',
+      capacityNote: 'Weekday distribution; capacity limited'
+    }),
+    (error) => error.status === 403
+  );
+  const triageMinistry = await publishMemberTriageMinistry(DB, ownerReady, {
+    requestId: 'journey-triage-min-00001',
+    publicSlug: 'st-demo-food-pantry-journey',
+    parishId: 'parish-triage-jrny-1',
+    displayName: 'Journey Food Pantry',
+    serviceArea: 'Local parish bounds',
+    capacityNote: 'Weekday distribution; capacity limited'
+  });
+  assert.equal(triageMinistry.status, 'PUBLISHED');
+  const triageMinistryDetail = await getMemberTriageMinistry(DB, buyer, triageMinistry.ministry_id);
+  assert.equal(triageMinistryDetail.display_name, 'Journey Food Pantry');
+  const replayedTriageMinistry = await publishMemberTriageMinistry(DB, ownerReady, {
+    requestId: 'journey-triage-min-00001',
+    publicSlug: 'st-demo-food-pantry-journey',
+    parishId: 'parish-triage-jrny-1',
+    displayName: 'Journey Food Pantry',
+    serviceArea: 'Local parish bounds',
+    capacityNote: 'Weekday distribution; capacity limited'
+  });
+  assert.equal(replayedTriageMinistry.idempotent, true);
+  await assert.rejects(
+    () => publishMemberTriageMinistry(DB, ownerReady, {
+      requestId: 'journey-triage-min-00003',
+      publicSlug: 'st-demo-food-pantry-journey',
+      parishId: 'parish-triage-jrny-1',
+      displayName: 'Duplicate pantry',
+      serviceArea: 'Local parish bounds',
+      capacityNote: 'Weekday distribution; capacity limited'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => getMemberTriageMinistry(DB, buyer, 'triage-min-missing-ministry-002'),
+    (error) => error.status === 404
+  );
+  const vacantTriageDecisions = await listMemberTriageDecisions(DB, buyer);
+  assert.equal(vacantTriageDecisions.state, 'empty');
+  await assert.rejects(
+    () => recordMemberTriageDecision(DB, buyer, {
+      requestId: 'journey-triage-dec-00001',
+      triageRequestId: triageRequest.triage_request_id,
+      ministryId: triageMinistry.ministry_id,
+      rationale: 'Human match based on food need and parish pantry capacity.',
+      autonomous: false
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => recordMemberTriageDecision(DB, ownerReady, {
+      requestId: 'journey-triage-dec-00002',
+      triageRequestId: triageRequest.triage_request_id,
+      ministryId: triageMinistry.ministry_id,
+      rationale: 'Auto match',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  const triageDecision = await recordMemberTriageDecision(DB, ownerReady, {
+    requestId: 'journey-triage-dec-00001',
+    triageRequestId: triageRequest.triage_request_id,
+    ministryId: triageMinistry.ministry_id,
+    rationale: 'Human match based on food need and parish pantry capacity.',
+    autonomous: false
+  });
+  assert.equal(triageDecision.status, 'RECORDED');
+  assert.equal(triageDecision.autonomous, false);
+  const triageDecisionDetail = await getMemberTriageDecision(DB, ownerReady, triageDecision.decision_id);
+  assert.equal(triageDecisionDetail.rationale.includes('Human match'), true);
+  assert.equal('rationale' in (await listMemberTriageDecisions(DB, ownerReady)).items[0], false);
+  const replayedTriageDecision = await recordMemberTriageDecision(DB, ownerReady, {
+    requestId: 'journey-triage-dec-00001',
+    triageRequestId: triageRequest.triage_request_id,
+    ministryId: triageMinistry.ministry_id,
+    rationale: 'Human match based on food need and parish pantry capacity.',
+    autonomous: false
+  });
+  assert.equal(replayedTriageDecision.idempotent, true);
+  await assert.rejects(
+    () => getMemberTriageDecision(DB, buyer, 'triage-dec-missing-decision-002'),
+    (error) => error.status === 404
+  );
+  const vacantTriageReferrals = await listMemberTriageReferrals(DB, buyer);
+  assert.equal(vacantTriageReferrals.state, 'empty');
+  await assert.rejects(
+    () => createMemberTriageReferral(DB, buyer, {
+      requestId: 'journey-triage-ref-00001',
+      triageRequestId: triageRequest.triage_request_id,
+      ministryId: triageMinistry.ministry_id,
+      consentVersion: 'consent-v1',
+      sharedFields: ['need_summary', 'safe_contact_preference', 'parish_id']
+    }),
+    (error) => error.status === 403
+  );
+  const triageReferral = await createMemberTriageReferral(DB, ownerReady, {
+    requestId: 'journey-triage-ref-00001',
+    triageRequestId: triageRequest.triage_request_id,
+    ministryId: triageMinistry.ministry_id,
+    consentVersion: 'consent-v1',
+    sharedFields: ['need_summary', 'safe_contact_preference', 'parish_id']
+  });
+  assert.equal(triageReferral.status, 'PENDING_CONSENT');
+  assert.equal(triageReferral.aid_promised, false);
+  const triageReferralDetail = await getMemberTriageReferral(DB, buyer, triageReferral.referral_id);
+  assert.equal(triageReferralDetail.shared_fields.need_summary.includes('food assistance'), true);
+  assert.equal('shared_fields' in (await listMemberTriageReferrals(DB, buyer)).items[0], false);
+  const replayedTriageReferral = await createMemberTriageReferral(DB, ownerReady, {
+    requestId: 'journey-triage-ref-00001',
+    triageRequestId: triageRequest.triage_request_id,
+    ministryId: triageMinistry.ministry_id,
+    consentVersion: 'consent-v1',
+    sharedFields: ['need_summary', 'safe_contact_preference', 'parish_id']
+  });
+  assert.equal(replayedTriageReferral.idempotent, true);
+  const approvedTriageReferral = await decideMemberTriageReferral(DB, buyer, {
+    requestId: 'journey-triage-ok-00001',
+    referralId: triageReferral.referral_id,
+    decision: 'APPROVED'
+  });
+  assert.equal(approvedTriageReferral.status, 'APPROVED');
+  assert.equal(approvedTriageReferral.request_status, 'REFERRED');
+  await assert.rejects(
+    () => submitMemberTriageRequest(DB, buyer, {
+      requestId: 'journey-triage-req-00004',
+      parishId: 'parish-triage-jrny-1',
+      needSummary: 'Hebrew storefront is refused.',
+      safeContactPreference: 'IN_APP after 5pm',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberTriageRequest(DB, buyer, {
+      requestId: 'journey-triage-req-00005',
+      parishId: 'parish-triage-jrny-1',
+      needSummary: 'Photos are refused.',
+      safeContactPreference: 'IN_APP after 5pm',
+      photo: 'request.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberTriageReferral(DB, buyer, 'triage-ref-missing-referral-0002'),
     (error) => error.status === 404
   );
 });

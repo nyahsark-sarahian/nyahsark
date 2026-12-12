@@ -7472,6 +7472,293 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       message_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  const vacantTriageRequests = await call(env, '/api/app/assistance-triage/requests', {token: buyer.token});
+  assert.equal(vacantTriageRequests.response.status, 200);
+  assert.equal(vacantTriageRequests.payload.state, 'empty');
+  assert.equal(vacantTriageRequests.payload.aid_promised, false);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-triage-req-0000002',
+      parish_id: 'parish-triage-http-1',
+      need_summary: 'Immediate danger with a weapon in the home.',
+      safe_contact_preference: 'IN_APP after 5pm'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-triage-req-0000003',
+      parish_id: 'parish-triage-http-1',
+      need_summary: 'Need temporary food assistance this week.',
+      safe_contact_preference: 'IN_APP after 5pm',
+      preferred_contact: 'EMAIL'
+    }
+  })).response.status, 400);
+  const triageRequest = await call(env, '/api/app/assistance-triage/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-triage-req-0000001',
+      parish_id: 'parish-triage-http-1',
+      need_summary: 'Need temporary food assistance this week.',
+      safe_contact_preference: 'IN_APP after 5pm',
+      preferred_contact: 'IN_APP',
+      risk_screen: 'CLEAR'
+    }
+  });
+  assert.equal(triageRequest.response.status, 201);
+  assert.equal(triageRequest.payload.status, 'SUBMITTED');
+  assert.equal(triageRequest.payload.aid_promised, false);
+  const triageRequestDetail = await call(
+    env,
+    `/api/app/assistance-triage/request?triage_request_id=${triageRequest.payload.triage_request_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(triageRequestDetail.response.status, 200);
+  assert.equal(triageRequestDetail.payload.need_summary.includes('food assistance'), true);
+  assert.equal('need_summary' in (await call(env, '/api/app/assistance-triage/requests', {token: buyer.token})).payload.items[0], false);
+  const replayedTriageRequest = await call(env, '/api/app/assistance-triage/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-triage-req-0000001',
+      parish_id: 'parish-triage-http-1',
+      need_summary: 'Need temporary food assistance this week.',
+      safe_contact_preference: 'IN_APP after 5pm',
+      preferred_contact: 'IN_APP',
+      risk_screen: 'CLEAR'
+    }
+  });
+  assert.equal(replayedTriageRequest.response.status, 200);
+  assert.equal(replayedTriageRequest.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/assistance-triage/request', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/request?triage_request_id=triage-req-missing-request-0002', {token: buyer.token})).response.status, 404);
+  const vacantTriageMinistries = await call(env, '/api/app/assistance-triage/ministries', {token: buyer.token});
+  assert.equal(vacantTriageMinistries.response.status, 200);
+  assert.equal(vacantTriageMinistries.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-triage-min-0000001',
+      public_slug: 'st-demo-food-pantry-http',
+      parish_id: 'parish-triage-http-1',
+      display_name: 'HTTP Food Pantry',
+      service_area: 'Local parish bounds',
+      capacity_note: 'Weekday distribution; capacity limited'
+    }
+  })).response.status, 403);
+  const triageMinistry = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-triage-min-0000001',
+      public_slug: 'st-demo-food-pantry-http',
+      parish_id: 'parish-triage-http-1',
+      display_name: 'HTTP Food Pantry',
+      service_area: 'Local parish bounds',
+      capacity_note: 'Weekday distribution; capacity limited'
+    }
+  });
+  assert.equal(triageMinistry.response.status, 201);
+  assert.equal(triageMinistry.payload.status, 'PUBLISHED');
+  const triageMinistryDetail = await call(
+    env,
+    `/api/app/assistance-triage/ministry?ministry_id=${triageMinistry.payload.ministry_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(triageMinistryDetail.response.status, 200);
+  assert.equal(triageMinistryDetail.payload.display_name, 'HTTP Food Pantry');
+  const replayedTriageMinistry = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-triage-min-0000001',
+      public_slug: 'st-demo-food-pantry-http',
+      parish_id: 'parish-triage-http-1',
+      display_name: 'HTTP Food Pantry',
+      service_area: 'Local parish bounds',
+      capacity_note: 'Weekday distribution; capacity limited'
+    }
+  });
+  assert.equal(replayedTriageMinistry.response.status, 200);
+  assert.equal(replayedTriageMinistry.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-triage-min-0000003',
+      public_slug: 'st-demo-food-pantry-http',
+      parish_id: 'parish-triage-http-1',
+      display_name: 'Duplicate pantry',
+      service_area: 'Local parish bounds',
+      capacity_note: 'Weekday distribution; capacity limited'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministry', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministry?ministry_id=triage-min-missing-ministry-002', {token: buyer.token})).response.status, 404);
+  const vacantTriageDecisions = await call(env, '/api/app/assistance-triage/decisions', {token: buyer.token});
+  assert.equal(vacantTriageDecisions.response.status, 200);
+  assert.equal(vacantTriageDecisions.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-triage-dec-0000001',
+      triage_request_id: triageRequest.payload.triage_request_id,
+      ministry_id: triageMinistry.payload.ministry_id,
+      rationale: 'Human match based on food need and parish pantry capacity.',
+      autonomous: false
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-triage-dec-0000002',
+      triage_request_id: triageRequest.payload.triage_request_id,
+      ministry_id: triageMinistry.payload.ministry_id,
+      rationale: 'Auto match',
+      autonomous: true
+    }
+  })).response.status, 400);
+  const triageDecision = await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-triage-dec-0000001',
+      triage_request_id: triageRequest.payload.triage_request_id,
+      ministry_id: triageMinistry.payload.ministry_id,
+      rationale: 'Human match based on food need and parish pantry capacity.',
+      autonomous: false
+    }
+  });
+  assert.equal(triageDecision.response.status, 201);
+  assert.equal(triageDecision.payload.status, 'RECORDED');
+  assert.equal(triageDecision.payload.autonomous, false);
+  const triageDecisionDetail = await call(
+    env,
+    `/api/app/assistance-triage/decision?decision_id=${triageDecision.payload.decision_id}`,
+    {token: ownerToken}
+  );
+  assert.equal(triageDecisionDetail.response.status, 200);
+  assert.equal(triageDecisionDetail.payload.rationale.includes('Human match'), true);
+  const replayedTriageDecision = await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-triage-dec-0000001',
+      triage_request_id: triageRequest.payload.triage_request_id,
+      ministry_id: triageMinistry.payload.ministry_id,
+      rationale: 'Human match based on food need and parish pantry capacity.',
+      autonomous: false
+    }
+  });
+  assert.equal(replayedTriageDecision.response.status, 200);
+  assert.equal(replayedTriageDecision.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/assistance-triage/decision', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/decision?decision_id=triage-dec-missing-decision-002', {token: buyer.token})).response.status, 404);
+  const vacantTriageReferrals = await call(env, '/api/app/assistance-triage/referrals', {token: buyer.token});
+  assert.equal(vacantTriageReferrals.response.status, 200);
+  assert.equal(vacantTriageReferrals.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/assistance-triage/referrals', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-triage-ref-0000001',
+      triage_request_id: triageRequest.payload.triage_request_id,
+      ministry_id: triageMinistry.payload.ministry_id,
+      consent_version: 'consent-v1',
+      shared_fields: ['need_summary', 'safe_contact_preference', 'parish_id']
+    }
+  })).response.status, 403);
+  const triageReferral = await call(env, '/api/app/assistance-triage/referrals', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-triage-ref-0000001',
+      triage_request_id: triageRequest.payload.triage_request_id,
+      ministry_id: triageMinistry.payload.ministry_id,
+      consent_version: 'consent-v1',
+      shared_fields: ['need_summary', 'safe_contact_preference', 'parish_id']
+    }
+  });
+  assert.equal(triageReferral.response.status, 201);
+  assert.equal(triageReferral.payload.status, 'PENDING_CONSENT');
+  const triageReferralDetail = await call(
+    env,
+    `/api/app/assistance-triage/referral?referral_id=${triageReferral.payload.referral_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(triageReferralDetail.response.status, 200);
+  assert.equal(triageReferralDetail.payload.shared_fields.need_summary.includes('food assistance'), true);
+  assert.equal('shared_fields' in (await call(env, '/api/app/assistance-triage/referrals', {token: buyer.token})).payload.items[0], false);
+  const replayedTriageReferral = await call(env, '/api/app/assistance-triage/referrals', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-triage-ref-0000001',
+      triage_request_id: triageRequest.payload.triage_request_id,
+      ministry_id: triageMinistry.payload.ministry_id,
+      consent_version: 'consent-v1',
+      shared_fields: ['need_summary', 'safe_contact_preference', 'parish_id']
+    }
+  });
+  assert.equal(replayedTriageReferral.response.status, 200);
+  assert.equal(replayedTriageReferral.payload.idempotent, true);
+  const approvedTriageReferral = await call(env, '/api/app/assistance-triage/referrals/decide', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-triage-ok-0000001',
+      referral_id: triageReferral.payload.referral_id,
+      decision: 'APPROVED'
+    }
+  });
+  assert.equal(approvedTriageReferral.response.status, 201);
+  assert.equal(approvedTriageReferral.payload.status, 'APPROVED');
+  assert.equal((await call(
+    env,
+    `/api/app/assistance-triage/request?triage_request_id=${triageRequest.payload.triage_request_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-triage-req-0000004',
+      parish_id: 'parish-triage-http-1',
+      need_summary: 'Photos are refused.',
+      safe_contact_preference: 'IN_APP after 5pm',
+      photo: 'request.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/referral', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/referral?referral_id=triage-ref-missing-referral-0002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-triage-req-0000005',
+      parish_id: 'parish-triage-http-1',
+      need_summary: 'Extra query is refused.',
+      safe_contact_preference: 'IN_APP after 5pm'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/assistance-triage/referrals?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-triage-ref-0000005',
+      triage_request_id: triageRequest.payload.triage_request_id,
+      ministry_id: triageMinistry.payload.ministry_id,
+      consent_version: 'consent-v1',
+      shared_fields: ['need_summary']
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

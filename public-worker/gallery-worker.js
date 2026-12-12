@@ -326,6 +326,15 @@ function publicRoute(pathname, method) {
       '/api/app/ocia/plans/clear': ['POST'],
       '/api/app/ocia/inquiries': ['GET', 'POST'],
       '/api/app/ocia/inquiry': ['GET'],
+      '/api/app/assistance-triage/requests': ['GET', 'POST'],
+      '/api/app/assistance-triage/request': ['GET'],
+      '/api/app/assistance-triage/ministries': ['GET', 'POST'],
+      '/api/app/assistance-triage/ministry': ['GET'],
+      '/api/app/assistance-triage/decisions': ['GET', 'POST'],
+      '/api/app/assistance-triage/decision': ['GET'],
+      '/api/app/assistance-triage/referrals': ['GET', 'POST'],
+      '/api/app/assistance-triage/referral': ['GET'],
+      '/api/app/assistance-triage/referrals/decide': ['POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -827,7 +836,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/ocia/program',
       '/api/app/ocia/programs',
       '/api/app/ocia/plan',
-      '/api/app/ocia/inquiry'
+      '/api/app/ocia/inquiry',
+      '/api/app/assistance-triage/request',
+      '/api/app/assistance-triage/ministry',
+      '/api/app/assistance-triage/ministries',
+      '/api/app/assistance-triage/decision',
+      '/api/app/assistance-triage/referral'
     ].includes(url.pathname)) {
     return null;
   }
@@ -2034,6 +2048,77 @@ function sanitizedMemberAppSearch(url) {
       return `?inquiry_id=${encodeURIComponent(inquiryId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?inquiry_id=${encodeURIComponent(inquiryId)}`;
+  }
+  if (url.pathname === '/api/app/assistance-triage/ministries') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/assistance-triage/request') {
+    const requestId = params.get('triage_request_id');
+    if (!requestId || params.getAll('triage_request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?triage_request_id=${encodeURIComponent(requestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?triage_request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/assistance-triage/ministry') {
+    const ministryId = params.get('ministry_id');
+    if (!ministryId || params.getAll('ministry_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(ministryId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?ministry_id=${encodeURIComponent(ministryId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?ministry_id=${encodeURIComponent(ministryId)}`;
+  }
+  if (url.pathname === '/api/app/assistance-triage/decision') {
+    const decisionId = params.get('decision_id');
+    if (!decisionId || params.getAll('decision_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(decisionId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?decision_id=${encodeURIComponent(decisionId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?decision_id=${encodeURIComponent(decisionId)}`;
+  }
+  if (url.pathname === '/api/app/assistance-triage/referral') {
+    const referralId = params.get('referral_id');
+    if (!referralId || params.getAll('referral_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(referralId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?referral_id=${encodeURIComponent(referralId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?referral_id=${encodeURIComponent(referralId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

@@ -16,6 +16,7 @@ import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
   createMemberFamilyInvitation,
+  createMemberArtisanAssessment,
   createMemberArtisanHelpRequest,
   createMemberArtisanProfile,
   createMemberArtisanScheduleEntry,
@@ -36,6 +37,7 @@ import {
   createMemberVaultFolder,
   submitMemberVaultDocumentVersion,
   declineMemberFamilyInvitation,
+  getMemberArtisanAssessment,
   getMemberArtisanAssignment,
   getMemberArtisanHelpRequest,
   getMemberArtisanProfile,
@@ -77,6 +79,7 @@ import {
   getMemberVaultDocumentVersion,
   getMemberVaultFolder,
   getMemberVaultProject,
+  listMemberArtisanAssessments,
   listMemberArtisanAssignments,
   listMemberArtisanHelpRequests,
   listMemberArtisanSchedules,
@@ -1182,6 +1185,15 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   const vacantProfile = await getMemberArtisanProfile(DB, maker);
   assert.equal(vacantProfile.state, 'empty');
   assert.equal(vacantProfile.faith_inferred, false);
+  const vacantAssessments = await listMemberArtisanAssessments(DB, maker);
+  assert.equal(vacantAssessments.state, 'empty');
+  await assert.rejects(
+    () => createMemberArtisanAssessment(DB, maker, {
+      requestId: 'journey-artisan-assess-empty',
+      motorLevel: 'GUIDED'
+    }),
+    (error) => error.status === 404
+  );
   await assert.rejects(
     () => createMemberArtisanProfile(DB, maker, {
       requestId: 'journey-artisan-profile-bad',
@@ -1418,6 +1430,56 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     () => getMemberArtisanSchedule(DB, maker, 'artisan-sched-missing-entry-001'),
     (error) => error.status === 404
   );
+  const listedAssessmentsEmpty = await listMemberArtisanAssessments(DB, maker);
+  assert.equal(listedAssessmentsEmpty.state, 'empty');
+  await assert.rejects(
+    () => createMemberArtisanAssessment(DB, maker, {
+      requestId: 'journey-artisan-assess-0002',
+      motorLevel: 'DIAGNOSIS'
+    }),
+    (error) => error.status === 400
+  );
+  const assessed = await createMemberArtisanAssessment(DB, maker, {
+    requestId: 'journey-artisan-assess-0001',
+    motorLevel: 'GUIDED',
+    attentionLevel: 'SUPPORT',
+    communicationLevel: 'INDEPENDENT',
+    fineMotorNotes: 'Uses large grips',
+    accommodations: ['large_controls', 'simple_view']
+  });
+  assert.equal(assessed.status, 'DRAFT');
+  assert.equal(assessed.motor_level, 'GUIDED');
+  assert.equal(assessed.auto_assigned, false);
+  assert.equal(assessed.self, true);
+  assert.equal(assessed.identity_verification.enabled, false);
+  assert.equal('assessor_subject' in assessed, false);
+  assert.equal('participant_id' in assessed, false);
+  const assessmentDetail = await getMemberArtisanAssessment(DB, maker, assessed.assessment_id);
+  assert.equal(assessmentDetail.fine_motor_notes, 'Uses large grips');
+  assert.deepEqual(assessmentDetail.accommodations, ['large_controls', 'simple_view']);
+  const listedAssessments = await listMemberArtisanAssessments(DB, maker);
+  assert.equal(listedAssessments.state, 'ready');
+  assert.equal(listedAssessments.items[0].assessment_id, assessed.assessment_id);
+  const replayedAssessment = await createMemberArtisanAssessment(DB, maker, {
+    requestId: 'journey-artisan-assess-0001',
+    motorLevel: 'GUIDED',
+    attentionLevel: 'SUPPORT',
+    communicationLevel: 'INDEPENDENT',
+    fineMotorNotes: 'Uses large grips',
+    accommodations: ['large_controls', 'simple_view']
+  });
+  assert.equal(replayedAssessment.idempotent, true);
+  await assert.rejects(
+    () => createMemberArtisanAssessment(DB, maker, {
+      requestId: 'journey-artisan-assess-0003',
+      accommodations: ['diagnosis']
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberArtisanAssessment(DB, maker, 'artisan-skill-missing-assess-01'),
+    (error) => error.status === 404
+  );
   const helped = await respondMemberArtisanAssignment(DB, maker, {
     requestId: 'journey-artisan-help-0001',
     assignmentId: assigned.assignments[0].assignment_id,
@@ -1488,6 +1550,10 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
       assignmentId: assigned.assignments[0].assignment_id,
       action: 'DECLINE'
     }),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberArtisanAssessment(DB, otherMaker, assessed.assessment_id),
     (error) => error.status === 404
   );
   await assert.rejects(() => getMemberArtisanWorkspace(DB, contributor), (error) => error.status === 403);

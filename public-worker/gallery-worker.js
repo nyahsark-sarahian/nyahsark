@@ -187,6 +187,8 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/schedules': ['GET', 'POST'],
       '/api/app/artisan/schedule': ['GET'],
       '/api/app/artisan/profile': ['GET', 'POST'],
+      '/api/app/artisan/assessments': ['GET', 'POST'],
+      '/api/app/artisan/assessment': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -687,6 +689,12 @@ function sanitizedMemberAppSearch(url) {
     if (!scheduleId || params.getAll('schedule_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(scheduleId)) return null;
     return `?schedule_id=${encodeURIComponent(scheduleId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/assessment') {
+    const assessmentId = params.get('assessment_id');
+    if (!assessmentId || params.getAll('assessment_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(assessmentId)) return null;
+    return `?assessment_id=${encodeURIComponent(assessmentId)}`;
   }
   if (url.pathname === '/api/app/family/invitation') {
     const invitationId = params.get('invitation_id');

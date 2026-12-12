@@ -1265,6 +1265,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(vacantProfile.response.status, 200);
   assert.equal(vacantProfile.payload.state, 'empty');
   assert.equal(vacantProfile.payload.faith_inferred, false);
+  const vacantAssessments = await call(env, '/api/app/artisan/assessments', {token: maker.token});
+  assert.equal(vacantAssessments.response.status, 200);
+  assert.equal(vacantAssessments.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/artisan/assessments', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-empty',
+      motor_level: 'GUIDED'
+    }
+  })).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,
@@ -1576,6 +1587,78 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       request_id: 'http-artisan-sched-00005',
       starts_at: 1_800_020_000,
       ends_at: 1_800_020_600
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-00002',
+      motor_level: 'DIAGNOSIS'
+    }
+  })).response.status, 400);
+  const assessed = await call(env, '/api/app/artisan/assessments', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-00001',
+      motor_level: 'GUIDED',
+      attention_level: 'SUPPORT',
+      communication_level: 'INDEPENDENT',
+      fine_motor_notes: 'Uses large grips',
+      accommodations: ['large_controls', 'simple_view']
+    }
+  });
+  assert.equal(assessed.response.status, 201);
+  assert.equal(assessed.payload.status, 'DRAFT');
+  assert.equal(assessed.payload.motor_level, 'GUIDED');
+  assert.equal(assessed.payload.auto_assigned, false);
+  assert.equal(assessed.payload.self, true);
+  assert.equal(assessed.payload.identity_verification.enabled, false);
+  assert.equal('assessor_subject' in assessed.payload, false);
+  assert.equal('participant_id' in assessed.payload, false);
+  const assessmentDetail = await call(
+    env,
+    `/api/app/artisan/assessment?assessment_id=${assessed.payload.assessment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(assessmentDetail.response.status, 200);
+  assert.equal(assessmentDetail.payload.fine_motor_notes, 'Uses large grips');
+  assert.deepEqual(assessmentDetail.payload.accommodations, ['large_controls', 'simple_view']);
+  const listedAssessments = await call(env, '/api/app/artisan/assessments', {token: maker.token});
+  assert.equal(listedAssessments.response.status, 200);
+  assert.equal(listedAssessments.payload.state, 'ready');
+  assert.equal(listedAssessments.payload.items[0].assessment_id, assessed.payload.assessment_id);
+  const replayedAssessment = await call(env, '/api/app/artisan/assessments', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-00001',
+      motor_level: 'GUIDED',
+      attention_level: 'SUPPORT',
+      communication_level: 'INDEPENDENT',
+      fine_motor_notes: 'Uses large grips',
+      accommodations: ['large_controls', 'simple_view']
+    }
+  });
+  assert.equal(replayedAssessment.response.status, 200);
+  assert.equal(replayedAssessment.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/assessments', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-00003',
+      accommodations: ['diagnosis']
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assessment', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assessment?assessment_id=artisan-skill-missing-assess-01', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-00004',
+      motor_level: 'GUIDED'
     }
   })).response.status, 404);
   const helped = await call(env, '/api/app/artisan/assignments/respond', {

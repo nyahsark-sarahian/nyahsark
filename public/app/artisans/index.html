@@ -150,6 +150,46 @@
       </label>
       <button class="button" type="submit">Save schedule</button>
     </form>
+    <section id="assessment-list" class="panel" data-state="empty">
+      <h2>Skill assessment list</h2>
+      <p id="assessment-list-copy" data-surface-copy>No skill assessments are listed yet.</p>
+    </section>
+    <section id="assessment-history" class="panel" data-state="empty">
+      <h2>Skill assessment</h2>
+      <p id="assessment-history-copy" data-surface-copy>No skill assessment is open.</p>
+    </section>
+    <form id="assessment-form" class="panel" hidden>
+      <h2>Save skill assessment</h2>
+      <p>Sandbox, non-diagnostic skill assessment only. This is not a medical diagnosis. Identity verification stays disabled. Work is not auto-assigned.</p>
+      <label>Motor
+        <select name="motor_level">
+          <option value="UNKNOWN">Unknown</option>
+          <option value="SUPPORT">Support</option>
+          <option value="GUIDED">Guided</option>
+          <option value="INDEPENDENT">Independent</option>
+        </select>
+      </label>
+      <label>Attention
+        <select name="attention_level">
+          <option value="UNKNOWN">Unknown</option>
+          <option value="SUPPORT">Support</option>
+          <option value="GUIDED">Guided</option>
+          <option value="INDEPENDENT">Independent</option>
+        </select>
+      </label>
+      <label>Communication
+        <select name="communication_level">
+          <option value="UNKNOWN">Unknown</option>
+          <option value="SUPPORT">Support</option>
+          <option value="GUIDED">Guided</option>
+          <option value="INDEPENDENT">Independent</option>
+        </select>
+      </label>
+      <label>Fine motor notes
+        <input name="fine_motor_notes" type="text" maxlength="2000">
+      </label>
+      <button class="button" type="submit">Save skill assessment</button>
+    </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>
 </body>

@@ -25,6 +25,7 @@ import {createArtisanSubmission} from './artisan-submission-service.js';
 import {createArtisanTimeEntry} from './artisan-time-service.js';
 import {createArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createArtisanScheduleEntry, listArtisanSchedules} from './artisan-schedule-service.js';
+import {createArtisanSkillAssessment, listArtisanSkillAssessments} from './artisan-skill-assessment-service.js';
 import {createArtisanParticipantProfile} from './artisan-participant-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
@@ -2240,6 +2241,75 @@ export async function createMemberArtisanScheduleEntry(database, principal, inpu
   return {
     ...result,
     identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+function mapMemberArtisanAssessment(item) {
+  return {
+    assessment_id: item.assessment_id,
+    status: item.status,
+    motor_level: item.motor_level,
+    attention_level: item.attention_level,
+    communication_level: item.communication_level,
+    fine_motor_notes: item.fine_motor_notes || '',
+    accommodations: item.accommodations || [],
+    auto_assigned: false,
+    self: true
+  };
+}
+
+export async function listMemberArtisanAssessments(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const identityVerification = workspace.identity_verification;
+  if (!workspace.participant) {
+    return {state: 'empty', identity_verification: identityVerification, items: []};
+  }
+  const listed = await listArtisanSkillAssessments(database, workspace.participant.participant_id);
+  const items = (listed.items || []).slice(0, 20).map(mapMemberArtisanAssessment);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: identityVerification,
+    items
+  };
+}
+
+export async function getMemberArtisanAssessment(database, principal, assessmentId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(assessmentId, 'Assessment');
+  const listed = await listMemberArtisanAssessments(database, principal);
+  const found = (listed.items || []).find((item) => item.assessment_id === wanted);
+  if (!found) fail(404, 'Assessment not found');
+  return {
+    state: 'ready',
+    identity_verification: listed.identity_verification,
+    ...found
+  };
+}
+
+export async function createMemberArtisanAssessment(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Participant not found');
+  const result = await createArtisanSkillAssessment(database, {
+    requestId: requestId(input?.requestId),
+    participantId: workspace.participant.participant_id,
+    motorLevel: input?.motorLevel,
+    attentionLevel: input?.attentionLevel,
+    communicationLevel: input?.communicationLevel,
+    fineMotorNotes: input?.fineMotorNotes,
+    accommodations: input?.accommodations
+  }, {
+    subject: principal.subject,
+    ownerSubject: principal.subject
+  });
+  return {
+    ...mapMemberArtisanAssessment(result),
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: result.idempotent
   };
 }
 

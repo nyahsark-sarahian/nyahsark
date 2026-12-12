@@ -13,6 +13,7 @@ import {
 import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
+  createMemberArtisanAssessment,
   createMemberArtisanHelpRequest,
   createMemberArtisanProfile,
   createMemberArtisanScheduleEntry,
@@ -34,6 +35,7 @@ import {
   createMemberVaultFolder,
   declineMemberFamilyInvitation,
   distributeMemberFamilyReunionExpense,
+  getMemberArtisanAssessment,
   getMemberArtisanAssignment,
   getMemberArtisanHelpRequest,
   getMemberArtisanProfile,
@@ -75,6 +77,7 @@ import {
   getMemberVaultDocumentVersion,
   getMemberVaultFolder,
   getMemberVaultProject,
+  listMemberArtisanAssessments,
   listMemberArtisanAssignments,
   listMemberArtisanHelpRequests,
   listMemberArtisanSchedules,
@@ -182,6 +185,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/schedules',
   '/api/app/artisan/schedule',
   '/api/app/artisan/profile',
+  '/api/app/artisan/assessments',
+  '/api/app/artisan/assessment',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -247,6 +252,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/submissions',
   '/api/app/artisan/help',
   '/api/app/artisan/schedule',
+  '/api/app/artisan/assessment',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -970,6 +976,27 @@ async function dispatchMember(request, env, url) {
       accessibilityPreferences: body.accessibility_preferences
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/assessments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanAssessments(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/assessments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberArtisanAssessment(env.DB, principal, {
+      requestId: body.request_id,
+      motorLevel: body.motor_level,
+      attentionLevel: body.attention_level,
+      communicationLevel: body.communication_level,
+      fineMotorNotes: body.fine_motor_notes,
+      accommodations: body.accommodations
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/assessment') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanAssessment(env.DB, principal, url.searchParams.get('assessment_id')));
   }
   if (request.method === 'GET' && url.pathname === '/api/app/marketplace') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

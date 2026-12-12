@@ -113,6 +113,11 @@ function fillScheduleForm() {
   if (form) form.hidden = false;
 }
 
+function fillAssessmentForm() {
+  const form = document.getElementById('assessment-form');
+  if (form) form.hidden = false;
+}
+
 async function loadProfile() {
   const panel = document.getElementById('profile-history');
   paintSurface(panel, 'loading', 'Loading private profile…');
@@ -131,6 +136,44 @@ async function loadProfile() {
     panel,
     'ready',
     `${name}. Privacy ${detail.payload.participant?.privacy_level || 'PRIVATE'}. Identity verification stays disabled. Faith is never inferred.`
+  );
+}
+
+async function loadAssessmentList() {
+  const panel = document.getElementById('assessment-list');
+  paintSurface(panel, 'loading', 'Loading skill assessments…');
+  const listed = await authorizedJson('/api/app/artisan/assessments');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Skill assessments could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  const notes = (listed.payload.items || []).map((item) => `${item.status} motor ${item.motor_level}`).join(', ');
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No skill assessments yet. Identity verification stays disabled. This is not a medical diagnosis.'
+      : `${notes}. Identity verification stays disabled. This is not a medical diagnosis.`
+  );
+}
+
+async function openAssessment(assessmentId) {
+  const panel = document.getElementById('assessment-history');
+  paintSurface(panel, 'loading', 'Loading skill assessment…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/assessment?assessment_id=${encodeURIComponent(assessmentId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Skill assessment could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.status} motor ${detail.payload.motor_level}. Identity verification stays disabled. This is not a medical diagnosis. Work is not auto-assigned.`
   );
 }
 
@@ -306,10 +349,12 @@ async function loadWorkspace() {
   const timeForm = document.getElementById('time-form');
   const helpForm = document.getElementById('help-form');
   const scheduleForm = document.getElementById('schedule-form');
+  const assessmentForm = document.getElementById('assessment-form');
   const profileForm = document.getElementById('profile-form');
   if (timeForm) timeForm.hidden = true;
   if (helpForm) helpForm.hidden = true;
   if (scheduleForm) scheduleForm.hidden = true;
+  if (assessmentForm) assessmentForm.hidden = true;
   if (profileForm) profileForm.hidden = true;
   if (payload.state === 'empty') {
     if (profileForm) profileForm.hidden = false;
@@ -326,11 +371,13 @@ async function loadWorkspace() {
     await loadSubmissionList();
     await loadHelpList();
     await loadScheduleList();
+    await loadAssessmentList();
     return;
   }
   fillTimeForm(payload.assignments);
   fillHelpForm(payload.assignments);
   fillScheduleForm();
+  fillAssessmentForm();
   renderJourneyState('ready', 'Private artisan workspace loaded.', (node) => {
     const heading = document.createElement('h2');
     heading.textContent = payload.participant?.display_name || 'Private workspace';
@@ -444,12 +491,14 @@ async function loadWorkspace() {
   await loadSubmissionList();
   await loadHelpList();
   await loadScheduleList();
+  await loadAssessmentList();
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
   if (params.get('submission_id')) await openSubmission(params.get('submission_id'));
   if (params.get('help_id')) await openHelp(params.get('help_id'));
   if (params.get('schedule_id')) await openSchedule(params.get('schedule_id'));
+  if (params.get('assessment_id')) await openAssessment(params.get('assessment_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
@@ -474,6 +523,34 @@ document.getElementById('profile-form')?.addEventListener('submit', async (event
     }
     await loadWorkspace();
     await loadProfile();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('assessment-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/assessments', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-assess'),
+        motor_level: form.elements.namedItem('motor_level').value,
+        attention_level: form.elements.namedItem('attention_level').value,
+        communication_level: form.elements.namedItem('communication_level').value,
+        fine_motor_notes: form.elements.namedItem('fine_motor_notes').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('assessment-history'), 'error', result?.error || 'The skill assessment could not be saved.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.assessment_id) await openAssessment(result.assessment_id);
   } finally {
     submit.disabled = false;
   }

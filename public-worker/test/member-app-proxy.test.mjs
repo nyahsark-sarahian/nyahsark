@@ -256,6 +256,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /assessment-list/);
   assert.match(artisan, /\/api\/app\/artisan\/assessments/);
   assert.match(artisan, /\/api\/app\/artisan\/assessment/);
+  assert.match(artisan, /instruction-form/);
+  assert.match(artisan, /Save instruction pack/);
+  assert.match(artisan, /instruction-history/);
+  assert.match(artisan, /instruction-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/instructions/);
+  assert.match(artisan, /\/api\/app\/artisan\/instruction/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -487,6 +493,26 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(assessmentsPost.status, 200);
+  const instructions = await proxyPublicRequest(request('/api/app/artisan/instructions'), env);
+  assert.equal(instructions.status, 200);
+  const instruction = await proxyPublicRequest(
+    request('/api/app/artisan/instruction?pack_id=artisan-ipack-pack-0000000001'),
+    env
+  );
+  assert.equal(instruction.status, 200);
+  assert.equal(new URL(observed.url).search, '?pack_id=artisan-ipack-pack-0000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/instruction?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/instructions?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const instructionsPost = await proxyPublicRequest(request('/api/app/artisan/instructions', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(instructionsPost.status, 200);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

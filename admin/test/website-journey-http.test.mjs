@@ -1276,6 +1276,20 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       motor_level: 'GUIDED'
     }
   })).response.status, 404);
+  const vacantInstructions = await call(env, '/api/app/artisan/instructions', {token: maker.token});
+  assert.equal(vacantInstructions.response.status, 200);
+  assert.equal(vacantInstructions.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-empty',
+      assignment_id: 'artisan-asg-missing-assign-01',
+      format: 'STEPPED',
+      title: 'Empty pack',
+      steps: [{body: 'Tape the first edge'}]
+    }
+  })).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,
@@ -1659,6 +1673,95 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     body: {
       request_id: 'http-artisan-assess-00004',
       motor_level: 'GUIDED'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-00002',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      format: 'DIAGNOSIS',
+      title: 'Invalid pack',
+      steps: [{body: 'Tape the first edge'}]
+    }
+  })).response.status, 400);
+  const packed = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      format: 'STEPPED',
+      title: 'Studio edge steps',
+      steps: [{body: 'Tape the first edge', visual_hint: 'Use the large grip'}]
+    }
+  });
+  assert.equal(packed.response.status, 201);
+  assert.equal(packed.payload.status, 'DRAFT');
+  assert.equal(packed.payload.format, 'STEPPED');
+  assert.equal(packed.payload.step_count, 1);
+  assert.equal(packed.payload.self, true);
+  assert.equal(packed.payload.identity_verification.enabled, false);
+  assert.equal('content_hash' in packed.payload, false);
+  const packDetail = await call(
+    env,
+    `/api/app/artisan/instruction?pack_id=${packed.payload.pack_id}`,
+    {token: maker.token}
+  );
+  assert.equal(packDetail.response.status, 200);
+  assert.equal(packDetail.payload.title, 'Studio edge steps');
+  assert.equal(packDetail.payload.steps[0].visual_hint, 'Use the large grip');
+  const listedPacks = await call(env, '/api/app/artisan/instructions', {token: maker.token});
+  assert.equal(listedPacks.response.status, 200);
+  assert.equal(listedPacks.payload.state, 'ready');
+  assert.equal(listedPacks.payload.items[0].pack_id, packed.payload.pack_id);
+  const replayedPack = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      format: 'STEPPED',
+      title: 'Studio edge steps',
+      steps: [{body: 'Tape the first edge', visual_hint: 'Use the large grip'}]
+    }
+  });
+  assert.equal(replayedPack.response.status, 200);
+  assert.equal(replayedPack.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-00003',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      format: 'PAINT_BY_NUMBER',
+      title: 'Duplicate pack',
+      steps: [{body: 'Paint square one'}]
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-00004',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      format: 'STEPPED',
+      title: 'Empty steps',
+      steps: []
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instruction', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instruction?pack_id=artisan-ipack-missing-pack-01', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-00005',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      format: 'STEPPED',
+      title: 'Query pack',
+      steps: [{body: 'Tape the first edge'}]
     }
   })).response.status, 404);
   const helped = await call(env, '/api/app/artisan/assignments/respond', {

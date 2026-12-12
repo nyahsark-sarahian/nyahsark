@@ -18,6 +18,7 @@ import {
   createMemberFamilyInvitation,
   createMemberArtisanAssessment,
   createMemberArtisanHelpRequest,
+  createMemberArtisanInstructionPack,
   createMemberArtisanProfile,
   createMemberArtisanScheduleEntry,
   createMemberArtisanSubmission,
@@ -40,6 +41,7 @@ import {
   getMemberArtisanAssessment,
   getMemberArtisanAssignment,
   getMemberArtisanHelpRequest,
+  getMemberArtisanInstructionPack,
   getMemberArtisanProfile,
   getMemberArtisanSchedule,
   getMemberArtisanSubmission,
@@ -82,6 +84,7 @@ import {
   listMemberArtisanAssessments,
   listMemberArtisanAssignments,
   listMemberArtisanHelpRequests,
+  listMemberArtisanInstructionPacks,
   listMemberArtisanSchedules,
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
@@ -1194,6 +1197,18 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     }),
     (error) => error.status === 404
   );
+  const vacantInstructions = await listMemberArtisanInstructionPacks(DB, maker);
+  assert.equal(vacantInstructions.state, 'empty');
+  await assert.rejects(
+    () => createMemberArtisanInstructionPack(DB, maker, {
+      requestId: 'journey-artisan-ipack-empty',
+      assignmentId: 'artisan-asg-missing-assign-01',
+      format: 'STEPPED',
+      title: 'Empty pack',
+      steps: [{body: 'Tape the first edge'}]
+    }),
+    (error) => error.status === 404
+  );
   await assert.rejects(
     () => createMemberArtisanProfile(DB, maker, {
       requestId: 'journey-artisan-profile-bad',
@@ -1480,6 +1495,69 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     () => getMemberArtisanAssessment(DB, maker, 'artisan-skill-missing-assess-01'),
     (error) => error.status === 404
   );
+  const listedInstructionsEmpty = await listMemberArtisanInstructionPacks(DB, maker);
+  assert.equal(listedInstructionsEmpty.state, 'empty');
+  await assert.rejects(
+    () => createMemberArtisanInstructionPack(DB, maker, {
+      requestId: 'journey-artisan-ipack-0002',
+      assignmentId: assigned.assignments[0].assignment_id,
+      format: 'DIAGNOSIS',
+      title: 'Invalid pack',
+      steps: [{body: 'Tape the first edge'}]
+    }),
+    (error) => error.status === 400
+  );
+  const packed = await createMemberArtisanInstructionPack(DB, maker, {
+    requestId: 'journey-artisan-ipack-0001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    format: 'STEPPED',
+    title: 'Studio edge steps',
+    steps: [{body: 'Tape the first edge', visual_hint: 'Use the large grip'}]
+  });
+  assert.equal(packed.status, 'DRAFT');
+  assert.equal(packed.format, 'STEPPED');
+  assert.equal(packed.step_count, 1);
+  assert.equal(packed.self, true);
+  assert.equal(packed.identity_verification.enabled, false);
+  assert.equal('content_hash' in packed, false);
+  const packDetail = await getMemberArtisanInstructionPack(DB, maker, packed.pack_id);
+  assert.equal(packDetail.title, 'Studio edge steps');
+  assert.equal(packDetail.steps[0].visual_hint, 'Use the large grip');
+  const listedPacks = await listMemberArtisanInstructionPacks(DB, maker);
+  assert.equal(listedPacks.state, 'ready');
+  assert.equal(listedPacks.items[0].pack_id, packed.pack_id);
+  const replayedPack = await createMemberArtisanInstructionPack(DB, maker, {
+    requestId: 'journey-artisan-ipack-0001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    format: 'STEPPED',
+    title: 'Studio edge steps',
+    steps: [{body: 'Tape the first edge', visual_hint: 'Use the large grip'}]
+  });
+  assert.equal(replayedPack.idempotent, true);
+  await assert.rejects(
+    () => createMemberArtisanInstructionPack(DB, maker, {
+      requestId: 'journey-artisan-ipack-0003',
+      assignmentId: assigned.assignments[0].assignment_id,
+      format: 'PAINT_BY_NUMBER',
+      title: 'Duplicate pack',
+      steps: [{body: 'Paint square one'}]
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => createMemberArtisanInstructionPack(DB, maker, {
+      requestId: 'journey-artisan-ipack-0004',
+      assignmentId: assigned.assignments[0].assignment_id,
+      format: 'STEPPED',
+      title: 'Empty steps',
+      steps: []
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberArtisanInstructionPack(DB, maker, 'artisan-ipack-missing-pack-01'),
+    (error) => error.status === 404
+  );
   const helped = await respondMemberArtisanAssignment(DB, maker, {
     requestId: 'journey-artisan-help-0001',
     assignmentId: assigned.assignments[0].assignment_id,
@@ -1554,6 +1632,10 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   );
   await assert.rejects(
     () => getMemberArtisanAssessment(DB, otherMaker, assessed.assessment_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberArtisanInstructionPack(DB, otherMaker, packed.pack_id),
     (error) => error.status === 404
   );
   await assert.rejects(() => getMemberArtisanWorkspace(DB, contributor), (error) => error.status === 403);

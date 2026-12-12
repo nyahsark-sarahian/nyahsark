@@ -118,6 +118,10 @@ function fillAssessmentForm() {
   if (form) form.hidden = false;
 }
 
+function fillInstructionForm(assignments) {
+  fillAssignmentSelect(document.getElementById('instruction-form'), assignments);
+}
+
 async function loadProfile() {
   const panel = document.getElementById('profile-history');
   paintSurface(panel, 'loading', 'Loading private profile…');
@@ -136,6 +140,45 @@ async function loadProfile() {
     panel,
     'ready',
     `${name}. Privacy ${detail.payload.participant?.privacy_level || 'PRIVATE'}. Identity verification stays disabled. Faith is never inferred.`
+  );
+}
+
+async function loadInstructionList() {
+  const panel = document.getElementById('instruction-list');
+  paintSurface(panel, 'loading', 'Loading instruction packs…');
+  const listed = await authorizedJson('/api/app/artisan/instructions');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Instruction packs could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  const notes = (listed.payload.items || []).map((item) => `${item.title} (${item.format})`).join(', ');
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No instruction packs yet. Identity verification stays disabled.'
+      : `${notes}. Identity verification stays disabled.`
+  );
+}
+
+async function openInstruction(packId) {
+  const panel = document.getElementById('instruction-history');
+  paintSurface(panel, 'loading', 'Loading instruction pack…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/instruction?pack_id=${encodeURIComponent(packId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Instruction pack could not be loaded.');
+    return;
+  }
+  const steps = (detail.payload.steps || []).map((step) => `Step ${step.step_number}: ${step.body}`).join(' ');
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title} (${detail.payload.format}, ${detail.payload.status}). ${steps} Identity verification stays disabled.`
   );
 }
 
@@ -350,11 +393,13 @@ async function loadWorkspace() {
   const helpForm = document.getElementById('help-form');
   const scheduleForm = document.getElementById('schedule-form');
   const assessmentForm = document.getElementById('assessment-form');
+  const instructionForm = document.getElementById('instruction-form');
   const profileForm = document.getElementById('profile-form');
   if (timeForm) timeForm.hidden = true;
   if (helpForm) helpForm.hidden = true;
   if (scheduleForm) scheduleForm.hidden = true;
   if (assessmentForm) assessmentForm.hidden = true;
+  if (instructionForm) instructionForm.hidden = true;
   if (profileForm) profileForm.hidden = true;
   if (payload.state === 'empty') {
     if (profileForm) profileForm.hidden = false;
@@ -372,12 +417,14 @@ async function loadWorkspace() {
     await loadHelpList();
     await loadScheduleList();
     await loadAssessmentList();
+    await loadInstructionList();
     return;
   }
   fillTimeForm(payload.assignments);
   fillHelpForm(payload.assignments);
   fillScheduleForm();
   fillAssessmentForm();
+  fillInstructionForm(payload.assignments);
   renderJourneyState('ready', 'Private artisan workspace loaded.', (node) => {
     const heading = document.createElement('h2');
     heading.textContent = payload.participant?.display_name || 'Private workspace';
@@ -492,6 +539,7 @@ async function loadWorkspace() {
   await loadHelpList();
   await loadScheduleList();
   await loadAssessmentList();
+  await loadInstructionList();
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
@@ -499,6 +547,7 @@ async function loadWorkspace() {
   if (params.get('help_id')) await openHelp(params.get('help_id'));
   if (params.get('schedule_id')) await openSchedule(params.get('schedule_id'));
   if (params.get('assessment_id')) await openAssessment(params.get('assessment_id'));
+  if (params.get('pack_id')) await openInstruction(params.get('pack_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
@@ -523,6 +572,37 @@ document.getElementById('profile-form')?.addEventListener('submit', async (event
     }
     await loadWorkspace();
     await loadProfile();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('instruction-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/instructions', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-ipack'),
+        assignment_id: form.elements.namedItem('assignment_id').value,
+        format: form.elements.namedItem('format').value,
+        title: form.elements.namedItem('title').value,
+        steps: [{
+          body: form.elements.namedItem('step_body').value,
+          visual_hint: form.elements.namedItem('visual_hint').value
+        }]
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('instruction-history'), 'error', result?.error || 'The instruction pack could not be saved.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.pack_id) await openInstruction(result.pack_id);
   } finally {
     submit.disabled = false;
   }

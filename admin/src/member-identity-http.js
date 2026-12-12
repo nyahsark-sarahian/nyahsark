@@ -15,6 +15,7 @@ import {
   addMemberCatholicCartLine,
   createMemberArtisanAssessment,
   createMemberArtisanHelpRequest,
+  createMemberArtisanInstructionPack,
   createMemberArtisanProfile,
   createMemberArtisanScheduleEntry,
   createMemberArtisanSubmission,
@@ -38,6 +39,7 @@ import {
   getMemberArtisanAssessment,
   getMemberArtisanAssignment,
   getMemberArtisanHelpRequest,
+  getMemberArtisanInstructionPack,
   getMemberArtisanProfile,
   getMemberArtisanSchedule,
   getMemberArtisanSubmission,
@@ -80,6 +82,7 @@ import {
   listMemberArtisanAssessments,
   listMemberArtisanAssignments,
   listMemberArtisanHelpRequests,
+  listMemberArtisanInstructionPacks,
   listMemberArtisanSchedules,
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
@@ -187,6 +190,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/profile',
   '/api/app/artisan/assessments',
   '/api/app/artisan/assessment',
+  '/api/app/artisan/instructions',
+  '/api/app/artisan/instruction',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -253,6 +258,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/help',
   '/api/app/artisan/schedule',
   '/api/app/artisan/assessment',
+  '/api/app/artisan/instruction',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -997,6 +1003,26 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/assessment') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanAssessment(env.DB, principal, url.searchParams.get('assessment_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/instructions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanInstructionPacks(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/instructions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 16 * 1024);
+    const result = await createMemberArtisanInstructionPack(env.DB, principal, {
+      requestId: body.request_id,
+      assignmentId: body.assignment_id,
+      format: body.format,
+      title: body.title,
+      steps: body.steps
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/instruction') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanInstructionPack(env.DB, principal, url.searchParams.get('pack_id')));
   }
   if (request.method === 'GET' && url.pathname === '/api/app/marketplace') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

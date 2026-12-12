@@ -190,6 +190,40 @@
       </label>
       <button class="button" type="submit">Save skill assessment</button>
     </form>
+    <section id="instruction-list" class="panel" data-state="empty">
+      <h2>Instruction pack list</h2>
+      <p id="instruction-list-copy" data-surface-copy>No instruction packs are listed yet.</p>
+    </section>
+    <section id="instruction-history" class="panel" data-state="empty">
+      <h2>Instruction pack</h2>
+      <p id="instruction-history-copy" data-surface-copy>No instruction pack is open.</p>
+    </section>
+    <form id="instruction-form" class="panel" hidden>
+      <h2>Save instruction pack</h2>
+      <p>Sandbox visual instructions only. Identity verification stays disabled. Paint-by-number, simplified visual, or stepped packs. No payment runs.</p>
+      <label>Assignment
+        <select name="assignment_id" required>
+          <option value="">Choose an assignment</option>
+        </select>
+      </label>
+      <label>Format
+        <select name="format">
+          <option value="STEPPED">Stepped</option>
+          <option value="PAINT_BY_NUMBER">Paint by number</option>
+          <option value="SIMPLIFIED_VISUAL">Simplified visual</option>
+        </select>
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Step
+        <input name="step_body" type="text" required minlength="1" maxlength="2000">
+      </label>
+      <label>Visual hint
+        <input name="visual_hint" type="text" maxlength="400">
+      </label>
+      <button class="button" type="submit">Save instruction pack</button>
+    </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>
 </body>

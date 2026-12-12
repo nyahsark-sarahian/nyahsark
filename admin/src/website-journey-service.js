@@ -26,6 +26,7 @@ import {createArtisanTimeEntry} from './artisan-time-service.js';
 import {createArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createArtisanScheduleEntry, listArtisanSchedules} from './artisan-schedule-service.js';
 import {createArtisanSkillAssessment, listArtisanSkillAssessments} from './artisan-skill-assessment-service.js';
+import {createArtisanInstructionPack, getArtisanInstructionPack} from './artisan-instruction-service.js';
 import {createArtisanParticipantProfile} from './artisan-participant-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
@@ -2308,6 +2309,93 @@ export async function createMemberArtisanAssessment(database, principal, input) 
   });
   return {
     ...mapMemberArtisanAssessment(result),
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: result.idempotent
+  };
+}
+
+function mapMemberArtisanInstructionPack(item) {
+  const steps = (item.steps || []).map((step) => ({
+    step_number: step.step_number,
+    body: step.body,
+    visual_hint: step.visual_hint || ''
+  }));
+  return {
+    pack_id: item.pack_id,
+    assignment_id: item.assignment_id,
+    format: item.format,
+    title: item.title,
+    status: item.status,
+    step_count: item.step_count ?? steps.length,
+    steps,
+    self: true
+  };
+}
+
+export async function listMemberArtisanInstructionPacks(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const identityVerification = workspace.identity_verification;
+  if (!workspace.participant) {
+    return {state: 'empty', identity_verification: identityVerification, items: []};
+  }
+  const items = [];
+  for (const assignment of (workspace.assignments || []).slice(0, 20)) {
+    try {
+      const pack = await getArtisanInstructionPack(database, assignment.assignment_id);
+      items.push(mapMemberArtisanInstructionPack(pack));
+    } catch (error) {
+      if (error?.status !== 404) throw error;
+    }
+  }
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: identityVerification,
+    items
+  };
+}
+
+export async function getMemberArtisanInstructionPack(database, principal, packId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(packId, 'Instruction pack');
+  const listed = await listMemberArtisanInstructionPacks(database, principal);
+  const found = (listed.items || []).find((item) => item.pack_id === wanted);
+  if (!found) fail(404, 'Instruction pack not found');
+  return {
+    state: 'ready',
+    identity_verification: listed.identity_verification,
+    ...found
+  };
+}
+
+export async function createMemberArtisanInstructionPack(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Participant not found');
+  const assignmentId = idValue(input?.assignmentId, 'Assignment');
+  const assignment = (workspace.assignments || []).find((item) => item.assignment_id === assignmentId);
+  if (!assignment) fail(404, 'Assignment not found');
+  const steps = Array.isArray(input?.steps)
+    ? input.steps.map((step) => ({
+      body: step?.body,
+      visualHint: step?.visualHint ?? step?.visual_hint
+    }))
+    : input?.steps;
+  const result = await createArtisanInstructionPack(database, {
+    requestId: requestId(input?.requestId),
+    assignmentId,
+    format: input?.format,
+    title: input?.title,
+    steps
+  }, {
+    subject: principal.subject,
+    ownerSubject: principal.subject
+  });
+  return {
+    ...mapMemberArtisanInstructionPack(result),
     identity_verification: {enabled: false, status: 'DISABLED'},
     idempotent: result.idempotent
   };

@@ -353,6 +353,18 @@ import {
   openMemberEcumenicalProject,
   publishMemberEcumenicalSource,
   recordMemberEcumenicalReview,
+  getMemberLiteracyAttempt,
+  getMemberLiteracyCourse,
+  getMemberLiteracyExercise,
+  getMemberLiteracyLesson,
+  listMemberLiteracyAttempts,
+  listMemberLiteracyCourses,
+  listMemberLiteracyExercises,
+  listMemberLiteracyLessons,
+  publishMemberLiteracyCourse,
+  publishMemberLiteracyExercise,
+  publishMemberLiteracyLesson,
+  submitMemberLiteracyAttempt,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -649,7 +661,15 @@ const MEMBER_PATHS = new Set([
   '/api/app/ecumenical-research/sources',
   '/api/app/ecumenical-research/source',
   '/api/app/ecumenical-research/reviews',
-  '/api/app/ecumenical-research/review'
+  '/api/app/ecumenical-research/review',
+  '/api/app/ai-literacy/courses',
+  '/api/app/ai-literacy/course',
+  '/api/app/ai-literacy/lessons',
+  '/api/app/ai-literacy/lesson',
+  '/api/app/ai-literacy/exercises',
+  '/api/app/ai-literacy/exercise',
+  '/api/app/ai-literacy/attempts',
+  '/api/app/ai-literacy/attempt'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -823,7 +843,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/ecumenical-research/project',
   '/api/app/ecumenical-research/source',
   '/api/app/ecumenical-research/sources',
-  '/api/app/ecumenical-research/review'
+  '/api/app/ecumenical-research/review',
+  '/api/app/ai-literacy/course',
+  '/api/app/ai-literacy/lesson',
+  '/api/app/ai-literacy/exercise',
+  '/api/app/ai-literacy/attempt'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -934,7 +958,11 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/ecumenical-research/project',
   '/api/app/ecumenical-research/source',
   '/api/app/ecumenical-research/sources',
-  '/api/app/ecumenical-research/review'
+  '/api/app/ecumenical-research/review',
+  '/api/app/ai-literacy/course',
+  '/api/app/ai-literacy/lesson',
+  '/api/app/ai-literacy/exercise',
+  '/api/app/ai-literacy/attempt'
 ]);
 
 function equalSecret(provided, expected) {
@@ -5082,6 +5110,174 @@ async function dispatchMember(request, env, url) {
       decision: body.decision,
       rationale: body.rationale,
       autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ai-literacy/courses') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLiteracyCourses(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ai-literacy/course') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLiteracyCourse(
+      env.DB,
+      principal,
+      url.searchParams.get('course_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ai-literacy/courses') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberLiteracyCourse(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      objectivesSummary: body.objectives_summary,
+      sourcesSummary: body.sources_summary,
+      autonomous: body.autonomous,
+      conformityScore: body.conformity_score,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ai-literacy/lessons') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLiteracyLessons(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ai-literacy/lesson') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLiteracyLesson(
+      env.DB,
+      principal,
+      url.searchParams.get('lesson_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ai-literacy/lessons') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberLiteracyLesson(env.DB, principal, {
+      requestId: body.request_id,
+      courseId: body.course_id,
+      lessonOrder: body.lesson_order,
+      title: body.title,
+      contentSummary: body.content_summary,
+      ethicalLimitsSummary: body.ethical_limits_summary,
+      autonomous: body.autonomous,
+      conformityScore: body.conformity_score,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ai-literacy/exercises') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLiteracyExercises(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ai-literacy/exercise') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLiteracyExercise(
+      env.DB,
+      principal,
+      url.searchParams.get('exercise_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ai-literacy/exercises') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberLiteracyExercise(env.DB, principal, {
+      requestId: body.request_id,
+      lessonId: body.lesson_id,
+      title: body.title,
+      scenarioSummary: body.scenario_summary,
+      syntheticOnly: body.synthetic_only,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ai-literacy/attempts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLiteracyAttempts(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ai-literacy/attempt') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLiteracyAttempt(
+      env.DB,
+      principal,
+      url.searchParams.get('attempt_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ai-literacy/attempts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberLiteracyAttempt(env.DB, principal, {
+      requestId: body.request_id,
+      exerciseId: body.exercise_id,
+      critiqueSummary: body.critique_summary,
+      uncertaintyNote: body.uncertainty_note,
+      recognizedFabricatedCitation: body.recognized_fabricated_citation,
+      autonomous: body.autonomous,
+      conformityScore: body.conformity_score,
       photo: body.photo,
       image: body.image,
       file: body.file,

@@ -168,6 +168,12 @@ import {
   publishEcumenicalSource,
   recordEcumenicalReview
 } from './ecumenical-research-service.js';
+import {
+  publishAiLiteracyCourse,
+  publishAiLiteracyExercise,
+  publishAiLiteracyLesson,
+  submitAiLiteracyAttempt
+} from './catholic-ai-literacy-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5315,6 +5321,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/disability-accommodation', title: 'Disability accommodation', permission: 'app:accommodate:read'});
   cards.push({href: '/app/financial-integrity', title: 'Church financial integrity', permission: 'app:finance:read'});
   cards.push({href: '/app/ecumenical-research', title: 'Ecumenical research', permission: 'app:ecumenical:read'});
+  cards.push({href: '/app/ai-literacy', title: 'Catholic AI literacy', permission: 'app:literacy:read'});
   return cards;
 }
 
@@ -10444,6 +10451,349 @@ export async function recordMemberEcumenicalReview(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberEcumenicalReview(result, {includeRationale: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const LITERACY_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function literacyFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    private: true,
+    synthetic_only: true,
+    conformity_score: null,
+    autonomous: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    legal_copy: LITERACY_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function rejectLiteracyAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI may not author or grade Catholic AI literacy');
+  }
+  if (input?.conformityScore != null || input?.conformity_score != null) {
+    fail(400, 'Conformity scores are not stored');
+  }
+}
+
+function mapMemberLiteracyCourse(row, {includeSummaries = false} = {}) {
+  const mapped = {
+    course_id: row.course_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    status: row.status,
+    ...literacyFlags(),
+    public: true,
+    private: false
+  };
+  if (includeSummaries) {
+    mapped.objectives_summary = row.objectives_summary;
+    mapped.sources_summary = row.sources_summary;
+  }
+  return mapped;
+}
+
+function mapMemberLiteracyLesson(row, {includeSummaries = false} = {}) {
+  const mapped = {
+    lesson_id: row.lesson_id || row.id,
+    course_id: row.course_id,
+    lesson_order: row.lesson_order,
+    title: row.title,
+    status: row.status,
+    ...literacyFlags(),
+    public: true,
+    private: false
+  };
+  if (includeSummaries) {
+    mapped.content_summary = row.content_summary;
+    mapped.ethical_limits_summary = row.ethical_limits_summary;
+  }
+  return mapped;
+}
+
+function mapMemberLiteracyExercise(row, {includeScenario = false} = {}) {
+  const mapped = {
+    exercise_id: row.exercise_id || row.id,
+    lesson_id: row.lesson_id,
+    title: row.title,
+    synthetic_only: true,
+    status: row.status,
+    ...literacyFlags(),
+    public: true,
+    private: false
+  };
+  if (includeScenario) mapped.scenario_summary = row.scenario_summary;
+  return mapped;
+}
+
+function mapMemberLiteracyAttempt(row, {includeCritique = false} = {}) {
+  const mapped = {
+    attempt_id: row.attempt_id || row.id,
+    exercise_id: row.exercise_id,
+    recognized_fabricated_citation: Boolean(row.recognized_fabricated_citation),
+    conformity_score: null,
+    private: true,
+    status: row.status,
+    ...literacyFlags()
+  };
+  if (includeCritique) {
+    mapped.critique_summary = row.critique_summary;
+    mapped.uncertainty_note = row.uncertainty_note;
+  }
+  return mapped;
+}
+
+export async function listMemberLiteracyCourses(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,public_slug,title,status
+     FROM ai_literacy_courses WHERE status='PUBLISHED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberLiteracyCourse(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...literacyFlags(),
+    public: true,
+    private: false,
+    items
+  };
+}
+
+export async function getMemberLiteracyCourse(database, principal, courseId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(courseId, 'Course');
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,objectives_summary,sources_summary,status
+     FROM ai_literacy_courses WHERE id=? AND status='PUBLISHED'`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'AI literacy course not found');
+  return {state: 'ready', ...mapMemberLiteracyCourse(row, {includeSummaries: true})};
+}
+
+export async function publishMemberLiteracyCourse(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiteracyAutonomy(input);
+  let result;
+  try {
+    result = await publishAiLiteracyCourse(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      objectivesSummary: input?.objectivesSummary || input?.objectives_summary,
+      sourcesSummary: input?.sourcesSummary || input?.sources_summary
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'AI literacy course already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberLiteracyCourse(result, {includeSummaries: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberLiteracyLessons(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,course_id,lesson_order,title,status
+     FROM ai_literacy_lessons WHERE status='PUBLISHED' ORDER BY course_id ASC,lesson_order ASC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberLiteracyLesson(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...literacyFlags(),
+    public: true,
+    private: false,
+    items
+  };
+}
+
+export async function getMemberLiteracyLesson(database, principal, lessonId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(lessonId, 'Lesson');
+  const row = await database.prepare(
+    `SELECT id,course_id,lesson_order,title,content_summary,ethical_limits_summary,status
+     FROM ai_literacy_lessons WHERE id=? AND status='PUBLISHED'`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'AI literacy lesson not found');
+  return {state: 'ready', ...mapMemberLiteracyLesson(row, {includeSummaries: true})};
+}
+
+export async function publishMemberLiteracyLesson(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiteracyAutonomy(input);
+  let result;
+  try {
+    result = await publishAiLiteracyLesson(database, {
+      requestId: input?.requestId,
+      courseId: input?.courseId || input?.course_id,
+      lessonOrder: input?.lessonOrder ?? input?.lesson_order,
+      title: input?.title,
+      contentSummary: input?.contentSummary || input?.content_summary,
+      ethicalLimitsSummary: input?.ethicalLimitsSummary || input?.ethical_limits_summary
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'AI literacy lesson already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberLiteracyLesson(result, {includeSummaries: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberLiteracyExercises(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,lesson_id,title,synthetic_only,status
+     FROM ai_literacy_exercises WHERE status='PUBLISHED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberLiteracyExercise(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...literacyFlags(),
+    public: true,
+    private: false,
+    items
+  };
+}
+
+export async function getMemberLiteracyExercise(database, principal, exerciseId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(exerciseId, 'Exercise');
+  const row = await database.prepare(
+    `SELECT id,lesson_id,title,scenario_summary,synthetic_only,status
+     FROM ai_literacy_exercises WHERE id=? AND status='PUBLISHED'`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'AI literacy exercise not found');
+  return {state: 'ready', ...mapMemberLiteracyExercise(row, {includeScenario: true})};
+}
+
+export async function publishMemberLiteracyExercise(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiteracyAutonomy(input);
+  if (input?.syntheticOnly === false || input?.synthetic_only === false) {
+    fail(400, 'Exercises may use synthetic data only');
+  }
+  const result = await publishAiLiteracyExercise(database, {
+    requestId: input?.requestId,
+    lessonId: input?.lessonId || input?.lesson_id,
+    title: input?.title,
+    scenarioSummary: input?.scenarioSummary || input?.scenario_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberLiteracyExercise(result, {includeScenario: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberLiteracyAttempts(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,exercise_id,recognized_fabricated_citation,status
+       FROM ai_literacy_attempts ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,exercise_id,recognized_fabricated_citation,status
+       FROM ai_literacy_attempts WHERE learner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberLiteracyAttempt(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...literacyFlags(),
+    items
+  };
+}
+
+export async function getMemberLiteracyAttempt(database, principal, attemptId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(attemptId, 'Attempt');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,exercise_id,critique_summary,uncertainty_note,recognized_fabricated_citation,status
+       FROM ai_literacy_attempts WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,exercise_id,critique_summary,uncertainty_note,recognized_fabricated_citation,status
+       FROM ai_literacy_attempts WHERE id=? AND learner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'AI literacy attempt not found');
+  return {state: 'ready', ...mapMemberLiteracyAttempt(row, {includeCritique: true})};
+}
+
+export async function submitMemberLiteracyAttempt(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:literacy:learn');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiteracyAutonomy(input);
+  const result = await submitAiLiteracyAttempt(database, {
+    requestId: input?.requestId,
+    exerciseId: input?.exerciseId || input?.exercise_id,
+    critiqueSummary: input?.critiqueSummary || input?.critique_summary,
+    uncertaintyNote: input?.uncertaintyNote || input?.uncertainty_note,
+    recognizedFabricatedCitation: input?.recognizedFabricatedCitation ?? input?.recognized_fabricated_citation
+  }, memberActor(principal));
+  return {
+    ...mapMemberLiteracyAttempt(result, {includeCritique: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

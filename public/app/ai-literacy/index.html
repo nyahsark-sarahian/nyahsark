@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic AI literacy with reviewed lessons, synthetic exercises, and learner critique. Conformity scores are not stored. Autonomous theology is not allowed.">
+  <title>Catholic AI literacy | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-ai-literacy">
+  <a class="skip" href="#workspace">Skip to Catholic AI literacy</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/ecumenical-research">Ecumenical research</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 29 · Sandbox</p>
+    <h1>Catholic AI literacy</h1>
+    <p class="help">Learn reviewed Catholic AI lessons, practice with synthetic exercises only, and evaluate AI-generated claims with uncertainty. Production secrets are refused. Conformity scores are not stored. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading Catholic AI literacy…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading Catholic AI literacy…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="course-form" class="panel" hidden>
+      <h2>Publish a course</h2>
+      <p>Owner-only. Synthetic practice only.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Objectives summary
+        <textarea name="objectives_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Sources summary
+        <textarea name="sources_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Publish course</button>
+    </form>
+    <section id="course-list" class="panel" data-state="empty">
+      <h2>Courses</h2>
+      <p id="course-list-copy" data-surface-copy>No Catholic AI literacy courses are listed. Synthetic data only.</p>
+    </section>
+    <section id="course-result" class="panel" data-state="empty">
+      <h2>Course</h2>
+      <p id="course-result-copy" data-surface-copy>No course is open.</p>
+    </section>
+    <form id="lesson-form" class="panel" hidden>
+      <h2>Publish a lesson</h2>
+      <p>Owner-only. Ethical limits stay human.</p>
+      <label>Course id
+        <input name="course_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Lesson order
+        <input name="lesson_order" type="number" required min="1" max="1000" value="1">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Content summary
+        <textarea name="content_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Ethical limits summary
+        <textarea name="ethical_limits_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Publish lesson</button>
+    </form>
+    <section id="lesson-list" class="panel" data-state="empty">
+      <h2>Lessons</h2>
+      <p id="lesson-list-copy" data-surface-copy>No lessons are listed. Conformity scores are not stored.</p>
+    </section>
+    <section id="lesson-result" class="panel" data-state="empty">
+      <h2>Lesson</h2>
+      <p id="lesson-result-copy" data-surface-copy>No lesson is open.</p>
+    </section>
+    <form id="exercise-form" class="panel" hidden>
+      <h2>Publish an exercise</h2>
+      <p>Owner-only. Synthetic data only. Production secrets are refused.</p>
+      <label>Lesson id
+        <input name="lesson_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Scenario summary
+        <textarea name="scenario_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Publish exercise</button>
+    </form>
+    <section id="exercise-list" class="panel" data-state="empty">
+      <h2>Exercises</h2>
+      <p id="exercise-list-copy" data-surface-copy>No synthetic exercises are listed.</p>
+    </section>
+    <section id="exercise-result" class="panel" data-state="empty">
+      <h2>Exercise</h2>
+      <p id="exercise-result-copy" data-surface-copy>No exercise is open.</p>
+    </section>
+    <form id="attempt-form" class="panel">
+      <h2>Submit a critique</h2>
+      <p>Record uncertainty. Recognize fabricated citations. Conformity scores are not stored.</p>
+      <label>Exercise id
+        <input name="exercise_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Critique summary
+        <textarea name="critique_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Uncertainty note
+        <textarea name="uncertainty_note" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>
+        <input name="recognized_fabricated_citation" type="checkbox" value="true">
+        Fabricated citation recognized
+      </label>
+      <button class="button" type="submit">Submit attempt</button>
+    </form>
+    <section id="attempt-list" class="panel" data-state="empty">
+      <h2>Your attempts</h2>
+      <p id="attempt-list-copy" data-surface-copy>No attempts are listed. Conformity scores are not stored.</p>
+    </section>
+    <section id="attempt-result" class="panel" data-state="empty">
+      <h2>Attempt</h2>
+      <p id="attempt-result-copy" data-surface-copy>No attempt is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/ai-literacy/ai-literacy.js"></script>
+</body>
+</html>

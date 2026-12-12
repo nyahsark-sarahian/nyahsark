@@ -8367,6 +8367,158 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       rationale: 'Extra query is refused.'
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses', {token: buyer.token})).payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/ai-literacy/courses', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ail-crs-000000002',
+      public_slug: 'ai-basics-http',
+      title: 'Catholic AI basics',
+      objectives_summary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sources_summary: 'Reviewed Catholic educational guidance and privacy notes.'
+    }
+  })).response.status, 403);
+  const literacyCourse = await call(env, '/api/app/ai-literacy/courses', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ail-crs-000000001',
+      public_slug: 'ai-basics-http',
+      title: 'Catholic AI basics',
+      objectives_summary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sources_summary: 'Reviewed Catholic educational guidance and privacy notes.'
+    }
+  });
+  assert.equal(literacyCourse.response.status, 201);
+  assert.equal(literacyCourse.payload.autonomous_theology, false);
+  const literacyCourseDetail = await call(
+    env,
+    `/api/app/ai-literacy/course?course_id=${literacyCourse.payload.course_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(literacyCourseDetail.response.status, 200);
+  assert.equal(literacyCourseDetail.payload.objectives_summary.includes('synthetic'), true);
+  assert.equal('objectives_summary' in (await call(env, '/api/app/ai-literacy/courses', {token: buyer.token})).payload.items[0], false);
+  const replayedLiteracyCourse = await call(env, '/api/app/ai-literacy/courses', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ail-crs-000000001',
+      public_slug: 'ai-basics-http',
+      title: 'Catholic AI basics',
+      objectives_summary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sources_summary: 'Reviewed Catholic educational guidance and privacy notes.'
+    }
+  });
+  assert.equal(replayedLiteracyCourse.response.status, 200);
+  assert.equal(replayedLiteracyCourse.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ail-crs-000000004',
+      public_slug: 'ai-basics-http',
+      title: 'Catholic AI basics copy',
+      objectives_summary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sources_summary: 'Reviewed Catholic educational guidance and privacy notes.'
+    }
+  })).response.status, 409);
+  const literacyLesson = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ail-lsn-000000001',
+      course_id: literacyCourse.payload.course_id,
+      lesson_order: 1,
+      title: 'Ethical limits',
+      content_summary: 'AI may be uncertain, biased, or incomplete; humans retain authority.',
+      ethical_limits_summary: 'Do not use AI for doctrine, pastoral judgment, diagnosis, or authorization.'
+    }
+  });
+  assert.equal(literacyLesson.response.status, 201);
+  assert.equal(literacyLesson.payload.conformity_score, null);
+  const literacyLessonDetail = await call(
+    env,
+    `/api/app/ai-literacy/lesson?lesson_id=${literacyLesson.payload.lesson_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(literacyLessonDetail.response.status, 200);
+  assert.equal(literacyLessonDetail.payload.ethical_limits_summary.includes('doctrine'), true);
+  const literacyExercise = await call(env, '/api/app/ai-literacy/exercises', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ail-ex-0000000001',
+      lesson_id: literacyLesson.payload.lesson_id,
+      title: 'Fabricated citation drill',
+      scenario_summary: 'An AI answer invents a Catechism paragraph. Critique the claim with synthetic fixtures only.'
+    }
+  });
+  assert.equal(literacyExercise.response.status, 201);
+  assert.equal(literacyExercise.payload.synthetic_only, true);
+  const literacyAttempt = await call(env, '/api/app/ai-literacy/attempts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ail-att-000000001',
+      exercise_id: literacyExercise.payload.exercise_id,
+      critique_summary: 'The citation does not exist; the claim is unsupported and should be escalated to a human reviewer.',
+      uncertainty_note: 'I am unsure whether a nearby real paragraph exists; confidence is low.',
+      recognized_fabricated_citation: true
+    }
+  });
+  assert.equal(literacyAttempt.response.status, 201);
+  assert.equal(literacyAttempt.payload.conformity_score, null);
+  const literacyAttemptDetail = await call(
+    env,
+    `/api/app/ai-literacy/attempt?attempt_id=${literacyAttempt.payload.attempt_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(literacyAttemptDetail.response.status, 200);
+  assert.equal(literacyAttemptDetail.payload.critique_summary.includes('unsupported'), true);
+  assert.equal('critique_summary' in (await call(env, '/api/app/ai-literacy/attempts', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(
+    env,
+    `/api/app/ai-literacy/course?course_id=${literacyCourse.payload.course_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ail-crs-000000005',
+      public_slug: 'photo-refused-http',
+      title: 'Photos are refused.',
+      objectives_summary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sources_summary: 'Reviewed Catholic educational guidance and privacy notes.',
+      photo: 'course.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempt', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempt?attempt_id=ail-att-missing-attempt-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ail-crs-000000006',
+      public_slug: 'extra-query-course',
+      title: 'Extra query is refused.',
+      objectives_summary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sources_summary: 'Reviewed Catholic educational guidance and privacy notes.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ail-att-000000005',
+      exercise_id: literacyExercise.payload.exercise_id,
+      critique_summary: 'Extra query is refused.',
+      uncertainty_note: 'Confidence is low.',
+      recognized_fabricated_citation: true
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

@@ -136,7 +136,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/financial-integrity/financial-integrity.js', import.meta.url), 'utf8');
   const ecumenical = readFileSync(new URL('../../public/app/ecumenical-research/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/ecumenical-research/ecumenical-research.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical;
+  const literacy = readFileSync(new URL('../../public/app/ai-literacy/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/ai-literacy/ai-literacy.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -625,6 +627,16 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ecumenical, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(ecumenical, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(ecumenical), false);
+  assert.match(literacy, /\/api\/app\/ai-literacy\/courses/);
+  assert.match(literacy, /\/api\/app\/ai-literacy\/course/);
+  assert.match(literacy, /\/api\/app\/ai-literacy\/lessons/);
+  assert.match(literacy, /\/api\/app\/ai-literacy\/exercises/);
+  assert.match(literacy, /\/api\/app\/ai-literacy\/attempts/);
+  assert.match(literacy, /Synthetic data only/);
+  assert.match(literacy, /This is not autonomous theology/);
+  assert.match(literacy, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(literacy, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(literacy), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2192,6 +2204,49 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewEcumenicalReview.status, 200);
   assert.equal(new URL(observed.url).search, '?review_id=ecu-rev-review-000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/review?foo=1'), env)).status, 404);
+  const literacyCourses = await proxyPublicRequest(request('/api/app/ai-literacy/courses'), env);
+  assert.equal(literacyCourses.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/courses?foo=1', {
+    method: 'POST',
+    body: '{}'
+  }), env)).status, 404);
+  const literacyCourse = await proxyPublicRequest(
+    request('/api/app/ai-literacy/course?course_id=ail-crs-course-00000000001'),
+    env
+  );
+  assert.equal(literacyCourse.status, 200);
+  assert.equal(new URL(observed.url).search, '?course_id=ail-crs-course-00000000001');
+  const literacyLessons = await proxyPublicRequest(request('/api/app/ai-literacy/lessons'), env);
+  assert.equal(literacyLessons.status, 200);
+  const literacyLesson = await proxyPublicRequest(
+    request('/api/app/ai-literacy/lesson?lesson_id=ail-lsn-lesson-00000000001'),
+    env
+  );
+  assert.equal(literacyLesson.status, 200);
+  assert.equal(new URL(observed.url).search, '?lesson_id=ail-lsn-lesson-00000000001');
+  const literacyExercises = await proxyPublicRequest(request('/api/app/ai-literacy/exercises'), env);
+  assert.equal(literacyExercises.status, 200);
+  const literacyExercise = await proxyPublicRequest(
+    request('/api/app/ai-literacy/exercise?exercise_id=ail-ex-exercise-0000000001'),
+    env
+  );
+  assert.equal(literacyExercise.status, 200);
+  assert.equal(new URL(observed.url).search, '?exercise_id=ail-ex-exercise-0000000001');
+  const literacyAttempts = await proxyPublicRequest(request('/api/app/ai-literacy/attempts'), env);
+  assert.equal(literacyAttempts.status, 200);
+  const literacyAttempt = await proxyPublicRequest(
+    request('/api/app/ai-literacy/attempt?attempt_id=ail-att-attempt-0000000001'),
+    env
+  );
+  assert.equal(literacyAttempt.status, 200);
+  assert.equal(new URL(observed.url).search, '?attempt_id=ail-att-attempt-0000000001');
+  const hebrewLiteracyAttempt = await proxyPublicRequest(
+    request('/api/app/ai-literacy/attempt?attempt_id=ail-att-attempt-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewLiteracyAttempt.status, 200);
+  assert.equal(new URL(observed.url).search, '?attempt_id=ail-att-attempt-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/attempt?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

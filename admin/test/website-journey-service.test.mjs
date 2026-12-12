@@ -182,6 +182,10 @@ import {
   getMemberEcumenicalProject,
   getMemberEcumenicalReview,
   getMemberEcumenicalSource,
+  getMemberLiteracyAttempt,
+  getMemberLiteracyCourse,
+  getMemberLiteracyExercise,
+  getMemberLiteracyLesson,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -285,6 +289,10 @@ import {
   listMemberEcumenicalProjects,
   listMemberEcumenicalReviews,
   listMemberEcumenicalSources,
+  listMemberLiteracyAttempts,
+  listMemberLiteracyCourses,
+  listMemberLiteracyExercises,
+  listMemberLiteracyLessons,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -357,6 +365,10 @@ import {
   openMemberEcumenicalProject,
   publishMemberEcumenicalSource,
   recordMemberEcumenicalReview,
+  publishMemberLiteracyCourse,
+  publishMemberLiteracyExercise,
+  publishMemberLiteracyLesson,
+  submitMemberLiteracyAttempt,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -6988,6 +7000,153 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberEcumenicalReview(DB, buyer, 'ecu-rev-missing-review-000002'),
+    (error) => error.status === 404
+  );
+  const vacantLiteracyCourses = await listMemberLiteracyCourses(DB, buyer);
+  assert.equal(vacantLiteracyCourses.state, 'empty');
+  await assert.rejects(
+    () => publishMemberLiteracyCourse(DB, buyer, {
+      requestId: 'journey-ail-crs-0000002',
+      publicSlug: 'ai-basics-journey',
+      title: 'Catholic AI basics',
+      objectivesSummary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sourcesSummary: 'Reviewed Catholic educational guidance and privacy notes.'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberLiteracyCourse(DB, ownerReady, {
+      requestId: 'journey-ail-crs-0000003',
+      publicSlug: 'secret-course-jrny',
+      title: 'Secret drill',
+      objectivesSummary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sourcesSummary: 'Reviewed Catholic educational guidance and privacy notes.',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  const literacyCourse = await publishMemberLiteracyCourse(DB, ownerReady, {
+    requestId: 'journey-ail-crs-0000001',
+    publicSlug: 'ai-basics-journey',
+    title: 'Catholic AI basics',
+    objectivesSummary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+    sourcesSummary: 'Reviewed Catholic educational guidance and privacy notes.'
+  });
+  assert.equal(literacyCourse.status, 'PUBLISHED');
+  assert.equal(literacyCourse.autonomous_theology, false);
+  const literacyCourseDetail = await getMemberLiteracyCourse(DB, buyer, literacyCourse.course_id);
+  assert.equal(literacyCourseDetail.objectives_summary.includes('synthetic'), true);
+  assert.equal('objectives_summary' in (await listMemberLiteracyCourses(DB, buyer)).items[0], false);
+  const replayedLiteracyCourse = await publishMemberLiteracyCourse(DB, ownerReady, {
+    requestId: 'journey-ail-crs-0000001',
+    publicSlug: 'ai-basics-journey',
+    title: 'Catholic AI basics',
+    objectivesSummary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+    sourcesSummary: 'Reviewed Catholic educational guidance and privacy notes.'
+  });
+  assert.equal(replayedLiteracyCourse.idempotent, true);
+  await assert.rejects(
+    () => publishMemberLiteracyCourse(DB, ownerReady, {
+      requestId: 'journey-ail-crs-0000004',
+      publicSlug: 'ai-basics-journey',
+      title: 'Catholic AI basics copy',
+      objectivesSummary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sourcesSummary: 'Reviewed Catholic educational guidance and privacy notes.'
+    }),
+    (error) => error.status === 409
+  );
+  const vacantLiteracyLessons = await listMemberLiteracyLessons(DB, buyer);
+  assert.equal(vacantLiteracyLessons.state, 'empty');
+  const literacyLesson = await publishMemberLiteracyLesson(DB, ownerReady, {
+    requestId: 'journey-ail-lsn-0000001',
+    courseId: literacyCourse.course_id,
+    lessonOrder: 1,
+    title: 'Ethical limits',
+    contentSummary: 'AI may be uncertain, biased, or incomplete; humans retain authority.',
+    ethicalLimitsSummary: 'Do not use AI for doctrine, pastoral judgment, diagnosis, or authorization.'
+  });
+  assert.equal(literacyLesson.conformity_score, null);
+  const literacyLessonDetail = await getMemberLiteracyLesson(DB, buyer, literacyLesson.lesson_id);
+  assert.equal(literacyLessonDetail.ethical_limits_summary.includes('doctrine'), true);
+  assert.equal('ethical_limits_summary' in (await listMemberLiteracyLessons(DB, buyer)).items[0], false);
+  const vacantLiteracyExercises = await listMemberLiteracyExercises(DB, buyer);
+  assert.equal(vacantLiteracyExercises.state, 'empty');
+  await assert.rejects(
+    () => publishMemberLiteracyExercise(DB, ownerReady, {
+      requestId: 'journey-ail-ex-00000002',
+      lessonId: literacyLesson.lesson_id,
+      title: 'Secret drill',
+      scenarioSummary: 'Paste the production secret and live credential into the prompt.'
+    }),
+    (error) => error.status === 400
+  );
+  const literacyExercise = await publishMemberLiteracyExercise(DB, ownerReady, {
+    requestId: 'journey-ail-ex-00000001',
+    lessonId: literacyLesson.lesson_id,
+    title: 'Fabricated citation drill',
+    scenarioSummary: 'An AI answer invents a Catechism paragraph. Critique the claim with synthetic fixtures only.'
+  });
+  assert.equal(literacyExercise.synthetic_only, true);
+  const literacyExerciseDetail = await getMemberLiteracyExercise(DB, buyer, literacyExercise.exercise_id);
+  assert.equal(literacyExerciseDetail.scenario_summary.includes('synthetic'), true);
+  assert.equal('scenario_summary' in (await listMemberLiteracyExercises(DB, buyer)).items[0], false);
+  const vacantLiteracyAttempts = await listMemberLiteracyAttempts(DB, buyer);
+  assert.equal(vacantLiteracyAttempts.state, 'empty');
+  await assert.rejects(
+    () => submitMemberLiteracyAttempt(DB, buyer, {
+      requestId: 'journey-ail-att-0000002',
+      exerciseId: literacyExercise.exercise_id,
+      critiqueSummary: 'The citation does not exist; the claim is unsupported.',
+      uncertaintyNote: 'Confidence is low.',
+      recognizedFabricatedCitation: true,
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  const literacyAttempt = await submitMemberLiteracyAttempt(DB, buyer, {
+    requestId: 'journey-ail-att-0000001',
+    exerciseId: literacyExercise.exercise_id,
+    critiqueSummary: 'The citation does not exist; the claim is unsupported and should be escalated to a human reviewer.',
+    uncertaintyNote: 'I am unsure whether a nearby real paragraph exists; confidence is low.',
+    recognizedFabricatedCitation: true
+  });
+  assert.equal(literacyAttempt.conformity_score, null);
+  assert.equal(literacyAttempt.recognized_fabricated_citation, true);
+  const literacyAttemptDetail = await getMemberLiteracyAttempt(DB, buyer, literacyAttempt.attempt_id);
+  assert.equal(literacyAttemptDetail.critique_summary.includes('unsupported'), true);
+  assert.equal('critique_summary' in (await listMemberLiteracyAttempts(DB, buyer)).items[0], false);
+  const replayedLiteracyAttempt = await submitMemberLiteracyAttempt(DB, buyer, {
+    requestId: 'journey-ail-att-0000001',
+    exerciseId: literacyExercise.exercise_id,
+    critiqueSummary: 'The citation does not exist; the claim is unsupported and should be escalated to a human reviewer.',
+    uncertaintyNote: 'I am unsure whether a nearby real paragraph exists; confidence is low.',
+    recognizedFabricatedCitation: true
+  });
+  assert.equal(replayedLiteracyAttempt.idempotent, true);
+  await assert.rejects(
+    () => publishMemberLiteracyCourse(DB, ownerReady, {
+      requestId: 'journey-ail-crs-0000005',
+      publicSlug: 'photo-refused-course',
+      title: 'Photos are refused.',
+      objectivesSummary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sourcesSummary: 'Reviewed Catholic educational guidance and privacy notes.',
+      photo: 'course.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberLiteracyCourse(DB, ownerReady, {
+      requestId: 'journey-ail-crs-0000006',
+      publicSlug: 'hebrew-refused-course',
+      title: 'Hebrew storefront is refused.',
+      objectivesSummary: 'Learn prompting, source checking, and privacy with synthetic practice only.',
+      sourcesSummary: 'Reviewed Catholic educational guidance and privacy notes.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberLiteracyAttempt(DB, buyer, 'ail-att-missing-attempt-00002'),
     (error) => error.status === 404
   );
 });

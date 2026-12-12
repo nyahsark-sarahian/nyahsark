@@ -359,6 +359,14 @@ function publicRoute(pathname, method) {
       '/api/app/ecumenical-research/source': ['GET'],
       '/api/app/ecumenical-research/reviews': ['GET', 'POST'],
       '/api/app/ecumenical-research/review': ['GET'],
+      '/api/app/ai-literacy/courses': ['GET', 'POST'],
+      '/api/app/ai-literacy/course': ['GET'],
+      '/api/app/ai-literacy/lessons': ['GET', 'POST'],
+      '/api/app/ai-literacy/lesson': ['GET'],
+      '/api/app/ai-literacy/exercises': ['GET', 'POST'],
+      '/api/app/ai-literacy/exercise': ['GET'],
+      '/api/app/ai-literacy/attempts': ['GET', 'POST'],
+      '/api/app/ai-literacy/attempt': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -879,7 +887,11 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/ecumenical-research/project',
       '/api/app/ecumenical-research/source',
       '/api/app/ecumenical-research/sources',
-      '/api/app/ecumenical-research/review'
+      '/api/app/ecumenical-research/review',
+      '/api/app/ai-literacy/course',
+      '/api/app/ai-literacy/lesson',
+      '/api/app/ai-literacy/exercise',
+      '/api/app/ai-literacy/attempt'
     ].includes(url.pathname)) {
     return null;
   }
@@ -2357,6 +2369,58 @@ function sanitizedMemberAppSearch(url) {
       return `?review_id=${encodeURIComponent(reviewId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?review_id=${encodeURIComponent(reviewId)}`;
+  }
+  if (url.pathname === '/api/app/ai-literacy/course') {
+    const courseId = params.get('course_id');
+    if (!courseId || params.getAll('course_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(courseId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?course_id=${encodeURIComponent(courseId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?course_id=${encodeURIComponent(courseId)}`;
+  }
+  if (url.pathname === '/api/app/ai-literacy/lesson') {
+    const lessonId = params.get('lesson_id');
+    if (!lessonId || params.getAll('lesson_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(lessonId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?lesson_id=${encodeURIComponent(lessonId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?lesson_id=${encodeURIComponent(lessonId)}`;
+  }
+  if (url.pathname === '/api/app/ai-literacy/exercise') {
+    const exerciseId = params.get('exercise_id');
+    if (!exerciseId || params.getAll('exercise_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(exerciseId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?exercise_id=${encodeURIComponent(exerciseId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?exercise_id=${encodeURIComponent(exerciseId)}`;
+  }
+  if (url.pathname === '/api/app/ai-literacy/attempt') {
+    const attemptId = params.get('attempt_id');
+    if (!attemptId || params.getAll('attempt_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(attemptId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?attempt_id=${encodeURIComponent(attemptId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?attempt_id=${encodeURIComponent(attemptId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

@@ -311,6 +311,12 @@ function publicRoute(pathname, method) {
       '/api/app/translation/issues': ['GET', 'POST'],
       '/api/app/translation/issue': ['GET'],
       '/api/app/translation/resolve': ['POST'],
+      '/api/app/healthcare-ethics/projects': ['GET', 'POST'],
+      '/api/app/healthcare-ethics/project': ['GET'],
+      '/api/app/healthcare-ethics/directives': ['GET', 'POST'],
+      '/api/app/healthcare-ethics/directive': ['GET'],
+      '/api/app/healthcare-ethics/findings': ['GET', 'POST'],
+      '/api/app/healthcare-ethics/finding': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -802,7 +808,11 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/translation/segment',
       '/api/app/translation/term',
       '/api/app/translation/terms',
-      '/api/app/translation/issue'
+      '/api/app/translation/issue',
+      '/api/app/healthcare-ethics/project',
+      '/api/app/healthcare-ethics/directive',
+      '/api/app/healthcare-ethics/directives',
+      '/api/app/healthcare-ethics/finding'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1880,6 +1890,64 @@ function sanitizedMemberAppSearch(url) {
       return `?issue_id=${encodeURIComponent(issueId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?issue_id=${encodeURIComponent(issueId)}`;
+  }
+  if (url.pathname === '/api/app/healthcare-ethics/directives') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/healthcare-ethics/project') {
+    const projectId = params.get('project_id');
+    if (!projectId || params.getAll('project_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(projectId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?project_id=${encodeURIComponent(projectId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?project_id=${encodeURIComponent(projectId)}`;
+  }
+  if (url.pathname === '/api/app/healthcare-ethics/directive') {
+    const directiveId = params.get('directive_id');
+    if (!directiveId || params.getAll('directive_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(directiveId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?directive_id=${encodeURIComponent(directiveId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?directive_id=${encodeURIComponent(directiveId)}`;
+  }
+  if (url.pathname === '/api/app/healthcare-ethics/finding') {
+    const findingId = params.get('finding_id');
+    if (!findingId || params.getAll('finding_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(findingId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?finding_id=${encodeURIComponent(findingId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?finding_id=${encodeURIComponent(findingId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

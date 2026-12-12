@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic healthcare ethics for de-identified general research, approved directives, and cited findings. This is not clinical advice. Autonomous theology is off.">
+  <title>Catholic healthcare ethics | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-healthcare-ethics">
+  <a class="skip" href="#workspace">Skip to healthcare ethics</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/ecclesiastical-translation">Ecclesiastical translation</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 23 · Sandbox</p>
+    <h1>Catholic healthcare ethics</h1>
+    <p class="help">Open a de-identified general research question, read approved Catholic healthcare directives, and record cited findings with uncertainty. This is not clinical advice or an emergency service. Urgent situations require human care, not this research tool. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app. Faith is never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading healthcare ethics…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading healthcare ethics…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="project-form" class="panel">
+      <h2>Open a research project</h2>
+      <p>De-identified general questions only. This is not clinical advice.</p>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Question summary
+        <textarea name="question_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Open project</button>
+    </form>
+    <section id="project-list" class="panel" data-state="empty">
+      <h2>Your projects</h2>
+      <p id="project-list-copy" data-surface-copy>No healthcare ethics projects are listed. This is not clinical advice.</p>
+    </section>
+    <section id="project-result" class="panel" data-state="empty">
+      <h2>Project</h2>
+      <p id="project-result-copy" data-surface-copy>No healthcare ethics project is open.</p>
+    </section>
+    <form id="directive-form" class="panel" hidden>
+      <h2>Publish a directive</h2>
+      <p>Owner-only checksum metadata. No file is uploaded.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Issuer label
+        <input name="issuer_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Jurisdiction code
+        <input name="jurisdiction_code" type="text" required minlength="2" maxlength="16" value="US">
+      </label>
+      <label>Edition label
+        <input name="edition_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Effective from
+        <input name="effective_from" type="number" required min="1">
+      </label>
+      <label>Content checksum
+        <input name="content_checksum" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}">
+      </label>
+      <button class="button" type="submit">Publish directive</button>
+    </form>
+    <section id="directive-list" class="panel" data-state="empty">
+      <h2>Directives</h2>
+      <p id="directive-list-copy" data-surface-copy>No healthcare directives are listed. Software has no teaching authority.</p>
+    </section>
+    <section id="directive-result" class="panel" data-state="empty">
+      <h2>Directive</h2>
+      <p id="directive-result-copy" data-surface-copy>No healthcare directive is open.</p>
+    </section>
+    <form id="finding-form" class="panel">
+      <h2>Record a finding</h2>
+      <p>Cited teaching with uncertainty. Unresolved review blocks publication.</p>
+      <label>Project id
+        <input name="project_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Directive id
+        <input name="directive_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Teaching citation
+        <input name="teaching_citation" type="text" required minlength="1" maxlength="200">
+      </label>
+      <label>Finding summary
+        <textarea name="finding_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Uncertainty note
+        <textarea name="uncertainty_note" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Unresolved review
+        <select name="unresolved_review" required>
+          <option value="false">No</option>
+          <option value="true">Yes</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Record finding</button>
+    </form>
+    <section id="finding-list" class="panel" data-state="empty">
+      <h2>Findings</h2>
+      <p id="finding-list-copy" data-surface-copy>No healthcare ethics findings are listed. This is not autonomous theology.</p>
+    </section>
+    <section id="finding-result" class="panel" data-state="empty">
+      <h2>Finding</h2>
+      <p id="finding-result-copy" data-surface-copy>No healthcare ethics finding is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/healthcare-ethics/healthcare-ethics.js"></script>
+</body>
+</html>

@@ -160,6 +160,9 @@ import {
   getMemberTranslationSegment,
   getMemberTranslationSource,
   getMemberTranslationTerm,
+  getMemberHealthDirective,
+  getMemberHealthFinding,
+  getMemberHealthProject,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -241,6 +244,9 @@ import {
   listMemberTranslationProjects,
   listMemberTranslationSources,
   listMemberTranslationTerms,
+  listMemberHealthDirectives,
+  listMemberHealthFindings,
+  listMemberHealthProjects,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -287,6 +293,9 @@ import {
   openMemberTranslationProject,
   registerMemberTranslationSource,
   resolveMemberTranslationIssue,
+  createMemberHealthProject,
+  publishMemberHealthDirective,
+  recordMemberHealthFinding,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -5728,6 +5737,190 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberTranslationIssue(DB, buyer, 'trn-iss-missing-issue-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantHealthProjects = await listMemberHealthProjects(DB, buyer);
+  assert.equal(vacantHealthProjects.state, 'empty');
+  assert.equal(vacantHealthProjects.clinical_advice, false);
+  assert.equal(vacantHealthProjects.autonomous_theology, false);
+  await assert.rejects(
+    () => createMemberHealthProject(DB, buyer, {
+      requestId: 'journey-hlth-prj-000002',
+      title: 'Clinical ask',
+      questionSummary: 'Please diagnose and prescribe dosage for my patient named Jane.'
+    }),
+    (error) => error.status === 400
+  );
+  const healthProject = await createMemberHealthProject(DB, buyer, {
+    requestId: 'journey-hlth-prj-000001',
+    title: 'Journey end-of-life ethics',
+    questionSummary: 'What general Catholic ethical principles apply to ordinary versus extraordinary means in healthcare?'
+  });
+  assert.equal(healthProject.status, 'OPEN');
+  assert.equal(healthProject.deidentified, true);
+  assert.equal(healthProject.clinical_advice, false);
+  assert.equal(healthProject.public, false);
+  assert.equal('owner_subject' in healthProject, false);
+  assert.equal('content_hash' in healthProject, false);
+  const healthProjectDetail = await getMemberHealthProject(DB, buyer, healthProject.project_id);
+  assert.equal(healthProjectDetail.question_summary.includes('ordinary versus extraordinary'), true);
+  assert.equal('question_summary' in (await listMemberHealthProjects(DB, buyer)).items[0], false);
+  const replayedHealthProject = await createMemberHealthProject(DB, buyer, {
+    requestId: 'journey-hlth-prj-000001',
+    title: 'Journey end-of-life ethics',
+    questionSummary: 'What general Catholic ethical principles apply to ordinary versus extraordinary means in healthcare?'
+  });
+  assert.equal(replayedHealthProject.idempotent, true);
+  await assert.rejects(
+    () => listMemberHealthProjects(DB, buyer, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberHealthProject(DB, buyer, 'hlth-prj-missing-project-0002'),
+    (error) => error.status === 404
+  );
+  const vacantHealthDirectives = await listMemberHealthDirectives(DB, buyer);
+  assert.equal(vacantHealthDirectives.state, 'empty');
+  assert.equal(vacantHealthDirectives.can_publish, false);
+  await assert.rejects(
+    () => publishMemberHealthDirective(DB, buyer, {
+      requestId: 'journey-hlth-dir-000001',
+      publicSlug: 'erds-demo-journey',
+      title: 'Ethical and Religious Directives journey',
+      issuerLabel: 'Journey issuer',
+      jurisdictionCode: 'US',
+      editionLabel: 'Journey edition',
+      effectiveFrom: Math.floor(Date.now() / 1000) - 1000,
+      contentChecksum: 'f'.repeat(64)
+    }),
+    (error) => error.status === 403
+  );
+  const healthChecksum = 'f'.repeat(64);
+  const healthDirective = await publishMemberHealthDirective(DB, ownerReady, {
+    requestId: 'journey-hlth-dir-000001',
+    publicSlug: 'erds-demo-journey',
+    title: 'Ethical and Religious Directives journey',
+    issuerLabel: 'Journey issuer',
+    jurisdictionCode: 'US',
+    editionLabel: 'Journey edition',
+    effectiveFrom: Math.floor(Date.now() / 1000) - 1000,
+    contentChecksum: healthChecksum
+  });
+  assert.equal(healthDirective.status, 'PUBLISHED');
+  assert.equal(healthDirective.file_uploaded, false);
+  assert.equal(healthDirective.teaching_authority, false);
+  const healthDirectiveDetail = await getMemberHealthDirective(DB, buyer, healthDirective.directive_id);
+  assert.equal(healthDirectiveDetail.issuer_label, 'Journey issuer');
+  const replayedHealthDirective = await publishMemberHealthDirective(DB, ownerReady, {
+    requestId: 'journey-hlth-dir-000001',
+    publicSlug: 'erds-demo-journey',
+    title: 'Ethical and Religious Directives journey',
+    issuerLabel: 'Journey issuer',
+    jurisdictionCode: 'US',
+    editionLabel: 'Journey edition',
+    effectiveFrom: Math.floor(Date.now() / 1000) - 1000,
+    contentChecksum: healthChecksum
+  });
+  assert.equal(replayedHealthDirective.idempotent, true);
+  await assert.rejects(
+    () => publishMemberHealthDirective(DB, ownerReady, {
+      requestId: 'journey-hlth-dir-000003',
+      publicSlug: 'erds-demo-journey',
+      title: 'Duplicate directive',
+      issuerLabel: 'Journey issuer',
+      jurisdictionCode: 'US',
+      editionLabel: 'Journey edition',
+      effectiveFrom: Math.floor(Date.now() / 1000) - 1000,
+      contentChecksum: healthChecksum
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => publishMemberHealthDirective(DB, ownerReady, {
+      requestId: 'journey-hlth-dir-000004',
+      publicSlug: 'erds-demo-photo',
+      title: 'Photo directive',
+      issuerLabel: 'Journey issuer',
+      jurisdictionCode: 'US',
+      editionLabel: 'Journey edition',
+      effectiveFrom: Math.floor(Date.now() / 1000) - 1000,
+      contentChecksum: healthChecksum,
+      photo: 'directive.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberHealthDirective(DB, buyer, 'hlth-dir-missing-directive-02'),
+    (error) => error.status === 404
+  );
+  const vacantHealthFindings = await listMemberHealthFindings(DB, buyer);
+  assert.equal(vacantHealthFindings.state, 'empty');
+  const healthFinding = await recordMemberHealthFinding(DB, buyer, {
+    requestId: 'journey-hlth-fnd-000001',
+    projectId: healthProject.project_id,
+    directiveId: healthDirective.directive_id,
+    teachingCitation: 'ERDs journey §1',
+    findingSummary: 'Ordinary and extraordinary means distinction requires contextual pastoral reading.',
+    uncertaintyNote: 'Jurisdiction and case facts were not assessed.',
+    unresolvedReview: true
+  });
+  assert.equal(healthFinding.status, 'BLOCKED');
+  assert.equal(healthFinding.publication_allowed, false);
+  assert.equal(healthFinding.diagnosis_or_treatment, false);
+  assert.equal(healthFinding.moral_verdict, false);
+  assert.equal(healthFinding.autonomous_theology, false);
+  const healthFindingDetail = await getMemberHealthFinding(DB, buyer, healthFinding.finding_id);
+  assert.equal(healthFindingDetail.finding_summary.includes('Ordinary and extraordinary'), true);
+  assert.equal('finding_summary' in (await listMemberHealthFindings(DB, buyer)).items[0], false);
+  const replayedHealthFinding = await recordMemberHealthFinding(DB, buyer, {
+    requestId: 'journey-hlth-fnd-000001',
+    projectId: healthProject.project_id,
+    directiveId: healthDirective.directive_id,
+    teachingCitation: 'ERDs journey §1',
+    findingSummary: 'Ordinary and extraordinary means distinction requires contextual pastoral reading.',
+    uncertaintyNote: 'Jurisdiction and case facts were not assessed.',
+    unresolvedReview: true
+  });
+  assert.equal(replayedHealthFinding.idempotent, true);
+  const recordedHealthFinding = await recordMemberHealthFinding(DB, buyer, {
+    requestId: 'journey-hlth-fnd-000002',
+    projectId: healthProject.project_id,
+    directiveId: healthDirective.directive_id,
+    teachingCitation: 'ERDs journey §2',
+    findingSummary: 'Cited directive supports general education without a clinical verdict.',
+    uncertaintyNote: 'Not a substitute for local ethics committee review.',
+    unresolvedReview: false
+  });
+  assert.equal(recordedHealthFinding.status, 'RECORDED');
+  assert.equal(recordedHealthFinding.publication_allowed, true);
+  await assert.rejects(
+    () => recordMemberHealthFinding(DB, buyer, {
+      requestId: 'journey-hlth-fnd-000003',
+      projectId: healthProject.project_id,
+      directiveId: healthDirective.directive_id,
+      teachingCitation: 'ERDs journey §3',
+      findingSummary: 'Hebrew storefront is refused.',
+      uncertaintyNote: 'Not a substitute for local ethics committee review.',
+      unresolvedReview: false,
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => recordMemberHealthFinding(DB, buyer, {
+      requestId: 'journey-hlth-fnd-000004',
+      projectId: healthProject.project_id,
+      directiveId: healthDirective.directive_id,
+      teachingCitation: 'ERDs journey §4',
+      findingSummary: 'Photos are refused.',
+      uncertaintyNote: 'Not a substitute for local ethics committee review.',
+      unresolvedReview: false,
+      photo: 'finding.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberHealthFinding(DB, buyer, 'hlth-fnd-missing-finding-00002'),
     (error) => error.status === 404
   );
 });

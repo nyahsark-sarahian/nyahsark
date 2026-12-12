@@ -125,6 +125,12 @@ import {
   registerTranslationSource,
   resolveTranslationIssue
 } from './ecclesiastical-translation-service.js';
+import {
+  createHealthEthicsProject,
+  listHealthcareDirectives,
+  publishHealthcareDirective,
+  recordHealthEthicsFinding
+} from './catholic-healthcare-ethics-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5266,6 +5272,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/sacramental-scheduling', title: 'Sacramental scheduling', permission: 'app:schedule:read'});
   cards.push({href: '/app/tribunal-tracker', title: 'Tribunal tracker', permission: 'app:tribunal:read'});
   cards.push({href: '/app/ecclesiastical-translation', title: 'Ecclesiastical translation', permission: 'app:translate:read'});
+  cards.push({href: '/app/healthcare-ethics', title: 'Catholic healthcare ethics', permission: 'app:health:read'});
   return cards;
 }
 
@@ -8368,6 +8375,275 @@ export async function resolveMemberTranslationIssue(database, principal, input) 
   }, memberActor(principal));
   return {
     ...mapMemberTranslationIssue(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const HEALTH_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const HEALTH_HEX64 = /^[0-9a-f]{64}$/;
+
+function healthFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    moral_verdict: false,
+    personalized_advice: false,
+    clinical_advice: false,
+    diagnosis_or_treatment: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    dispatch_promised: false,
+    legal_copy: HEALTH_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberHealthProject(row, {includeQuestion = false} = {}) {
+  const mapped = {
+    project_id: row.project_id || row.id,
+    title: row.title,
+    boundary_note: row.boundary_note,
+    status: row.status,
+    deidentified: row.deidentified === true || row.deidentified === 1,
+    ...healthFlags()
+  };
+  if (includeQuestion) mapped.question_summary = row.question_summary;
+  return mapped;
+}
+
+function mapMemberHealthDirective(row) {
+  return {
+    directive_id: row.directive_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    issuer_label: row.issuer_label,
+    jurisdiction_code: row.jurisdiction_code,
+    edition_label: row.edition_label,
+    effective_from: row.effective_from,
+    effective_to: row.effective_to == null ? null : row.effective_to,
+    content_checksum: row.content_checksum,
+    status: row.status,
+    applicable: row.applicable === true,
+    superseded_or_inapplicable: row.superseded_or_inapplicable === true,
+    ...healthFlags()
+  };
+}
+
+function mapMemberHealthFinding(row, {includeSummary = false} = {}) {
+  const unresolved = row.unresolved_review === true || row.unresolved_review === 1;
+  const mapped = {
+    finding_id: row.finding_id || row.id,
+    project_id: row.project_id,
+    directive_id: row.directive_id || null,
+    teaching_citation: row.teaching_citation,
+    uncertainty_note: row.uncertainty_note,
+    unresolved_review: unresolved,
+    publication_allowed: row.publication_allowed === false ? false : !unresolved,
+    status: row.status,
+    ...healthFlags()
+  };
+  if (includeSummary) mapped.finding_summary = row.finding_summary;
+  return mapped;
+}
+
+export async function listMemberHealthProjects(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:health:research');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,title,boundary_note,status,deidentified
+     FROM health_ethics_projects WHERE owner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberHealthProject(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...healthFlags(),
+    items
+  };
+}
+
+export async function getMemberHealthProject(database, principal, projectId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:health:research');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(projectId, 'Project');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,title,question_summary,boundary_note,status,deidentified
+       FROM health_ethics_projects WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,title,question_summary,boundary_note,status,deidentified
+       FROM health_ethics_projects WHERE id=? AND owner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Healthcare ethics project not found');
+  return {state: 'ready', ...mapMemberHealthProject(row, {includeQuestion: true})};
+}
+
+export async function createMemberHealthProject(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:health:research');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await createHealthEthicsProject(database, {
+    requestId: input?.requestId,
+    title: input?.title,
+    questionSummary: input?.questionSummary || input?.question_summary,
+    boundaryNote: input?.boundaryNote || input?.boundary_note
+  }, memberActor(principal));
+  return {
+    ...mapMemberHealthProject(result, {includeQuestion: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberHealthDirectives(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:health:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Directive query is invalid');
+    }
+  }
+  const listed = await listHealthcareDirectives(database, {});
+  const needle = typeof query === 'string' ? query.normalize('NFKC').trim().toLowerCase() : '';
+  const items = (listed.items || [])
+    .filter((row) => {
+      if (!needle) return true;
+      return `${row.title} ${row.public_slug} ${row.issuer_label}`.toLowerCase().includes(needle);
+    })
+    .map((row) => mapMemberHealthDirective(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...healthFlags(),
+    items
+  };
+}
+
+export async function getMemberHealthDirective(database, principal, directiveId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:health:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(directiveId, 'Directive');
+  const listed = await listMemberHealthDirectives(database, principal);
+  const found = (listed.items || []).find((item) => item.directive_id === wanted);
+  if (!found) fail(404, 'Healthcare directive not found');
+  return {state: 'ready', ...found};
+}
+
+export async function publishMemberHealthDirective(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:health:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const contentChecksum = input?.contentChecksum || input?.content_checksum;
+  if (contentChecksum != null && (typeof contentChecksum !== 'string' || !HEALTH_HEX64.test(contentChecksum))) {
+    fail(400, 'Content checksum is invalid');
+  }
+  let result;
+  try {
+    result = await publishHealthcareDirective(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      issuerLabel: input?.issuerLabel || input?.issuer_label,
+      jurisdictionCode: input?.jurisdictionCode || input?.jurisdiction_code,
+      editionLabel: input?.editionLabel || input?.edition_label,
+      effectiveFrom: input?.effectiveFrom || input?.effective_from,
+      effectiveTo: input?.effectiveTo || input?.effective_to,
+      contentChecksum
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Healthcare directive already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberHealthDirective({...result, applicable: true, superseded_or_inapplicable: false}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberHealthFindings(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:health:research');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,project_id,directive_id,teaching_citation,uncertainty_note,unresolved_review,status
+       FROM health_ethics_findings ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT f.id,f.project_id,f.directive_id,f.teaching_citation,f.uncertainty_note,f.unresolved_review,f.status
+       FROM health_ethics_findings f
+       JOIN health_ethics_projects p ON p.id=f.project_id
+       WHERE p.owner_subject=?
+       ORDER BY f.created_at DESC,f.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberHealthFinding(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...healthFlags(),
+    items
+  };
+}
+
+export async function getMemberHealthFinding(database, principal, findingId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:health:research');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(findingId, 'Finding');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,project_id,directive_id,teaching_citation,finding_summary,uncertainty_note,unresolved_review,status
+       FROM health_ethics_findings WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT f.id,f.project_id,f.directive_id,f.teaching_citation,f.finding_summary,f.uncertainty_note,f.unresolved_review,f.status
+       FROM health_ethics_findings f
+       JOIN health_ethics_projects p ON p.id=f.project_id
+       WHERE f.id=? AND p.owner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Healthcare ethics finding not found');
+  return {state: 'ready', ...mapMemberHealthFinding(row, {includeSummary: true})};
+}
+
+export async function recordMemberHealthFinding(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:health:research');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await recordHealthEthicsFinding(database, {
+    requestId: input?.requestId,
+    projectId: input?.projectId || input?.project_id,
+    directiveId: input?.directiveId || input?.directive_id,
+    teachingCitation: input?.teachingCitation || input?.teaching_citation,
+    findingSummary: input?.findingSummary || input?.finding_summary,
+    uncertaintyNote: input?.uncertaintyNote || input?.uncertainty_note,
+    unresolvedReview: input?.unresolvedReview === true || input?.unresolved_review === true
+  }, memberActor(principal));
+  return {
+    ...mapMemberHealthFinding(result, {includeSummary: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

@@ -6912,6 +6912,258 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       risk_level: 'HIGH'
     }
   })).response.status, 404);
+  const vacantHealthProjects = await call(env, '/api/app/healthcare-ethics/projects', {token: buyer.token});
+  assert.equal(vacantHealthProjects.response.status, 200);
+  assert.equal(vacantHealthProjects.payload.state, 'empty');
+  assert.equal(vacantHealthProjects.payload.clinical_advice, false);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-prj-00000002',
+      title: 'Clinical ask',
+      question_summary: 'Please diagnose and prescribe dosage for my patient named Jane.'
+    }
+  })).response.status, 400);
+  const healthProject = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-prj-00000001',
+      title: 'HTTP end-of-life ethics',
+      question_summary: 'What general Catholic ethical principles apply to ordinary versus extraordinary means in healthcare?'
+    }
+  });
+  assert.equal(healthProject.response.status, 201);
+  assert.equal(healthProject.payload.status, 'OPEN');
+  assert.equal(healthProject.payload.deidentified, true);
+  assert.equal(healthProject.payload.clinical_advice, false);
+  const healthProjectDetail = await call(
+    env,
+    `/api/app/healthcare-ethics/project?project_id=${healthProject.payload.project_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(healthProjectDetail.response.status, 200);
+  assert.equal(healthProjectDetail.payload.question_summary.includes('ordinary versus extraordinary'), true);
+  assert.equal('question_summary' in (await call(env, '/api/app/healthcare-ethics/projects', {token: buyer.token})).payload.items[0], false);
+  const replayedHealthProject = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-prj-00000001',
+      title: 'HTTP end-of-life ethics',
+      question_summary: 'What general Catholic ethical principles apply to ordinary versus extraordinary means in healthcare?'
+    }
+  });
+  assert.equal(replayedHealthProject.response.status, 200);
+  assert.equal(replayedHealthProject.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/healthcare-ethics/project?project_id=${healthProject.payload.project_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/project', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/project?project_id=hlth-prj-missing-project-0002', {token: buyer.token})).response.status, 404);
+  const vacantHealthDirectives = await call(env, '/api/app/healthcare-ethics/directives', {token: buyer.token});
+  assert.equal(vacantHealthDirectives.response.status, 200);
+  assert.equal(vacantHealthDirectives.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-dir-00000001',
+      public_slug: 'erds-demo-http',
+      title: 'Ethical and Religious Directives HTTP',
+      issuer_label: 'HTTP issuer',
+      jurisdiction_code: 'US',
+      edition_label: 'HTTP edition',
+      effective_from: Math.floor(Date.now() / 1000) - 1000,
+      content_checksum: '9'.repeat(64)
+    }
+  })).response.status, 403);
+  const healthChecksum = '9'.repeat(64);
+  const healthFrom = Math.floor(Date.now() / 1000) - 1000;
+  const healthDirective = await call(env, '/api/app/healthcare-ethics/directives', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hlth-dir-00000001',
+      public_slug: 'erds-demo-http',
+      title: 'Ethical and Religious Directives HTTP',
+      issuer_label: 'HTTP issuer',
+      jurisdiction_code: 'US',
+      edition_label: 'HTTP edition',
+      effective_from: healthFrom,
+      content_checksum: healthChecksum
+    }
+  });
+  assert.equal(healthDirective.response.status, 201);
+  assert.equal(healthDirective.payload.status, 'PUBLISHED');
+  assert.equal(healthDirective.payload.file_uploaded, false);
+  const healthDirectiveDetail = await call(
+    env,
+    `/api/app/healthcare-ethics/directive?directive_id=${healthDirective.payload.directive_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(healthDirectiveDetail.response.status, 200);
+  assert.equal(healthDirectiveDetail.payload.issuer_label, 'HTTP issuer');
+  const replayedHealthDirective = await call(env, '/api/app/healthcare-ethics/directives', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hlth-dir-00000001',
+      public_slug: 'erds-demo-http',
+      title: 'Ethical and Religious Directives HTTP',
+      issuer_label: 'HTTP issuer',
+      jurisdiction_code: 'US',
+      edition_label: 'HTTP edition',
+      effective_from: healthFrom,
+      content_checksum: healthChecksum
+    }
+  });
+  assert.equal(replayedHealthDirective.response.status, 200);
+  assert.equal(replayedHealthDirective.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hlth-dir-00000003',
+      public_slug: 'erds-demo-http',
+      title: 'Duplicate directive',
+      issuer_label: 'HTTP issuer',
+      jurisdiction_code: 'US',
+      edition_label: 'HTTP edition',
+      effective_from: healthFrom,
+      content_checksum: healthChecksum
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hlth-dir-00000004',
+      public_slug: 'erds-demo-photo',
+      title: 'Photo directive',
+      issuer_label: 'HTTP issuer',
+      jurisdiction_code: 'US',
+      edition_label: 'HTTP edition',
+      effective_from: healthFrom,
+      content_checksum: healthChecksum,
+      photo: 'directive.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directive', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directive?directive_id=hlth-dir-missing-directive-02', {token: buyer.token})).response.status, 404);
+  const vacantHealthFindings = await call(env, '/api/app/healthcare-ethics/findings', {token: buyer.token});
+  assert.equal(vacantHealthFindings.response.status, 200);
+  assert.equal(vacantHealthFindings.payload.state, 'empty');
+  const healthFinding = await call(env, '/api/app/healthcare-ethics/findings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-fnd-00000001',
+      project_id: healthProject.payload.project_id,
+      directive_id: healthDirective.payload.directive_id,
+      teaching_citation: 'ERDs HTTP §1',
+      finding_summary: 'Ordinary and extraordinary means distinction requires contextual pastoral reading.',
+      uncertainty_note: 'Jurisdiction and case facts were not assessed.',
+      unresolved_review: true
+    }
+  });
+  assert.equal(healthFinding.response.status, 201);
+  assert.equal(healthFinding.payload.status, 'BLOCKED');
+  assert.equal(healthFinding.payload.publication_allowed, false);
+  assert.equal(healthFinding.payload.diagnosis_or_treatment, false);
+  const healthFindingDetail = await call(
+    env,
+    `/api/app/healthcare-ethics/finding?finding_id=${healthFinding.payload.finding_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(healthFindingDetail.response.status, 200);
+  assert.equal(healthFindingDetail.payload.finding_summary.includes('Ordinary and extraordinary'), true);
+  assert.equal('finding_summary' in (await call(env, '/api/app/healthcare-ethics/findings', {token: buyer.token})).payload.items[0], false);
+  const replayedHealthFinding = await call(env, '/api/app/healthcare-ethics/findings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-fnd-00000001',
+      project_id: healthProject.payload.project_id,
+      directive_id: healthDirective.payload.directive_id,
+      teaching_citation: 'ERDs HTTP §1',
+      finding_summary: 'Ordinary and extraordinary means distinction requires contextual pastoral reading.',
+      uncertainty_note: 'Jurisdiction and case facts were not assessed.',
+      unresolved_review: true
+    }
+  });
+  assert.equal(replayedHealthFinding.response.status, 200);
+  assert.equal(replayedHealthFinding.payload.idempotent, true);
+  const recordedHealthFinding = await call(env, '/api/app/healthcare-ethics/findings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-fnd-00000002',
+      project_id: healthProject.payload.project_id,
+      directive_id: healthDirective.payload.directive_id,
+      teaching_citation: 'ERDs HTTP §2',
+      finding_summary: 'Cited directive supports general education without a clinical verdict.',
+      uncertainty_note: 'Not a substitute for local ethics committee review.',
+      unresolved_review: false
+    }
+  });
+  assert.equal(recordedHealthFinding.response.status, 201);
+  assert.equal(recordedHealthFinding.payload.status, 'RECORDED');
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-fnd-00000003',
+      project_id: healthProject.payload.project_id,
+      directive_id: healthDirective.payload.directive_id,
+      teaching_citation: 'ERDs HTTP §3',
+      finding_summary: 'Hebrew storefront is refused.',
+      uncertainty_note: 'Not a substitute for local ethics committee review.',
+      unresolved_review: false,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-fnd-00000004',
+      project_id: healthProject.payload.project_id,
+      directive_id: healthDirective.payload.directive_id,
+      teaching_citation: 'ERDs HTTP §4',
+      finding_summary: 'Photos are refused.',
+      uncertainty_note: 'Not a substitute for local ethics committee review.',
+      unresolved_review: false,
+      photo: 'finding.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/finding', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/finding?finding_id=hlth-fnd-missing-finding-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-prj-00000004',
+      title: 'Extra query is refused.',
+      question_summary: 'What general Catholic ethical principles apply to ordinary versus extraordinary means in healthcare?'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hlth-fnd-00000005',
+      project_id: healthProject.payload.project_id,
+      directive_id: healthDirective.payload.directive_id,
+      teaching_citation: 'ERDs HTTP §5',
+      finding_summary: 'Extra query is refused.',
+      uncertainty_note: 'Not a substitute for local ethics committee review.',
+      unresolved_review: false
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

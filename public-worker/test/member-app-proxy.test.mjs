@@ -124,7 +124,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/tribunal-tracker/tribunal-tracker.js', import.meta.url), 'utf8');
   const translation = readFileSync(new URL('../../public/app/ecclesiastical-translation/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/ecclesiastical-translation/ecclesiastical-translation.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation;
+  const healthcare = readFileSync(new URL('../../public/app/healthcare-ethics/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/healthcare-ethics/healthcare-ethics.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -551,6 +553,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(translation, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(translation, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(translation), false);
+  assert.match(healthcare, /\/api\/app\/healthcare-ethics\/projects/);
+  assert.match(healthcare, /\/api\/app\/healthcare-ethics\/project/);
+  assert.match(healthcare, /\/api\/app\/healthcare-ethics\/directives/);
+  assert.match(healthcare, /\/api\/app\/healthcare-ethics\/directive/);
+  assert.match(healthcare, /\/api\/app\/healthcare-ethics\/findings/);
+  assert.match(healthcare, /\/api\/app\/healthcare-ethics\/finding/);
+  assert.match(healthcare, /This is not clinical advice/);
+  assert.match(healthcare, /This is not autonomous theology/);
+  assert.match(healthcare, /Software has no teaching authority/);
+  assert.match(healthcare, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(healthcare, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(healthcare), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1858,6 +1872,47 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewTranslationIssue.status, 200);
   assert.equal(new URL(observed.url).search, '?issue_id=trn-iss-issue-0000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/translation/issue?foo=1'), env)).status, 404);
+  const healthProjects = await proxyPublicRequest(request('/api/app/healthcare-ethics/projects'), env);
+  assert.equal(healthProjects.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/projects?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const healthProject = await proxyPublicRequest(
+    request('/api/app/healthcare-ethics/project?project_id=hlth-prj-project-0000000001'),
+    env
+  );
+  assert.equal(healthProject.status, 200);
+  assert.equal(new URL(observed.url).search, '?project_id=hlth-prj-project-0000000001');
+  const healthDirectives = await proxyPublicRequest(request('/api/app/healthcare-ethics/directives'), env);
+  assert.equal(healthDirectives.status, 200);
+  const healthDirective = await proxyPublicRequest(
+    request('/api/app/healthcare-ethics/directive?directive_id=hlth-dir-directive-00000001'),
+    env
+  );
+  assert.equal(healthDirective.status, 200);
+  assert.equal(new URL(observed.url).search, '?directive_id=hlth-dir-directive-00000001');
+  const healthFindings = await proxyPublicRequest(request('/api/app/healthcare-ethics/findings'), env);
+  assert.equal(healthFindings.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/findings?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const healthFinding = await proxyPublicRequest(
+    request('/api/app/healthcare-ethics/finding?finding_id=hlth-fnd-finding-0000000001'),
+    env
+  );
+  assert.equal(healthFinding.status, 200);
+  assert.equal(new URL(observed.url).search, '?finding_id=hlth-fnd-finding-0000000001');
+  const hebrewHealthFinding = await proxyPublicRequest(
+    request('/api/app/healthcare-ethics/finding?finding_id=hlth-fnd-finding-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewHealthFinding.status, 200);
+  assert.equal(new URL(observed.url).search, '?finding_id=hlth-fnd-finding-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/finding?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

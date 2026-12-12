@@ -283,6 +283,15 @@ import {
   openMemberTranslationProject,
   registerMemberTranslationSource,
   resolveMemberTranslationIssue,
+  createMemberHealthProject,
+  getMemberHealthDirective,
+  getMemberHealthFinding,
+  getMemberHealthProject,
+  listMemberHealthDirectives,
+  listMemberHealthFindings,
+  listMemberHealthProjects,
+  publishMemberHealthDirective,
+  recordMemberHealthFinding,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -531,7 +540,13 @@ const MEMBER_PATHS = new Set([
   '/api/app/translation/term',
   '/api/app/translation/issues',
   '/api/app/translation/issue',
-  '/api/app/translation/resolve'
+  '/api/app/translation/resolve',
+  '/api/app/healthcare-ethics/projects',
+  '/api/app/healthcare-ethics/project',
+  '/api/app/healthcare-ethics/directives',
+  '/api/app/healthcare-ethics/directive',
+  '/api/app/healthcare-ethics/findings',
+  '/api/app/healthcare-ethics/finding'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -676,7 +691,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/translation/segment',
   '/api/app/translation/term',
   '/api/app/translation/terms',
-  '/api/app/translation/issue'
+  '/api/app/translation/issue',
+  '/api/app/healthcare-ethics/project',
+  '/api/app/healthcare-ethics/directive',
+  '/api/app/healthcare-ethics/directives',
+  '/api/app/healthcare-ethics/finding'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -758,7 +777,11 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/translation/segment',
   '/api/app/translation/term',
   '/api/app/translation/terms',
-  '/api/app/translation/issue'
+  '/api/app/translation/issue',
+  '/api/app/healthcare-ethics/project',
+  '/api/app/healthcare-ethics/directive',
+  '/api/app/healthcare-ethics/directives',
+  '/api/app/healthcare-ethics/finding'
 ]);
 
 function equalSecret(provided, expected) {
@@ -3927,6 +3950,132 @@ async function dispatchMember(request, env, url) {
     const result = await resolveMemberTranslationIssue(env.DB, principal, {
       requestId: body.request_id,
       issueId: body.issue_id,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/healthcare-ethics/projects') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHealthProjects(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/healthcare-ethics/project') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHealthProject(
+      env.DB,
+      principal,
+      url.searchParams.get('project_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/healthcare-ethics/projects') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberHealthProject(env.DB, principal, {
+      requestId: body.request_id,
+      title: body.title,
+      questionSummary: body.question_summary,
+      boundaryNote: body.boundary_note,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/healthcare-ethics/directives') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHealthDirectives(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/healthcare-ethics/directive') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHealthDirective(
+      env.DB,
+      principal,
+      url.searchParams.get('directive_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/healthcare-ethics/directives') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberHealthDirective(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      issuerLabel: body.issuer_label,
+      jurisdictionCode: body.jurisdiction_code,
+      editionLabel: body.edition_label,
+      effectiveFrom: body.effective_from,
+      effectiveTo: body.effective_to,
+      contentChecksum: body.content_checksum,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/healthcare-ethics/findings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHealthFindings(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/healthcare-ethics/finding') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHealthFinding(
+      env.DB,
+      principal,
+      url.searchParams.get('finding_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/healthcare-ethics/findings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberHealthFinding(env.DB, principal, {
+      requestId: body.request_id,
+      projectId: body.project_id,
+      directiveId: body.directive_id,
+      teachingCitation: body.teaching_citation,
+      findingSummary: body.finding_summary,
+      uncertaintyNote: body.uncertainty_note,
+      unresolvedReview: body.unresolved_review,
       photo: body.photo,
       image: body.image,
       file: body.file,

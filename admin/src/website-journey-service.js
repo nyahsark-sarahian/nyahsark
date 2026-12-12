@@ -41,6 +41,10 @@ import {archiveVaultDocument, recordVaultBackupManifest, restoreVaultDocument, v
 import {decideVaultApprovalRun, openVaultApprovalRun} from './vault-approval-service.js';
 import {indexVaultDocumentForSearch, searchVaultDocuments} from './vault-search-service.js';
 import {createVaultIpRecord} from './vault-ip-service.js';
+import {
+  checkVerifiedCommunication,
+  openImpersonationReview
+} from './verified-communications-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -4688,6 +4692,152 @@ export async function getMemberContractorSeller(database, principal, storefrontI
   };
 }
 
+export async function getMemberContractorProtections(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
+  return {
+    state: 'ready',
+    ...catalogFlags(),
+    customer_service: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    counsel_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function verifiedFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC'
+  };
+}
+
+function mapMemberVerifiedCheck(row) {
+  return {
+    check_id: row.check_id || row.id,
+    announcement_id: row.announcement_id,
+    submitted_code: row.submitted_code,
+    result: row.result,
+    evidence_summary: row.evidence_summary,
+    ...verifiedFlags()
+  };
+}
+
+function mapMemberVerifiedReview(row) {
+  return {
+    review_id: row.review_id || row.id,
+    check_id: row.check_id,
+    suspicion_class: row.suspicion_class,
+    note: row.note,
+    status: row.status,
+    ...verifiedFlags()
+  };
+}
+
+export async function listMemberVerifiedChecks(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:verified:check');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,announcement_id,submitted_code,result,evidence_summary
+     FROM verification_checks
+     WHERE checker_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberVerifiedCheck(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...verifiedFlags(),
+    items
+  };
+}
+
+export async function getMemberVerifiedCheck(database, principal, checkId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:verified:check');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(checkId, 'Check');
+  const listed = await listMemberVerifiedChecks(database, principal);
+  const found = (listed.items || []).find((item) => item.check_id === wanted);
+  if (!found) fail(404, 'Verification check not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function checkMemberVerifiedCommunication(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:verified:check');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  const result = await checkVerifiedCommunication(database, {
+    requestId: input?.requestId,
+    submittedCode: input?.submittedCode || input?.submitted_code
+  }, memberActor(principal));
+  return {
+    ...mapMemberVerifiedCheck(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberVerifiedReviews(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:verified:review');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,check_id,suspicion_class,note,status
+     FROM impersonation_reviews
+     WHERE reviewer_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberVerifiedReview(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...verifiedFlags(),
+    items
+  };
+}
+
+export async function getMemberVerifiedReview(database, principal, reviewId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:verified:review');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(reviewId, 'Review');
+  const listed = await listMemberVerifiedReviews(database, principal);
+  const found = (listed.items || []).find((item) => item.review_id === wanted);
+  if (!found) fail(404, 'Impersonation review not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function openMemberVerifiedReview(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:verified:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  const check = await getMemberVerifiedCheck(
+    database,
+    principal,
+    input?.checkId || input?.check_id
+  );
+  const result = await openImpersonationReview(database, {
+    requestId: input?.requestId,
+    checkId: check.check_id,
+    suspicionClass: input?.suspicionClass || input?.suspicion_class,
+    note: input?.note
+  }, memberActor(principal));
+  return {
+    ...mapMemberVerifiedReview(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
 export function memberJourneyCards(principal) {
   const cards = [];
   const roles = principal?.roles || [];
@@ -4708,5 +4858,6 @@ export function memberJourneyCards(principal) {
   if (owner || roles.includes('CONTRIBUTOR') || roles.includes('SUPPORT')) {
     cards.push({href: '/app/vault', title: 'Project Vault', permission: 'app:vault:read'});
   }
+  cards.push({href: '/app/verified', title: 'Verified communications', permission: 'app:verified:check'});
   return cards;
 }

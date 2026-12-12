@@ -12,6 +12,7 @@ import {
 } from '../src/member-identity-service.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
+import {registerVerifiedAnnouncement} from '../src/verified-communications-service.js';
 import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
@@ -40,6 +41,7 @@ import {
   createMemberFamilyReunion,
   createMemberFamilyRsvp,
   applyMemberContractorQualification,
+  checkMemberVerifiedCommunication,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -113,8 +115,11 @@ import {
   getMemberContractorCustomization,
   getMemberContractorListing,
   getMemberContractorQualification,
+  getMemberContractorProtections,
   getMemberContractorSeller,
   getMemberContractorStorefront,
+  getMemberVerifiedCheck,
+  getMemberVerifiedReview,
   getMemberMarketplace,
   getMemberMarketplaceInterest,
   getMemberMarketplaceListing,
@@ -152,6 +157,9 @@ import {
   listMemberContractorListings,
   listMemberContractorQualifications,
   listMemberContractorStorefronts,
+  listMemberVerifiedChecks,
+  listMemberVerifiedReviews,
+  openMemberVerifiedReview,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -3172,5 +3180,123 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   await assert.rejects(
     () => listMemberContractorCatalog(DB, contributor),
     (error) => error.status === 403
+  );
+  const protections = await getMemberContractorProtections(DB, buyer);
+  assert.equal(protections.state, 'ready');
+  assert.equal(protections.buyer_protections, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(protections.customer_service, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(protections.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(protections.counsel_copy_status, 'PLACEHOLDER');
+  assert.equal(protections.kyc_live, false);
+  assert.equal(protections.payments_enabled, false);
+  assert.equal(protections.live, false);
+  assert.equal(protections.photo_uploaded, false);
+  assert.equal(protections.price_set, false);
+  assert.equal(protections.hebrew_invented, false);
+  assert.equal(protections.faith_inferred, false);
+  await assert.rejects(
+    () => getMemberContractorProtections(DB, buyer, 'HEBREW_JEWISH'),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => getMemberContractorProtections(DB, contributor),
+    (error) => error.status === 403
+  );
+  const vacantChecks = await listMemberVerifiedChecks(DB, buyer);
+  assert.equal(vacantChecks.state, 'empty');
+  assert.equal(vacantChecks.faith_inferred, false);
+  assert.equal(vacantChecks.live, false);
+  const announcement = await registerVerifiedAnnouncement(DB, {
+    requestId: 'journey-vcc-reg-00000001',
+    publicCode: 'NYAHS-VCC-2026-J01',
+    title: 'Sandbox Advent notice',
+    bodyText: 'Official sandbox Advent schedule.',
+    channelLabel: 'Sandbox bulletin'
+  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+  assert.equal(announcement.status, 'ACTIVE');
+  const authentic = await checkMemberVerifiedCommunication(DB, buyer, {
+    requestId: 'journey-vcc-check-000001',
+    submittedCode: 'NYAHS-VCC-2026-J01'
+  });
+  assert.equal(authentic.result, 'AUTHENTIC');
+  assert.equal(authentic.self, true);
+  assert.equal(authentic.live, false);
+  assert.equal(authentic.faith_inferred, false);
+  assert.equal('content_hash' in authentic, false);
+  assert.equal('checker_subject' in authentic, false);
+  const authenticDetail = await getMemberVerifiedCheck(DB, buyer, authentic.check_id);
+  assert.equal(authenticDetail.result, 'AUTHENTIC');
+  const unknown = await checkMemberVerifiedCommunication(DB, buyer, {
+    requestId: 'journey-vcc-check-000002',
+    submittedCode: 'NYAHS-VCC-UNKNOWN1'
+  });
+  assert.equal(unknown.result, 'UNKNOWN');
+  const listedChecks = await listMemberVerifiedChecks(DB, buyer);
+  assert.equal(listedChecks.state, 'ready');
+  assert.equal(listedChecks.items.length >= 2, true);
+  const replayedCheck = await checkMemberVerifiedCommunication(DB, buyer, {
+    requestId: 'journey-vcc-check-000002',
+    submittedCode: 'NYAHS-VCC-UNKNOWN1'
+  });
+  assert.equal(replayedCheck.idempotent, true);
+  assert.equal(replayedCheck.check_id, unknown.check_id);
+  await assert.rejects(
+    () => checkMemberVerifiedCommunication(DB, buyer, {
+      requestId: 'journey-vcc-check-000003',
+      submittedCode: 'NYAHS-VCC-UNKNOWN1',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => getMemberVerifiedCheck(DB, buyer, unknown.check_id, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberVerifiedCheck(DB, buyer, 'vcc-chk-missing-check-00000002'),
+    (error) => error.status === 404
+  );
+  const contributorCheck = await checkMemberVerifiedCommunication(DB, contributor, {
+    requestId: 'journey-vcc-check-000004',
+    submittedCode: 'NYAHS-VCC-UNKNOWN1'
+  });
+  assert.equal(contributorCheck.result, 'UNKNOWN');
+  const vacantReviews = await listMemberVerifiedReviews(DB, buyer);
+  assert.equal(vacantReviews.state, 'empty');
+  const review = await openMemberVerifiedReview(DB, buyer, {
+    requestId: 'journey-vcc-review-000001',
+    checkId: unknown.check_id,
+    suspicionClass: 'IMPERSONATION',
+    note: 'Suspected spoofed diocese message with no authentic code'
+  });
+  assert.equal(review.status, 'OPEN');
+  assert.equal(review.suspicion_class, 'IMPERSONATION');
+  assert.equal(review.self, true);
+  assert.equal('reviewer_subject' in review, false);
+  assert.equal('content_hash' in review, false);
+  const reviewDetail = await getMemberVerifiedReview(DB, buyer, review.review_id);
+  assert.equal(reviewDetail.check_id, unknown.check_id);
+  const listedReviews = await listMemberVerifiedReviews(DB, buyer);
+  assert.equal(listedReviews.state, 'ready');
+  const replayedReview = await openMemberVerifiedReview(DB, buyer, {
+    requestId: 'journey-vcc-review-000001',
+    checkId: unknown.check_id,
+    suspicionClass: 'IMPERSONATION',
+    note: 'Suspected spoofed diocese message with no authentic code'
+  });
+  assert.equal(replayedReview.idempotent, true);
+  await assert.rejects(
+    () => openMemberVerifiedReview(DB, buyer, {
+      requestId: 'journey-vcc-review-000002',
+      checkId: unknown.check_id,
+      suspicionClass: 'IMPERSONATION',
+      note: 'Suspected spoofed diocese message with no authentic code',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberVerifiedReview(DB, buyer, 'vcc-rev-missing-review-0000002'),
+    (error) => error.status === 404
   );
 });

@@ -331,6 +331,18 @@ Local sandbox only. `/app/cart` shows a dedicated sandbox receipt and checkout h
 
 Local sandbox only. Mixed catalog stays later because it would invent Hebrew/Jewish goods. FamilyTies now opens person, event, post, and invitation records for the signed-in member without returning invitation tokens. Artisan workspace opens assignment and time-entry records with IDV still disabled. Vault lists document version metadata only and still does not upload a file. Marketplace opens the signed-in member's TEST_ONLY interest; Hebrew `storefront_key` remains `STOREFRONT_COMMERCE_UNAVAILABLE`. Unknown ids are 404. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
 
+## DEC-086 — Sandbox impersonation review on `/app/verified`
+
+Local sandbox only. This slice implements SRC-10-F003: identify impersonation and deepfakes via `/app/verified` on existing `0061` tables. POST `/api/app/verified/reviews` then GET `/api/app/verified/review?review_id=` opens an OPEN review on a check the signed-in member already ran. `reviewer_subject` and `content_hash` are omitted; the payload uses `self`. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Extra query on the review POST is 404. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-085 — Sandbox verified-communication check on `/app/verified`
+
+Local sandbox only. This slice implements SRC-10-F002: verify official communications via `/app/verified` on existing `0061` tables. POST `/api/app/verified/checks` then GET `/api/app/verified/check?check_id=` records AUTHENTIC, UNKNOWN, or MISMATCH for the signed-in member. `checker_subject` and `content_hash` are omitted; the payload uses `self`. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Extra query on the check POST is 404. Replay is 200. Owner register stays on the existing admin route. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-084 — GET-only Catholic buyer protections placeholder
+
+Local sandbox only. This slice implements SRC-07-F015: access buyer protections and customer service via `/catholic/marketplace`. GET `/api/app/contractor/protections` is GET-only and returns `COUNSEL_COPY_PLACEHOLDER` for buyer protections, customer service, and counsel copy. `kyc_live` false. `payments_enabled` false. No invented legal prose. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Contributor without marketplace read is 403. SRC-07 leftover that needs live KYC, live payment, photo bytes, prices, orders, checkout, wholesale, or invented Hebrew goods stays skipped. F015 is the last sandbox-capable SRC-07 function. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
 ## DEC-083 — Identify the actual Catholic contractor seller
 
 Local sandbox only. This slice implements SRC-07-F014: identify the actual seller of each contractor product on `/catholic/marketplace`. GET `/api/app/contractor/seller` and catalog-item `seller` return storefront display name, seller type, and slug. `account_subject` is omitted. Counsel copy and buyer protections stay `COUNSEL_COPY_PLACEHOLDER`. Photos and prices stay off. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.

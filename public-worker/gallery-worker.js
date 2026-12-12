@@ -219,6 +219,11 @@ function publicRoute(pathname, method) {
       '/api/app/contractor/catalog/item': ['GET'],
       '/api/app/contractor/artists': ['GET'],
       '/api/app/contractor/seller': ['GET'],
+      '/api/app/contractor/protections': ['GET'],
+      '/api/app/verified/checks': ['GET', 'POST'],
+      '/api/app/verified/check': ['GET'],
+      '/api/app/verified/reviews': ['GET', 'POST'],
+      '/api/app/verified/review': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -648,7 +653,10 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/contractor/catalog',
       '/api/app/contractor/catalog/item',
       '/api/app/contractor/artists',
-      '/api/app/contractor/seller'
+      '/api/app/contractor/seller',
+      '/api/app/contractor/protections',
+      '/api/app/verified/check',
+      '/api/app/verified/review'
     ].includes(url.pathname)) {
     return null;
   }
@@ -889,6 +897,35 @@ function sanitizedMemberAppSearch(url) {
       return `?storefront_id=${encodeURIComponent(storefrontId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?storefront_id=${encodeURIComponent(storefrontId)}`;
+  }
+  if (url.pathname === '/api/app/contractor/protections') {
+    return sanitizedStorefrontQuery(params);
+  }
+  if (url.pathname === '/api/app/verified/check') {
+    const checkId = params.get('check_id');
+    if (!checkId || params.getAll('check_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(checkId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?check_id=${encodeURIComponent(checkId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?check_id=${encodeURIComponent(checkId)}`;
+  }
+  if (url.pathname === '/api/app/verified/review') {
+    const reviewId = params.get('review_id');
+    if (!reviewId || params.getAll('review_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reviewId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?review_id=${encodeURIComponent(reviewId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?review_id=${encodeURIComponent(reviewId)}`;
   }
   if (url.pathname === '/api/app/artisan/assessment') {
     const assessmentId = params.get('assessment_id');

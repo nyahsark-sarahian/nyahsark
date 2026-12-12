@@ -98,7 +98,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/catholic/marketplace/marketplace.js', import.meta.url), 'utf8');
   const vault = readFileSync(new URL('../../public/app/vault/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/vault/vault.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault;
+  const verified = readFileSync(new URL('../../public/app/verified/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/verified/verified.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -347,6 +349,16 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(market, /vendor-catalog/);
   assert.match(market, /Search independent religious artists/);
   assert.match(market, /Actual seller/);
+  assert.match(market, /\/api\/app\/contractor\/protections/);
+  assert.match(market, /buyer-protections/);
+  assert.match(html, /\/app\/verified/);
+  assert.match(verified, /\/api\/app\/verified\/checks/);
+  assert.match(verified, /\/api\/app\/verified\/check/);
+  assert.match(verified, /\/api\/app\/verified\/reviews/);
+  assert.match(verified, /\/api\/app\/verified\/review/);
+  assert.match(verified, /data-app-state="empty"/);
+  assert.match(verified, /submitted_code/);
+  assert.match(verified, /suspicion_class/);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -911,6 +923,68 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewContractorSeller.status, 200);
   assert.equal(new URL(observed.url).search, '?storefront_id=ctr-sft-storefront-000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/seller?foo=1'), env)).status, 404);
+  const contractorProtections = await proxyPublicRequest(request('/api/app/contractor/protections'), env);
+  assert.equal(contractorProtections.status, 200);
+  const hebrewContractorProtections = await proxyPublicRequest(
+    request('/api/app/contractor/protections?storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewContractorProtections.status, 200);
+  assert.equal(new URL(observed.url).search, '?storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/protections?foo=1'), env)).status, 404);
+  const verifiedChecks = await proxyPublicRequest(request('/api/app/verified/checks'), env);
+  assert.equal(verifiedChecks.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/checks?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/checks?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const verifiedCheckPost = await proxyPublicRequest(request('/api/app/verified/checks', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(verifiedCheckPost.status, 200);
+  const verifiedCheck = await proxyPublicRequest(
+    request('/api/app/verified/check?check_id=vcc-chk-check-0000000000001'),
+    env
+  );
+  assert.equal(verifiedCheck.status, 200);
+  assert.equal(new URL(observed.url).search, '?check_id=vcc-chk-check-0000000000001');
+  const hebrewVerifiedCheck = await proxyPublicRequest(
+    request('/api/app/verified/check?check_id=vcc-chk-check-0000000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewVerifiedCheck.status, 200);
+  assert.equal(new URL(observed.url).search, '?check_id=vcc-chk-check-0000000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/check?foo=1'), env)).status, 404);
+  const verifiedReviews = await proxyPublicRequest(request('/api/app/verified/reviews'), env);
+  assert.equal(verifiedReviews.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/reviews?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const verifiedReviewPost = await proxyPublicRequest(request('/api/app/verified/reviews', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(verifiedReviewPost.status, 200);
+  const verifiedReview = await proxyPublicRequest(
+    request('/api/app/verified/review?review_id=vcc-rev-review-00000000001'),
+    env
+  );
+  assert.equal(verifiedReview.status, 200);
+  assert.equal(new URL(observed.url).search, '?review_id=vcc-rev-review-00000000001');
+  const hebrewVerifiedReview = await proxyPublicRequest(
+    request('/api/app/verified/review?review_id=vcc-rev-review-00000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewVerifiedReview.status, 200);
+  assert.equal(new URL(observed.url).search, '?review_id=vcc-rev-review-00000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/review?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

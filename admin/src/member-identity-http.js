@@ -155,6 +155,7 @@ import {
   voteMemberFamilyBallot,
   voteMemberFamilyReunionLocation,
   applyMemberContractorQualification,
+  checkMemberVerifiedCommunication,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -163,15 +164,21 @@ import {
   getMemberContractorCatalogItem,
   getMemberContractorCustomization,
   getMemberContractorListing,
+  getMemberContractorProtections,
   getMemberContractorQualification,
   getMemberContractorSeller,
   getMemberContractorStorefront,
+  getMemberVerifiedCheck,
+  getMemberVerifiedReview,
   listMemberContractorAvailability,
   listMemberContractorCatalog,
   listMemberContractorCustomizations,
   listMemberContractorListings,
   listMemberContractorQualifications,
   listMemberContractorStorefronts,
+  listMemberVerifiedChecks,
+  listMemberVerifiedReviews,
+  openMemberVerifiedReview,
   searchMemberContractorArtists
 } from './website-journey-service.js';
 
@@ -305,7 +312,12 @@ const MEMBER_PATHS = new Set([
   '/api/app/contractor/catalog',
   '/api/app/contractor/catalog/item',
   '/api/app/contractor/artists',
-  '/api/app/contractor/seller'
+  '/api/app/contractor/seller',
+  '/api/app/contractor/protections',
+  '/api/app/verified/checks',
+  '/api/app/verified/check',
+  '/api/app/verified/reviews',
+  '/api/app/verified/review'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -388,7 +400,10 @@ const SEARCH_PATHS = new Set([
   '/api/app/contractor/catalog',
   '/api/app/contractor/catalog/item',
   '/api/app/contractor/artists',
-  '/api/app/contractor/seller'
+  '/api/app/contractor/seller',
+  '/api/app/contractor/protections',
+  '/api/app/verified/check',
+  '/api/app/verified/review'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -408,7 +423,10 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/contractor/catalog',
   '/api/app/contractor/catalog/item',
   '/api/app/contractor/artists',
-  '/api/app/contractor/seller'
+  '/api/app/contractor/seller',
+  '/api/app/contractor/protections',
+  '/api/app/verified/check',
+  '/api/app/verified/review'
 ]);
 
 function equalSecret(provided, expected) {
@@ -1790,6 +1808,84 @@ async function dispatchMember(request, env, url) {
       url.searchParams.get('storefront_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/protections') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberContractorProtections(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/verified/checks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVerifiedChecks(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/verified/check') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVerifiedCheck(
+      env.DB,
+      principal,
+      url.searchParams.get('check_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/verified/checks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await checkMemberVerifiedCommunication(env.DB, principal, {
+      requestId: body.request_id,
+      submittedCode: body.submitted_code,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/verified/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVerifiedReviews(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/verified/review') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVerifiedReview(
+      env.DB,
+      principal,
+      url.searchParams.get('review_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/verified/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberVerifiedReview(env.DB, principal, {
+      requestId: body.request_id,
+      checkId: body.check_id,
+      suspicionClass: body.suspicion_class,
+      note: body.note,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }

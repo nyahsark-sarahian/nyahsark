@@ -3652,6 +3652,146 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal((await call(env, '/api/app/contractor/catalog/item?listing_id=ctr-lst-missing-listing-00000002', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/contractor/seller', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/contractor/seller?storefront_id=ctr-sft-missing-storefront-00002', {token: buyer.token})).response.status, 404);
+  const protections = await call(env, '/api/app/contractor/protections', {token: buyer.token});
+  assert.equal(protections.response.status, 200);
+  assert.equal(protections.payload.buyer_protections, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(protections.payload.customer_service, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(protections.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(protections.payload.kyc_live, false);
+  assert.equal(protections.payload.payments_enabled, false);
+  assert.equal(protections.payload.live, false);
+  assert.equal(protections.payload.hebrew_invented, false);
+  assert.equal((await call(env, '/api/app/contractor/protections', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/protections?storefront_key=HEBREW_JEWISH', {token: buyer.token})).response.status, 403);
+  const vacantChecks = await call(env, '/api/app/verified/checks', {token: buyer.token});
+  assert.equal(vacantChecks.response.status, 200);
+  assert.equal(vacantChecks.payload.state, 'empty');
+  const unknownCheck = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vcc-check-00000001',
+      submitted_code: 'NYAHS-VCC-UNKNOWN1'
+    }
+  });
+  assert.equal(unknownCheck.response.status, 201);
+  assert.equal(unknownCheck.payload.result, 'UNKNOWN');
+  assert.equal(unknownCheck.payload.self, true);
+  assert.equal('content_hash' in unknownCheck.payload, false);
+  assert.equal('checker_subject' in unknownCheck.payload, false);
+  const checkDetail = await call(
+    env,
+    `/api/app/verified/check?check_id=${unknownCheck.payload.check_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(checkDetail.response.status, 200);
+  assert.equal(checkDetail.payload.result, 'UNKNOWN');
+  const listedChecks = await call(env, '/api/app/verified/checks', {token: buyer.token});
+  assert.equal(listedChecks.response.status, 200);
+  assert.equal(listedChecks.payload.state, 'ready');
+  const replayedCheck = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vcc-check-00000001',
+      submitted_code: 'NYAHS-VCC-UNKNOWN1'
+    }
+  });
+  assert.equal(replayedCheck.response.status, 200);
+  assert.equal(replayedCheck.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vcc-check-00000002',
+      submitted_code: 'NYAHS-VCC-UNKNOWN1',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(
+    env,
+    `/api/app/verified/check?check_id=${unknownCheck.payload.check_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/verified/check', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/check?check_id=vcc-chk-missing-check-00000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/verified/checks?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vcc-check-00000003',
+      submitted_code: 'NYAHS-VCC-UNKNOWN1'
+    }
+  })).response.status, 404);
+  const contributorCheck = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vcc-check-00000004',
+      submitted_code: 'NYAHS-VCC-UNKNOWN1'
+    }
+  });
+  assert.equal(contributorCheck.response.status, 201);
+  const vacantReviews = await call(env, '/api/app/verified/reviews', {token: buyer.token});
+  assert.equal(vacantReviews.response.status, 200);
+  assert.equal(vacantReviews.payload.state, 'empty');
+  const review = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vcc-review-0000001',
+      check_id: unknownCheck.payload.check_id,
+      suspicion_class: 'IMPERSONATION',
+      note: 'Suspected spoofed diocese message with no authentic code'
+    }
+  });
+  assert.equal(review.response.status, 201);
+  assert.equal(review.payload.status, 'OPEN');
+  assert.equal(review.payload.self, true);
+  assert.equal('reviewer_subject' in review.payload, false);
+  assert.equal('content_hash' in review.payload, false);
+  const reviewDetail = await call(
+    env,
+    `/api/app/verified/review?review_id=${review.payload.review_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(reviewDetail.response.status, 200);
+  assert.equal(reviewDetail.payload.check_id, unknownCheck.payload.check_id);
+  const replayedReview = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vcc-review-0000001',
+      check_id: unknownCheck.payload.check_id,
+      suspicion_class: 'IMPERSONATION',
+      note: 'Suspected spoofed diocese message with no authentic code'
+    }
+  });
+  assert.equal(replayedReview.response.status, 200);
+  assert.equal(replayedReview.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vcc-review-0000002',
+      check_id: unknownCheck.payload.check_id,
+      suspicion_class: 'IMPERSONATION',
+      note: 'Suspected spoofed diocese message with no authentic code',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/verified/review', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/review?review_id=vcc-rev-missing-review-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/verified/reviews?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vcc-review-0000003',
+      check_id: unknownCheck.payload.check_id,
+      suspicion_class: 'UNCLEAR',
+      note: 'Suspected spoofed diocese message with no authentic code'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

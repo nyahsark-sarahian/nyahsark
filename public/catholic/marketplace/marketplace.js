@@ -201,6 +201,22 @@ async function loadVendorCatalog() {
   if (items[0]?.listing_id) await showVendorItem(items[0].listing_id);
 }
 
+async function loadBuyerProtections() {
+  const panel = document.getElementById('buyer-protections');
+  paintSurface(panel, 'loading', 'Loading buyer protections…');
+  const {response, payload} = await authorizedJson('/api/app/contractor/protections');
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'Buyer protections could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `Buyer protections are ${payload.buyer_protections}. Customer service is ${payload.customer_service}. Counsel copy is ${payload.counsel_copy}. Live KYC is off. Payments stay off. Photo no. Price no. Hebrew/Jewish goods are not invented.`
+  );
+}
+
 async function loadMarketplace() {
   renderJourneyState('loading', 'Loading marketplace test mode…');
   const {response, payload} = await authorizedJson('/api/app/marketplace');
@@ -214,6 +230,7 @@ async function loadMarketplace() {
   renderListings(payload);
   await loadListings();
   await loadVendorCatalog();
+  await loadBuyerProtections();
   const query = new URLSearchParams(location.search);
   if (query.get('listing_id')) await showListing(query.get('listing_id'));
   if (query.get('interest_id')) await showInterest(query.get('interest_id'));

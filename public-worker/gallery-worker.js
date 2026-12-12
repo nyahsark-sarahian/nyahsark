@@ -211,6 +211,8 @@ function publicRoute(pathname, method) {
       '/api/app/contractor/storefront': ['GET'],
       '/api/app/contractor/listings': ['GET', 'POST'],
       '/api/app/contractor/listing': ['GET'],
+      '/api/app/contractor/customizations': ['GET', 'POST'],
+      '/api/app/contractor/customization': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -634,7 +636,8 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/catalog/item',
       '/api/app/contractor/application',
       '/api/app/contractor/storefront',
-      '/api/app/contractor/listing'
+      '/api/app/contractor/listing',
+      '/api/app/contractor/customization'
     ].includes(url.pathname)) {
     return null;
   }
@@ -805,6 +808,19 @@ function sanitizedMemberAppSearch(url) {
       return `?listing_id=${encodeURIComponent(listingId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?listing_id=${encodeURIComponent(listingId)}`;
+  }
+  if (url.pathname === '/api/app/contractor/customization') {
+    const customizationId = params.get('customization_id');
+    if (!customizationId || params.getAll('customization_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(customizationId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?customization_id=${encodeURIComponent(customizationId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?customization_id=${encodeURIComponent(customizationId)}`;
   }
   if (url.pathname === '/api/app/artisan/assessment') {
     const assessmentId = params.get('assessment_id');

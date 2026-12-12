@@ -155,11 +155,14 @@ import {
   voteMemberFamilyBallot,
   voteMemberFamilyReunionLocation,
   applyMemberContractorQualification,
+  createMemberContractorCustomization,
   createMemberContractorListing,
   createMemberContractorStorefront,
+  getMemberContractorCustomization,
   getMemberContractorListing,
   getMemberContractorQualification,
   getMemberContractorStorefront,
+  listMemberContractorCustomizations,
   listMemberContractorListings,
   listMemberContractorQualifications,
   listMemberContractorStorefronts
@@ -287,7 +290,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/contractor/storefronts',
   '/api/app/contractor/storefront',
   '/api/app/contractor/listings',
-  '/api/app/contractor/listing'
+  '/api/app/contractor/listing',
+  '/api/app/contractor/customizations',
+  '/api/app/contractor/customization'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -364,7 +369,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/vault/project',
   '/api/app/contractor/application',
   '/api/app/contractor/storefront',
-  '/api/app/contractor/listing'
+  '/api/app/contractor/listing',
+  '/api/app/contractor/customization'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -378,7 +384,8 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/catalog/item',
   '/api/app/contractor/application',
   '/api/app/contractor/storefront',
-  '/api/app/contractor/listing'
+  '/api/app/contractor/listing',
+  '/api/app/contractor/customization'
 ]);
 
 function equalSecret(provided, expected) {
@@ -1617,6 +1624,49 @@ async function dispatchMember(request, env, url) {
       title: body.title,
       body: body.body || body.description,
       description: body.description,
+      price: body.price,
+      amount: body.amount,
+      cents: body.cents,
+      photo: body.photo,
+      photos: body.photos,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/customizations') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberContractorCustomizations(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/customization') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberContractorCustomization(
+      env.DB,
+      principal,
+      url.searchParams.get('customization_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/contractor/customizations') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberContractorCustomization(env.DB, principal, {
+      requestId: body.request_id,
+      listingId: body.listing_id,
+      summary: body.summary || body.body,
+      leadTimeDays: body.lead_time_days,
       price: body.price,
       amount: body.amount,
       cents: body.cents,

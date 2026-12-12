@@ -3358,6 +3358,115 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       body: 'A described Catholic product without a photograph or a price.'
     }
   })).response.status, 404);
+  const vacantCustomizations = await call(env, '/api/app/contractor/customizations', {token: buyer.token});
+  assert.equal(vacantCustomizations.response.status, 200);
+  assert.equal(vacantCustomizations.payload.state, 'empty');
+  assert.equal(vacantCustomizations.payload.photo_uploaded, false);
+  assert.equal(vacantCustomizations.payload.price_set, false);
+  assert.equal(vacantCustomizations.payload.kyc_live, false);
+  assert.equal(vacantCustomizations.payload.payments_enabled, false);
+  assert.equal(vacantCustomizations.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal((await call(env, '/api/app/contractor/customizations', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-cst-0002',
+      listing_id: contractorListing.payload.listing_id,
+      summary: 'Hand-lettered names on a Catholic wooden cross.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-cst-0003',
+      listing_id: contractorListing.payload.listing_id,
+      summary: 'Hand-lettered names on a Catholic wooden cross.',
+      price: 12
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-cst-0004',
+      listing_id: contractorListing.payload.listing_id,
+      summary: 'Hand-lettered names on a Catholic wooden cross.',
+      photo: 'photo.jpg'
+    }
+  })).response.status, 400);
+  const contractorCustomization = await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-cst-0001',
+      listing_id: contractorListing.payload.listing_id,
+      summary: 'Hand-lettered names on a Catholic wooden cross.',
+      lead_time_days: 14
+    }
+  });
+  assert.equal(contractorCustomization.response.status, 201);
+  assert.equal(contractorCustomization.payload.status, 'DRAFT');
+  assert.equal(contractorCustomization.payload.lead_time_days, 14);
+  assert.equal(contractorCustomization.payload.photo_uploaded, false);
+  assert.equal(contractorCustomization.payload.price_set, false);
+  assert.equal(contractorCustomization.payload.file_uploaded, false);
+  assert.equal(contractorCustomization.payload.kyc_live, false);
+  assert.equal(contractorCustomization.payload.payments_enabled, false);
+  assert.equal(contractorCustomization.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(contractorCustomization.payload.self, true);
+  assert.equal('price' in contractorCustomization.payload, false);
+  assert.equal('object_key' in contractorCustomization.payload, false);
+  assert.equal(contractorCustomization.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const customizationDetail = await call(
+    env,
+    `/api/app/contractor/customization?customization_id=${contractorCustomization.payload.customization_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(customizationDetail.response.status, 200);
+  assert.equal(customizationDetail.payload.summary, 'Hand-lettered names on a Catholic wooden cross.');
+  const listedCustomizations = await call(env, '/api/app/contractor/customizations', {token: buyer.token});
+  assert.equal(listedCustomizations.response.status, 200);
+  assert.equal(listedCustomizations.payload.state, 'ready');
+  const replayedCustomization = await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-cst-0001',
+      listing_id: contractorListing.payload.listing_id,
+      summary: 'Hand-lettered names on a Catholic wooden cross.',
+      lead_time_days: 14
+    }
+  });
+  assert.equal(replayedCustomization.response.status, 200);
+  assert.equal(replayedCustomization.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-cst-0005',
+      listing_id: contractorListing.payload.listing_id,
+      summary: 'A second customization on the same listing.'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/contractor/customization?customization_id=${contractorCustomization.payload.customization_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/customization', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/customization?customization_id=ctr-cst-missing-customization-0001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/customizations?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-cst-0006',
+      listing_id: contractorListing.payload.listing_id,
+      summary: 'Query customization without a photograph or a price.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

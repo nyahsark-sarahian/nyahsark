@@ -2,6 +2,7 @@ import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSess
 
 const storefrontForm = document.getElementById('storefront-form');
 const listingForm = document.getElementById('listing-form');
+const customizationForm = document.getElementById('customization-form');
 
 async function openApplication(applicationId) {
   const panel = document.getElementById('application-result');
@@ -57,18 +58,59 @@ async function openListing(listingId) {
   );
 }
 
-async function loadListings() {
-  const listed = await authorizedJson('/api/app/contractor/listings');
+async function openCustomization(customizationId) {
+  const panel = document.getElementById('customization-result');
+  paintSurface(panel, 'loading', 'Loading customization offer…');
+  const detail = await authorizedJson(
+    `/api/app/contractor/customization?customization_id=${encodeURIComponent(customizationId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Customization offer could not be loaded.');
+    return;
+  }
+  const lead = detail.payload.lead_time_days == null ? 'no lead time' : `${detail.payload.lead_time_days} days`;
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.summary} (${detail.payload.status}, ${lead}). Counsel copy: ${detail.payload.counsel_copy}. Photo no. Price no. Live KYC no. Live payment no.`
+  );
+}
+
+async function loadCustomizations() {
+  const listed = await authorizedJson('/api/app/contractor/customizations');
   if (!requireSession(listed.response, listed.payload)) return;
-  const listPanel = document.getElementById('listing-list');
+  const listPanel = document.getElementById('customization-list');
   if (!listed.response.ok) {
-    paintSurface(listPanel, 'error', listed.payload?.error || 'Product descriptions could not be loaded.');
+    paintSurface(listPanel, 'error', listed.payload?.error || 'Customization offers could not be loaded.');
     return;
   }
   const items = listed.payload.items || [];
   if (!items.length) {
-    paintSurface(listPanel, 'empty', 'No product description is on file. Photos and prices stay off.');
+    paintSurface(listPanel, 'empty', 'No customization offer is on file. Photos and prices stay off.');
     return;
+  }
+  paintSurface(
+    listPanel,
+    'ready',
+    items.map((item) => `${item.summary} (${item.status})`).join('; ')
+      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no.'
+  );
+  if (items[0]?.customization_id) await openCustomization(items[0].customization_id);
+}
+
+async function loadListings() {
+  const listed = await authorizedJson('/api/app/contractor/listings');
+  if (!requireSession(listed.response, listed.payload)) return [];
+  const listPanel = document.getElementById('listing-list');
+  if (!listed.response.ok) {
+    paintSurface(listPanel, 'error', listed.payload?.error || 'Product descriptions could not be loaded.');
+    return [];
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(listPanel, 'empty', 'No product description is on file. Photos and prices stay off.');
+    return [];
   }
   paintSurface(
     listPanel,
@@ -77,6 +119,7 @@ async function loadListings() {
       + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no.'
   );
   if (items[0]?.listing_id) await openListing(items[0].listing_id);
+  return items;
 }
 
 async function loadStorefronts(applicationId) {
@@ -123,10 +166,16 @@ async function loadWorkspace() {
       'No individual storefront is on file. Live KYC is off. Live payment is off.'
     );
     if (listingForm) listingForm.hidden = true;
+    if (customizationForm) customizationForm.hidden = true;
     paintSurface(
       document.getElementById('listing-list'),
       'empty',
       'No product description is on file. Photos and prices stay off.'
+    );
+    paintSurface(
+      document.getElementById('customization-list'),
+      'empty',
+      'No customization offer is on file. Photos and prices stay off.'
     );
     renderJourneyState('empty', 'No contractor application is on file. Live KYC is off. Live payment is off.');
     return;
@@ -150,7 +199,12 @@ async function loadWorkspace() {
   if (listingForm?.elements.storefront_id) {
     listingForm.elements.storefront_id.value = storefrontItems[0]?.storefront_id || '';
   }
-  await loadListings();
+  const listingItems = await loadListings();
+  if (customizationForm) customizationForm.hidden = !listingItems.length;
+  if (customizationForm?.elements.listing_id) {
+    customizationForm.elements.listing_id.value = listingItems[0]?.listing_id || '';
+  }
+  await loadCustomizations();
 }
 
 const form = document.getElementById('application-form');
@@ -215,6 +269,28 @@ listingForm?.addEventListener('submit', async (event) => {
   }
   await loadWorkspace();
   if (payload.listing_id) await openListing(payload.listing_id);
+});
+
+customizationForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const data = new FormData(customizationForm);
+  const leadTime = String(data.get('lead_time_days') || '').trim();
+  const {response, payload} = await authorizedJson('/api/app/contractor/customizations', {
+    method: 'POST',
+    body: JSON.stringify({
+      request_id: requestId('contractor-customization'),
+      listing_id: String(data.get('listing_id') || ''),
+      summary: String(data.get('summary') || ''),
+      lead_time_days: leadTime ? Number(leadTime) : undefined
+    })
+  });
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    renderJourneyState('error', payload?.error || 'The customization offer could not be saved.');
+    return;
+  }
+  await loadWorkspace();
+  if (payload.customization_id) await openCustomization(payload.customization_id);
 });
 
 loadWorkspace();

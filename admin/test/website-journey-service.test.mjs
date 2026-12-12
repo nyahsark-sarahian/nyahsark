@@ -40,6 +40,7 @@ import {
   createMemberFamilyReunion,
   createMemberFamilyRsvp,
   applyMemberContractorQualification,
+  createMemberContractorCustomization,
   createMemberContractorListing,
   createMemberContractorStorefront,
   createMemberMarketplaceInterest,
@@ -106,6 +107,7 @@ import {
   getMemberFamilySpace,
   getMemberFamilyTimeline,
   getMemberFamilyTree,
+  getMemberContractorCustomization,
   getMemberContractorListing,
   getMemberContractorQualification,
   getMemberContractorStorefront,
@@ -140,6 +142,7 @@ import {
   listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
   listMemberFamilyTimelines,
+  listMemberContractorCustomizations,
   listMemberContractorListings,
   listMemberContractorQualifications,
   listMemberContractorStorefronts,
@@ -2879,6 +2882,117 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberContractorListing(DB, buyer, createdListing.listing_id, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  const vacantCustomizations = await listMemberContractorCustomizations(DB, buyer);
+  assert.equal(vacantCustomizations.state, 'empty');
+  assert.equal(vacantCustomizations.photo_uploaded, false);
+  assert.equal(vacantCustomizations.price_set, false);
+  assert.equal(vacantCustomizations.kyc_live, false);
+  assert.equal(vacantCustomizations.payments_enabled, false);
+  assert.equal(vacantCustomizations.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => createMemberContractorCustomization(DB, buyer, {
+      requestId: 'journey-contractor-cst-0002',
+      listingId: createdListing.listing_id,
+      summary: 'Hand-lettered names on a Catholic wooden cross.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => createMemberContractorCustomization(DB, buyer, {
+      requestId: 'journey-contractor-cst-0003',
+      listingId: createdListing.listing_id,
+      summary: 'Hand-lettered names on a Catholic wooden cross.',
+      price: 12
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberContractorCustomization(DB, buyer, {
+      requestId: 'journey-contractor-cst-0004',
+      listingId: createdListing.listing_id,
+      summary: 'Hand-lettered names on a Catholic wooden cross.',
+      photo: 'photo.jpg'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberContractorCustomization(DB, buyer, {
+      requestId: 'journey-contractor-cst-0005',
+      listingId: createdListing.listing_id,
+      summary: '',
+      leadTimeDays: 14
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberContractorCustomization(DB, buyer, {
+      requestId: 'journey-contractor-cst-0006',
+      listingId: createdListing.listing_id,
+      summary: 'Hand-lettered names on a Catholic wooden cross.',
+      leadTimeDays: 0
+    }),
+    (error) => error.status === 400
+  );
+  const createdCustomization = await createMemberContractorCustomization(DB, buyer, {
+    requestId: 'journey-contractor-cst-0001',
+    listingId: createdListing.listing_id,
+    summary: 'Hand-lettered names on a Catholic wooden cross.',
+    leadTimeDays: 14
+  });
+  assert.equal(createdCustomization.status, 'DRAFT');
+  assert.equal(createdCustomization.summary, 'Hand-lettered names on a Catholic wooden cross.');
+  assert.equal(createdCustomization.lead_time_days, 14);
+  assert.equal(createdCustomization.photo_uploaded, false);
+  assert.equal(createdCustomization.price_set, false);
+  assert.equal(createdCustomization.file_uploaded, false);
+  assert.equal(createdCustomization.kyc_live, false);
+  assert.equal(createdCustomization.payments_enabled, false);
+  assert.equal(createdCustomization.live, false);
+  assert.equal(createdCustomization.hebrew_invented, false);
+  assert.equal(createdCustomization.faith_inferred, false);
+  assert.equal(createdCustomization.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(createdCustomization.self, true);
+  assert.equal('price' in createdCustomization, false);
+  assert.equal('object_key' in createdCustomization, false);
+  assert.equal('account_subject' in createdCustomization, false);
+  const customizationDetail = await getMemberContractorCustomization(
+    DB,
+    buyer,
+    createdCustomization.customization_id
+  );
+  assert.equal(customizationDetail.summary, 'Hand-lettered names on a Catholic wooden cross.');
+  const listedCustomizations = await listMemberContractorCustomizations(DB, buyer);
+  assert.equal(listedCustomizations.state, 'ready');
+  assert.equal(listedCustomizations.items[0].customization_id, createdCustomization.customization_id);
+  const replayedCustomization = await createMemberContractorCustomization(DB, buyer, {
+    requestId: 'journey-contractor-cst-0001',
+    listingId: createdListing.listing_id,
+    summary: 'Hand-lettered names on a Catholic wooden cross.',
+    leadTimeDays: 14
+  });
+  assert.equal(replayedCustomization.idempotent, true);
+  await assert.rejects(
+    () => createMemberContractorCustomization(DB, buyer, {
+      requestId: 'journey-contractor-cst-0007',
+      listingId: createdListing.listing_id,
+      summary: 'A second customization on the same listing.'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => getMemberContractorCustomization(DB, buyer, 'ctr-cst-missing-customization-0001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberContractorCustomization(
+      DB,
+      buyer,
+      createdCustomization.customization_id,
+      'HEBREW_JEWISH'
+    ),
     (error) => error.status === 403
   );
 });

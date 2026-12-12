@@ -96,6 +96,26 @@
       <h2>Description</h2>
       <p id="listing-result-copy" data-surface-copy>No product description is open. Photos and prices stay off. Live KYC is off. Live payment is off.</p>
     </section>
+    <section id="customization-list" class="panel" data-state="empty">
+      <h2>Customizations</h2>
+      <p id="customization-list-copy" data-surface-copy>No customization offer is on file. Photos and prices stay off.</p>
+    </section>
+    <form id="customization-form" class="panel" hidden>
+      <h2>Offer a customized product</h2>
+      <p>Sandbox DRAFT only. No photograph. No price. Payments stay off. Counsel copy is COUNSEL_COPY_PLACEHOLDER, not legal advice.</p>
+      <input name="listing_id" type="hidden" required>
+      <label>Customization summary
+        <textarea name="summary" required minlength="1" maxlength="2000" rows="3"></textarea>
+      </label>
+      <label>Lead time in days (optional)
+        <input name="lead_time_days" type="number" min="1" max="365" step="1">
+      </label>
+      <button class="button" type="submit">Save sandbox customization</button>
+    </form>
+    <section id="customization-result" class="panel" data-state="empty">
+      <h2>Customization</h2>
+      <p id="customization-result-copy" data-surface-copy>No customization offer is open. Photos and prices stay off. Live KYC is off. Live payment is off.</p>
+    </section>
   </main>
   <script type="module" src="/app/contractors/contractors.js"></script>
 </body>

@@ -4232,6 +4232,150 @@ export async function createMemberContractorListing(database, principal, input) 
   return {...result, idempotent: false};
 }
 
+function leadTimeDaysValue(value) {
+  if (value == null || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(String(value).trim());
+  if (!Number.isInteger(n) || n < 1 || n > 365) fail(400, 'Lead time is invalid');
+  return n;
+}
+
+function mapMemberContractorCustomization(row) {
+  return {
+    customization_id: row.id || row.customization_id,
+    listing_id: row.listing_id,
+    summary: row.summary,
+    lead_time_days: row.lead_time_days == null ? null : Number(row.lead_time_days),
+    status: row.status,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    published: false,
+    photo_uploaded: false,
+    price_set: false,
+    file_uploaded: false,
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    counsel_copy_status: 'PLACEHOLDER',
+    self: true
+  };
+}
+
+export async function listMemberContractorCustomizations(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,listing_id,summary,lead_time_days,status
+     FROM contractor_qualification_customizations
+     WHERE account_id=? AND storefront_key='CATHOLIC_CHRISTIAN' AND hebrew_invented=0
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.accountId).all();
+  const items = (rows.results || []).map((row) => mapMemberContractorCustomization(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    published: false,
+    photo_uploaded: false,
+    price_set: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    items
+  };
+}
+
+export async function getMemberContractorCustomization(database, principal, customizationId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(customizationId, 'Customization');
+  const listed = await listMemberContractorCustomizations(database, principal);
+  const found = (listed.items || []).find((item) => item.customization_id === wanted);
+  if (!found) fail(404, 'Contractor customization not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function createMemberContractorCustomization(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const idValue = requestId(input?.requestId);
+  const listing = await getMemberContractorListing(
+    database,
+    principal,
+    input?.listingId || input?.listing_id
+  );
+  const summary = bodyValue(input?.summary || input?.body, 'Customization');
+  const leadTimeDays = leadTimeDaysValue(input?.leadTimeDays ?? input?.lead_time_days);
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.contractor-qualification.customization.v1',
+    request_id: idValue,
+    account_id: principal.accountId,
+    listing_id: listing.listing_id,
+    summary,
+    lead_time_days: leadTimeDays,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    photo_uploaded: 0,
+    price_set: 0,
+    kyc_live: 0,
+    payments_enabled: 0
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM contractor_qualification_customization_commands WHERE request_id=?'
+  ).bind(idValue).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) fail(409, 'Contractor customization retry conflicts with the original request');
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  const customizationId = `ctr-cst-${(await sha256Hex(`${idValue}\ncustom`)).slice(0, 32)}`;
+  const commandId = `ctr-csc-${(await sha256Hex(`${idValue}\ncommand`)).slice(0, 32)}`;
+  const result = mapMemberContractorCustomization({
+    id: customizationId,
+    listing_id: listing.listing_id,
+    summary,
+    lead_time_days: leadTimeDays,
+    status: 'DRAFT'
+  });
+  try {
+    await database.batch([
+      database.prepare(
+        `INSERT INTO contractor_qualification_customizations(
+          id,listing_id,account_id,summary,lead_time_days,storefront_key,status,published,
+          photo_uploaded,price_set,kyc_live,payments_enabled,live,hebrew_invented,faith_inferred,
+          counsel_placeholder,request_id,request_hash
+        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,0,0,'COUNSEL_COPY_PLACEHOLDER',?,?)`
+      ).bind(
+        customizationId,
+        listing.listing_id,
+        principal.accountId,
+        summary,
+        leadTimeDays,
+        idValue,
+        requestHash
+      ),
+      database.prepare(
+        `INSERT INTO contractor_qualification_customization_commands(
+          id,customization_id,account_id,request_id,request_hash,action,result_json
+        ) VALUES(?,?,?,?,?,'OFFER_CUSTOMIZATION',?)`
+      ).bind(commandId, customizationId, principal.accountId, idValue, requestHash, JSON.stringify(result))
+    ]);
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Contractor customization already exists');
+    throw error;
+  }
+  return {...result, idempotent: false};
+}
+
 export function memberJourneyCards(principal) {
   const cards = [];
   const roles = principal?.roles || [];

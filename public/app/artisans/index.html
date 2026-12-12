@@ -190,6 +190,12 @@
       </label>
       <button class="button" type="submit">Save skill assessment</button>
     </form>
+    <form id="assessment-submit-form" class="panel" hidden>
+      <h2>Submit skill assessment</h2>
+      <p>Submit this DRAFT for review. This is not a medical diagnosis. Identity verification stays disabled. Work is not auto-assigned.</p>
+      <input name="assessment_id" type="hidden">
+      <button class="button" type="submit">Submit assessment</button>
+    </form>
     <section id="instruction-list" class="panel" data-state="empty">
       <h2>Instruction pack list</h2>
       <p id="instruction-list-copy" data-surface-copy>No instruction packs are listed yet.</p>
@@ -223,6 +229,12 @@
         <input name="visual_hint" type="text" maxlength="400">
       </label>
       <button class="button" type="submit">Save instruction pack</button>
+    </form>
+    <form id="instruction-publish-form" class="panel" hidden>
+      <h2>Publish instruction pack</h2>
+      <p>Publish this DRAFT pack so the assignment can follow it. Identity verification stays disabled.</p>
+      <input name="pack_id" type="hidden">
+      <button class="button" type="submit">Publish instruction pack</button>
     </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>

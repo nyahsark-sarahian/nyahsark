@@ -64,6 +64,23 @@
       <h2>Submit for approval</h2>
       <p id="submit-result-copy" data-surface-copy>No draft is submitted. No file is uploaded. Live storage is off.</p>
     </section>
+    <section id="archive-list" class="panel" data-state="empty">
+      <h2>Archive list</h2>
+      <p id="archive-list-copy" data-surface-copy>No vault archives are listed. No file is uploaded. Live storage is off.</p>
+    </section>
+    <section id="archive-result" class="panel" data-state="empty">
+      <h2>Archive</h2>
+      <p id="archive-result-copy" data-surface-copy>No vault archive is open. No file is uploaded. Live storage is off.</p>
+    </section>
+    <form id="archive-form" class="panel" hidden>
+      <h2>Archive document metadata</h2>
+      <p>Sandbox archive only. No file is uploaded. Live storage is off.</p>
+      <input name="document_id" type="hidden">
+      <label>Reason
+        <input name="reason" type="text" required minlength="1" maxlength="400">
+      </label>
+      <button class="button" type="submit">Archive metadata</button>
+    </form>
     <form id="document-form" class="panel" hidden>
       <h2>Add private document metadata</h2>
       <p>Sandbox metadata only. No file is uploaded.</p>

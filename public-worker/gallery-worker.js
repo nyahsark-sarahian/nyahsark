@@ -191,6 +191,8 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/assessment': ['GET'],
       '/api/app/artisan/instructions': ['GET', 'POST'],
       '/api/app/artisan/instruction': ['GET'],
+      '/api/app/artisan/assessments/submit': ['POST'],
+      '/api/app/artisan/instructions/publish': ['POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -203,6 +205,9 @@ function publicRoute(pathname, method) {
       '/api/app/vault/document/versions': ['GET'],
       '/api/app/vault/document/version': ['GET'],
       '/api/app/vault/document/submit': ['POST'],
+      '/api/app/vault/document/archive': ['POST'],
+      '/api/app/vault/archives': ['GET'],
+      '/api/app/vault/archive': ['GET'],
       '/api/app/vault/project': ['GET']
     };
     return memberMethods[pathname]?.includes(method) ? {kind: 'member-app'} : null;
@@ -778,6 +783,12 @@ function sanitizedMemberAppSearch(url) {
     if (!versionId || params.getAll('version_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(versionId)) return null;
     return `?version_id=${encodeURIComponent(versionId)}`;
+  }
+  if (url.pathname === '/api/app/vault/archive') {
+    const archiveId = params.get('archive_id');
+    if (!archiveId || params.getAll('archive_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(archiveId)) return null;
+    return `?archive_id=${encodeURIComponent(archiveId)}`;
   }
   if (url.pathname === '/api/app/family/rsvp' || url.pathname === '/api/app/family/reunions/rsvp') {
     const rsvpId = params.get('rsvp_id');

@@ -25,6 +25,8 @@ function bindProjects(items) {
   const visible = projects.length > 0;
   if (folderForm) folderForm.hidden = !visible;
   if (documentForm) documentForm.hidden = !visible;
+  const archiveForm = document.getElementById('archive-form');
+  if (archiveForm && !visible) archiveForm.hidden = true;
   fillSelect(folderForm?.elements.project_id, projects, 'project_id', 'display_name');
   fillSelect(documentForm?.elements.project_id, projects, 'project_id', 'display_name');
   const folders = projects.flatMap((project) => (project.folders || []).map((folder) => ({
@@ -96,6 +98,7 @@ async function openDocument(documentId) {
     `${detail.payload.title} · ${detail.payload.project_name} · ${detail.payload.folder_name || 'no folder'} · ${detail.payload.approval_state} v${detail.payload.current_version} · ${detail.payload.mime_type}. No file is uploaded.`
   );
   bindSubmit(detail.payload);
+  bindArchive(detail.payload);
   await openVersions(documentId);
 }
 
@@ -141,6 +144,52 @@ async function bindSubmit(document) {
     }
   });
   panel.append(button);
+}
+
+async function loadArchiveList() {
+  const panel = document.getElementById('archive-list');
+  paintSurface(panel, 'loading', 'Loading vault archives…');
+  const listed = await authorizedJson('/api/app/vault/archives');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Vault archives could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  const notes = (listed.payload.items || []).map((item) => `${item.state}: ${item.reason}`).join(', ');
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No vault archives yet. No file is uploaded. Live storage is off.'
+      : `${notes}. No file is uploaded. Live storage is off.`
+  );
+}
+
+async function openArchive(archiveId) {
+  const panel = document.getElementById('archive-result');
+  paintSurface(panel, 'loading', 'Loading vault archive…');
+  const detail = await authorizedJson(
+    `/api/app/vault/archive?archive_id=${encodeURIComponent(archiveId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Vault archive could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.state}: ${detail.payload.reason}. No file is uploaded. Live storage is off.`
+  );
+}
+
+function bindArchive(document) {
+  const form = document.getElementById('archive-form');
+  if (!form) return;
+  form.hidden = !document?.document_id;
+  const field = form.elements.namedItem('document_id');
+  if (field) field.value = document.document_id;
 }
 
 async function loadFolderList(projectId) {
@@ -306,6 +355,7 @@ async function loadVault() {
     await loadFolderList(firstProject);
     await loadDocumentList(firstProject);
   }
+  await loadArchiveList();
   const params = new URLSearchParams(location.search);
   if (params.get('project_id')) {
     await openProject(params.get('project_id'));
@@ -315,6 +365,7 @@ async function loadVault() {
   if (params.get('folder_id')) await openFolder(params.get('folder_id'));
   if (params.get('document_id')) await openDocument(params.get('document_id'));
   if (params.get('version_id')) await openVersion(params.get('version_id'));
+  if (params.get('archive_id')) await openArchive(params.get('archive_id'));
 }
 
 documentForm?.addEventListener('submit', async (event) => {
@@ -339,6 +390,32 @@ documentForm?.addEventListener('submit', async (event) => {
     documentForm.elements.title.value = '';
     await loadVault();
     if (payload.document_id) await openDocument(payload.document_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('archive-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/vault/document/archive', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('vault-archive'),
+        document_id: form.elements.namedItem('document_id').value,
+        reason: form.elements.namedItem('reason').value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('archive-result'), 'error', payload?.error || 'The archive could not be saved.');
+      return;
+    }
+    await loadVault();
+    if (payload.archive_id) await openArchive(payload.archive_id);
   } finally {
     button.disabled = false;
   }

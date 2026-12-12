@@ -180,6 +180,12 @@ async function openInstruction(packId) {
     'ready',
     `${detail.payload.title} (${detail.payload.format}, ${detail.payload.status}). ${steps} Identity verification stays disabled.`
   );
+  const publishForm = document.getElementById('instruction-publish-form');
+  if (publishForm) {
+    publishForm.hidden = detail.payload.status !== 'DRAFT';
+    const packField = publishForm.elements.namedItem('pack_id');
+    if (packField) packField.value = packId;
+  }
 }
 
 async function loadAssessmentList() {
@@ -218,6 +224,12 @@ async function openAssessment(assessmentId) {
     'ready',
     `${detail.payload.status} motor ${detail.payload.motor_level}. Identity verification stays disabled. This is not a medical diagnosis. Work is not auto-assigned.`
   );
+  const submitForm = document.getElementById('assessment-submit-form');
+  if (submitForm) {
+    submitForm.hidden = detail.payload.status !== 'DRAFT';
+    const assessmentField = submitForm.elements.namedItem('assessment_id');
+    if (assessmentField) assessmentField.value = assessmentId;
+  }
 }
 
 async function loadScheduleList() {
@@ -394,12 +406,16 @@ async function loadWorkspace() {
   const scheduleForm = document.getElementById('schedule-form');
   const assessmentForm = document.getElementById('assessment-form');
   const instructionForm = document.getElementById('instruction-form');
+  const assessmentSubmitForm = document.getElementById('assessment-submit-form');
+  const instructionPublishForm = document.getElementById('instruction-publish-form');
   const profileForm = document.getElementById('profile-form');
   if (timeForm) timeForm.hidden = true;
   if (helpForm) helpForm.hidden = true;
   if (scheduleForm) scheduleForm.hidden = true;
   if (assessmentForm) assessmentForm.hidden = true;
   if (instructionForm) instructionForm.hidden = true;
+  if (assessmentSubmitForm) assessmentSubmitForm.hidden = true;
+  if (instructionPublishForm) instructionPublishForm.hidden = true;
   if (profileForm) profileForm.hidden = true;
   if (payload.state === 'empty') {
     if (profileForm) profileForm.hidden = false;
@@ -572,6 +588,56 @@ document.getElementById('profile-form')?.addEventListener('submit', async (event
     }
     await loadWorkspace();
     await loadProfile();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('assessment-submit-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/assessments/submit', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-assess-submit'),
+        assessment_id: form.elements.namedItem('assessment_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('assessment-history'), 'error', result?.error || 'The skill assessment could not be submitted.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.assessment_id) await openAssessment(result.assessment_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('instruction-publish-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/instructions/publish', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-ipack-publish'),
+        pack_id: form.elements.namedItem('pack_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('instruction-history'), 'error', result?.error || 'The instruction pack could not be published.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.pack_id) await openInstruction(result.pack_id);
   } finally {
     submit.disabled = false;
   }

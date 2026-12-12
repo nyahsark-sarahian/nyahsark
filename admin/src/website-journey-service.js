@@ -25,12 +25,13 @@ import {createArtisanSubmission} from './artisan-submission-service.js';
 import {createArtisanTimeEntry} from './artisan-time-service.js';
 import {createArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createArtisanScheduleEntry, listArtisanSchedules} from './artisan-schedule-service.js';
-import {createArtisanSkillAssessment, listArtisanSkillAssessments} from './artisan-skill-assessment-service.js';
-import {createArtisanInstructionPack, getArtisanInstructionPack} from './artisan-instruction-service.js';
+import {createArtisanSkillAssessment, listArtisanSkillAssessments, submitArtisanSkillAssessment} from './artisan-skill-assessment-service.js';
+import {createArtisanInstructionPack, getArtisanInstructionPack, publishArtisanInstructionPack} from './artisan-instruction-service.js';
 import {createArtisanParticipantProfile} from './artisan-participant-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
 import {createVaultDocument, submitVaultDocumentVersion} from './vault-document-service.js';
+import {archiveVaultDocument} from './vault-archive-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -2314,6 +2315,26 @@ export async function createMemberArtisanAssessment(database, principal, input) 
   };
 }
 
+export async function submitMemberArtisanAssessment(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const current = await getMemberArtisanAssessment(database, principal, input?.assessmentId);
+  const result = await submitArtisanSkillAssessment(database, {
+    requestId: requestId(input?.requestId),
+    assessmentId: current.assessment_id
+  }, {
+    subject: principal.subject,
+    ownerSubject: principal.subject
+  });
+  const detail = await getMemberArtisanAssessment(database, principal, current.assessment_id);
+  return {
+    ...detail,
+    auto_assigned: false,
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: result.idempotent
+  };
+}
+
 function mapMemberArtisanInstructionPack(item) {
   const steps = (item.steps || []).map((step) => ({
     step_number: step.step_number,
@@ -2396,6 +2417,25 @@ export async function createMemberArtisanInstructionPack(database, principal, in
   });
   return {
     ...mapMemberArtisanInstructionPack(result),
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: result.idempotent
+  };
+}
+
+export async function publishMemberArtisanInstructionPack(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const current = await getMemberArtisanInstructionPack(database, principal, input?.packId);
+  const result = await publishArtisanInstructionPack(database, {
+    requestId: requestId(input?.requestId),
+    packId: current.pack_id
+  }, {
+    subject: principal.subject,
+    ownerSubject: principal.subject
+  });
+  const detail = await getMemberArtisanInstructionPack(database, principal, current.pack_id);
+  return {
+    ...detail,
     identity_verification: {enabled: false, status: 'DISABLED'},
     idempotent: result.idempotent
   };
@@ -2846,6 +2886,86 @@ export async function submitMemberVaultDocumentVersion(database, principal, inpu
     approval_state: version.approval_state,
     version_number: version.version_number,
     title: version.title
+  };
+}
+
+function mapMemberVaultArchive(item) {
+  return {
+    archive_id: item.archive_id,
+    document_id: item.document_id,
+    project_id: item.project_id,
+    state: item.state,
+    reason: item.reason,
+    self: true,
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false
+  };
+}
+
+export async function listMemberVaultArchives(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const listed = await listMemberVault(database, principal);
+  const items = [];
+  for (const project of (listed.items || []).slice(0, 20)) {
+    const rows = await database.prepare(
+      `SELECT id,project_id,document_id,reason,state,created_at
+       FROM vault_archives WHERE project_id=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(project.project_id).all();
+    for (const row of rows?.results ?? rows ?? []) {
+      items.push(mapMemberVaultArchive({
+        archive_id: row.id,
+        document_id: row.document_id,
+        project_id: row.project_id,
+        reason: row.reason,
+        state: row.state
+      }));
+    }
+  }
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    items
+  };
+}
+
+export async function getMemberVaultArchive(database, principal, archiveId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const wanted = idValue(archiveId, 'Archive');
+  const listed = await listMemberVaultArchives(database, principal);
+  const found = (listed.items || []).find((item) => item.archive_id === wanted);
+  if (!found) fail(404, 'Vault archive not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function archiveMemberVaultDocument(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const documentId = idValue(input?.documentId, 'Document');
+  const listed = await listMemberVault(database, principal);
+  const active = (listed.items || []).some((project) =>
+    (project.documents || []).some((item) => item.document_id === documentId)
+  );
+  if (!active) {
+    const archives = await listMemberVaultArchives(database, principal);
+    const known = (archives.items || []).some((item) => item.document_id === documentId);
+    if (!known) fail(404, 'Vault document not found');
+  }
+  const result = await archiveVaultDocument(database, {
+    requestId: requestId(input?.requestId),
+    documentId,
+    reason: input?.reason
+  }, memberActor(principal));
+  return {
+    ...mapMemberVaultArchive(result),
+    idempotent: result.idempotent
   };
 }
 

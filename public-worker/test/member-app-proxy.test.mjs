@@ -262,6 +262,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /instruction-list/);
   assert.match(artisan, /\/api\/app\/artisan\/instructions/);
   assert.match(artisan, /\/api\/app\/artisan\/instruction/);
+  assert.match(artisan, /assessment-submit-form/);
+  assert.match(artisan, /Submit assessment/);
+  assert.match(artisan, /\/api\/app\/artisan\/assessments\/submit/);
+  assert.match(artisan, /instruction-publish-form/);
+  assert.match(artisan, /Publish instruction pack/);
+  assert.match(artisan, /\/api\/app\/artisan\/instructions\/publish/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -301,6 +307,13 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /submit-result/);
   assert.match(vault, /\/api\/app\/vault\/document\/submit/);
   assert.match(vault, /Submit draft for approval/);
+  assert.match(vault, /archive-form/);
+  assert.match(vault, /Archive metadata/);
+  assert.match(vault, /archive-list/);
+  assert.match(vault, /archive-result/);
+  assert.match(vault, /\/api\/app\/vault\/document\/archive/);
+  assert.match(vault, /\/api\/app\/vault\/archives/);
+  assert.match(vault, /\/api\/app\/vault\/archive/);
   assert.match(vault, /Live storage is off/);
   assert.equal(/role['"]?\s*:/.test(js), false);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(site), false);
@@ -513,6 +526,28 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(instructionsPost.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/assessments/submit?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const assessmentsSubmit = await proxyPublicRequest(request('/api/app/artisan/assessments/submit', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(assessmentsSubmit.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/instructions/publish?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const instructionsPublish = await proxyPublicRequest(request('/api/app/artisan/instructions/publish', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(instructionsPublish.status, 200);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(
@@ -704,4 +739,24 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(submit.status, 200);
+  const archives = await proxyPublicRequest(request('/api/app/vault/archives'), env);
+  assert.equal(archives.status, 200);
+  const vaultArchive = await proxyPublicRequest(
+    request('/api/app/vault/archive?archive_id=vault-arch-archive-0000000001'),
+    env
+  );
+  assert.equal(vaultArchive.status, 200);
+  assert.equal(new URL(observed.url).search, '?archive_id=vault-arch-archive-0000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/archive?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/document/archive?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const vaultArchivePost = await proxyPublicRequest(request('/api/app/vault/document/archive', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(vaultArchivePost.status, 200);
 });

@@ -20,6 +20,7 @@ import {
   createMemberArtisanHelpRequest,
   createMemberArtisanInstructionPack,
   createMemberArtisanProfile,
+  publishMemberArtisanInstructionPack,
   createMemberArtisanScheduleEntry,
   createMemberArtisanSubmission,
   createMemberArtisanTimeEntry,
@@ -34,8 +35,10 @@ import {
   createMemberFamilyRsvp,
   createMemberMarketplaceInterest,
   createMemberMarketplaceListing,
+  archiveMemberVaultDocument,
   createMemberVaultDocument,
   createMemberVaultFolder,
+  submitMemberArtisanAssessment,
   submitMemberVaultDocumentVersion,
   declineMemberFamilyInvitation,
   getMemberArtisanAssessment,
@@ -77,6 +80,7 @@ import {
   getMemberMarketplaceInterest,
   getMemberMarketplaceListing,
   getMemberSandboxCheckout,
+  getMemberVaultArchive,
   getMemberVaultDocument,
   getMemberVaultDocumentVersion,
   getMemberVaultFolder,
@@ -98,6 +102,7 @@ import {
   listMemberFamilyReunions,
   listMemberFamilyTimelines,
   listMemberMarketplaceListings,
+  listMemberVaultArchives,
   listMemberVaultDocumentVersions,
   listMemberVaultDocuments,
   listMemberVaultFolders,
@@ -1495,6 +1500,34 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     () => getMemberArtisanAssessment(DB, maker, 'artisan-skill-missing-assess-01'),
     (error) => error.status === 404
   );
+  await assert.rejects(
+    () => submitMemberArtisanAssessment(DB, maker, {
+      requestId: 'journey-artisan-assess-submit-empty',
+      assessmentId: 'artisan-skill-missing-assess-01'
+    }),
+    (error) => error.status === 404
+  );
+  const submittedAssessment = await submitMemberArtisanAssessment(DB, maker, {
+    requestId: 'journey-artisan-assess-submit-1',
+    assessmentId: assessed.assessment_id
+  });
+  assert.equal(submittedAssessment.status, 'SUBMITTED');
+  assert.equal(submittedAssessment.auto_assigned, false);
+  assert.equal(submittedAssessment.identity_verification.enabled, false);
+  const submittedAssessmentDetail = await getMemberArtisanAssessment(DB, maker, assessed.assessment_id);
+  assert.equal(submittedAssessmentDetail.status, 'SUBMITTED');
+  const replayedSubmit = await submitMemberArtisanAssessment(DB, maker, {
+    requestId: 'journey-artisan-assess-submit-1',
+    assessmentId: assessed.assessment_id
+  });
+  assert.equal(replayedSubmit.idempotent, true);
+  await assert.rejects(
+    () => submitMemberArtisanAssessment(DB, maker, {
+      requestId: 'journey-artisan-assess-submit-2',
+      assessmentId: assessed.assessment_id
+    }),
+    (error) => error.status === 409
+  );
   const listedInstructionsEmpty = await listMemberArtisanInstructionPacks(DB, maker);
   assert.equal(listedInstructionsEmpty.state, 'empty');
   await assert.rejects(
@@ -1557,6 +1590,33 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   await assert.rejects(
     () => getMemberArtisanInstructionPack(DB, maker, 'artisan-ipack-missing-pack-01'),
     (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => publishMemberArtisanInstructionPack(DB, maker, {
+      requestId: 'journey-artisan-ipack-pub-empty',
+      packId: 'artisan-ipack-missing-pack-01'
+    }),
+    (error) => error.status === 404
+  );
+  const publishedPack = await publishMemberArtisanInstructionPack(DB, maker, {
+    requestId: 'journey-artisan-ipack-pub-0001',
+    packId: packed.pack_id
+  });
+  assert.equal(publishedPack.status, 'PUBLISHED');
+  assert.equal(publishedPack.identity_verification.enabled, false);
+  const publishedPackDetail = await getMemberArtisanInstructionPack(DB, maker, packed.pack_id);
+  assert.equal(publishedPackDetail.status, 'PUBLISHED');
+  const replayedPublish = await publishMemberArtisanInstructionPack(DB, maker, {
+    requestId: 'journey-artisan-ipack-pub-0001',
+    packId: packed.pack_id
+  });
+  assert.equal(replayedPublish.idempotent, true);
+  await assert.rejects(
+    () => publishMemberArtisanInstructionPack(DB, maker, {
+      requestId: 'journey-artisan-ipack-pub-0002',
+      packId: packed.pack_id
+    }),
+    (error) => error.status === 409
   );
   const helped = await respondMemberArtisanAssignment(DB, maker, {
     requestId: 'journey-artisan-help-0001',
@@ -1636,6 +1696,20 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   );
   await assert.rejects(
     () => getMemberArtisanInstructionPack(DB, otherMaker, packed.pack_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => submitMemberArtisanAssessment(DB, otherMaker, {
+      requestId: 'journey-artisan-assess-submit-3',
+      assessmentId: assessed.assessment_id
+    }),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => publishMemberArtisanInstructionPack(DB, otherMaker, {
+      requestId: 'journey-artisan-ipack-pub-0003',
+      packId: packed.pack_id
+    }),
     (error) => error.status === 404
   );
   await assert.rejects(() => getMemberArtisanWorkspace(DB, contributor), (error) => error.status === 403);
@@ -1884,5 +1958,48 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   assert.equal(vault.items[0].faith_inferred, false);
   assert.equal(vault.items[0].folders[0].display_name, 'Private folder');
   assert.equal(Array.isArray(vault.items[0].documents), true);
+  const vacantArchives = await listMemberVaultArchives(DB, contributor);
+  assert.equal(vacantArchives.state, 'empty');
+  await assert.rejects(
+    () => archiveMemberVaultDocument(DB, contributor, {
+      requestId: 'journey-vault-archive-0003',
+      documentId: document.document_id,
+      reason: ''
+    }),
+    (error) => error.status === 400
+  );
+  const archived = await archiveMemberVaultDocument(DB, contributor, {
+    requestId: 'journey-vault-archive-0001',
+    documentId: document.document_id,
+    reason: 'Sandbox retention close'
+  });
+  assert.equal(archived.state, 'ARCHIVED');
+  assert.equal(archived.file_uploaded, false);
+  assert.equal(archived.live_storage, false);
+  assert.equal(archived.self, true);
+  assert.equal('authority_subject' in archived, false);
+  const archiveDetail = await getMemberVaultArchive(DB, contributor, archived.archive_id);
+  assert.equal(archiveDetail.reason, 'Sandbox retention close');
+  const listedArchives = await listMemberVaultArchives(DB, contributor);
+  assert.equal(listedArchives.state, 'ready');
+  assert.equal(listedArchives.items[0].archive_id, archived.archive_id);
+  const replayedArchive = await archiveMemberVaultDocument(DB, contributor, {
+    requestId: 'journey-vault-archive-0001',
+    documentId: document.document_id,
+    reason: 'Sandbox retention close'
+  });
+  assert.equal(replayedArchive.idempotent, true);
+  await assert.rejects(
+    () => archiveMemberVaultDocument(DB, contributor, {
+      requestId: 'journey-vault-archive-0002',
+      documentId: document.document_id,
+      reason: 'Second archive'
+    }),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberVaultArchive(DB, contributor, 'vault-arch-missing-archive-01'),
+    (error) => error.status === 404
+  );
   await assert.rejects(() => listMemberVault(DB, buyer), (error) => error.status === 403);
 });

@@ -13,10 +13,12 @@ import {
 import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
+  archiveMemberVaultDocument,
   createMemberArtisanAssessment,
   createMemberArtisanHelpRequest,
   createMemberArtisanInstructionPack,
   createMemberArtisanProfile,
+  publishMemberArtisanInstructionPack,
   createMemberArtisanScheduleEntry,
   createMemberArtisanSubmission,
   createMemberArtisanTimeEntry,
@@ -75,6 +77,7 @@ import {
   getMemberMarketplaceInterest,
   getMemberMarketplaceListing,
   getMemberSandboxCheckout,
+  getMemberVaultArchive,
   getMemberVaultDocument,
   getMemberVaultDocumentVersion,
   getMemberVaultFolder,
@@ -95,6 +98,7 @@ import {
   listMemberFamilyReunions,
   listMemberFamilyTimelines,
   listMemberMarketplaceListings,
+  listMemberVaultArchives,
   listMemberVaultDocumentVersions,
   listMemberVaultDocuments,
   listMemberVaultFolders,
@@ -113,6 +117,7 @@ import {
   submitMemberFamilyProposal,
   sandboxMemberCheckout,
   setMemberCatholicCartLineQuantity,
+  submitMemberArtisanAssessment,
   submitMemberVaultDocumentVersion,
   voteMemberFamilyBallot,
   voteMemberFamilyReunionLocation
@@ -192,6 +197,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/assessment',
   '/api/app/artisan/instructions',
   '/api/app/artisan/instruction',
+  '/api/app/artisan/assessments/submit',
+  '/api/app/artisan/instructions/publish',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -204,6 +211,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/vault/document/versions',
   '/api/app/vault/document/version',
   '/api/app/vault/document/submit',
+  '/api/app/vault/document/archive',
+  '/api/app/vault/archives',
+  '/api/app/vault/archive',
   '/api/app/vault/project'
 ]);
 const SEARCH_PATHS = new Set([
@@ -265,6 +275,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/vault/documents',
   '/api/app/vault/document/versions',
   '/api/app/vault/document/version',
+  '/api/app/vault/archive',
   '/api/app/vault/project'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
@@ -1004,6 +1015,15 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanAssessment(env.DB, principal, url.searchParams.get('assessment_id')));
   }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/assessments/submit') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberArtisanAssessment(env.DB, principal, {
+      requestId: body.request_id,
+      assessmentId: body.assessment_id
+    });
+    return publicJson(result, 200);
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/instructions') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberArtisanInstructionPacks(env.DB, principal));
@@ -1023,6 +1043,15 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/instruction') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanInstructionPack(env.DB, principal, url.searchParams.get('pack_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/instructions/publish') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberArtisanInstructionPack(env.DB, principal, {
+      requestId: body.request_id,
+      packId: body.pack_id
+    });
+    return publicJson(result, 200);
   }
   if (request.method === 'GET' && url.pathname === '/api/app/marketplace') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
@@ -1150,6 +1179,24 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id,
       documentId: body.document_id
     }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/archives') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVaultArchives(env.DB, principal));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/archive') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVaultArchive(env.DB, principal, url.searchParams.get('archive_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vault/document/archive') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await archiveMemberVaultDocument(env.DB, principal, {
+      requestId: body.request_id,
+      documentId: body.document_id,
+      reason: body.reason
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
   }
   throw new HttpError(404, 'Not found');
 }

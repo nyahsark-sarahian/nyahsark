@@ -1290,6 +1290,22 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       steps: [{body: 'Tape the first edge'}]
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-submit-empty',
+      assessment_id: 'artisan-skill-missing-assess-01'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-pub-empty',
+      pack_id: 'artisan-ipack-missing-pack-01'
+    }
+  })).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,
@@ -1675,6 +1691,51 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       motor_level: 'GUIDED'
     }
   })).response.status, 404);
+  const submittedAssessment = await call(env, '/api/app/artisan/assessments/submit', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-submit-1',
+      assessment_id: assessed.payload.assessment_id
+    }
+  });
+  assert.equal(submittedAssessment.response.status, 200);
+  assert.equal(submittedAssessment.payload.status, 'SUBMITTED');
+  assert.equal(submittedAssessment.payload.auto_assigned, false);
+  assert.equal(submittedAssessment.payload.identity_verification.enabled, false);
+  const submittedAssessmentDetail = await call(
+    env,
+    `/api/app/artisan/assessment?assessment_id=${assessed.payload.assessment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(submittedAssessmentDetail.response.status, 200);
+  assert.equal(submittedAssessmentDetail.payload.status, 'SUBMITTED');
+  const replayedSubmit = await call(env, '/api/app/artisan/assessments/submit', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-submit-1',
+      assessment_id: assessed.payload.assessment_id
+    }
+  });
+  assert.equal(replayedSubmit.response.status, 200);
+  assert.equal(replayedSubmit.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-submit-2',
+      assessment_id: assessed.payload.assessment_id
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-assess-submit-3',
+      assessment_id: assessed.payload.assessment_id
+    }
+  })).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/instructions', {
     method: 'POST',
     token: maker.token,
@@ -1762,6 +1823,50 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       format: 'STEPPED',
       title: 'Query pack',
       steps: [{body: 'Tape the first edge'}]
+    }
+  })).response.status, 404);
+  const publishedPack = await call(env, '/api/app/artisan/instructions/publish', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-pub-0001',
+      pack_id: packed.payload.pack_id
+    }
+  });
+  assert.equal(publishedPack.response.status, 200);
+  assert.equal(publishedPack.payload.status, 'PUBLISHED');
+  assert.equal(publishedPack.payload.identity_verification.enabled, false);
+  const publishedPackDetail = await call(
+    env,
+    `/api/app/artisan/instruction?pack_id=${packed.payload.pack_id}`,
+    {token: maker.token}
+  );
+  assert.equal(publishedPackDetail.response.status, 200);
+  assert.equal(publishedPackDetail.payload.status, 'PUBLISHED');
+  const replayedPublish = await call(env, '/api/app/artisan/instructions/publish', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-pub-0001',
+      pack_id: packed.payload.pack_id
+    }
+  });
+  assert.equal(replayedPublish.response.status, 200);
+  assert.equal(replayedPublish.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-pub-0002',
+      pack_id: packed.payload.pack_id
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ipack-pub-0003',
+      pack_id: packed.payload.pack_id
     }
   })).response.status, 404);
   const helped = await call(env, '/api/app/artisan/assignments/respond', {
@@ -1973,6 +2078,74 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     method: 'POST',
     token: contributor.token,
     body: {request_id: 'http-vault-submit-0005', document_id: document.payload.document_id}
+  })).response.status, 404);
+  const vacantArchives = await call(env, '/api/app/vault/archives', {token: contributor.token});
+  assert.equal(vacantArchives.response.status, 200);
+  assert.equal(vacantArchives.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/vault/document/archive', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-archive-0003',
+      document_id: document.payload.document_id,
+      reason: ''
+    }
+  })).response.status, 400);
+  const archived = await call(env, '/api/app/vault/document/archive', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-archive-0001',
+      document_id: document.payload.document_id,
+      reason: 'Sandbox retention close'
+    }
+  });
+  assert.equal(archived.response.status, 201);
+  assert.equal(archived.payload.state, 'ARCHIVED');
+  assert.equal(archived.payload.file_uploaded, false);
+  assert.equal(archived.payload.live_storage, false);
+  assert.equal(archived.payload.self, true);
+  assert.equal('authority_subject' in archived.payload, false);
+  const vaultArchiveDetail = await call(
+    env,
+    `/api/app/vault/archive?archive_id=${archived.payload.archive_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(vaultArchiveDetail.response.status, 200);
+  assert.equal(vaultArchiveDetail.payload.reason, 'Sandbox retention close');
+  const listedArchives = await call(env, '/api/app/vault/archives', {token: contributor.token});
+  assert.equal(listedArchives.response.status, 200);
+  assert.equal(listedArchives.payload.state, 'ready');
+  const replayedArchive = await call(env, '/api/app/vault/document/archive', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-archive-0001',
+      document_id: document.payload.document_id,
+      reason: 'Sandbox retention close'
+    }
+  });
+  assert.equal(replayedArchive.response.status, 200);
+  assert.equal(replayedArchive.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/vault/document/archive', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-archive-0002',
+      document_id: document.payload.document_id,
+      reason: 'Second archive'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/archive', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/archive?archive_id=vault-arch-missing-archive-01', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/archive?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-archive-0004',
+      document_id: document.payload.document_id,
+      reason: 'Query archive'
+    }
   })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');

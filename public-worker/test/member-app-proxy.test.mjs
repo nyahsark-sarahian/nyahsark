@@ -106,7 +106,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/safeguarding/safeguarding.js', import.meta.url), 'utf8');
   const sacramental = readFileSync(new URL('../../public/app/sacramental-records/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/sacramental-records/sacramental-records.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental;
+  const charities = readFileSync(new URL('../../public/app/catholic-charities/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/catholic-charities/catholic-charities.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -361,6 +363,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /\/app\/accessibility/);
   assert.match(html, /\/app\/safeguarding/);
   assert.match(html, /\/app\/sacramental-records/);
+  assert.match(html, /\/app\/catholic-charities/);
   assert.match(verified, /\/api\/app\/verified\/checks/);
   assert.match(verified, /\/api\/app\/verified\/check/);
   assert.match(verified, /\/api\/app\/verified\/reviews/);
@@ -408,6 +411,20 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(sacramental, /Dispatch is not promised/);
   assert.match(sacramental, /Live KYC is off/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(sacramental), false);
+  assert.match(charities, /\/api\/app\/catholic-charities/);
+  assert.match(charities, /\/api\/app\/catholic-charities\/charity/);
+  assert.match(charities, /\/api\/app\/catholic-charities\/programs/);
+  assert.match(charities, /\/api\/app\/catholic-charities\/program/);
+  assert.match(charities, /\/api\/app\/catholic-charities\/comparisons/);
+  assert.match(charities, /\/api\/app\/catholic-charities\/comparison/);
+  assert.match(charities, /\/api\/app\/catholic-charities\/inquiries/);
+  assert.match(charities, /\/api\/app\/catholic-charities\/inquiry/);
+  assert.match(charities, /Aid is not promised/);
+  assert.match(charities, /Eligibility is not guaranteed/);
+  assert.match(charities, /Live payment is off/);
+  assert.match(charities, /data-app-state="empty"/);
+  assert.match(charities, /IN_APP/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(charities), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1245,6 +1262,69 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewSacramentalRequest.status, 200);
   assert.equal(new URL(observed.url).search, '?record_request_id=sac-req-request-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/sacramental-records/request?foo=1'), env)).status, 404);
+  const catholicCharities = await proxyPublicRequest(request('/api/app/catholic-charities'), env);
+  assert.equal(catholicCharities.status, 200);
+  const catholicCharitiesNy = await proxyPublicRequest(
+    request('/api/app/catholic-charities?focus_area=HOUSING&region_code=US-NY'),
+    env
+  );
+  assert.equal(catholicCharitiesNy.status, 200);
+  assert.equal(new URL(observed.url).search, '?focus_area=HOUSING&region_code=US-NY');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities?foo=1'), env)).status, 404);
+  const catholicCharity = await proxyPublicRequest(
+    request('/api/app/catholic-charities/charity?charity_id=chn-chr-charity-00000000001'),
+    env
+  );
+  assert.equal(catholicCharity.status, 200);
+  assert.equal(new URL(observed.url).search, '?charity_id=chn-chr-charity-00000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/charity?foo=1'), env)).status, 404);
+  const charityPrograms = await proxyPublicRequest(request('/api/app/catholic-charities/programs'), env);
+  assert.equal(charityPrograms.status, 200);
+  const charityProgramsKind = await proxyPublicRequest(
+    request('/api/app/catholic-charities/programs?program_kind=ASSISTANCE'),
+    env
+  );
+  assert.equal(charityProgramsKind.status, 200);
+  assert.equal(new URL(observed.url).search, '?program_kind=ASSISTANCE');
+  const charityProgram = await proxyPublicRequest(
+    request('/api/app/catholic-charities/program?program_id=chn-prg-program-0000000001'),
+    env
+  );
+  assert.equal(charityProgram.status, 200);
+  assert.equal(new URL(observed.url).search, '?program_id=chn-prg-program-0000000001');
+  const charityComparisons = await proxyPublicRequest(request('/api/app/catholic-charities/comparisons'), env);
+  assert.equal(charityComparisons.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/comparisons?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const charityComparison = await proxyPublicRequest(
+    request('/api/app/catholic-charities/comparison?comparison_id=chn-cmp-compare-0000000001'),
+    env
+  );
+  assert.equal(charityComparison.status, 200);
+  assert.equal(new URL(observed.url).search, '?comparison_id=chn-cmp-compare-0000000001');
+  const charityInquiries = await proxyPublicRequest(request('/api/app/catholic-charities/inquiries'), env);
+  assert.equal(charityInquiries.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/inquiries?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const charityInquiry = await proxyPublicRequest(
+    request('/api/app/catholic-charities/inquiry?inquiry_id=chn-inq-inquiry-0000000001'),
+    env
+  );
+  assert.equal(charityInquiry.status, 200);
+  assert.equal(new URL(observed.url).search, '?inquiry_id=chn-inq-inquiry-0000000001');
+  const hebrewCharityInquiry = await proxyPublicRequest(
+    request('/api/app/catholic-charities/inquiry?inquiry_id=chn-inq-inquiry-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewCharityInquiry.status, 200);
+  assert.equal(new URL(observed.url).search, '?inquiry_id=chn-inq-inquiry-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/inquiry?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

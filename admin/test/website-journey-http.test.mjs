@@ -4605,6 +4605,276 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       consent_version: 'sandbox-v1'
     }
   })).response.status, 404);
+  const vacantCharities = await call(env, '/api/app/catholic-charities', {token: buyer.token});
+  assert.equal(vacantCharities.response.status, 200);
+  assert.equal(vacantCharities.payload.state, 'empty');
+  assert.equal(vacantCharities.payload.aid_promised, false);
+  assert.equal(vacantCharities.payload.eligibility_guaranteed, false);
+  assert.equal(vacantCharities.payload.live_payment, false);
+  assert.equal(vacantCharities.payload.kyc_live, false);
+  assert.equal(vacantCharities.payload.can_publish, false);
+  assert.equal((await call(env, '/api/app/catholic-charities', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-chr-0000001',
+      public_slug: 'mercy-house-http',
+      display_name: 'Mercy House',
+      mission_summary: 'Housing outreach for Catholic families.',
+      focus_area: 'HOUSING',
+      region_code: 'US-NY'
+    }
+  })).response.status, 403);
+  const charityA = await call(env, '/api/app/catholic-charities', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-chn-chr-0000001',
+      public_slug: 'mercy-house-http',
+      display_name: 'Mercy House',
+      mission_summary: 'Housing outreach for Catholic families.',
+      focus_area: 'HOUSING',
+      region_code: 'US-NY'
+    }
+  });
+  assert.equal(charityA.response.status, 201);
+  assert.equal(charityA.payload.aid_promised, false);
+  assert.equal(charityA.payload.self, true);
+  assert.equal('content_hash' in charityA.payload, false);
+  const charityB = await call(env, '/api/app/catholic-charities', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-chn-chr-0000002',
+      public_slug: 'loaves-outreach-http',
+      display_name: 'Loaves Outreach',
+      mission_summary: 'Food assistance for Catholic neighbors.',
+      focus_area: 'POVERTY',
+      region_code: 'US-NY'
+    }
+  });
+  assert.equal(charityB.response.status, 201);
+  const charityDetail = await call(
+    env,
+    `/api/app/catholic-charities/charity?charity_id=${charityA.payload.charity_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(charityDetail.response.status, 200);
+  assert.equal(charityDetail.payload.public_slug, 'mercy-house-http');
+  assert.equal(charityDetail.payload.live_payment, false);
+  const listedCharities = await call(
+    env,
+    '/api/app/catholic-charities?focus_area=HOUSING&region_code=US-NY',
+    {token: buyer.token}
+  );
+  assert.equal(listedCharities.payload.state, 'ready');
+  const replayedCharity = await call(env, '/api/app/catholic-charities', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-chn-chr-0000001',
+      public_slug: 'mercy-house-http',
+      display_name: 'Mercy House',
+      mission_summary: 'Housing outreach for Catholic families.',
+      focus_area: 'HOUSING',
+      region_code: 'US-NY'
+    }
+  });
+  assert.equal(replayedCharity.response.status, 200);
+  assert.equal(replayedCharity.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/catholic-charities', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-chn-chr-0000003',
+      public_slug: 'mercy-house-http',
+      display_name: 'Duplicate slug',
+      mission_summary: 'Duplicate public slug is refused.',
+      focus_area: 'HOUSING',
+      region_code: 'US-NY'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/catholic-charities/charity?charity_id=${charityA.payload.charity_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/catholic-charities/charity', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/charity?charity_id=chn-chr-missing-charity-00002', {token: buyer.token})).response.status, 404);
+  const vacantCharityPrograms = await call(env, '/api/app/catholic-charities/programs', {token: buyer.token});
+  assert.equal(vacantCharityPrograms.response.status, 200);
+  assert.equal(vacantCharityPrograms.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/catholic-charities/programs', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-prg-0000001',
+      charity_id: charityA.payload.charity_id,
+      public_slug: 'mercy-housing-help-http',
+      title: 'Mercy housing help',
+      program_kind: 'ASSISTANCE',
+      summary: 'Sandbox assistance inquiry intake only.'
+    }
+  })).response.status, 403);
+  const charityProgram = await call(env, '/api/app/catholic-charities/programs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-chn-prg-0000001',
+      charity_id: charityA.payload.charity_id,
+      public_slug: 'mercy-housing-help-http',
+      title: 'Mercy housing help',
+      program_kind: 'ASSISTANCE',
+      summary: 'Sandbox assistance inquiry intake only.'
+    }
+  });
+  assert.equal(charityProgram.response.status, 201);
+  assert.equal(charityProgram.payload.eligibility_guaranteed, false);
+  const charityProgramDetail = await call(
+    env,
+    `/api/app/catholic-charities/program?program_id=${charityProgram.payload.program_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(charityProgramDetail.response.status, 200);
+  assert.equal(charityProgramDetail.payload.title, 'Mercy housing help');
+  const listedCharityPrograms = await call(
+    env,
+    '/api/app/catholic-charities/programs?program_kind=ASSISTANCE',
+    {token: buyer.token}
+  );
+  assert.equal(listedCharityPrograms.payload.state, 'ready');
+  const vacantComparisons = await call(env, '/api/app/catholic-charities/comparisons', {token: buyer.token});
+  assert.equal(vacantComparisons.response.status, 200);
+  assert.equal(vacantComparisons.payload.state, 'empty');
+  const charityComparison = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-cmp-0000001',
+      charity_ids: [charityA.payload.charity_id, charityB.payload.charity_id]
+    }
+  });
+  assert.equal(charityComparison.response.status, 201);
+  assert.equal(charityComparison.payload.charities.length, 2);
+  assert.equal(charityComparison.payload.aid_promised, false);
+  assert.equal(charityComparison.payload.live_payment, false);
+  assert.equal('requester_subject' in charityComparison.payload, false);
+  const comparisonDetail = await call(
+    env,
+    `/api/app/catholic-charities/comparison?comparison_id=${charityComparison.payload.comparison_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(comparisonDetail.response.status, 200);
+  assert.equal(comparisonDetail.payload.charities.length, 2);
+  const listedComparisons = await call(env, '/api/app/catholic-charities/comparisons', {token: buyer.token});
+  assert.equal(listedComparisons.payload.state, 'ready');
+  const replayedComparison = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-cmp-0000001',
+      charity_ids: [charityA.payload.charity_id, charityB.payload.charity_id]
+    }
+  });
+  assert.equal(replayedComparison.response.status, 200);
+  assert.equal(replayedComparison.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparison', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparison?comparison_id=chn-cmp-missing-compare-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparisons?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-cmp-0000002',
+      charity_ids: [charityA.payload.charity_id, charityB.payload.charity_id]
+    }
+  })).response.status, 404);
+  const vacantInquiries = await call(env, '/api/app/catholic-charities/inquiries', {token: buyer.token});
+  assert.equal(vacantInquiries.response.status, 200);
+  assert.equal(vacantInquiries.payload.state, 'empty');
+  const charityInquiry = await call(env, '/api/app/catholic-charities/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-inq-0000001',
+      charity_id: charityA.payload.charity_id,
+      program_id: charityProgram.payload.program_id,
+      need_summary: 'Sandbox housing assistance inquiry.',
+      preferred_contact: 'IN_APP'
+    }
+  });
+  assert.equal(charityInquiry.response.status, 201);
+  assert.equal(charityInquiry.payload.status, 'SUBMITTED');
+  assert.equal(charityInquiry.payload.preferred_contact, 'IN_APP');
+  assert.equal(charityInquiry.payload.aid_promised, false);
+  assert.equal(charityInquiry.payload.eligibility_guaranteed, false);
+  assert.equal(charityInquiry.payload.donation_processed, false);
+  assert.equal('requester_subject' in charityInquiry.payload, false);
+  const inquiryDetail = await call(
+    env,
+    `/api/app/catholic-charities/inquiry?inquiry_id=${charityInquiry.payload.inquiry_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(inquiryDetail.response.status, 200);
+  assert.equal(inquiryDetail.payload.need_summary, 'Sandbox housing assistance inquiry.');
+  const listedInquiries = await call(env, '/api/app/catholic-charities/inquiries', {token: buyer.token});
+  assert.equal(listedInquiries.payload.state, 'ready');
+  const replayedInquiry = await call(env, '/api/app/catholic-charities/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-inq-0000001',
+      charity_id: charityA.payload.charity_id,
+      program_id: charityProgram.payload.program_id,
+      need_summary: 'Sandbox housing assistance inquiry.',
+      preferred_contact: 'IN_APP'
+    }
+  });
+  assert.equal(replayedInquiry.response.status, 200);
+  assert.equal(replayedInquiry.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-inq-0000002',
+      charity_id: charityA.payload.charity_id,
+      need_summary: 'Hebrew storefront is refused.',
+      preferred_contact: 'IN_APP',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-inq-0000003',
+      charity_id: charityA.payload.charity_id,
+      need_summary: 'Photos are refused.',
+      preferred_contact: 'IN_APP',
+      photo: 'need-photo.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-inq-0000004',
+      charity_id: charityA.payload.charity_id,
+      need_summary: 'Live email is refused.',
+      preferred_contact: 'EMAIL'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiry', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiry?inquiry_id=chn-inq-missing-inquiry-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-chn-inq-0000005',
+      charity_id: charityA.payload.charity_id,
+      need_summary: 'Extra query refused.',
+      preferred_contact: 'IN_APP'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

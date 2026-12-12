@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic charity directory, mission compare, and IN_APP assistance inquiries. No aid promises, live payment, or live KYC.">
+  <title>Catholic charities | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-catholic-charities">
+  <a class="skip" href="#workspace">Skip to Catholic charities</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/sacramental-records">Sacramental records</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 14 · Sandbox</p>
+    <h1>Catholic charities</h1>
+    <p class="help">Discover published Catholic charities, compare missions, and submit an IN_APP assistance inquiry. Aid is not promised. Eligibility is not guaranteed. Live payment is off. Live KYC is off. Attachments are refused. Faith is never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading Catholic charities…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading Catholic charities…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <section id="charity-list" class="panel" data-state="empty">
+      <h2>Charity directory</h2>
+      <p id="charity-list-copy" data-surface-copy>No published Catholic charities are listed. Aid is not promised.</p>
+    </section>
+    <section id="charity-result" class="panel" data-state="empty">
+      <h2>Charity</h2>
+      <p id="charity-result-copy" data-surface-copy>No Catholic charity is open.</p>
+    </section>
+    <form id="publish-charity-form" class="panel" hidden>
+      <h2>Publish a charity</h2>
+      <p>Owner-only sandbox publish. This does not process donations.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Display name
+        <input name="display_name" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Mission summary
+        <textarea name="mission_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Focus area
+        <select name="focus_area" required>
+          <option value="HOUSING">Housing</option>
+          <option value="POVERTY">Poverty</option>
+          <option value="HEALTH">Health</option>
+          <option value="EDUCATION">Education</option>
+          <option value="REFUGEE">Refugee</option>
+          <option value="DISASTER">Disaster</option>
+          <option value="FAMILY">Family</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <label>Region
+        <input name="region_code" type="text" required minlength="2" maxlength="16" value="US-NY" pattern="[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}">
+      </label>
+      <button class="button" type="submit">Publish charity</button>
+    </form>
+    <form id="publish-program-form" class="panel" hidden>
+      <h2>Publish a program</h2>
+      <p>Owner-only sandbox publish. Eligibility is not guaranteed.</p>
+      <input name="charity_id" type="hidden">
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Program kind
+        <select name="program_kind" required>
+          <option value="ASSISTANCE">Assistance</option>
+          <option value="GIVING">Giving</option>
+          <option value="VOLUNTEER">Volunteer</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <label>Summary
+        <textarea name="summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Publish program</button>
+    </form>
+    <section id="program-list" class="panel" data-state="empty">
+      <h2>Assistance and giving programs</h2>
+      <p id="program-list-copy" data-surface-copy>No published programs are listed. Eligibility is not guaranteed.</p>
+    </section>
+    <section id="program-result" class="panel" data-state="empty">
+      <h2>Program</h2>
+      <p id="program-result-copy" data-surface-copy>No charity program is open.</p>
+    </section>
+    <form id="compare-form" class="panel">
+      <h2>Compare missions</h2>
+      <p>Compare two published charities. This does not rank aid or process donations.</p>
+      <input name="charity_id_a" type="hidden">
+      <input name="charity_id_b" type="hidden">
+      <button class="button" type="submit">Compare missions</button>
+    </form>
+    <section id="comparison-list" class="panel" data-state="empty">
+      <h2>Comparisons</h2>
+      <p id="comparison-list-copy" data-surface-copy>No mission comparisons are listed.</p>
+    </section>
+    <section id="comparison-result" class="panel" data-state="empty">
+      <h2>Comparison</h2>
+      <p id="comparison-result-copy" data-surface-copy>No charity comparison is open.</p>
+    </section>
+    <form id="inquiry-form" class="panel">
+      <h2>Assistance inquiry</h2>
+      <p>IN_APP sandbox inquiry only. Aid is not promised. Live email is off. Photos are refused.</p>
+      <input name="charity_id" type="hidden">
+      <input name="program_id" type="hidden">
+      <label>Need summary
+        <textarea name="need_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <input name="preferred_contact" type="hidden" value="IN_APP">
+      <button class="button" type="submit">Submit inquiry</button>
+    </form>
+    <section id="inquiry-list" class="panel" data-state="empty">
+      <h2>Your inquiries</h2>
+      <p id="inquiry-list-copy" data-surface-copy>No assistance inquiries are listed. Aid is not promised.</p>
+    </section>
+    <section id="inquiry-result" class="panel" data-state="empty">
+      <h2>Inquiry</h2>
+      <p id="inquiry-result-copy" data-surface-copy>No assistance inquiry is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/catholic-charities/catholic-charities.js"></script>
+</body>
+</html>

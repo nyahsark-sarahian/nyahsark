@@ -244,6 +244,14 @@ function publicRoute(pathname, method) {
       '/api/app/sacramental-records/custodian': ['GET'],
       '/api/app/sacramental-records/requests': ['GET', 'POST'],
       '/api/app/sacramental-records/request': ['GET'],
+      '/api/app/catholic-charities': ['GET', 'POST'],
+      '/api/app/catholic-charities/charity': ['GET'],
+      '/api/app/catholic-charities/programs': ['GET', 'POST'],
+      '/api/app/catholic-charities/program': ['GET'],
+      '/api/app/catholic-charities/comparisons': ['GET', 'POST'],
+      '/api/app/catholic-charities/comparison': ['GET'],
+      '/api/app/catholic-charities/inquiries': ['GET', 'POST'],
+      '/api/app/catholic-charities/inquiry': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -690,7 +698,13 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/safeguarding/referral',
       '/api/app/sacramental-records/custodians',
       '/api/app/sacramental-records/custodian',
-      '/api/app/sacramental-records/request'
+      '/api/app/sacramental-records/request',
+      '/api/app/catholic-charities',
+      '/api/app/catholic-charities/charity',
+      '/api/app/catholic-charities/programs',
+      '/api/app/catholic-charities/program',
+      '/api/app/catholic-charities/comparison',
+      '/api/app/catholic-charities/inquiry'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1124,6 +1138,104 @@ function sanitizedMemberAppSearch(url) {
       return `?record_request_id=${encodeURIComponent(recordRequestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?record_request_id=${encodeURIComponent(recordRequestId)}`;
+  }
+  if (url.pathname === '/api/app/catholic-charities') {
+    const allowed = new Set(['focus_area', 'region_code', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    const focus = params.get('focus_area');
+    const region = params.get('region_code');
+    if (params.has('focus_area')) {
+      if (params.getAll('focus_area').length !== 1) return null;
+      if (!['POVERTY', 'HOUSING', 'HEALTH', 'EDUCATION', 'REFUGEE', 'DISASTER', 'FAMILY', 'OTHER'].includes(focus)) return null;
+    }
+    if (params.has('region_code')) {
+      if (params.getAll('region_code').length !== 1) return null;
+      if (!/^[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}$/.test(region)) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (focus) parts.push(`focus_area=${encodeURIComponent(focus)}`);
+    if (region) parts.push(`region_code=${encodeURIComponent(region)}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/catholic-charities/programs') {
+    const allowed = new Set(['program_kind', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    const kind = params.get('program_kind');
+    if (params.has('program_kind')) {
+      if (params.getAll('program_kind').length !== 1) return null;
+      if (!['ASSISTANCE', 'GIVING', 'VOLUNTEER', 'OTHER'].includes(kind)) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (kind) parts.push(`program_kind=${encodeURIComponent(kind)}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/catholic-charities/charity') {
+    const charityId = params.get('charity_id');
+    if (!charityId || params.getAll('charity_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(charityId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?charity_id=${encodeURIComponent(charityId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?charity_id=${encodeURIComponent(charityId)}`;
+  }
+  if (url.pathname === '/api/app/catholic-charities/program') {
+    const programId = params.get('program_id');
+    if (!programId || params.getAll('program_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(programId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?program_id=${encodeURIComponent(programId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?program_id=${encodeURIComponent(programId)}`;
+  }
+  if (url.pathname === '/api/app/catholic-charities/comparison') {
+    const comparisonId = params.get('comparison_id');
+    if (!comparisonId || params.getAll('comparison_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(comparisonId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?comparison_id=${encodeURIComponent(comparisonId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?comparison_id=${encodeURIComponent(comparisonId)}`;
+  }
+  if (url.pathname === '/api/app/catholic-charities/inquiry') {
+    const inquiryId = params.get('inquiry_id');
+    if (!inquiryId || params.getAll('inquiry_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(inquiryId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?inquiry_id=${encodeURIComponent(inquiryId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?inquiry_id=${encodeURIComponent(inquiryId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

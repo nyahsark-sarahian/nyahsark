@@ -1,0 +1,329 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+async function showCharity(charityId) {
+  const panel = document.getElementById('charity-result');
+  paintSurface(panel, 'loading', 'Loading Catholic charity…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/catholic-charities/charity?charity_id=${encodeURIComponent(charityId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That Catholic charity could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.display_name} · ${payload.focus_area}. Aid is not promised. Live payment is off.`
+  );
+  const programForm = document.getElementById('publish-program-form');
+  const inquiryForm = document.getElementById('inquiry-form');
+  const compareForm = document.getElementById('compare-form');
+  if (programForm) programForm.elements.charity_id.value = payload.charity_id;
+  if (inquiryForm) inquiryForm.elements.charity_id.value = payload.charity_id;
+  if (compareForm) {
+    if (!compareForm.elements.charity_id_a.value) compareForm.elements.charity_id_a.value = payload.charity_id;
+    else if (compareForm.elements.charity_id_a.value !== payload.charity_id) {
+      compareForm.elements.charity_id_b.value = payload.charity_id;
+    }
+  }
+}
+
+async function showProgram(programId) {
+  const panel = document.getElementById('program-result');
+  paintSurface(panel, 'loading', 'Loading charity program…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/catholic-charities/program?program_id=${encodeURIComponent(programId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That charity program could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.title} · ${payload.program_kind}. Eligibility is not guaranteed.`
+  );
+  const inquiryForm = document.getElementById('inquiry-form');
+  if (inquiryForm) inquiryForm.elements.program_id.value = payload.program_id;
+}
+
+async function showComparison(comparisonId) {
+  const panel = document.getElementById('comparison-result');
+  paintSurface(panel, 'loading', 'Loading charity comparison…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/catholic-charities/comparison?comparison_id=${encodeURIComponent(comparisonId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That charity comparison could not be loaded.');
+    return;
+  }
+  const names = (payload.charities || []).map((item) => item.display_name).join(' · ');
+  paintSurface(panel, 'ready', `${names}. Aid is not promised. Live payment is off.`);
+}
+
+async function showInquiry(inquiryId) {
+  const panel = document.getElementById('inquiry-result');
+  paintSurface(panel, 'loading', 'Loading assistance inquiry…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/catholic-charities/inquiry?inquiry_id=${encodeURIComponent(inquiryId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That assistance inquiry could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.status} · ${payload.preferred_contact}. Aid is not promised. Eligibility is not guaranteed.`
+  );
+}
+
+async function loadCharities() {
+  const panel = document.getElementById('charity-list');
+  paintSurface(panel, 'loading', 'Loading Catholic charities…');
+  const listed = await authorizedJson('/api/app/catholic-charities');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Catholic charities could not be loaded.');
+    return;
+  }
+  const publishForm = document.getElementById('publish-charity-form');
+  const programForm = document.getElementById('publish-program-form');
+  if (publishForm) publishForm.hidden = !listed.payload.can_publish;
+  if (programForm) programForm.hidden = !listed.payload.can_publish;
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No published Catholic charities are listed. Aid is not promised.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => `${item.display_name} · ${item.focus_area}`).join('; ')
+      + '. Aid is not promised.'
+  );
+  if (items[0]?.charity_id) await showCharity(items[0].charity_id);
+  if (items[1]?.charity_id) {
+    const compareForm = document.getElementById('compare-form');
+    if (compareForm) {
+      compareForm.elements.charity_id_a.value = items[0].charity_id;
+      compareForm.elements.charity_id_b.value = items[1].charity_id;
+    }
+  }
+}
+
+async function loadPrograms() {
+  const panel = document.getElementById('program-list');
+  paintSurface(panel, 'loading', 'Loading charity programs…');
+  const listed = await authorizedJson('/api/app/catholic-charities/programs');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Charity programs could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No published programs are listed. Eligibility is not guaranteed.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => `${item.title} · ${item.program_kind}`).join('; ')
+      + '. Eligibility is not guaranteed.'
+  );
+  if (items[0]?.program_id) await showProgram(items[0].program_id);
+}
+
+async function loadComparisons() {
+  const panel = document.getElementById('comparison-list');
+  paintSurface(panel, 'loading', 'Loading charity comparisons…');
+  const listed = await authorizedJson('/api/app/catholic-charities/comparisons');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Charity comparisons could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No mission comparisons are listed.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${items.length} comparison(s). Live payment is off.`);
+  if (items[0]?.comparison_id) await showComparison(items[0].comparison_id);
+}
+
+async function loadInquiries() {
+  const panel = document.getElementById('inquiry-list');
+  paintSurface(panel, 'loading', 'Loading assistance inquiries…');
+  const listed = await authorizedJson('/api/app/catholic-charities/inquiries');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Assistance inquiries could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No assistance inquiries are listed. Aid is not promised.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => item.status).join('; ')
+      + '. Aid is not promised.'
+  );
+  if (items[0]?.inquiry_id) await showInquiry(items[0].inquiry_id);
+}
+
+async function loadCatholicCharities() {
+  renderJourneyState('loading', 'Loading Catholic charities…');
+  const listed = await authorizedJson('/api/app/catholic-charities');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    renderJourneyState('error', listed.payload?.error || 'Catholic charities could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  renderJourneyState(
+    kind,
+    kind === 'empty'
+      ? 'No published Catholic charities yet. Aid is not promised. Live payment is off.'
+      : 'Catholic charities loaded. Aid is not promised. Live payment is off.'
+  );
+  await loadCharities();
+  await loadPrograms();
+  await loadComparisons();
+  await loadInquiries();
+  const query = new URLSearchParams(location.search);
+  if (query.get('charity_id')) await showCharity(query.get('charity_id'));
+  if (query.get('program_id')) await showProgram(query.get('program_id'));
+  if (query.get('comparison_id')) await showComparison(query.get('comparison_id'));
+  if (query.get('inquiry_id')) await showInquiry(query.get('inquiry_id'));
+}
+
+document.getElementById('publish-charity-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('charity-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Publishing Catholic charity…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/catholic-charities', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('chn-charity'),
+        public_slug: form.elements.public_slug.value,
+        display_name: form.elements.display_name.value,
+        mission_summary: form.elements.mission_summary.value,
+        focus_area: form.elements.focus_area.value,
+        region_code: form.elements.region_code.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The Catholic charity could not be published.');
+      return;
+    }
+    await loadCatholicCharities();
+    if (payload.charity_id) await showCharity(payload.charity_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('publish-program-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('program-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Publishing charity program…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/catholic-charities/programs', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('chn-program'),
+        charity_id: form.elements.charity_id.value,
+        public_slug: form.elements.public_slug.value,
+        title: form.elements.title.value,
+        program_kind: form.elements.program_kind.value,
+        summary: form.elements.summary.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The charity program could not be published.');
+      return;
+    }
+    await loadPrograms();
+    if (payload.program_id) await showProgram(payload.program_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('compare-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('comparison-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Comparing Catholic charities…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/catholic-charities/comparisons', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('chn-compare'),
+        charity_ids: [form.elements.charity_id_a.value, form.elements.charity_id_b.value]
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The charity comparison could not be saved.');
+      return;
+    }
+    await loadComparisons();
+    if (payload.comparison_id) await showComparison(payload.comparison_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('inquiry-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('inquiry-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Submitting assistance inquiry…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/catholic-charities/inquiries', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('chn-inquiry'),
+        charity_id: form.elements.charity_id.value || undefined,
+        program_id: form.elements.program_id.value || undefined,
+        need_summary: form.elements.need_summary.value,
+        preferred_contact: 'IN_APP'
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The assistance inquiry could not be submitted.');
+      return;
+    }
+    form.elements.need_summary.value = '';
+    await loadInquiries();
+    if (payload.inquiry_id) await showInquiry(payload.inquiry_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+loadCatholicCharities();

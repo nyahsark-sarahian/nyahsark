@@ -64,6 +64,14 @@ import {
   publishSacramentalCustodian,
   submitSacramentalRecordRequest
 } from './sacramental-records-service.js';
+import {
+  compareCatholicCharities,
+  listCatholicCharities,
+  listCharityPrograms,
+  publishCatholicCharity,
+  publishCharityProgram,
+  submitCharityAssistanceInquiry
+} from './catholic-charity-navigator-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5196,6 +5204,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/accessibility', title: 'Parish accessibility', permission: 'app:accessibility:read'});
   cards.push({href: '/app/safeguarding', title: 'Safeguarding portal', permission: 'app:safeguarding:read'});
   cards.push({href: '/app/sacramental-records', title: 'Sacramental records', permission: 'app:sacramental:read'});
+  cards.push({href: '/app/catholic-charities', title: 'Catholic charities', permission: 'app:charity:read'});
   return cards;
 }
 
@@ -5607,6 +5616,299 @@ export async function submitMemberSacramentalRecordRequest(database, principal, 
   }, memberActor(principal));
   return {
     ...mapMemberSacramentalRequest(result, {includeSubject: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const CHARITY_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function charityFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    aid_promised: false,
+    eligibility_guaranteed: false,
+    kyc_live: false,
+    payments_enabled: false,
+    live_payment: false,
+    donation_processed: false,
+    dispatch_promised: false,
+    file_uploaded: false,
+    live_storage: false,
+    legal_copy: CHARITY_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberCharity(row) {
+  return {
+    charity_id: row.charity_id || row.id,
+    public_slug: row.public_slug,
+    display_name: row.display_name,
+    mission_summary: row.mission_summary,
+    focus_area: row.focus_area,
+    region_code: row.region_code,
+    status: row.status,
+    ...charityFlags()
+  };
+}
+
+function mapMemberCharityProgram(row) {
+  return {
+    program_id: row.program_id || row.id,
+    charity_id: row.charity_id,
+    public_slug: row.public_slug,
+    title: row.title,
+    program_kind: row.program_kind,
+    summary: row.summary,
+    status: row.status,
+    ...charityFlags()
+  };
+}
+
+function mapMemberCharityComparison(row) {
+  const charities = Array.isArray(row.charities)
+    ? row.charities.map((item) => mapMemberCharity(item))
+    : [];
+  return {
+    comparison_id: row.comparison_id || row.id,
+    charities,
+    ...charityFlags()
+  };
+}
+
+function mapMemberCharityInquiry(row) {
+  return {
+    inquiry_id: row.inquiry_id || row.id,
+    charity_id: row.charity_id || null,
+    program_id: row.program_id || null,
+    need_summary: row.need_summary,
+    preferred_contact: row.preferred_contact,
+    status: row.status,
+    ...charityFlags()
+  };
+}
+
+export async function listMemberCatholicCharities(database, principal, focusArea, regionCode, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:read');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await listCatholicCharities(database, {
+    focusArea: focusArea || undefined,
+    regionCode: regionCode || undefined
+  });
+  const items = (listed.items || []).map((row) => mapMemberCharity(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...charityFlags(),
+    items
+  };
+}
+
+export async function getMemberCatholicCharity(database, principal, charityId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(charityId, 'Charity');
+  const listed = await listMemberCatholicCharities(database, principal);
+  const found = (listed.items || []).find((item) => item.charity_id === wanted);
+  if (!found) fail(404, 'Catholic charity not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberCatholicCharity(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishCatholicCharity(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      displayName: input?.displayName || input?.display_name,
+      missionSummary: input?.missionSummary || input?.mission_summary,
+      focusArea: input?.focusArea || input?.focus_area,
+      regionCode: input?.regionCode || input?.region_code
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Catholic charity already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberCharity(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCharityPrograms(database, principal, programKind, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:read');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await listCharityPrograms(database, {
+    programKind: programKind || undefined
+  });
+  const items = (listed.items || []).map((row) => mapMemberCharityProgram(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...charityFlags(),
+    items
+  };
+}
+
+export async function getMemberCharityProgram(database, principal, programId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(programId, 'Program');
+  const listed = await listMemberCharityPrograms(database, principal);
+  const found = (listed.items || []).find((item) => item.program_id === wanted);
+  if (!found) fail(404, 'Charity program not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberCharityProgram(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishCharityProgram(database, {
+      requestId: input?.requestId,
+      charityId: input?.charityId || input?.charity_id,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      programKind: input?.programKind || input?.program_kind,
+      summary: input?.summary
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Charity program already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberCharityProgram(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCharityComparisons(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,snapshot_json
+     FROM charity_comparison_snapshots
+     WHERE requester_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => {
+    let charities = [];
+    try { charities = JSON.parse(row.snapshot_json); } catch { charities = []; }
+    return mapMemberCharityComparison({id: row.id, charities});
+  });
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...charityFlags(),
+    items
+  };
+}
+
+export async function getMemberCharityComparison(database, principal, comparisonId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(comparisonId, 'Comparison');
+  const listed = await listMemberCharityComparisons(database, principal);
+  const found = (listed.items || []).find((item) => item.comparison_id === wanted);
+  if (!found) fail(404, 'Charity comparison not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function compareMemberCatholicCharities(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await compareCatholicCharities(database, {
+    requestId: input?.requestId,
+    charityIds: input?.charityIds || input?.charity_ids
+  }, memberActor(principal));
+  return {
+    ...mapMemberCharityComparison(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCharityInquiries(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:inquire');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,charity_id,program_id,need_summary,preferred_contact,status
+     FROM charity_assistance_inquiries
+     WHERE requester_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberCharityInquiry(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...charityFlags(),
+    items
+  };
+}
+
+export async function getMemberCharityInquiry(database, principal, inquiryId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:inquire');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(inquiryId, 'Inquiry');
+  const listed = await listMemberCharityInquiries(database, principal);
+  const found = (listed.items || []).find((item) => item.inquiry_id === wanted);
+  if (!found) fail(404, 'Charity inquiry not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function submitMemberCharityInquiry(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:charity:inquire');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const preferred = String(input?.preferredContact || input?.preferred_contact || 'IN_APP').trim().toUpperCase();
+  if (preferred !== 'IN_APP') fail(400, 'Preferred contact must be IN_APP');
+  const result = await submitCharityAssistanceInquiry(database, {
+    requestId: input?.requestId,
+    charityId: input?.charityId || input?.charity_id,
+    programId: input?.programId || input?.program_id,
+    needSummary: input?.needSummary || input?.need_summary,
+    preferredContact: preferred
+  }, memberActor(principal));
+  return {
+    ...mapMemberCharityInquiry(result),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

@@ -184,6 +184,18 @@ import {
   listMemberSacramentalRecordRequests,
   publishMemberSacramentalCustodian,
   submitMemberSacramentalRecordRequest,
+  compareMemberCatholicCharities,
+  getMemberCatholicCharity,
+  getMemberCharityComparison,
+  getMemberCharityInquiry,
+  getMemberCharityProgram,
+  listMemberCatholicCharities,
+  listMemberCharityComparisons,
+  listMemberCharityInquiries,
+  listMemberCharityPrograms,
+  publishMemberCatholicCharity,
+  publishMemberCharityProgram,
+  submitMemberCharityInquiry,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -365,7 +377,15 @@ const MEMBER_PATHS = new Set([
   '/api/app/sacramental-records/custodians',
   '/api/app/sacramental-records/custodian',
   '/api/app/sacramental-records/requests',
-  '/api/app/sacramental-records/request'
+  '/api/app/sacramental-records/request',
+  '/api/app/catholic-charities',
+  '/api/app/catholic-charities/charity',
+  '/api/app/catholic-charities/programs',
+  '/api/app/catholic-charities/program',
+  '/api/app/catholic-charities/comparisons',
+  '/api/app/catholic-charities/comparison',
+  '/api/app/catholic-charities/inquiries',
+  '/api/app/catholic-charities/inquiry'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -465,7 +485,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/safeguarding/referral',
   '/api/app/sacramental-records/custodians',
   '/api/app/sacramental-records/custodian',
-  '/api/app/sacramental-records/request'
+  '/api/app/sacramental-records/request',
+  '/api/app/catholic-charities',
+  '/api/app/catholic-charities/charity',
+  '/api/app/catholic-charities/programs',
+  '/api/app/catholic-charities/program',
+  '/api/app/catholic-charities/comparison',
+  '/api/app/catholic-charities/inquiry'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -502,7 +528,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/safeguarding/referral',
   '/api/app/sacramental-records/custodians',
   '/api/app/sacramental-records/custodian',
-  '/api/app/sacramental-records/request'
+  '/api/app/sacramental-records/request',
+  '/api/app/catholic-charities',
+  '/api/app/catholic-charities/charity',
+  '/api/app/catholic-charities/programs',
+  '/api/app/catholic-charities/program',
+  '/api/app/catholic-charities/comparison',
+  '/api/app/catholic-charities/inquiry'
 ]);
 
 function equalSecret(provided, expected) {
@@ -2338,6 +2370,168 @@ async function dispatchMember(request, env, url) {
       purposeSummary: body.purpose_summary,
       authorityBasis: body.authority_basis,
       consentVersion: body.consent_version,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catholic-charities') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCatholicCharities(
+      env.DB,
+      principal,
+      url.searchParams.get('focus_area'),
+      url.searchParams.get('region_code'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catholic-charities/charity') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCatholicCharity(
+      env.DB,
+      principal,
+      url.searchParams.get('charity_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/catholic-charities') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberCatholicCharity(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      displayName: body.display_name,
+      missionSummary: body.mission_summary,
+      focusArea: body.focus_area,
+      regionCode: body.region_code,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catholic-charities/programs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCharityPrograms(
+      env.DB,
+      principal,
+      url.searchParams.get('program_kind'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catholic-charities/program') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCharityProgram(
+      env.DB,
+      principal,
+      url.searchParams.get('program_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/catholic-charities/programs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberCharityProgram(env.DB, principal, {
+      requestId: body.request_id,
+      charityId: body.charity_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      programKind: body.program_kind,
+      summary: body.summary,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catholic-charities/comparisons') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCharityComparisons(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catholic-charities/comparison') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCharityComparison(
+      env.DB,
+      principal,
+      url.searchParams.get('comparison_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/catholic-charities/comparisons') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await compareMemberCatholicCharities(env.DB, principal, {
+      requestId: body.request_id,
+      charityIds: body.charity_ids,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catholic-charities/inquiries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCharityInquiries(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catholic-charities/inquiry') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCharityInquiry(
+      env.DB,
+      principal,
+      url.searchParams.get('inquiry_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/catholic-charities/inquiries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberCharityInquiry(env.DB, principal, {
+      requestId: body.request_id,
+      charityId: body.charity_id,
+      programId: body.program_id,
+      needSummary: body.need_summary,
+      preferredContact: body.preferred_contact,
       photo: body.photo,
       image: body.image,
       file: body.file,

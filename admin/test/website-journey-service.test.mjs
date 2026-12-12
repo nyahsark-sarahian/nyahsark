@@ -126,6 +126,11 @@ import {
   getMemberSafeguardingResource,
   getMemberSacramentalCustodian,
   getMemberSacramentalRecordRequest,
+  compareMemberCatholicCharities,
+  getMemberCatholicCharity,
+  getMemberCharityComparison,
+  getMemberCharityInquiry,
+  getMemberCharityProgram,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -175,6 +180,10 @@ import {
   listMemberSafeguardingResources,
   listMemberSacramentalCustodians,
   listMemberSacramentalRecordRequests,
+  listMemberCatholicCharities,
+  listMemberCharityComparisons,
+  listMemberCharityInquiries,
+  listMemberCharityPrograms,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -183,11 +192,14 @@ import {
   publishMemberAccessibilityFact,
   publishMemberSafeguardingResource,
   publishMemberSacramentalCustodian,
+  publishMemberCatholicCharity,
+  publishMemberCharityProgram,
   recordMemberSafeguardingReferral,
   registerMemberVerifiedAnnouncement,
   submitMemberAccommodationRequest,
   submitMemberSafeguardingReport,
   submitMemberSacramentalRecordRequest,
+  submitMemberCharityInquiry,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -3943,6 +3955,192 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberSacramentalRecordRequest(DB, buyer, 'sac-req-missing-request-00002'),
+    (error) => error.status === 404
+  );
+  const vacantCharities = await listMemberCatholicCharities(DB, buyer);
+  assert.equal(vacantCharities.state, 'empty');
+  assert.equal(vacantCharities.aid_promised, false);
+  assert.equal(vacantCharities.eligibility_guaranteed, false);
+  assert.equal(vacantCharities.live_payment, false);
+  assert.equal(vacantCharities.kyc_live, false);
+  assert.equal(vacantCharities.can_publish, false);
+  await assert.rejects(
+    () => publishMemberCatholicCharity(DB, buyer, {
+      requestId: 'journey-chn-chr-0000001',
+      publicSlug: 'mercy-house-journey',
+      displayName: 'Mercy House',
+      missionSummary: 'Housing outreach for Catholic families.',
+      focusArea: 'HOUSING',
+      regionCode: 'US-NY'
+    }),
+    (error) => error.status === 403
+  );
+  const charityA = await publishMemberCatholicCharity(DB, ownerReady, {
+    requestId: 'journey-chn-chr-0000001',
+    publicSlug: 'mercy-house-journey',
+    displayName: 'Mercy House',
+    missionSummary: 'Housing outreach for Catholic families.',
+    focusArea: 'HOUSING',
+    regionCode: 'US-NY'
+  });
+  assert.equal(charityA.status, 'PUBLISHED');
+  assert.equal(charityA.aid_promised, false);
+  assert.equal(charityA.self, true);
+  assert.equal('content_hash' in charityA, false);
+  const charityB = await publishMemberCatholicCharity(DB, ownerReady, {
+    requestId: 'journey-chn-chr-0000002',
+    publicSlug: 'loaves-outreach-journey',
+    displayName: 'Loaves Outreach',
+    missionSummary: 'Food assistance for Catholic neighbors.',
+    focusArea: 'POVERTY',
+    regionCode: 'US-NY'
+  });
+  const charityDetail = await getMemberCatholicCharity(DB, buyer, charityA.charity_id);
+  assert.equal(charityDetail.public_slug, 'mercy-house-journey');
+  assert.equal(charityDetail.live_payment, false);
+  const listedCharities = await listMemberCatholicCharities(DB, buyer, 'HOUSING', 'US-NY');
+  assert.equal(listedCharities.state, 'ready');
+  assert.equal(listedCharities.items[0].public_slug, 'mercy-house-journey');
+  const replayedCharity = await publishMemberCatholicCharity(DB, ownerReady, {
+    requestId: 'journey-chn-chr-0000001',
+    publicSlug: 'mercy-house-journey',
+    displayName: 'Mercy House',
+    missionSummary: 'Housing outreach for Catholic families.',
+    focusArea: 'HOUSING',
+    regionCode: 'US-NY'
+  });
+  assert.equal(replayedCharity.idempotent, true);
+  await assert.rejects(
+    () => publishMemberCatholicCharity(DB, ownerReady, {
+      requestId: 'journey-chn-chr-0000003',
+      publicSlug: 'mercy-house-journey',
+      displayName: 'Duplicate slug',
+      missionSummary: 'Duplicate public slug is refused.',
+      focusArea: 'HOUSING',
+      regionCode: 'US-NY'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => listMemberCatholicCharities(DB, buyer, undefined, undefined, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberCatholicCharity(DB, buyer, 'chn-chr-missing-charity-00002'),
+    (error) => error.status === 404
+  );
+  const vacantPrograms = await listMemberCharityPrograms(DB, buyer);
+  assert.equal(vacantPrograms.state, 'empty');
+  await assert.rejects(
+    () => publishMemberCharityProgram(DB, buyer, {
+      requestId: 'journey-chn-prg-0000001',
+      charityId: charityA.charity_id,
+      publicSlug: 'mercy-housing-help',
+      title: 'Mercy housing help',
+      programKind: 'ASSISTANCE',
+      summary: 'Sandbox assistance inquiry intake only.'
+    }),
+    (error) => error.status === 403
+  );
+  const charityProgram = await publishMemberCharityProgram(DB, ownerReady, {
+    requestId: 'journey-chn-prg-0000001',
+    charityId: charityA.charity_id,
+    publicSlug: 'mercy-housing-help',
+    title: 'Mercy housing help',
+    programKind: 'ASSISTANCE',
+    summary: 'Sandbox assistance inquiry intake only.'
+  });
+  assert.equal(charityProgram.status, 'PUBLISHED');
+  assert.equal(charityProgram.eligibility_guaranteed, false);
+  assert.equal('content_hash' in charityProgram, false);
+  const programDetail = await getMemberCharityProgram(DB, buyer, charityProgram.program_id);
+  assert.equal(programDetail.title, 'Mercy housing help');
+  const listedPrograms = await listMemberCharityPrograms(DB, buyer, 'ASSISTANCE');
+  assert.equal(listedPrograms.state, 'ready');
+  const vacantComparisons = await listMemberCharityComparisons(DB, buyer);
+  assert.equal(vacantComparisons.state, 'empty');
+  const charityComparison = await compareMemberCatholicCharities(DB, buyer, {
+    requestId: 'journey-chn-cmp-0000001',
+    charityIds: [charityA.charity_id, charityB.charity_id]
+  });
+  assert.equal(charityComparison.charities.length, 2);
+  assert.equal(charityComparison.aid_promised, false);
+  assert.equal(charityComparison.live_payment, false);
+  assert.equal('requester_subject' in charityComparison, false);
+  assert.equal('content_hash' in charityComparison, false);
+  const comparisonDetail = await getMemberCharityComparison(DB, buyer, charityComparison.comparison_id);
+  assert.equal(comparisonDetail.charities.length, 2);
+  const listedComparisons = await listMemberCharityComparisons(DB, buyer);
+  assert.equal(listedComparisons.state, 'ready');
+  const replayedComparison = await compareMemberCatholicCharities(DB, buyer, {
+    requestId: 'journey-chn-cmp-0000001',
+    charityIds: [charityA.charity_id, charityB.charity_id]
+  });
+  assert.equal(replayedComparison.idempotent, true);
+  await assert.rejects(
+    () => getMemberCharityComparison(DB, buyer, 'chn-cmp-missing-compare-00002'),
+    (error) => error.status === 404
+  );
+  const vacantInquiries = await listMemberCharityInquiries(DB, buyer);
+  assert.equal(vacantInquiries.state, 'empty');
+  const charityInquiry = await submitMemberCharityInquiry(DB, buyer, {
+    requestId: 'journey-chn-inq-0000001',
+    charityId: charityA.charity_id,
+    programId: charityProgram.program_id,
+    needSummary: 'Sandbox housing assistance inquiry.',
+    preferredContact: 'IN_APP'
+  });
+  assert.equal(charityInquiry.status, 'SUBMITTED');
+  assert.equal(charityInquiry.preferred_contact, 'IN_APP');
+  assert.equal(charityInquiry.aid_promised, false);
+  assert.equal(charityInquiry.eligibility_guaranteed, false);
+  assert.equal(charityInquiry.donation_processed, false);
+  assert.equal(charityInquiry.self, true);
+  assert.equal('requester_subject' in charityInquiry, false);
+  assert.equal('content_hash' in charityInquiry, false);
+  const inquiryDetail = await getMemberCharityInquiry(DB, buyer, charityInquiry.inquiry_id);
+  assert.equal(inquiryDetail.need_summary, 'Sandbox housing assistance inquiry.');
+  const listedInquiries = await listMemberCharityInquiries(DB, buyer);
+  assert.equal(listedInquiries.state, 'ready');
+  const replayedInquiry = await submitMemberCharityInquiry(DB, buyer, {
+    requestId: 'journey-chn-inq-0000001',
+    charityId: charityA.charity_id,
+    programId: charityProgram.program_id,
+    needSummary: 'Sandbox housing assistance inquiry.',
+    preferredContact: 'IN_APP'
+  });
+  assert.equal(replayedInquiry.idempotent, true);
+  await assert.rejects(
+    () => submitMemberCharityInquiry(DB, buyer, {
+      requestId: 'journey-chn-inq-0000002',
+      charityId: charityA.charity_id,
+      needSummary: 'Hebrew storefront is refused.',
+      preferredContact: 'IN_APP',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberCharityInquiry(DB, buyer, {
+      requestId: 'journey-chn-inq-0000003',
+      charityId: charityA.charity_id,
+      needSummary: 'Photos are refused.',
+      preferredContact: 'IN_APP',
+      photo: 'need-photo.jpg'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberCharityInquiry(DB, buyer, {
+      requestId: 'journey-chn-inq-0000004',
+      charityId: charityA.charity_id,
+      needSummary: 'Live email is refused.',
+      preferredContact: 'EMAIL'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberCharityInquiry(DB, buyer, 'chn-inq-missing-inquiry-00002'),
     (error) => error.status === 404
   );
 });

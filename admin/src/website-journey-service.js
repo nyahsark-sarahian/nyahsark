@@ -20,14 +20,15 @@ import {
 } from './family-reunion-expense-service.js';
 import {castFamilyBallotVote, openFamilyBallot, submitFamilyProposal} from './family-governance-service.js';
 import {createFamilyArchiveRecord} from './family-archive-service.js';
-import {listArtisanAssignments} from './artisan-assignment-service.js';
+import {linkArtisanAssignmentAbility, listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
 import {createArtisanTimeEntry} from './artisan-time-service.js';
 import {createArtisanHelpRequest} from './artisan-coaching-service.js';
-import {createArtisanScheduleEntry, listArtisanSchedules} from './artisan-schedule-service.js';
+import {createArtisanScheduleEntry, listArtisanSchedules, requestArtisanScheduleChange} from './artisan-schedule-service.js';
 import {createArtisanSkillAssessment, listArtisanSkillAssessments, submitArtisanSkillAssessment} from './artisan-skill-assessment-service.js';
 import {createArtisanInstructionPack, getArtisanInstructionPack, publishArtisanInstructionPack} from './artisan-instruction-service.js';
 import {createArtisanParticipantProfile} from './artisan-participant-service.js';
+import {enrollArtisanSkillsParticipant, publishArtisanSkillsProgram} from './artisan-skills-program-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
 import {createVaultDocument, submitVaultDocumentVersion} from './vault-document-service.js';
@@ -2246,6 +2247,310 @@ export async function createMemberArtisanScheduleEntry(database, principal, inpu
   return {
     ...result,
     identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+function mapMemberArtisanScheduleChange(item) {
+  return {
+    change_id: item.change_id || item.id,
+    schedule_id: item.schedule_id,
+    status: item.status,
+    proposed_starts_at: item.proposed_starts_at == null ? null : Number(item.proposed_starts_at),
+    proposed_ends_at: item.proposed_ends_at == null ? null : Number(item.proposed_ends_at),
+    reason: item.reason || '',
+    self: true
+  };
+}
+
+export async function listMemberArtisanScheduleChanges(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const identityVerification = workspace.identity_verification;
+  if (!workspace.participant) {
+    return {state: 'empty', identity_verification: identityVerification, items: []};
+  }
+  const rows = await database.prepare(
+    `SELECT c.id,c.schedule_id,c.proposed_starts_at,c.proposed_ends_at,c.reason,c.status
+     FROM artisan_schedule_change_requests c
+     JOIN artisan_schedule_entries s ON s.id=c.schedule_id
+     WHERE s.participant_id=?
+     ORDER BY c.id DESC LIMIT 20`
+  ).bind(workspace.participant.participant_id).all();
+  const items = (rows.results || []).map((row) => mapMemberArtisanScheduleChange({
+    change_id: row.id,
+    schedule_id: row.schedule_id,
+    proposed_starts_at: row.proposed_starts_at,
+    proposed_ends_at: row.proposed_ends_at,
+    reason: row.reason,
+    status: row.status
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: identityVerification,
+    items
+  };
+}
+
+export async function getMemberArtisanScheduleChange(database, principal, changeId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(changeId, 'Schedule change');
+  const listed = await listMemberArtisanScheduleChanges(database, principal);
+  const found = (listed.items || []).find((item) => item.change_id === wanted);
+  if (!found) fail(404, 'Schedule change not found');
+  return {
+    state: 'ready',
+    identity_verification: listed.identity_verification,
+    ...found
+  };
+}
+
+export async function requestMemberArtisanScheduleChange(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const current = await getMemberArtisanSchedule(database, principal, input?.scheduleId);
+  const proposedStartsAt = input?.proposedStartsAt == null || input?.proposedStartsAt === ''
+    ? null
+    : Number(input.proposedStartsAt);
+  const proposedEndsAt = input?.proposedEndsAt == null || input?.proposedEndsAt === ''
+    ? null
+    : Number(input.proposedEndsAt);
+  const result = await requestArtisanScheduleChange(database, {
+    requestId: requestId(input?.requestId),
+    scheduleId: current.schedule_id,
+    proposedStartsAt,
+    proposedEndsAt,
+    reason: input?.reason
+  }, {
+    subject: principal.subject,
+    ownerSubject: principal.subject
+  });
+  return {
+    ...mapMemberArtisanScheduleChange(result),
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: result.idempotent
+  };
+}
+
+function mapMemberArtisanAbility(item) {
+  return {
+    assignment_id: item.assignment_id,
+    assessment_id: item.assessment_id,
+    motor_requirement: item.motor_requirement,
+    attention_requirement: item.attention_requirement,
+    communication_requirement: item.communication_requirement,
+    selection_rationale: item.selection_rationale || '',
+    auto_assigned: false,
+    self: true
+  };
+}
+
+export async function listMemberArtisanAbilities(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const identityVerification = workspace.identity_verification;
+  const items = (workspace.assignments || [])
+    .filter((item) => item.assessment_id)
+    .slice(0, 20)
+    .map(mapMemberArtisanAbility);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: identityVerification,
+    items
+  };
+}
+
+export async function getMemberArtisanAbility(database, principal, assignmentId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(assignmentId, 'Assignment');
+  const listed = await listMemberArtisanAbilities(database, principal);
+  const found = (listed.items || []).find((item) => item.assignment_id === wanted);
+  if (!found) fail(404, 'Ability link not found');
+  return {
+    state: 'ready',
+    identity_verification: listed.identity_verification,
+    ...found
+  };
+}
+
+export async function linkMemberArtisanAbility(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const assignment = await getMemberArtisanAssignment(database, principal, input?.assignmentId);
+  const assessment = await getMemberArtisanAssessment(database, principal, input?.assessmentId);
+  const result = await linkArtisanAssignmentAbility(database, {
+    requestId: requestId(input?.requestId),
+    assignmentId: assignment.assignment_id,
+    assessmentId: assessment.assessment_id,
+    motorRequirement: input?.motorRequirement,
+    attentionRequirement: input?.attentionRequirement,
+    communicationRequirement: input?.communicationRequirement,
+    selectionRationale: input?.selectionRationale
+  }, {
+    subject: principal.subject,
+    ownerSubject: principal.subject
+  });
+  return {
+    ...mapMemberArtisanAbility(result),
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: result.idempotent
+  };
+}
+
+function mapMemberArtisanSkillsProgram(item) {
+  return {
+    program_id: item.program_id || item.id,
+    title: item.title,
+    summary: item.summary,
+    accessibility_notes: item.accessibility_notes,
+    status: item.status,
+    punitive_grading: false,
+    faith_inferred: false,
+    self: true
+  };
+}
+
+function mapMemberArtisanSkillsEnrollment(item) {
+  return {
+    enrollment_id: item.enrollment_id || item.id,
+    program_id: item.program_id,
+    status: item.status,
+    faith_inferred: false,
+    self: true
+  };
+}
+
+export async function listMemberArtisanSkillsPrograms(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const identityVerification = workspace.identity_verification;
+  if (!workspace.participant) {
+    return {state: 'empty', identity_verification: identityVerification, items: []};
+  }
+  const rows = await database.prepare(
+    `SELECT id,title,summary,accessibility_notes,status
+     FROM artisan_skills_programs
+     WHERE status='PUBLISHED'
+     ORDER BY created_at DESC,id DESC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberArtisanSkillsProgram({
+    program_id: row.id,
+    title: row.title,
+    summary: row.summary,
+    accessibility_notes: row.accessibility_notes,
+    status: row.status
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: identityVerification,
+    items
+  };
+}
+
+export async function getMemberArtisanSkillsProgram(database, principal, programId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(programId, 'Skills program');
+  const listed = await listMemberArtisanSkillsPrograms(database, principal);
+  const found = (listed.items || []).find((item) => item.program_id === wanted);
+  if (!found) fail(404, 'Skills program not found');
+  return {
+    state: 'ready',
+    identity_verification: listed.identity_verification,
+    ...found
+  };
+}
+
+export async function publishMemberArtisanSkillsProgram(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Participant not found');
+  const result = await publishArtisanSkillsProgram(database, {
+    requestId: requestId(input?.requestId),
+    title: input?.title,
+    summary: input?.summary,
+    accessibilityNotes: input?.accessibilityNotes
+  }, {
+    subject: principal.subject,
+    ownerSubject: principal.subject
+  });
+  return {
+    ...mapMemberArtisanSkillsProgram(result),
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: result.idempotent
+  };
+}
+
+export async function listMemberArtisanSkillsEnrollments(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const identityVerification = workspace.identity_verification;
+  if (!workspace.participant) {
+    return {state: 'empty', identity_verification: identityVerification, items: []};
+  }
+  const rows = await database.prepare(
+    `SELECT id,program_id,status
+     FROM artisan_skills_enrollments
+     WHERE participant_id=?
+     ORDER BY created_at DESC,id DESC LIMIT 20`
+  ).bind(workspace.participant.participant_id).all();
+  const items = (rows.results || []).map((row) => mapMemberArtisanSkillsEnrollment({
+    enrollment_id: row.id,
+    program_id: row.program_id,
+    status: row.status
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: identityVerification,
+    items
+  };
+}
+
+export async function getMemberArtisanSkillsEnrollment(database, principal, enrollmentId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(enrollmentId, 'Skills enrollment');
+  const listed = await listMemberArtisanSkillsEnrollments(database, principal);
+  const found = (listed.items || []).find((item) => item.enrollment_id === wanted);
+  if (!found) fail(404, 'Skills enrollment not found');
+  return {
+    state: 'ready',
+    identity_verification: listed.identity_verification,
+    ...found
+  };
+}
+
+export async function enrollMemberArtisanSkills(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Participant not found');
+  const program = await getMemberArtisanSkillsProgram(database, principal, input?.programId);
+  let result;
+  try {
+    result = await enrollArtisanSkillsParticipant(database, {
+      requestId: requestId(input?.requestId),
+      programId: program.program_id,
+      participantId: workspace.participant.participant_id
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Participant is already enrolled');
+    throw error;
+  }
+  return {
+    ...mapMemberArtisanSkillsEnrollment(result),
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: result.idempotent
   };
 }
 

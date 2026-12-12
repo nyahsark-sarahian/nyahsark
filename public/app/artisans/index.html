@@ -150,6 +150,29 @@
       </label>
       <button class="button" type="submit">Save schedule</button>
     </form>
+    <section id="schedule-change-list" class="panel" data-state="empty">
+      <h2>Schedule change list</h2>
+      <p id="schedule-change-list-copy" data-surface-copy>No schedule change requests are listed yet.</p>
+    </section>
+    <section id="schedule-change-history" class="panel" data-state="empty">
+      <h2>Schedule change</h2>
+      <p id="schedule-change-history-copy" data-surface-copy>No schedule change is open.</p>
+    </section>
+    <form id="schedule-change-form" class="panel" hidden>
+      <h2>Request schedule change</h2>
+      <p>Sandbox schedule change only. Identity verification stays disabled. No payment runs.</p>
+      <input name="schedule_id" type="hidden">
+      <label>Reason
+        <input name="reason" type="text" required maxlength="2000">
+      </label>
+      <label>Proposed starts
+        <input name="proposed_starts_at" type="datetime-local">
+      </label>
+      <label>Proposed ends
+        <input name="proposed_ends_at" type="datetime-local">
+      </label>
+      <button class="button" type="submit">Request change</button>
+    </form>
     <section id="assessment-list" class="panel" data-state="empty">
       <h2>Skill assessment list</h2>
       <p id="assessment-list-copy" data-surface-copy>No skill assessments are listed yet.</p>
@@ -196,6 +219,56 @@
       <input name="assessment_id" type="hidden">
       <button class="button" type="submit">Submit assessment</button>
     </form>
+    <section id="ability-list" class="panel" data-state="empty">
+      <h2>Ability link list</h2>
+      <p id="ability-list-copy" data-surface-copy>No assignment ability links are listed yet.</p>
+    </section>
+    <section id="ability-history" class="panel" data-state="empty">
+      <h2>Ability link</h2>
+      <p id="ability-history-copy" data-surface-copy>No assignment ability link is open.</p>
+    </section>
+    <form id="ability-form" class="panel" hidden>
+      <h2>Link assignment ability</h2>
+      <p>Sandbox ability link only. Identity verification stays disabled. Work is not auto-assigned. This is not a medical diagnosis.</p>
+      <label>Assignment
+        <select name="assignment_id" required>
+          <option value="">Choose assignment</option>
+        </select>
+      </label>
+      <label>Assessment
+        <select name="assessment_id" required>
+          <option value="">Choose submitted assessment</option>
+        </select>
+      </label>
+      <label>Motor requirement
+        <select name="motor_requirement">
+          <option value="SUPPORT">Support</option>
+          <option value="GUIDED">Guided</option>
+          <option value="INDEPENDENT">Independent</option>
+          <option value="UNKNOWN">Unknown</option>
+        </select>
+      </label>
+      <label>Attention requirement
+        <select name="attention_requirement">
+          <option value="SUPPORT">Support</option>
+          <option value="GUIDED">Guided</option>
+          <option value="INDEPENDENT">Independent</option>
+          <option value="UNKNOWN">Unknown</option>
+        </select>
+      </label>
+      <label>Communication requirement
+        <select name="communication_requirement">
+          <option value="SUPPORT">Support</option>
+          <option value="GUIDED">Guided</option>
+          <option value="INDEPENDENT">Independent</option>
+          <option value="UNKNOWN">Unknown</option>
+        </select>
+      </label>
+      <label>Selection rationale
+        <input name="selection_rationale" type="text" maxlength="2000">
+      </label>
+      <button class="button" type="submit">Link ability</button>
+    </form>
     <section id="instruction-list" class="panel" data-state="empty">
       <h2>Instruction pack list</h2>
       <p id="instruction-list-copy" data-surface-copy>No instruction packs are listed yet.</p>
@@ -235,6 +308,46 @@
       <p>Publish this DRAFT pack so the assignment can follow it. Identity verification stays disabled.</p>
       <input name="pack_id" type="hidden">
       <button class="button" type="submit">Publish instruction pack</button>
+    </form>
+    <section id="skills-program-list" class="panel" data-state="empty">
+      <h2>Skills program list</h2>
+      <p id="skills-program-list-copy" data-surface-copy>No skills programs are listed yet.</p>
+    </section>
+    <section id="skills-program-history" class="panel" data-state="empty">
+      <h2>Skills program</h2>
+      <p id="skills-program-history-copy" data-surface-copy>No skills program is open.</p>
+    </section>
+    <form id="skills-program-form" class="panel" hidden>
+      <h2>Publish skills program</h2>
+      <p>Sandbox Catholic skills program only. Punitive grading stays off. Faith is never inferred. Identity verification stays disabled.</p>
+      <label>Title
+        <input name="title" type="text" required maxlength="160">
+      </label>
+      <label>Summary
+        <input name="summary" type="text" required maxlength="800">
+      </label>
+      <label>Accessibility notes
+        <input name="accessibility_notes" type="text" required maxlength="800">
+      </label>
+      <button class="button" type="submit">Publish program</button>
+    </form>
+    <section id="skills-enrollment-list" class="panel" data-state="empty">
+      <h2>Skills enrollment list</h2>
+      <p id="skills-enrollment-list-copy" data-surface-copy>No skills enrollments are listed yet.</p>
+    </section>
+    <section id="skills-enrollment-history" class="panel" data-state="empty">
+      <h2>Skills enrollment</h2>
+      <p id="skills-enrollment-history-copy" data-surface-copy>No skills enrollment is open.</p>
+    </section>
+    <form id="skills-enroll-form" class="panel" hidden>
+      <h2>Enroll in skills program</h2>
+      <p>Sandbox enrollment only. Punitive grading stays off. Faith is never inferred. Identity verification stays disabled.</p>
+      <label>Program
+        <select name="program_id" required>
+          <option value="">Choose program</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Enroll</button>
     </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>

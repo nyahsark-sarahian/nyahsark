@@ -1252,6 +1252,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const vacantSchedules = await call(env, '/api/app/artisan/schedules', {token: maker.token});
   assert.equal(vacantSchedules.response.status, 200);
   assert.equal(vacantSchedules.payload.state, 'empty');
+  const vacantChanges = await call(env, '/api/app/artisan/schedules/changes', {token: maker.token});
+  assert.equal(vacantChanges.response.status, 200);
+  assert.equal(vacantChanges.payload.state, 'empty');
+  const vacantAbilities = await call(env, '/api/app/artisan/abilities', {token: maker.token});
+  assert.equal(vacantAbilities.response.status, 200);
+  assert.equal(vacantAbilities.payload.state, 'empty');
+  const vacantPrograms = await call(env, '/api/app/artisan/skills/programs', {token: maker.token});
+  assert.equal(vacantPrograms.response.status, 200);
+  assert.equal(vacantPrograms.payload.state, 'empty');
+  const vacantEnrollments = await call(env, '/api/app/artisan/skills/enrollments', {token: maker.token});
+  assert.equal(vacantEnrollments.response.status, 200);
+  assert.equal(vacantEnrollments.payload.state, 'empty');
   assert.equal((await call(env, '/api/app/artisan/schedules', {
     method: 'POST',
     token: maker.token,
@@ -1304,6 +1316,35 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     body: {
       request_id: 'http-artisan-ipack-pub-empty',
       pack_id: 'artisan-ipack-missing-pack-01'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-schg-empty01',
+      schedule_id: 'artisan-sched-missing-entry-001',
+      reason: 'Need a later start'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ability-empty',
+      assignment_id: 'artisan-asg-missing-assign-01',
+      assessment_id: 'artisan-skill-missing-assess-01',
+      motor_requirement: 'SUPPORT',
+      attention_requirement: 'SUPPORT',
+      communication_requirement: 'GUIDED'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ske-empty01',
+      program_id: 'artisan-skp-missing-program-01'
     }
   })).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/profile', {
@@ -1619,6 +1660,76 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       ends_at: 1_800_020_600
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-schg-00002',
+      schedule_id: scheduled.payload.schedule_id,
+      reason: ''
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-schg-00003',
+      schedule_id: scheduled.payload.schedule_id,
+      proposed_starts_at: 1_800_010_000,
+      proposed_ends_at: 1_800_010_000,
+      reason: 'Same start and end'
+    }
+  })).response.status, 400);
+  const changed = await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-schg-00001',
+      schedule_id: scheduled.payload.schedule_id,
+      proposed_starts_at: 1_800_007_200,
+      proposed_ends_at: 1_800_010_800,
+      reason: 'Need a later studio morning'
+    }
+  });
+  assert.equal(changed.response.status, 201);
+  assert.equal(changed.payload.status, 'REQUESTED');
+  assert.equal(changed.payload.self, true);
+  assert.equal(changed.payload.identity_verification.enabled, false);
+  assert.equal('participant_id' in changed.payload, false);
+  const changeDetail = await call(
+    env,
+    `/api/app/artisan/schedules/change?change_id=${changed.payload.change_id}`,
+    {token: maker.token}
+  );
+  assert.equal(changeDetail.response.status, 200);
+  assert.equal(changeDetail.payload.reason, 'Need a later studio morning');
+  const listedChanges = await call(env, '/api/app/artisan/schedules/changes', {token: maker.token});
+  assert.equal(listedChanges.response.status, 200);
+  assert.equal(listedChanges.payload.state, 'ready');
+  const replayedChange = await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-schg-00001',
+      schedule_id: scheduled.payload.schedule_id,
+      proposed_starts_at: 1_800_007_200,
+      proposed_ends_at: 1_800_010_800,
+      reason: 'Need a later studio morning'
+    }
+  });
+  assert.equal(replayedChange.response.status, 200);
+  assert.equal(replayedChange.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/schedules/change', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/change?change_id=artisan-schg-missing-change-01', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-schg-00004',
+      schedule_id: scheduled.payload.schedule_id,
+      reason: 'Need a later studio morning'
+    }
+  })).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/assessments', {
     method: 'POST',
     token: maker.token,
@@ -1734,6 +1845,87 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     body: {
       request_id: 'http-artisan-assess-submit-3',
       assessment_id: assessed.payload.assessment_id
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ability-00002',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      assessment_id: assessed.payload.assessment_id,
+      motor_requirement: 'INDEPENDENT',
+      attention_requirement: 'SUPPORT',
+      communication_requirement: 'GUIDED'
+    }
+  })).response.status, 409);
+  const linked = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ability-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      assessment_id: assessed.payload.assessment_id,
+      motor_requirement: 'SUPPORT',
+      attention_requirement: 'SUPPORT',
+      communication_requirement: 'GUIDED',
+      selection_rationale: 'Large grips and simple view'
+    }
+  });
+  assert.equal(linked.response.status, 201);
+  assert.equal(linked.payload.auto_assigned, false);
+  assert.equal(linked.payload.self, true);
+  assert.equal(linked.payload.identity_verification.enabled, false);
+  assert.equal('participant_id' in linked.payload, false);
+  const abilityDetail = await call(
+    env,
+    `/api/app/artisan/ability?assignment_id=${assigned.payload.assignments[0].assignment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(abilityDetail.response.status, 200);
+  assert.equal(abilityDetail.payload.motor_requirement, 'SUPPORT');
+  const listedAbilities = await call(env, '/api/app/artisan/abilities', {token: maker.token});
+  assert.equal(listedAbilities.response.status, 200);
+  assert.equal(listedAbilities.payload.state, 'ready');
+  const replayedAbility = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ability-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      assessment_id: assessed.payload.assessment_id,
+      motor_requirement: 'SUPPORT',
+      attention_requirement: 'SUPPORT',
+      communication_requirement: 'GUIDED',
+      selection_rationale: 'Large grips and simple view'
+    }
+  });
+  assert.equal(replayedAbility.response.status, 200);
+  assert.equal(replayedAbility.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ability-00003',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      assessment_id: assessed.payload.assessment_id,
+      motor_requirement: 'SUPPORT',
+      attention_requirement: 'SUPPORT',
+      communication_requirement: 'GUIDED'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/ability', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/ability?assignment_id=artisan-asg-missing-assign-01', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ability-00004',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      assessment_id: assessed.payload.assessment_id,
+      motor_requirement: 'SUPPORT',
+      attention_requirement: 'SUPPORT',
+      communication_requirement: 'GUIDED'
     }
   })).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/instructions', {
@@ -1867,6 +2059,116 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     body: {
       request_id: 'http-artisan-ipack-pub-0003',
       pack_id: packed.payload.pack_id
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skp-00002',
+      title: '',
+      summary: 'Large-grip studio steps',
+      accessibility_notes: 'Use large controls'
+    }
+  })).response.status, 400);
+  const publishedProgram = await call(env, '/api/app/artisan/skills/programs', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skp-00001',
+      title: 'Studio morning skills',
+      summary: 'Large-grip studio steps',
+      accessibility_notes: 'Use large controls'
+    }
+  });
+  assert.equal(publishedProgram.response.status, 201);
+  assert.equal(publishedProgram.payload.status, 'PUBLISHED');
+  assert.equal(publishedProgram.payload.punitive_grading, false);
+  assert.equal(publishedProgram.payload.faith_inferred, false);
+  assert.equal(publishedProgram.payload.self, true);
+  assert.equal('faith_scope' in publishedProgram.payload, false);
+  const programDetail = await call(
+    env,
+    `/api/app/artisan/skills/program?program_id=${publishedProgram.payload.program_id}`,
+    {token: maker.token}
+  );
+  assert.equal(programDetail.response.status, 200);
+  assert.equal(programDetail.payload.title, 'Studio morning skills');
+  const listedPrograms = await call(env, '/api/app/artisan/skills/programs', {token: maker.token});
+  assert.equal(listedPrograms.response.status, 200);
+  assert.equal(listedPrograms.payload.state, 'ready');
+  const replayedProgram = await call(env, '/api/app/artisan/skills/programs', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skp-00001',
+      title: 'Studio morning skills',
+      summary: 'Large-grip studio steps',
+      accessibility_notes: 'Use large controls'
+    }
+  });
+  assert.equal(replayedProgram.response.status, 200);
+  assert.equal(replayedProgram.payload.idempotent, true);
+  const enrolled = await call(env, '/api/app/artisan/skills/enrollments', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ske-00001',
+      program_id: publishedProgram.payload.program_id
+    }
+  });
+  assert.equal(enrolled.response.status, 201);
+  assert.equal(enrolled.payload.status, 'ENROLLED');
+  assert.equal(enrolled.payload.self, true);
+  assert.equal('participant_id' in enrolled.payload, false);
+  const enrollmentDetail = await call(
+    env,
+    `/api/app/artisan/skills/enrollment?enrollment_id=${enrolled.payload.enrollment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(enrollmentDetail.response.status, 200);
+  assert.equal(enrollmentDetail.payload.program_id, publishedProgram.payload.program_id);
+  const listedEnrollments = await call(env, '/api/app/artisan/skills/enrollments', {token: maker.token});
+  assert.equal(listedEnrollments.response.status, 200);
+  assert.equal(listedEnrollments.payload.state, 'ready');
+  const replayedEnroll = await call(env, '/api/app/artisan/skills/enrollments', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ske-00001',
+      program_id: publishedProgram.payload.program_id
+    }
+  });
+  assert.equal(replayedEnroll.response.status, 200);
+  assert.equal(replayedEnroll.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ske-00002',
+      program_id: publishedProgram.payload.program_id
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/skills/program', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/program?program_id=artisan-skp-missing-program-01', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollment', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollment?enrollment_id=artisan-ske-missing-enroll-01', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-skp-00003',
+      title: 'Studio morning skills',
+      summary: 'Large-grip studio steps',
+      accessibility_notes: 'Use large controls'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ske-00003',
+      program_id: publishedProgram.payload.program_id
     }
   })).response.status, 404);
   const helped = await call(env, '/api/app/artisan/assignments/respond', {

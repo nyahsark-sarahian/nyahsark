@@ -33,7 +33,11 @@ import {
   createMemberArtisanHelpRequest,
   createMemberArtisanInstructionPack,
   createMemberArtisanProfile,
+  enrollMemberArtisanSkills,
+  linkMemberArtisanAbility,
   publishMemberArtisanInstructionPack,
+  publishMemberArtisanSkillsProgram,
+  requestMemberArtisanScheduleChange,
   createMemberArtisanScheduleEntry,
   createMemberArtisanSubmission,
   createMemberArtisanTimeEntry,
@@ -53,12 +57,16 @@ import {
   createMemberVaultFolder,
   declineMemberFamilyInvitation,
   distributeMemberFamilyReunionExpense,
+  getMemberArtisanAbility,
   getMemberArtisanAssessment,
   getMemberArtisanAssignment,
   getMemberArtisanHelpRequest,
   getMemberArtisanInstructionPack,
   getMemberArtisanProfile,
   getMemberArtisanSchedule,
+  getMemberArtisanScheduleChange,
+  getMemberArtisanSkillsEnrollment,
+  getMemberArtisanSkillsProgram,
   getMemberArtisanSubmission,
   getMemberArtisanTimeEntry,
   getMemberArtisanWorkspace,
@@ -97,11 +105,15 @@ import {
   getMemberVaultDocumentVersion,
   getMemberVaultFolder,
   getMemberVaultProject,
+  listMemberArtisanAbilities,
   listMemberArtisanAssessments,
   listMemberArtisanAssignments,
   listMemberArtisanHelpRequests,
   listMemberArtisanInstructionPacks,
+  listMemberArtisanScheduleChanges,
   listMemberArtisanSchedules,
+  listMemberArtisanSkillsEnrollments,
+  listMemberArtisanSkillsPrograms,
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
   listMemberFamilyArchiveRecords,
@@ -207,13 +219,21 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/help',
   '/api/app/artisan/schedules',
   '/api/app/artisan/schedule',
+  '/api/app/artisan/schedules/changes',
+  '/api/app/artisan/schedules/change',
   '/api/app/artisan/profile',
   '/api/app/artisan/assessments',
   '/api/app/artisan/assessment',
+  '/api/app/artisan/abilities',
+  '/api/app/artisan/ability',
   '/api/app/artisan/instructions',
   '/api/app/artisan/instruction',
   '/api/app/artisan/assessments/submit',
   '/api/app/artisan/instructions/publish',
+  '/api/app/artisan/skills/programs',
+  '/api/app/artisan/skills/program',
+  '/api/app/artisan/skills/enrollments',
+  '/api/app/artisan/skills/enrollment',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -295,8 +315,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/submissions',
   '/api/app/artisan/help',
   '/api/app/artisan/schedule',
+  '/api/app/artisan/schedules/change',
   '/api/app/artisan/assessment',
+  '/api/app/artisan/ability',
   '/api/app/artisan/instruction',
+  '/api/app/artisan/skills/program',
+  '/api/app/artisan/skills/enrollment',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -1012,6 +1036,26 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanSchedule(env.DB, principal, url.searchParams.get('schedule_id')));
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/schedules/changes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanScheduleChanges(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/schedules/changes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await requestMemberArtisanScheduleChange(env.DB, principal, {
+      requestId: body.request_id,
+      scheduleId: body.schedule_id,
+      proposedStartsAt: body.proposed_starts_at,
+      proposedEndsAt: body.proposed_ends_at,
+      reason: body.reason
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/schedules/change') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanScheduleChange(env.DB, principal, url.searchParams.get('change_id')));
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/profile') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanProfile(env.DB, principal));
@@ -1086,6 +1130,64 @@ async function dispatchMember(request, env, url) {
       packId: body.pack_id
     });
     return publicJson(result, 200);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/abilities') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanAbilities(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/abilities') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await linkMemberArtisanAbility(env.DB, principal, {
+      requestId: body.request_id,
+      assignmentId: body.assignment_id,
+      assessmentId: body.assessment_id,
+      motorRequirement: body.motor_requirement,
+      attentionRequirement: body.attention_requirement,
+      communicationRequirement: body.communication_requirement,
+      selectionRationale: body.selection_rationale
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/ability') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanAbility(env.DB, principal, url.searchParams.get('assignment_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/programs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanSkillsPrograms(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/skills/programs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberArtisanSkillsProgram(env.DB, principal, {
+      requestId: body.request_id,
+      title: body.title,
+      summary: body.summary,
+      accessibilityNotes: body.accessibility_notes
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/program') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanSkillsProgram(env.DB, principal, url.searchParams.get('program_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/enrollments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanSkillsEnrollments(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/skills/enrollments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await enrollMemberArtisanSkills(env.DB, principal, {
+      requestId: body.request_id,
+      programId: body.program_id
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/enrollment') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanSkillsEnrollment(env.DB, principal, url.searchParams.get('enrollment_id')));
   }
   if (request.method === 'GET' && url.pathname === '/api/app/marketplace') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

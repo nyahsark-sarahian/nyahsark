@@ -21,6 +21,10 @@ import {
   createMemberArtisanInstructionPack,
   createMemberArtisanProfile,
   publishMemberArtisanInstructionPack,
+  enrollMemberArtisanSkills,
+  linkMemberArtisanAbility,
+  publishMemberArtisanSkillsProgram,
+  requestMemberArtisanScheduleChange,
   createMemberArtisanScheduleEntry,
   createMemberArtisanSubmission,
   createMemberArtisanTimeEntry,
@@ -56,8 +60,12 @@ import {
   submitMemberArtisanAssessment,
   submitMemberVaultDocumentVersion,
   declineMemberFamilyInvitation,
+  getMemberArtisanAbility,
   getMemberArtisanAssessment,
   getMemberArtisanAssignment,
+  getMemberArtisanScheduleChange,
+  getMemberArtisanSkillsEnrollment,
+  getMemberArtisanSkillsProgram,
   getMemberArtisanHelpRequest,
   getMemberArtisanInstructionPack,
   getMemberArtisanProfile,
@@ -100,11 +108,15 @@ import {
   getMemberVaultDocumentVersion,
   getMemberVaultFolder,
   getMemberVaultProject,
+  listMemberArtisanAbilities,
   listMemberArtisanAssessments,
   listMemberArtisanAssignments,
   listMemberArtisanHelpRequests,
   listMemberArtisanInstructionPacks,
+  listMemberArtisanScheduleChanges,
   listMemberArtisanSchedules,
+  listMemberArtisanSkillsEnrollments,
+  listMemberArtisanSkillsPrograms,
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
   listMemberCatholicCatalog,
@@ -1406,6 +1418,14 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   );
   const vacantSchedules = await listMemberArtisanSchedules(DB, maker);
   assert.equal(vacantSchedules.state, 'empty');
+  const vacantChanges = await listMemberArtisanScheduleChanges(DB, maker);
+  assert.equal(vacantChanges.state, 'empty');
+  const vacantAbilities = await listMemberArtisanAbilities(DB, maker);
+  assert.equal(vacantAbilities.state, 'empty');
+  const vacantPrograms = await listMemberArtisanSkillsPrograms(DB, maker);
+  assert.equal(vacantPrograms.state, 'empty');
+  const vacantEnrollments = await listMemberArtisanSkillsEnrollments(DB, maker);
+  assert.equal(vacantEnrollments.state, 'empty');
   const scheduled = await createMemberArtisanScheduleEntry(DB, maker, {
     requestId: 'journey-artisan-sched-0001',
     timezone: 'America/New_York',
@@ -1463,6 +1483,63 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   );
   await assert.rejects(
     () => getMemberArtisanSchedule(DB, maker, 'artisan-sched-missing-entry-001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => requestMemberArtisanScheduleChange(DB, maker, {
+      requestId: 'journey-artisan-schg-empty',
+      scheduleId: 'artisan-sched-missing-entry-001',
+      reason: 'Need a later start'
+    }),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => requestMemberArtisanScheduleChange(DB, maker, {
+      requestId: 'journey-artisan-schg-0002',
+      scheduleId: scheduled.schedule_id,
+      reason: ''
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => requestMemberArtisanScheduleChange(DB, maker, {
+      requestId: 'journey-artisan-schg-0003',
+      scheduleId: scheduled.schedule_id,
+      proposedStartsAt: 1_800_010_000,
+      proposedEndsAt: 1_800_010_000,
+      reason: 'Same start and end'
+    }),
+    (error) => error.status === 400
+  );
+  const changed = await requestMemberArtisanScheduleChange(DB, maker, {
+    requestId: 'journey-artisan-schg-0001',
+    scheduleId: scheduled.schedule_id,
+    proposedStartsAt: 1_800_007_200,
+    proposedEndsAt: 1_800_010_800,
+    reason: 'Need a later studio morning'
+  });
+  assert.equal(changed.status, 'REQUESTED');
+  assert.equal(changed.proposed_starts_at, 1_800_007_200);
+  assert.equal(changed.self, true);
+  assert.equal(changed.identity_verification.enabled, false);
+  assert.equal('participant_id' in changed, false);
+  const changeDetail = await getMemberArtisanScheduleChange(DB, maker, changed.change_id);
+  assert.equal(changeDetail.reason, 'Need a later studio morning');
+  const listedChanges = await listMemberArtisanScheduleChanges(DB, maker);
+  assert.equal(listedChanges.state, 'ready');
+  assert.equal(listedChanges.items[0].change_id, changed.change_id);
+  const replayedChange = await requestMemberArtisanScheduleChange(DB, maker, {
+    requestId: 'journey-artisan-schg-0001',
+    scheduleId: scheduled.schedule_id,
+    proposedStartsAt: 1_800_007_200,
+    proposedEndsAt: 1_800_010_800,
+    reason: 'Need a later studio morning'
+  });
+  assert.equal(replayedChange.idempotent, true);
+  const changedSchedule = await getMemberArtisanSchedule(DB, maker, scheduled.schedule_id);
+  assert.equal(changedSchedule.status, 'CHANGE_REQUESTED');
+  await assert.rejects(
+    () => getMemberArtisanScheduleChange(DB, maker, 'artisan-schg-missing-change-01'),
     (error) => error.status === 404
   );
   const listedAssessmentsEmpty = await listMemberArtisanAssessments(DB, maker);
@@ -1542,6 +1619,73 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
       assessmentId: assessed.assessment_id
     }),
     (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => linkMemberArtisanAbility(DB, maker, {
+      requestId: 'journey-artisan-ability-miss',
+      assignmentId: 'artisan-asg-missing-assign-01',
+      assessmentId: assessed.assessment_id,
+      motorRequirement: 'SUPPORT',
+      attentionRequirement: 'SUPPORT',
+      communicationRequirement: 'GUIDED'
+    }),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => linkMemberArtisanAbility(DB, maker, {
+      requestId: 'journey-artisan-ability-0002',
+      assignmentId: assigned.assignments[0].assignment_id,
+      assessmentId: assessed.assessment_id,
+      motorRequirement: 'INDEPENDENT',
+      attentionRequirement: 'SUPPORT',
+      communicationRequirement: 'GUIDED'
+    }),
+    (error) => error.status === 409
+  );
+  const linked = await linkMemberArtisanAbility(DB, maker, {
+    requestId: 'journey-artisan-ability-0001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    assessmentId: assessed.assessment_id,
+    motorRequirement: 'SUPPORT',
+    attentionRequirement: 'SUPPORT',
+    communicationRequirement: 'GUIDED',
+    selectionRationale: 'Large grips and simple view'
+  });
+  assert.equal(linked.assessment_id, assessed.assessment_id);
+  assert.equal(linked.auto_assigned, false);
+  assert.equal(linked.self, true);
+  assert.equal(linked.identity_verification.enabled, false);
+  assert.equal('participant_id' in linked, false);
+  assert.equal('content_hash' in linked, false);
+  const abilityDetail = await getMemberArtisanAbility(DB, maker, assigned.assignments[0].assignment_id);
+  assert.equal(abilityDetail.motor_requirement, 'SUPPORT');
+  const listedAbilities = await listMemberArtisanAbilities(DB, maker);
+  assert.equal(listedAbilities.state, 'ready');
+  assert.equal(listedAbilities.items[0].assignment_id, assigned.assignments[0].assignment_id);
+  const replayedAbility = await linkMemberArtisanAbility(DB, maker, {
+    requestId: 'journey-artisan-ability-0001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    assessmentId: assessed.assessment_id,
+    motorRequirement: 'SUPPORT',
+    attentionRequirement: 'SUPPORT',
+    communicationRequirement: 'GUIDED',
+    selectionRationale: 'Large grips and simple view'
+  });
+  assert.equal(replayedAbility.idempotent, true);
+  await assert.rejects(
+    () => linkMemberArtisanAbility(DB, maker, {
+      requestId: 'journey-artisan-ability-0003',
+      assignmentId: assigned.assignments[0].assignment_id,
+      assessmentId: assessed.assessment_id,
+      motorRequirement: 'SUPPORT',
+      attentionRequirement: 'SUPPORT',
+      communicationRequirement: 'GUIDED'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => getMemberArtisanAbility(DB, maker, 'artisan-asg-missing-assign-01'),
+    (error) => error.status === 404
   );
   const listedInstructionsEmpty = await listMemberArtisanInstructionPacks(DB, maker);
   assert.equal(listedInstructionsEmpty.state, 'empty');
@@ -1632,6 +1776,82 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
       packId: packed.pack_id
     }),
     (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => publishMemberArtisanSkillsProgram(DB, maker, {
+      requestId: 'journey-artisan-skp-0002',
+      title: '',
+      summary: 'Large-grip studio steps',
+      accessibilityNotes: 'Use large controls'
+    }),
+    (error) => error.status === 400
+  );
+  const publishedProgram = await publishMemberArtisanSkillsProgram(DB, maker, {
+    requestId: 'journey-artisan-skp-0001',
+    title: 'Studio morning skills',
+    summary: 'Large-grip studio steps',
+    accessibilityNotes: 'Use large controls'
+  });
+  assert.equal(publishedProgram.status, 'PUBLISHED');
+  assert.equal(publishedProgram.punitive_grading, false);
+  assert.equal(publishedProgram.faith_inferred, false);
+  assert.equal(publishedProgram.self, true);
+  assert.equal(publishedProgram.identity_verification.enabled, false);
+  assert.equal('faith_scope' in publishedProgram, false);
+  assert.equal('content_hash' in publishedProgram, false);
+  const programDetail = await getMemberArtisanSkillsProgram(DB, maker, publishedProgram.program_id);
+  assert.equal(programDetail.title, 'Studio morning skills');
+  const listedPrograms = await listMemberArtisanSkillsPrograms(DB, maker);
+  assert.equal(listedPrograms.state, 'ready');
+  assert.equal(listedPrograms.items[0].program_id, publishedProgram.program_id);
+  const replayedProgram = await publishMemberArtisanSkillsProgram(DB, maker, {
+    requestId: 'journey-artisan-skp-0001',
+    title: 'Studio morning skills',
+    summary: 'Large-grip studio steps',
+    accessibilityNotes: 'Use large controls'
+  });
+  assert.equal(replayedProgram.idempotent, true);
+  await assert.rejects(
+    () => enrollMemberArtisanSkills(DB, maker, {
+      requestId: 'journey-artisan-ske-empty',
+      programId: 'artisan-skp-missing-program-01'
+    }),
+    (error) => error.status === 404
+  );
+  const enrolled = await enrollMemberArtisanSkills(DB, maker, {
+    requestId: 'journey-artisan-ske-0001',
+    programId: publishedProgram.program_id
+  });
+  assert.equal(enrolled.status, 'ENROLLED');
+  assert.equal(enrolled.faith_inferred, false);
+  assert.equal(enrolled.self, true);
+  assert.equal(enrolled.identity_verification.enabled, false);
+  assert.equal('participant_id' in enrolled, false);
+  assert.equal('faith_scope' in enrolled, false);
+  const enrollmentDetail = await getMemberArtisanSkillsEnrollment(DB, maker, enrolled.enrollment_id);
+  assert.equal(enrollmentDetail.program_id, publishedProgram.program_id);
+  const listedEnrollments = await listMemberArtisanSkillsEnrollments(DB, maker);
+  assert.equal(listedEnrollments.state, 'ready');
+  assert.equal(listedEnrollments.items[0].enrollment_id, enrolled.enrollment_id);
+  const replayedEnroll = await enrollMemberArtisanSkills(DB, maker, {
+    requestId: 'journey-artisan-ske-0001',
+    programId: publishedProgram.program_id
+  });
+  assert.equal(replayedEnroll.idempotent, true);
+  await assert.rejects(
+    () => enrollMemberArtisanSkills(DB, maker, {
+      requestId: 'journey-artisan-ske-0002',
+      programId: publishedProgram.program_id
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => getMemberArtisanSkillsProgram(DB, maker, 'artisan-skp-missing-program-01'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberArtisanSkillsEnrollment(DB, maker, 'artisan-ske-missing-enroll-01'),
+    (error) => error.status === 404
   );
   const helped = await respondMemberArtisanAssignment(DB, maker, {
     requestId: 'journey-artisan-help-0001',
@@ -1725,6 +1945,18 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
       requestId: 'journey-artisan-ipack-pub-0003',
       packId: packed.pack_id
     }),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberArtisanScheduleChange(DB, otherMaker, changed.change_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberArtisanAbility(DB, otherMaker, assigned.assignments[0].assignment_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberArtisanSkillsEnrollment(DB, otherMaker, enrolled.enrollment_id),
     (error) => error.status === 404
   );
   await assert.rejects(() => getMemberArtisanWorkspace(DB, contributor), (error) => error.status === 403);

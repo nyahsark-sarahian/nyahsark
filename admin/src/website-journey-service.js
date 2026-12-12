@@ -31,7 +31,8 @@ import {createArtisanParticipantProfile} from './artisan-participant-service.js'
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
 import {createVaultDocument, submitVaultDocumentVersion} from './vault-document-service.js';
-import {archiveVaultDocument} from './vault-archive-service.js';
+import {archiveVaultDocument, recordVaultBackupManifest, restoreVaultDocument} from './vault-archive-service.js';
+import {openVaultApprovalRun} from './vault-approval-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -2965,6 +2966,168 @@ export async function archiveMemberVaultDocument(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberVaultArchive(result),
+    idempotent: result.idempotent
+  };
+}
+
+export async function restoreMemberVaultDocument(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const documentId = idValue(input?.documentId, 'Document');
+  const archives = await listMemberVaultArchives(database, principal);
+  const known = (archives.items || []).some((item) => item.document_id === documentId);
+  if (!known) fail(404, 'Archived vault document not found');
+  const result = await restoreVaultDocument(database, {
+    requestId: requestId(input?.requestId),
+    documentId,
+    reason: input?.reason
+  }, memberActor(principal));
+  return {
+    ...mapMemberVaultArchive(result),
+    idempotent: result.idempotent
+  };
+}
+
+function mapMemberVaultBackup(item) {
+  return {
+    backup_id: item.backup_id,
+    project_id: item.project_id,
+    manifest_ref: item.manifest_ref,
+    object_count: Number(item.object_count || 0),
+    verification_state: item.verification_state,
+    self: true,
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false
+  };
+}
+
+export async function listMemberVaultBackups(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const listed = await listMemberVault(database, principal);
+  const items = [];
+  for (const project of (listed.items || []).slice(0, 20)) {
+    const rows = await database.prepare(
+      `SELECT id,project_id,manifest_ref,object_count,verification_state
+       FROM vault_backup_manifests WHERE project_id=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(project.project_id).all();
+    for (const row of rows?.results ?? rows ?? []) {
+      items.push(mapMemberVaultBackup({
+        backup_id: row.id,
+        project_id: row.project_id,
+        manifest_ref: row.manifest_ref,
+        object_count: row.object_count,
+        verification_state: row.verification_state
+      }));
+    }
+  }
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    items
+  };
+}
+
+export async function getMemberVaultBackup(database, principal, backupId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const wanted = idValue(backupId, 'Backup');
+  const listed = await listMemberVaultBackups(database, principal);
+  const found = (listed.items || []).find((item) => item.backup_id === wanted);
+  if (!found) fail(404, 'Vault backup not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function recordMemberVaultBackup(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const projectId = idValue(input?.projectId, 'Project');
+  const listed = await listMemberVault(database, principal);
+  const project = (listed.items || []).find((item) => item.project_id === projectId);
+  if (!project) fail(404, 'Vault project not found');
+  const result = await recordVaultBackupManifest(database, {
+    requestId: requestId(input?.requestId),
+    projectId,
+    manifestRef: input?.manifestRef,
+    objectCount: Number.isSafeInteger(input?.objectCount) ? input.objectCount : Number(input?.objectCount)
+  }, memberActor(principal));
+  return {
+    ...mapMemberVaultBackup(result),
+    idempotent: result.idempotent
+  };
+}
+
+function mapMemberVaultApproval(item) {
+  return {
+    run_id: item.run_id,
+    document_id: item.document_id,
+    project_id: item.project_id,
+    state: item.state,
+    self: true,
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false
+  };
+}
+
+export async function listMemberVaultApprovals(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const listed = await listMemberVault(database, principal);
+  const items = [];
+  for (const project of (listed.items || []).slice(0, 20)) {
+    const rows = await database.prepare(
+      `SELECT id,project_id,document_id,state
+       FROM vault_approval_runs WHERE project_id=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(project.project_id).all();
+    for (const row of rows?.results ?? rows ?? []) {
+      items.push(mapMemberVaultApproval({
+        run_id: row.id,
+        project_id: row.project_id,
+        document_id: row.document_id,
+        state: row.state
+      }));
+    }
+  }
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    items
+  };
+}
+
+export async function getMemberVaultApproval(database, principal, runId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const wanted = idValue(runId, 'Approval run');
+  const listed = await listMemberVaultApprovals(database, principal);
+  const found = (listed.items || []).find((item) => item.run_id === wanted);
+  if (!found) fail(404, 'Vault approval run not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function openMemberVaultApproval(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const document = await getMemberVaultDocument(database, principal, input?.documentId);
+  const result = await openVaultApprovalRun(database, {
+    requestId: requestId(input?.requestId),
+    documentId: document.document_id,
+    assignedReviewerSubject: principal.subject
+  }, memberActor(principal));
+  return {
+    ...mapMemberVaultApproval(result),
     idempotent: result.idempotent
   };
 }

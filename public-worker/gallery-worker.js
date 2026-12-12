@@ -206,8 +206,13 @@ function publicRoute(pathname, method) {
       '/api/app/vault/document/version': ['GET'],
       '/api/app/vault/document/submit': ['POST'],
       '/api/app/vault/document/archive': ['POST'],
+      '/api/app/vault/document/restore': ['POST'],
       '/api/app/vault/archives': ['GET'],
       '/api/app/vault/archive': ['GET'],
+      '/api/app/vault/backups': ['GET', 'POST'],
+      '/api/app/vault/backup': ['GET'],
+      '/api/app/vault/approvals': ['GET', 'POST'],
+      '/api/app/vault/approval': ['GET'],
       '/api/app/vault/project': ['GET']
     };
     return memberMethods[pathname]?.includes(method) ? {kind: 'member-app'} : null;
@@ -789,6 +794,18 @@ function sanitizedMemberAppSearch(url) {
     if (!archiveId || params.getAll('archive_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(archiveId)) return null;
     return `?archive_id=${encodeURIComponent(archiveId)}`;
+  }
+  if (url.pathname === '/api/app/vault/backup') {
+    const backupId = params.get('backup_id');
+    if (!backupId || params.getAll('backup_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(backupId)) return null;
+    return `?backup_id=${encodeURIComponent(backupId)}`;
+  }
+  if (url.pathname === '/api/app/vault/approval') {
+    const runId = params.get('run_id');
+    if (!runId || params.getAll('run_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(runId)) return null;
+    return `?run_id=${encodeURIComponent(runId)}`;
   }
   if (url.pathname === '/api/app/family/rsvp' || url.pathname === '/api/app/family/reunions/rsvp') {
     const rsvpId = params.get('rsvp_id');

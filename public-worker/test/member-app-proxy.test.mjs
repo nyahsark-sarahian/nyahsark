@@ -314,6 +314,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /\/api\/app\/vault\/document\/archive/);
   assert.match(vault, /\/api\/app\/vault\/archives/);
   assert.match(vault, /\/api\/app\/vault\/archive/);
+  assert.match(vault, /restore-form/);
+  assert.match(vault, /Restore metadata/);
+  assert.match(vault, /\/api\/app\/vault\/document\/restore/);
+  assert.match(vault, /backup-form/);
+  assert.match(vault, /Record manifest/);
+  assert.match(vault, /\/api\/app\/vault\/backups/);
+  assert.match(vault, /\/api\/app\/vault\/backup/);
+  assert.match(vault, /approval-list/);
+  assert.match(vault, /approval-result/);
+  assert.match(vault, /Open approval run/);
+  assert.match(vault, /\/api\/app\/vault\/approvals/);
+  assert.match(vault, /\/api\/app\/vault\/approval/);
   assert.match(vault, /Live storage is off/);
   assert.equal(/role['"]?\s*:/.test(js), false);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(site), false);
@@ -759,4 +771,55 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(vaultArchivePost.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/document/restore?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const vaultRestorePost = await proxyPublicRequest(request('/api/app/vault/document/restore', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(vaultRestorePost.status, 200);
+  const backups = await proxyPublicRequest(request('/api/app/vault/backups'), env);
+  assert.equal(backups.status, 200);
+  const vaultBackup = await proxyPublicRequest(
+    request('/api/app/vault/backup?backup_id=vault-bak-backup-00000000001'),
+    env
+  );
+  assert.equal(vaultBackup.status, 200);
+  assert.equal(new URL(observed.url).search, '?backup_id=vault-bak-backup-00000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/backup?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/backups?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const vaultBackupPost = await proxyPublicRequest(request('/api/app/vault/backups', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(vaultBackupPost.status, 200);
+  const approvals = await proxyPublicRequest(request('/api/app/vault/approvals'), env);
+  assert.equal(approvals.status, 200);
+  const vaultApproval = await proxyPublicRequest(
+    request('/api/app/vault/approval?run_id=vault-apr-approval-000000001'),
+    env
+  );
+  assert.equal(vaultApproval.status, 200);
+  assert.equal(new URL(observed.url).search, '?run_id=vault-apr-approval-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/approval?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/approvals?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const vaultApprovalPost = await proxyPublicRequest(request('/api/app/vault/approvals', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(vaultApprovalPost.status, 200);
 });

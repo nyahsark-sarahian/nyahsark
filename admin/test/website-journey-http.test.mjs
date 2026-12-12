@@ -2082,6 +2082,65 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const vacantArchives = await call(env, '/api/app/vault/archives', {token: contributor.token});
   assert.equal(vacantArchives.response.status, 200);
   assert.equal(vacantArchives.payload.state, 'empty');
+  const vacantApprovals = await call(env, '/api/app/vault/approvals', {token: contributor.token});
+  assert.equal(vacantApprovals.response.status, 200);
+  assert.equal(vacantApprovals.payload.state, 'empty');
+  const vacantBackups = await call(env, '/api/app/vault/backups', {token: contributor.token});
+  assert.equal(vacantBackups.response.status, 200);
+  assert.equal(vacantBackups.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/vault/document/restore', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-restore-0003',
+      document_id: document.payload.document_id,
+      reason: 'Sandbox restore'
+    }
+  })).response.status, 404);
+  const openedApproval = await call(env, '/api/app/vault/approvals', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-approval-0001',
+      document_id: document.payload.document_id
+    }
+  });
+  assert.equal(openedApproval.response.status, 201);
+  assert.equal(openedApproval.payload.state, 'OPEN');
+  assert.equal(openedApproval.payload.file_uploaded, false);
+  assert.equal(openedApproval.payload.live_storage, false);
+  assert.equal(openedApproval.payload.self, true);
+  assert.equal('assigned_reviewer_subject' in openedApproval.payload, false);
+  const vaultApprovalDetail = await call(
+    env,
+    `/api/app/vault/approval?run_id=${openedApproval.payload.run_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(vaultApprovalDetail.response.status, 200);
+  assert.equal(vaultApprovalDetail.payload.run_id, openedApproval.payload.run_id);
+  const listedApprovals = await call(env, '/api/app/vault/approvals', {token: contributor.token});
+  assert.equal(listedApprovals.response.status, 200);
+  assert.equal(listedApprovals.payload.state, 'ready');
+  const replayedApproval = await call(env, '/api/app/vault/approvals', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-approval-0001',
+      document_id: document.payload.document_id
+    }
+  });
+  assert.equal(replayedApproval.response.status, 200);
+  assert.equal(replayedApproval.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/vault/approval', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approval?run_id=vault-apr-missing-approval-01', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-approval-0002',
+      document_id: document.payload.document_id
+    }
+  })).response.status, 404);
   assert.equal((await call(env, '/api/app/vault/document/archive', {
     method: 'POST',
     token: contributor.token,
@@ -2145,6 +2204,118 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       request_id: 'http-vault-archive-0004',
       document_id: document.payload.document_id,
       reason: 'Query archive'
+    }
+  })).response.status, 404);
+  const restored = await call(env, '/api/app/vault/document/restore', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-restore-0001',
+      document_id: document.payload.document_id,
+      reason: 'Sandbox restore'
+    }
+  });
+  assert.equal(restored.response.status, 201);
+  assert.equal(restored.payload.state, 'RESTORED');
+  assert.equal(restored.payload.file_uploaded, false);
+  assert.equal(restored.payload.live_storage, false);
+  assert.equal(restored.payload.self, true);
+  assert.equal('authority_subject' in restored.payload, false);
+  const restoredDetail = await call(
+    env,
+    `/api/app/vault/archive?archive_id=${restored.payload.archive_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(restoredDetail.response.status, 200);
+  assert.equal(restoredDetail.payload.reason, 'Sandbox restore');
+  const replayedRestore = await call(env, '/api/app/vault/document/restore', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-restore-0001',
+      document_id: document.payload.document_id,
+      reason: 'Sandbox restore'
+    }
+  });
+  assert.equal(replayedRestore.response.status, 200);
+  assert.equal(replayedRestore.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/vault/document/restore', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-restore-0002',
+      document_id: document.payload.document_id,
+      reason: 'Second restore'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/restore?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-restore-0004',
+      document_id: document.payload.document_id,
+      reason: 'Query restore'
+    }
+  })).response.status, 404);
+  const backup = await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-backup-0001',
+      project_id: vault.payload.items[0].project_id,
+      manifest_ref: 'sandbox-manifest-0001',
+      object_count: 0
+    }
+  });
+  assert.equal(backup.response.status, 201);
+  assert.equal(backup.payload.verification_state, 'RECORDED');
+  assert.equal(backup.payload.object_count, 0);
+  assert.equal(backup.payload.file_uploaded, false);
+  assert.equal(backup.payload.live_storage, false);
+  assert.equal(backup.payload.self, true);
+  assert.equal('content_hash' in backup.payload, false);
+  const vaultBackupDetail = await call(
+    env,
+    `/api/app/vault/backup?backup_id=${backup.payload.backup_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(vaultBackupDetail.response.status, 200);
+  assert.equal(vaultBackupDetail.payload.manifest_ref, 'sandbox-manifest-0001');
+  const listedBackups = await call(env, '/api/app/vault/backups', {token: contributor.token});
+  assert.equal(listedBackups.response.status, 200);
+  assert.equal(listedBackups.payload.state, 'ready');
+  const replayedBackup = await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-backup-0001',
+      project_id: vault.payload.items[0].project_id,
+      manifest_ref: 'sandbox-manifest-0001',
+      object_count: 0
+    }
+  });
+  assert.equal(replayedBackup.response.status, 200);
+  assert.equal(replayedBackup.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-backup-0002',
+      project_id: vault.payload.items[0].project_id,
+      manifest_ref: 'short',
+      object_count: 0
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backup', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backup?backup_id=vault-bak-missing-backup-0001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-backup-0003',
+      project_id: vault.payload.items[0].project_id,
+      manifest_ref: 'sandbox-manifest-0002',
+      object_count: 0
     }
   })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');

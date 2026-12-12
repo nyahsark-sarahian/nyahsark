@@ -72,6 +72,22 @@
       <h2>Archive</h2>
       <p id="archive-result-copy" data-surface-copy>No vault archive is open. No file is uploaded. Live storage is off.</p>
     </section>
+    <section id="approval-list" class="panel" data-state="empty">
+      <h2>Approval runs</h2>
+      <p id="approval-list-copy" data-surface-copy>No vault approval runs are listed. No file is uploaded. Live storage is off.</p>
+    </section>
+    <section id="approval-result" class="panel" data-state="empty">
+      <h2>Approval</h2>
+      <p id="approval-result-copy" data-surface-copy>No vault approval run is open. No file is uploaded. Live storage is off.</p>
+    </section>
+    <section id="backup-list" class="panel" data-state="empty">
+      <h2>Backup manifests</h2>
+      <p id="backup-list-copy" data-surface-copy>No vault backup manifests are listed. No file is uploaded. Live storage is off.</p>
+    </section>
+    <section id="backup-result" class="panel" data-state="empty">
+      <h2>Backup</h2>
+      <p id="backup-result-copy" data-surface-copy>No vault backup manifest is open. No file is uploaded. Live storage is off.</p>
+    </section>
     <form id="archive-form" class="panel" hidden>
       <h2>Archive document metadata</h2>
       <p>Sandbox archive only. No file is uploaded. Live storage is off.</p>
@@ -80,6 +96,27 @@
         <input name="reason" type="text" required minlength="1" maxlength="400">
       </label>
       <button class="button" type="submit">Archive metadata</button>
+    </form>
+    <form id="restore-form" class="panel" hidden>
+      <h2>Restore document metadata</h2>
+      <p>Sandbox restore only. No file is uploaded. Live storage is off.</p>
+      <input name="document_id" type="hidden">
+      <label>Reason
+        <input name="reason" type="text" required minlength="1" maxlength="400">
+      </label>
+      <button class="button" type="submit">Restore metadata</button>
+    </form>
+    <form id="backup-form" class="panel" hidden>
+      <h2>Record backup manifest</h2>
+      <p>Sandbox manifest reference only. No file is uploaded. Live storage is off.</p>
+      <label>Project<select name="project_id" required></select></label>
+      <label>Manifest ref
+        <input name="manifest_ref" type="text" required minlength="8" maxlength="160">
+      </label>
+      <label>Object count
+        <input name="object_count" type="number" required min="0" max="1000000" step="1" value="0">
+      </label>
+      <button class="button" type="submit">Record manifest</button>
     </form>
     <form id="document-form" class="panel" hidden>
       <h2>Add private document metadata</h2>

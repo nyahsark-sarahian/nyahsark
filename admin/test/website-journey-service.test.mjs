@@ -37,6 +37,13 @@ import {
   createMemberMarketplaceListing,
   archiveMemberVaultDocument,
   createMemberVaultDocument,
+  getMemberVaultApproval,
+  getMemberVaultBackup,
+  listMemberVaultApprovals,
+  listMemberVaultBackups,
+  openMemberVaultApproval,
+  recordMemberVaultBackup,
+  restoreMemberVaultDocument,
   createMemberVaultFolder,
   submitMemberArtisanAssessment,
   submitMemberVaultDocumentVersion,
@@ -1960,6 +1967,42 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   assert.equal(Array.isArray(vault.items[0].documents), true);
   const vacantArchives = await listMemberVaultArchives(DB, contributor);
   assert.equal(vacantArchives.state, 'empty');
+  const vacantApprovals = await listMemberVaultApprovals(DB, contributor);
+  assert.equal(vacantApprovals.state, 'empty');
+  const vacantBackups = await listMemberVaultBackups(DB, contributor);
+  assert.equal(vacantBackups.state, 'empty');
+  await assert.rejects(
+    () => restoreMemberVaultDocument(DB, contributor, {
+      requestId: 'journey-vault-restore-0003',
+      documentId: document.document_id,
+      reason: 'Sandbox restore'
+    }),
+    (error) => error.status === 404
+  );
+  const openedApproval = await openMemberVaultApproval(DB, contributor, {
+    requestId: 'journey-vault-approval-0001',
+    documentId: document.document_id
+  });
+  assert.equal(openedApproval.state, 'OPEN');
+  assert.equal(openedApproval.file_uploaded, false);
+  assert.equal(openedApproval.live_storage, false);
+  assert.equal(openedApproval.self, true);
+  assert.equal('assigned_reviewer_subject' in openedApproval, false);
+  const approvalDetail = await getMemberVaultApproval(DB, contributor, openedApproval.run_id);
+  assert.equal(approvalDetail.state, 'OPEN');
+  assert.equal(approvalDetail.run_id, openedApproval.run_id);
+  const listedApprovals = await listMemberVaultApprovals(DB, contributor);
+  assert.equal(listedApprovals.state, 'ready');
+  assert.equal(listedApprovals.items[0].run_id, openedApproval.run_id);
+  const replayedApproval = await openMemberVaultApproval(DB, contributor, {
+    requestId: 'journey-vault-approval-0001',
+    documentId: document.document_id
+  });
+  assert.equal(replayedApproval.idempotent, true);
+  await assert.rejects(
+    () => getMemberVaultApproval(DB, contributor, 'vault-apr-missing-approval-01'),
+    (error) => error.status === 404
+  );
   await assert.rejects(
     () => archiveMemberVaultDocument(DB, contributor, {
       requestId: 'journey-vault-archive-0003',
@@ -1999,6 +2042,70 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberVaultArchive(DB, contributor, 'vault-arch-missing-archive-01'),
+    (error) => error.status === 404
+  );
+  const restored = await restoreMemberVaultDocument(DB, contributor, {
+    requestId: 'journey-vault-restore-0001',
+    documentId: document.document_id,
+    reason: 'Sandbox restore'
+  });
+  assert.equal(restored.state, 'RESTORED');
+  assert.equal(restored.file_uploaded, false);
+  assert.equal(restored.live_storage, false);
+  assert.equal(restored.self, true);
+  assert.equal('authority_subject' in restored, false);
+  const restoredDetail = await getMemberVaultArchive(DB, contributor, restored.archive_id);
+  assert.equal(restoredDetail.reason, 'Sandbox restore');
+  assert.equal(restoredDetail.state, 'RESTORED');
+  const replayedRestore = await restoreMemberVaultDocument(DB, contributor, {
+    requestId: 'journey-vault-restore-0001',
+    documentId: document.document_id,
+    reason: 'Sandbox restore'
+  });
+  assert.equal(replayedRestore.idempotent, true);
+  await assert.rejects(
+    () => restoreMemberVaultDocument(DB, contributor, {
+      requestId: 'journey-vault-restore-0002',
+      documentId: document.document_id,
+      reason: 'Second restore'
+    }),
+    (error) => error.status === 404
+  );
+  const backup = await recordMemberVaultBackup(DB, contributor, {
+    requestId: 'journey-vault-backup-0001',
+    projectId,
+    manifestRef: 'sandbox-manifest-0001',
+    objectCount: 0
+  });
+  assert.equal(backup.verification_state, 'RECORDED');
+  assert.equal(backup.object_count, 0);
+  assert.equal(backup.file_uploaded, false);
+  assert.equal(backup.live_storage, false);
+  assert.equal(backup.self, true);
+  assert.equal('content_hash' in backup, false);
+  const backupDetail = await getMemberVaultBackup(DB, contributor, backup.backup_id);
+  assert.equal(backupDetail.manifest_ref, 'sandbox-manifest-0001');
+  const listedBackups = await listMemberVaultBackups(DB, contributor);
+  assert.equal(listedBackups.state, 'ready');
+  assert.equal(listedBackups.items[0].backup_id, backup.backup_id);
+  const replayedBackup = await recordMemberVaultBackup(DB, contributor, {
+    requestId: 'journey-vault-backup-0001',
+    projectId,
+    manifestRef: 'sandbox-manifest-0001',
+    objectCount: 0
+  });
+  assert.equal(replayedBackup.idempotent, true);
+  await assert.rejects(
+    () => recordMemberVaultBackup(DB, contributor, {
+      requestId: 'journey-vault-backup-0002',
+      projectId,
+      manifestRef: 'short',
+      objectCount: 0
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberVaultBackup(DB, contributor, 'vault-bak-missing-backup-0001'),
     (error) => error.status === 404
   );
   await assert.rejects(() => listMemberVault(DB, buyer), (error) => error.status === 403);

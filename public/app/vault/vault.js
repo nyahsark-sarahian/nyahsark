@@ -27,8 +27,13 @@ function bindProjects(items) {
   if (documentForm) documentForm.hidden = !visible;
   const archiveForm = document.getElementById('archive-form');
   if (archiveForm && !visible) archiveForm.hidden = true;
+  const restoreForm = document.getElementById('restore-form');
+  if (restoreForm && !visible) restoreForm.hidden = true;
+  const backupForm = document.getElementById('backup-form');
+  if (backupForm) backupForm.hidden = !visible;
   fillSelect(folderForm?.elements.project_id, projects, 'project_id', 'display_name');
   fillSelect(documentForm?.elements.project_id, projects, 'project_id', 'display_name');
+  fillSelect(backupForm?.elements.project_id, projects, 'project_id', 'display_name');
   const folders = projects.flatMap((project) => (project.folders || []).map((folder) => ({
     folder_id: folder.folder_id,
     display_name: `${project.display_name}: ${folder.display_name}`
@@ -99,6 +104,7 @@ async function openDocument(documentId) {
   );
   bindSubmit(detail.payload);
   bindArchive(detail.payload);
+  bindApprove(detail.payload);
   await openVersions(documentId);
 }
 
@@ -182,6 +188,7 @@ async function openArchive(archiveId) {
     'ready',
     `${detail.payload.state}: ${detail.payload.reason}. No file is uploaded. Live storage is off.`
   );
+  bindRestore(detail.payload);
 }
 
 function bindArchive(document) {
@@ -190,6 +197,129 @@ function bindArchive(document) {
   form.hidden = !document?.document_id;
   const field = form.elements.namedItem('document_id');
   if (field) field.value = document.document_id;
+}
+
+function bindRestore(archive) {
+  const form = document.getElementById('restore-form');
+  if (!form) return;
+  form.hidden = archive?.state !== 'ARCHIVED';
+  const field = form.elements.namedItem('document_id');
+  if (field && archive?.document_id) field.value = archive.document_id;
+}
+
+async function bindApprove(document) {
+  const panel = document.getElementById('approval-result');
+  if (!panel) return;
+  panel.querySelector('[data-approve]')?.remove();
+  if (document.approval_state !== 'DRAFT' && document.approval_state !== 'SUBMITTED') {
+    paintSurface(panel, 'ready', `${document.title} is ${document.approval_state}. No file is uploaded. Live storage is off.`);
+    return;
+  }
+  paintSurface(panel, 'empty', `${document.title} can open a sandbox approval run. No file is uploaded.`);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'button';
+  button.dataset.approve = 'true';
+  button.textContent = 'Open approval run';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    paintSurface(panel, 'loading', 'Opening vault approval run…');
+    try {
+      const {response, payload} = await authorizedJson('/api/app/vault/approvals', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId('vault-approval'),
+          document_id: document.document_id
+        })
+      });
+      if (!requireSession(response, payload)) return;
+      if (!response.ok) {
+        paintSurface(panel, 'error', payload?.error || 'The approval run could not be opened.');
+        return;
+      }
+      await loadApprovalList();
+      if (payload.run_id) await openApproval(payload.run_id);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  panel.append(button);
+}
+
+async function loadApprovalList() {
+  const panel = document.getElementById('approval-list');
+  paintSurface(panel, 'loading', 'Loading vault approval runs…');
+  const listed = await authorizedJson('/api/app/vault/approvals');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Vault approval runs could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  const notes = (listed.payload.items || []).map((item) => item.state).join(', ');
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No vault approval runs yet. No file is uploaded. Live storage is off.'
+      : `${notes}. No file is uploaded. Live storage is off.`
+  );
+}
+
+async function openApproval(runId) {
+  const panel = document.getElementById('approval-result');
+  paintSurface(panel, 'loading', 'Loading vault approval run…');
+  const detail = await authorizedJson(
+    `/api/app/vault/approval?run_id=${encodeURIComponent(runId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Vault approval run could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.state}. No file is uploaded. Live storage is off.`
+  );
+}
+
+async function loadBackupList() {
+  const panel = document.getElementById('backup-list');
+  paintSurface(panel, 'loading', 'Loading vault backup manifests…');
+  const listed = await authorizedJson('/api/app/vault/backups');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Vault backup manifests could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  const notes = (listed.payload.items || []).map((item) => `${item.verification_state}: ${item.manifest_ref}`).join(', ');
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No vault backup manifests yet. No file is uploaded. Live storage is off.'
+      : `${notes}. No file is uploaded. Live storage is off.`
+  );
+}
+
+async function openBackup(backupId) {
+  const panel = document.getElementById('backup-result');
+  paintSurface(panel, 'loading', 'Loading vault backup manifest…');
+  const detail = await authorizedJson(
+    `/api/app/vault/backup?backup_id=${encodeURIComponent(backupId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Vault backup manifest could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.verification_state}: ${detail.payload.manifest_ref} (${detail.payload.object_count}). No file is uploaded. Live storage is off.`
+  );
 }
 
 async function loadFolderList(projectId) {
@@ -356,6 +486,8 @@ async function loadVault() {
     await loadDocumentList(firstProject);
   }
   await loadArchiveList();
+  await loadApprovalList();
+  await loadBackupList();
   const params = new URLSearchParams(location.search);
   if (params.get('project_id')) {
     await openProject(params.get('project_id'));
@@ -366,6 +498,8 @@ async function loadVault() {
   if (params.get('document_id')) await openDocument(params.get('document_id'));
   if (params.get('version_id')) await openVersion(params.get('version_id'));
   if (params.get('archive_id')) await openArchive(params.get('archive_id'));
+  if (params.get('run_id')) await openApproval(params.get('run_id'));
+  if (params.get('backup_id')) await openBackup(params.get('backup_id'));
 }
 
 documentForm?.addEventListener('submit', async (event) => {
@@ -416,6 +550,59 @@ document.getElementById('archive-form')?.addEventListener('submit', async (event
     }
     await loadVault();
     if (payload.archive_id) await openArchive(payload.archive_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('restore-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/vault/document/restore', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('vault-restore'),
+        document_id: form.elements.namedItem('document_id').value,
+        reason: form.elements.namedItem('reason').value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('archive-result'), 'error', payload?.error || 'The restore could not be saved.');
+      return;
+    }
+    await loadVault();
+    if (payload.archive_id) await openArchive(payload.archive_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('backup-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/vault/backups', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('vault-backup'),
+        project_id: form.elements.namedItem('project_id').value,
+        manifest_ref: form.elements.namedItem('manifest_ref').value,
+        object_count: Number(form.elements.namedItem('object_count').value)
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('backup-result'), 'error', payload?.error || 'The backup manifest could not be saved.');
+      return;
+    }
+    await loadBackupList();
+    if (payload.backup_id) await openBackup(payload.backup_id);
   } finally {
     button.disabled = false;
   }

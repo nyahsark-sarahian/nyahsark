@@ -124,7 +124,7 @@ export async function restoreVaultDocument(database, input, actor) {
   const document = await database.prepare(
     `SELECT id,project_id,status,current_version FROM vault_documents WHERE id=?`
   ).bind(input.documentId).first();
-  if (!document || document.status !== 'ARCHIVED') throw new HttpError(404, 'Archived vault document not found');
+  if (!document) throw new HttpError(404, 'Archived vault document not found');
   if (actor.subject !== actor.ownerSubject) await requireProjectMember(database, document.project_id, authority);
   const priorArchive = await database.prepare(
     `SELECT id,version_id FROM vault_archives WHERE document_id=? AND state='ARCHIVED' ORDER BY created_at DESC LIMIT 1`
@@ -148,6 +148,7 @@ export async function restoreVaultDocument(database, input, actor) {
   }));
   const replay = await priorCommand(database, input.requestId, requestHash);
   if (replay) return replay;
+  if (document.status !== 'ARCHIVED') throw new HttpError(404, 'Archived vault document not found');
   const archiveId = `vault-arch-${(await sha256Hex(input.requestId)).slice(0, 32)}`;
   const commandId = `vault-archcmd-${(await sha256Hex(`${input.requestId}\nrestore`)).slice(0, 32)}`;
   const result = {

@@ -331,6 +331,18 @@ Local sandbox only. `/app/cart` shows a dedicated sandbox receipt and checkout h
 
 Local sandbox only. Mixed catalog stays later because it would invent Hebrew/Jewish goods. FamilyTies now opens person, event, post, and invitation records for the signed-in member without returning invitation tokens. Artisan workspace opens assignment and time-entry records with IDV still disabled. Vault lists document version metadata only and still does not upload a file. Marketplace opens the signed-in member's TEST_ONLY interest; Hebrew `storefront_key` remains `STOREFRONT_COMMERCE_UNAVAILABLE`. Unknown ids are 404. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
 
+## DEC-066 — Project Vault approval run metadata on `/app/vault`
+
+Local sandbox only. This slice adds unused vault metadata on existing `vault_approval_runs` tables: open a sandbox approval run for a SUBMITTED or DRAFT document, list runs, and open a run by id. GET-after-POST opens the created run. The signed-in member is the assigned reviewer. `assigned_reviewer_subject` is omitted; the payload uses `self`. `file_uploaded` and `live_storage` stay false. Extra query on the approval POST is 404. Unknown run is 404. Decision, backup verification, vault file bytes, and live storage stay later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-065 — Project Vault backup manifest metadata on `/app/vault`
+
+Local sandbox only. This slice adds unused vault metadata on existing `vault_backup_manifests` tables: record a sandbox backup manifest (`manifest_ref` text, `object_count`), list manifests, and open a manifest by id. GET-after-POST opens the created manifest. No file bytes are stored. `file_uploaded` and `live_storage` stay false. `content_hash` is omitted. Short `manifest_ref` is 400. Extra query on the backup POST is 404. Unknown backup is 404. Verification, vault file bytes, and live storage stay later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-064 — Project Vault restore metadata on `/app/vault`
+
+Local sandbox only. This slice adds unused vault metadata on existing `vault_archives` tables: restore an ARCHIVED document with a reason, then GET the RESTORED archive row. GET-after-POST opens the created restore row. `file_uploaded` and `live_storage` stay false. `authority_subject` is omitted; the payload uses `self`. Replay is 200. A second restore is 404. Extra query on the restore POST is 404. Backup verification, approval decision, vault file bytes, and live storage stay later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
 ## DEC-063 — Project Vault archive metadata on `/app/vault`
 
 Local sandbox only. Artisan create/GET-after-POST and DRAFT status transitions on existing tables are exhausted. This slice adds unused vault metadata on existing `vault_archives` tables: archive a private document with a reason, list archives, and open an archive by id. GET-after-POST opens the created archive. `file_uploaded` and `live_storage` stay false. `authority_subject` is omitted; the payload uses `self`. Empty reason is 400. Unknown archive is 404. Extra query on the archive POST is 404. Restore, backup bytes, and live storage stay later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.

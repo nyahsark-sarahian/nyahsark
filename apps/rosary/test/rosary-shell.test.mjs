@@ -407,6 +407,17 @@ test('Rosary memorial handoff records an uncharged Offertory intent', async () =
     assert.equal(reloaded.selectedMemorial.memorial_id, recorded.selectedMemorial.memorial_id);
     const blank = await shell.openMemorial('');
     assert.equal(blank.phase, 'empty');
+    const settings = await shell.openSettings();
+    assert.equal(settings.route, 'settings');
+    assert.equal(settings.settings.preferred_language, 'en');
+    assert.equal(settings.settings.live_email, false);
+    assert.equal(settings.settings.hebrew_yiddish_approved, false);
+    const saved = await shell.saveSettings();
+    assert.equal(saved.route, 'settings');
+    assert.equal(saved.settings.reminders.channel, 'NONE');
+    assert.equal(saved.settings.preferred_language, 'en');
+    const reloadedSettings = await shell.openSettings();
+    assert.equal(reloadedSettings.settings.account_id, saved.settings.account_id);
   } finally {
     api.close();
   }

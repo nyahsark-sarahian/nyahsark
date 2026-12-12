@@ -101,6 +101,33 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     },
     getEvent(eventId) {
       return json(`/api/myworks/events/${encodeURIComponent(eventId)}`);
+    },
+    getSettings() {
+      return json('/api/myworks/settings');
+    },
+    listCharityIntents() {
+      return json('/api/myworks/charity-intents');
+    },
+    getCharityIntent(charityId) {
+      return json(`/api/myworks/charity-intents/${encodeURIComponent(charityId)}`);
+    },
+    createCharityIntent({requestId, amountCents = 100}) {
+      return json('/api/myworks/charity-intents', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId, amount_cents: amountCents})
+      });
+    },
+    listQuestions() {
+      return json('/api/myworks/questions');
+    },
+    getQuestion(questionId) {
+      return json(`/api/myworks/questions/${encodeURIComponent(questionId)}`);
+    },
+    createQuestion({requestId, questionText}) {
+      return json('/api/myworks/questions', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId, question_text: questionText})
+      });
     }
   };
 }

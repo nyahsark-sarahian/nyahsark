@@ -90,6 +90,7 @@ export default function App() {
             <PrimaryButton label="Supported matrix" onPress={() => run(() => shell.openCapabilities())} />
             <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
             <PrimaryButton label="Memorial handoff" onPress={() => run(() => shell.openMemorials())} />
+            <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -422,6 +423,22 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All memorials" onPress={() => run(() => shell.openMemorials())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'settings' ? (
+          <>
+            <Body>Language and reminder preferences. Delivery stays off.</Body>
+            <Muted>{view.status}</Muted>
+            {view.settings ? (
+              <Card
+                title={`Language: ${view.settings.preferred_language || 'en'}`}
+                meta={`Channel: ${view.settings.reminders?.channel || 'NONE'} · live email: false · Hebrew/Yiddish approved: false`}
+              />
+            ) : null}
+            <PrimaryButton label="Save delivery-off settings" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Reload account settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

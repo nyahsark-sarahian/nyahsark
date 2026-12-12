@@ -77,6 +77,8 @@ export function createOffertoryShell({client, session} = {}) {
   let resources = [];
   let selectedResource = null;
   let preferences = null;
+  let memorials = [];
+  let selectedMemorial = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -110,6 +112,8 @@ export function createOffertoryShell({client, session} = {}) {
       case 'resources': return 'No informational parish notice is published yet.';
       case 'resource': return 'Choose an informational parish notice first.';
       case 'preferences': return 'Save a home parish first. Visibility stays PRIVATE.';
+      case 'memorials': return 'No uncharged memorial contribution is recorded yet.';
+      case 'memorial': return 'Record an uncharged memorial contribution first.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -147,6 +151,8 @@ export function createOffertoryShell({client, session} = {}) {
     resources = [];
     selectedResource = null;
     preferences = null;
+    memorials = [];
+    selectedMemorial = null;
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -205,6 +211,8 @@ export function createOffertoryShell({client, session} = {}) {
       resources,
       selectedResource,
       preferences,
+      memorials,
+      selectedMemorial,
       canOpenLastConfirmation: Boolean(confirmation?.donor_reference),
       emptyLabel: emptyLabel(),
       error,
@@ -1037,6 +1045,34 @@ export function createOffertoryShell({client, session} = {}) {
         status = 'Pastoral request submitted for human routing. No payment. Not dispatched.';
       });
     },
+    async submitPastoralOnBehalf() {
+      return run(async () => {
+        const text = String(pastoralNotes || '').trim();
+        if (!text) throw new Error('Describe the request before submitting.');
+        const category = PASTORAL_CATEGORY[pastoralKind];
+        if (!category) throw new Error('Pastoral kind is invalid.');
+        route = 'pastoral-request';
+        const created = rejectPastoralPromise(await client.createPastoralRequest({
+          requestId: newRequestId('ofr'),
+          category,
+          summary: text,
+          forSelf: false,
+          authorityNote: 'Requesting for a household member with their consent. No payment. Not dispatched.'
+        }));
+        if (created.for_self) throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        pastoralNotes = '';
+        const listed = await client.listPastoralRequests();
+        pastoralRequests = Array.isArray(listed.items) ? listed.items : [created];
+        if (listed.dispatch || listed.payment_fields || listed.donation_prerequisite) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        selectedPastoral = rejectPastoralPromise(await client.getPastoralRequest(created.request_id));
+        if (selectedPastoral.for_self) throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        route = 'pastoral-request';
+        phase = 'success';
+        status = 'Pastoral request for another person submitted for human routing. No payment. Not dispatched.';
+      });
+    },
     async openPastoralRequest(requestId) {
       return run(async () => {
         route = 'pastoral-request';
@@ -1113,6 +1149,67 @@ export function createOffertoryShell({client, session} = {}) {
         status = preferences.home_parish_id
           ? 'Privacy stays PRIVATE. Home parish is a preference, not canonical registration. No live email.'
           : 'Save a home parish first. Visibility stays PRIVATE.';
+      });
+    },
+    async openMemorials() {
+      return run(async () => {
+        route = 'memorials';
+        const listed = rejectCharged(await client.listMemorials());
+        memorials = Array.isArray(listed.items) ? listed.items : [];
+        if (listed.charged || listed.live_email) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        phase = memorials.length ? 'success' : 'empty';
+        status = memorials.length
+          ? 'Uncharged memorial contributions. Dedication stays PRIVATE. Nothing was charged.'
+          : 'No uncharged memorial contribution is recorded yet.';
+      });
+    },
+    async submitMemorial() {
+      return run(async () => {
+        route = 'memorial';
+        const amountCents = selectedFundId ? parseAmountToCents(amountText) : 100;
+        if (selectedFundId && amountCents == null) throw new Error('Enter an amount of at least $1.00.');
+        const created = rejectCharged(await client.createMemorial({
+          requestId: newRequestId('ofr'),
+          fundId: selectedFundId || undefined,
+          amountCents: amountCents == null ? 100 : amountCents
+        }));
+        if (created.charged || created.live_email || created.dedication_visibility && created.dedication_visibility !== 'PRIVATE') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        const listed = rejectCharged(await client.listMemorials());
+        memorials = Array.isArray(listed.items) ? listed.items : [];
+        selectedMemorial = rejectCharged(await client.getMemorial(created.memorial_id || created.intent_id));
+        if (selectedMemorial.charged || selectedMemorial.live_email) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        route = 'memorial';
+        phase = 'success';
+        status = 'Uncharged memorial contribution recorded. Dedication stays PRIVATE. Nothing was charged.';
+      });
+    },
+    async openMemorial(memorialId) {
+      return run(async () => {
+        route = 'memorial';
+        const value = memorialId == null
+          ? String(selectedMemorial?.memorial_id || selectedMemorial?.intent_id || '').trim()
+          : String(memorialId || '').trim();
+        if (!value) {
+          selectedMemorial = null;
+          phase = 'empty';
+          status = 'Record an uncharged memorial contribution first.';
+          return;
+        }
+        selectedMemorial = rejectCharged(await client.getMemorial(value));
+        if (selectedMemorial.dedication_visibility && selectedMemorial.dedication_visibility !== 'PRIVATE') {
+          throw new Error('Offertory app refused a public home-parish listing.');
+        }
+        route = 'memorial';
+        phase = selectedMemorial?.memorial_id || selectedMemorial?.intent_id ? 'success' : 'empty';
+        status = selectedMemorial?.memorial_id || selectedMemorial?.intent_id
+          ? 'Uncharged memorial contribution. Dedication stays PRIVATE. Nothing was charged.'
+          : 'Record an uncharged memorial contribution first.';
       });
     },
     async submitGiveIntent() {

@@ -107,6 +107,7 @@ export function createRosaryShell({session, client} = {}) {
   let groupName = 'Local prayer circle';
   let memorials = [];
   let selectedMemorial = null;
+  let settings = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -128,6 +129,7 @@ export function createRosaryShell({session, client} = {}) {
       case 'device': return 'Choose a recorded device first.';
       case 'memorials': return 'No Offertory memorial handoff is recorded yet.';
       case 'memorial': return 'Record an uncharged memorial handoff first.';
+      case 'settings': return 'Sign in to load language and reminder preferences. Delivery stays off.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -148,6 +150,7 @@ export function createRosaryShell({session, client} = {}) {
     selectedDevice = null;
     memorials = [];
     selectedMemorial = null;
+    settings = null;
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -191,6 +194,7 @@ export function createRosaryShell({session, client} = {}) {
       selectedDevice,
       memorials,
       selectedMemorial,
+      settings,
       groupName,
       emptyLabel: emptyLabel(),
       hardware: {
@@ -801,6 +805,43 @@ export function createRosaryShell({session, client} = {}) {
         status = selectedMemorial?.memorial_id || selectedMemorial?.intent_id
           ? 'Uncharged Offertory memorial handoff. No payment is attempted.'
           : 'Record an uncharged memorial handoff first.';
+      });
+    },
+    async openSettings() {
+      return run(async () => {
+        route = 'settings';
+        settings = await client.getSettings();
+        if (settings.live_email || settings.delivery_guaranteed || settings.hardware || settings.hebrew_yiddish_approved) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (settings.reminders?.channel && settings.reminders.channel !== 'NONE') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        account = account
+          ? {...account, preferred_language: settings.preferred_language || account.preferred_language}
+          : account;
+        reminders = settings.reminders || reminders;
+        phase = settings?.account_id || settings?.preferred_language ? 'success' : 'empty';
+        status = settings?.preferred_language
+          ? `Language ${settings.preferred_language}. Reminder delivery stays off. Hebrew and Yiddish stay unapproved.`
+          : 'Sign in to load language and reminder preferences. Delivery stays off.';
+      });
+    },
+    async saveSettings() {
+      return run(async () => {
+        route = 'settings';
+        const saved = await client.saveSettings({requestId: newRequestId('ros')});
+        if (saved.live_email || saved.delivery_guaranteed || saved.hardware || saved.reminders?.channel !== 'NONE') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        settings = await client.getSettings();
+        if (settings.live_email || settings.delivery_guaranteed || settings.hardware || settings.hebrew_yiddish_approved) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        reminders = settings.reminders || reminders;
+        route = 'settings';
+        phase = 'success';
+        status = `Language ${settings.preferred_language || 'en'} saved with delivery off. No live email.`;
       });
     },
     resumePray() {

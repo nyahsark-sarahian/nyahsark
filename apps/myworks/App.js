@@ -89,6 +89,8 @@ export default function App() {
             <PrimaryButton label="Reload profile" onPress={() => run(() => shell.refreshProfile())} />
             <PrimaryButton label="Learn" onPress={() => run(() => shell.openLearn())} />
             <PrimaryButton label="Parish events" onPress={() => run(() => shell.openEvents())} />
+            <PrimaryButton label="Charity programs" onPress={() => run(() => shell.openDonate())} />
+            <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -333,7 +335,7 @@ export default function App() {
 
         {view.route === 'learn' ? (
           <>
-            <Body>Learn</Body>
+            <Body>Learn. Theological questions stay under human review.</Body>
             <Muted>{view.status}</Muted>
             {view.learn.map((item) => (
               <Card
@@ -344,6 +346,23 @@ export default function App() {
                 accessibilityHint="Open published resource"
               />
             ))}
+            {(view.questions || []).map((item) => (
+              <Card
+                key={item.question_id || item.intention_id}
+                title={item.question_text}
+                meta={`${item.moderation_state || 'PENDING_REVIEW'} · autonomous: false`}
+                onPress={() => run(() => shell.openQuestion(item.question_id || item.intention_id))}
+                accessibilityHint="Open theological question"
+              />
+            ))}
+            <Field
+              label="Theological question"
+              value={view.questionText}
+              onChangeText={(value) => setView({...shell.setQuestionText(value)})}
+              placeholder="Human review only. No autonomous answer."
+            />
+            <PrimaryButton label="Submit theological question" onPress={() => run(() => shell.submitQuestion())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Reload learn" onPress={() => run(() => shell.openLearn())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
@@ -479,6 +498,84 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All parish events" onPress={() => run(() => shell.openEvents())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'settings' ? (
+          <>
+            <Body>Lay profile settings. Language stays English until Hebrew and Yiddish are approved.</Body>
+            <Muted>{view.status}</Muted>
+            {view.settings ? (
+              <Card
+                title={view.settings.display_name}
+                meta={`Language: ${view.settings.preferred_language || 'en'} · privacy: ${view.settings.privacy_level || 'PRIVATE'} · Hebrew/Yiddish approved: false`}
+              />
+            ) : null}
+            <PrimaryButton label="Reload account settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'donate' ? (
+          <>
+            <Body>Uncharged Offertory charity handoff. No payment instrument is stored here.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.charityIntents || []).map((item) => (
+              <Card
+                key={item.charity_id || item.intent_id}
+                title={item.donor_reference || item.charity_id}
+                meta={`${item.visibility || 'NAMED'} · charged: false`}
+                onPress={() => run(() => shell.openCharityIntent(item.charity_id || item.intent_id))}
+                accessibilityHint="Open charity handoff"
+              />
+            ))}
+            <PrimaryButton label="Record uncharged charity handoff" onPress={() => run(() => shell.submitCharityIntent())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Reload charity programs" onPress={() => run(() => shell.openDonate())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'donation' ? (
+          <>
+            <Body>Uncharged Offertory charity handoff. No payment is attempted.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedCharity ? (
+              <Card
+                title={view.selectedCharity.donor_reference || view.selectedCharity.charity_id}
+                meta={`${view.selectedCharity.visibility || 'NAMED'} · charged: false · dispatch: false`}
+              />
+            ) : null}
+            {view.selectedCharity?.charity_id || view.selectedCharity?.intent_id ? (
+              <PrimaryButton
+                label="Reload charity handoff"
+                onPress={() => run(() => shell.openCharityIntent(view.selectedCharity.charity_id || view.selectedCharity.intent_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All charity programs" onPress={() => run(() => shell.openDonate())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'question' ? (
+          <>
+            <Body>Theological question. Human review. No autonomous answer.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedQuestion ? (
+              <Card
+                title={view.selectedQuestion.question_text}
+                meta={`${view.selectedQuestion.moderation_state || 'PENDING_REVIEW'} · autonomous: false · human review: true`}
+              />
+            ) : null}
+            {view.selectedQuestion?.question_id || view.selectedQuestion?.intention_id ? (
+              <PrimaryButton
+                label="Reload theological question"
+                onPress={() => run(() => shell.openQuestion(view.selectedQuestion.question_id || view.selectedQuestion.intention_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Learn" onPress={() => run(() => shell.openLearn())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}

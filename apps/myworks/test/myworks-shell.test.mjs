@@ -358,6 +358,34 @@ test('MyWorks events list published parish activities', async () => {
     assert.equal(opened.selectedEvent.dispatch, false);
     const empty = await shell.openEvent('');
     assert.equal(empty.phase, 'empty');
+    const settings = await shell.openSettings();
+    assert.equal(settings.route, 'settings');
+    assert.equal(settings.settings.preferred_language, 'en');
+    assert.equal(settings.settings.privacy_level, 'PRIVATE');
+    assert.equal(settings.settings.hebrew_yiddish_approved, false);
+    const donate = await shell.openDonate();
+    assert.equal(donate.route, 'donate');
+    const charity = await shell.submitCharityIntent();
+    assert.equal(charity.route, 'donation');
+    assert.equal(charity.selectedCharity.charged, false);
+    assert.equal(charity.selectedCharity.charity_handoff, true);
+    const reloadedCharity = await shell.openCharityIntent(charity.selectedCharity.charity_id);
+    assert.equal(reloadedCharity.selectedCharity.charity_id, charity.selectedCharity.charity_id);
+    const emptyCharity = await shell.openCharityIntent('');
+    assert.equal(emptyCharity.phase, 'empty');
+    await shell.openLearn();
+    shell.setQuestionText('What is a corporal work of mercy?');
+    const question = await shell.submitQuestion();
+    assert.equal(question.route, 'question');
+    assert.equal(question.selectedQuestion.autonomous_answer, false);
+    assert.equal(question.selectedQuestion.human_review, true);
+    assert.equal(question.selectedQuestion.privacy_scope, 'PARISH_MODERATED');
+    const reloadedQuestion = await shell.openQuestion(question.selectedQuestion.question_id);
+    assert.equal(reloadedQuestion.selectedQuestion.question_id, question.selectedQuestion.question_id);
+    const emptyQuestion = await shell.openQuestion('');
+    assert.equal(emptyQuestion.phase, 'empty');
+    const learnAgain = await shell.openLearn();
+    assert.ok(learnAgain.questions.some((item) => item.question_id === question.selectedQuestion.question_id));
   } finally {
     api.close();
   }

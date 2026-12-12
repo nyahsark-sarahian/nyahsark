@@ -133,6 +133,20 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         method: 'POST',
         body: JSON.stringify({request_id: requestId, amount_cents: amountCents})
       });
+    },
+    getSettings() {
+      return json('/api/rosary/settings');
+    },
+    saveSettings({requestId, localHour = 8, timezone = 'America/New_York'}) {
+      return json('/api/rosary/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          local_hour: localHour,
+          timezone,
+          channel: 'NONE'
+        })
+      });
     }
   };
 }

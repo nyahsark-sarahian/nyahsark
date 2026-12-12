@@ -439,6 +439,97 @@ export async function createLocalOffertoryApi() {
   return createLocalNativeApi();
 }
 
+async function firstEligibleOffertoryFund(database) {
+  return database.prepare(
+    `SELECT f.id FROM offertory_funds f
+     JOIN offertory_parishes p ON p.id=f.parish_id
+     WHERE f.status='ACTIVE' AND p.giving_eligible=1
+     ORDER BY f.created_at ASC,f.id ASC LIMIT 1`
+  ).first();
+}
+
+async function createUnchargedHandoffIntent(database, actor, body, extra = {}) {
+  const fundId = typeof body.fund_id === 'string' && body.fund_id.trim()
+    ? body.fund_id.trim()
+    : (await firstEligibleOffertoryFund(database))?.id;
+  if (!fundId) throw new HttpError(409, 'No giving-eligible Offertory fund is recorded');
+  const created = await createOffertoryDonationIntent(database, {
+    requestId: body.request_id,
+    fundId,
+    amountCents: Number.isSafeInteger(body.amount_cents) ? body.amount_cents : 100,
+    visibility: 'NAMED'
+  }, actor);
+  return {
+    ...created,
+    charged: false,
+    payment_attempted: false,
+    live_email: false,
+    ...extra
+  };
+}
+
+async function getUnchargedHandoffIntent(database, actor, intentId, extra = {}, notFound = 'Donation handoff not found') {
+  const row = await database.prepare(
+    `SELECT id,parish_id,fund_id,donor_reference,visibility,amount_cents,currency_code,status,payment_attempted,created_at
+     FROM offertory_donation_intents WHERE id=? AND donor_subject=?`
+  ).bind(intentId, actor.subject).first();
+  if (!row) throw new HttpError(404, notFound);
+  return {
+    intent_id: row.id,
+    parish_id: row.parish_id,
+    fund_id: row.fund_id,
+    donor_reference: row.donor_reference,
+    visibility: row.visibility,
+    amount_cents: Number(row.amount_cents),
+    currency_code: row.currency_code,
+    status: row.status,
+    payment_attempted: Number(row.payment_attempted) === 1,
+    charged: false,
+    live_email: false,
+    created_at: Number(row.created_at),
+    ...extra
+  };
+}
+
+function overlayQuestion(row) {
+  return {
+    question_id: row.id || row.intention_id,
+    intention_id: row.id || row.intention_id,
+    question_text: row.intention_text || row.question_text,
+    privacy_scope: row.privacy_scope,
+    moderation_state: row.moderation_state,
+    consent_recorded: row.consent_recorded === 1 || row.consent_recorded === true,
+    faith_scope: 'CATHOLIC',
+    theological_question: true,
+    autonomous_answer: false,
+    human_review: true,
+    dispatch: false,
+    live_email: false,
+    created_at: row.created_at == null ? undefined : Number(row.created_at)
+  };
+}
+
+async function rosarySettingsBundle(database, actor) {
+  const account = await getRosaryAccount(database, actor.subject);
+  const reminders = await getRosaryReminderPreferences(database, account.account_id);
+  return {
+    account_id: account.account_id,
+    preferred_language: account.preferred_language || 'en',
+    faith_scope: account.faith_scope || 'CATHOLIC',
+    reminders: {
+      ...reminders,
+      live_email: false,
+      delivery_guaranteed: false,
+      channel: reminders.channel || 'NONE',
+      enabled: false
+    },
+    live_email: false,
+    delivery_guaranteed: false,
+    hardware: false,
+    hebrew_yiddish_approved: false
+  };
+}
+
 async function handleOffertory(DB, request, url) {
   if (request.method === 'GET' && url.pathname === '/api/offertory/parishes') {
     const allowed = new Set(['q', 'country']);
@@ -906,6 +997,53 @@ async function handleOffertory(DB, request, url) {
       charged: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/memorial-intents') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const created = await createUnchargedHandoffIntent(DB, actor, body, {
+      memorial_id: undefined,
+      memorial_handoff: true,
+      memorial_dedication: true,
+      dedication_visibility: 'PRIVATE'
+    });
+    return json({
+      ...created,
+      memorial_id: created.intent_id,
+      memorial_handoff: true,
+      memorial_dedication: true,
+      dedication_visibility: 'PRIVATE'
+    }, created.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/memorial-intents') {
+    const actor = memberActor(request);
+    const listed = await listOffertoryDonationIntents(DB, actor.subject);
+    return json({
+      memorial_handoff: true,
+      memorial_dedication: true,
+      dedication_visibility: 'PRIVATE',
+      charged: false,
+      live_email: false,
+      items: listed.items.map((item) => ({
+        ...item,
+        memorial_id: item.intent_id,
+        memorial_handoff: true,
+        memorial_dedication: true,
+        dedication_visibility: 'PRIVATE',
+        charged: false,
+        live_email: false
+      }))
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const memorialGet = /^\/api\/offertory\/memorial-intents\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && memorialGet) {
+    const actor = memberActor(request);
+    return json(await getUnchargedHandoffIntent(DB, actor, decodeURIComponent(memorialGet[1]), {
+      memorial_id: decodeURIComponent(memorialGet[1]),
+      memorial_handoff: true,
+      memorial_dedication: true,
+      dedication_visibility: 'PRIVATE'
+    }, 'Memorial contribution not found'), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   return null;
 }
 
@@ -1059,6 +1197,28 @@ async function handleRosary(DB, request, url) {
       ...(Number.isInteger(body.quiet_hours_end) ? {quietHoursEnd: body.quiet_hours_end} : {})
     }, actor);
     return json({...saved, live_email: false, delivery_guaranteed: false}, saved.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/rosary/settings') {
+    const actor = memberActor(request);
+    return json(await rosarySettingsBundle(DB, actor));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/rosary/settings') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.channel && body.channel !== 'NONE') throw new HttpError(400, 'Rosary app refuses live reminder channels');
+    const account = await getRosaryAccount(DB, actor.subject);
+    await upsertRosaryReminderPreferences(DB, {
+      requestId: body.request_id,
+      accountId: account.account_id,
+      enabled: false,
+      cadence: 'CUSTOM_OFF',
+      localHour: Number.isInteger(body.local_hour) ? body.local_hour : 8,
+      timezone: body.timezone || 'America/New_York',
+      channel: 'NONE',
+      ...(Number.isInteger(body.quiet_hours_start) ? {quietHoursStart: body.quiet_hours_start} : {}),
+      ...(Number.isInteger(body.quiet_hours_end) ? {quietHoursEnd: body.quiet_hours_end} : {})
+    }, actor);
+    return json(await rosarySettingsBundle(DB, actor), 200);
   }
   if (request.method === 'GET' && url.pathname === '/api/rosary/groups') {
     const actor = memberActor(request);
@@ -1438,7 +1598,11 @@ async function handleMyWorks(DB, request, url) {
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/intentions') {
     const actor = memberActor(request);
-    return json(await listMyWorksPrayerIntentions(DB, actor.subject, actor));
+    const listed = await listMyWorksPrayerIntentions(DB, actor.subject, actor);
+    return json({
+      ...listed,
+      items: listed.items.filter((item) => item.privacy_scope === 'PRIVATE')
+    });
   }
   if (request.method === 'POST' && url.pathname === '/api/myworks/intentions') {
     const actor = memberActor(request);
@@ -1590,6 +1754,100 @@ async function handleMyWorks(DB, request, url) {
       dispatch: false,
       live_email: false
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/settings') {
+    const actor = memberActor(request);
+    const profile = await getMyWorksProfile(DB, actor.subject);
+    return json({
+      ...profile,
+      preferred_language: profile.preferred_language || 'en',
+      privacy_level: 'PRIVATE',
+      live_email: false,
+      dispatch: false,
+      hebrew_yiddish_approved: false
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/myworks/charity-intents') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const created = await createUnchargedHandoffIntent(DB, actor, body, {
+      charity_handoff: true
+    });
+    return json({
+      ...created,
+      charity_id: created.intent_id,
+      charity_handoff: true
+    }, created.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/charity-intents') {
+    const actor = memberActor(request);
+    const listed = await listOffertoryDonationIntents(DB, actor.subject);
+    return json({
+      charity_handoff: true,
+      charged: false,
+      live_email: false,
+      dispatch: false,
+      items: listed.items.map((item) => ({
+        ...item,
+        charity_id: item.intent_id,
+        charity_handoff: true,
+        charged: false,
+        live_email: false,
+        dispatch: false
+      }))
+    });
+  }
+  const charityGet = /^\/api\/myworks\/charity-intents\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && charityGet) {
+    const actor = memberActor(request);
+    const id = decodeURIComponent(charityGet[1]);
+    return json(await getUnchargedHandoffIntent(DB, actor, id, {
+      charity_id: id,
+      charity_handoff: true,
+      dispatch: false
+    }, 'Charity handoff not found'));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/myworks/questions') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const created = await createMyWorksPrayerIntention(DB, {
+      requestId: body.request_id,
+      intentionText: body.question_text,
+      consentRecorded: true,
+      privacyScope: 'PARISH_MODERATED'
+    }, actor);
+    return json(overlayQuestion({
+      ...created,
+      id: created.intention_id,
+      intention_text: created.intention_text
+    }), created.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/questions') {
+    const actor = memberActor(request);
+    const listed = await listMyWorksPrayerIntentions(DB, actor.subject, actor);
+    return json({
+      autonomous_answer: false,
+      human_review: true,
+      dispatch: false,
+      live_email: false,
+      items: listed.items
+        .filter((item) => item.privacy_scope === 'PARISH_MODERATED')
+        .map((item) => overlayQuestion({
+          ...item,
+          id: item.intention_id,
+          consent_recorded: item.consent_recorded
+        }))
+    });
+  }
+  const questionGet = /^\/api\/myworks\/questions\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && questionGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,owner_subject,intention_text,privacy_scope,moderation_state,consent_recorded,faith_scope,created_at
+       FROM myworks_prayer_intentions WHERE id=? AND owner_subject=? AND privacy_scope='PARISH_MODERATED'`
+    ).bind(decodeURIComponent(questionGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Theological question not found');
+    return json(overlayQuestion(row));
   }
   const testimonyGet = /^\/api\/myworks\/testimonies\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && testimonyGet) {

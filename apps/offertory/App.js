@@ -76,6 +76,7 @@ export default function App() {
             <PrimaryButton label="Pastoral intake" onPress={() => setView({...shell.openPastoral()})} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Parish resources" onPress={() => run(() => shell.openResources())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Privacy preferences" onPress={() => run(() => shell.openPreferences())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Memorial contributions" onPress={() => run(() => shell.openMemorials())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"
@@ -138,6 +139,7 @@ export default function App() {
                 />
                 <PrimaryButton label="Record uncharged give-intent" onPress={() => run(() => shell.submitGiveIntent())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record named uncharged intent" onPress={() => run(() => shell.submitNamedIntent())} disabled={view.phase === 'loading'} />
+                <PrimaryButton label="Record uncharged memorial contribution" onPress={() => run(() => shell.submitMemorial())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record uncharged monthly plan" onPress={() => run(() => shell.createRecurringPlan())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record uncharged weekly plan" onPress={() => run(() => shell.createWeeklyPlan())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record uncharged daily plan" onPress={() => run(() => shell.createDailyPlan())} disabled={view.phase === 'loading'} />
@@ -661,6 +663,7 @@ export default function App() {
               placeholder="Minimal context. No confession content."
             />
             <PrimaryButton label="Submit pastoral request" onPress={() => run(() => shell.submitPastoral())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitPastoralOnBehalf())} disabled={view.phase === 'loading'} />
             {(view.pastoralRequests || []).map((item) => (
               <Card
                 key={item.request_id}
@@ -682,7 +685,7 @@ export default function App() {
             {view.selectedPastoral ? (
               <Card
                 title={view.selectedPastoral.category}
-                meta={`${view.selectedPastoral.status} · dispatch: false · payment fields: false`}
+                meta={`${view.selectedPastoral.status} · for self: ${String(view.selectedPastoral.for_self !== false)} · dispatch: false · payment fields: false`}
               />
             ) : null}
             {view.selectedPastoral?.request_id ? (
@@ -757,6 +760,47 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Reload privacy preferences" onPress={() => run(() => shell.openPreferences())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'memorials' ? (
+          <>
+            <Body>Uncharged memorial contributions. Dedication stays PRIVATE.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.memorials || []).map((item) => (
+              <Card
+                key={item.memorial_id || item.intent_id}
+                title={item.donor_reference || item.memorial_id}
+                meta={`${item.visibility || 'NAMED'} · dedication: PRIVATE · charged: false`}
+                onPress={() => run(() => shell.openMemorial(item.memorial_id || item.intent_id))}
+                accessibilityHint="Open memorial contribution"
+              />
+            ))}
+            <PrimaryButton label="Record uncharged memorial contribution" onPress={() => run(() => shell.submitMemorial())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Reload memorial contributions" onPress={() => run(() => shell.openMemorials())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'memorial' ? (
+          <>
+            <Body>Uncharged memorial contribution. Dedication stays PRIVATE.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedMemorial ? (
+              <Card
+                title={view.selectedMemorial.donor_reference || view.selectedMemorial.memorial_id}
+                meta={`${view.selectedMemorial.visibility || 'NAMED'} · ${(Number(view.selectedMemorial.amount_cents || 0) / 100).toFixed(2)} · charged: false`}
+              />
+            ) : null}
+            {view.selectedMemorial?.memorial_id || view.selectedMemorial?.intent_id ? (
+              <PrimaryButton
+                label="Reload memorial contribution"
+                onPress={() => run(() => shell.openMemorial(view.selectedMemorial.memorial_id || view.selectedMemorial.intent_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All memorial contributions" onPress={() => run(() => shell.openMemorials())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

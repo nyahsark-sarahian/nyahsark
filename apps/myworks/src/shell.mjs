@@ -39,6 +39,12 @@ export function createMyWorksShell({session, client} = {}) {
   let selectedTestimony = null;
   let events = [];
   let selectedEvent = null;
+  let settings = null;
+  let charityIntents = [];
+  let selectedCharity = null;
+  let questionText = '';
+  let questions = [];
+  let selectedQuestion = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -65,6 +71,10 @@ export function createMyWorksShell({session, client} = {}) {
       case 'testimony': return 'Choose a published testimony first.';
       case 'events': return 'No published parish activity or ministry announcement yet.';
       case 'event': return 'Choose a published parish activity first.';
+      case 'settings': return 'Create a lay profile first.';
+      case 'donate': return 'No uncharged Offertory charity handoff is recorded yet.';
+      case 'donation': return 'Record an uncharged charity handoff first.';
+      case 'question': return 'Submit a safeguarded theological question first.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -92,6 +102,12 @@ export function createMyWorksShell({session, client} = {}) {
     selectedTestimony = null;
     events = [];
     selectedEvent = null;
+    settings = null;
+    charityIntents = [];
+    selectedCharity = null;
+    questionText = '';
+    questions = [];
+    selectedQuestion = null;
     notes = '';
     intentionText = '';
   }
@@ -138,6 +154,12 @@ export function createMyWorksShell({session, client} = {}) {
       selectedTestimony,
       events,
       selectedEvent,
+      settings,
+      charityIntents,
+      selectedCharity,
+      questionText,
+      questions,
+      selectedQuestion,
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -192,6 +214,10 @@ export function createMyWorksShell({session, client} = {}) {
     },
     setIntentionText(value) {
       intentionText = value;
+      return view();
+    },
+    setQuestionText(value) {
+      questionText = value;
       return view();
     },
     setCity(value) {
@@ -566,11 +592,16 @@ export function createMyWorksShell({session, client} = {}) {
         route = 'learn';
         const payload = await client.listLearn();
         learn = Array.isArray(payload.items) ? payload.items : [];
+        const asked = await client.listQuestions();
+        questions = Array.isArray(asked.items) ? asked.items : [];
+        if (asked.autonomous_answer || asked.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'learn';
-        phase = learn.length ? 'success' : 'empty';
-        status = learn.length
-          ? 'Published educational resources only.'
-          : 'No published resource yet.';
+        phase = learn.length || questions.length || questionText.trim() ? 'success' : 'empty';
+        status = learn.length || questions.length
+          ? 'Published educational resources. Theological questions stay under human review. No autonomous answer.'
+          : 'No published resource yet. You can still submit a safeguarded question.';
       });
     },
     async openLearnDetail(resourceId) {
@@ -650,6 +681,126 @@ export function createMyWorksShell({session, client} = {}) {
         status = selectedEvent?.event_id
           ? 'Published parish activity. Not dispatched. No live email.'
           : 'Choose a published parish activity first.';
+      });
+    },
+    async openSettings() {
+      return run(async () => {
+        route = 'settings';
+        settings = await client.getSettings();
+        profile = settings;
+        if (settings.dispatch || settings.live_email || settings.hebrew_yiddish_approved) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (settings.privacy_level && settings.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
+        route = 'settings';
+        phase = settings?.profile_id ? 'success' : 'empty';
+        status = settings?.profile_id
+          ? `Language ${settings.preferred_language || 'en'}. Profile stays PRIVATE. Hebrew and Yiddish stay unapproved.`
+          : 'Create a lay profile first.';
+      });
+    },
+    async openDonate() {
+      return run(async () => {
+        route = 'donate';
+        const listed = await client.listCharityIntents();
+        charityIntents = Array.isArray(listed.items) ? listed.items : [];
+        if (listed.charged || listed.live_email || listed.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        phase = charityIntents.length ? 'success' : 'empty';
+        status = charityIntents.length
+          ? 'Uncharged Offertory charity handoff. No payment instrument is stored here.'
+          : 'No uncharged Offertory charity handoff is recorded yet.';
+      });
+    },
+    async submitCharityIntent() {
+      return run(async () => {
+        route = 'donation';
+        const created = await client.createCharityIntent({requestId: newRequestId('myw')});
+        if (created.charged || created.live_email || created.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        const listed = await client.listCharityIntents();
+        charityIntents = Array.isArray(listed.items) ? listed.items : [];
+        selectedCharity = await client.getCharityIntent(created.charity_id || created.intent_id);
+        if (selectedCharity.charged || selectedCharity.live_email || selectedCharity.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'donation';
+        phase = 'success';
+        status = 'Uncharged Offertory charity handoff recorded. No payment instrument is stored here.';
+      });
+    },
+    async openCharityIntent(charityId) {
+      return run(async () => {
+        route = 'donation';
+        const value = charityId == null
+          ? String(selectedCharity?.charity_id || selectedCharity?.intent_id || '').trim()
+          : String(charityId || '').trim();
+        if (!value) {
+          selectedCharity = null;
+          phase = 'empty';
+          status = 'Record an uncharged charity handoff first.';
+          return;
+        }
+        selectedCharity = await client.getCharityIntent(value);
+        if (selectedCharity.charged || selectedCharity.live_email || selectedCharity.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'donation';
+        phase = selectedCharity?.charity_id || selectedCharity?.intent_id ? 'success' : 'empty';
+        status = selectedCharity?.charity_id || selectedCharity?.intent_id
+          ? 'Uncharged Offertory charity handoff. No payment instrument is stored here.'
+          : 'Record an uncharged charity handoff first.';
+      });
+    },
+    async submitQuestion() {
+      return run(async () => {
+        const text = String(questionText || '').trim();
+        if (!text) throw new Error('Write a question before submitting.');
+        route = 'question';
+        const created = await client.createQuestion({
+          requestId: newRequestId('myw'),
+          questionText: text
+        });
+        if (created.autonomous_answer || created.dispatch || !created.human_review) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        questionText = '';
+        const listed = await client.listQuestions();
+        questions = Array.isArray(listed.items) ? listed.items : [];
+        selectedQuestion = await client.getQuestion(created.question_id || created.intention_id);
+        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'question';
+        phase = 'success';
+        status = 'Theological question queued for human review. No autonomous answer.';
+      });
+    },
+    async openQuestion(questionId) {
+      return run(async () => {
+        route = 'question';
+        const value = questionId == null
+          ? String(selectedQuestion?.question_id || selectedQuestion?.intention_id || '').trim()
+          : String(questionId || '').trim();
+        if (!value) {
+          selectedQuestion = null;
+          phase = 'empty';
+          status = 'Submit a safeguarded theological question first.';
+          return;
+        }
+        selectedQuestion = await client.getQuestion(value);
+        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'question';
+        phase = selectedQuestion?.question_id || selectedQuestion?.intention_id ? 'success' : 'empty';
+        status = selectedQuestion?.question_id || selectedQuestion?.intention_id
+          ? 'Theological question. Human review. No autonomous answer.'
+          : 'Submit a safeguarded theological question first.';
       });
     },
     async refreshProfile() {

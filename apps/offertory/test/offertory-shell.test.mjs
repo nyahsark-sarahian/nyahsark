@@ -541,6 +541,13 @@ test('Offertory pastoral intake persists without payment fields', async () => {
     assert.equal(empty.phase, 'empty');
     const missing = await shell.openPastoralRequest('missing-pastoral-0001');
     assert.equal(missing.phase, 'error');
+    shell.setPastoralNotes('Requesting Communion for a household member with consent.');
+    const onBehalf = await shell.submitPastoralOnBehalf();
+    assert.equal(onBehalf.route, 'pastoral-request');
+    assert.equal(onBehalf.selectedPastoral.for_self, false);
+    assert.equal(onBehalf.selectedPastoral.payment_fields, false);
+    const reloadedOnBehalf = await shell.openPastoralRequest(onBehalf.selectedPastoral.request_id);
+    assert.equal(reloadedOnBehalf.selectedPastoral.for_self, false);
   } finally {
     api.close();
   }
@@ -566,6 +573,18 @@ test('Offertory resources and preferences GET existing parish records', async ()
     assert.equal(prefs.preferences.privacy_visibility, 'PRIVATE');
     assert.equal(prefs.preferences.live_email, false);
     assert.equal(prefs.preferences.canonical_registration, false);
+    const memorials = await shell.openMemorials();
+    assert.equal(memorials.route, 'memorials');
+    const recorded = await shell.submitMemorial();
+    assert.equal(recorded.route, 'memorial');
+    assert.equal(recorded.phase, 'success');
+    assert.equal(recorded.selectedMemorial.charged, false);
+    assert.equal(recorded.selectedMemorial.memorial_dedication, true);
+    assert.equal(recorded.selectedMemorial.dedication_visibility, 'PRIVATE');
+    const reloadedMemorial = await shell.openMemorial(recorded.selectedMemorial.memorial_id);
+    assert.equal(reloadedMemorial.selectedMemorial.memorial_id, recorded.selectedMemorial.memorial_id);
+    const emptyMemorial = await shell.openMemorial('');
+    assert.equal(emptyMemorial.phase, 'empty');
   } finally {
     api.close();
   }

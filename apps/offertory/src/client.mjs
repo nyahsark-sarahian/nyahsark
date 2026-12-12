@@ -201,6 +201,23 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     },
     getResource(resourceId) {
       return json(`/api/offertory/resources/${encodeURIComponent(resourceId)}`);
+    },
+    listMemorials() {
+      return json('/api/offertory/memorial-intents');
+    },
+    getMemorial(memorialId) {
+      return json(`/api/offertory/memorial-intents/${encodeURIComponent(memorialId)}`);
+    },
+    createMemorial({requestId, fundId, amountCents = 100}) {
+      const body = {
+        request_id: requestId,
+        amount_cents: amountCents
+      };
+      if (fundId) body.fund_id = fundId;
+      return json('/api/offertory/memorial-intents', {
+        method: 'POST',
+        body: JSON.stringify(body)
+      });
     }
   };
 }

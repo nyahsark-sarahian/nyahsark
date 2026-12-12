@@ -144,6 +144,9 @@ import {
   getMemberFactClaim,
   getMemberFactReview,
   getMemberFactSource,
+  getMemberEthicsComparison,
+  getMemberEthicsDocument,
+  getMemberEthicsProject,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -210,6 +213,9 @@ import {
   listMemberFactClaims,
   listMemberFactReviews,
   listMemberFactSources,
+  listMemberEthicsComparisons,
+  listMemberEthicsDocuments,
+  listMemberEthicsProjects,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -239,6 +245,9 @@ import {
   publishMemberFactSource,
   recordMemberFactReview,
   submitMemberFactClaim,
+  compareMemberEthicsTeachings,
+  createMemberEthicsProject,
+  publishMemberEthicsDocument,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -4842,6 +4851,186 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberFactReview(DB, ownerReady, 'fac-rev-missing-review-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantEthicsProjects = await listMemberEthicsProjects(DB, buyer);
+  assert.equal(vacantEthicsProjects.state, 'empty');
+  assert.equal(vacantEthicsProjects.autonomous_theology, false);
+  assert.equal(vacantEthicsProjects.teaching_authority, false);
+  assert.equal(vacantEthicsProjects.personalized_advice, false);
+  await assert.rejects(
+    () => createMemberEthicsProject(DB, buyer, {
+      requestId: 'journey-eth-prj-0000002',
+      title: 'Personal medical ethics',
+      questionSummary: 'Should I leave my spouse after this diagnosis from my doctor?'
+    }),
+    (error) => error.status === 400
+  );
+  const ethicsProject = await createMemberEthicsProject(DB, buyer, {
+    requestId: 'journey-eth-prj-0000001',
+    title: 'Dignity of work question',
+    questionSummary: 'How do Catholic social teachings address dignity of work in general terms?'
+  });
+  assert.equal(ethicsProject.status, 'OPEN');
+  assert.equal(ethicsProject.self, true);
+  assert.equal(ethicsProject.personalized_advice, false);
+  assert.equal('owner_subject' in ethicsProject, false);
+  assert.equal('content_hash' in ethicsProject, false);
+  const ethicsProjectDetail = await getMemberEthicsProject(DB, buyer, ethicsProject.project_id);
+  assert.equal(ethicsProjectDetail.question_summary, 'How do Catholic social teachings address dignity of work in general terms?');
+  assert.equal('question_summary' in (await listMemberEthicsProjects(DB, buyer)).items[0], false);
+  const replayedEthicsProject = await createMemberEthicsProject(DB, buyer, {
+    requestId: 'journey-eth-prj-0000001',
+    title: 'Dignity of work question',
+    questionSummary: 'How do Catholic social teachings address dignity of work in general terms?'
+  });
+  assert.equal(replayedEthicsProject.idempotent, true);
+  await assert.rejects(
+    () => createMemberEthicsProject(DB, buyer, {
+      requestId: 'journey-eth-prj-0000003',
+      title: 'Hebrew storefront is refused.',
+      questionSummary: 'How do Catholic social teachings address dignity of work in general terms?',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => createMemberEthicsProject(DB, buyer, {
+      requestId: 'journey-eth-prj-0000004',
+      title: 'Photos are refused.',
+      questionSummary: 'How do Catholic social teachings address dignity of work in general terms?',
+      photo: 'project.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberEthicsProject(DB, buyer, 'eth-prj-missing-project-00002'),
+    (error) => error.status === 404
+  );
+  const vacantEthicsDocuments = await listMemberEthicsDocuments(DB, buyer);
+  assert.equal(vacantEthicsDocuments.state, 'empty');
+  assert.equal(vacantEthicsDocuments.can_publish, false);
+  await assert.rejects(
+    () => publishMemberEthicsDocument(DB, buyer, {
+      requestId: 'journey-eth-doc-0000001',
+      publicSlug: 'laborem-exercens-journey',
+      title: 'Laborem Exercens excerpt',
+      authorityLevel: 'PAPAL',
+      editionLabel: 'Journey edition',
+      locator: 'LE journey §1'
+    }),
+    (error) => error.status === 403
+  );
+  const ethicsDocument = await publishMemberEthicsDocument(DB, ownerReady, {
+    requestId: 'journey-eth-doc-0000001',
+    publicSlug: 'laborem-exercens-journey',
+    title: 'Laborem Exercens excerpt',
+    authorityLevel: 'PAPAL',
+    editionLabel: 'Journey edition',
+    locator: 'LE journey §1'
+  });
+  assert.equal(ethicsDocument.status, 'PUBLISHED');
+  assert.equal(ethicsDocument.teaching_authority, false);
+  assert.equal('content_hash' in ethicsDocument, false);
+  const ethicsDocumentB = await publishMemberEthicsDocument(DB, ownerReady, {
+    requestId: 'journey-eth-doc-0000002',
+    publicSlug: 'centesimus-annus-journey',
+    title: 'Centesimus Annus excerpt',
+    authorityLevel: 'PAPAL',
+    editionLabel: 'Journey edition',
+    locator: 'CA journey §1'
+  });
+  const ethicsDocumentDetail = await getMemberEthicsDocument(DB, buyer, ethicsDocument.document_id);
+  assert.equal(ethicsDocumentDetail.public_slug, 'laborem-exercens-journey');
+  const listedEthicsDocuments = await listMemberEthicsDocuments(DB, buyer, 'laborem');
+  assert.equal(listedEthicsDocuments.state, 'ready');
+  assert.equal(listedEthicsDocuments.items.length, 1);
+  const replayedEthicsDocument = await publishMemberEthicsDocument(DB, ownerReady, {
+    requestId: 'journey-eth-doc-0000001',
+    publicSlug: 'laborem-exercens-journey',
+    title: 'Laborem Exercens excerpt',
+    authorityLevel: 'PAPAL',
+    editionLabel: 'Journey edition',
+    locator: 'LE journey §1'
+  });
+  assert.equal(replayedEthicsDocument.idempotent, true);
+  await assert.rejects(
+    () => publishMemberEthicsDocument(DB, ownerReady, {
+      requestId: 'journey-eth-doc-0000003',
+      publicSlug: 'laborem-exercens-journey',
+      title: 'Duplicate slug',
+      authorityLevel: 'PAPAL',
+      editionLabel: 'Journey edition',
+      locator: 'LE journey §2'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => listMemberEthicsDocuments(DB, buyer, 'laborem', 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberEthicsDocument(DB, buyer, 'eth-doc-missing-document-00002'),
+    (error) => error.status === 404
+  );
+  const vacantEthicsComparisons = await listMemberEthicsComparisons(DB, buyer);
+  assert.equal(vacantEthicsComparisons.state, 'empty');
+  const ethicsComparison = await compareMemberEthicsTeachings(DB, buyer, {
+    requestId: 'journey-eth-cmp-0000001',
+    projectId: ethicsProject.project_id,
+    documentIds: [ethicsDocument.document_id, ethicsDocumentB.document_id],
+    comparisonSummary: 'Apparent tension remains unresolved pending qualified review.',
+    unresolvedConflict: true
+  });
+  assert.equal(ethicsComparison.status, 'BLOCKED');
+  assert.equal(ethicsComparison.unresolved_conflict, true);
+  assert.equal(ethicsComparison.publication_allowed, false);
+  assert.equal(ethicsComparison.autonomous_theology, false);
+  assert.equal('created_by_subject' in ethicsComparison, false);
+  assert.equal('content_hash' in ethicsComparison, false);
+  const ethicsComparisonDetail = await getMemberEthicsComparison(DB, buyer, ethicsComparison.comparison_id);
+  assert.equal(ethicsComparisonDetail.comparison_summary, 'Apparent tension remains unresolved pending qualified review.');
+  assert.equal('comparison_summary' in (await listMemberEthicsComparisons(DB, buyer)).items[0], false);
+  const listedEthicsComparisons = await listMemberEthicsComparisons(DB, buyer);
+  assert.equal(listedEthicsComparisons.state, 'ready');
+  const replayedEthicsComparison = await compareMemberEthicsTeachings(DB, buyer, {
+    requestId: 'journey-eth-cmp-0000001',
+    projectId: ethicsProject.project_id,
+    documentIds: [ethicsDocument.document_id, ethicsDocumentB.document_id],
+    comparisonSummary: 'Apparent tension remains unresolved pending qualified review.',
+    unresolvedConflict: true
+  });
+  assert.equal(replayedEthicsComparison.idempotent, true);
+  const recordedEthicsComparison = await compareMemberEthicsTeachings(DB, buyer, {
+    requestId: 'journey-eth-cmp-0000005',
+    projectId: ethicsProject.project_id,
+    documentIds: [ethicsDocument.document_id, ethicsDocumentB.document_id],
+    comparisonSummary: 'Both texts affirm dignity of work without unresolved conflict for this brief.'
+  });
+  assert.equal(recordedEthicsComparison.status, 'RECORDED');
+  assert.equal(recordedEthicsComparison.publication_allowed, true);
+  await assert.rejects(
+    () => compareMemberEthicsTeachings(DB, buyer, {
+      requestId: 'journey-eth-cmp-0000002',
+      projectId: ethicsProject.project_id,
+      documentIds: [ethicsDocument.document_id, ethicsDocumentB.document_id],
+      comparisonSummary: 'Hebrew storefront is refused.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => compareMemberEthicsTeachings(DB, buyer, {
+      requestId: 'journey-eth-cmp-0000003',
+      projectId: ethicsProject.project_id,
+      documentIds: [ethicsDocument.document_id, ethicsDocumentB.document_id],
+      comparisonSummary: 'Photos are refused.',
+      photo: 'compare.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberEthicsComparison(DB, buyer, 'eth-cmp-missing-compare-00002'),
     (error) => error.status === 404
   );
 });

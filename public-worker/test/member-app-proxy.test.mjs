@@ -116,7 +116,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/volunteer/volunteer.js', import.meta.url), 'utf8');
   const factChecker = readFileSync(new URL('../../public/app/fact-checker/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/fact-checker/fact-checker.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker;
+  const ethics = readFileSync(new URL('../../public/app/ethics-research/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/ethics-research/ethics-research.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -489,6 +491,19 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(factChecker, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(factChecker, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(factChecker), false);
+  assert.match(ethics, /\/api\/app\/ethics\/projects/);
+  assert.match(ethics, /\/api\/app\/ethics\/project/);
+  assert.match(ethics, /\/api\/app\/ethics\/documents/);
+  assert.match(ethics, /\/api\/app\/ethics\/document/);
+  assert.match(ethics, /\/api\/app\/ethics\/comparisons/);
+  assert.match(ethics, /\/api\/app\/ethics\/comparison/);
+  assert.match(ethics, /This is not autonomous theology/);
+  assert.match(ethics, /Software has no teaching authority/);
+  assert.match(ethics, /Personalized advice is refused/);
+  assert.match(ethics, /Unresolved conflict blocks publication/);
+  assert.match(ethics, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(ethics, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(ethics), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1585,6 +1600,54 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewFactReview.status, 200);
   assert.equal(new URL(observed.url).search, '?review_id=fac-rev-review-000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/review?foo=1'), env)).status, 404);
+  const ethicsProjects = await proxyPublicRequest(request('/api/app/ethics/projects'), env);
+  assert.equal(ethicsProjects.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/projects?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const ethicsProject = await proxyPublicRequest(
+    request('/api/app/ethics/project?project_id=eth-prj-project-000000000001'),
+    env
+  );
+  assert.equal(ethicsProject.status, 200);
+  assert.equal(new URL(observed.url).search, '?project_id=eth-prj-project-000000000001');
+  const ethicsDocuments = await proxyPublicRequest(request('/api/app/ethics/documents'), env);
+  assert.equal(ethicsDocuments.status, 200);
+  const ethicsDocumentsQuery = await proxyPublicRequest(
+    request('/api/app/ethics/documents?q=laborem'),
+    env
+  );
+  assert.equal(ethicsDocumentsQuery.status, 200);
+  assert.equal(new URL(observed.url).search, '?q=laborem');
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/documents?foo=1'), env)).status, 404);
+  const ethicsDocument = await proxyPublicRequest(
+    request('/api/app/ethics/document?document_id=eth-doc-document-0000000001'),
+    env
+  );
+  assert.equal(ethicsDocument.status, 200);
+  assert.equal(new URL(observed.url).search, '?document_id=eth-doc-document-0000000001');
+  const ethicsComparisons = await proxyPublicRequest(request('/api/app/ethics/comparisons'), env);
+  assert.equal(ethicsComparisons.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/comparisons?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const ethicsComparison = await proxyPublicRequest(
+    request('/api/app/ethics/comparison?comparison_id=eth-cmp-comparison-00000001'),
+    env
+  );
+  assert.equal(ethicsComparison.status, 200);
+  assert.equal(new URL(observed.url).search, '?comparison_id=eth-cmp-comparison-00000001');
+  const hebrewEthicsComparison = await proxyPublicRequest(
+    request('/api/app/ethics/comparison?comparison_id=eth-cmp-comparison-00000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewEthicsComparison.status, 200);
+  assert.equal(new URL(observed.url).search, '?comparison_id=eth-cmp-comparison-00000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/comparison?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

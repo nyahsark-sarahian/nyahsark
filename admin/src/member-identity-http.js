@@ -235,6 +235,15 @@ import {
   publishMemberFactSource,
   recordMemberFactReview,
   submitMemberFactClaim,
+  compareMemberEthicsTeachings,
+  createMemberEthicsProject,
+  getMemberEthicsComparison,
+  getMemberEthicsDocument,
+  getMemberEthicsProject,
+  listMemberEthicsComparisons,
+  listMemberEthicsDocuments,
+  listMemberEthicsProjects,
+  publishMemberEthicsDocument,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -450,7 +459,13 @@ const MEMBER_PATHS = new Set([
   '/api/app/fact-checker/sources',
   '/api/app/fact-checker/source',
   '/api/app/fact-checker/reviews',
-  '/api/app/fact-checker/review'
+  '/api/app/fact-checker/review',
+  '/api/app/ethics/projects',
+  '/api/app/ethics/project',
+  '/api/app/ethics/documents',
+  '/api/app/ethics/document',
+  '/api/app/ethics/comparisons',
+  '/api/app/ethics/comparison'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -575,7 +590,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/fact-checker/claim',
   '/api/app/fact-checker/sources',
   '/api/app/fact-checker/source',
-  '/api/app/fact-checker/review'
+  '/api/app/fact-checker/review',
+  '/api/app/ethics/project',
+  '/api/app/ethics/documents',
+  '/api/app/ethics/document',
+  '/api/app/ethics/comparison'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -637,7 +656,11 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/fact-checker/claim',
   '/api/app/fact-checker/sources',
   '/api/app/fact-checker/source',
-  '/api/app/fact-checker/review'
+  '/api/app/fact-checker/review',
+  '/api/app/ethics/project',
+  '/api/app/ethics/documents',
+  '/api/app/ethics/document',
+  '/api/app/ethics/comparison'
 ]);
 
 function equalSecret(provided, expected) {
@@ -3153,6 +3176,127 @@ async function dispatchMember(request, env, url) {
       authoritySourceId: body.authority_source_id,
       decisionSummary: body.decision_summary,
       uncertaintyNote: body.uncertainty_note,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ethics/projects') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberEthicsProjects(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ethics/project') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberEthicsProject(
+      env.DB,
+      principal,
+      url.searchParams.get('project_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ethics/projects') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberEthicsProject(env.DB, principal, {
+      requestId: body.request_id,
+      title: body.title,
+      questionSummary: body.question_summary,
+      boundaryNote: body.boundary_note,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ethics/documents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberEthicsDocuments(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ethics/document') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberEthicsDocument(
+      env.DB,
+      principal,
+      url.searchParams.get('document_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ethics/documents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberEthicsDocument(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      authorityLevel: body.authority_level,
+      editionLabel: body.edition_label,
+      locator: body.locator,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ethics/comparisons') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberEthicsComparisons(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ethics/comparison') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberEthicsComparison(
+      env.DB,
+      principal,
+      url.searchParams.get('comparison_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ethics/comparisons') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await compareMemberEthicsTeachings(env.DB, principal, {
+      requestId: body.request_id,
+      projectId: body.project_id,
+      documentIds: body.document_ids,
+      comparisonSummary: body.comparison_summary,
+      unresolvedConflict: body.unresolved_conflict,
       photo: body.photo,
       image: body.image,
       file: body.file,

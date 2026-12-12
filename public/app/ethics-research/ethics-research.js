@@ -1,0 +1,244 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+async function showProject(projectId) {
+  const panel = document.getElementById('project-result');
+  paintSurface(panel, 'loading', 'Loading ethics project…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/ethics/project?project_id=${encodeURIComponent(projectId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That ethics project could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.status}. Personalized advice is refused. This is not autonomous theology.`
+  );
+}
+
+async function showDocument(documentId) {
+  const panel = document.getElementById('document-result');
+  paintSurface(panel, 'loading', 'Loading Magisterial document…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/ethics/document?document_id=${encodeURIComponent(documentId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That Magisterial document could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.title} · ${payload.locator}. Software has no teaching authority.`
+  );
+}
+
+async function showComparison(comparisonId) {
+  const panel = document.getElementById('comparison-result');
+  paintSurface(panel, 'loading', 'Loading ethics comparison…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/ethics/comparison?comparison_id=${encodeURIComponent(comparisonId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That ethics comparison could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.status}. Unresolved conflict blocks publication.`
+  );
+}
+
+async function loadProjects() {
+  const panel = document.getElementById('project-list');
+  paintSurface(panel, 'loading', 'Loading ethics projects…');
+  const listed = await authorizedJson('/api/app/ethics/projects');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Ethics projects could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No ethics projects are listed. Personalized advice is refused.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => item.title).join('; ')
+      + '. Personalized advice is refused.'
+  );
+  if (items[0]?.project_id) await showProject(items[0].project_id);
+}
+
+async function loadDocuments() {
+  const panel = document.getElementById('document-list');
+  paintSurface(panel, 'loading', 'Loading Magisterial documents…');
+  const listed = await authorizedJson('/api/app/ethics/documents');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Magisterial documents could not be loaded.');
+    return;
+  }
+  const publishForm = document.getElementById('publish-document-form');
+  if (publishForm) publishForm.hidden = !listed.payload.can_publish;
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No published Magisterial documents are listed. Teaching authority is not claimed.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => `${item.title} · ${item.locator}`).join('; ')
+      + '. Software has no teaching authority.'
+  );
+  if (items[0]?.document_id) await showDocument(items[0].document_id);
+}
+
+async function loadComparisons() {
+  const panel = document.getElementById('comparison-list');
+  paintSurface(panel, 'loading', 'Loading ethics comparisons…');
+  const listed = await authorizedJson('/api/app/ethics/comparisons');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Ethics comparisons could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No ethics comparisons are listed. Unresolved conflict blocks publication.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => item.status).join('; ')
+      + '. Unresolved conflict blocks publication.'
+  );
+  if (items[0]?.comparison_id) await showComparison(items[0].comparison_id);
+}
+
+async function loadEthicsResearch() {
+  renderJourneyState('loading', 'Loading Catholic ethics research…');
+  const listed = await authorizedJson('/api/app/ethics/documents');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    renderJourneyState('error', listed.payload?.error || 'Catholic ethics research could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  renderJourneyState(
+    kind,
+    kind === 'empty'
+      ? 'No published documents yet. This is not autonomous theology. Software has no teaching authority.'
+      : 'Catholic ethics research loaded. This is not autonomous theology. Software has no teaching authority.'
+  );
+  await loadProjects();
+  await loadDocuments();
+  await loadComparisons();
+  const query = new URLSearchParams(location.search);
+  if (query.get('project_id')) await showProject(query.get('project_id'));
+  if (query.get('document_id')) await showDocument(query.get('document_id'));
+  if (query.get('comparison_id')) await showComparison(query.get('comparison_id'));
+}
+
+document.getElementById('project-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('project-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Creating ethics project…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/ethics/projects', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('eth-project'),
+        title: form.elements.title.value,
+        question_summary: form.elements.question_summary.value,
+        boundary_note: form.elements.boundary_note.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The ethics project could not be created.');
+      return;
+    }
+    form.elements.title.value = '';
+    form.elements.question_summary.value = '';
+    await loadProjects();
+    if (payload.project_id) await showProject(payload.project_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('publish-document-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('document-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Publishing Magisterial document…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/ethics/documents', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('eth-document'),
+        public_slug: form.elements.public_slug.value,
+        title: form.elements.title.value,
+        authority_level: form.elements.authority_level.value,
+        edition_label: form.elements.edition_label.value,
+        locator: form.elements.locator.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The Magisterial document could not be published.');
+      return;
+    }
+    await loadDocuments();
+    if (payload.document_id) await showDocument(payload.document_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('compare-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('comparison-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Recording ethics comparison…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/ethics/comparisons', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('eth-compare'),
+        project_id: form.elements.project_id.value,
+        document_ids: [form.elements.document_id_a.value, form.elements.document_id_b.value],
+        comparison_summary: form.elements.comparison_summary.value,
+        unresolved_conflict: form.elements.unresolved_conflict.checked
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The ethics comparison could not be recorded.');
+      return;
+    }
+    await loadComparisons();
+    if (payload.comparison_id) await showComparison(payload.comparison_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+loadEthicsResearch();

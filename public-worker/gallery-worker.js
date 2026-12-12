@@ -278,6 +278,12 @@ function publicRoute(pathname, method) {
       '/api/app/fact-checker/source': ['GET'],
       '/api/app/fact-checker/reviews': ['GET', 'POST'],
       '/api/app/fact-checker/review': ['GET'],
+      '/api/app/ethics/projects': ['GET', 'POST'],
+      '/api/app/ethics/project': ['GET'],
+      '/api/app/ethics/documents': ['GET', 'POST'],
+      '/api/app/ethics/document': ['GET'],
+      '/api/app/ethics/comparisons': ['GET', 'POST'],
+      '/api/app/ethics/comparison': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -749,7 +755,11 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/fact-checker/claim',
       '/api/app/fact-checker/sources',
       '/api/app/fact-checker/source',
-      '/api/app/fact-checker/review'
+      '/api/app/fact-checker/review',
+      '/api/app/ethics/project',
+      '/api/app/ethics/documents',
+      '/api/app/ethics/document',
+      '/api/app/ethics/comparison'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1562,6 +1572,64 @@ function sanitizedMemberAppSearch(url) {
       return `?review_id=${encodeURIComponent(reviewId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?review_id=${encodeURIComponent(reviewId)}`;
+  }
+  if (url.pathname === '/api/app/ethics/documents') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/ethics/project') {
+    const projectId = params.get('project_id');
+    if (!projectId || params.getAll('project_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(projectId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?project_id=${encodeURIComponent(projectId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?project_id=${encodeURIComponent(projectId)}`;
+  }
+  if (url.pathname === '/api/app/ethics/document') {
+    const documentId = params.get('document_id');
+    if (!documentId || params.getAll('document_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(documentId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?document_id=${encodeURIComponent(documentId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?document_id=${encodeURIComponent(documentId)}`;
+  }
+  if (url.pathname === '/api/app/ethics/comparison') {
+    const comparisonId = params.get('comparison_id');
+    if (!comparisonId || params.getAll('comparison_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(comparisonId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?comparison_id=${encodeURIComponent(comparisonId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?comparison_id=${encodeURIComponent(comparisonId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

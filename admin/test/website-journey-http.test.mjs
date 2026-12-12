@@ -5779,6 +5779,239 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       decision_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  const vacantEthicsProjects = await call(env, '/api/app/ethics/projects', {token: buyer.token});
+  assert.equal(vacantEthicsProjects.response.status, 200);
+  assert.equal(vacantEthicsProjects.payload.state, 'empty');
+  assert.equal(vacantEthicsProjects.payload.autonomous_theology, false);
+  assert.equal(vacantEthicsProjects.payload.personalized_advice, false);
+  assert.equal((await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-prj-0000002',
+      title: 'Personal medical ethics',
+      question_summary: 'Should I leave my spouse after this diagnosis from my doctor?'
+    }
+  })).response.status, 400);
+  const ethicsProject = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-prj-0000001',
+      title: 'Dignity of work question',
+      question_summary: 'How do Catholic social teachings address dignity of work in general terms?'
+    }
+  });
+  assert.equal(ethicsProject.response.status, 201);
+  assert.equal(ethicsProject.payload.status, 'OPEN');
+  assert.equal(ethicsProject.payload.personalized_advice, false);
+  const ethicsProjectDetail = await call(
+    env,
+    `/api/app/ethics/project?project_id=${ethicsProject.payload.project_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(ethicsProjectDetail.response.status, 200);
+  assert.equal(ethicsProjectDetail.payload.question_summary, 'How do Catholic social teachings address dignity of work in general terms?');
+  assert.equal('question_summary' in (await call(env, '/api/app/ethics/projects', {token: buyer.token})).payload.items[0], false);
+  const replayedEthicsProject = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-prj-0000001',
+      title: 'Dignity of work question',
+      question_summary: 'How do Catholic social teachings address dignity of work in general terms?'
+    }
+  });
+  assert.equal(replayedEthicsProject.response.status, 200);
+  assert.equal(replayedEthicsProject.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-prj-0000003',
+      title: 'Hebrew storefront is refused.',
+      question_summary: 'How do Catholic social teachings address dignity of work in general terms?',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-prj-0000004',
+      title: 'Photos are refused.',
+      question_summary: 'How do Catholic social teachings address dignity of work in general terms?',
+      photo: 'project.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/project', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/project?project_id=eth-prj-missing-project-00002', {token: buyer.token})).response.status, 404);
+  const vacantEthicsDocuments = await call(env, '/api/app/ethics/documents', {token: buyer.token});
+  assert.equal(vacantEthicsDocuments.response.status, 200);
+  assert.equal(vacantEthicsDocuments.payload.state, 'empty');
+  assert.equal(vacantEthicsDocuments.payload.can_publish, false);
+  assert.equal((await call(env, '/api/app/ethics/documents', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-doc-0000001',
+      public_slug: 'laborem-exercens-http',
+      title: 'Laborem Exercens excerpt',
+      authority_level: 'PAPAL',
+      edition_label: 'HTTP edition',
+      locator: 'LE http §1'
+    }
+  })).response.status, 403);
+  const ethicsDocument = await call(env, '/api/app/ethics/documents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eth-doc-0000001',
+      public_slug: 'laborem-exercens-http',
+      title: 'Laborem Exercens excerpt',
+      authority_level: 'PAPAL',
+      edition_label: 'HTTP edition',
+      locator: 'LE http §1'
+    }
+  });
+  assert.equal(ethicsDocument.response.status, 201);
+  assert.equal(ethicsDocument.payload.status, 'PUBLISHED');
+  assert.equal(ethicsDocument.payload.teaching_authority, false);
+  const ethicsDocumentB = await call(env, '/api/app/ethics/documents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eth-doc-0000002',
+      public_slug: 'centesimus-annus-http',
+      title: 'Centesimus Annus excerpt',
+      authority_level: 'PAPAL',
+      edition_label: 'HTTP edition',
+      locator: 'CA http §1'
+    }
+  });
+  assert.equal(ethicsDocumentB.response.status, 201);
+  const ethicsDocumentDetail = await call(
+    env,
+    `/api/app/ethics/document?document_id=${ethicsDocument.payload.document_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(ethicsDocumentDetail.response.status, 200);
+  assert.equal(ethicsDocumentDetail.payload.public_slug, 'laborem-exercens-http');
+  const listedEthicsDocuments = await call(
+    env,
+    '/api/app/ethics/documents?q=laborem',
+    {token: buyer.token}
+  );
+  assert.equal(listedEthicsDocuments.payload.state, 'ready');
+  assert.equal(listedEthicsDocuments.payload.items.length, 1);
+  const replayedEthicsDocument = await call(env, '/api/app/ethics/documents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eth-doc-0000001',
+      public_slug: 'laborem-exercens-http',
+      title: 'Laborem Exercens excerpt',
+      authority_level: 'PAPAL',
+      edition_label: 'HTTP edition',
+      locator: 'LE http §1'
+    }
+  });
+  assert.equal(replayedEthicsDocument.response.status, 200);
+  assert.equal(replayedEthicsDocument.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ethics/documents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eth-doc-0000003',
+      public_slug: 'laborem-exercens-http',
+      title: 'Duplicate slug',
+      authority_level: 'PAPAL',
+      edition_label: 'HTTP edition',
+      locator: 'LE http §2'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/ethics/document?document_id=${ethicsDocument.payload.document_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/ethics/document', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/document?document_id=eth-doc-missing-document-00002', {token: buyer.token})).response.status, 404);
+  const vacantEthicsComparisons = await call(env, '/api/app/ethics/comparisons', {token: buyer.token});
+  assert.equal(vacantEthicsComparisons.response.status, 200);
+  assert.equal(vacantEthicsComparisons.payload.state, 'empty');
+  const ethicsComparison = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-cmp-0000001',
+      project_id: ethicsProject.payload.project_id,
+      document_ids: [ethicsDocument.payload.document_id, ethicsDocumentB.payload.document_id],
+      comparison_summary: 'Apparent tension remains unresolved pending qualified review.',
+      unresolved_conflict: true
+    }
+  });
+  assert.equal(ethicsComparison.response.status, 201);
+  assert.equal(ethicsComparison.payload.status, 'BLOCKED');
+  assert.equal(ethicsComparison.payload.publication_allowed, false);
+  assert.equal(ethicsComparison.payload.autonomous_theology, false);
+  const ethicsComparisonDetail = await call(
+    env,
+    `/api/app/ethics/comparison?comparison_id=${ethicsComparison.payload.comparison_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(ethicsComparisonDetail.response.status, 200);
+  assert.equal(ethicsComparisonDetail.payload.comparison_summary, 'Apparent tension remains unresolved pending qualified review.');
+  const listedEthicsComparisons = await call(env, '/api/app/ethics/comparisons', {token: buyer.token});
+  assert.equal(listedEthicsComparisons.payload.state, 'ready');
+  assert.equal('comparison_summary' in listedEthicsComparisons.payload.items[0], false);
+  const replayedEthicsComparison = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-cmp-0000001',
+      project_id: ethicsProject.payload.project_id,
+      document_ids: [ethicsDocument.payload.document_id, ethicsDocumentB.payload.document_id],
+      comparison_summary: 'Apparent tension remains unresolved pending qualified review.',
+      unresolved_conflict: true
+    }
+  });
+  assert.equal(replayedEthicsComparison.response.status, 200);
+  assert.equal(replayedEthicsComparison.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-cmp-0000002',
+      project_id: ethicsProject.payload.project_id,
+      document_ids: [ethicsDocument.payload.document_id, ethicsDocumentB.payload.document_id],
+      comparison_summary: 'Hebrew storefront is refused.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-cmp-0000003',
+      project_id: ethicsProject.payload.project_id,
+      document_ids: [ethicsDocument.payload.document_id, ethicsDocumentB.payload.document_id],
+      comparison_summary: 'Photos are refused.',
+      photo: 'compare.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparison', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparison?comparison_id=eth-cmp-missing-compare-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/comparisons?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eth-cmp-0000004',
+      project_id: ethicsProject.payload.project_id,
+      document_ids: [ethicsDocument.payload.document_id, ethicsDocumentB.payload.document_id],
+      comparison_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

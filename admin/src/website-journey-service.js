@@ -98,6 +98,12 @@ import {
   recordFactReview,
   submitFactClaim
 } from './catholic-fact-checker-service.js';
+import {
+  compareEthicsTeachings,
+  createEthicsProject,
+  listMagisterialDocuments,
+  publishMagisterialDocument
+} from './catholic-ethics-research-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5235,6 +5241,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/support-toolkit', title: 'Support toolkit', permission: 'app:toolkit:read'});
   cards.push({href: '/app/volunteer', title: 'Volunteer compliance', permission: 'app:volunteer:read'});
   cards.push({href: '/app/fact-checker', title: 'Catholic fact checker', permission: 'app:fact:read'});
+  cards.push({href: '/app/ethics-research', title: 'Catholic ethics research', permission: 'app:ethics:read'});
   return cards;
 }
 
@@ -6937,6 +6944,256 @@ export async function recordMemberFactReview(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberFactReview(result, {includeDecision: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const ETHICS_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const ETHICS_AUTHORITY_LEVELS = new Set(['MAGISTERIUM', 'COUNCIL', 'PAPAL', 'DICASTERY', 'CATECHISM', 'OTHER']);
+
+function ethicsFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    autonomous_theology: false,
+    teaching_authority: false,
+    moral_verdict: false,
+    personalized_advice: false,
+    live_email: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    legal_copy: ETHICS_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberEthicsProject(row, {includeQuestion = false} = {}) {
+  const mapped = {
+    project_id: row.project_id || row.id,
+    title: row.title,
+    boundary_note: row.boundary_note,
+    status: row.status,
+    ...ethicsFlags()
+  };
+  if (includeQuestion) mapped.question_summary = row.question_summary;
+  return mapped;
+}
+
+function mapMemberEthicsDocument(row) {
+  return {
+    document_id: row.document_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    authority_level: row.authority_level,
+    edition_label: row.edition_label,
+    locator: row.locator,
+    status: row.status,
+    ...ethicsFlags()
+  };
+}
+
+function ethicsDocumentIds(row) {
+  if (Array.isArray(row.document_ids)) return row.document_ids;
+  if (typeof row.document_ids_json === 'string') {
+    try {
+      const parsed = JSON.parse(row.document_ids_json);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      return [];
+    }
+  }
+  if (Array.isArray(row.documents)) {
+    return row.documents.map((item) => item.document_id || item.id).filter(Boolean);
+  }
+  return [];
+}
+
+function mapMemberEthicsComparison(row, {includeSummary = false} = {}) {
+  const unresolved = row.unresolved_conflict === true || row.unresolved_conflict === 1;
+  const mapped = {
+    comparison_id: row.comparison_id || row.id,
+    project_id: row.project_id,
+    document_ids: ethicsDocumentIds(row),
+    unresolved_conflict: unresolved,
+    publication_allowed: row.publication_allowed === false ? false : !unresolved,
+    status: row.status,
+    ...ethicsFlags()
+  };
+  if (includeSummary) mapped.comparison_summary = row.comparison_summary;
+  return mapped;
+}
+
+export async function listMemberEthicsProjects(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ethics:research');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,title,boundary_note,status
+     FROM ethics_projects
+     WHERE owner_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberEthicsProject(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...ethicsFlags(),
+    items
+  };
+}
+
+export async function getMemberEthicsProject(database, principal, projectId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ethics:research');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(projectId, 'Project');
+  const row = await database.prepare(
+    `SELECT id,title,question_summary,boundary_note,status
+     FROM ethics_projects
+     WHERE id=? AND owner_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Ethics project not found');
+  return {
+    state: 'ready',
+    ...mapMemberEthicsProject(row, {includeQuestion: true})
+  };
+}
+
+export async function createMemberEthicsProject(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ethics:research');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await createEthicsProject(database, {
+    requestId: input?.requestId,
+    title: input?.title,
+    questionSummary: input?.questionSummary || input?.question_summary,
+    boundaryNote: input?.boundaryNote || input?.boundary_note
+  }, memberActor(principal));
+  return {
+    ...mapMemberEthicsProject(result, {includeQuestion: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberEthicsDocuments(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ethics:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Document query is invalid');
+    }
+  }
+  const listed = await listMagisterialDocuments(database, query || '');
+  const items = (listed.items || []).map((row) => mapMemberEthicsDocument(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...ethicsFlags(),
+    items
+  };
+}
+
+export async function getMemberEthicsDocument(database, principal, documentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ethics:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(documentId, 'Magisterial document');
+  const listed = await listMemberEthicsDocuments(database, principal);
+  const found = (listed.items || []).find((item) => item.document_id === wanted);
+  if (!found) fail(404, 'Magisterial document not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberEthicsDocument(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ethics:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const authorityLevel = input?.authorityLevel || input?.authority_level;
+  if (authorityLevel && !ETHICS_AUTHORITY_LEVELS.has(authorityLevel)) fail(400, 'Authority level is invalid');
+  let result;
+  try {
+    result = await publishMagisterialDocument(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      authorityLevel,
+      editionLabel: input?.editionLabel || input?.edition_label,
+      locator: input?.locator
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Magisterial document already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberEthicsDocument(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberEthicsComparisons(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ethics:research');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,project_id,document_ids_json,unresolved_conflict,status
+     FROM ethics_comparisons
+     WHERE created_by_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberEthicsComparison(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...ethicsFlags(),
+    items
+  };
+}
+
+export async function getMemberEthicsComparison(database, principal, comparisonId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ethics:research');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(comparisonId, 'Comparison');
+  const row = await database.prepare(
+    `SELECT id,project_id,document_ids_json,comparison_summary,unresolved_conflict,status
+     FROM ethics_comparisons
+     WHERE id=? AND created_by_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Ethics comparison not found');
+  return {
+    state: 'ready',
+    ...mapMemberEthicsComparison(row, {includeSummary: true})
+  };
+}
+
+export async function compareMemberEthicsTeachings(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ethics:research');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await compareEthicsTeachings(database, {
+    requestId: input?.requestId,
+    projectId: input?.projectId || input?.project_id,
+    documentIds: input?.documentIds || input?.document_ids,
+    comparisonSummary: input?.comparisonSummary || input?.comparison_summary,
+    unresolvedConflict: input?.unresolvedConflict === true || input?.unresolved_conflict === true
+  }, memberActor(principal));
+  return {
+    ...mapMemberEthicsComparison(result, {includeSummary: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

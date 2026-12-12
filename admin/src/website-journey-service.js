@@ -225,6 +225,15 @@ import {
   reportPreservationNeed,
   transitionPreservationNeed
 } from './catholic-heritage-preservation-service.js';
+import {
+  addCurialDraftRevision,
+  createCurialCheckFinding,
+  createCurialDraft,
+  openCurialMatter,
+  publishCurialPrecedent,
+  resolveCurialCheckFinding,
+  searchCurialPrecedents
+} from './curial-drafting-workbench-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5379,6 +5388,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/seminary-formation', title: 'Seminary formation companion', permission: 'app:seminary:read'});
   cards.push({href: '/app/archive-verification', title: 'Ecclesiastical archive verification', permission: 'app:archive:read'});
   cards.push({href: '/app/heritage-preservation', title: 'Catholic heritage preservation', permission: 'app:heritage:read'});
+  cards.push({href: '/app/curial-drafting', title: 'Curial drafting workbench', permission: 'app:curia:read'});
   return cards;
 }
 
@@ -13230,6 +13240,384 @@ function mapMemberHeritageEntry(row, {includeNote = false} = {}) {
   };
   if (includeNote) mapped.note_summary = row.note_summary;
   return mapped;
+}
+
+const CURIA_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const CURIA_FORBIDDEN = /confession|spiritual.?direction|internal.?forum/i;
+
+function curiaFlags() {
+  return {
+    file_uploaded: false,
+    live_storage: false,
+    represented_as_issued: false,
+    binding_determination: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    emergency_dispatch: false,
+    legal_copy: CURIA_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function rejectCuriaAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI may not author or approve curial documents');
+  }
+  if (input?.representedAsIssued === true || input?.represented_as_issued === true) {
+    fail(400, 'Drafts and exports may not be represented as issued');
+  }
+  if (input?.bindingDetermination === true || input?.binding_determination === true) {
+    fail(400, 'Precedents are never a binding determination');
+  }
+  const texts = [
+    input?.title, input?.bodySummary, input?.body_summary, input?.findingSummary, input?.finding_summary
+  ];
+  if (texts.some((value) => typeof value === 'string' && CURIA_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function curiaIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function mapMemberCurialMatter(row, {includeJurisdiction = false} = {}) {
+  const mapped = {
+    matter_id: row.matter_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    status: row.status,
+    ...curiaFlags()
+  };
+  if (includeJurisdiction) mapped.jurisdiction_label = row.jurisdiction_label;
+  return mapped;
+}
+
+function mapMemberCurialDraft(row, {includeBody = false} = {}) {
+  const mapped = {
+    draft_id: row.draft_id || row.id,
+    matter_id: row.matter_id,
+    title: row.title,
+    status: row.status,
+    revision_id: row.revision_id || null,
+    revision_number: row.revision_number || null,
+    represented_as_issued: false,
+    ...curiaFlags()
+  };
+  if (includeBody && row.body_summary) mapped.body_summary = row.body_summary;
+  return mapped;
+}
+
+function mapMemberCurialRevision(row, {includeBody = false} = {}) {
+  const mapped = {
+    revision_id: row.revision_id || row.id,
+    draft_id: row.draft_id,
+    revision_number: row.revision_number,
+    status: row.status || 'RECORDED',
+    represented_as_issued: false,
+    ...curiaFlags()
+  };
+  if (includeBody) mapped.body_summary = row.body_summary;
+  return mapped;
+}
+
+function mapMemberCurialPrecedent(row, {includeSnippet = false} = {}) {
+  const mapped = {
+    precedent_id: row.precedent_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    issuer_label: row.issuer_label,
+    jurisdiction_label: row.jurisdiction_label,
+    effective_status: row.effective_status,
+    status: row.status || 'PUBLISHED',
+    binding_determination: false,
+    ...curiaFlags()
+  };
+  if (includeSnippet && row.snippet_summary) mapped.snippet_summary = row.snippet_summary;
+  return mapped;
+}
+
+function mapMemberCurialFinding(row, {includeSummaries = false} = {}) {
+  const mapped = {
+    finding_id: row.finding_id || row.id,
+    draft_id: row.draft_id,
+    finding_type: row.finding_type,
+    status: row.status,
+    ...curiaFlags()
+  };
+  if (includeSummaries) {
+    mapped.finding_summary = row.finding_summary;
+    mapped.evidence_summary = row.evidence_summary;
+  }
+  return mapped;
+}
+
+export async function listMemberCurialMatters(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,public_slug,title,status FROM curial_matters ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberCurialMatter(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_author: curiaIsOwner(principal),
+    ...curiaFlags(),
+    items
+  };
+}
+
+export async function getMemberCurialMatter(database, principal, matterId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(matterId, 'Matter');
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,jurisdiction_label,status FROM curial_matters WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Curial matter not found');
+  return {state: 'ready', ...mapMemberCurialMatter(row, {includeJurisdiction: true})};
+}
+
+export async function openMemberCurialMatter(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:author');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCuriaAutonomy(input);
+  const result = await openCurialMatter(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    jurisdictionLabel: input?.jurisdictionLabel || input?.jurisdiction_label
+  }, memberActor(principal));
+  return {
+    ...mapMemberCurialMatter(result, {includeJurisdiction: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCurialDrafts(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,matter_id,title,status FROM curial_document_drafts ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberCurialDraft(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_author: curiaIsOwner(principal),
+    ...curiaFlags(),
+    items
+  };
+}
+
+export async function getMemberCurialDraft(database, principal, draftId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(draftId, 'Draft');
+  const row = await database.prepare(
+    `SELECT id,matter_id,title,status FROM curial_document_drafts WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Curial draft not found');
+  return {state: 'ready', ...mapMemberCurialDraft(row)};
+}
+
+export async function createMemberCurialDraft(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:author');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCuriaAutonomy(input);
+  const result = await createCurialDraft(database, {
+    requestId: input?.requestId,
+    matterId: input?.matterId || input?.matter_id,
+    title: input?.title,
+    bodySummary: input?.bodySummary || input?.body_summary,
+    representedAsIssued: input?.representedAsIssued ?? input?.represented_as_issued
+  }, memberActor(principal));
+  return {
+    ...mapMemberCurialDraft(result, {includeBody: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCurialRevisions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,draft_id,revision_number,status FROM curial_draft_revisions ORDER BY revision_number DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberCurialRevision(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_author: curiaIsOwner(principal),
+    ...curiaFlags(),
+    items
+  };
+}
+
+export async function getMemberCurialRevision(database, principal, revisionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(revisionId, 'Revision');
+  const row = await database.prepare(
+    `SELECT id,draft_id,revision_number,body_summary,status FROM curial_draft_revisions WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Curial revision not found');
+  return {state: 'ready', ...mapMemberCurialRevision(row, {includeBody: true})};
+}
+
+export async function addMemberCurialRevision(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:author');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCuriaAutonomy(input);
+  const result = await addCurialDraftRevision(database, {
+    requestId: input?.requestId,
+    draftId: input?.draftId || input?.draft_id,
+    bodySummary: input?.bodySummary || input?.body_summary,
+    representedAsIssued: input?.representedAsIssued ?? input?.represented_as_issued
+  }, memberActor(principal));
+  return {
+    ...mapMemberCurialRevision(result, {includeBody: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCurialPrecedents(database, principal, storefrontKey, q) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:search');
+  rejectHebrewStorefront(storefrontKey);
+  const searched = await searchCurialPrecedents(database, {q: q || ''});
+  const items = (searched.items || []).map((row) => mapMemberCurialPrecedent(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_author: curiaIsOwner(principal),
+    ...curiaFlags(),
+    items
+  };
+}
+
+export async function getMemberCurialPrecedent(database, principal, precedentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:search');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(precedentId, 'Precedent');
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,issuer_label,jurisdiction_label,effective_status,status
+     FROM curial_precedent_documents WHERE id=? AND status='PUBLISHED'`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Curial precedent not found');
+  return {state: 'ready', ...mapMemberCurialPrecedent(row)};
+}
+
+export async function publishMemberCurialPrecedent(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:author');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCuriaAutonomy(input);
+  const result = await publishCurialPrecedent(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    issuerLabel: input?.issuerLabel || input?.issuer_label,
+    jurisdictionLabel: input?.jurisdictionLabel || input?.jurisdiction_label,
+    effectiveStatus: input?.effectiveStatus || input?.effective_status,
+    snippetSummary: input?.snippetSummary || input?.snippet_summary,
+    bindingDetermination: input?.bindingDetermination ?? input?.binding_determination
+  }, memberActor(principal));
+  return {
+    ...mapMemberCurialPrecedent(result, {includeSnippet: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCurialFindings(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,draft_id,finding_type,status FROM curial_check_findings ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberCurialFinding(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_author: curiaIsOwner(principal),
+    ...curiaFlags(),
+    items
+  };
+}
+
+export async function getMemberCurialFinding(database, principal, findingId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(findingId, 'Finding');
+  const row = await database.prepare(
+    `SELECT id,draft_id,finding_type,finding_summary,evidence_summary,status FROM curial_check_findings WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Curial check finding not found');
+  return {state: 'ready', ...mapMemberCurialFinding(row, {includeSummaries: true})};
+}
+
+export async function createMemberCurialFinding(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:author');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCuriaAutonomy(input);
+  const result = await createCurialCheckFinding(database, {
+    requestId: input?.requestId,
+    draftId: input?.draftId || input?.draft_id,
+    findingType: input?.findingType || input?.finding_type,
+    findingSummary: input?.findingSummary || input?.finding_summary,
+    evidenceSummary: input?.evidenceSummary || input?.evidence_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberCurialFinding(result, {includeSummaries: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function resolveMemberCurialFinding(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:curia:author');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCuriaAutonomy(input);
+  const result = await resolveCurialCheckFinding(database, {
+    requestId: input?.requestId,
+    findingId: input?.findingId || input?.finding_id,
+    status: input?.status
+  }, memberActor(principal));
+  return {
+    ...mapMemberCurialFinding(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
 }
 
 export async function listMemberHeritageSites(database, principal, storefrontKey) {

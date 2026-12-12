@@ -150,7 +150,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/archive-verification/archive-verification.js', import.meta.url), 'utf8');
   const heritage = readFileSync(new URL('../../public/app/heritage-preservation/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/heritage-preservation/heritage-preservation.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage;
+  const curia = readFileSync(new URL('../../public/app/curial-drafting/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/curial-drafting/curial-drafting.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -726,6 +728,19 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(heritage, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(heritage, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(heritage), false);
+  assert.match(curia, /\/api\/app\/curial-drafting\/matters/);
+  assert.match(curia, /\/api\/app\/curial-drafting\/matter/);
+  assert.match(curia, /\/api\/app\/curial-drafting\/drafts/);
+  assert.match(curia, /\/api\/app\/curial-drafting\/revisions/);
+  assert.match(curia, /\/api\/app\/curial-drafting\/precedents/);
+  assert.match(curia, /\/api\/app\/curial-drafting\/findings/);
+  assert.match(curia, /Drafts are never represented as issued/);
+  assert.match(curia, /Precedents are never a binding determination/);
+  assert.match(curia, /This is not live email/);
+  assert.match(curia, /This is not autonomous theology/);
+  assert.match(curia, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(curia, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(curia), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2674,6 +2689,61 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewHeritage.status, 200);
   assert.equal(new URL(observed.url).search, '?site_id=her-sit-site-000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/site?foo=1'), env)).status, 404);
+  const curialMattersProxy = await proxyPublicRequest(request('/api/app/curial-drafting/matters'), env);
+  assert.equal(curialMattersProxy.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/matters?foo=1', {
+    method: 'POST',
+    body: '{}'
+  }), env)).status, 404);
+  const curialMatterRow = await proxyPublicRequest(
+    request('/api/app/curial-drafting/matter?matter_id=cdw-mat-matter-0000000001'),
+    env
+  );
+  assert.equal(curialMatterRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?matter_id=cdw-mat-matter-0000000001');
+  const curialDraftsProxy = await proxyPublicRequest(request('/api/app/curial-drafting/drafts'), env);
+  assert.equal(curialDraftsProxy.status, 200);
+  const curialDraftRow = await proxyPublicRequest(
+    request('/api/app/curial-drafting/draft?draft_id=cdw-dft-draft-00000000001'),
+    env
+  );
+  assert.equal(curialDraftRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?draft_id=cdw-dft-draft-00000000001');
+  const curialRevisionRow = await proxyPublicRequest(
+    request('/api/app/curial-drafting/revision?revision_id=cdw-rev-revision-00000001'),
+    env
+  );
+  assert.equal(curialRevisionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?revision_id=cdw-rev-revision-00000001');
+  const curialPrecedentsProxy = await proxyPublicRequest(request('/api/app/curial-drafting/precedents'), env);
+  assert.equal(curialPrecedentsProxy.status, 200);
+  const curialPrecedentSearch = await proxyPublicRequest(
+    request('/api/app/curial-drafting/precedents?q=Demo'),
+    env
+  );
+  assert.equal(curialPrecedentSearch.status, 200);
+  assert.equal(new URL(observed.url).search, '?q=Demo');
+  const curialPrecedentRow = await proxyPublicRequest(
+    request('/api/app/curial-drafting/precedent?precedent_id=cdw-pre-precedent-0000001'),
+    env
+  );
+  assert.equal(curialPrecedentRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?precedent_id=cdw-pre-precedent-0000001');
+  const curialFindingsProxy = await proxyPublicRequest(request('/api/app/curial-drafting/findings'), env);
+  assert.equal(curialFindingsProxy.status, 200);
+  const curialFindingRow = await proxyPublicRequest(
+    request('/api/app/curial-drafting/finding?finding_id=cdw-fnd-finding-000000001'),
+    env
+  );
+  assert.equal(curialFindingRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?finding_id=cdw-fnd-finding-000000001');
+  const hebrewCuria = await proxyPublicRequest(
+    request('/api/app/curial-drafting/matter?matter_id=cdw-mat-matter-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewCuria.status, 200);
+  assert.equal(new URL(observed.url).search, '?matter_id=cdw-mat-matter-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/matter?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox curial drafting workbench for Catholic ecclesiastical drafts, precedent retrieval, and human citation checks. Drafts are never represented as issued. Precedents are never a binding determination.">
+  <title>Curial drafting workbench | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-curial-drafting">
+  <a class="skip" href="#workspace">Skip to curial drafting</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/heritage-preservation">Heritage preservation</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 36 · Sandbox</p>
+    <h1>Curial drafting workbench</h1>
+    <p class="help">Draft ecclesiastical documents as immutable revisions, retrieve published precedents, and record citation or terminology findings for a human to resolve. Drafts are never represented as issued. Precedents are never a binding determination. Confession content is not collected. No file is uploaded. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading curial drafting…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading curial drafting…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="matter-form" class="panel" hidden>
+      <h2>Open a matter</h2>
+      <p>Owner-only. Catholic institutional metadata only.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Jurisdiction label
+        <input name="jurisdiction_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Open matter</button>
+    </form>
+    <section id="matter-list" class="panel" data-state="empty">
+      <h2>Matters</h2>
+      <p id="matter-list-copy" data-surface-copy>No curial matters are listed. Drafts are never represented as issued.</p>
+    </section>
+    <section id="matter-result" class="panel" data-state="empty">
+      <h2>Matter</h2>
+      <p id="matter-result-copy" data-surface-copy>No matter is open.</p>
+    </section>
+    <form id="draft-form" class="panel" hidden>
+      <h2>Create a draft</h2>
+      <p>Owner-only. The first revision is recorded. It is not issued.</p>
+      <label>Matter id
+        <input name="matter_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Body summary
+        <textarea name="body_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Create draft</button>
+    </form>
+    <section id="draft-list" class="panel" data-state="empty">
+      <h2>Drafts</h2>
+      <p id="draft-list-copy" data-surface-copy>No drafts are listed. Drafts are never represented as issued.</p>
+    </section>
+    <section id="draft-result" class="panel" data-state="empty">
+      <h2>Draft</h2>
+      <p id="draft-result-copy" data-surface-copy>No draft is open.</p>
+    </section>
+    <form id="revision-form" class="panel" hidden>
+      <h2>Add a revision</h2>
+      <p>Owner-only. Revisions are immutable. They are not issued.</p>
+      <label>Draft id
+        <input name="draft_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Body summary
+        <textarea name="body_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Add revision</button>
+    </form>
+    <section id="revision-list" class="panel" data-state="empty">
+      <h2>Revisions</h2>
+      <p id="revision-list-copy" data-surface-copy>No revisions are listed. Drafts are never represented as issued.</p>
+    </section>
+    <section id="revision-result" class="panel" data-state="empty">
+      <h2>Revision</h2>
+      <p id="revision-result-copy" data-surface-copy>No revision is open.</p>
+    </section>
+    <form id="precedent-form" class="panel" hidden>
+      <h2>Publish a precedent</h2>
+      <p>Owner-only. Precedents are never a binding determination.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Issuer label
+        <input name="issuer_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Jurisdiction label
+        <input name="jurisdiction_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Effective status
+        <input name="effective_status" type="text" required value="EFFECTIVE">
+      </label>
+      <label>Snippet summary
+        <textarea name="snippet_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Publish precedent</button>
+    </form>
+    <section id="precedent-list" class="panel" data-state="empty">
+      <h2>Precedents</h2>
+      <p id="precedent-list-copy" data-surface-copy>No published precedents are listed. They are never a binding determination.</p>
+    </section>
+    <section id="precedent-result" class="panel" data-state="empty">
+      <h2>Precedent</h2>
+      <p id="precedent-result-copy" data-surface-copy>No precedent is open.</p>
+    </section>
+    <form id="finding-form" class="panel" hidden>
+      <h2>Record a check finding</h2>
+      <p>Owner-only. A human must accept, edit, or dismiss each result.</p>
+      <label>Draft id
+        <input name="draft_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Finding type
+        <input name="finding_type" type="text" required value="CITATION">
+      </label>
+      <label>Finding summary
+        <textarea name="finding_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Evidence summary
+        <textarea name="evidence_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Record finding</button>
+    </form>
+    <section id="finding-list" class="panel" data-state="empty">
+      <h2>Findings</h2>
+      <p id="finding-list-copy" data-surface-copy>No check findings are listed. A human must resolve each result.</p>
+    </section>
+    <section id="finding-result" class="panel" data-state="empty">
+      <h2>Finding</h2>
+      <p id="finding-result-copy" data-surface-copy>No finding is open.</p>
+    </section>
+    <form id="resolve-form" class="panel" hidden>
+      <h2>Resolve a finding</h2>
+      <p>Owner-only. Human ACCEPTED, EDITED, or DISMISSED.</p>
+      <label>Finding id
+        <input name="finding_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Status
+        <input name="status" type="text" required value="DISMISSED">
+      </label>
+      <button class="button" type="submit">Resolve finding</button>
+    </form>
+  </main>
+  <script type="module" src="/app/curial-drafting/curial-drafting.js"></script>
+</body>
+</html>

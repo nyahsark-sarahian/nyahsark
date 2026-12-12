@@ -468,6 +468,22 @@ import {
   registerMemberHeritageSite,
   reportMemberHeritageNeed,
   transitionMemberHeritageNeed,
+  addMemberCurialRevision,
+  createMemberCurialDraft,
+  createMemberCurialFinding,
+  getMemberCurialDraft,
+  getMemberCurialFinding,
+  getMemberCurialMatter,
+  getMemberCurialPrecedent,
+  getMemberCurialRevision,
+  listMemberCurialDrafts,
+  listMemberCurialFindings,
+  listMemberCurialMatters,
+  listMemberCurialPrecedents,
+  listMemberCurialRevisions,
+  openMemberCurialMatter,
+  publishMemberCurialPrecedent,
+  resolveMemberCurialFinding,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -8454,6 +8470,190 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberHeritageSite(DB, buyer, 'her-sit-missing-site-000002'),
+    (error) => error.status === 404
+  );
+  const vacantCurialMatters = await listMemberCurialMatters(DB, buyer);
+  assert.equal(vacantCurialMatters.state, 'empty');
+  await assert.rejects(
+    () => openMemberCurialMatter(DB, buyer, {
+      requestId: 'journey-cdw-mat-0000002',
+      publicSlug: 'demo-rescript-jrny',
+      title: 'Journey rescript matter',
+      jurisdictionLabel: 'Demo diocese'
+    }),
+    (error) => error.status === 403
+  );
+  const curialMatter = await openMemberCurialMatter(DB, ownerReady, {
+    requestId: 'journey-cdw-mat-0000001',
+    publicSlug: 'demo-rescript-jrny',
+    title: 'Journey rescript matter',
+    jurisdictionLabel: 'Demo diocese'
+  });
+  assert.equal(curialMatter.status, 'OPEN');
+  assert.equal(curialMatter.represented_as_issued, false);
+  const curialMatterDetail = await getMemberCurialMatter(DB, buyer, curialMatter.matter_id);
+  assert.equal(curialMatterDetail.jurisdiction_label.includes('diocese'), true);
+  assert.equal('jurisdiction_label' in (await listMemberCurialMatters(DB, buyer)).items[0], false);
+  const replayedCurialMatter = await openMemberCurialMatter(DB, ownerReady, {
+    requestId: 'journey-cdw-mat-0000001',
+    publicSlug: 'demo-rescript-jrny',
+    title: 'Journey rescript matter',
+    jurisdictionLabel: 'Demo diocese'
+  });
+  assert.equal(replayedCurialMatter.idempotent, true);
+  await assert.rejects(
+    () => createMemberCurialDraft(DB, ownerReady, {
+      requestId: 'journey-cdw-dft-0000002',
+      matterId: curialMatter.matter_id,
+      title: 'Issued draft',
+      bodySummary: 'Pretend this is issued.',
+      representedAsIssued: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberCurialDraft(DB, buyer, {
+      requestId: 'journey-cdw-dft-0000003',
+      matterId: curialMatter.matter_id,
+      title: 'Working draft',
+      bodySummary: 'Initial structured draft text.'
+    }),
+    (error) => error.status === 403
+  );
+  const curialDraft = await createMemberCurialDraft(DB, ownerReady, {
+    requestId: 'journey-cdw-dft-0000001',
+    matterId: curialMatter.matter_id,
+    title: 'Working draft',
+    bodySummary: 'Initial structured draft text.'
+  });
+  assert.equal(curialDraft.represented_as_issued, false);
+  assert.equal(curialDraft.revision_number, 1);
+  const curialDraftDetail = await getMemberCurialDraft(DB, buyer, curialDraft.draft_id);
+  assert.equal(curialDraftDetail.title, 'Working draft');
+  const curialRevision = await addMemberCurialRevision(DB, ownerReady, {
+    requestId: 'journey-cdw-rev-0000001',
+    draftId: curialDraft.draft_id,
+    bodySummary: 'Second immutable revision.'
+  });
+  assert.equal(curialRevision.revision_number, 2);
+  const curialRevisionDetail = await getMemberCurialRevision(DB, buyer, curialRevision.revision_id);
+  assert.equal(curialRevisionDetail.body_summary.includes('immutable'), true);
+  assert.equal('body_summary' in (await listMemberCurialRevisions(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => publishMemberCurialPrecedent(DB, ownerReady, {
+      requestId: 'journey-cdw-pre-0000002',
+      publicSlug: 'binding-case-jrny',
+      title: 'Binding case',
+      issuerLabel: 'Issuer',
+      jurisdictionLabel: 'Demo',
+      effectiveStatus: 'EFFECTIVE',
+      snippetSummary: 'Snippet',
+      bindingDetermination: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberCurialPrecedent(DB, buyer, {
+      requestId: 'journey-cdw-pre-0000003',
+      publicSlug: 'demo-precedent-jrny',
+      title: 'Journey rescript precedent',
+      issuerLabel: 'Holy See demo',
+      jurisdictionLabel: 'Universal',
+      effectiveStatus: 'EFFECTIVE',
+      snippetSummary: 'Exact snippet with source locator.'
+    }),
+    (error) => error.status === 403
+  );
+  const curialPrecedent = await publishMemberCurialPrecedent(DB, ownerReady, {
+    requestId: 'journey-cdw-pre-0000001',
+    publicSlug: 'demo-precedent-jrny',
+    title: 'Journey rescript precedent',
+    issuerLabel: 'Holy See demo',
+    jurisdictionLabel: 'Universal',
+    effectiveStatus: 'EFFECTIVE',
+    snippetSummary: 'Exact snippet with source locator.'
+  });
+  assert.equal(curialPrecedent.binding_determination, false);
+  const curialSearched = await listMemberCurialPrecedents(DB, buyer, undefined, 'Journey');
+  assert.equal(curialSearched.items.some((row) => row.precedent_id === curialPrecedent.precedent_id), true);
+  const curialPrecedentDetail = await getMemberCurialPrecedent(DB, buyer, curialPrecedent.precedent_id);
+  assert.equal(curialPrecedentDetail.issuer_label.includes('Holy See'), true);
+  await assert.rejects(
+    () => createMemberCurialFinding(DB, buyer, {
+      requestId: 'journey-cdw-fnd-0000002',
+      draftId: curialDraft.draft_id,
+      findingType: 'CITATION',
+      findingSummary: 'Citation may be outdated.',
+      evidenceSummary: 'Compared against published corpus version.'
+    }),
+    (error) => error.status === 403
+  );
+  const curialFinding = await createMemberCurialFinding(DB, ownerReady, {
+    requestId: 'journey-cdw-fnd-0000001',
+    draftId: curialDraft.draft_id,
+    findingType: 'CITATION',
+    findingSummary: 'Citation may be outdated.',
+    evidenceSummary: 'Compared against published corpus version.'
+  });
+  assert.equal(curialFinding.status, 'OPEN');
+  const curialFindingDetail = await getMemberCurialFinding(DB, buyer, curialFinding.finding_id);
+  assert.equal(curialFindingDetail.finding_summary.includes('outdated'), true);
+  assert.equal('finding_summary' in (await listMemberCurialFindings(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => resolveMemberCurialFinding(DB, buyer, {
+      requestId: 'journey-cdw-res-0000002',
+      findingId: curialFinding.finding_id,
+      status: 'DISMISSED'
+    }),
+    (error) => error.status === 403
+  );
+  const curialResolved = await resolveMemberCurialFinding(DB, ownerReady, {
+    requestId: 'journey-cdw-res-0000001',
+    findingId: curialFinding.finding_id,
+    status: 'DISMISSED'
+  });
+  assert.equal(curialResolved.status, 'DISMISSED');
+  await assert.rejects(
+    () => openMemberCurialMatter(DB, ownerReady, {
+      requestId: 'journey-cdw-mat-0000008',
+      publicSlug: 'photo-refused-matter',
+      title: 'Photos are refused.',
+      jurisdictionLabel: 'Demo diocese',
+      photo: 'matter.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => openMemberCurialMatter(DB, ownerReady, {
+      requestId: 'journey-cdw-mat-0000009',
+      publicSlug: 'hebrew-refused-matter',
+      title: 'Hebrew storefront is refused.',
+      jurisdictionLabel: 'Demo diocese',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => openMemberCurialMatter(DB, ownerReady, {
+      requestId: 'journey-cdw-mat-0000010',
+      publicSlug: 'autonomy-refused-mat',
+      title: 'Autonomous theology is refused.',
+      jurisdictionLabel: 'Demo diocese',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberCurialDraft(DB, ownerReady, {
+      requestId: 'journey-cdw-dft-0000008',
+      matterId: curialMatter.matter_id,
+      title: 'Confession draft',
+      bodySummary: 'This records a confession of a living person.'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberCurialMatter(DB, buyer, 'cdw-mat-missing-matter-00002'),
     (error) => error.status === 404
   );
 });

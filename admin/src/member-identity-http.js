@@ -464,6 +464,22 @@ import {
   registerMemberHeritageSite,
   reportMemberHeritageNeed,
   transitionMemberHeritageNeed,
+  addMemberCurialRevision,
+  createMemberCurialDraft,
+  createMemberCurialFinding,
+  getMemberCurialDraft,
+  getMemberCurialFinding,
+  getMemberCurialMatter,
+  getMemberCurialPrecedent,
+  getMemberCurialRevision,
+  listMemberCurialDrafts,
+  listMemberCurialFindings,
+  listMemberCurialMatters,
+  listMemberCurialPrecedents,
+  listMemberCurialRevisions,
+  openMemberCurialMatter,
+  publishMemberCurialPrecedent,
+  resolveMemberCurialFinding,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -835,7 +851,18 @@ const MEMBER_PATHS = new Set([
   '/api/app/heritage-preservation/inventories',
   '/api/app/heritage-preservation/inventory',
   '/api/app/heritage-preservation/entries',
-  '/api/app/heritage-preservation/entry'
+  '/api/app/heritage-preservation/entry',
+  '/api/app/curial-drafting/matters',
+  '/api/app/curial-drafting/matter',
+  '/api/app/curial-drafting/drafts',
+  '/api/app/curial-drafting/draft',
+  '/api/app/curial-drafting/revisions',
+  '/api/app/curial-drafting/revision',
+  '/api/app/curial-drafting/precedents',
+  '/api/app/curial-drafting/precedent',
+  '/api/app/curial-drafting/findings',
+  '/api/app/curial-drafting/finding',
+  '/api/app/curial-drafting/resolve'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1049,7 +1076,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/heritage-preservation/need',
   '/api/app/heritage-preservation/transition',
   '/api/app/heritage-preservation/inventory',
-  '/api/app/heritage-preservation/entry'
+  '/api/app/heritage-preservation/entry',
+  '/api/app/curial-drafting/matter',
+  '/api/app/curial-drafting/draft',
+  '/api/app/curial-drafting/revision',
+  '/api/app/curial-drafting/precedents',
+  '/api/app/curial-drafting/precedent',
+  '/api/app/curial-drafting/finding'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1200,7 +1233,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/heritage-preservation/need',
   '/api/app/heritage-preservation/transition',
   '/api/app/heritage-preservation/inventory',
-  '/api/app/heritage-preservation/entry'
+  '/api/app/heritage-preservation/entry',
+  '/api/app/curial-drafting/matter',
+  '/api/app/curial-drafting/draft',
+  '/api/app/curial-drafting/revision',
+  '/api/app/curial-drafting/precedents',
+  '/api/app/curial-drafting/precedent',
+  '/api/app/curial-drafting/finding'
 ]);
 
 function equalSecret(provided, expected) {
@@ -6613,6 +6652,140 @@ async function dispatchMember(request, env, url) {
     const result = await addMemberHeritageEntry(env.DB, principal, {
       requestId: body.request_id, runId: body.run_id, artifactId: body.artifact_id,
       custodyState: body.custody_state, noteSummary: body.note_summary,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/matters') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCurialMatters(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/matter') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCurialMatter(
+      env.DB, principal, url.searchParams.get('matter_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/curial-drafting/matters') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberCurialMatter(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      jurisdictionLabel: body.jurisdiction_label, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/drafts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCurialDrafts(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/draft') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCurialDraft(
+      env.DB, principal, url.searchParams.get('draft_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/curial-drafting/drafts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberCurialDraft(env.DB, principal, {
+      requestId: body.request_id, matterId: body.matter_id, title: body.title,
+      bodySummary: body.body_summary, representedAsIssued: body.represented_as_issued,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/revisions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCurialRevisions(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/revision') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCurialRevision(
+      env.DB, principal, url.searchParams.get('revision_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/curial-drafting/revisions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberCurialRevision(env.DB, principal, {
+      requestId: body.request_id, draftId: body.draft_id, bodySummary: body.body_summary,
+      representedAsIssued: body.represented_as_issued, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/precedents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCurialPrecedents(
+      env.DB, principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront'),
+      url.searchParams.get('q')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/precedent') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCurialPrecedent(
+      env.DB, principal, url.searchParams.get('precedent_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/curial-drafting/precedents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberCurialPrecedent(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      issuerLabel: body.issuer_label, jurisdictionLabel: body.jurisdiction_label,
+      effectiveStatus: body.effective_status, snippetSummary: body.snippet_summary,
+      bindingDetermination: body.binding_determination, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/findings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCurialFindings(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/finding') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCurialFinding(
+      env.DB, principal, url.searchParams.get('finding_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/curial-drafting/findings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberCurialFinding(env.DB, principal, {
+      requestId: body.request_id, draftId: body.draft_id, findingType: body.finding_type,
+      findingSummary: body.finding_summary, evidenceSummary: body.evidence_summary,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/curial-drafting/resolve') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await resolveMemberCurialFinding(env.DB, principal, {
+      requestId: body.request_id, findingId: body.finding_id, status: body.status,
       autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });

@@ -9894,6 +9894,199 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       need_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  const vacantCurialHttp = await call(env, '/api/app/curial-drafting/matters', {token: buyer.token});
+  assert.equal(vacantCurialHttp.response.status, 200);
+  assert.equal(vacantCurialHttp.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cdw-mat-000000002',
+      public_slug: 'demo-rescript-http',
+      title: 'HTTP rescript matter',
+      jurisdiction_label: 'Demo diocese'
+    }
+  })).response.status, 403);
+  const curialMatterHttp = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-mat-000000001',
+      public_slug: 'demo-rescript-http',
+      title: 'HTTP rescript matter',
+      jurisdiction_label: 'Demo diocese'
+    }
+  });
+  assert.equal(curialMatterHttp.response.status, 201);
+  assert.equal(curialMatterHttp.payload.represented_as_issued, false);
+  const curialMatterGet = await call(
+    env,
+    `/api/app/curial-drafting/matter?matter_id=${curialMatterHttp.payload.matter_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(curialMatterGet.response.status, 200);
+  assert.equal(curialMatterGet.payload.jurisdiction_label.includes('diocese'), true);
+  const curialMatterReplay = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-mat-000000001',
+      public_slug: 'demo-rescript-http',
+      title: 'HTTP rescript matter',
+      jurisdiction_label: 'Demo diocese'
+    }
+  });
+  assert.equal(curialMatterReplay.response.status, 200);
+  assert.equal(curialMatterReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-dft-000000002',
+      matter_id: curialMatterHttp.payload.matter_id,
+      title: 'Issued draft',
+      body_summary: 'Pretend this is issued.',
+      represented_as_issued: true
+    }
+  })).response.status, 400);
+  const curialDraftHttp = await call(env, '/api/app/curial-drafting/drafts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-dft-000000001',
+      matter_id: curialMatterHttp.payload.matter_id,
+      title: 'Working draft',
+      body_summary: 'Initial structured draft text.'
+    }
+  });
+  assert.equal(curialDraftHttp.response.status, 201);
+  assert.equal((await call(
+    env,
+    `/api/app/curial-drafting/draft?draft_id=${curialDraftHttp.payload.draft_id}`,
+    {token: buyer.token}
+  )).response.status, 200);
+  const curialRevisionHttp = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-rev-000000001',
+      draft_id: curialDraftHttp.payload.draft_id,
+      body_summary: 'Second immutable revision.'
+    }
+  });
+  assert.equal(curialRevisionHttp.response.status, 201);
+  assert.equal((await call(
+    env,
+    `/api/app/curial-drafting/revision?revision_id=${curialRevisionHttp.payload.revision_id}`,
+    {token: buyer.token}
+  )).response.status, 200);
+  assert.equal((await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-pre-000000002',
+      public_slug: 'binding-case-http',
+      title: 'Binding case',
+      issuer_label: 'Issuer',
+      jurisdiction_label: 'Demo',
+      effective_status: 'EFFECTIVE',
+      snippet_summary: 'Snippet',
+      binding_determination: true
+    }
+  })).response.status, 400);
+  const curialPrecedentHttp = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-pre-000000001',
+      public_slug: 'demo-precedent-http',
+      title: 'HTTP rescript precedent',
+      issuer_label: 'Holy See demo',
+      jurisdiction_label: 'Universal',
+      effective_status: 'EFFECTIVE',
+      snippet_summary: 'Exact snippet with source locator.'
+    }
+  });
+  assert.equal(curialPrecedentHttp.response.status, 201);
+  const curialSearchHttp = await call(env, '/api/app/curial-drafting/precedents?q=HTTP', {token: buyer.token});
+  assert.equal(curialSearchHttp.response.status, 200);
+  assert.equal(curialSearchHttp.payload.items.some((row) => row.precedent_id === curialPrecedentHttp.payload.precedent_id), true);
+  const curialFindingHttp = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-fnd-000000001',
+      draft_id: curialDraftHttp.payload.draft_id,
+      finding_type: 'CITATION',
+      finding_summary: 'Citation may be outdated.',
+      evidence_summary: 'Compared against published corpus version.'
+    }
+  });
+  assert.equal(curialFindingHttp.response.status, 201);
+  assert.equal((await call(
+    env,
+    `/api/app/curial-drafting/finding?finding_id=${curialFindingHttp.payload.finding_id}`,
+    {token: buyer.token}
+  )).response.status, 200);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cdw-res-000000002',
+      finding_id: curialFindingHttp.payload.finding_id,
+      status: 'DISMISSED'
+    }
+  })).response.status, 403);
+  const curialResolvedHttp = await call(env, '/api/app/curial-drafting/resolve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-res-000000001',
+      finding_id: curialFindingHttp.payload.finding_id,
+      status: 'DISMISSED'
+    }
+  });
+  assert.equal(curialResolvedHttp.response.status, 201);
+  assert.equal(curialResolvedHttp.payload.status, 'DISMISSED');
+  assert.equal((await call(
+    env,
+    `/api/app/curial-drafting/matter?matter_id=${curialMatterHttp.payload.matter_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-mat-000000008',
+      public_slug: 'photo-refused-matter',
+      title: 'Photos are refused.',
+      jurisdiction_label: 'Demo diocese',
+      photo: 'matter.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/matter', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/matter?matter_id=cdw-mat-missing-matter-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-mat-000000010',
+      public_slug: 'extra-query-matter',
+      title: 'Extra query is refused.',
+      jurisdiction_label: 'Demo diocese'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/findings?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-cdw-fnd-000000006',
+      draft_id: curialDraftHttp.payload.draft_id,
+      finding_type: 'TERMINOLOGY',
+      finding_summary: 'Extra query is refused.',
+      evidence_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

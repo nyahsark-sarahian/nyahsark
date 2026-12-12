@@ -434,6 +434,17 @@ function publicRoute(pathname, method) {
       '/api/app/heritage-preservation/inventory': ['GET'],
       '/api/app/heritage-preservation/entries': ['GET', 'POST'],
       '/api/app/heritage-preservation/entry': ['GET'],
+      '/api/app/curial-drafting/matters': ['GET', 'POST'],
+      '/api/app/curial-drafting/matter': ['GET'],
+      '/api/app/curial-drafting/drafts': ['GET', 'POST'],
+      '/api/app/curial-drafting/draft': ['GET'],
+      '/api/app/curial-drafting/revisions': ['GET', 'POST'],
+      '/api/app/curial-drafting/revision': ['GET'],
+      '/api/app/curial-drafting/precedents': ['GET', 'POST'],
+      '/api/app/curial-drafting/precedent': ['GET'],
+      '/api/app/curial-drafting/findings': ['GET', 'POST'],
+      '/api/app/curial-drafting/finding': ['GET'],
+      '/api/app/curial-drafting/resolve': ['POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -994,7 +1005,13 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/heritage-preservation/need',
       '/api/app/heritage-preservation/transition',
       '/api/app/heritage-preservation/inventory',
-      '/api/app/heritage-preservation/entry'
+      '/api/app/heritage-preservation/entry',
+      '/api/app/curial-drafting/matter',
+      '/api/app/curial-drafting/draft',
+      '/api/app/curial-drafting/revision',
+      '/api/app/curial-drafting/precedents',
+      '/api/app/curial-drafting/precedent',
+      '/api/app/curial-drafting/finding'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3020,6 +3037,90 @@ function sanitizedMemberAppSearch(url) {
       return `?entry_id=${encodeURIComponent(entryId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?entry_id=${encodeURIComponent(entryId)}`;
+  }
+  if (url.pathname === '/api/app/curial-drafting/matter') {
+    const matterId = params.get('matter_id');
+    if (!matterId || params.getAll('matter_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(matterId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?matter_id=${encodeURIComponent(matterId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?matter_id=${encodeURIComponent(matterId)}`;
+  }
+  if (url.pathname === '/api/app/curial-drafting/draft') {
+    const draftId = params.get('draft_id');
+    if (!draftId || params.getAll('draft_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(draftId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?draft_id=${encodeURIComponent(draftId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?draft_id=${encodeURIComponent(draftId)}`;
+  }
+  if (url.pathname === '/api/app/curial-drafting/revision') {
+    const revisionId = params.get('revision_id');
+    if (!revisionId || params.getAll('revision_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(revisionId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?revision_id=${encodeURIComponent(revisionId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?revision_id=${encodeURIComponent(revisionId)}`;
+  }
+  if (url.pathname === '/api/app/curial-drafting/precedents') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/curial-drafting/precedent') {
+    const precedentId = params.get('precedent_id');
+    if (!precedentId || params.getAll('precedent_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(precedentId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?precedent_id=${encodeURIComponent(precedentId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?precedent_id=${encodeURIComponent(precedentId)}`;
+  }
+  if (url.pathname === '/api/app/curial-drafting/finding') {
+    const findingId = params.get('finding_id');
+    if (!findingId || params.getAll('finding_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(findingId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?finding_id=${encodeURIComponent(findingId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?finding_id=${encodeURIComponent(findingId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

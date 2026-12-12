@@ -171,6 +171,10 @@ import {
   getMemberTriageMinistry,
   getMemberTriageReferral,
   getMemberTriageRequest,
+  getMemberAccommodatePlan,
+  getMemberAccommodateProfile,
+  getMemberAccommodateRequest,
+  getMemberAccommodateResource,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -263,6 +267,10 @@ import {
   listMemberTriageMinistries,
   listMemberTriageReferrals,
   listMemberTriageRequests,
+  listMemberAccommodatePlans,
+  listMemberAccommodateProfiles,
+  listMemberAccommodateRequests,
+  listMemberAccommodateResources,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -322,6 +330,11 @@ import {
   publishMemberTriageMinistry,
   recordMemberTriageDecision,
   submitMemberTriageRequest,
+  appealMemberAccommodateDecision,
+  createMemberAccommodateProfile,
+  publishMemberAccommodateResource,
+  recordMemberAccommodatePlan,
+  submitMemberAccommodateRequest,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -6378,6 +6391,196 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberTriageReferral(DB, buyer, 'triage-ref-missing-referral-0002'),
+    (error) => error.status === 404
+  );
+  const vacantAccommodateProfiles = await listMemberAccommodateProfiles(DB, buyer);
+  assert.equal(vacantAccommodateProfiles.state, 'empty');
+  await assert.rejects(
+    () => createMemberAccommodateProfile(DB, buyer, {
+      requestId: 'journey-acc-prf-0000002',
+      preferencesSummary: 'I was diagnosed with X and need ICD-10 proof waived.',
+      consent: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberAccommodateProfile(DB, buyer, {
+      requestId: 'journey-acc-prf-0000003',
+      preferencesSummary: 'Prefer large-print materials.',
+      consent: false
+    }),
+    (error) => error.status === 400
+  );
+  const accommodateProfile = await createMemberAccommodateProfile(DB, buyer, {
+    requestId: 'journey-acc-prf-0000001',
+    preferencesSummary: 'Prefer large-print materials and seating near the aisle.',
+    barriersSummary: 'Printed bulletins are hard to read.',
+    consent: true,
+    consentVersion: 'consent-v1'
+  });
+  assert.equal(accommodateProfile.status, 'ACTIVE');
+  assert.equal(accommodateProfile.diagnosis_captured, false);
+  assert.equal(accommodateProfile.private, true);
+  const accommodateProfileDetail = await getMemberAccommodateProfile(DB, buyer, accommodateProfile.profile_id);
+  assert.equal(accommodateProfileDetail.preferences_summary.includes('large-print'), true);
+  assert.equal('preferences_summary' in (await listMemberAccommodateProfiles(DB, buyer)).items[0], false);
+  const replayedAccommodateProfile = await createMemberAccommodateProfile(DB, buyer, {
+    requestId: 'journey-acc-prf-0000001',
+    preferencesSummary: 'Prefer large-print materials and seating near the aisle.',
+    barriersSummary: 'Printed bulletins are hard to read.',
+    consent: true,
+    consentVersion: 'consent-v1'
+  });
+  assert.equal(replayedAccommodateProfile.idempotent, true);
+  await assert.rejects(
+    () => getMemberAccommodateProfile(DB, buyer, 'acc-prf-missing-profile-00002'),
+    (error) => error.status === 404
+  );
+  const vacantAccommodateRequests = await listMemberAccommodateRequests(DB, buyer);
+  assert.equal(vacantAccommodateRequests.state, 'empty');
+  const accommodateRequest = await submitMemberAccommodateRequest(DB, buyer, {
+    requestId: 'journey-acc-req-0000001',
+    profileId: accommodateProfile.profile_id,
+    orgId: 'parish-acc-jrny-1',
+    requestSummary: 'Request large-print worship aids for Sunday Mass.'
+  });
+  assert.equal(accommodateRequest.status, 'SUBMITTED');
+  assert.equal(accommodateRequest.ai_decision, false);
+  const accommodateRequestDetail = await getMemberAccommodateRequest(DB, buyer, accommodateRequest.accommodation_request_id);
+  assert.equal(accommodateRequestDetail.request_summary.includes('large-print'), true);
+  assert.equal('request_summary' in (await listMemberAccommodateRequests(DB, buyer)).items[0], false);
+  const replayedAccommodateRequest = await submitMemberAccommodateRequest(DB, buyer, {
+    requestId: 'journey-acc-req-0000001',
+    profileId: accommodateProfile.profile_id,
+    orgId: 'parish-acc-jrny-1',
+    requestSummary: 'Request large-print worship aids for Sunday Mass.'
+  });
+  assert.equal(replayedAccommodateRequest.idempotent, true);
+  await assert.rejects(
+    () => recordMemberAccommodatePlan(DB, buyer, {
+      requestId: 'journey-acc-pln-0000002',
+      accommodationRequestId: accommodateRequest.accommodation_request_id,
+      decision: 'APPROVED',
+      reasonSummary: 'Coordinator approved large-print aids.',
+      timelineSummary: 'Available next Sunday',
+      autonomous: false
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => recordMemberAccommodatePlan(DB, ownerReady, {
+      requestId: 'journey-acc-pln-0000003',
+      accommodationRequestId: accommodateRequest.accommodation_request_id,
+      decision: 'APPROVED',
+      reasonSummary: 'Automated approval',
+      timelineSummary: 'Immediate',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  const vacantAccommodatePlans = await listMemberAccommodatePlans(DB, buyer);
+  assert.equal(vacantAccommodatePlans.state, 'empty');
+  const accommodatePlan = await recordMemberAccommodatePlan(DB, ownerReady, {
+    requestId: 'journey-acc-pln-0000001',
+    accommodationRequestId: accommodateRequest.accommodation_request_id,
+    decision: 'APPROVED',
+    reasonSummary: 'Coordinator approved large-print aids.',
+    timelineSummary: 'Available next Sunday',
+    autonomous: false
+  });
+  assert.equal(accommodatePlan.status, 'RECORDED');
+  assert.equal(accommodatePlan.autonomous, false);
+  assert.equal(accommodatePlan.appeal_available, true);
+  const accommodatePlanDetail = await getMemberAccommodatePlan(DB, buyer, accommodatePlan.plan_id);
+  assert.equal(accommodatePlanDetail.reason_summary.includes('Coordinator approved'), true);
+  assert.equal('reason_summary' in (await listMemberAccommodatePlans(DB, buyer)).items[0], false);
+  const replayedAccommodatePlan = await recordMemberAccommodatePlan(DB, ownerReady, {
+    requestId: 'journey-acc-pln-0000001',
+    accommodationRequestId: accommodateRequest.accommodation_request_id,
+    decision: 'APPROVED',
+    reasonSummary: 'Coordinator approved large-print aids.',
+    timelineSummary: 'Available next Sunday',
+    autonomous: false
+  });
+  assert.equal(replayedAccommodatePlan.idempotent, true);
+  const appealedAccommodate = await appealMemberAccommodateDecision(DB, buyer, {
+    requestId: 'journey-acc-apl-0000001',
+    accommodationRequestId: accommodateRequest.accommodation_request_id,
+    reasonSummary: 'Also need electronic copy for a screen reader.'
+  });
+  assert.equal(appealedAccommodate.status, 'APPEALED');
+  await assert.rejects(
+    () => publishMemberAccommodateResource(DB, buyer, {
+      requestId: 'journey-acc-res-0000002',
+      publicSlug: 'mass-guide-large-print-journey',
+      title: 'Mass guide large print',
+      topicLabel: 'Liturgy',
+      formatLabel: 'large-print',
+      accessibilityMetadata: '18pt serif, high contrast',
+      versionLabel: 'v1',
+      rightsStatus: 'CLEARED'
+    }),
+    (error) => error.status === 403
+  );
+  const vacantAccommodateResources = await listMemberAccommodateResources(DB, buyer);
+  assert.equal(vacantAccommodateResources.state, 'empty');
+  const accommodateResource = await publishMemberAccommodateResource(DB, ownerReady, {
+    requestId: 'journey-acc-res-0000001',
+    publicSlug: 'mass-guide-large-print-journey',
+    title: 'Mass guide large print',
+    topicLabel: 'Liturgy',
+    formatLabel: 'large-print',
+    accessibilityMetadata: '18pt serif, high contrast',
+    versionLabel: 'v1',
+    rightsStatus: 'CLEARED'
+  });
+  assert.equal(accommodateResource.status, 'PUBLISHED');
+  const accommodateResourceDetail = await getMemberAccommodateResource(DB, buyer, accommodateResource.resource_id);
+  assert.equal(accommodateResourceDetail.title.includes('Mass guide'), true);
+  const replayedAccommodateResource = await publishMemberAccommodateResource(DB, ownerReady, {
+    requestId: 'journey-acc-res-0000001',
+    publicSlug: 'mass-guide-large-print-journey',
+    title: 'Mass guide large print',
+    topicLabel: 'Liturgy',
+    formatLabel: 'large-print',
+    accessibilityMetadata: '18pt serif, high contrast',
+    versionLabel: 'v1',
+    rightsStatus: 'CLEARED'
+  });
+  assert.equal(replayedAccommodateResource.idempotent, true);
+  await assert.rejects(
+    () => publishMemberAccommodateResource(DB, ownerReady, {
+      requestId: 'journey-acc-res-0000004',
+      publicSlug: 'mass-guide-large-print-journey',
+      title: 'Mass guide large print copy',
+      topicLabel: 'Liturgy',
+      formatLabel: 'large-print',
+      accessibilityMetadata: '18pt serif, high contrast',
+      versionLabel: 'v1',
+      rightsStatus: 'CLEARED'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => createMemberAccommodateProfile(DB, buyer, {
+      requestId: 'journey-acc-prf-0000004',
+      preferencesSummary: 'Hebrew storefront is refused.',
+      consent: true,
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => createMemberAccommodateProfile(DB, buyer, {
+      requestId: 'journey-acc-prf-0000005',
+      preferencesSummary: 'Photos are refused.',
+      consent: true,
+      photo: 'profile.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberAccommodateResource(DB, buyer, 'acc-res-missing-resource-0002'),
     (error) => error.status === 404
   );
 });

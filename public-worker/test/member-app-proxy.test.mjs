@@ -130,7 +130,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/seeker-ocia/seeker-ocia.js', import.meta.url), 'utf8');
   const triage = readFileSync(new URL('../../public/app/assistance-triage/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/assistance-triage/assistance-triage.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage;
+  const accommodate = readFileSync(new URL('../../public/app/disability-accommodation/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/disability-accommodation/disability-accommodation.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -591,6 +593,15 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(triage, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(triage), false);
+  assert.match(accommodate, /\/api\/app\/disability-accommodation\/profiles/);
+  assert.match(accommodate, /\/api\/app\/disability-accommodation\/profile/);
+  assert.match(accommodate, /\/api\/app\/disability-accommodation\/requests/);
+  assert.match(accommodate, /\/api\/app\/disability-accommodation\/resources/);
+  assert.match(accommodate, /Diagnosis is not captured/);
+  assert.match(accommodate, /This is not autonomous theology/);
+  assert.match(accommodate, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(accommodate, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(accommodate), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2037,6 +2048,49 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewTriageReferral.status, 200);
   assert.equal(new URL(observed.url).search, '?referral_id=triage-ref-referral-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referral?foo=1'), env)).status, 404);
+  const accommodateProfiles = await proxyPublicRequest(request('/api/app/disability-accommodation/profiles'), env);
+  assert.equal(accommodateProfiles.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/profiles?foo=1', {
+    method: 'POST',
+    body: '{}'
+  }), env)).status, 404);
+  const accommodateProfile = await proxyPublicRequest(
+    request('/api/app/disability-accommodation/profile?profile_id=acc-prf-profile-00000000001'),
+    env
+  );
+  assert.equal(accommodateProfile.status, 200);
+  assert.equal(new URL(observed.url).search, '?profile_id=acc-prf-profile-00000000001');
+  const accommodateRequests = await proxyPublicRequest(request('/api/app/disability-accommodation/requests'), env);
+  assert.equal(accommodateRequests.status, 200);
+  const accommodateRequest = await proxyPublicRequest(
+    request('/api/app/disability-accommodation/request?accommodation_request_id=acc-req-request-00000000001'),
+    env
+  );
+  assert.equal(accommodateRequest.status, 200);
+  assert.equal(new URL(observed.url).search, '?accommodation_request_id=acc-req-request-00000000001');
+  const accommodatePlans = await proxyPublicRequest(request('/api/app/disability-accommodation/plans'), env);
+  assert.equal(accommodatePlans.status, 200);
+  const accommodatePlan = await proxyPublicRequest(
+    request('/api/app/disability-accommodation/plan?plan_id=acc-pln-plan-00000000000001'),
+    env
+  );
+  assert.equal(accommodatePlan.status, 200);
+  assert.equal(new URL(observed.url).search, '?plan_id=acc-pln-plan-00000000000001');
+  const accommodateResources = await proxyPublicRequest(request('/api/app/disability-accommodation/resources'), env);
+  assert.equal(accommodateResources.status, 200);
+  const accommodateResource = await proxyPublicRequest(
+    request('/api/app/disability-accommodation/resource?resource_id=acc-res-resource-0000000001'),
+    env
+  );
+  assert.equal(accommodateResource.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=acc-res-resource-0000000001');
+  const hebrewAccommodateResource = await proxyPublicRequest(
+    request('/api/app/disability-accommodation/resource?resource_id=acc-res-resource-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewAccommodateResource.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=acc-res-resource-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/resource?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

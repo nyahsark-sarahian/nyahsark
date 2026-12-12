@@ -335,6 +335,15 @@ function publicRoute(pathname, method) {
       '/api/app/assistance-triage/referrals': ['GET', 'POST'],
       '/api/app/assistance-triage/referral': ['GET'],
       '/api/app/assistance-triage/referrals/decide': ['POST'],
+      '/api/app/disability-accommodation/profiles': ['GET', 'POST'],
+      '/api/app/disability-accommodation/profile': ['GET'],
+      '/api/app/disability-accommodation/requests': ['GET', 'POST'],
+      '/api/app/disability-accommodation/request': ['GET'],
+      '/api/app/disability-accommodation/plans': ['GET', 'POST'],
+      '/api/app/disability-accommodation/plan': ['GET'],
+      '/api/app/disability-accommodation/appeals': ['POST'],
+      '/api/app/disability-accommodation/resources': ['GET', 'POST'],
+      '/api/app/disability-accommodation/resource': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -841,7 +850,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/assistance-triage/ministry',
       '/api/app/assistance-triage/ministries',
       '/api/app/assistance-triage/decision',
-      '/api/app/assistance-triage/referral'
+      '/api/app/assistance-triage/referral',
+      '/api/app/disability-accommodation/profile',
+      '/api/app/disability-accommodation/request',
+      '/api/app/disability-accommodation/plan',
+      '/api/app/disability-accommodation/resource',
+      '/api/app/disability-accommodation/resources'
     ].includes(url.pathname)) {
     return null;
   }
@@ -2119,6 +2133,77 @@ function sanitizedMemberAppSearch(url) {
       return `?referral_id=${encodeURIComponent(referralId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?referral_id=${encodeURIComponent(referralId)}`;
+  }
+  if (url.pathname === '/api/app/disability-accommodation/resources') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/disability-accommodation/profile') {
+    const profileId = params.get('profile_id');
+    if (!profileId || params.getAll('profile_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(profileId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?profile_id=${encodeURIComponent(profileId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?profile_id=${encodeURIComponent(profileId)}`;
+  }
+  if (url.pathname === '/api/app/disability-accommodation/request') {
+    const requestId = params.get('accommodation_request_id');
+    if (!requestId || params.getAll('accommodation_request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?accommodation_request_id=${encodeURIComponent(requestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?accommodation_request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/disability-accommodation/plan') {
+    const planId = params.get('plan_id');
+    if (!planId || params.getAll('plan_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(planId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?plan_id=${encodeURIComponent(planId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?plan_id=${encodeURIComponent(planId)}`;
+  }
+  if (url.pathname === '/api/app/disability-accommodation/resource') {
+    const resourceId = params.get('resource_id');
+    if (!resourceId || params.getAll('resource_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(resourceId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?resource_id=${encodeURIComponent(resourceId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?resource_id=${encodeURIComponent(resourceId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

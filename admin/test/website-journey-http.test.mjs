@@ -7759,6 +7759,229 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       shared_fields: ['need_summary']
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles', {token: buyer.token})).payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-prf-000000002',
+      preferences_summary: 'I was diagnosed with X and need ICD-10 proof waived.',
+      consent: true
+    }
+  })).response.status, 400);
+  const accommodateProfile = await call(env, '/api/app/disability-accommodation/profiles', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-prf-000000001',
+      preferences_summary: 'Prefer large-print materials and seating near the aisle.',
+      barriers_summary: 'Printed bulletins are hard to read.',
+      consent: true,
+      consent_version: 'consent-v1'
+    }
+  });
+  assert.equal(accommodateProfile.response.status, 201);
+  assert.equal(accommodateProfile.payload.diagnosis_captured, false);
+  const accommodateProfileDetail = await call(
+    env,
+    `/api/app/disability-accommodation/profile?profile_id=${accommodateProfile.payload.profile_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(accommodateProfileDetail.response.status, 200);
+  assert.equal(accommodateProfileDetail.payload.preferences_summary.includes('large-print'), true);
+  assert.equal('preferences_summary' in (await call(env, '/api/app/disability-accommodation/profiles', {token: buyer.token})).payload.items[0], false);
+  const replayedAccommodateProfile = await call(env, '/api/app/disability-accommodation/profiles', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-prf-000000001',
+      preferences_summary: 'Prefer large-print materials and seating near the aisle.',
+      barriers_summary: 'Printed bulletins are hard to read.',
+      consent: true,
+      consent_version: 'consent-v1'
+    }
+  });
+  assert.equal(replayedAccommodateProfile.response.status, 200);
+  assert.equal(replayedAccommodateProfile.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profile', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profile?profile_id=acc-prf-missing-profile-00002', {token: buyer.token})).response.status, 404);
+  const accommodateRequest = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-req-000000001',
+      profile_id: accommodateProfile.payload.profile_id,
+      org_id: 'parish-acc-http-01',
+      request_summary: 'Request large-print worship aids for Sunday Mass.'
+    }
+  });
+  assert.equal(accommodateRequest.response.status, 201);
+  assert.equal(accommodateRequest.payload.status, 'SUBMITTED');
+  const accommodateRequestDetail = await call(
+    env,
+    `/api/app/disability-accommodation/request?accommodation_request_id=${accommodateRequest.payload.accommodation_request_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(accommodateRequestDetail.response.status, 200);
+  assert.equal(accommodateRequestDetail.payload.request_summary.includes('large-print'), true);
+  assert.equal('request_summary' in (await call(env, '/api/app/disability-accommodation/requests', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/disability-accommodation/plans', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-pln-000000002',
+      accommodation_request_id: accommodateRequest.payload.accommodation_request_id,
+      decision: 'APPROVED',
+      reason_summary: 'Coordinator approved large-print aids.',
+      timeline_summary: 'Available next Sunday',
+      autonomous: false
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/disability-accommodation/plans', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-pln-000000003',
+      accommodation_request_id: accommodateRequest.payload.accommodation_request_id,
+      decision: 'APPROVED',
+      reason_summary: 'Automated approval',
+      timeline_summary: 'Immediate',
+      autonomous: true
+    }
+  })).response.status, 400);
+  const accommodatePlan = await call(env, '/api/app/disability-accommodation/plans', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-pln-000000001',
+      accommodation_request_id: accommodateRequest.payload.accommodation_request_id,
+      decision: 'APPROVED',
+      reason_summary: 'Coordinator approved large-print aids.',
+      timeline_summary: 'Available next Sunday',
+      autonomous: false
+    }
+  });
+  assert.equal(accommodatePlan.response.status, 201);
+  assert.equal(accommodatePlan.payload.autonomous, false);
+  const accommodatePlanDetail = await call(
+    env,
+    `/api/app/disability-accommodation/plan?plan_id=${accommodatePlan.payload.plan_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(accommodatePlanDetail.response.status, 200);
+  assert.equal(accommodatePlanDetail.payload.reason_summary.includes('Coordinator approved'), true);
+  assert.equal('reason_summary' in (await call(env, '/api/app/disability-accommodation/plans', {token: buyer.token})).payload.items[0], false);
+  const replayedAccommodatePlan = await call(env, '/api/app/disability-accommodation/plans', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-pln-000000001',
+      accommodation_request_id: accommodateRequest.payload.accommodation_request_id,
+      decision: 'APPROVED',
+      reason_summary: 'Coordinator approved large-print aids.',
+      timeline_summary: 'Available next Sunday',
+      autonomous: false
+    }
+  });
+  assert.equal(replayedAccommodatePlan.response.status, 200);
+  assert.equal(replayedAccommodatePlan.payload.idempotent, true);
+  const appealedAccommodate = await call(env, '/api/app/disability-accommodation/appeals', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-apl-000000001',
+      accommodation_request_id: accommodateRequest.payload.accommodation_request_id,
+      reason_summary: 'Also need electronic copy for a screen reader.'
+    }
+  });
+  assert.equal(appealedAccommodate.response.status, 201);
+  assert.equal(appealedAccommodate.payload.status, 'APPEALED');
+  assert.equal((await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-res-000000002',
+      public_slug: 'mass-guide-large-print-http',
+      title: 'Mass guide large print',
+      topic_label: 'Liturgy',
+      format_label: 'large-print',
+      accessibility_metadata: '18pt serif, high contrast',
+      version_label: 'v1',
+      rights_status: 'CLEARED'
+    }
+  })).response.status, 403);
+  const accommodateResource = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-res-000000001',
+      public_slug: 'mass-guide-large-print-http',
+      title: 'Mass guide large print',
+      topic_label: 'Liturgy',
+      format_label: 'large-print',
+      accessibility_metadata: '18pt serif, high contrast',
+      version_label: 'v1',
+      rights_status: 'CLEARED'
+    }
+  });
+  assert.equal(accommodateResource.response.status, 201);
+  const accommodateResourceDetail = await call(
+    env,
+    `/api/app/disability-accommodation/resource?resource_id=${accommodateResource.payload.resource_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(accommodateResourceDetail.response.status, 200);
+  assert.equal(accommodateResourceDetail.payload.title.includes('Mass guide'), true);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-acc-res-000000004',
+      public_slug: 'mass-guide-large-print-http',
+      title: 'Mass guide large print copy',
+      topic_label: 'Liturgy',
+      format_label: 'large-print',
+      accessibility_metadata: '18pt serif, high contrast',
+      version_label: 'v1',
+      rights_status: 'CLEARED'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/disability-accommodation/profile?profile_id=${accommodateProfile.payload.profile_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-prf-000000005',
+      preferences_summary: 'Photos are refused.',
+      consent: true,
+      photo: 'profile.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resource', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resource?resource_id=acc-res-missing-resource-0002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-prf-000000006',
+      preferences_summary: 'Extra query is refused.',
+      consent: true
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-acc-req-000000005',
+      profile_id: accommodateProfile.payload.profile_id,
+      org_id: 'parish-acc-http-01',
+      request_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

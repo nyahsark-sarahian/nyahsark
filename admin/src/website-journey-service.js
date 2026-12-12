@@ -147,6 +147,14 @@ import {
   recordTriageDecision,
   submitAssistanceTriageRequest
 } from './parish-assistance-triage-service.js';
+import {
+  appealAccommodationDecision,
+  createAccessibilityProfile,
+  listAdaptedResources,
+  publishAdaptedResource,
+  recordAccommodationPlan,
+  submitAccommodationRequest as submitDisabilityAccommodationRequest
+} from './disability-accommodation-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5291,6 +5299,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/healthcare-ethics', title: 'Catholic healthcare ethics', permission: 'app:health:read'});
   cards.push({href: '/app/seeker-ocia', title: 'Catholic seeker and OCIA', permission: 'app:ocia:read'});
   cards.push({href: '/app/assistance-triage', title: 'Parish assistance triage', permission: 'app:triage:read'});
+  cards.push({href: '/app/disability-accommodation', title: 'Disability accommodation', permission: 'app:accommodate:read'});
   return cards;
 }
 
@@ -9406,6 +9415,371 @@ export async function decideMemberTriageReferral(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberTriageReferral(result, {includeShared: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const ACCOMMODATE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function accommodateFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    private: true,
+    diagnosis_captured: false,
+    diagnosis_inferred: false,
+    ai_decision: false,
+    autonomous: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    dispatch_promised: false,
+    legal_copy: ACCOMMODATE_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberAccommodateProfile(row, {includeDetail = false} = {}) {
+  const mapped = {
+    profile_id: row.profile_id || row.id,
+    consent_version: row.consent_version,
+    diagnosis_captured: false,
+    status: row.status,
+    ...accommodateFlags()
+  };
+  if (includeDetail) {
+    mapped.preferences_summary = row.preferences_summary;
+    mapped.barriers_summary = row.barriers_summary;
+  }
+  return mapped;
+}
+
+function mapMemberAccommodateRequest(row, {includeSummary = false} = {}) {
+  const mapped = {
+    accommodation_request_id: row.accommodation_request_id || row.id,
+    profile_id: row.profile_id,
+    org_id: row.org_id,
+    status: row.status,
+    ...accommodateFlags()
+  };
+  if (includeSummary) mapped.request_summary = row.request_summary;
+  return mapped;
+}
+
+function mapMemberAccommodatePlan(row, {includeReason = false} = {}) {
+  const mapped = {
+    plan_id: row.plan_id || row.id,
+    accommodation_request_id: row.accommodation_request_id || row.request_id,
+    decision: row.decision,
+    timeline_summary: row.timeline_summary,
+    autonomous: false,
+    appeal_available: true,
+    status: row.status,
+    ...accommodateFlags()
+  };
+  if (includeReason) mapped.reason_summary = row.reason_summary;
+  return mapped;
+}
+
+function mapMemberAccommodateResource(row) {
+  return {
+    resource_id: row.resource_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    topic_label: row.topic_label,
+    format_label: row.format_label,
+    accessibility_metadata: row.accessibility_metadata,
+    version_label: row.version_label,
+    rights_status: row.rights_status,
+    status: row.status,
+    ...accommodateFlags(),
+    public: false,
+    private: false
+  };
+}
+
+export async function listMemberAccommodateProfiles(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,consent_version,status
+       FROM disability_accessibility_profiles ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,consent_version,status
+       FROM disability_accessibility_profiles WHERE owner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberAccommodateProfile(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...accommodateFlags(),
+    items
+  };
+}
+
+export async function getMemberAccommodateProfile(database, principal, profileId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(profileId, 'Profile');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,preferences_summary,barriers_summary,consent_version,status
+       FROM disability_accessibility_profiles WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,preferences_summary,barriers_summary,consent_version,status
+       FROM disability_accessibility_profiles WHERE id=? AND owner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Accessibility profile not found');
+  return {state: 'ready', ...mapMemberAccommodateProfile(row, {includeDetail: true})};
+}
+
+export async function createMemberAccommodateProfile(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  const result = await createAccessibilityProfile(database, {
+    requestId: input?.requestId,
+    preferencesSummary: input?.preferencesSummary || input?.preferences_summary,
+    barriersSummary: input?.barriersSummary || input?.barriers_summary,
+    consent: input?.consent === true,
+    consentVersion: input?.consentVersion || input?.consent_version
+  }, memberActor(principal));
+  return {
+    ...mapMemberAccommodateProfile(result, {includeDetail: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberAccommodateRequests(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,profile_id,org_id,status
+       FROM disability_accommodation_requests ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,profile_id,org_id,status
+       FROM disability_accommodation_requests WHERE owner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberAccommodateRequest(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...accommodateFlags(),
+    items
+  };
+}
+
+export async function getMemberAccommodateRequest(database, principal, requestId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(requestId, 'Accommodation request');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,profile_id,org_id,request_summary,status
+       FROM disability_accommodation_requests WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,profile_id,org_id,request_summary,status
+       FROM disability_accommodation_requests WHERE id=? AND owner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Accommodation request not found');
+  return {state: 'ready', ...mapMemberAccommodateRequest(row, {includeSummary: true})};
+}
+
+export async function submitMemberAccommodateRequest(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  const result = await submitDisabilityAccommodationRequest(database, {
+    requestId: input?.requestId,
+    profileId: input?.profileId || input?.profile_id,
+    orgId: input?.orgId || input?.org_id,
+    requestSummary: input?.requestSummary || input?.request_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberAccommodateRequest(result, {includeSummary: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberAccommodatePlans(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,request_id,decision,timeline_summary,status
+       FROM disability_accommodation_plans ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT p.id,p.request_id,p.decision,p.timeline_summary,p.status
+       FROM disability_accommodation_plans p
+       JOIN disability_accommodation_requests r ON r.id=p.request_id
+       WHERE r.owner_subject=? ORDER BY p.created_at DESC,p.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberAccommodatePlan(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...accommodateFlags(),
+    items
+  };
+}
+
+export async function getMemberAccommodatePlan(database, principal, planId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(planId, 'Plan');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,request_id,decision,reason_summary,timeline_summary,status
+       FROM disability_accommodation_plans WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT p.id,p.request_id,p.decision,p.reason_summary,p.timeline_summary,p.status
+       FROM disability_accommodation_plans p
+       JOIN disability_accommodation_requests r ON r.id=p.request_id
+       WHERE p.id=? AND r.owner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Accommodation plan not found');
+  return {state: 'ready', ...mapMemberAccommodatePlan(row, {includeReason: true})};
+}
+
+export async function recordMemberAccommodatePlan(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  const result = await recordAccommodationPlan(database, {
+    requestId: input?.requestId,
+    accommodationRequestId: input?.accommodationRequestId || input?.accommodation_request_id,
+    decision: input?.decision,
+    reasonSummary: input?.reasonSummary || input?.reason_summary,
+    timelineSummary: input?.timelineSummary || input?.timeline_summary,
+    autonomous: input?.autonomous === true
+  }, memberActor(principal));
+  return {
+    ...mapMemberAccommodatePlan(result, {includeReason: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function appealMemberAccommodateDecision(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  const result = await appealAccommodationDecision(database, {
+    requestId: input?.requestId,
+    accommodationRequestId: input?.accommodationRequestId || input?.accommodation_request_id,
+    reasonSummary: input?.reasonSummary || input?.reason_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberAccommodateRequest(result, {includeSummary: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberAccommodateResources(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Resource query is invalid');
+    }
+  }
+  const listed = await listAdaptedResources(database, {});
+  const needle = typeof query === 'string' ? query.normalize('NFKC').trim().toLowerCase() : '';
+  const items = (listed.items || [])
+    .filter((row) => {
+      if (!needle) return true;
+      return `${row.title} ${row.public_slug} ${row.format_label} ${row.topic_label}`.toLowerCase().includes(needle);
+    })
+    .map((row) => mapMemberAccommodateResource(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...accommodateFlags(),
+    public: false,
+    private: false,
+    items
+  };
+}
+
+export async function getMemberAccommodateResource(database, principal, resourceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(resourceId, 'Resource');
+  const listed = await listMemberAccommodateResources(database, principal);
+  const found = (listed.items || []).find((item) => item.resource_id === wanted);
+  if (!found) fail(404, 'Adapted resource not found');
+  return {state: 'ready', ...found};
+}
+
+export async function publishMemberAccommodateResource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accommodate:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  let result;
+  try {
+    result = await publishAdaptedResource(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      topicLabel: input?.topicLabel || input?.topic_label,
+      formatLabel: input?.formatLabel || input?.format_label,
+      accessibilityMetadata: input?.accessibilityMetadata || input?.accessibility_metadata,
+      versionLabel: input?.versionLabel || input?.version_label,
+      rightsStatus: input?.rightsStatus || input?.rights_status
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Adapted resource already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberAccommodateResource(result),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

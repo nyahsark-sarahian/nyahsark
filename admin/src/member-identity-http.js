@@ -318,6 +318,19 @@ import {
   publishMemberTriageMinistry,
   recordMemberTriageDecision,
   submitMemberTriageRequest,
+  appealMemberAccommodateDecision,
+  createMemberAccommodateProfile,
+  getMemberAccommodatePlan,
+  getMemberAccommodateProfile,
+  getMemberAccommodateRequest,
+  getMemberAccommodateResource,
+  listMemberAccommodatePlans,
+  listMemberAccommodateProfiles,
+  listMemberAccommodateRequests,
+  listMemberAccommodateResources,
+  publishMemberAccommodateResource,
+  recordMemberAccommodatePlan,
+  submitMemberAccommodateRequest,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -590,7 +603,16 @@ const MEMBER_PATHS = new Set([
   '/api/app/assistance-triage/decision',
   '/api/app/assistance-triage/referrals',
   '/api/app/assistance-triage/referral',
-  '/api/app/assistance-triage/referrals/decide'
+  '/api/app/assistance-triage/referrals/decide',
+  '/api/app/disability-accommodation/profiles',
+  '/api/app/disability-accommodation/profile',
+  '/api/app/disability-accommodation/requests',
+  '/api/app/disability-accommodation/request',
+  '/api/app/disability-accommodation/plans',
+  '/api/app/disability-accommodation/plan',
+  '/api/app/disability-accommodation/appeals',
+  '/api/app/disability-accommodation/resources',
+  '/api/app/disability-accommodation/resource'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -750,7 +772,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/assistance-triage/ministry',
   '/api/app/assistance-triage/ministries',
   '/api/app/assistance-triage/decision',
-  '/api/app/assistance-triage/referral'
+  '/api/app/assistance-triage/referral',
+  '/api/app/disability-accommodation/profile',
+  '/api/app/disability-accommodation/request',
+  '/api/app/disability-accommodation/plan',
+  '/api/app/disability-accommodation/resource',
+  '/api/app/disability-accommodation/resources'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -847,7 +874,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/assistance-triage/ministry',
   '/api/app/assistance-triage/ministries',
   '/api/app/assistance-triage/decision',
-  '/api/app/assistance-triage/referral'
+  '/api/app/assistance-triage/referral',
+  '/api/app/disability-accommodation/profile',
+  '/api/app/disability-accommodation/request',
+  '/api/app/disability-accommodation/plan',
+  '/api/app/disability-accommodation/resource',
+  '/api/app/disability-accommodation/resources'
 ]);
 
 function equalSecret(provided, expected) {
@@ -4508,6 +4540,187 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id,
       referralId: body.referral_id,
       decision: body.decision,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/disability-accommodation/profiles') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAccommodateProfiles(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/disability-accommodation/profile') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAccommodateProfile(
+      env.DB,
+      principal,
+      url.searchParams.get('profile_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/disability-accommodation/profiles') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberAccommodateProfile(env.DB, principal, {
+      requestId: body.request_id,
+      preferencesSummary: body.preferences_summary,
+      barriersSummary: body.barriers_summary,
+      consent: body.consent,
+      consentVersion: body.consent_version,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/disability-accommodation/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAccommodateRequests(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/disability-accommodation/request') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAccommodateRequest(
+      env.DB,
+      principal,
+      url.searchParams.get('accommodation_request_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/disability-accommodation/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberAccommodateRequest(env.DB, principal, {
+      requestId: body.request_id,
+      profileId: body.profile_id,
+      orgId: body.org_id,
+      requestSummary: body.request_summary,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/disability-accommodation/plans') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAccommodatePlans(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/disability-accommodation/plan') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAccommodatePlan(
+      env.DB,
+      principal,
+      url.searchParams.get('plan_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/disability-accommodation/plans') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberAccommodatePlan(env.DB, principal, {
+      requestId: body.request_id,
+      accommodationRequestId: body.accommodation_request_id,
+      decision: body.decision,
+      reasonSummary: body.reason_summary,
+      timelineSummary: body.timeline_summary,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/disability-accommodation/appeals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await appealMemberAccommodateDecision(env.DB, principal, {
+      requestId: body.request_id,
+      accommodationRequestId: body.accommodation_request_id,
+      reasonSummary: body.reason_summary,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/disability-accommodation/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAccommodateResources(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/disability-accommodation/resource') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAccommodateResource(
+      env.DB,
+      principal,
+      url.searchParams.get('resource_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/disability-accommodation/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberAccommodateResource(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      topicLabel: body.topic_label,
+      formatLabel: body.format_label,
+      accessibilityMetadata: body.accessibility_metadata,
+      versionLabel: body.version_label,
+      rightsStatus: body.rights_status,
       photo: body.photo,
       image: body.image,
       file: body.file,

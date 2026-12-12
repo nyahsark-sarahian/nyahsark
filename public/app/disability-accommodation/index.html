@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox disability accommodation for Catholic accessibility profiles, human decisions, and adapted educational resources. Diagnosis is not captured.">
+  <title>Disability accommodation | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-disability-accommodation">
+  <a class="skip" href="#workspace">Skip to disability accommodation</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/assistance-triage">Assistance triage</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 26 · Sandbox</p>
+    <h1>Disability accommodation</h1>
+    <p class="help">Describe preferences and barriers, request an accommodation, and review adapted educational resources. Diagnosis is not captured. Software does not approve or deny. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading disability accommodation…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading disability accommodation…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="profile-form" class="panel">
+      <h2>Accessibility profile</h2>
+      <p>Preferences and barriers only. Diagnosis is not captured.</p>
+      <label>Preferences summary
+        <textarea name="preferences_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Barriers summary
+        <textarea name="barriers_summary" maxlength="800"></textarea>
+      </label>
+      <label>
+        <input name="consent" type="checkbox" required>
+        I consent to this private profile
+      </label>
+      <button class="button" type="submit">Save profile</button>
+    </form>
+    <section id="profile-list" class="panel" data-state="empty">
+      <h2>Your profiles</h2>
+      <p id="profile-list-copy" data-surface-copy>No accessibility profiles are listed. Diagnosis is not captured.</p>
+    </section>
+    <section id="profile-result" class="panel" data-state="empty">
+      <h2>Profile</h2>
+      <p id="profile-result-copy" data-surface-copy>No accessibility profile is open.</p>
+    </section>
+    <form id="request-form" class="panel">
+      <h2>Request an accommodation</h2>
+      <p>A human coordinator records any decision. Software does not approve or deny.</p>
+      <label>Profile id
+        <input name="profile_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Organization id
+        <input name="org_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Request summary
+        <textarea name="request_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Submit request</button>
+    </form>
+    <section id="request-list" class="panel" data-state="empty">
+      <h2>Your requests</h2>
+      <p id="request-list-copy" data-surface-copy>No accommodation requests are listed.</p>
+    </section>
+    <section id="request-result" class="panel" data-state="empty">
+      <h2>Request</h2>
+      <p id="request-result-copy" data-surface-copy>No accommodation request is open.</p>
+    </section>
+    <form id="plan-form" class="panel" hidden>
+      <h2>Record a human decision</h2>
+      <p>AI may not approve or deny accommodations.</p>
+      <label>Accommodation request id
+        <input name="accommodation_request_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Decision
+        <select name="decision" required>
+          <option value="APPROVED">Approved</option>
+          <option value="DENIED">Denied</option>
+        </select>
+      </label>
+      <label>Reason summary
+        <textarea name="reason_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Timeline summary
+        <input name="timeline_summary" type="text" required minlength="1" maxlength="400">
+      </label>
+      <button class="button" type="submit">Record plan</button>
+    </form>
+    <section id="plan-list" class="panel" data-state="empty">
+      <h2>Plans</h2>
+      <p id="plan-list-copy" data-surface-copy>No accommodation plans are listed.</p>
+    </section>
+    <section id="plan-result" class="panel" data-state="empty">
+      <h2>Plan</h2>
+      <p id="plan-result-copy" data-surface-copy>No accommodation plan is open.</p>
+    </section>
+    <form id="appeal-form" class="panel">
+      <h2>Appeal a decision</h2>
+      <p>Appeal is available after a recorded human decision.</p>
+      <label>Accommodation request id
+        <input name="accommodation_request_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Appeal reason
+        <textarea name="reason_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Submit appeal</button>
+    </form>
+    <form id="resource-form" class="panel" hidden>
+      <h2>Publish an adapted resource</h2>
+      <p>Owner-only. Rights-cleared text metadata only. No files.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Topic label
+        <input name="topic_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Format label
+        <input name="format_label" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Accessibility metadata
+        <textarea name="accessibility_metadata" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Publish resource</button>
+    </form>
+    <section id="resource-list" class="panel" data-state="empty">
+      <h2>Adapted resources</h2>
+      <p id="resource-list-copy" data-surface-copy>No adapted resources are listed.</p>
+    </section>
+    <section id="resource-result" class="panel" data-state="empty">
+      <h2>Resource</h2>
+      <p id="resource-result-copy" data-surface-copy>No adapted resource is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/disability-accommodation/disability-accommodation.js"></script>
+</body>
+</html>

@@ -240,6 +240,10 @@ function publicRoute(pathname, method) {
       '/api/app/safeguarding/resource': ['GET'],
       '/api/app/safeguarding/referrals': ['GET', 'POST'],
       '/api/app/safeguarding/referral': ['GET'],
+      '/api/app/sacramental-records/custodians': ['GET', 'POST'],
+      '/api/app/sacramental-records/custodian': ['GET'],
+      '/api/app/sacramental-records/requests': ['GET', 'POST'],
+      '/api/app/sacramental-records/request': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -683,7 +687,10 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/safeguarding/report',
       '/api/app/safeguarding/resources',
       '/api/app/safeguarding/resource',
-      '/api/app/safeguarding/referral'
+      '/api/app/safeguarding/referral',
+      '/api/app/sacramental-records/custodians',
+      '/api/app/sacramental-records/custodian',
+      '/api/app/sacramental-records/request'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1065,6 +1072,58 @@ function sanitizedMemberAppSearch(url) {
       return `?referral_id=${encodeURIComponent(referralId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?referral_id=${encodeURIComponent(referralId)}`;
+  }
+  if (url.pathname === '/api/app/sacramental-records/custodians') {
+    const allowed = new Set(['region_code', 'register_coverage', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    const region = params.get('region_code');
+    const coverage = params.get('register_coverage');
+    if (params.has('region_code')) {
+      if (params.getAll('region_code').length !== 1) return null;
+      if (!/^[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}$/.test(region)) return null;
+    }
+    if (params.has('register_coverage')) {
+      if (params.getAll('register_coverage').length !== 1) return null;
+      if (!['BAPTISM', 'CONFIRMATION', 'MARRIAGE', 'DEATH', 'MULTI'].includes(coverage)) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (region) parts.push(`region_code=${encodeURIComponent(region)}`);
+    if (coverage) parts.push(`register_coverage=${encodeURIComponent(coverage)}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/sacramental-records/custodian') {
+    const custodianId = params.get('custodian_id');
+    if (!custodianId || params.getAll('custodian_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(custodianId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?custodian_id=${encodeURIComponent(custodianId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?custodian_id=${encodeURIComponent(custodianId)}`;
+  }
+  if (url.pathname === '/api/app/sacramental-records/request') {
+    const recordRequestId = params.get('record_request_id');
+    if (!recordRequestId || params.getAll('record_request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(recordRequestId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?record_request_id=${encodeURIComponent(recordRequestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?record_request_id=${encodeURIComponent(recordRequestId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

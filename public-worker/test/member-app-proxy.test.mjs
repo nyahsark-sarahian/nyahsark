@@ -104,7 +104,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/accessibility/accessibility.js', import.meta.url), 'utf8');
   const safeguarding = readFileSync(new URL('../../public/app/safeguarding/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/safeguarding/safeguarding.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding;
+  const sacramental = readFileSync(new URL('../../public/app/sacramental-records/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/sacramental-records/sacramental-records.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -358,6 +360,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /\/app\/verified/);
   assert.match(html, /\/app\/accessibility/);
   assert.match(html, /\/app\/safeguarding/);
+  assert.match(html, /\/app\/sacramental-records/);
   assert.match(verified, /\/api\/app\/verified\/checks/);
   assert.match(verified, /\/api\/app\/verified\/check/);
   assert.match(verified, /\/api\/app\/verified\/reviews/);
@@ -396,6 +399,15 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(safeguarding, /data-app-state="empty"/);
   assert.match(safeguarding, /This is not the Parish assistance mobile app/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(safeguarding), false);
+  assert.match(sacramental, /\/api\/app\/sacramental-records\/custodians/);
+  assert.match(sacramental, /\/api\/app\/sacramental-records\/custodian/);
+  assert.match(sacramental, /\/api\/app\/sacramental-records\/requests/);
+  assert.match(sacramental, /\/api\/app\/sacramental-records\/request/);
+  assert.match(sacramental, /person_match_returned|Person match is not returned/);
+  assert.match(sacramental, /data-app-state="empty"/);
+  assert.match(sacramental, /Dispatch is not promised/);
+  assert.match(sacramental, /Live KYC is off/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(sacramental), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1197,6 +1209,42 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(safeguardingReferral.status, 200);
   assert.equal(new URL(observed.url).search, '?referral_id=safe-ref-referral-000000001');
   assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/referral?foo=1'), env)).status, 404);
+  const sacramentalCustodians = await proxyPublicRequest(request('/api/app/sacramental-records/custodians'), env);
+  assert.equal(sacramentalCustodians.status, 200);
+  const sacramentalCustodiansNy = await proxyPublicRequest(
+    request('/api/app/sacramental-records/custodians?region_code=US-NY&register_coverage=BAPTISM'),
+    env
+  );
+  assert.equal(sacramentalCustodiansNy.status, 200);
+  assert.equal(new URL(observed.url).search, '?region_code=US-NY&register_coverage=BAPTISM');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-records/custodians?foo=1'), env)).status, 404);
+  const sacramentalCustodian = await proxyPublicRequest(
+    request('/api/app/sacramental-records/custodian?custodian_id=sac-cus-custodian-000000001'),
+    env
+  );
+  assert.equal(sacramentalCustodian.status, 200);
+  assert.equal(new URL(observed.url).search, '?custodian_id=sac-cus-custodian-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-records/custodian?foo=1'), env)).status, 404);
+  const sacramentalRequests = await proxyPublicRequest(request('/api/app/sacramental-records/requests'), env);
+  assert.equal(sacramentalRequests.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-records/requests?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const sacramentalRequest = await proxyPublicRequest(
+    request('/api/app/sacramental-records/request?record_request_id=sac-req-request-0000000001'),
+    env
+  );
+  assert.equal(sacramentalRequest.status, 200);
+  assert.equal(new URL(observed.url).search, '?record_request_id=sac-req-request-0000000001');
+  const hebrewSacramentalRequest = await proxyPublicRequest(
+    request('/api/app/sacramental-records/request?record_request_id=sac-req-request-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewSacramentalRequest.status, 200);
+  assert.equal(new URL(observed.url).search, '?record_request_id=sac-req-request-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-records/request?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

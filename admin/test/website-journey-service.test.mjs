@@ -124,6 +124,8 @@ import {
   getMemberSafeguardingReferral,
   getMemberSafeguardingReport,
   getMemberSafeguardingResource,
+  getMemberSacramentalCustodian,
+  getMemberSacramentalRecordRequest,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -171,6 +173,8 @@ import {
   listMemberSafeguardingReferrals,
   listMemberSafeguardingReports,
   listMemberSafeguardingResources,
+  listMemberSacramentalCustodians,
+  listMemberSacramentalRecordRequests,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -178,10 +182,12 @@ import {
   publishMemberAccessibleMedia,
   publishMemberAccessibilityFact,
   publishMemberSafeguardingResource,
+  publishMemberSacramentalCustodian,
   recordMemberSafeguardingReferral,
   registerMemberVerifiedAnnouncement,
   submitMemberAccommodationRequest,
   submitMemberSafeguardingReport,
+  submitMemberSacramentalRecordRequest,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -3801,6 +3807,142 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberSafeguardingReferral(DB, buyer, 'safe-ref-missing-referral-0002'),
+    (error) => error.status === 404
+  );
+  const vacantCustodians = await listMemberSacramentalCustodians(DB, buyer);
+  assert.equal(vacantCustodians.state, 'empty');
+  assert.equal(vacantCustodians.person_match_returned, false);
+  assert.equal(vacantCustodians.register_contents_exposed, false);
+  assert.equal(vacantCustodians.dispatch_promised, false);
+  assert.equal(vacantCustodians.kyc_live, false);
+  await assert.rejects(
+    () => publishMemberSacramentalCustodian(DB, buyer, {
+      requestId: 'journey-sac-cus-0000001',
+      publicSlug: 'st-mark-archive',
+      displayName: 'St. Mark Parish Archives',
+      dioceseLabel: 'Demo Diocese',
+      regionCode: 'US-NY',
+      registerCoverage: 'BAPTISM',
+      contactSummary: 'Registrar accepts baptism certificate requests by mail.'
+    }),
+    (error) => error.status === 403
+  );
+  const custodian = await publishMemberSacramentalCustodian(DB, ownerReady, {
+    requestId: 'journey-sac-cus-0000002',
+    publicSlug: 'st-mark-archive',
+    displayName: 'St. Mark Parish Archives',
+    dioceseLabel: 'Demo Diocese',
+    regionCode: 'US-NY',
+    registerCoverage: 'BAPTISM',
+    contactSummary: 'Registrar accepts baptism certificate requests by mail.'
+  });
+  assert.equal(custodian.status, 'PUBLISHED');
+  assert.equal(custodian.person_match_returned, false);
+  assert.equal('content_hash' in custodian, false);
+  const custodianDetail = await getMemberSacramentalCustodian(DB, buyer, custodian.custodian_id);
+  assert.equal(custodianDetail.public_slug, 'st-mark-archive');
+  const listedCustodians = await listMemberSacramentalCustodians(DB, buyer, 'US-NY', 'BAPTISM');
+  assert.equal(listedCustodians.state, 'ready');
+  const replayedCustodian = await publishMemberSacramentalCustodian(DB, ownerReady, {
+    requestId: 'journey-sac-cus-0000002',
+    publicSlug: 'st-mark-archive',
+    displayName: 'St. Mark Parish Archives',
+    dioceseLabel: 'Demo Diocese',
+    regionCode: 'US-NY',
+    registerCoverage: 'BAPTISM',
+    contactSummary: 'Registrar accepts baptism certificate requests by mail.'
+  });
+  assert.equal(replayedCustodian.idempotent, true);
+  await assert.rejects(
+    () => publishMemberSacramentalCustodian(DB, ownerReady, {
+      requestId: 'journey-sac-cus-0000003',
+      publicSlug: 'st-mark-archive',
+      displayName: 'Duplicate slug',
+      dioceseLabel: 'Demo Diocese',
+      regionCode: 'US-NY',
+      registerCoverage: 'BAPTISM',
+      contactSummary: 'Duplicate public slug is refused.'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => listMemberSacramentalCustodians(DB, buyer, undefined, undefined, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberSacramentalCustodian(DB, buyer, 'sac-cus-missing-custodian-0002'),
+    (error) => error.status === 404
+  );
+  const vacantRecordRequests = await listMemberSacramentalRecordRequests(DB, buyer);
+  assert.equal(vacantRecordRequests.state, 'empty');
+  assert.equal(vacantRecordRequests.dispatch_promised, false);
+  const recordRequest = await submitMemberSacramentalRecordRequest(DB, buyer, {
+    requestId: 'journey-sac-req-0000001',
+    custodianId: custodian.custodian_id,
+    certificateType: 'BAPTISM',
+    subjectGivenName: 'Anna',
+    subjectFamilyName: 'Example',
+    eventYear: 1990,
+    purposeSummary: 'Marriage preparation paperwork.',
+    authorityBasis: 'SELF',
+    consentVersion: 'sandbox-v1'
+  });
+  assert.equal(recordRequest.status, 'SUBMITTED');
+  assert.equal(recordRequest.self, true);
+  assert.equal(recordRequest.register_contents_exposed, false);
+  assert.equal(recordRequest.kyc_live, false);
+  assert.equal(recordRequest.certificate_issued, false);
+  assert.equal('requester_subject' in recordRequest, false);
+  assert.equal('content_hash' in recordRequest, false);
+  const recordRequestDetail = await getMemberSacramentalRecordRequest(DB, buyer, recordRequest.record_request_id);
+  assert.equal(recordRequestDetail.subject_given_name, 'Anna');
+  const listedRecordRequests = await listMemberSacramentalRecordRequests(DB, buyer);
+  assert.equal(listedRecordRequests.state, 'ready');
+  assert.equal('subject_given_name' in listedRecordRequests.items[0], false);
+  const replayedRecordRequest = await submitMemberSacramentalRecordRequest(DB, buyer, {
+    requestId: 'journey-sac-req-0000001',
+    custodianId: custodian.custodian_id,
+    certificateType: 'BAPTISM',
+    subjectGivenName: 'Anna',
+    subjectFamilyName: 'Example',
+    eventYear: 1990,
+    purposeSummary: 'Marriage preparation paperwork.',
+    authorityBasis: 'SELF',
+    consentVersion: 'sandbox-v1'
+  });
+  assert.equal(replayedRecordRequest.idempotent, true);
+  await assert.rejects(
+    () => submitMemberSacramentalRecordRequest(DB, buyer, {
+      requestId: 'journey-sac-req-0000002',
+      custodianId: custodian.custodian_id,
+      certificateType: 'BAPTISM',
+      subjectGivenName: 'Anna',
+      subjectFamilyName: 'Example',
+      eventYear: 1990,
+      purposeSummary: 'Hebrew storefront is refused.',
+      authorityBasis: 'SELF',
+      consentVersion: 'sandbox-v1',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberSacramentalRecordRequest(DB, buyer, {
+      requestId: 'journey-sac-req-0000003',
+      custodianId: custodian.custodian_id,
+      certificateType: 'BAPTISM',
+      subjectGivenName: 'Anna',
+      subjectFamilyName: 'Example',
+      eventYear: 1990,
+      purposeSummary: 'Photos are refused.',
+      authorityBasis: 'SELF',
+      consentVersion: 'sandbox-v1',
+      photo: 'id-scan.jpg'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberSacramentalRecordRequest(DB, buyer, 'sac-req-missing-request-00002'),
     (error) => error.status === 404
   );
 });

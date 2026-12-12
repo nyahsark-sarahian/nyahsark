@@ -4439,6 +4439,172 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       referral_note: 'Human-selected referral for civil reporting guidance.'
     }
   })).response.status, 404);
+  const vacantCustodians = await call(env, '/api/app/sacramental-records/custodians', {token: buyer.token});
+  assert.equal(vacantCustodians.response.status, 200);
+  assert.equal(vacantCustodians.payload.state, 'empty');
+  assert.equal(vacantCustodians.payload.person_match_returned, false);
+  assert.equal(vacantCustodians.payload.dispatch_promised, false);
+  assert.equal((await call(env, '/api/app/sacramental-records/custodians', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-cus-0000001',
+      public_slug: 'st-mark-http-archive',
+      display_name: 'St. Mark Parish Archives',
+      diocese_label: 'Demo Diocese',
+      region_code: 'US-NY',
+      register_coverage: 'BAPTISM',
+      contact_summary: 'Registrar accepts baptism certificate requests by mail.'
+    }
+  })).response.status, 403);
+  const custodian = await call(env, '/api/app/sacramental-records/custodians', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sac-cus-0000002',
+      public_slug: 'st-mark-http-archive',
+      display_name: 'St. Mark Parish Archives',
+      diocese_label: 'Demo Diocese',
+      region_code: 'US-NY',
+      register_coverage: 'BAPTISM',
+      contact_summary: 'Registrar accepts baptism certificate requests by mail.'
+    }
+  });
+  assert.equal(custodian.response.status, 201);
+  assert.equal(custodian.payload.person_match_returned, false);
+  assert.equal('content_hash' in custodian.payload, false);
+  const custodianDetail = await call(
+    env,
+    `/api/app/sacramental-records/custodian?custodian_id=${custodian.payload.custodian_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(custodianDetail.response.status, 200);
+  assert.equal(custodianDetail.payload.public_slug, 'st-mark-http-archive');
+  const listedCustodians = await call(
+    env,
+    '/api/app/sacramental-records/custodians?region_code=US-NY&register_coverage=BAPTISM',
+    {token: buyer.token}
+  );
+  assert.equal(listedCustodians.payload.state, 'ready');
+  const replayedCustodian = await call(env, '/api/app/sacramental-records/custodians', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sac-cus-0000002',
+      public_slug: 'st-mark-http-archive',
+      display_name: 'St. Mark Parish Archives',
+      diocese_label: 'Demo Diocese',
+      region_code: 'US-NY',
+      register_coverage: 'BAPTISM',
+      contact_summary: 'Registrar accepts baptism certificate requests by mail.'
+    }
+  });
+  assert.equal(replayedCustodian.response.status, 200);
+  assert.equal(replayedCustodian.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/sacramental-records/custodians', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-sac-cus-0000003',
+      public_slug: 'st-mark-http-archive',
+      display_name: 'Duplicate slug',
+      diocese_label: 'Demo Diocese',
+      region_code: 'US-NY',
+      register_coverage: 'BAPTISM',
+      contact_summary: 'Duplicate public slug is refused.'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/sacramental-records/custodian?custodian_id=${custodian.payload.custodian_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacramental-records/custodian', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-records/custodian?custodian_id=sac-cus-missing-custodian-0002', {token: buyer.token})).response.status, 404);
+  const vacantRecordRequests = await call(env, '/api/app/sacramental-records/requests', {token: buyer.token});
+  assert.equal(vacantRecordRequests.response.status, 200);
+  assert.equal(vacantRecordRequests.payload.state, 'empty');
+  const recordRequest = await call(env, '/api/app/sacramental-records/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-req-0000001',
+      custodian_id: custodian.payload.custodian_id,
+      certificate_type: 'BAPTISM',
+      subject_given_name: 'Anna',
+      subject_family_name: 'Example',
+      event_year: 1990,
+      purpose_summary: 'Marriage preparation paperwork.',
+      authority_basis: 'SELF',
+      consent_version: 'sandbox-v1'
+    }
+  });
+  assert.equal(recordRequest.response.status, 201);
+  assert.equal(recordRequest.payload.status, 'SUBMITTED');
+  assert.equal(recordRequest.payload.self, true);
+  assert.equal(recordRequest.payload.register_contents_exposed, false);
+  assert.equal(recordRequest.payload.kyc_live, false);
+  assert.equal(recordRequest.payload.dispatch_promised, false);
+  assert.equal('requester_subject' in recordRequest.payload, false);
+  const recordRequestDetail = await call(
+    env,
+    `/api/app/sacramental-records/request?record_request_id=${recordRequest.payload.record_request_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(recordRequestDetail.response.status, 200);
+  assert.equal(recordRequestDetail.payload.subject_given_name, 'Anna');
+  const listedRecordRequests = await call(env, '/api/app/sacramental-records/requests', {token: buyer.token});
+  assert.equal(listedRecordRequests.payload.state, 'ready');
+  const replayedRecordRequest = await call(env, '/api/app/sacramental-records/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-req-0000001',
+      custodian_id: custodian.payload.custodian_id,
+      certificate_type: 'BAPTISM',
+      subject_given_name: 'Anna',
+      subject_family_name: 'Example',
+      event_year: 1990,
+      purpose_summary: 'Marriage preparation paperwork.',
+      authority_basis: 'SELF',
+      consent_version: 'sandbox-v1'
+    }
+  });
+  assert.equal(replayedRecordRequest.response.status, 200);
+  assert.equal(replayedRecordRequest.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-req-0000002',
+      custodian_id: custodian.payload.custodian_id,
+      certificate_type: 'BAPTISM',
+      subject_given_name: 'Anna',
+      subject_family_name: 'Example',
+      event_year: 1990,
+      purpose_summary: 'Hebrew storefront is refused.',
+      authority_basis: 'SELF',
+      consent_version: 'sandbox-v1',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacramental-records/request', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-records/request?record_request_id=sac-req-missing-request-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-sac-req-0000003',
+      custodian_id: custodian.payload.custodian_id,
+      certificate_type: 'BAPTISM',
+      subject_given_name: 'Anna',
+      subject_family_name: 'Example',
+      event_year: 1990,
+      purpose_summary: 'Extra query refused.',
+      authority_basis: 'SELF',
+      consent_version: 'sandbox-v1'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

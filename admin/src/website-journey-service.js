@@ -59,6 +59,11 @@ import {
   recordSafeguardingReferral,
   submitSafeguardingReport
 } from './safeguarding-service.js';
+import {
+  locateSacramentalCustodians,
+  publishSacramentalCustodian,
+  submitSacramentalRecordRequest
+} from './sacramental-records-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5190,6 +5195,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/verified', title: 'Verified communications', permission: 'app:verified:check'});
   cards.push({href: '/app/accessibility', title: 'Parish accessibility', permission: 'app:accessibility:read'});
   cards.push({href: '/app/safeguarding', title: 'Safeguarding portal', permission: 'app:safeguarding:read'});
+  cards.push({href: '/app/sacramental-records', title: 'Sacramental records', permission: 'app:sacramental:read'});
   return cards;
 }
 
@@ -5425,6 +5431,182 @@ export async function recordMemberSafeguardingReferral(database, principal, inpu
   }, memberActor(principal));
   return {
     ...mapMemberSafeguardingReferral(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const SACRAMENTAL_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function sacramentalFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    person_match_returned: false,
+    register_contents_exposed: false,
+    kyc_live: false,
+    identity_verified: false,
+    certificate_issued: false,
+    live_delivery: false,
+    dispatch_promised: false,
+    file_uploaded: false,
+    live_storage: false,
+    legal_copy: SACRAMENTAL_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberSacramentalCustodian(row) {
+  return {
+    custodian_id: row.custodian_id || row.id,
+    public_slug: row.public_slug,
+    display_name: row.display_name,
+    diocese_label: row.diocese_label,
+    region_code: row.region_code,
+    register_coverage: row.register_coverage,
+    contact_summary: row.contact_summary,
+    status: row.status,
+    ...sacramentalFlags()
+  };
+}
+
+function mapMemberSacramentalRequest(row, {includeSubject = false} = {}) {
+  const mapped = {
+    record_request_id: row.record_request_id || row.id,
+    custodian_id: row.custodian_id || null,
+    certificate_type: row.certificate_type,
+    event_year: row.event_year,
+    purpose_summary: row.purpose_summary,
+    authority_basis: row.authority_basis,
+    consent_version: row.consent_version,
+    status: row.status,
+    ...sacramentalFlags()
+  };
+  if (includeSubject) {
+    mapped.subject_given_name = row.subject_given_name;
+    mapped.subject_family_name = row.subject_family_name;
+  }
+  return mapped;
+}
+
+export async function listMemberSacramentalCustodians(database, principal, regionCode, registerCoverage, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:sacramental:read');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await locateSacramentalCustodians(database, {
+    regionCode: regionCode || undefined,
+    registerCoverage: registerCoverage || undefined
+  });
+  const items = (listed.items || []).map((row) => mapMemberSacramentalCustodian(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...sacramentalFlags(),
+    items
+  };
+}
+
+export async function getMemberSacramentalCustodian(database, principal, custodianId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:sacramental:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(custodianId, 'Custodian');
+  const listed = await listMemberSacramentalCustodians(database, principal);
+  const found = (listed.items || []).find((item) => item.custodian_id === wanted);
+  if (!found) fail(404, 'Sacramental custodian not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberSacramentalCustodian(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:sacramental:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishSacramentalCustodian(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      displayName: input?.displayName || input?.display_name,
+      dioceseLabel: input?.dioceseLabel || input?.diocese_label,
+      regionCode: input?.regionCode || input?.region_code,
+      registerCoverage: input?.registerCoverage || input?.register_coverage,
+      contactSummary: input?.contactSummary || input?.contact_summary
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Sacramental custodian already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberSacramentalCustodian(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSacramentalRecordRequests(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:sacramental:request');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,custodian_id,certificate_type,event_year,purpose_summary,authority_basis,consent_version,status
+     FROM sacramental_record_requests
+     WHERE requester_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberSacramentalRequest(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...sacramentalFlags(),
+    items
+  };
+}
+
+export async function getMemberSacramentalRecordRequest(database, principal, recordRequestId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:sacramental:request');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(recordRequestId, 'Record request');
+  const row = await database.prepare(
+    `SELECT id,custodian_id,certificate_type,subject_given_name,subject_family_name,event_year,
+            purpose_summary,authority_basis,consent_version,status
+     FROM sacramental_record_requests WHERE id=? AND requester_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Sacramental record request not found');
+  return {
+    state: 'ready',
+    ...mapMemberSacramentalRequest(row, {includeSubject: true})
+  };
+}
+
+export async function submitMemberSacramentalRecordRequest(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:sacramental:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const eventYear = input?.eventYear ?? input?.event_year;
+  const result = await submitSacramentalRecordRequest(database, {
+    requestId: input?.requestId,
+    custodianId: input?.custodianId || input?.custodian_id,
+    certificateType: input?.certificateType || input?.certificate_type,
+    subjectGivenName: input?.subjectGivenName || input?.subject_given_name,
+    subjectFamilyName: input?.subjectFamilyName || input?.subject_family_name,
+    eventYear,
+    purposeSummary: input?.purposeSummary || input?.purpose_summary,
+    authorityBasis: input?.authorityBasis || input?.authority_basis,
+    consentVersion: input?.consentVersion || input?.consent_version || 'sandbox-v1'
+  }, memberActor(principal));
+  return {
+    ...mapMemberSacramentalRequest(result, {includeSubject: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

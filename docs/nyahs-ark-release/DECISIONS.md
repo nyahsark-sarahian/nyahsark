@@ -331,6 +331,18 @@ Local sandbox only. `/app/cart` shows a dedicated sandbox receipt and checkout h
 
 Local sandbox only. Mixed catalog stays later because it would invent Hebrew/Jewish goods. FamilyTies now opens person, event, post, and invitation records for the signed-in member without returning invitation tokens. Artisan workspace opens assignment and time-entry records with IDV still disabled. Vault lists document version metadata only and still does not upload a file. Marketplace opens the signed-in member's TEST_ONLY interest; Hebrew `storefront_key` remains `STOREFRONT_COMMERCE_UNAVAILABLE`. Unknown ids are 404. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
 
+## DEC-098 — Sandbox sacramental request tracking on `/app/sacramental-records`
+
+Local sandbox only. This slice implements SRC-13-F003: track document requests via `/app/sacramental-records` on existing `0069` tables. GET `/api/app/sacramental-records/requests` lists the signed-in member's SUBMITTED certificate requests. GET `/api/app/sacramental-records/request?record_request_id=` opens own request. Register contents stay unexposed. Dispatch is not promised. Live KYC is off. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Missing id is 400; unknown is 404. Extra query on the request POST is 404. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-097 — Sandbox sacramental custodian locator on `/app/sacramental-records`
+
+Local sandbox only. This slice implements SRC-13-F002: locate authorized records via `/app/sacramental-records` on existing `0069` tables. GET `/api/app/sacramental-records/custodians` lists PUBLISHED Catholic custodians without a person match. Owner POST `/api/app/sacramental-records/custodians` then GET `/api/app/sacramental-records/custodian?custodian_id=` publishes a locator row. Buyer publish is 403. Duplicate slug is 409. Photos are 400. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Replay is 200. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-096 — Sandbox sacramental certificate request on `/app/sacramental-records`
+
+Local sandbox only. This slice implements SRC-13-F001: request certificates via `/app/sacramental-records` on existing `0069` tables. POST `/api/app/sacramental-records/requests` then GET `/api/app/sacramental-records/request?record_request_id=` records a SUBMITTED identified request. `requester_subject` and `content_hash` are omitted; the payload uses `self`. Live KYC is off. Identity verified is false. Certificate issued is false. Dispatch is not promised. Register contents stay unexposed. Photos are 400. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Replay is 200. Extra query on the request POST is 404. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
 ## DEC-095 — Sandbox safeguarding referrals on `/app/safeguarding`
 
 Local sandbox only. This slice implements SRC-12-F003: receive appropriate referrals via `/app/safeguarding` on existing `0068` tables. Owner POST `/api/app/safeguarding/referrals` then GET `/api/app/safeguarding/referral?referral_id=` records a SENT_QUEUED human-selected referral. Buyer record is 403. `referred_by_subject`, `referral_note`, and `content_hash` are omitted. AI triage is off. Live email is off. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Extra query on the referral POST is 404. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.

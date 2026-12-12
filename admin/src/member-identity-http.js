@@ -178,6 +178,12 @@ import {
   getMemberSafeguardingReferral,
   getMemberSafeguardingReport,
   getMemberSafeguardingResource,
+  getMemberSacramentalCustodian,
+  getMemberSacramentalRecordRequest,
+  listMemberSacramentalCustodians,
+  listMemberSacramentalRecordRequests,
+  publishMemberSacramentalCustodian,
+  submitMemberSacramentalRecordRequest,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -355,7 +361,11 @@ const MEMBER_PATHS = new Set([
   '/api/app/safeguarding/resources',
   '/api/app/safeguarding/resource',
   '/api/app/safeguarding/referrals',
-  '/api/app/safeguarding/referral'
+  '/api/app/safeguarding/referral',
+  '/api/app/sacramental-records/custodians',
+  '/api/app/sacramental-records/custodian',
+  '/api/app/sacramental-records/requests',
+  '/api/app/sacramental-records/request'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -452,7 +462,10 @@ const SEARCH_PATHS = new Set([
   '/api/app/safeguarding/report',
   '/api/app/safeguarding/resources',
   '/api/app/safeguarding/resource',
-  '/api/app/safeguarding/referral'
+  '/api/app/safeguarding/referral',
+  '/api/app/sacramental-records/custodians',
+  '/api/app/sacramental-records/custodian',
+  '/api/app/sacramental-records/request'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -486,7 +499,10 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/safeguarding/report',
   '/api/app/safeguarding/resources',
   '/api/app/safeguarding/resource',
-  '/api/app/safeguarding/referral'
+  '/api/app/safeguarding/referral',
+  '/api/app/sacramental-records/custodians',
+  '/api/app/sacramental-records/custodian',
+  '/api/app/sacramental-records/request'
 ]);
 
 function equalSecret(provided, expected) {
@@ -2234,6 +2250,94 @@ async function dispatchMember(request, env, url) {
       reportId: body.report_id,
       partnerLabel: body.partner_label,
       referralNote: body.referral_note,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-records/custodians') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSacramentalCustodians(
+      env.DB,
+      principal,
+      url.searchParams.get('region_code'),
+      url.searchParams.get('register_coverage'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-records/custodian') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSacramentalCustodian(
+      env.DB,
+      principal,
+      url.searchParams.get('custodian_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacramental-records/custodians') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberSacramentalCustodian(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      displayName: body.display_name,
+      dioceseLabel: body.diocese_label,
+      regionCode: body.region_code,
+      registerCoverage: body.register_coverage,
+      contactSummary: body.contact_summary,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-records/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSacramentalRecordRequests(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-records/request') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSacramentalRecordRequest(
+      env.DB,
+      principal,
+      url.searchParams.get('record_request_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacramental-records/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberSacramentalRecordRequest(env.DB, principal, {
+      requestId: body.request_id,
+      custodianId: body.custodian_id,
+      certificateType: body.certificate_type,
+      subjectGivenName: body.subject_given_name,
+      subjectFamilyName: body.subject_family_name,
+      eventYear: body.event_year,
+      purposeSummary: body.purpose_summary,
+      authorityBasis: body.authority_basis,
+      consentVersion: body.consent_version,
       photo: body.photo,
       image: body.image,
       file: body.file,

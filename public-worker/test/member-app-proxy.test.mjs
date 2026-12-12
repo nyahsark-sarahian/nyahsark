@@ -318,6 +318,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /\/api\/app\/contractor\/customization/);
   assert.match(contractor, /customization-result/);
   assert.match(contractor, /Save sandbox customization/);
+  assert.match(contractor, /\/api\/app\/contractor\/availabilities/);
+  assert.match(contractor, /\/api\/app\/contractor\/availability/);
+  assert.match(contractor, /availability-result/);
+  assert.match(contractor, /Save sandbox availability/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -336,6 +340,13 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(market, /Buyer TEST_ONLY write/);
   assert.match(market, /Save TEST_ONLY listing/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
+  assert.match(market, /\/api\/app\/contractor\/catalog/);
+  assert.match(market, /\/api\/app\/contractor\/catalog\/item/);
+  assert.match(market, /\/api\/app\/contractor\/artists/);
+  assert.match(market, /\/api\/app\/contractor\/seller/);
+  assert.match(market, /vendor-catalog/);
+  assert.match(market, /Search independent religious artists/);
+  assert.match(market, /Actual seller/);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -831,6 +842,75 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewContractorCustomization.status, 200);
   assert.equal(new URL(observed.url).search, '?customization_id=ctr-cst-customization-0000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/customization?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/availabilities?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const contractorAvailabilitiesPost = await proxyPublicRequest(request('/api/app/contractor/availabilities', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(contractorAvailabilitiesPost.status, 200);
+  const contractorAvailability = await proxyPublicRequest(
+    request('/api/app/contractor/availability?availability_id=ctr-avl-availability-0000000001'),
+    env
+  );
+  assert.equal(contractorAvailability.status, 200);
+  assert.equal(new URL(observed.url).search, '?availability_id=ctr-avl-availability-0000000001');
+  const hebrewContractorAvailability = await proxyPublicRequest(
+    request('/api/app/contractor/availability?availability_id=ctr-avl-availability-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewContractorAvailability.status, 200);
+  assert.equal(new URL(observed.url).search, '?availability_id=ctr-avl-availability-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/availability?foo=1'), env)).status, 404);
+  const contractorCatalog = await proxyPublicRequest(request('/api/app/contractor/catalog'), env);
+  assert.equal(contractorCatalog.status, 200);
+  const hebrewContractorCatalog = await proxyPublicRequest(
+    request('/api/app/contractor/catalog?storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewContractorCatalog.status, 200);
+  assert.equal(new URL(observed.url).search, '?storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/catalog?foo=1'), env)).status, 404);
+  const contractorCatalogItem = await proxyPublicRequest(
+    request('/api/app/contractor/catalog/item?listing_id=ctr-lst-listing-00000000001'),
+    env
+  );
+  assert.equal(contractorCatalogItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?listing_id=ctr-lst-listing-00000000001');
+  const hebrewContractorCatalogItem = await proxyPublicRequest(
+    request('/api/app/contractor/catalog/item?listing_id=ctr-lst-listing-00000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewContractorCatalogItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?listing_id=ctr-lst-listing-00000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/catalog/item?foo=1'), env)).status, 404);
+  const contractorArtists = await proxyPublicRequest(request('/api/app/contractor/artists?q=Artist'), env);
+  assert.equal(contractorArtists.status, 200);
+  assert.equal(new URL(observed.url).search, '?q=Artist');
+  const hebrewContractorArtists = await proxyPublicRequest(
+    request('/api/app/contractor/artists?q=Artist&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewContractorArtists.status, 200);
+  assert.equal(new URL(observed.url).search, '?q=Artist&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/artists?foo=1'), env)).status, 404);
+  const contractorSeller = await proxyPublicRequest(
+    request('/api/app/contractor/seller?storefront_id=ctr-sft-storefront-000000001'),
+    env
+  );
+  assert.equal(contractorSeller.status, 200);
+  assert.equal(new URL(observed.url).search, '?storefront_id=ctr-sft-storefront-000000001');
+  const hebrewContractorSeller = await proxyPublicRequest(
+    request('/api/app/contractor/seller?storefront_id=ctr-sft-storefront-000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewContractorSeller.status, 200);
+  assert.equal(new URL(observed.url).search, '?storefront_id=ctr-sft-storefront-000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/seller?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

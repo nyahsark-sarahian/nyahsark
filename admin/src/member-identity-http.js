@@ -155,17 +155,24 @@ import {
   voteMemberFamilyBallot,
   voteMemberFamilyReunionLocation,
   applyMemberContractorQualification,
+  createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
   createMemberContractorStorefront,
+  getMemberContractorAvailability,
+  getMemberContractorCatalogItem,
   getMemberContractorCustomization,
   getMemberContractorListing,
   getMemberContractorQualification,
+  getMemberContractorSeller,
   getMemberContractorStorefront,
+  listMemberContractorAvailability,
+  listMemberContractorCatalog,
   listMemberContractorCustomizations,
   listMemberContractorListings,
   listMemberContractorQualifications,
-  listMemberContractorStorefronts
+  listMemberContractorStorefronts,
+  searchMemberContractorArtists
 } from './website-journey-service.js';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -292,7 +299,13 @@ const MEMBER_PATHS = new Set([
   '/api/app/contractor/listings',
   '/api/app/contractor/listing',
   '/api/app/contractor/customizations',
-  '/api/app/contractor/customization'
+  '/api/app/contractor/customization',
+  '/api/app/contractor/availabilities',
+  '/api/app/contractor/availability',
+  '/api/app/contractor/catalog',
+  '/api/app/contractor/catalog/item',
+  '/api/app/contractor/artists',
+  '/api/app/contractor/seller'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -370,7 +383,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/contractor/application',
   '/api/app/contractor/storefront',
   '/api/app/contractor/listing',
-  '/api/app/contractor/customization'
+  '/api/app/contractor/customization',
+  '/api/app/contractor/availability',
+  '/api/app/contractor/catalog',
+  '/api/app/contractor/catalog/item',
+  '/api/app/contractor/artists',
+  '/api/app/contractor/seller'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -385,7 +403,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/contractor/application',
   '/api/app/contractor/storefront',
   '/api/app/contractor/listing',
-  '/api/app/contractor/customization'
+  '/api/app/contractor/customization',
+  '/api/app/contractor/availability',
+  '/api/app/contractor/catalog',
+  '/api/app/contractor/catalog/item',
+  '/api/app/contractor/artists',
+  '/api/app/contractor/seller'
 ]);
 
 function equalSecret(provided, expected) {
@@ -1678,6 +1701,95 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/availabilities') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberContractorAvailability(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/availability') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberContractorAvailability(
+      env.DB,
+      principal,
+      url.searchParams.get('availability_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/contractor/availabilities') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberContractorAvailability(env.DB, principal, {
+      requestId: body.request_id,
+      listingId: body.listing_id,
+      availabilityStatus: body.availability_status,
+      note: body.note,
+      price: body.price,
+      amount: body.amount,
+      cents: body.cents,
+      photo: body.photo,
+      photos: body.photos,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      quantity: body.quantity,
+      stock: body.stock,
+      inventory: body.inventory,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/catalog') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberContractorCatalog(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/catalog/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberContractorCatalogItem(
+      env.DB,
+      principal,
+      url.searchParams.get('listing_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/artists') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await searchMemberContractorArtists(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/seller') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberContractorSeller(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }

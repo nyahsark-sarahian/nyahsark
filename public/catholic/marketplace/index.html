@@ -53,6 +53,30 @@
       <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Save TEST_ONLY listing</button>
     </form>
+    <section id="vendor-catalog" class="panel" data-state="empty">
+      <h2>Catholic vendor descriptions</h2>
+      <p id="vendor-catalog-copy" data-surface-copy>No sandbox contractor descriptions are listed. Photos and prices stay off. Hebrew/Jewish goods are not invented.</p>
+    </section>
+    <section id="vendor-item" class="panel" data-state="empty">
+      <h2>Vendor product</h2>
+      <p id="vendor-item-copy" data-surface-copy>No contractor description is open. The actual seller is not shown. Photos and prices stay off.</p>
+    </section>
+    <section id="vendor-seller" class="panel" data-state="empty">
+      <h2>Actual seller</h2>
+      <p id="vendor-seller-copy" data-surface-copy>No seller is open. Faith is never inferred. Account subjects stay off.</p>
+    </section>
+    <form id="artist-search-form" class="panel">
+      <h2>Search independent religious artists</h2>
+      <p>Catholic sandbox only. Search matches artist storefront names. Photos and prices stay off. Hebrew/Jewish goods are not invented.</p>
+      <label>Artist name
+        <input name="q" type="search" required minlength="1" maxlength="80">
+      </label>
+      <button class="button" type="submit">Search artists</button>
+    </form>
+    <section id="artist-search" class="panel" data-state="empty">
+      <h2>Artist results</h2>
+      <p id="artist-search-copy" data-surface-copy>No artist search has run. Photos and prices stay off.</p>
+    </section>
   </main>
   <script type="module" src="/catholic/marketplace/marketplace.js"></script>
 </body>

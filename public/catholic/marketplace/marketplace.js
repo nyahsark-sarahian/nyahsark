@@ -140,6 +140,67 @@ async function loadListings() {
   );
 }
 
+async function showVendorItem(listingId) {
+  const panel = document.getElementById('vendor-item');
+  paintSurface(panel, 'loading', 'Loading contractor description…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/contractor/catalog/item?listing_id=${encodeURIComponent(listingId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That contractor description could not be loaded.');
+    return;
+  }
+  const seller = payload.seller || {};
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.title} · ${payload.availability_status || 'no availability'} · seller ${seller.display_name} (${seller.seller_type}, /${seller.slug}). Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no. Hebrew/Jewish goods are not invented.`
+  );
+  if (seller.storefront_id) await showVendorSeller(seller.storefront_id);
+}
+
+async function showVendorSeller(storefrontId) {
+  const panel = document.getElementById('vendor-seller');
+  paintSurface(panel, 'loading', 'Loading actual seller…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/contractor/seller?storefront_id=${encodeURIComponent(storefrontId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That seller could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.display_name} (${payload.seller_type}, /${payload.slug}). Counsel copy is COUNSEL_COPY_PLACEHOLDER. Faith is never inferred. Account subjects stay off. Photo no. Price no.`
+  );
+}
+
+async function loadVendorCatalog() {
+  const panel = document.getElementById('vendor-catalog');
+  paintSurface(panel, 'loading', 'Loading Catholic vendor descriptions…');
+  const listed = await authorizedJson('/api/app/contractor/catalog');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Contractor descriptions could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No sandbox contractor descriptions are listed. Photos and prices stay off. Hebrew/Jewish goods are not invented.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => `${item.title} · ${item.seller?.display_name || 'seller'} (${item.seller?.seller_type || ''})`).join('; ')
+      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no.'
+  );
+  if (items[0]?.listing_id) await showVendorItem(items[0].listing_id);
+}
+
 async function loadMarketplace() {
   renderJourneyState('loading', 'Loading marketplace test mode…');
   const {response, payload} = await authorizedJson('/api/app/marketplace');
@@ -152,9 +213,11 @@ async function loadMarketplace() {
   if (listingForm) listingForm.hidden = payload.can_write !== true;
   renderListings(payload);
   await loadListings();
+  await loadVendorCatalog();
   const query = new URLSearchParams(location.search);
   if (query.get('listing_id')) await showListing(query.get('listing_id'));
   if (query.get('interest_id')) await showInterest(query.get('interest_id'));
+  if (query.get('vendor_listing_id')) await showVendorItem(query.get('vendor_listing_id'));
 }
 
 document.getElementById('listing-form')?.addEventListener('submit', async (event) => {
@@ -192,6 +255,34 @@ document.getElementById('listing-form')?.addEventListener('submit', async (event
   } finally {
     button.disabled = false;
   }
+});
+
+document.getElementById('artist-search-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const query = String(form.elements.q.value || '').trim();
+  const panel = document.getElementById('artist-search');
+  paintSurface(panel, 'loading', 'Searching independent religious artists…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/contractor/artists?q=${encodeURIComponent(query)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'Artist search could not run.');
+    return;
+  }
+  const items = payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No independent religious artists match that name. Photos and prices stay off.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => `${item.display_name} (/${item.slug}, ${item.seller_type})`).join('; ')
+      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no.'
+  );
+  if (items[0]?.storefront_id) await showVendorSeller(items[0].storefront_id);
 });
 
 loadMarketplace();

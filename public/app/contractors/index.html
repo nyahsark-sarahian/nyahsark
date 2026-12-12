@@ -116,6 +116,30 @@
       <h2>Customization</h2>
       <p id="customization-result-copy" data-surface-copy>No customization offer is open. Photos and prices stay off. Live KYC is off. Live payment is off.</p>
     </section>
+    <section id="availability-list" class="panel" data-state="empty">
+      <h2>Availability</h2>
+      <p id="availability-list-copy" data-surface-copy>No availability note is on file. Photos, prices, and stock counts stay off.</p>
+    </section>
+    <form id="availability-form" class="panel" hidden>
+      <h2>Manage product availability</h2>
+      <p>Sandbox DRAFT only. No photograph. No price. No stock count. Payments stay off. Counsel copy is COUNSEL_COPY_PLACEHOLDER, not legal advice.</p>
+      <input name="listing_id" type="hidden" required>
+      <label>Availability
+        <select name="availability_status" required>
+          <option value="AVAILABLE">Available</option>
+          <option value="UNAVAILABLE">Unavailable</option>
+          <option value="MADE_TO_ORDER">Made to order</option>
+        </select>
+      </label>
+      <label>Note (optional)
+        <textarea name="note" maxlength="2000" rows="2"></textarea>
+      </label>
+      <button class="button" type="submit">Save sandbox availability</button>
+    </form>
+    <section id="availability-result" class="panel" data-state="empty">
+      <h2>Availability detail</h2>
+      <p id="availability-result-copy" data-surface-copy>No availability note is open. Photos, prices, and stock counts stay off. Live KYC is off. Live payment is off.</p>
+    </section>
   </main>
   <script type="module" src="/app/contractors/contractors.js"></script>
 </body>

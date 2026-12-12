@@ -4376,6 +4376,318 @@ export async function createMemberContractorCustomization(database, principal, i
   return {...result, idempotent: false};
 }
 
+const AVAILABILITY_STATUSES = new Set(['AVAILABLE', 'UNAVAILABLE', 'MADE_TO_ORDER']);
+
+function availabilityStatusValue(value) {
+  if (typeof value !== 'string' || !AVAILABILITY_STATUSES.has(value)) fail(400, 'Availability is invalid');
+  return value;
+}
+
+function optionalNoteValue(value) {
+  if (value == null || value === '') return null;
+  return bodyValue(value, 'Note');
+}
+
+function searchQueryValue(value) {
+  if (typeof value !== 'string') fail(400, 'Search is invalid');
+  let text;
+  try { text = value.normalize('NFKC').trim(); }
+  catch { fail(400, 'Search is invalid'); }
+  if (!text || Array.from(text).length > 80 || TITLE_UNSAFE.test(text)) fail(400, 'Search is invalid');
+  return text;
+}
+
+function likePattern(value) {
+  return `%${value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`;
+}
+
+function rejectStockOrQuantity(input) {
+  if (input == null || typeof input !== 'object') return;
+  for (const key of ['quantity', 'stock', 'inventory', 'on_hand', 'sku', 'units']) {
+    if (input[key] != null && input[key] !== '') fail(400, 'Stock and quantities are not accepted');
+  }
+}
+
+function mapMemberContractorAvailability(row) {
+  return {
+    availability_id: row.id || row.availability_id,
+    listing_id: row.listing_id,
+    availability_status: row.availability_status,
+    note: row.note == null ? null : row.note,
+    status: row.status,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    published: false,
+    photo_uploaded: false,
+    price_set: false,
+    file_uploaded: false,
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    counsel_copy_status: 'PLACEHOLDER',
+    self: true
+  };
+}
+
+function mapContractorCatalogItem(row) {
+  return {
+    listing_id: row.id || row.listing_id,
+    title: row.title,
+    body: row.body,
+    status: row.status,
+    availability_status: row.availability_status || null,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    published: false,
+    photo_uploaded: false,
+    price_set: false,
+    file_uploaded: false,
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    counsel_copy_status: 'PLACEHOLDER',
+    buyer_protections: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    seller: {
+      storefront_id: row.storefront_id,
+      display_name: row.seller_display_name,
+      seller_type: row.seller_type,
+      slug: row.slug
+    }
+  };
+}
+
+function catalogFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    published: false,
+    photo_uploaded: false,
+    price_set: false,
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    buyer_protections: CONTRACTOR_COUNSEL_PLACEHOLDER
+  };
+}
+
+export async function listMemberContractorAvailability(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,listing_id,availability_status,note,status
+     FROM contractor_qualification_availability
+     WHERE account_id=? AND storefront_key='CATHOLIC_CHRISTIAN' AND hebrew_invented=0
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.accountId).all();
+  const items = (rows.results || []).map((row) => mapMemberContractorAvailability(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...catalogFlags(),
+    items
+  };
+}
+
+export async function getMemberContractorAvailability(database, principal, availabilityId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(availabilityId, 'Availability');
+  const listed = await listMemberContractorAvailability(database, principal);
+  const found = (listed.items || []).find((item) => item.availability_id === wanted);
+  if (!found) fail(404, 'Contractor availability not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function createMemberContractorAvailability(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectStockOrQuantity(input);
+  const idValue = requestId(input?.requestId);
+  const listing = await getMemberContractorListing(
+    database,
+    principal,
+    input?.listingId || input?.listing_id
+  );
+  const availabilityStatus = availabilityStatusValue(
+    input?.availabilityStatus || input?.availability_status
+  );
+  const note = optionalNoteValue(input?.note);
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.contractor-qualification.availability.v1',
+    request_id: idValue,
+    account_id: principal.accountId,
+    listing_id: listing.listing_id,
+    availability_status: availabilityStatus,
+    note,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    photo_uploaded: 0,
+    price_set: 0,
+    kyc_live: 0,
+    payments_enabled: 0
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM contractor_qualification_availability_commands WHERE request_id=?'
+  ).bind(idValue).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) fail(409, 'Contractor availability retry conflicts with the original request');
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  const availabilityId = `ctr-avl-${(await sha256Hex(`${idValue}\navail`)).slice(0, 32)}`;
+  const commandId = `ctr-avc-${(await sha256Hex(`${idValue}\ncommand`)).slice(0, 32)}`;
+  const result = mapMemberContractorAvailability({
+    id: availabilityId,
+    listing_id: listing.listing_id,
+    availability_status: availabilityStatus,
+    note,
+    status: 'DRAFT'
+  });
+  try {
+    await database.batch([
+      database.prepare(
+        `INSERT INTO contractor_qualification_availability(
+          id,listing_id,account_id,availability_status,note,storefront_key,status,published,
+          photo_uploaded,price_set,kyc_live,payments_enabled,live,hebrew_invented,faith_inferred,
+          counsel_placeholder,request_id,request_hash
+        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,0,0,'COUNSEL_COPY_PLACEHOLDER',?,?)`
+      ).bind(
+        availabilityId,
+        listing.listing_id,
+        principal.accountId,
+        availabilityStatus,
+        note,
+        idValue,
+        requestHash
+      ),
+      database.prepare(
+        `INSERT INTO contractor_qualification_availability_commands(
+          id,availability_id,account_id,request_id,request_hash,action,result_json
+        ) VALUES(?,?,?,?,?,'SET_AVAILABILITY',?)`
+      ).bind(commandId, availabilityId, principal.accountId, idValue, requestHash, JSON.stringify(result))
+    ]);
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Contractor availability already exists');
+    throw error;
+  }
+  return {...result, idempotent: false};
+}
+
+async function listContractorCatalogRows(database) {
+  const rows = await database.prepare(
+    `SELECT l.id,l.title,l.body,l.status,l.storefront_id,
+            s.display_name AS seller_display_name,s.slug,a.seller_type,
+            v.availability_status
+     FROM contractor_qualification_listings l
+     JOIN contractor_qualification_storefronts s ON s.id=l.storefront_id
+     JOIN contractor_qualification_applications a ON a.id=s.application_id
+     LEFT JOIN contractor_qualification_availability v ON v.listing_id=l.id
+     WHERE l.storefront_key='CATHOLIC_CHRISTIAN' AND l.hebrew_invented=0
+       AND s.hebrew_invented=0 AND a.hebrew_invented=0
+     ORDER BY l.created_at DESC,l.id ASC LIMIT 50`
+  ).all();
+  return (rows.results || []).map((row) => mapContractorCatalogItem(row));
+}
+
+export async function listMemberContractorCatalog(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = await listContractorCatalogRows(database);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...catalogFlags(),
+    items
+  };
+}
+
+export async function getMemberContractorCatalogItem(database, principal, listingId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(listingId, 'Listing');
+  const items = await listContractorCatalogRows(database);
+  const found = items.find((item) => item.listing_id === wanted);
+  if (!found) fail(404, 'Contractor catalog item not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function searchMemberContractorArtists(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = searchQueryValue(query);
+  const rows = await database.prepare(
+    `SELECT s.id AS storefront_id,s.display_name,s.slug,a.seller_type
+     FROM contractor_qualification_storefronts s
+     JOIN contractor_qualification_applications a ON a.id=s.application_id
+     WHERE a.seller_type='ARTIST' AND s.storefront_key='CATHOLIC_CHRISTIAN'
+       AND s.hebrew_invented=0 AND a.hebrew_invented=0
+       AND lower(s.display_name) LIKE lower(?) ESCAPE '\\'
+     ORDER BY s.display_name ASC,s.id ASC LIMIT 20`
+  ).bind(likePattern(wanted)).all();
+  const items = (rows.results || []).map((row) => ({
+    storefront_id: row.storefront_id,
+    display_name: row.display_name,
+    seller_type: row.seller_type,
+    slug: row.slug,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    published: false,
+    photo_uploaded: false,
+    price_set: false,
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    buyer_protections: CONTRACTOR_COUNSEL_PLACEHOLDER
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    query: wanted,
+    ...catalogFlags(),
+    items
+  };
+}
+
+export async function getMemberContractorSeller(database, principal, storefrontId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(storefrontId, 'Storefront');
+  const row = await database.prepare(
+    `SELECT s.id AS storefront_id,s.display_name,s.slug,a.seller_type
+     FROM contractor_qualification_storefronts s
+     JOIN contractor_qualification_applications a ON a.id=s.application_id
+     WHERE s.id=? AND s.storefront_key='CATHOLIC_CHRISTIAN'
+       AND s.hebrew_invented=0 AND a.hebrew_invented=0`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Contractor seller not found');
+  return {
+    state: 'ready',
+    storefront_id: row.storefront_id,
+    display_name: row.display_name,
+    seller_type: row.seller_type,
+    slug: row.slug,
+    ...catalogFlags()
+  };
+}
+
 export function memberJourneyCards(principal) {
   const cards = [];
   const roles = principal?.roles || [];

@@ -3467,6 +3467,191 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       summary: 'Query customization without a photograph or a price.'
     }
   })).response.status, 404);
+  const vacantAvailability = await call(env, '/api/app/contractor/availabilities', {token: buyer.token});
+  assert.equal(vacantAvailability.response.status, 200);
+  assert.equal(vacantAvailability.payload.state, 'empty');
+  assert.equal(vacantAvailability.payload.photo_uploaded, false);
+  assert.equal(vacantAvailability.payload.price_set, false);
+  assert.equal(vacantAvailability.payload.kyc_live, false);
+  assert.equal(vacantAvailability.payload.payments_enabled, false);
+  assert.equal(vacantAvailability.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal((await call(env, '/api/app/contractor/availabilities', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/availabilities', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-avl-0002',
+      listing_id: contractorListing.payload.listing_id,
+      availability_status: 'AVAILABLE',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/availabilities', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-avl-0003',
+      listing_id: contractorListing.payload.listing_id,
+      availability_status: 'AVAILABLE',
+      price: 12
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availabilities', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-avl-0004',
+      listing_id: contractorListing.payload.listing_id,
+      availability_status: 'AVAILABLE',
+      stock: 4
+    }
+  })).response.status, 400);
+  const contractorAvailability = await call(env, '/api/app/contractor/availabilities', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-avl-0001',
+      listing_id: contractorListing.payload.listing_id,
+      availability_status: 'MADE_TO_ORDER',
+      note: 'Hand-finished after the request is recorded.'
+    }
+  });
+  assert.equal(contractorAvailability.response.status, 201);
+  assert.equal(contractorAvailability.payload.status, 'DRAFT');
+  assert.equal(contractorAvailability.payload.availability_status, 'MADE_TO_ORDER');
+  assert.equal(contractorAvailability.payload.photo_uploaded, false);
+  assert.equal(contractorAvailability.payload.price_set, false);
+  assert.equal(contractorAvailability.payload.kyc_live, false);
+  assert.equal(contractorAvailability.payload.payments_enabled, false);
+  assert.equal(contractorAvailability.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(contractorAvailability.payload.self, true);
+  assert.equal('price' in contractorAvailability.payload, false);
+  assert.equal(contractorAvailability.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const availabilityDetail = await call(
+    env,
+    `/api/app/contractor/availability?availability_id=${contractorAvailability.payload.availability_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(availabilityDetail.response.status, 200);
+  assert.equal(availabilityDetail.payload.availability_status, 'MADE_TO_ORDER');
+  const listedAvailability = await call(env, '/api/app/contractor/availabilities', {token: buyer.token});
+  assert.equal(listedAvailability.response.status, 200);
+  assert.equal(listedAvailability.payload.state, 'ready');
+  const replayedAvailability = await call(env, '/api/app/contractor/availabilities', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-avl-0001',
+      listing_id: contractorListing.payload.listing_id,
+      availability_status: 'MADE_TO_ORDER',
+      note: 'Hand-finished after the request is recorded.'
+    }
+  });
+  assert.equal(replayedAvailability.response.status, 200);
+  assert.equal(replayedAvailability.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/contractor/availabilities', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-avl-0005',
+      listing_id: contractorListing.payload.listing_id,
+      availability_status: 'AVAILABLE'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/contractor/availability?availability_id=${contractorAvailability.payload.availability_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/availability', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availability?availability_id=ctr-avl-missing-availability-00001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-avl-0006',
+      listing_id: contractorListing.payload.listing_id,
+      availability_status: 'UNAVAILABLE'
+    }
+  })).response.status, 404);
+  const makerStorefront = await call(env, '/api/app/contractor/storefronts', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-contractor-art-sft-01',
+      application_id: makerContractor.payload.application_id,
+      display_name: 'HTTP Artist Studio',
+      slug: 'http-artist-studio'
+    }
+  });
+  assert.equal(makerStorefront.response.status, 201);
+  const makerListing = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-contractor-art-lst-01',
+      storefront_id: makerStorefront.payload.storefront_id,
+      title: 'HTTP prayer card',
+      body: 'A described Catholic artist product without a photograph or a price.'
+    }
+  });
+  assert.equal(makerListing.response.status, 201);
+  const catalog = await call(env, '/api/app/contractor/catalog', {token: buyer.token});
+  assert.equal(catalog.response.status, 200);
+  assert.equal(catalog.payload.state, 'ready');
+  assert.equal(catalog.payload.items.length >= 2, true);
+  assert.equal(catalog.payload.photo_uploaded, false);
+  assert.equal(catalog.payload.price_set, false);
+  assert.equal(catalog.payload.kyc_live, false);
+  assert.equal(catalog.payload.payments_enabled, false);
+  assert.equal(catalog.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(catalog.payload.buyer_protections, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal('account_subject' in catalog.payload.items[0], false);
+  assert.equal('account_subject' in catalog.payload.items[0].seller, false);
+  assert.equal((await call(env, '/api/app/contractor/catalog', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/catalog?storefront_key=HEBREW_JEWISH', {token: buyer.token})).response.status, 403);
+  const catalogItem = await call(
+    env,
+    `/api/app/contractor/catalog/item?listing_id=${makerListing.payload.listing_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(catalogItem.response.status, 200);
+  assert.equal(catalogItem.payload.seller.display_name, 'HTTP Artist Studio');
+  assert.equal(catalogItem.payload.seller.seller_type, 'ARTIST');
+  assert.equal(catalogItem.payload.photo_uploaded, false);
+  assert.equal(catalogItem.payload.price_set, false);
+  assert.equal('price' in catalogItem.payload, false);
+  const seller = await call(
+    env,
+    `/api/app/contractor/seller?storefront_id=${makerStorefront.payload.storefront_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(seller.response.status, 200);
+  assert.equal(seller.payload.display_name, 'HTTP Artist Studio');
+  assert.equal(seller.payload.seller_type, 'ARTIST');
+  assert.equal('account_subject' in seller.payload, false);
+  assert.equal(seller.payload.buyer_protections, 'COUNSEL_COPY_PLACEHOLDER');
+  const artists = await call(env, '/api/app/contractor/artists?q=Artist%20Studio', {token: buyer.token});
+  assert.equal(artists.response.status, 200);
+  assert.equal(artists.payload.state, 'ready');
+  assert.equal(artists.payload.items[0].storefront_id, makerStorefront.payload.storefront_id);
+  assert.equal(artists.payload.items[0].seller_type, 'ARTIST');
+  assert.equal(artists.payload.photo_uploaded, false);
+  assert.equal(artists.payload.price_set, false);
+  const noArtists = await call(env, '/api/app/contractor/artists?q=NoSuchArtistName', {token: buyer.token});
+  assert.equal(noArtists.response.status, 200);
+  assert.equal(noArtists.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/contractor/artists', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/artists?q=Artist&storefront_key=HEBREW_JEWISH', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(
+    env,
+    `/api/app/contractor/catalog/item?listing_id=${makerListing.payload.listing_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/catalog/item', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/catalog/item?listing_id=ctr-lst-missing-listing-00000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/seller', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/seller?storefront_id=ctr-sft-missing-storefront-00002', {token: buyer.token})).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

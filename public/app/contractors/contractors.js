@@ -3,6 +3,7 @@ import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSess
 const storefrontForm = document.getElementById('storefront-form');
 const listingForm = document.getElementById('listing-form');
 const customizationForm = document.getElementById('customization-form');
+const availabilityForm = document.getElementById('availability-form');
 
 async function openApplication(applicationId) {
   const panel = document.getElementById('application-result');
@@ -99,6 +100,46 @@ async function loadCustomizations() {
   if (items[0]?.customization_id) await openCustomization(items[0].customization_id);
 }
 
+async function openAvailability(availabilityId) {
+  const panel = document.getElementById('availability-result');
+  paintSurface(panel, 'loading', 'Loading availability…');
+  const detail = await authorizedJson(
+    `/api/app/contractor/availability?availability_id=${encodeURIComponent(availabilityId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Availability could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.availability_status} (${detail.payload.status}). Counsel copy: ${detail.payload.counsel_copy}. Photo no. Price no. Stock no. Live KYC no. Live payment no.`
+  );
+}
+
+async function loadAvailability() {
+  const listed = await authorizedJson('/api/app/contractor/availabilities');
+  if (!requireSession(listed.response, listed.payload)) return;
+  const listPanel = document.getElementById('availability-list');
+  if (!listed.response.ok) {
+    paintSurface(listPanel, 'error', listed.payload?.error || 'Availability could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(listPanel, 'empty', 'No availability note is on file. Photos, prices, and stock counts stay off.');
+    return;
+  }
+  paintSurface(
+    listPanel,
+    'ready',
+    items.map((item) => `${item.availability_status} (${item.status})`).join('; ')
+      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no. Stock no.'
+  );
+  if (items[0]?.availability_id) await openAvailability(items[0].availability_id);
+}
+
 async function loadListings() {
   const listed = await authorizedJson('/api/app/contractor/listings');
   if (!requireSession(listed.response, listed.payload)) return [];
@@ -167,6 +208,7 @@ async function loadWorkspace() {
     );
     if (listingForm) listingForm.hidden = true;
     if (customizationForm) customizationForm.hidden = true;
+    if (availabilityForm) availabilityForm.hidden = true;
     paintSurface(
       document.getElementById('listing-list'),
       'empty',
@@ -176,6 +218,11 @@ async function loadWorkspace() {
       document.getElementById('customization-list'),
       'empty',
       'No customization offer is on file. Photos and prices stay off.'
+    );
+    paintSurface(
+      document.getElementById('availability-list'),
+      'empty',
+      'No availability note is on file. Photos, prices, and stock counts stay off.'
     );
     renderJourneyState('empty', 'No contractor application is on file. Live KYC is off. Live payment is off.');
     return;
@@ -204,7 +251,12 @@ async function loadWorkspace() {
   if (customizationForm?.elements.listing_id) {
     customizationForm.elements.listing_id.value = listingItems[0]?.listing_id || '';
   }
+  if (availabilityForm) availabilityForm.hidden = !listingItems.length;
+  if (availabilityForm?.elements.listing_id) {
+    availabilityForm.elements.listing_id.value = listingItems[0]?.listing_id || '';
+  }
   await loadCustomizations();
+  await loadAvailability();
 }
 
 const form = document.getElementById('application-form');
@@ -291,6 +343,27 @@ customizationForm?.addEventListener('submit', async (event) => {
   }
   await loadWorkspace();
   if (payload.customization_id) await openCustomization(payload.customization_id);
+});
+
+availabilityForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const data = new FormData(availabilityForm);
+  const {response, payload} = await authorizedJson('/api/app/contractor/availabilities', {
+    method: 'POST',
+    body: JSON.stringify({
+      request_id: requestId('contractor-availability'),
+      listing_id: String(data.get('listing_id') || ''),
+      availability_status: String(data.get('availability_status') || ''),
+      note: String(data.get('note') || '')
+    })
+  });
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    renderJourneyState('error', payload?.error || 'The availability note could not be saved.');
+    return;
+  }
+  await loadWorkspace();
+  if (payload.availability_id) await openAvailability(payload.availability_id);
 });
 
 loadWorkspace();

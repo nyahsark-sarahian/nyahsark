@@ -40,6 +40,7 @@ import {
   createMemberFamilyReunion,
   createMemberFamilyRsvp,
   applyMemberContractorQualification,
+  createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
   createMemberContractorStorefront,
@@ -107,9 +108,12 @@ import {
   getMemberFamilySpace,
   getMemberFamilyTimeline,
   getMemberFamilyTree,
+  getMemberContractorAvailability,
+  getMemberContractorCatalogItem,
   getMemberContractorCustomization,
   getMemberContractorListing,
   getMemberContractorQualification,
+  getMemberContractorSeller,
   getMemberContractorStorefront,
   getMemberMarketplace,
   getMemberMarketplaceInterest,
@@ -142,10 +146,13 @@ import {
   listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
   listMemberFamilyTimelines,
+  listMemberContractorAvailability,
+  listMemberContractorCatalog,
   listMemberContractorCustomizations,
   listMemberContractorListings,
   listMemberContractorQualifications,
   listMemberContractorStorefronts,
+  searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
   listMemberVaultDocumentVersions,
@@ -2993,6 +3000,177 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
       createdCustomization.customization_id,
       'HEBREW_JEWISH'
     ),
+    (error) => error.status === 403
+  );
+  const vacantAvailability = await listMemberContractorAvailability(DB, buyer);
+  assert.equal(vacantAvailability.state, 'empty');
+  assert.equal(vacantAvailability.photo_uploaded, false);
+  assert.equal(vacantAvailability.price_set, false);
+  assert.equal(vacantAvailability.kyc_live, false);
+  assert.equal(vacantAvailability.payments_enabled, false);
+  assert.equal(vacantAvailability.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => createMemberContractorAvailability(DB, buyer, {
+      requestId: 'journey-contractor-avl-0002',
+      listingId: createdListing.listing_id,
+      availabilityStatus: 'AVAILABLE',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => createMemberContractorAvailability(DB, buyer, {
+      requestId: 'journey-contractor-avl-0003',
+      listingId: createdListing.listing_id,
+      availabilityStatus: 'AVAILABLE',
+      price: 12
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberContractorAvailability(DB, buyer, {
+      requestId: 'journey-contractor-avl-0004',
+      listingId: createdListing.listing_id,
+      availabilityStatus: 'AVAILABLE',
+      stock: 4
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberContractorAvailability(DB, buyer, {
+      requestId: 'journey-contractor-avl-0005',
+      listingId: createdListing.listing_id,
+      availabilityStatus: 'IN_STOCK'
+    }),
+    (error) => error.status === 400
+  );
+  const createdAvailability = await createMemberContractorAvailability(DB, buyer, {
+    requestId: 'journey-contractor-avl-0001',
+    listingId: createdListing.listing_id,
+    availabilityStatus: 'MADE_TO_ORDER',
+    note: 'Hand-finished after the request is recorded.'
+  });
+  assert.equal(createdAvailability.status, 'DRAFT');
+  assert.equal(createdAvailability.availability_status, 'MADE_TO_ORDER');
+  assert.equal(createdAvailability.photo_uploaded, false);
+  assert.equal(createdAvailability.price_set, false);
+  assert.equal(createdAvailability.kyc_live, false);
+  assert.equal(createdAvailability.payments_enabled, false);
+  assert.equal(createdAvailability.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(createdAvailability.self, true);
+  assert.equal('price' in createdAvailability, false);
+  assert.equal('account_subject' in createdAvailability, false);
+  const availabilityDetail = await getMemberContractorAvailability(
+    DB,
+    buyer,
+    createdAvailability.availability_id
+  );
+  assert.equal(availabilityDetail.availability_status, 'MADE_TO_ORDER');
+  const listedAvailability = await listMemberContractorAvailability(DB, buyer);
+  assert.equal(listedAvailability.state, 'ready');
+  assert.equal(listedAvailability.items[0].availability_id, createdAvailability.availability_id);
+  const replayedAvailability = await createMemberContractorAvailability(DB, buyer, {
+    requestId: 'journey-contractor-avl-0001',
+    listingId: createdListing.listing_id,
+    availabilityStatus: 'MADE_TO_ORDER',
+    note: 'Hand-finished after the request is recorded.'
+  });
+  assert.equal(replayedAvailability.idempotent, true);
+  await assert.rejects(
+    () => createMemberContractorAvailability(DB, buyer, {
+      requestId: 'journey-contractor-avl-0006',
+      listingId: createdListing.listing_id,
+      availabilityStatus: 'AVAILABLE'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => getMemberContractorAvailability(DB, buyer, 'ctr-avl-missing-availability-00001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberContractorAvailability(
+      DB,
+      buyer,
+      createdAvailability.availability_id,
+      'HEBREW_JEWISH'
+    ),
+    (error) => error.status === 403
+  );
+  const artistApplied = await applyMemberContractorQualification(DB, maker, {
+    requestId: 'journey-contractor-art-0001',
+    displayName: 'Sandbox Artist',
+    sellerType: 'ARTIST',
+    catholicAttestation: true
+  });
+  const artistStorefront = await createMemberContractorStorefront(DB, maker, {
+    requestId: 'journey-contractor-art-sft-01',
+    applicationId: artistApplied.application_id,
+    displayName: 'Sandbox Artist Studio',
+    slug: 'sandbox-artist-studio'
+  });
+  const artistListing = await createMemberContractorListing(DB, maker, {
+    requestId: 'journey-contractor-art-lst-01',
+    storefrontId: artistStorefront.storefront_id,
+    title: 'Hand-lettered prayer card',
+    body: 'A described Catholic artist product without a photograph or a price.'
+  });
+  const vacantCatalog = await listMemberContractorCatalog(DB, buyer);
+  assert.equal(vacantCatalog.state, 'ready');
+  assert.equal(vacantCatalog.items.length >= 2, true);
+  assert.equal(vacantCatalog.photo_uploaded, false);
+  assert.equal(vacantCatalog.price_set, false);
+  assert.equal(vacantCatalog.kyc_live, false);
+  assert.equal(vacantCatalog.payments_enabled, false);
+  assert.equal(vacantCatalog.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(vacantCatalog.buyer_protections, 'COUNSEL_COPY_PLACEHOLDER');
+  const catalogSellers = new Set(vacantCatalog.items.map((item) => item.seller.storefront_id));
+  assert.equal(catalogSellers.has(createdStorefront.storefront_id), true);
+  assert.equal(catalogSellers.has(artistStorefront.storefront_id), true);
+  assert.equal('account_subject' in vacantCatalog.items[0], false);
+  assert.equal('account_subject' in vacantCatalog.items[0].seller, false);
+  const catalogItem = await getMemberContractorCatalogItem(DB, buyer, artistListing.listing_id);
+  assert.equal(catalogItem.seller.display_name, 'Sandbox Artist Studio');
+  assert.equal(catalogItem.seller.seller_type, 'ARTIST');
+  assert.equal(catalogItem.photo_uploaded, false);
+  assert.equal(catalogItem.price_set, false);
+  assert.equal('price' in catalogItem, false);
+  const seller = await getMemberContractorSeller(DB, buyer, artistStorefront.storefront_id);
+  assert.equal(seller.display_name, 'Sandbox Artist Studio');
+  assert.equal(seller.seller_type, 'ARTIST');
+  assert.equal(seller.slug, 'sandbox-artist-studio');
+  assert.equal('account_subject' in seller, false);
+  assert.equal(seller.buyer_protections, 'COUNSEL_COPY_PLACEHOLDER');
+  const artists = await searchMemberContractorArtists(DB, buyer, 'Artist Studio');
+  assert.equal(artists.state, 'ready');
+  assert.equal(artists.items[0].storefront_id, artistStorefront.storefront_id);
+  assert.equal(artists.items[0].seller_type, 'ARTIST');
+  assert.equal(artists.photo_uploaded, false);
+  assert.equal(artists.price_set, false);
+  const noArtists = await searchMemberContractorArtists(DB, buyer, 'NoSuchArtistName');
+  assert.equal(noArtists.state, 'empty');
+  await assert.rejects(
+    () => searchMemberContractorArtists(DB, buyer, ''),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => listMemberContractorCatalog(DB, buyer, 'HEBREW_JEWISH'),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => searchMemberContractorArtists(DB, buyer, 'Artist', 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberContractorCatalogItem(DB, buyer, 'ctr-lst-missing-listing-00000002'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberContractorSeller(DB, buyer, 'ctr-sft-missing-storefront-00002'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => listMemberContractorCatalog(DB, contributor),
     (error) => error.status === 403
   );
 });

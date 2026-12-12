@@ -432,6 +432,21 @@ import {
   publishMemberSeminaryResource,
   recordMemberSeminaryReview,
   submitMemberSeminaryAssignment,
+  classifyMemberArchiveInconsistency,
+  createMemberArchiveInconsistency,
+  createMemberArchiveSegment,
+  getMemberArchive,
+  getMemberArchiveDocument,
+  getMemberArchiveInconsistency,
+  getMemberArchiveReview,
+  getMemberArchiveSegment,
+  listMemberArchiveDocuments,
+  listMemberArchiveInconsistencies,
+  listMemberArchives,
+  listMemberArchiveSegments,
+  publishMemberArchiveDocument,
+  registerMemberArchive,
+  verifyMemberArchiveSegment,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -781,7 +796,18 @@ const MEMBER_PATHS = new Set([
   '/api/app/seminary-formation/reviews',
   '/api/app/seminary-formation/review',
   '/api/app/seminary-formation/resources',
-  '/api/app/seminary-formation/resource'
+  '/api/app/seminary-formation/resource',
+  '/api/app/archive-verification/archives',
+  '/api/app/archive-verification/archive',
+  '/api/app/archive-verification/documents',
+  '/api/app/archive-verification/document',
+  '/api/app/archive-verification/segments',
+  '/api/app/archive-verification/segment',
+  '/api/app/archive-verification/verify',
+  '/api/app/archive-verification/review',
+  '/api/app/archive-verification/inconsistencies',
+  '/api/app/archive-verification/inconsistency',
+  '/api/app/archive-verification/classify'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -983,7 +1009,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/seminary-formation/submission',
   '/api/app/seminary-formation/review',
   '/api/app/seminary-formation/resources',
-  '/api/app/seminary-formation/resource'
+  '/api/app/seminary-formation/resource',
+  '/api/app/archive-verification/archive',
+  '/api/app/archive-verification/documents',
+  '/api/app/archive-verification/document',
+  '/api/app/archive-verification/segment',
+  '/api/app/archive-verification/review',
+  '/api/app/archive-verification/inconsistency'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1122,7 +1154,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/seminary-formation/submission',
   '/api/app/seminary-formation/review',
   '/api/app/seminary-formation/resources',
-  '/api/app/seminary-formation/resource'
+  '/api/app/seminary-formation/resource',
+  '/api/app/archive-verification/archive',
+  '/api/app/archive-verification/documents',
+  '/api/app/archive-verification/document',
+  '/api/app/archive-verification/segment',
+  '/api/app/archive-verification/review',
+  '/api/app/archive-verification/inconsistency'
 ]);
 
 function equalSecret(provided, expected) {
@@ -6265,6 +6303,136 @@ async function dispatchMember(request, env, url) {
       licenseStatus: body.license_status, accessClass: body.access_class,
       autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/archives') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArchives(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/archive') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArchive(
+      env.DB, principal, url.searchParams.get('archive_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-verification/archives') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberArchive(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      holdingSummary: body.holding_summary, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/documents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArchiveDocuments(
+      env.DB, principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront'),
+      url.searchParams.get('archive_id'),
+      url.searchParams.get('q')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/document') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArchiveDocument(
+      env.DB, principal, url.searchParams.get('document_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-verification/documents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberArchiveDocument(env.DB, principal, {
+      requestId: body.request_id, archiveId: body.archive_id, publicReference: body.public_reference,
+      title: body.title, provenanceSummary: body.provenance_summary, accessClass: body.access_class,
+      sourceImageHash: body.source_image_hash, verified: body.verified, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/segments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArchiveSegments(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/segment') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArchiveSegment(
+      env.DB, principal, url.searchParams.get('segment_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-verification/segments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberArchiveSegment(env.DB, principal, {
+      requestId: body.request_id, documentId: body.document_id, regionLabel: body.region_label,
+      methodLabel: body.method_label, textSummary: body.text_summary,
+      uncertaintyNote: body.uncertainty_note, sourceImageHash: body.source_image_hash,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/review') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArchiveReview(
+      env.DB, principal, url.searchParams.get('review_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-verification/verify') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await verifyMemberArchiveSegment(env.DB, principal, {
+      requestId: body.request_id, segmentId: body.segment_id, rationale: body.rationale,
+      humanVerified: body.human_verified, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/inconsistencies') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArchiveInconsistencies(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/inconsistency') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArchiveInconsistency(
+      env.DB, principal, url.searchParams.get('inconsistency_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-verification/inconsistencies') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberArchiveInconsistency(env.DB, principal, {
+      requestId: body.request_id, documentId: body.document_id,
+      leftAssertionSummary: body.left_assertion_summary, rightAssertionSummary: body.right_assertion_summary,
+      uncertaintyNote: body.uncertainty_note, presentedAsFact: body.presented_as_fact,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-verification/classify') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await classifyMemberArchiveInconsistency(env.DB, principal, {
+      requestId: body.request_id, inconsistencyId: body.inconsistency_id, decision: body.decision,
+      rationale: body.rationale, autonomous: body.autonomous, photo: body.photo, image: body.image,
+      file: body.file, object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

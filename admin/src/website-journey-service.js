@@ -207,6 +207,15 @@ import {
   searchSeminaryResearch,
   submitSeminaryAssignment
 } from './seminary-formation-companion-service.js';
+import {
+  classifyArchiveInconsistency,
+  createArchiveInconsistency,
+  createTranscriptionSegment,
+  publishArchiveDocument,
+  registerEcclesiasticalArchive,
+  searchArchiveDocuments,
+  verifyTranscriptionSegment
+} from './ecclesiastical-archive-verification-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5359,6 +5368,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/crisis-coordination', title: 'Church crisis coordination', permission: 'app:crisis:read'});
   cards.push({href: '/app/clergy-office', title: 'Clergy administrative assistant', permission: 'app:clergy:read'});
   cards.push({href: '/app/seminary-formation', title: 'Seminary formation companion', permission: 'app:seminary:read'});
+  cards.push({href: '/app/archive-verification', title: 'Ecclesiastical archive verification', permission: 'app:archive:read'});
   return cards;
 }
 
@@ -12646,6 +12656,453 @@ export async function publishMemberSeminaryResource(database, principal, input) 
   }, memberActor(principal));
   return {
     ...mapMemberSeminaryResource(result, {includeCitation: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const ARCHIVE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function archiveFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    private: true,
+    file_uploaded: false,
+    live_storage: false,
+    ocr_verified: false,
+    autonomous: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    presented_as_fact: false,
+    legal_copy: ARCHIVE_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function rejectArchiveAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI may not verify ecclesiastical archives');
+  }
+  if (input?.presentedAsFact === true || input?.presented_as_fact === true) {
+    fail(400, 'Inconsistency candidates may not be presented as fact before review');
+  }
+}
+
+function archiveIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function archiveDocumentVisibleToBuyer(row) {
+  return row.access_class === 'PUBLIC' && row.status === 'VERIFIED_PUBLIC';
+}
+
+function mapMemberArchive(row, {includeHolding = false} = {}) {
+  const mapped = {
+    archive_id: row.archive_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    status: row.status,
+    ...archiveFlags()
+  };
+  if (includeHolding) mapped.holding_summary = row.holding_summary;
+  return mapped;
+}
+
+function mapMemberArchiveDocument(row, {includeProvenance = false, includeChecksum = false} = {}) {
+  const mapped = {
+    document_id: row.document_id || row.id,
+    archive_id: row.archive_id,
+    public_reference: row.public_reference,
+    title: row.title,
+    access_class: row.access_class,
+    status: row.status,
+    version: row.version,
+    ...archiveFlags()
+  };
+  if (includeProvenance) mapped.provenance_summary = row.provenance_summary;
+  if (includeChecksum) mapped.source_image_hash = row.source_image_hash;
+  return mapped;
+}
+
+function mapMemberArchiveSegment(row, {includeText = false, includeChecksum = false} = {}) {
+  const mapped = {
+    segment_id: row.segment_id || row.id,
+    document_id: row.document_id,
+    region_label: row.region_label,
+    method_label: row.method_label,
+    status: row.status,
+    version: row.version,
+    publishable: row.publishable === true || row.status === 'HUMAN_VERIFIED' || row.status === 'PUBLISHED' || row.status === 'CORRECTED',
+    ocr_verified: false,
+    ...archiveFlags()
+  };
+  if (includeText) {
+    mapped.text_summary = row.text_summary;
+    mapped.uncertainty_note = row.uncertainty_note;
+  }
+  if (includeChecksum) mapped.source_image_hash = row.source_image_hash;
+  return mapped;
+}
+
+function mapMemberArchiveInconsistency(row, {includeNote = false} = {}) {
+  const mapped = {
+    inconsistency_id: row.inconsistency_id || row.id,
+    document_id: row.document_id,
+    status: row.status,
+    presented_as_fact: false,
+    ...archiveFlags()
+  };
+  if (includeNote) mapped.uncertainty_note = row.uncertainty_note;
+  return mapped;
+}
+
+function mapMemberArchiveReview(row, {includeRationale = false} = {}) {
+  const mapped = {
+    review_id: row.review_id || row.id,
+    subject_type: row.subject_type,
+    subject_id: row.subject_id || row.segment_id || row.inconsistency_id,
+    decision: row.decision,
+    status: row.status === 'HUMAN_VERIFIED' ? 'RECORDED' : (row.status || 'RECORDED'),
+    ...archiveFlags()
+  };
+  if (row.segment_id) mapped.segment_id = row.segment_id;
+  if (row.inconsistency_id) mapped.inconsistency_id = row.inconsistency_id;
+  if (includeRationale) mapped.rationale = row.rationale;
+  return mapped;
+}
+
+export async function listMemberArchives(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,public_slug,title,status
+     FROM ecclesiastical_archives WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberArchive(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_verify: archiveIsOwner(principal),
+    ...archiveFlags(),
+    items
+  };
+}
+
+export async function getMemberArchive(database, principal, archiveId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(archiveId, 'Archive');
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,holding_summary,status FROM ecclesiastical_archives WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Ecclesiastical archive not found');
+  return {state: 'ready', ...mapMemberArchive(row, {includeHolding: true})};
+}
+
+export async function registerMemberArchive(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:verify');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectArchiveAutonomy(input);
+  const result = await registerEcclesiasticalArchive(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    holdingSummary: input?.holdingSummary || input?.holding_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberArchive(result, {includeHolding: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberArchiveDocuments(database, principal, storefrontKey, archiveId, q) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = archiveIsOwner(principal);
+  if (archiveId) {
+    const wanted = idValue(archiveId, 'Archive');
+    const searched = await searchArchiveDocuments(database, {archiveId: wanted, q: q || '', authorized: owner});
+    const items = (searched.items || [])
+      .filter((row) => owner || archiveDocumentVisibleToBuyer(row))
+      .map((row) => mapMemberArchiveDocument(row));
+    return {
+      state: items.length ? 'ready' : 'empty',
+      can_verify: owner,
+      ...archiveFlags(),
+      items
+    };
+  }
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,archive_id,public_reference,title,access_class,status,version
+       FROM archive_documents WHERE status IN ('VERIFIED_PUBLIC','RESTRICTED')
+       ORDER BY title ASC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,archive_id,public_reference,title,access_class,status,version
+       FROM archive_documents WHERE access_class='PUBLIC' AND status='VERIFIED_PUBLIC'
+       ORDER BY title ASC,id ASC LIMIT 20`
+    ).all();
+  const items = (rows.results || []).map((row) => mapMemberArchiveDocument(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_verify: owner,
+    ...archiveFlags(),
+    items
+  };
+}
+
+export async function getMemberArchiveDocument(database, principal, documentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(documentId, 'Document');
+  const row = await database.prepare(
+    `SELECT id,archive_id,public_reference,title,provenance_summary,access_class,status,version,source_image_hash
+     FROM archive_documents WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Archive document not found');
+  if (!archiveIsOwner(principal) && !archiveDocumentVisibleToBuyer(row)) {
+    fail(404, 'Archive document not found');
+  }
+  return {state: 'ready', ...mapMemberArchiveDocument(row, {includeProvenance: true, includeChecksum: true})};
+}
+
+export async function publishMemberArchiveDocument(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:verify');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectArchiveAutonomy(input);
+  const result = await publishArchiveDocument(database, {
+    requestId: input?.requestId,
+    archiveId: input?.archiveId || input?.archive_id,
+    publicReference: input?.publicReference || input?.public_reference,
+    title: input?.title,
+    provenanceSummary: input?.provenanceSummary || input?.provenance_summary,
+    accessClass: input?.accessClass || input?.access_class,
+    sourceImageHash: input?.sourceImageHash || input?.source_image_hash,
+    verified: input?.verified
+  }, memberActor(principal));
+  return {
+    ...mapMemberArchiveDocument(result, {includeProvenance: true, includeChecksum: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberArchiveSegments(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = archiveIsOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,document_id,region_label,method_label,status,version
+       FROM transcription_segments ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT s.id,s.document_id,s.region_label,s.method_label,s.status,s.version
+       FROM transcription_segments s
+       JOIN archive_documents d ON d.id=s.document_id
+       WHERE d.access_class='PUBLIC' AND d.status='VERIFIED_PUBLIC' AND s.status IN ('HUMAN_VERIFIED','PUBLISHED','CORRECTED')
+       ORDER BY s.created_at DESC,s.id ASC LIMIT 20`
+    ).all();
+  const items = (rows.results || []).map((row) => mapMemberArchiveSegment(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_verify: owner,
+    ...archiveFlags(),
+    items
+  };
+}
+
+export async function getMemberArchiveSegment(database, principal, segmentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(segmentId, 'Segment');
+  const owner = archiveIsOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,document_id,region_label,method_label,text_summary,uncertainty_note,source_image_hash,status,version
+       FROM transcription_segments WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT s.id,s.document_id,s.region_label,s.method_label,s.text_summary,s.uncertainty_note,s.source_image_hash,s.status,s.version
+       FROM transcription_segments s
+       JOIN archive_documents d ON d.id=s.document_id
+       WHERE s.id=? AND d.access_class='PUBLIC' AND d.status='VERIFIED_PUBLIC' AND s.status IN ('HUMAN_VERIFIED','PUBLISHED','CORRECTED')`
+    ).bind(wanted).first();
+  if (!row) fail(404, 'Transcription segment not found');
+  return {state: 'ready', ...mapMemberArchiveSegment(row, {includeText: true, includeChecksum: true})};
+}
+
+export async function createMemberArchiveSegment(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:verify');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectArchiveAutonomy(input);
+  const result = await createTranscriptionSegment(database, {
+    requestId: input?.requestId,
+    documentId: input?.documentId || input?.document_id,
+    regionLabel: input?.regionLabel || input?.region_label,
+    methodLabel: input?.methodLabel || input?.method_label,
+    textSummary: input?.textSummary || input?.text_summary,
+    uncertaintyNote: input?.uncertaintyNote || input?.uncertainty_note,
+    sourceImageHash: input?.sourceImageHash || input?.source_image_hash
+  }, memberActor(principal));
+  return {
+    ...mapMemberArchiveSegment(result, {includeText: true, includeChecksum: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function getMemberArchiveReview(database, principal, reviewId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(reviewId, 'Review');
+  const owner = archiveIsOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,subject_type,subject_id,decision,rationale,status FROM archive_verification_reviews WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,subject_type,subject_id,decision,rationale,status FROM archive_verification_reviews WHERE id=?`
+    ).bind(wanted).first();
+  if (!row) fail(404, 'Archive review not found');
+  if (!owner) fail(404, 'Archive review not found');
+  return {state: 'ready', ...mapMemberArchiveReview(row, {includeRationale: true})};
+}
+
+export async function verifyMemberArchiveSegment(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:verify');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectArchiveAutonomy(input);
+  const result = await verifyTranscriptionSegment(database, {
+    requestId: input?.requestId,
+    segmentId: input?.segmentId || input?.segment_id,
+    reviewerSubject: principal.subject,
+    rationale: input?.rationale,
+    humanVerified: input?.humanVerified ?? input?.human_verified
+  }, memberActor(principal));
+  return {
+    ...mapMemberArchiveReview(result, {includeRationale: true}),
+    publishable: true,
+    ocr_verified: false,
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberArchiveInconsistencies(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = archiveIsOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,document_id,status FROM archive_inconsistencies ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT i.id,i.document_id,i.status
+       FROM archive_inconsistencies i
+       JOIN archive_documents d ON d.id=i.document_id
+       WHERE d.access_class='PUBLIC' AND d.status='VERIFIED_PUBLIC'
+       ORDER BY i.created_at DESC,i.id ASC LIMIT 20`
+    ).all();
+  const items = (rows.results || []).map((row) => mapMemberArchiveInconsistency(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_verify: owner,
+    ...archiveFlags(),
+    items
+  };
+}
+
+export async function getMemberArchiveInconsistency(database, principal, inconsistencyId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(inconsistencyId, 'Inconsistency');
+  const owner = archiveIsOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,document_id,uncertainty_note,presented_as_fact,status FROM archive_inconsistencies WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT i.id,i.document_id,i.uncertainty_note,i.presented_as_fact,i.status
+       FROM archive_inconsistencies i
+       JOIN archive_documents d ON d.id=i.document_id
+       WHERE i.id=? AND d.access_class='PUBLIC' AND d.status='VERIFIED_PUBLIC'`
+    ).bind(wanted).first();
+  if (!row) fail(404, 'Archive inconsistency not found');
+  return {state: 'ready', ...mapMemberArchiveInconsistency(row, {includeNote: true})};
+}
+
+export async function createMemberArchiveInconsistency(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:verify');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectArchiveAutonomy(input);
+  const result = await createArchiveInconsistency(database, {
+    requestId: input?.requestId,
+    documentId: input?.documentId || input?.document_id,
+    leftAssertionSummary: input?.leftAssertionSummary || input?.left_assertion_summary,
+    rightAssertionSummary: input?.rightAssertionSummary || input?.right_assertion_summary,
+    uncertaintyNote: input?.uncertaintyNote || input?.uncertainty_note,
+    presentedAsFact: input?.presentedAsFact ?? input?.presented_as_fact
+  }, memberActor(principal));
+  return {
+    ...mapMemberArchiveInconsistency(result, {includeNote: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function classifyMemberArchiveInconsistency(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:archive:verify');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectArchiveAutonomy(input);
+  const result = await classifyArchiveInconsistency(database, {
+    requestId: input?.requestId,
+    inconsistencyId: input?.inconsistencyId || input?.inconsistency_id,
+    decision: input?.decision,
+    rationale: input?.rationale,
+    reviewerSubject: principal.subject
+  }, memberActor(principal));
+  return {
+    ...mapMemberArchiveReview(result, {includeRationale: true}),
+    presented_as_fact: false,
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

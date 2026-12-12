@@ -208,6 +208,11 @@ import {
   getMemberSeminaryResource,
   getMemberSeminaryReview,
   getMemberSeminarySubmission,
+  getMemberArchive,
+  getMemberArchiveDocument,
+  getMemberArchiveInconsistency,
+  getMemberArchiveReview,
+  getMemberArchiveSegment,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -337,6 +342,10 @@ import {
   listMemberSeminaryResources,
   listMemberSeminaryReviews,
   listMemberSeminarySubmissions,
+  listMemberArchiveDocuments,
+  listMemberArchiveInconsistencies,
+  listMemberArchives,
+  listMemberArchiveSegments,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -436,6 +445,12 @@ import {
   publishMemberSeminaryResource,
   recordMemberSeminaryReview,
   submitMemberSeminaryAssignment,
+  classifyMemberArchiveInconsistency,
+  createMemberArchiveInconsistency,
+  createMemberArchiveSegment,
+  publishMemberArchiveDocument,
+  registerMemberArchive,
+  verifyMemberArchiveSegment,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -7948,6 +7963,254 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberSeminaryProgram(DB, buyer, 'sfc-prg-missing-program-00002'),
+    (error) => error.status === 404
+  );
+  const archiveChecksum = 'f'.repeat(64);
+  const vacantEavArchives = await listMemberArchives(DB, buyer);
+  assert.equal(vacantEavArchives.state, 'empty');
+  await assert.rejects(
+    () => registerMemberArchive(DB, buyer, {
+      requestId: 'journey-eav-arc-0000002',
+      publicSlug: 'demo-diocesan-archive-jrny',
+      title: 'Demo diocesan archive',
+      holdingSummary: 'Verified historical holdings with provenance.'
+    }),
+    (error) => error.status === 403
+  );
+  const archiveRow = await registerMemberArchive(DB, ownerReady, {
+    requestId: 'journey-eav-arc-0000001',
+    publicSlug: 'demo-diocesan-archive-jrny',
+    title: 'Demo diocesan archive',
+    holdingSummary: 'Verified historical holdings with provenance.'
+  });
+  assert.equal(archiveRow.status, 'ACTIVE');
+  assert.equal(archiveRow.file_uploaded, false);
+  const eavArchiveDetail = await getMemberArchive(DB, buyer, archiveRow.archive_id);
+  assert.equal(eavArchiveDetail.holding_summary.includes('holdings'), true);
+  assert.equal('holding_summary' in (await listMemberArchives(DB, buyer)).items[0], false);
+  const replayedEavArchive = await registerMemberArchive(DB, ownerReady, {
+    requestId: 'journey-eav-arc-0000001',
+    publicSlug: 'demo-diocesan-archive-jrny',
+    title: 'Demo diocesan archive',
+    holdingSummary: 'Verified historical holdings with provenance.'
+  });
+  assert.equal(replayedEavArchive.idempotent, true);
+  await assert.rejects(
+    () => publishMemberArchiveDocument(DB, ownerReady, {
+      requestId: 'journey-eav-doc-0000005',
+      archiveId: archiveRow.archive_id,
+      publicReference: 'unverified-public-jrny',
+      title: 'Unverified public note',
+      provenanceSummary: 'Needs review before publication.',
+      accessClass: 'PUBLIC',
+      sourceImageHash: archiveChecksum,
+      verified: false
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberArchiveDocument(DB, buyer, {
+      requestId: 'journey-eav-doc-0000002',
+      archiveId: archiveRow.archive_id,
+      publicReference: 'charter-excerpt-jrny',
+      title: 'Charter excerpt journey',
+      provenanceSummary: 'Verified public excerpt with citation.',
+      accessClass: 'PUBLIC',
+      sourceImageHash: archiveChecksum,
+      verified: true
+    }),
+    (error) => error.status === 403
+  );
+  const publicDoc = await publishMemberArchiveDocument(DB, ownerReady, {
+    requestId: 'journey-eav-doc-0000001',
+    archiveId: archiveRow.archive_id,
+    publicReference: 'charter-excerpt-jrny',
+    title: 'Charter excerpt journey',
+    provenanceSummary: 'Verified public excerpt with citation.',
+    accessClass: 'PUBLIC',
+    sourceImageHash: archiveChecksum,
+    verified: true
+  });
+  assert.equal(publicDoc.status, 'VERIFIED_PUBLIC');
+  assert.equal(publicDoc.live_storage, false);
+  const publicDocDetail = await getMemberArchiveDocument(DB, buyer, publicDoc.document_id);
+  assert.equal(publicDocDetail.provenance_summary.includes('citation'), true);
+  assert.equal(publicDocDetail.source_image_hash, archiveChecksum);
+  assert.equal('provenance_summary' in (await listMemberArchiveDocuments(DB, buyer)).items.find((item) => item.document_id === publicDoc.document_id), false);
+  const restrictedDoc = await publishMemberArchiveDocument(DB, ownerReady, {
+    requestId: 'journey-eav-doc-0000003',
+    archiveId: archiveRow.archive_id,
+    publicReference: 'restricted-ledger-jrny',
+    title: 'Restricted ledger page',
+    provenanceSummary: 'Restricted provenance.',
+    accessClass: 'RESTRICTED',
+    sourceImageHash: archiveChecksum
+  });
+  await assert.rejects(
+    () => getMemberArchiveDocument(DB, buyer, restrictedDoc.document_id),
+    (error) => error.status === 404
+  );
+  assert.equal((await listMemberArchiveDocuments(DB, buyer)).items.some((item) => item.document_id === restrictedDoc.document_id), false);
+  const searchedDocs = await listMemberArchiveDocuments(DB, buyer, undefined, archiveRow.archive_id, 'Charter');
+  assert.equal(searchedDocs.items.some((item) => item.document_id === publicDoc.document_id), true);
+  assert.equal(searchedDocs.items.some((item) => item.document_id === restrictedDoc.document_id), false);
+  await assert.rejects(
+    () => createMemberArchiveSegment(DB, ownerReady, {
+      requestId: 'journey-eav-seg-0000005',
+      documentId: publicDoc.document_id,
+      regionLabel: 'page-1',
+      methodLabel: 'OCR',
+      textSummary: 'Draft OCR text awaiting human verification.',
+      uncertaintyNote: 'Low confidence on damaged letters.',
+      sourceImageHash: 'c'.repeat(64)
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberArchiveSegment(DB, buyer, {
+      requestId: 'journey-eav-seg-0000002',
+      documentId: publicDoc.document_id,
+      regionLabel: 'page-1',
+      methodLabel: 'OCR',
+      textSummary: 'Draft OCR text awaiting human verification.',
+      uncertaintyNote: 'Low confidence on damaged letters.',
+      sourceImageHash: archiveChecksum
+    }),
+    (error) => error.status === 403
+  );
+  const archiveSegment = await createMemberArchiveSegment(DB, ownerReady, {
+    requestId: 'journey-eav-seg-0000001',
+    documentId: publicDoc.document_id,
+    regionLabel: 'page-1',
+    methodLabel: 'OCR',
+    textSummary: 'Draft OCR text awaiting human verification.',
+    uncertaintyNote: 'Low confidence on damaged letters.',
+    sourceImageHash: archiveChecksum
+  });
+  assert.equal(archiveSegment.status, 'DRAFT');
+  assert.equal(archiveSegment.publishable, false);
+  assert.equal(archiveSegment.ocr_verified, false);
+  await assert.rejects(
+    () => getMemberArchiveSegment(DB, buyer, archiveSegment.segment_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => verifyMemberArchiveSegment(DB, ownerReady, {
+      requestId: 'journey-eav-rev-0000005',
+      segmentId: archiveSegment.segment_id,
+      rationale: 'OCR remains unpublished until a human checks it.',
+      humanVerified: false
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => verifyMemberArchiveSegment(DB, buyer, {
+      requestId: 'journey-eav-rev-0000002',
+      segmentId: archiveSegment.segment_id,
+      rationale: 'Buyer verification is refused.',
+      humanVerified: true
+    }),
+    (error) => error.status === 403
+  );
+  const archiveReview = await verifyMemberArchiveSegment(DB, ownerReady, {
+    requestId: 'journey-eav-rev-0000001',
+    segmentId: archiveSegment.segment_id,
+    rationale: 'A palaeographer confirmed the damaged letters against the source checksum.',
+    humanVerified: true
+  });
+  assert.equal(archiveReview.decision, 'VERIFY');
+  assert.equal(archiveReview.publishable, true);
+  const verifiedSegment = await getMemberArchiveSegment(DB, buyer, archiveSegment.segment_id);
+  assert.equal(verifiedSegment.text_summary.includes('OCR'), true);
+  assert.equal('text_summary' in (await listMemberArchiveSegments(DB, buyer)).items[0], false);
+  const ownerReview = await getMemberArchiveReview(DB, ownerReady, archiveReview.review_id);
+  assert.equal(ownerReview.rationale.includes('palaeographer'), true);
+  await assert.rejects(
+    () => getMemberArchiveReview(DB, buyer, archiveReview.review_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => createMemberArchiveInconsistency(DB, ownerReady, {
+      requestId: 'journey-eav-inc-0000005',
+      documentId: publicDoc.document_id,
+      leftAssertionSummary: 'The charter names one donor.',
+      rightAssertionSummary: 'A later copy names a second donor.',
+      uncertaintyNote: 'Copy date is uncertain.',
+      presentedAsFact: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberArchiveInconsistency(DB, buyer, {
+      requestId: 'journey-eav-inc-0000002',
+      documentId: publicDoc.document_id,
+      leftAssertionSummary: 'The charter names one donor.',
+      rightAssertionSummary: 'A later copy names a second donor.',
+      uncertaintyNote: 'Copy date is uncertain.'
+    }),
+    (error) => error.status === 403
+  );
+  const archiveInconsistency = await createMemberArchiveInconsistency(DB, ownerReady, {
+    requestId: 'journey-eav-inc-0000001',
+    documentId: publicDoc.document_id,
+    leftAssertionSummary: 'The charter names one donor.',
+    rightAssertionSummary: 'A later copy names a second donor.',
+    uncertaintyNote: 'Copy date is uncertain.'
+  });
+  assert.equal(archiveInconsistency.status, 'CANDIDATE');
+  assert.equal(archiveInconsistency.presented_as_fact, false);
+  const inconsistencyDetail = await getMemberArchiveInconsistency(DB, buyer, archiveInconsistency.inconsistency_id);
+  assert.equal(inconsistencyDetail.uncertainty_note.includes('uncertain'), true);
+  assert.equal('uncertainty_note' in (await listMemberArchiveInconsistencies(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => classifyMemberArchiveInconsistency(DB, buyer, {
+      requestId: 'journey-eav-cls-0000002',
+      inconsistencyId: archiveInconsistency.inconsistency_id,
+      decision: 'CLASSIFY',
+      rationale: 'Buyer classification is refused.'
+    }),
+    (error) => error.status === 403
+  );
+  const classified = await classifyMemberArchiveInconsistency(DB, ownerReady, {
+    requestId: 'journey-eav-cls-0000001',
+    inconsistencyId: archiveInconsistency.inconsistency_id,
+    decision: 'CLASSIFY',
+    rationale: 'The later copy is a scribal variant, not a second donation.'
+  });
+  assert.equal(classified.status, 'CLASSIFIED');
+  assert.equal(classified.presented_as_fact, false);
+  await assert.rejects(
+    () => registerMemberArchive(DB, ownerReady, {
+      requestId: 'journey-eav-arc-0000008',
+      publicSlug: 'photo-refused-archive',
+      title: 'Photos are refused.',
+      holdingSummary: 'Photos are refused.',
+      photo: 'archive.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => registerMemberArchive(DB, ownerReady, {
+      requestId: 'journey-eav-arc-0000009',
+      publicSlug: 'hebrew-refused-archive',
+      title: 'Hebrew storefront is refused.',
+      holdingSummary: 'Hebrew storefront is refused.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => registerMemberArchive(DB, ownerReady, {
+      requestId: 'journey-eav-arc-0000010',
+      publicSlug: 'autonomy-refused-arc',
+      title: 'Autonomous theology is refused.',
+      holdingSummary: 'Autonomous theology is refused.',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberArchive(DB, buyer, 'eav-arc-missing-archive-000002'),
     (error) => error.status === 404
   );
 });

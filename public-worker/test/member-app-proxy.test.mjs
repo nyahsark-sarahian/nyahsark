@@ -146,7 +146,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/clergy-office/clergy-office.js', import.meta.url), 'utf8');
   const seminary = readFileSync(new URL('../../public/app/seminary-formation/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/seminary-formation/seminary-formation.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary;
+  const archive = readFileSync(new URL('../../public/app/archive-verification/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/archive-verification/archive-verification.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -694,6 +696,20 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(seminary, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(seminary), false);
+  assert.match(archive, /\/api\/app\/archive-verification\/archives/);
+  assert.match(archive, /\/api\/app\/archive-verification\/archive/);
+  assert.match(archive, /\/api\/app\/archive-verification\/documents/);
+  assert.match(archive, /\/api\/app\/archive-verification\/segments/);
+  assert.match(archive, /\/api\/app\/archive-verification\/verify/);
+  assert.match(archive, /\/api\/app\/archive-verification\/inconsistencies/);
+  assert.match(archive, /OCR drafts cannot publish/);
+  assert.match(archive, /Restricted records do not leak/);
+  assert.match(archive, /never presented as fact before review/);
+  assert.match(archive, /This is not live email/);
+  assert.match(archive, /This is not autonomous theology/);
+  assert.match(archive, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(archive, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(archive), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2530,6 +2546,61 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewSeminaryProgram.status, 200);
   assert.equal(new URL(observed.url).search, '?program_id=sfc-prg-program-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/review?foo=1'), env)).status, 404);
+  const eavArchives = await proxyPublicRequest(request('/api/app/archive-verification/archives'), env);
+  assert.equal(eavArchives.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/archives?foo=1', {
+    method: 'POST',
+    body: '{}'
+  }), env)).status, 404);
+  const archiveRowProxy = await proxyPublicRequest(
+    request('/api/app/archive-verification/archive?archive_id=eav-arc-archive-0000000001'),
+    env
+  );
+  assert.equal(archiveRowProxy.status, 200);
+  assert.equal(new URL(observed.url).search, '?archive_id=eav-arc-archive-0000000001');
+  const archiveDocuments = await proxyPublicRequest(request('/api/app/archive-verification/documents'), env);
+  assert.equal(archiveDocuments.status, 200);
+  const archiveDocumentSearch = await proxyPublicRequest(
+    request('/api/app/archive-verification/documents?archive_id=eav-arc-archive-0000000001&q=Charter'),
+    env
+  );
+  assert.equal(archiveDocumentSearch.status, 200);
+  assert.equal(new URL(observed.url).search, '?q=Charter&archive_id=eav-arc-archive-0000000001');
+  const archiveDocumentRow = await proxyPublicRequest(
+    request('/api/app/archive-verification/document?document_id=eav-doc-document-000000001'),
+    env
+  );
+  assert.equal(archiveDocumentRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?document_id=eav-doc-document-000000001');
+  const archiveSegments = await proxyPublicRequest(request('/api/app/archive-verification/segments'), env);
+  assert.equal(archiveSegments.status, 200);
+  const archiveSegmentRow = await proxyPublicRequest(
+    request('/api/app/archive-verification/segment?segment_id=eav-seg-segment-0000000001'),
+    env
+  );
+  assert.equal(archiveSegmentRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?segment_id=eav-seg-segment-0000000001');
+  const archiveReviewRow = await proxyPublicRequest(
+    request('/api/app/archive-verification/review?review_id=eav-rev-review-00000000001'),
+    env
+  );
+  assert.equal(archiveReviewRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?review_id=eav-rev-review-00000000001');
+  const archiveInconsistencies = await proxyPublicRequest(request('/api/app/archive-verification/inconsistencies'), env);
+  assert.equal(archiveInconsistencies.status, 200);
+  const archiveInconsistencyRow = await proxyPublicRequest(
+    request('/api/app/archive-verification/inconsistency?inconsistency_id=eav-inc-inconsist-000000001'),
+    env
+  );
+  assert.equal(archiveInconsistencyRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?inconsistency_id=eav-inc-inconsist-000000001');
+  const hebrewArchive = await proxyPublicRequest(
+    request('/api/app/archive-verification/archive?archive_id=eav-arc-archive-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewArchive.status, 200);
+  assert.equal(new URL(observed.url).search, '?archive_id=eav-arc-archive-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/segment?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

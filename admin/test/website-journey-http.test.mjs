@@ -9381,6 +9381,248 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       instructions_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  const archiveChecksum = '9'.repeat(64);
+  assert.equal((await call(env, '/api/app/archive-verification/archives', {token: buyer.token})).payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/archive-verification/archives', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-eav-arc-000000002',
+      public_slug: 'demo-diocesan-archive-http',
+      title: 'Demo diocesan archive',
+      holding_summary: 'Verified historical holdings with provenance.'
+    }
+  })).response.status, 403);
+  const archiveHttp = await call(env, '/api/app/archive-verification/archives', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-arc-000000001',
+      public_slug: 'demo-diocesan-archive-http',
+      title: 'Demo diocesan archive',
+      holding_summary: 'Verified historical holdings with provenance.'
+    }
+  });
+  assert.equal(archiveHttp.response.status, 201);
+  assert.equal(archiveHttp.payload.file_uploaded, false);
+  const archiveHttpDetail = await call(
+    env,
+    `/api/app/archive-verification/archive?archive_id=${archiveHttp.payload.archive_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(archiveHttpDetail.payload.holding_summary.includes('holdings'), true);
+  assert.equal('holding_summary' in (await call(env, '/api/app/archive-verification/archives', {token: buyer.token})).payload.items[0], false);
+  const replayedArchiveHttp = await call(env, '/api/app/archive-verification/archives', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-arc-000000001',
+      public_slug: 'demo-diocesan-archive-http',
+      title: 'Demo diocesan archive',
+      holding_summary: 'Verified historical holdings with provenance.'
+    }
+  });
+  assert.equal(replayedArchiveHttp.response.status, 200);
+  assert.equal(replayedArchiveHttp.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/archive-verification/documents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-doc-000000005',
+      archive_id: archiveHttp.payload.archive_id,
+      public_reference: 'unverified-public-http',
+      title: 'Unverified public note',
+      provenance_summary: 'Needs review before publication.',
+      access_class: 'PUBLIC',
+      source_image_hash: archiveChecksum,
+      verified: false
+    }
+  })).response.status, 400);
+  const publicDocHttp = await call(env, '/api/app/archive-verification/documents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-doc-000000001',
+      archive_id: archiveHttp.payload.archive_id,
+      public_reference: 'charter-excerpt-http',
+      title: 'Charter excerpt http',
+      provenance_summary: 'Verified public excerpt with citation.',
+      access_class: 'PUBLIC',
+      source_image_hash: archiveChecksum,
+      verified: true
+    }
+  });
+  assert.equal(publicDocHttp.response.status, 201);
+  const publicDocHttpDetail = await call(
+    env,
+    `/api/app/archive-verification/document?document_id=${publicDocHttp.payload.document_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(publicDocHttpDetail.payload.provenance_summary.includes('citation'), true);
+  assert.equal('provenance_summary' in (await call(env, '/api/app/archive-verification/documents', {token: buyer.token})).payload.items.find(
+    (item) => item.document_id === publicDocHttp.payload.document_id
+  ), false);
+  const restrictedDocHttp = await call(env, '/api/app/archive-verification/documents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-doc-000000003',
+      archive_id: archiveHttp.payload.archive_id,
+      public_reference: 'restricted-ledger-http',
+      title: 'Restricted ledger page',
+      provenance_summary: 'Restricted provenance.',
+      access_class: 'RESTRICTED',
+      source_image_hash: archiveChecksum
+    }
+  });
+  assert.equal((await call(
+    env,
+    `/api/app/archive-verification/document?document_id=${restrictedDocHttp.payload.document_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(
+    env,
+    `/api/app/archive-verification/documents?archive_id=${archiveHttp.payload.archive_id}&q=Charter`,
+    {token: buyer.token}
+  )).payload.items.some((item) => item.document_id === restrictedDocHttp.payload.document_id), false);
+  const archiveSegmentHttp = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-seg-000000001',
+      document_id: publicDocHttp.payload.document_id,
+      region_label: 'page-1',
+      method_label: 'OCR',
+      text_summary: 'Draft OCR text awaiting human verification.',
+      uncertainty_note: 'Low confidence on damaged letters.',
+      source_image_hash: archiveChecksum
+    }
+  });
+  assert.equal(archiveSegmentHttp.response.status, 201);
+  assert.equal(archiveSegmentHttp.payload.publishable, false);
+  assert.equal((await call(
+    env,
+    `/api/app/archive-verification/segment?segment_id=${archiveSegmentHttp.payload.segment_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/verify', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-rev-000000005',
+      segment_id: archiveSegmentHttp.payload.segment_id,
+      rationale: 'OCR remains unpublished until a human checks it.',
+      human_verified: false
+    }
+  })).response.status, 400);
+  const archiveReviewHttp = await call(env, '/api/app/archive-verification/verify', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-rev-000000001',
+      segment_id: archiveSegmentHttp.payload.segment_id,
+      rationale: 'A palaeographer confirmed the damaged letters against the source checksum.',
+      human_verified: true
+    }
+  });
+  assert.equal(archiveReviewHttp.response.status, 201);
+  assert.equal(archiveReviewHttp.payload.publishable, true);
+  const verifiedSegmentHttp = await call(
+    env,
+    `/api/app/archive-verification/segment?segment_id=${archiveSegmentHttp.payload.segment_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(verifiedSegmentHttp.payload.text_summary.includes('OCR'), true);
+  assert.equal('text_summary' in (await call(env, '/api/app/archive-verification/segments', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(
+    env,
+    `/api/app/archive-verification/review?review_id=${archiveReviewHttp.payload.review_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-inc-000000005',
+      document_id: publicDocHttp.payload.document_id,
+      left_assertion_summary: 'The charter names one donor.',
+      right_assertion_summary: 'A later copy names a second donor.',
+      uncertainty_note: 'Copy date is uncertain.',
+      presented_as_fact: true
+    }
+  })).response.status, 400);
+  const archiveInconsistencyHttp = await call(env, '/api/app/archive-verification/inconsistencies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-inc-000000001',
+      document_id: publicDocHttp.payload.document_id,
+      left_assertion_summary: 'The charter names one donor.',
+      right_assertion_summary: 'A later copy names a second donor.',
+      uncertainty_note: 'Copy date is uncertain.'
+    }
+  });
+  assert.equal(archiveInconsistencyHttp.response.status, 201);
+  assert.equal(archiveInconsistencyHttp.payload.presented_as_fact, false);
+  const inconsistencyHttpDetail = await call(
+    env,
+    `/api/app/archive-verification/inconsistency?inconsistency_id=${archiveInconsistencyHttp.payload.inconsistency_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(inconsistencyHttpDetail.payload.uncertainty_note.includes('uncertain'), true);
+  const classifiedHttp = await call(env, '/api/app/archive-verification/classify', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-cls-000000001',
+      inconsistency_id: archiveInconsistencyHttp.payload.inconsistency_id,
+      decision: 'CLASSIFY',
+      rationale: 'The later copy is a scribal variant, not a second donation.'
+    }
+  });
+  assert.equal(classifiedHttp.response.status, 201);
+  assert.equal(classifiedHttp.payload.presented_as_fact, false);
+  assert.equal((await call(
+    env,
+    `/api/app/archive-verification/archive?archive_id=${archiveHttp.payload.archive_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/archives', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-arc-000000008',
+      public_slug: 'photo-refused-archive',
+      title: 'Photos are refused.',
+      holding_summary: 'Photos are refused.',
+      photo: 'archive.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/archive', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/archive?archive_id=eav-arc-missing-archive-000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/archives?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-arc-000000010',
+      public_slug: 'extra-query-archive',
+      title: 'Extra query is refused.',
+      holding_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/segments?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-eav-seg-000000006',
+      document_id: publicDocHttp.payload.document_id,
+      region_label: 'page-2',
+      method_label: 'HUMAN',
+      text_summary: 'Extra query is refused.',
+      uncertainty_note: 'Extra query is refused.',
+      source_image_hash: archiveChecksum
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

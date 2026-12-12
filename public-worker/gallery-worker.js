@@ -565,6 +565,15 @@ function publicRoute(pathname, method) {
       '/api/app/evangelization/contact': ['GET'],
       '/api/app/evangelization/referrals': ['GET', 'POST'],
       '/api/app/evangelization/referral': ['GET'],
+      '/api/app/vocation-resources/paths': ['GET', 'POST'],
+      '/api/app/vocation-resources/path': ['GET'],
+      '/api/app/vocation-resources/communities': ['GET', 'POST'],
+      '/api/app/vocation-resources/community': ['GET'],
+      '/api/app/vocation-resources/directors': ['GET', 'POST'],
+      '/api/app/vocation-resources/director': ['GET'],
+      '/api/app/vocation-resources/inquiries': ['GET', 'POST'],
+      '/api/app/vocation-resources/inquiry': ['GET'],
+      '/api/app/vocation-resources/acknowledge': ['POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1187,7 +1196,11 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/evangelization/question',
       '/api/app/evangelization/packet',
       '/api/app/evangelization/contact',
-      '/api/app/evangelization/referral'
+      '/api/app/evangelization/referral',
+      '/api/app/vocation-resources/path',
+      '/api/app/vocation-resources/community',
+      '/api/app/vocation-resources/director',
+      '/api/app/vocation-resources/inquiry'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3395,7 +3408,11 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/evangelization/question': 'question_id',
     '/api/app/evangelization/packet': 'packet_id',
     '/api/app/evangelization/contact': 'contact_id',
-    '/api/app/evangelization/referral': 'referral_id'
+    '/api/app/evangelization/referral': 'referral_id',
+    '/api/app/vocation-resources/path': 'path_id',
+    '/api/app/vocation-resources/community': 'community_id',
+    '/api/app/vocation-resources/director': 'director_id',
+    '/api/app/vocation-resources/inquiry': 'inquiry_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

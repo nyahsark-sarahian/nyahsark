@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic vocation resources for unranked paths, verified communities, and consented director inquiries. Suitability is never recommended. Outcomes are never promised.">
+  <title>Catholic vocation resources | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-vocation-resources">
+  <a class="skip" href="#workspace">Skip to vocation resources</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/evangelization">Evangelization</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 46 · Sandbox</p>
+    <h1>Catholic vocation resources</h1>
+    <p class="help">Browse human-reviewed vocation paths, verified religious communities, and consented director inquiries. Suitability is never recommended. Outcomes are never promised. This is not emergency dispatch. This is not live email. This is not autonomous theology. Software has no teaching authority. Humans discern vocations. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading vocation resources…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading vocation resources…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="path-form" class="panel" hidden>
+      <h2>Publish a vocation path</h2>
+      <p>Owner-only. Suitability is never recommended.</p>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Title <input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Source <input name="source_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Dated <input name="dated_label" type="text" required minlength="1" maxlength="80"></label>
+      <label>Language <input name="language_label" type="text" required minlength="1" maxlength="80"></label>
+      <label>Accessibility <input name="accessibility_label" type="text" required minlength="1" maxlength="160"></label>
+      <button class="button" type="submit">Publish path</button>
+    </form>
+    <section id="path-list" class="panel" data-state="empty">
+      <h2>Paths</h2>
+      <p id="path-list-copy" data-surface-copy>No approved vocation paths are listed. Suitability is never recommended.</p>
+    </section>
+    <section id="path-result" class="panel" data-state="empty">
+      <h2>Path</h2>
+      <p id="path-result-copy" data-surface-copy>No path is open.</p>
+    </section>
+    <form id="community-form" class="panel" hidden>
+      <h2>Register a religious community</h2>
+      <p>Owner-only. Only verified communities are searchable.</p>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Identity <input name="identity_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Charism <input name="charism_label" type="text" required minlength="1" maxlength="200"></label>
+      <label>Location <input name="location_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Eligibility information <textarea name="eligibility_information" required minlength="1" maxlength="800"></textarea></label>
+      <label>Honest gaps <textarea name="honest_gaps_label" required minlength="1" maxlength="400"></textarea></label>
+      <button class="button" type="submit">Register community</button>
+    </form>
+    <section id="community-list" class="panel" data-state="empty">
+      <h2>Communities</h2>
+      <p id="community-list-copy" data-surface-copy>No verified religious communities are listed.</p>
+    </section>
+    <section id="community-result" class="panel" data-state="empty">
+      <h2>Community</h2>
+      <p id="community-result-copy" data-surface-copy>No community is open.</p>
+    </section>
+    <form id="director-form" class="panel" hidden>
+      <h2>Register a vocation director</h2>
+      <p>Owner-only. Verified directors only. This is not live email. This is not emergency dispatch.</p>
+      <label>Community id <input name="community_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Display name <input name="display_name" type="text" required minlength="1" maxlength="160"></label>
+      <label>Contact channel <input name="contact_channel" type="text" required minlength="1" maxlength="160" value="IN_APP vocation office"></label>
+      <button class="button" type="submit">Register director</button>
+    </form>
+    <form id="inquiry-form" class="panel" hidden>
+      <h2>Submit a consented inquiry</h2>
+      <p>Outcomes are never promised. This is not emergency dispatch.</p>
+      <label>Director id <input name="director_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Consented summary <textarea name="consented_summary" required minlength="1" maxlength="400"></textarea></label>
+      <label>Safeguarding note <textarea name="safeguarding_note" required minlength="1" maxlength="400">Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER</textarea></label>
+      <button class="button" type="submit">Submit inquiry</button>
+    </form>
+    <form id="acknowledge-form" class="panel" hidden>
+      <h2>Acknowledge an inquiry</h2>
+      <p>Owner-only. Acknowledgment does not promise a response or admission.</p>
+      <label>Inquiry id <input name="inquiry_id" type="text" required minlength="8" maxlength="80"></label>
+      <button class="button" type="submit">Acknowledge inquiry</button>
+    </form>
+    <section id="director-list" class="panel" data-state="empty">
+      <h2>Directors</h2>
+      <p id="director-list-copy" data-surface-copy>No verified vocation directors are listed. This is not live email.</p>
+    </section>
+    <section id="director-result" class="panel" data-state="empty">
+      <h2>Director</h2>
+      <p id="director-result-copy" data-surface-copy>No director is open.</p>
+    </section>
+    <section id="inquiry-list" class="panel" data-state="empty">
+      <h2>Inquiries</h2>
+      <p id="inquiry-list-copy" data-surface-copy>No consented inquiries are listed. Outcomes are never promised.</p>
+    </section>
+    <section id="inquiry-result" class="panel" data-state="empty">
+      <h2>Inquiry</h2>
+      <p id="inquiry-result-copy" data-surface-copy>No inquiry is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/vocation-resources/vocation-resources.js"></script>
+</body>
+</html>

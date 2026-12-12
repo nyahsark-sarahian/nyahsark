@@ -653,6 +653,19 @@ import {
   publishMemberEvangelResource,
   registerMemberEvangelContact,
   submitMemberEvangelReferral,
+  acknowledgeMemberVocationInquiry,
+  getMemberVocationCommunity,
+  getMemberVocationDirector,
+  getMemberVocationInquiry,
+  getMemberVocationPath,
+  listMemberVocationCommunities,
+  listMemberVocationDirectors,
+  listMemberVocationInquiries,
+  listMemberVocationPaths,
+  publishMemberVocationPath,
+  registerMemberVocationCommunity,
+  registerMemberVocationDirector,
+  submitMemberVocationInquiry,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -1155,7 +1168,16 @@ const MEMBER_PATHS = new Set([
   '/api/app/evangelization/contacts',
   '/api/app/evangelization/contact',
   '/api/app/evangelization/referrals',
-  '/api/app/evangelization/referral'
+  '/api/app/evangelization/referral',
+  '/api/app/vocation-resources/paths',
+  '/api/app/vocation-resources/path',
+  '/api/app/vocation-resources/communities',
+  '/api/app/vocation-resources/community',
+  '/api/app/vocation-resources/directors',
+  '/api/app/vocation-resources/director',
+  '/api/app/vocation-resources/inquiries',
+  '/api/app/vocation-resources/inquiry',
+  '/api/app/vocation-resources/acknowledge'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1431,7 +1453,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/evangelization/question',
   '/api/app/evangelization/packet',
   '/api/app/evangelization/contact',
-  '/api/app/evangelization/referral'
+  '/api/app/evangelization/referral',
+  '/api/app/vocation-resources/path',
+  '/api/app/vocation-resources/community',
+  '/api/app/vocation-resources/director',
+  '/api/app/vocation-resources/inquiry'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1644,7 +1670,11 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/evangelization/question',
   '/api/app/evangelization/packet',
   '/api/app/evangelization/contact',
-  '/api/app/evangelization/referral'
+  '/api/app/evangelization/referral',
+  '/api/app/vocation-resources/path',
+  '/api/app/vocation-resources/community',
+  '/api/app/vocation-resources/director',
+  '/api/app/vocation-resources/inquiry'
 ]);
 
 function equalSecret(provided, expected) {
@@ -8627,6 +8657,117 @@ async function dispatchMember(request, env, url) {
       consentGiven: body.consent_given, givingOrPurchaseInvolved: body.giving_or_purchase_involved,
       autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vocation-resources/paths') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVocationPaths(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vocation-resources/path') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVocationPath(
+      env.DB, principal, url.searchParams.get('path_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vocation-resources/paths') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberVocationPath(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      sourceLabel: body.source_label, datedLabel: body.dated_label, languageLabel: body.language_label,
+      accessibilityLabel: body.accessibility_label, humanReviewed: body.human_reviewed,
+      suitabilityRecommendation: body.suitability_recommendation, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vocation-resources/communities') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVocationCommunities(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vocation-resources/community') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVocationCommunity(
+      env.DB, principal, url.searchParams.get('community_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vocation-resources/communities') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberVocationCommunity(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, identityLabel: body.identity_label,
+      charismLabel: body.charism_label, locationLabel: body.location_label,
+      eligibilityInformation: body.eligibility_information, verificationStatus: body.verification_status,
+      honestGapsLabel: body.honest_gaps_label, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vocation-resources/directors') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVocationDirectors(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vocation-resources/director') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVocationDirector(
+      env.DB, principal, url.searchParams.get('director_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vocation-resources/directors') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberVocationDirector(env.DB, principal, {
+      requestId: body.request_id, communityId: body.community_id, publicSlug: body.public_slug,
+      displayName: body.display_name, contactChannel: body.contact_channel, verified: body.verified,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, email: body.email, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vocation-resources/inquiries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVocationInquiries(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vocation-resources/inquiry') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVocationInquiry(
+      env.DB, principal, url.searchParams.get('inquiry_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vocation-resources/inquiries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberVocationInquiry(env.DB, principal, {
+      requestId: body.request_id, directorId: body.director_id, consentedSummary: body.consented_summary,
+      consentGiven: body.consent_given, promiseMade: body.promise_made,
+      safeguardingNote: body.safeguarding_note, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vocation-resources/acknowledge') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await acknowledgeMemberVocationInquiry(env.DB, principal, {
+      requestId: body.request_id, inquiryId: body.inquiry_id, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

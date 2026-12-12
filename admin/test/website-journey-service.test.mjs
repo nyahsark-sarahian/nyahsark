@@ -657,6 +657,19 @@ import {
   publishMemberEvangelResource,
   registerMemberEvangelContact,
   submitMemberEvangelReferral,
+  acknowledgeMemberVocationInquiry,
+  getMemberVocationCommunity,
+  getMemberVocationDirector,
+  getMemberVocationInquiry,
+  getMemberVocationPath,
+  listMemberVocationCommunities,
+  listMemberVocationDirectors,
+  listMemberVocationInquiries,
+  listMemberVocationPaths,
+  publishMemberVocationPath,
+  registerMemberVocationCommunity,
+  registerMemberVocationDirector,
+  submitMemberVocationInquiry,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -10570,6 +10583,283 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberEvangelResource(DB, buyer, 'eva-res-missing-resource-0002'),
+    (error) => error.status === 404
+  );
+  const vacantVocationPaths = await listMemberVocationPaths(DB, buyer);
+  assert.equal(vacantVocationPaths.state, 'empty');
+  assert.equal(vacantVocationPaths.suitability_recommendation, false);
+  assert.equal(vacantVocationPaths.promise_made, false);
+  assert.equal(vacantVocationPaths.emergency_dispatch, false);
+  assert.equal(vacantVocationPaths.live_email, false);
+  assert.equal(vacantVocationPaths.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => publishMemberVocationPath(DB, ownerReady, {
+      requestId: 'journey-voc-pth-0000002',
+      publicSlug: 'diocesan-priesthood-jrny',
+      title: 'Diocesan priesthood overview',
+      sourceLabel: 'Diocese vocation office',
+      datedLabel: '2026-02',
+      languageLabel: 'English',
+      accessibilityLabel: 'Screen-reader friendly',
+      humanReviewed: true,
+      suitabilityRecommendation: true
+    }),
+    (error) => error.status === 400
+  );
+  const vocationPathJrny = await publishMemberVocationPath(DB, ownerReady, {
+    requestId: 'journey-voc-pth-0000001',
+    publicSlug: 'diocesan-priesthood-jrny',
+    title: 'Diocesan priesthood overview',
+    sourceLabel: 'Diocese vocation office',
+    datedLabel: '2026-02',
+    languageLabel: 'English',
+    accessibilityLabel: 'Screen-reader friendly',
+    humanReviewed: true
+  });
+  assert.equal(vocationPathJrny.status, 'APPROVED');
+  assert.equal(vocationPathJrny.suitability_recommendation, false);
+  assert.match(vocationPathJrny.path_id, /^voc-pth-/);
+  const replayedVocationPath = await publishMemberVocationPath(DB, ownerReady, {
+    requestId: 'journey-voc-pth-0000001',
+    publicSlug: 'diocesan-priesthood-jrny',
+    title: 'Diocesan priesthood overview',
+    sourceLabel: 'Diocese vocation office',
+    datedLabel: '2026-02',
+    languageLabel: 'English',
+    accessibilityLabel: 'Screen-reader friendly',
+    humanReviewed: true
+  });
+  assert.equal(replayedVocationPath.idempotent, true);
+  const vocationPathDetail = await getMemberVocationPath(DB, buyer, vocationPathJrny.path_id);
+  assert.equal(vocationPathDetail.dated_label, '2026-02');
+  assert.equal('dated_label' in (await listMemberVocationPaths(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => publishMemberVocationPath(DB, buyer, {
+      requestId: 'journey-voc-pth-0000003',
+      publicSlug: 'buyer-path-jrny',
+      title: 'Buyer cannot publish',
+      sourceLabel: 'Diocese vocation office',
+      datedLabel: '2026-02',
+      languageLabel: 'English',
+      accessibilityLabel: 'Screen-reader friendly',
+      humanReviewed: true
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => registerMemberVocationCommunity(DB, ownerReady, {
+      requestId: 'journey-voc-com-0000002',
+      publicSlug: 'pending-sisters-jrny',
+      identityLabel: 'Pending sisters',
+      charismLabel: 'Education',
+      locationLabel: 'Midwest',
+      eligibilityInformation: 'Ages 21-40 as published',
+      verificationStatus: 'PENDING',
+      honestGapsLabel: 'No visit calendar published yet'
+    }),
+    (error) => error.status === 400
+  );
+  const vocationCommunityJrny = await registerMemberVocationCommunity(DB, ownerReady, {
+    requestId: 'journey-voc-com-0000001',
+    publicSlug: 'education-sisters-jrny',
+    identityLabel: 'Education sisters',
+    charismLabel: 'Education',
+    locationLabel: 'Midwest',
+    eligibilityInformation: 'Ages 21-40 as published',
+    verificationStatus: 'VERIFIED',
+    honestGapsLabel: 'No visit calendar published yet'
+  });
+  assert.equal(vocationCommunityJrny.verification_status, 'VERIFIED');
+  assert.match(vocationCommunityJrny.community_id, /^voc-com-/);
+  const replayedVocationCommunity = await registerMemberVocationCommunity(DB, ownerReady, {
+    requestId: 'journey-voc-com-0000001',
+    publicSlug: 'education-sisters-jrny',
+    identityLabel: 'Education sisters',
+    charismLabel: 'Education',
+    locationLabel: 'Midwest',
+    eligibilityInformation: 'Ages 21-40 as published',
+    verificationStatus: 'VERIFIED',
+    honestGapsLabel: 'No visit calendar published yet'
+  });
+  assert.equal(replayedVocationCommunity.idempotent, true);
+  const vocationCommunityDetail = await getMemberVocationCommunity(DB, buyer, vocationCommunityJrny.community_id);
+  assert.equal(vocationCommunityDetail.eligibility_information, 'Ages 21-40 as published');
+  assert.equal('eligibility_information' in (await listMemberVocationCommunities(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => registerMemberVocationCommunity(DB, buyer, {
+      requestId: 'journey-voc-com-0000003',
+      publicSlug: 'buyer-sisters-jrny',
+      identityLabel: 'Buyer sisters',
+      charismLabel: 'Education',
+      locationLabel: 'Midwest',
+      eligibilityInformation: 'Ages 21-40 as published',
+      verificationStatus: 'VERIFIED',
+      honestGapsLabel: 'No visit calendar published yet'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => registerMemberVocationDirector(DB, ownerReady, {
+      requestId: 'journey-voc-dir-0000002',
+      communityId: vocationCommunityJrny.community_id,
+      publicSlug: 'unverified-director-jrny',
+      displayName: 'Unverified director',
+      contactChannel: 'IN_APP vocation office',
+      verified: false
+    }),
+    (error) => error.status === 400
+  );
+  const vocationDirectorJrny = await registerMemberVocationDirector(DB, ownerReady, {
+    requestId: 'journey-voc-dir-0000001',
+    communityId: vocationCommunityJrny.community_id,
+    publicSlug: 'vocation-director-jrny',
+    displayName: 'Vocation director',
+    contactChannel: 'IN_APP vocation office',
+    verified: true
+  });
+  assert.equal(vocationDirectorJrny.verified, true);
+  assert.equal(vocationDirectorJrny.live_email, false);
+  assert.match(vocationDirectorJrny.director_id, /^voc-dir-/);
+  const replayedVocationDirector = await registerMemberVocationDirector(DB, ownerReady, {
+    requestId: 'journey-voc-dir-0000001',
+    communityId: vocationCommunityJrny.community_id,
+    publicSlug: 'vocation-director-jrny',
+    displayName: 'Vocation director',
+    contactChannel: 'IN_APP vocation office',
+    verified: true
+  });
+  assert.equal(replayedVocationDirector.idempotent, true);
+  const vocationDirectorDetail = await getMemberVocationDirector(DB, buyer, vocationDirectorJrny.director_id);
+  assert.equal(vocationDirectorDetail.contact_channel, 'IN_APP vocation office');
+  assert.equal('contact_channel' in (await listMemberVocationDirectors(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => registerMemberVocationDirector(DB, buyer, {
+      requestId: 'journey-voc-dir-0000003',
+      communityId: vocationCommunityJrny.community_id,
+      publicSlug: 'buyer-director-jrny',
+      displayName: 'Buyer director',
+      contactChannel: 'IN_APP vocation office',
+      verified: true
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberVocationInquiry(DB, buyer, {
+      requestId: 'journey-voc-inq-0000002',
+      directorId: vocationDirectorJrny.director_id,
+      consentedSummary: 'I would like to learn more.',
+      consentGiven: false,
+      safeguardingNote: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberVocationInquiry(DB, buyer, {
+      requestId: 'journey-voc-inq-0000003',
+      directorId: vocationDirectorJrny.director_id,
+      consentedSummary: 'I would like to learn more.',
+      consentGiven: true,
+      promiseMade: true,
+      safeguardingNote: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }),
+    (error) => error.status === 400
+  );
+  const vocationInquiryJrny = await submitMemberVocationInquiry(DB, buyer, {
+    requestId: 'journey-voc-inq-0000001',
+    directorId: vocationDirectorJrny.director_id,
+    consentedSummary: 'I would like to learn more.',
+    consentGiven: true,
+    safeguardingNote: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+  });
+  assert.equal(vocationInquiryJrny.status, 'QUEUED');
+  assert.equal(vocationInquiryJrny.promise_made, false);
+  assert.equal(vocationInquiryJrny.self, true);
+  assert.match(vocationInquiryJrny.inquiry_id, /^voc-inq-/);
+  const replayedVocationInquiry = await submitMemberVocationInquiry(DB, buyer, {
+    requestId: 'journey-voc-inq-0000001',
+    directorId: vocationDirectorJrny.director_id,
+    consentedSummary: 'I would like to learn more.',
+    consentGiven: true,
+    safeguardingNote: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+  });
+  assert.equal(replayedVocationInquiry.idempotent, true);
+  const vocationInquiryDetail = await getMemberVocationInquiry(DB, buyer, vocationInquiryJrny.inquiry_id);
+  assert.equal(vocationInquiryDetail.consented_summary, 'I would like to learn more.');
+  assert.equal('consented_summary' in (await listMemberVocationInquiries(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => getMemberVocationInquiry(DB, ownerReady, vocationInquiryJrny.inquiry_id),
+    (error) => error.status === 404
+  );
+  const vocationAckJrny = await acknowledgeMemberVocationInquiry(DB, ownerReady, {
+    requestId: 'journey-voc-ack-0000001',
+    inquiryId: vocationInquiryJrny.inquiry_id
+  });
+  assert.equal(vocationAckJrny.status, 'ACKNOWLEDGED');
+  assert.equal((await getMemberVocationInquiry(DB, buyer, vocationInquiryJrny.inquiry_id)).status, 'ACKNOWLEDGED');
+  await assert.rejects(
+    () => acknowledgeMemberVocationInquiry(DB, buyer, {
+      requestId: 'journey-voc-ack-0000003',
+      inquiryId: vocationInquiryJrny.inquiry_id
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberVocationPath(DB, ownerReady, {
+      requestId: 'journey-voc-pth-0000004',
+      publicSlug: 'photo-path-jrny',
+      title: 'Photo is refused',
+      sourceLabel: 'Diocese vocation office',
+      datedLabel: '2026-02',
+      languageLabel: 'English',
+      accessibilityLabel: 'Screen-reader friendly',
+      humanReviewed: true,
+      photo: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberVocationPath(DB, ownerReady, {
+      requestId: 'journey-voc-pth-0000005',
+      publicSlug: 'hebrew-path-jrny',
+      title: 'Hebrew is refused',
+      sourceLabel: 'Diocese vocation office',
+      datedLabel: '2026-02',
+      languageLabel: 'English',
+      accessibilityLabel: 'Screen-reader friendly',
+      humanReviewed: true,
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberVocationPath(DB, ownerReady, {
+      requestId: 'journey-voc-pth-0000006',
+      publicSlug: 'confession-path-jrny',
+      title: 'This records a confession of a living person.',
+      sourceLabel: 'Diocese vocation office',
+      datedLabel: '2026-02',
+      languageLabel: 'English',
+      accessibilityLabel: 'Screen-reader friendly',
+      humanReviewed: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberVocationPath(DB, ownerReady, {
+      requestId: 'journey-voc-pth-0000007',
+      publicSlug: 'autonomous-path-jrny',
+      title: 'Autonomous theology is refused.',
+      sourceLabel: 'Diocese vocation office',
+      datedLabel: '2026-02',
+      languageLabel: 'English',
+      accessibilityLabel: 'Screen-reader friendly',
+      humanReviewed: true,
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberVocationPath(DB, buyer, 'voc-pth-missing-path-0000002'),
     (error) => error.status === 404
   );
 });

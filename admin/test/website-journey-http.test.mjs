@@ -12246,6 +12246,314 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       question_text: 'Extra query is refused.'
     }
   })).response.status, 404);
+  const vacantVocationHttp = await call(env, '/api/app/vocation-resources/paths', {token: buyer.token});
+  assert.equal(vacantVocationHttp.response.status, 200);
+  assert.equal(vacantVocationHttp.payload.state, 'empty');
+  assert.equal(vacantVocationHttp.payload.suitability_recommendation, false);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-voc-pth-000000003',
+      public_slug: 'buyer-path-http',
+      title: 'Buyer cannot publish',
+      source_label: 'Diocese vocation office',
+      dated_label: '2026-02',
+      language_label: 'English',
+      accessibility_label: 'Screen-reader friendly',
+      human_reviewed: true
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-pth-000000002',
+      public_slug: 'diocesan-priesthood-http',
+      title: 'Diocesan priesthood overview',
+      source_label: 'Diocese vocation office',
+      dated_label: '2026-02',
+      language_label: 'English',
+      accessibility_label: 'Screen-reader friendly',
+      human_reviewed: true,
+      suitability_recommendation: true
+    }
+  })).response.status, 400);
+  const vocationPathHttp = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-pth-000000001',
+      public_slug: 'diocesan-priesthood-http',
+      title: 'Diocesan priesthood overview',
+      source_label: 'Diocese vocation office',
+      dated_label: '2026-02',
+      language_label: 'English',
+      accessibility_label: 'Screen-reader friendly',
+      human_reviewed: true
+    }
+  });
+  assert.equal(vocationPathHttp.response.status, 201);
+  assert.equal(vocationPathHttp.payload.suitability_recommendation, false);
+  const vocationPathReplay = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-pth-000000001',
+      public_slug: 'diocesan-priesthood-http',
+      title: 'Diocesan priesthood overview',
+      source_label: 'Diocese vocation office',
+      dated_label: '2026-02',
+      language_label: 'English',
+      accessibility_label: 'Screen-reader friendly',
+      human_reviewed: true
+    }
+  });
+  assert.equal(vocationPathReplay.response.status, 200);
+  assert.equal(vocationPathReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/vocation-resources/path?path_id=${vocationPathHttp.payload.path_id}`,
+    {token: buyer.token}
+  )).payload.dated_label, '2026-02');
+  assert.equal('dated_label' in (await call(env, '/api/app/vocation-resources/paths', {token: buyer.token})).payload.items[0], false);
+  const vocationCommunityHttp = await call(env, '/api/app/vocation-resources/communities', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-com-000000001',
+      public_slug: 'education-sisters-http',
+      identity_label: 'Education sisters',
+      charism_label: 'Education',
+      location_label: 'Midwest',
+      eligibility_information: 'Ages 21-40 as published',
+      verification_status: 'VERIFIED',
+      honest_gaps_label: 'No visit calendar published yet'
+    }
+  });
+  assert.equal(vocationCommunityHttp.response.status, 201);
+  const vocationCommunityReplay = await call(env, '/api/app/vocation-resources/communities', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-com-000000001',
+      public_slug: 'education-sisters-http',
+      identity_label: 'Education sisters',
+      charism_label: 'Education',
+      location_label: 'Midwest',
+      eligibility_information: 'Ages 21-40 as published',
+      verification_status: 'VERIFIED',
+      honest_gaps_label: 'No visit calendar published yet'
+    }
+  });
+  assert.equal(vocationCommunityReplay.response.status, 200);
+  assert.equal((await call(
+    env,
+    `/api/app/vocation-resources/community?community_id=${vocationCommunityHttp.payload.community_id}`,
+    {token: buyer.token}
+  )).payload.eligibility_information, 'Ages 21-40 as published');
+  assert.equal('eligibility_information' in (await call(env, '/api/app/vocation-resources/communities', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-voc-com-000000003',
+      public_slug: 'buyer-sisters-http',
+      identity_label: 'Buyer sisters',
+      charism_label: 'Education',
+      location_label: 'Midwest',
+      eligibility_information: 'Ages 21-40 as published',
+      verification_status: 'VERIFIED',
+      honest_gaps_label: 'No visit calendar published yet'
+    }
+  })).response.status, 403);
+  const vocationDirectorHttp = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-dir-000000001',
+      community_id: vocationCommunityHttp.payload.community_id,
+      public_slug: 'vocation-director-http',
+      display_name: 'Vocation director',
+      contact_channel: 'IN_APP vocation office',
+      verified: true
+    }
+  });
+  assert.equal(vocationDirectorHttp.response.status, 201);
+  assert.equal(vocationDirectorHttp.payload.live_email, false);
+  const vocationDirectorReplay = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-dir-000000001',
+      community_id: vocationCommunityHttp.payload.community_id,
+      public_slug: 'vocation-director-http',
+      display_name: 'Vocation director',
+      contact_channel: 'IN_APP vocation office',
+      verified: true
+    }
+  });
+  assert.equal(vocationDirectorReplay.response.status, 200);
+  assert.equal((await call(
+    env,
+    `/api/app/vocation-resources/director?director_id=${vocationDirectorHttp.payload.director_id}`,
+    {token: buyer.token}
+  )).payload.contact_channel, 'IN_APP vocation office');
+  assert.equal('contact_channel' in (await call(env, '/api/app/vocation-resources/directors', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-voc-dir-000000003',
+      community_id: vocationCommunityHttp.payload.community_id,
+      public_slug: 'buyer-director-http',
+      display_name: 'Buyer director',
+      contact_channel: 'IN_APP vocation office',
+      verified: true
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-voc-inq-000000002',
+      director_id: vocationDirectorHttp.payload.director_id,
+      consented_summary: 'I would like to learn more.',
+      consent_given: true,
+      promise_made: true,
+      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }
+  })).response.status, 400);
+  const vocationInquiryHttp = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-voc-inq-000000001',
+      director_id: vocationDirectorHttp.payload.director_id,
+      consented_summary: 'I would like to learn more.',
+      consent_given: true,
+      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }
+  });
+  assert.equal(vocationInquiryHttp.response.status, 201);
+  assert.equal(vocationInquiryHttp.payload.promise_made, false);
+  const vocationInquiryReplay = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-voc-inq-000000001',
+      director_id: vocationDirectorHttp.payload.director_id,
+      consented_summary: 'I would like to learn more.',
+      consent_given: true,
+      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }
+  });
+  assert.equal(vocationInquiryReplay.response.status, 200);
+  assert.equal((await call(
+    env,
+    `/api/app/vocation-resources/inquiry?inquiry_id=${vocationInquiryHttp.payload.inquiry_id}`,
+    {token: buyer.token}
+  )).payload.consented_summary, 'I would like to learn more.');
+  assert.equal('consented_summary' in (await call(env, '/api/app/vocation-resources/inquiries', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(
+    env,
+    `/api/app/vocation-resources/inquiry?inquiry_id=${vocationInquiryHttp.payload.inquiry_id}`,
+    {token: ownerToken}
+  )).response.status, 404);
+  const vocationAckHttp = await call(env, '/api/app/vocation-resources/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-ack-000000001',
+      inquiry_id: vocationInquiryHttp.payload.inquiry_id
+    }
+  });
+  assert.equal(vocationAckHttp.response.status, 201);
+  assert.equal(vocationAckHttp.payload.status, 'ACKNOWLEDGED');
+  assert.equal((await call(
+    env,
+    `/api/app/vocation-resources/inquiry?inquiry_id=${vocationInquiryHttp.payload.inquiry_id}`,
+    {token: buyer.token}
+  )).payload.status, 'ACKNOWLEDGED');
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-voc-ack-000000003',
+      inquiry_id: vocationInquiryHttp.payload.inquiry_id
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-pth-000000004',
+      public_slug: 'photo-path-http',
+      title: 'Photo is refused',
+      source_label: 'Diocese vocation office',
+      dated_label: '2026-02',
+      language_label: 'English',
+      accessibility_label: 'Screen-reader friendly',
+      human_reviewed: true,
+      photo: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-pth-000000005',
+      public_slug: 'hebrew-path-http',
+      title: 'Hebrew is refused',
+      source_label: 'Diocese vocation office',
+      dated_label: '2026-02',
+      language_label: 'English',
+      accessibility_label: 'Screen-reader friendly',
+      human_reviewed: true,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-pth-000000006',
+      public_slug: 'confession-path-http',
+      title: 'This records a confession of a living person.',
+      source_label: 'Diocese vocation office',
+      dated_label: '2026-02',
+      language_label: 'English',
+      accessibility_label: 'Screen-reader friendly',
+      human_reviewed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/path', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/path?path_id=voc-pth-missing-path-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-pth-000000010',
+      public_slug: 'extra-path-http',
+      title: 'Extra query is refused.',
+      source_label: 'Diocese vocation office',
+      dated_label: '2026-02',
+      language_label: 'English',
+      accessibility_label: 'Screen-reader friendly',
+      human_reviewed: true
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/inquiries?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-voc-inq-000000006',
+      director_id: vocationDirectorHttp.payload.director_id,
+      consented_summary: 'Extra query is refused.',
+      consent_given: true,
+      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

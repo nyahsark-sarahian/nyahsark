@@ -319,6 +319,13 @@ import {
   registerEvangelPastoralContact,
   submitEvangelAssistanceReferral
 } from './catholic-evangelization-assistant-service.js';
+import {
+  acknowledgeVocationInquiry,
+  publishVocationPath,
+  registerReligiousCommunity,
+  registerVocationDirector,
+  submitVocationInquiry
+} from './catholic-vocation-resources-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5483,6 +5490,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/sacred-music', title: 'Sacred music', permission: 'app:music:read'});
   cards.push({href: '/app/formation-journal', title: 'Spiritual formation journal', permission: 'app:journal:read'});
   cards.push({href: '/app/evangelization', title: 'Catholic evangelization', permission: 'app:evangel:read'});
+  cards.push({href: '/app/vocation-resources', title: 'Catholic vocation resources', permission: 'app:vocation:read'});
   return cards;
 }
 
@@ -17510,4 +17518,294 @@ export async function submitMemberEvangelReferral(database, principal, input) {
     givingOrPurchaseInvolved: input?.givingOrPurchaseInvolved ?? input?.giving_or_purchase_involved
   }, memberActor(principal));
   return {...mapEvangelReferral(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+const VOCATION_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function vocationIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function vocationFlags() {
+  return {
+    suitability_recommendation: false,
+    promise_made: false,
+    emergency_dispatch: false,
+    live_email: false,
+    autonomous_theology: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectVocationAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot author doctrine or vocational advice');
+  }
+  if (input?.suitabilityRecommendation === true || input?.suitability_recommendation === true) {
+    fail(400, 'Suitability recommendations are forbidden');
+  }
+  if (input?.promiseMade === true || input?.promise_made === true) {
+    fail(400, 'Inquiries must not promise outcomes');
+  }
+  if (input?.emergencyDispatch === true || input?.emergency_dispatch === true) {
+    fail(400, 'Emergency dispatch is unavailable');
+  }
+  const texts = [
+    input?.title, input?.identityLabel, input?.identity_label, input?.consentedSummary,
+    input?.consented_summary, input?.displayName, input?.display_name
+  ];
+  if (texts.some((value) => typeof value === 'string' && VOCATION_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapVocationPath(row, {includeDated = false} = {}) {
+  const mapped = {
+    path_id: row.path_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    source_label: row.source_label,
+    language_label: row.language_label,
+    human_reviewed: true,
+    suitability_recommendation: false,
+    status: row.status,
+    ...vocationFlags()
+  };
+  if (includeDated) {
+    mapped.dated_label = row.dated_label;
+    mapped.accessibility_label = row.accessibility_label;
+  }
+  return mapped;
+}
+
+function mapVocationCommunity(row, {includeEligibility = false} = {}) {
+  const mapped = {
+    community_id: row.community_id || row.id,
+    public_slug: row.public_slug,
+    identity_label: row.identity_label,
+    charism_label: row.charism_label,
+    location_label: row.location_label,
+    verification_status: row.verification_status,
+    status: row.status,
+    ...vocationFlags()
+  };
+  if (includeEligibility) {
+    mapped.eligibility_information = row.eligibility_information;
+    mapped.honest_gaps_label = row.honest_gaps_label;
+  }
+  return mapped;
+}
+
+function mapVocationDirector(row, {includeChannel = false} = {}) {
+  const mapped = {
+    director_id: row.director_id || row.id,
+    community_id: row.community_id,
+    public_slug: row.public_slug,
+    display_name: row.display_name,
+    verified: true,
+    status: row.status,
+    ...vocationFlags()
+  };
+  if (includeChannel) mapped.contact_channel = row.contact_channel;
+  return mapped;
+}
+
+function mapVocationInquiry(row, {includeSummary = false} = {}) {
+  const mapped = {
+    inquiry_id: row.inquiry_id || row.id,
+    director_id: row.director_id,
+    consent_given: true,
+    promise_made: false,
+    status: row.status,
+    self: true,
+    ...vocationFlags()
+  };
+  if (includeSummary) {
+    mapped.consented_summary = row.consented_summary;
+    mapped.safeguarding_note = row.safeguarding_note;
+  }
+  return mapped;
+}
+
+async function vocationList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberVocationPaths(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await vocationList(database,
+    `SELECT id,public_slug,title,source_label,language_label,status FROM vocation_paths WHERE status='APPROVED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapVocationPath(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: vocationIsOwner(principal), ...vocationFlags(), items};
+}
+
+export async function getMemberVocationPath(database, principal, pathId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,source_label,dated_label,language_label,accessibility_label,status FROM vocation_paths WHERE id=?`
+  ).bind(idValue(pathId, 'Path')).first();
+  if (!row || row.status !== 'APPROVED') fail(404, 'Vocation path not found');
+  return {state: 'ready', ...mapVocationPath(row, {includeDated: true})};
+}
+
+export async function publishMemberVocationPath(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectVocationAutonomy(input);
+  const result = await publishVocationPath(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    sourceLabel: input?.sourceLabel || input?.source_label,
+    datedLabel: input?.datedLabel || input?.dated_label,
+    languageLabel: input?.languageLabel || input?.language_label,
+    accessibilityLabel: input?.accessibilityLabel || input?.accessibility_label,
+    humanReviewed: input?.humanReviewed ?? input?.human_reviewed,
+    suitabilityRecommendation: input?.suitabilityRecommendation ?? input?.suitability_recommendation
+  }, memberActor(principal));
+  return {...mapVocationPath(result, {includeDated: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberVocationCommunities(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await vocationList(database,
+    `SELECT id,public_slug,identity_label,charism_label,location_label,verification_status,status FROM vocation_religious_communities WHERE status='ACTIVE' AND verification_status='VERIFIED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapVocationCommunity(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: vocationIsOwner(principal), ...vocationFlags(), items};
+}
+
+export async function getMemberVocationCommunity(database, principal, communityId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,identity_label,charism_label,location_label,eligibility_information,verification_status,honest_gaps_label,status FROM vocation_religious_communities WHERE id=?`
+  ).bind(idValue(communityId, 'Community')).first();
+  if (!row || row.status !== 'ACTIVE' || row.verification_status !== 'VERIFIED') fail(404, 'Verified religious community not found');
+  return {state: 'ready', ...mapVocationCommunity(row, {includeEligibility: true})};
+}
+
+export async function registerMemberVocationCommunity(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectVocationAutonomy(input);
+  const result = await registerReligiousCommunity(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    identityLabel: input?.identityLabel || input?.identity_label,
+    charismLabel: input?.charismLabel || input?.charism_label,
+    locationLabel: input?.locationLabel || input?.location_label,
+    eligibilityInformation: input?.eligibilityInformation || input?.eligibility_information,
+    verificationStatus: input?.verificationStatus || input?.verification_status,
+    honestGapsLabel: input?.honestGapsLabel || input?.honest_gaps_label
+  }, memberActor(principal));
+  return {...mapVocationCommunity(result, {includeEligibility: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberVocationDirectors(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await vocationList(database,
+    `SELECT id,community_id,public_slug,display_name,verified,status FROM vocation_directors WHERE status='ACTIVE' AND verified=1 ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapVocationDirector(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: vocationIsOwner(principal), ...vocationFlags(), items};
+}
+
+export async function getMemberVocationDirector(database, principal, directorId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,community_id,public_slug,display_name,contact_channel,verified,status FROM vocation_directors WHERE id=?`
+  ).bind(idValue(directorId, 'Director')).first();
+  if (!row || row.status !== 'ACTIVE' || Number(row.verified) !== 1) fail(404, 'Verified vocation director not found');
+  return {state: 'ready', ...mapVocationDirector(row, {includeChannel: true})};
+}
+
+export async function registerMemberVocationDirector(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectVocationAutonomy(input);
+  const result = await registerVocationDirector(database, {
+    requestId: input?.requestId,
+    communityId: input?.communityId || input?.community_id,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    displayName: input?.displayName || input?.display_name,
+    contactChannel: input?.contactChannel || input?.contact_channel,
+    verified: input?.verified
+  }, memberActor(principal));
+  return {...mapVocationDirector(result, {includeChannel: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberVocationInquiries(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await vocationList(database,
+    `SELECT id,director_id,status FROM vocation_inquiries WHERE inquirer_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapVocationInquiry(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: vocationIsOwner(principal), ...vocationFlags(), items};
+}
+
+export async function getMemberVocationInquiry(database, principal, inquiryId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,director_id,consented_summary,safeguarding_note,status FROM vocation_inquiries WHERE id=? AND inquirer_subject=?`
+  ).bind(idValue(inquiryId, 'Inquiry'), principal.subject).first();
+  if (!row) fail(404, 'Vocation inquiry not found');
+  return {state: 'ready', ...mapVocationInquiry(row, {includeSummary: true})};
+}
+
+export async function submitMemberVocationInquiry(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:ask');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectVocationAutonomy(input);
+  const result = await submitVocationInquiry(database, {
+    requestId: input?.requestId,
+    directorId: input?.directorId || input?.director_id,
+    consentedSummary: input?.consentedSummary || input?.consented_summary,
+    consentGiven: input?.consentGiven ?? input?.consent_given,
+    promiseMade: input?.promiseMade ?? input?.promise_made,
+    safeguardingNote: input?.safeguardingNote || input?.safeguarding_note
+  }, memberActor(principal));
+  return {...mapVocationInquiry(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function acknowledgeMemberVocationInquiry(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vocation:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectVocationAutonomy(input);
+  const result = await acknowledgeVocationInquiry(database, {
+    requestId: input?.requestId,
+    inquiryId: input?.inquiryId || input?.inquiry_id
+  }, memberActor(principal));
+  return {...mapVocationInquiry(result), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

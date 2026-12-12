@@ -55,7 +55,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:liturgy:read', 'app:liturgy:research', 'app:liturgy:review',
     'app:music:read', 'app:music:plan', 'app:music:direct',
     'app:journal:read', 'app:journal:write',
-    'app:evangel:read', 'app:evangel:ask', 'app:evangel:review'
+    'app:evangel:read', 'app:evangel:ask', 'app:evangel:review',
+    'app:vocation:read', 'app:vocation:ask', 'app:vocation:review'
   ]),
   BUYER: Object.freeze([
     'app:home:read', 'app:buyer:read', 'app:cart:read', 'app:checkout:sandbox',
@@ -95,7 +96,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:liturgy:read', 'app:liturgy:research',
     'app:music:read', 'app:music:plan',
     'app:journal:read', 'app:journal:write',
-    'app:evangel:read', 'app:evangel:ask'
+    'app:evangel:read', 'app:evangel:ask',
+    'app:vocation:read', 'app:vocation:ask'
   ]),
   MAKER: Object.freeze([
     'app:home:read', 'app:maker:read', 'app:family:accept', 'app:artisan:workspace',
@@ -134,7 +136,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:liturgy:read', 'app:liturgy:research',
     'app:music:read', 'app:music:plan',
     'app:journal:read', 'app:journal:write',
-    'app:evangel:read', 'app:evangel:ask'
+    'app:evangel:read', 'app:evangel:ask',
+    'app:vocation:read', 'app:vocation:ask'
   ]),
   CONTRIBUTOR: Object.freeze([
     'app:home:read', 'app:contributor:read', 'app:family:accept', 'app:vault:read',
@@ -173,7 +176,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:liturgy:read', 'app:liturgy:research',
     'app:music:read', 'app:music:plan',
     'app:journal:read', 'app:journal:write',
-    'app:evangel:read', 'app:evangel:ask'
+    'app:evangel:read', 'app:evangel:ask',
+    'app:vocation:read', 'app:vocation:ask'
   ]),
   PARISH_OPERATOR: Object.freeze([
     'app:home:read', 'app:parish:read', 'app:family:accept',
@@ -212,7 +216,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:liturgy:read', 'app:liturgy:research',
     'app:music:read', 'app:music:plan',
     'app:journal:read', 'app:journal:write',
-    'app:evangel:read', 'app:evangel:ask'
+    'app:evangel:read', 'app:evangel:ask',
+    'app:vocation:read', 'app:vocation:ask'
   ]),
   REVIEWER: Object.freeze([
     'app:home:read', 'app:review:read', 'app:family:accept', 'app:marketplace:read',
@@ -251,7 +256,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:liturgy:read', 'app:liturgy:research',
     'app:music:read', 'app:music:plan',
     'app:journal:read', 'app:journal:write',
-    'app:evangel:read', 'app:evangel:ask'
+    'app:evangel:read', 'app:evangel:ask',
+    'app:vocation:read', 'app:vocation:ask'
   ]),
   SUPPORT: Object.freeze([
     'app:home:read', 'app:support:read', 'app:family:accept', 'app:marketplace:read',
@@ -290,7 +296,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:liturgy:read', 'app:liturgy:research',
     'app:music:read', 'app:music:plan',
     'app:journal:read', 'app:journal:write',
-    'app:evangel:read', 'app:evangel:ask'
+    'app:evangel:read', 'app:evangel:ask',
+    'app:vocation:read', 'app:vocation:ask'
   ])
 });
 

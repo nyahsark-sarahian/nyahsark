@@ -1,0 +1,180 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+function setForms(canReview, canAsk) {
+  for (const id of ['path-form', 'community-form', 'director-form', 'acknowledge-form']) {
+    const form = document.getElementById(id);
+    if (form) form.hidden = !canReview;
+  }
+  const inquiryForm = document.getElementById('inquiry-form');
+  if (inquiryForm) inquiryForm.hidden = !canAsk;
+}
+
+async function showOne(path, panelId, errorCopy, readyCopy) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const {response, payload} = await authorizedJson(path);
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || errorCopy);
+    return;
+  }
+  paintSurface(panel, 'ready', readyCopy(payload));
+}
+
+async function loadList(path, panelId, emptyCopy, readyCopy, firstId, show) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const listed = await authorizedJson(path);
+  if (!requireSession(listed.response, listed.payload)) return listed;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'The list could not be loaded.');
+    return listed;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', emptyCopy);
+    return listed;
+  }
+  paintSurface(panel, 'ready', readyCopy(items));
+  if (items[0]?.[firstId] && show) await show(items[0][firstId]);
+  return listed;
+}
+
+async function loadVocations() {
+  const home = await authorizedJson('/api/app/home');
+  if (!requireSession(home.response, home.payload)) return;
+  renderJourneyState(home.response, home.payload, {
+    loading: 'Loading vocation resources…',
+    empty: 'Sign in to browse unranked vocation paths. Suitability is never recommended.',
+    error: home.payload?.error || 'Vocation resources could not be loaded.'
+  });
+  if (!home.response.ok) return;
+  const paths = await loadList(
+    '/api/app/vocation-resources/paths',
+    'path-list',
+    'No approved vocation paths are listed. Suitability is never recommended.',
+    (items) => items.map((item) => item.title).join('; ') + '. Suitability is never recommended.',
+    'path_id',
+    (id) => showOne(`/api/app/vocation-resources/path?path_id=${encodeURIComponent(id)}`, 'path-result', 'That path could not be loaded.', (p) => `${p.status}. Suitability is never recommended.`)
+  );
+  setForms(Boolean(paths?.payload?.can_review), true);
+  await loadList(
+    '/api/app/vocation-resources/communities',
+    'community-list',
+    'No verified religious communities are listed.',
+    (items) => items.map((item) => item.identity_label).join('; ') + '. Suitability is never recommended.',
+    'community_id',
+    (id) => showOne(`/api/app/vocation-resources/community?community_id=${encodeURIComponent(id)}`, 'community-result', 'That community could not be loaded.', (p) => `${p.status}. ${p.verification_status}.`)
+  );
+  await loadList(
+    '/api/app/vocation-resources/directors',
+    'director-list',
+    'No verified vocation directors are listed. This is not live email.',
+    (items) => items.map((item) => item.display_name).join('; ') + '. This is not live email.',
+    'director_id',
+    (id) => showOne(`/api/app/vocation-resources/director?director_id=${encodeURIComponent(id)}`, 'director-result', 'That director could not be loaded.', (p) => `${p.status}. This is not live email.`)
+  );
+  await loadList(
+    '/api/app/vocation-resources/inquiries',
+    'inquiry-list',
+    'No consented inquiries are listed. Outcomes are never promised.',
+    (items) => items.map((item) => item.status).join('; ') + '. Outcomes are never promised.',
+    'inquiry_id',
+    (id) => showOne(`/api/app/vocation-resources/inquiry?inquiry_id=${encodeURIComponent(id)}`, 'inquiry-result', 'That inquiry could not be loaded.', (p) => `${p.status}. Outcomes are never promised.`)
+  );
+}
+
+async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show, idKey) {
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById(resultId);
+  button.disabled = true;
+  paintSurface(panel, 'loading', loadingCopy);
+  try {
+    const {response, payload} = await authorizedJson(path, {method: 'POST', body: JSON.stringify(body)});
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || errorCopy);
+      return;
+    }
+    await loadVocations();
+    if (payload[idKey] && show) await show(payload[idKey]);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById('path-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/vocation-resources/paths', {
+    request_id: requestId('voc-pth'),
+    public_slug: form.elements.public_slug.value,
+    title: form.elements.title.value,
+    source_label: form.elements.source_label.value,
+    dated_label: form.elements.dated_label.value,
+    language_label: form.elements.language_label.value,
+    accessibility_label: form.elements.accessibility_label.value,
+    human_reviewed: true
+  }, 'path-result', 'Publishing path…', 'The path could not be published.',
+  (id) => showOne(`/api/app/vocation-resources/path?path_id=${encodeURIComponent(id)}`, 'path-result', 'That path could not be loaded.', (p) => `${p.status}. Suitability is never recommended.`),
+  'path_id');
+});
+
+document.getElementById('community-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/vocation-resources/communities', {
+    request_id: requestId('voc-com'),
+    public_slug: form.elements.public_slug.value,
+    identity_label: form.elements.identity_label.value,
+    charism_label: form.elements.charism_label.value,
+    location_label: form.elements.location_label.value,
+    eligibility_information: form.elements.eligibility_information.value,
+    verification_status: 'VERIFIED',
+    honest_gaps_label: form.elements.honest_gaps_label.value
+  }, 'community-result', 'Registering community…', 'The community could not be registered.',
+  (id) => showOne(`/api/app/vocation-resources/community?community_id=${encodeURIComponent(id)}`, 'community-result', 'That community could not be loaded.', (p) => `${p.status}. ${p.verification_status}.`),
+  'community_id');
+});
+
+document.getElementById('director-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/vocation-resources/directors', {
+    request_id: requestId('voc-dir'),
+    community_id: form.elements.community_id.value,
+    public_slug: form.elements.public_slug.value,
+    display_name: form.elements.display_name.value,
+    contact_channel: form.elements.contact_channel.value,
+    verified: true
+  }, 'director-result', 'Registering director…', 'The director could not be registered.',
+  (id) => showOne(`/api/app/vocation-resources/director?director_id=${encodeURIComponent(id)}`, 'director-result', 'That director could not be loaded.', (p) => `${p.status}. This is not live email.`),
+  'director_id');
+});
+
+document.getElementById('inquiry-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/vocation-resources/inquiries', {
+    request_id: requestId('voc-inq'),
+    director_id: form.elements.director_id.value,
+    consented_summary: form.elements.consented_summary.value,
+    consent_given: true,
+    safeguarding_note: form.elements.safeguarding_note.value
+  }, 'inquiry-result', 'Submitting inquiry…', 'The inquiry could not be submitted.',
+  (id) => showOne(`/api/app/vocation-resources/inquiry?inquiry_id=${encodeURIComponent(id)}`, 'inquiry-result', 'That inquiry could not be loaded.', (p) => `${p.status}. Outcomes are never promised.`),
+  'inquiry_id');
+});
+
+document.getElementById('acknowledge-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/vocation-resources/acknowledge', {
+    request_id: requestId('voc-ack'),
+    inquiry_id: form.elements.inquiry_id.value
+  }, 'inquiry-result', 'Acknowledging inquiry…', 'The inquiry could not be acknowledged.',
+  (id) => showOne(`/api/app/vocation-resources/inquiry?inquiry_id=${encodeURIComponent(id)}`, 'inquiry-result', 'That inquiry could not be loaded.', (p) => `${p.status}. Outcomes are never promised.`),
+  'inquiry_id');
+});
+
+loadVocations();

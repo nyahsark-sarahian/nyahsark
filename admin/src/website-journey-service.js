@@ -23,6 +23,7 @@ import {createFamilyArchiveRecord} from './family-archive-service.js';
 import {listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
 import {createArtisanTimeEntry} from './artisan-time-service.js';
+import {createArtisanHelpRequest} from './artisan-coaching-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
 import {createVaultDocument, submitVaultDocumentVersion} from './vault-document-service.js';
@@ -2042,6 +2043,81 @@ export async function createMemberArtisanTimeEntry(database, principal, input) {
     note: input?.note
   }, {
     subject: principal.subject,
+    ownerSubject: principal.subject
+  });
+  return {
+    ...result,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+function mapMemberArtisanHelp(item) {
+  return {
+    help_id: item.id,
+    assignment_id: item.assignment_id || null,
+    status: item.status,
+    channel: item.channel,
+    summary: item.summary || '',
+    emergency_guarantee: false
+  };
+}
+
+export async function listMemberArtisanHelpRequests(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const identityVerification = workspace.identity_verification;
+  if (!workspace.participant) {
+    return {state: 'empty', identity_verification: identityVerification, items: []};
+  }
+  const rows = await database.prepare(
+    `SELECT id,assignment_id,status,channel,summary
+     FROM artisan_help_requests WHERE participant_id=? ORDER BY created_at DESC LIMIT 20`
+  ).bind(workspace.participant.participant_id).all();
+  const items = (rows.results || []).map(mapMemberArtisanHelp);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    identity_verification: identityVerification,
+    items
+  };
+}
+
+export async function getMemberArtisanHelpRequest(database, principal, helpId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(helpId, 'Help request');
+  const listed = await listMemberArtisanHelpRequests(database, principal);
+  const found = (listed.items || []).find((item) => item.help_id === wanted);
+  if (!found) fail(404, 'Help request not found');
+  return {
+    state: 'ready',
+    identity_verification: listed.identity_verification,
+    ...found
+  };
+}
+
+export async function createMemberArtisanHelpRequest(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Participant not found');
+  const assignmentId = input?.assignmentId == null || input.assignmentId === ''
+    ? null
+    : idValue(input.assignmentId, 'Assignment');
+  if (assignmentId) {
+    const assignment = (workspace.assignments || []).find((item) => item.assignment_id === assignmentId);
+    if (!assignment) fail(404, 'Assignment not found');
+  }
+  const channel = input?.channel == null || input.channel === '' ? 'IN_APP' : input.channel;
+  if (channel !== 'IN_APP') fail(400, 'Help channel is invalid');
+  const result = await createArtisanHelpRequest(database, {
+    requestId: requestId(input?.requestId),
+    participantId: workspace.participant.participant_id,
+    assignmentId,
+    channel,
+    summary: input?.summary
+  }, {
+    subject: workspace.participant.participant_id,
     ownerSubject: principal.subject
   });
   return {

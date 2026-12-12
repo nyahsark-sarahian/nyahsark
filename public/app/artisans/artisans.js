@@ -87,8 +87,7 @@ function unixFromLocal(value) {
   return Math.floor(ms / 1000);
 }
 
-function fillTimeForm(assignments) {
-  const form = document.getElementById('time-form');
+function fillAssignmentSelect(form, assignments) {
   if (!form) return;
   const select = form.elements.namedItem('assignment_id');
   while (select.options.length > 1) select.remove(1);
@@ -99,6 +98,14 @@ function fillTimeForm(assignments) {
     select.append(option);
   }
   form.hidden = false;
+}
+
+function fillTimeForm(assignments) {
+  fillAssignmentSelect(document.getElementById('time-form'), assignments);
+}
+
+function fillHelpForm(assignments) {
+  fillAssignmentSelect(document.getElementById('help-form'), assignments);
 }
 
 async function loadAssignmentList() {
@@ -118,6 +125,44 @@ async function loadAssignmentList() {
     kind === 'empty'
       ? 'No assignments yet. Identity verification stays disabled.'
       : `${titles}. Identity verification stays disabled.`
+  );
+}
+
+async function loadHelpList() {
+  const panel = document.getElementById('help-list');
+  paintSurface(panel, 'loading', 'Loading help requests…');
+  const listed = await authorizedJson('/api/app/artisan/helps');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Help requests could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  const notes = (listed.payload.items || []).map((item) => item.status).join(', ');
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No coach help requests yet. Identity verification stays disabled. No emergency guarantee.'
+      : `${notes}. Identity verification stays disabled. No emergency guarantee.`
+  );
+}
+
+async function openHelp(helpId) {
+  const panel = document.getElementById('help-history');
+  paintSurface(panel, 'loading', 'Loading help request…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/help?help_id=${encodeURIComponent(helpId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Help request could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.status} · ${detail.payload.channel}${detail.payload.summary ? `: ${detail.payload.summary}` : ''}. Identity verification stays disabled. No emergency guarantee.`
   );
 }
 
@@ -192,7 +237,9 @@ async function loadWorkspace() {
   }
   const idv = payload.identity_verification?.enabled ? 'enabled' : 'disabled';
   const timeForm = document.getElementById('time-form');
+  const helpForm = document.getElementById('help-form');
   if (timeForm) timeForm.hidden = true;
+  if (helpForm) helpForm.hidden = true;
   if (payload.state === 'empty') {
     renderJourneyState('empty', 'No private artisan profile is linked yet.', (node) => {
       const heading = document.createElement('h2');
@@ -204,9 +251,11 @@ async function loadWorkspace() {
     await loadAssignmentList();
     await loadTimeList();
     await loadSubmissionList();
+    await loadHelpList();
     return;
   }
   fillTimeForm(payload.assignments);
+  fillHelpForm(payload.assignments);
   renderJourneyState('ready', 'Private artisan workspace loaded.', (node) => {
     const heading = document.createElement('h2');
     heading.textContent = payload.participant?.display_name || 'Private workspace';
@@ -317,11 +366,41 @@ async function loadWorkspace() {
   await loadAssignmentList();
   await loadTimeList();
   await loadSubmissionList();
+  await loadHelpList();
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
   if (params.get('submission_id')) await openSubmission(params.get('submission_id'));
+  if (params.get('help_id')) await openHelp(params.get('help_id'));
 }
+
+document.getElementById('help-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const body = {
+      request_id: requestId('artisan-help'),
+      summary: form.elements.namedItem('summary').value
+    };
+    const assignmentId = form.elements.namedItem('assignment_id').value;
+    if (assignmentId) body.assignment_id = assignmentId;
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/helps', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('help-history'), 'error', result?.error || 'The help request could not be saved.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.help_id) await openHelp(result.help_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 document.getElementById('time-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();

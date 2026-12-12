@@ -234,6 +234,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /time-history/);
   assert.match(artisan, /time-form/);
   assert.match(artisan, /Record working hours/);
+  assert.match(artisan, /help-form/);
+  assert.match(artisan, /Request coach help/);
+  assert.match(artisan, /help-history/);
+  assert.match(artisan, /help-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/helps/);
+  assert.match(artisan, /\/api\/app\/artisan\/help/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -391,6 +397,26 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(timesPost.status, 200);
+  const helps = await proxyPublicRequest(request('/api/app/artisan/helps'), env);
+  assert.equal(helps.status, 200);
+  const help = await proxyPublicRequest(
+    request('/api/app/artisan/help?help_id=artisan-help-help-000000000001'),
+    env
+  );
+  assert.equal(help.status, 200);
+  assert.equal(new URL(observed.url).search, '?help_id=artisan-help-help-000000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/help?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/helps?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const helpsPost = await proxyPublicRequest(request('/api/app/artisan/helps', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(helpsPost.status, 200);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

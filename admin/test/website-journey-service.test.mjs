@@ -17,6 +17,7 @@ import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
   createMemberFamilyInvitation,
+  createMemberArtisanHelpRequest,
   createMemberArtisanSubmission,
   createMemberArtisanTimeEntry,
   createMemberFamilyArchiveRecord,
@@ -35,6 +36,7 @@ import {
   submitMemberVaultDocumentVersion,
   declineMemberFamilyInvitation,
   getMemberArtisanAssignment,
+  getMemberArtisanHelpRequest,
   getMemberArtisanSubmission,
   getMemberArtisanTimeEntry,
   getMemberArtisanWorkspace,
@@ -73,6 +75,7 @@ import {
   getMemberVaultFolder,
   getMemberVaultProject,
   listMemberArtisanAssignments,
+  listMemberArtisanHelpRequests,
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
   listMemberCatholicCatalog,
@@ -1263,6 +1266,56 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(timeDetail.identity_verification.enabled, false);
   await assert.rejects(
     () => getMemberArtisanTimeEntry(DB, maker, 'artisan-time-missing-entry-0001'),
+    (error) => error.status === 404
+  );
+  const vacantHelp = await listMemberArtisanHelpRequests(DB, maker);
+  assert.equal(vacantHelp.state, 'empty');
+  const coached = await createMemberArtisanHelpRequest(DB, maker, {
+    requestId: 'journey-artisan-coach-0001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    summary: 'Need a simpler step'
+  });
+  assert.equal(coached.status, 'REQUESTED');
+  assert.equal(coached.channel, 'IN_APP');
+  assert.equal(coached.emergency_guarantee, false);
+  assert.equal(coached.identity_verification.enabled, false);
+  const helpDetail = await getMemberArtisanHelpRequest(DB, maker, coached.help_id);
+  assert.equal(helpDetail.summary, 'Need a simpler step');
+  assert.equal(helpDetail.emergency_guarantee, false);
+  const listedHelp = await listMemberArtisanHelpRequests(DB, maker);
+  assert.equal(listedHelp.state, 'ready');
+  assert.equal(listedHelp.items[0].help_id, coached.help_id);
+  const replayedHelp = await createMemberArtisanHelpRequest(DB, maker, {
+    requestId: 'journey-artisan-coach-0001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    summary: 'Need a simpler step'
+  });
+  assert.equal(replayedHelp.idempotent, true);
+  await assert.rejects(
+    () => createMemberArtisanHelpRequest(DB, maker, {
+      requestId: 'journey-artisan-coach-0002',
+      assignmentId: 'artisan-asg-missing-assignment01',
+      summary: 'Need a simpler step'
+    }),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => createMemberArtisanHelpRequest(DB, maker, {
+      requestId: 'journey-artisan-coach-0003',
+      channel: 'PHONE',
+      summary: 'Need a simpler step'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberArtisanHelpRequest(DB, maker, {
+      requestId: 'journey-artisan-coach-0004',
+      summary: ''
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberArtisanHelpRequest(DB, maker, 'artisan-help-missing-request01'),
     (error) => error.status === 404
   );
   const helped = await respondMemberArtisanAssignment(DB, maker, {

@@ -1239,6 +1239,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       ended_at: 1_700_001_800
     }
   })).response.status, 404);
+  const vacantHelps = await call(env, '/api/app/artisan/helps', {token: maker.token});
+  assert.equal(vacantHelps.response.status, 200);
+  assert.equal(vacantHelps.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-coach-empty1',
+      summary: 'Need a simpler step'
+    }
+  })).response.status, 404);
   const makerSubject = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='http-idd-maker'").get().account_subject;
   await createArtisanParticipantProfile(env.DB, {
     requestId: 'http-artisan-profile-01',
@@ -1343,6 +1354,77 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       ended_at: 1_700_001_800
     }
   })).response.status, 400);
+  const coached = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-coach-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      summary: 'Need a simpler step'
+    }
+  });
+  assert.equal(coached.response.status, 201);
+  assert.equal(coached.payload.status, 'REQUESTED');
+  assert.equal(coached.payload.emergency_guarantee, false);
+  assert.equal(coached.payload.identity_verification.enabled, false);
+  const helpDetail = await call(
+    env,
+    `/api/app/artisan/help?help_id=${coached.payload.help_id}`,
+    {token: maker.token}
+  );
+  assert.equal(helpDetail.response.status, 200);
+  assert.equal(helpDetail.payload.summary, 'Need a simpler step');
+  const listedHelps = await call(env, '/api/app/artisan/helps', {token: maker.token});
+  assert.equal(listedHelps.response.status, 200);
+  assert.equal(listedHelps.payload.state, 'ready');
+  assert.equal(listedHelps.payload.items[0].help_id, coached.payload.help_id);
+  const replayedHelp = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-coach-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      summary: 'Need a simpler step'
+    }
+  });
+  assert.equal(replayedHelp.response.status, 200);
+  assert.equal(replayedHelp.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-coach-00002',
+      assignment_id: 'artisan-asg-missing-assignment01',
+      summary: 'Need a simpler step'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-coach-00003',
+      channel: 'PHONE',
+      summary: 'Need a simpler step'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-coach-00004',
+      summary: ''
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/help', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/help?help_id=artisan-help-missing-request01', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-coach-00005',
+      summary: 'Need a simpler step'
+    }
+  })).response.status, 404);
   const helped = await call(env, '/api/app/artisan/assignments/respond', {
     method: 'POST',
     token: maker.token,

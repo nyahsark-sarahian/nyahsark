@@ -73,6 +73,27 @@
       <h2>Submission history</h2>
       <p id="submission-history-copy" data-surface-copy>No sandbox submission is open.</p>
     </section>
+    <section id="help-list" class="panel" data-state="empty">
+      <h2>Help-request list</h2>
+      <p id="help-list-copy" data-surface-copy>No coach help requests are listed yet.</p>
+    </section>
+    <section id="help-history" class="panel" data-state="empty">
+      <h2>Help request</h2>
+      <p id="help-history-copy" data-surface-copy>No coach help request is open.</p>
+    </section>
+    <form id="help-form" class="panel" hidden>
+      <h2>Request coach help</h2>
+      <p>Sandbox help only. Identity verification stays disabled. No emergency guarantee.</p>
+      <label>Assignment
+        <select name="assignment_id">
+          <option value="">Not linked to an assignment</option>
+        </select>
+      </label>
+      <label>Summary
+        <input name="summary" type="text" required minlength="1" maxlength="2000">
+      </label>
+      <button class="button" type="submit">Request help</button>
+    </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>
 </body>

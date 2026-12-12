@@ -518,6 +518,59 @@ test('Offertory 401 expires the local session', async () => {
   assert.equal(session.getSession(), null);
 });
 
+test('Offertory pastoral intake persists without payment fields', async () => {
+  const {api, shell} = await liveShell();
+  try {
+    shell.setDisplayName('Pat Donor');
+    shell.signIn();
+    const blank = await shell.submitPastoral();
+    assert.equal(blank.phase, 'error');
+    assert.match(blank.error, /describe/i);
+    shell.setPastoralKind('SACRAMENTAL');
+    shell.setPastoralNotes('Homebound Communion request. Not 911.');
+    const submitted = await shell.submitPastoral();
+    assert.equal(submitted.route, 'pastoral-request');
+    assert.equal(submitted.phase, 'success');
+    assert.equal(submitted.selectedPastoral.payment_fields, false);
+    assert.equal(submitted.selectedPastoral.dispatch, false);
+    assert.equal(submitted.selectedPastoral.category, 'HOMEBOUND_COMMUNION');
+    const reloaded = await shell.openPastoralRequest(submitted.selectedPastoral.request_id);
+    assert.equal(reloaded.phase, 'success');
+    assert.equal(reloaded.selectedPastoral.request_id, submitted.selectedPastoral.request_id);
+    const empty = await shell.openPastoralRequest('');
+    assert.equal(empty.phase, 'empty');
+    const missing = await shell.openPastoralRequest('missing-pastoral-0001');
+    assert.equal(missing.phase, 'error');
+  } finally {
+    api.close();
+  }
+});
+
+test('Offertory resources and preferences GET existing parish records', async () => {
+  const {api, shell} = await liveShell();
+  try {
+    shell.setDisplayName('Pat Donor');
+    shell.signIn();
+    const resources = await shell.openResources();
+    assert.equal(resources.route, 'resources');
+    assert.equal(resources.phase, 'success');
+    assert.ok(resources.resources.length >= 1);
+    assert.equal(resources.resources[0].legal_product, false);
+    const opened = await shell.openResource(resources.resources[0].post_id);
+    assert.equal(opened.route, 'resource');
+    assert.equal(opened.selectedResource.cemetery_reservation, false);
+    const emptyResource = await shell.openResource('');
+    assert.equal(emptyResource.phase, 'empty');
+    const prefs = await shell.openPreferences();
+    assert.equal(prefs.route, 'preferences');
+    assert.equal(prefs.preferences.privacy_visibility, 'PRIVATE');
+    assert.equal(prefs.preferences.live_email, false);
+    assert.equal(prefs.preferences.canonical_registration, false);
+  } finally {
+    api.close();
+  }
+});
+
 test('Offertory home parish screen refuses public privacy', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

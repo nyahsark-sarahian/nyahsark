@@ -37,6 +37,8 @@ export function createMyWorksShell({session, client} = {}) {
   let learn = [];
   let selectedLearn = null;
   let selectedTestimony = null;
+  let events = [];
+  let selectedEvent = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -61,6 +63,8 @@ export function createMyWorksShell({session, client} = {}) {
       case 'learn': return 'No published resource yet.';
       case 'learn-detail': return 'Choose a published resource first.';
       case 'testimony': return 'Choose a published testimony first.';
+      case 'events': return 'No published parish activity or ministry announcement yet.';
+      case 'event': return 'Choose a published parish activity first.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -86,6 +90,8 @@ export function createMyWorksShell({session, client} = {}) {
     learn = [];
     selectedLearn = null;
     selectedTestimony = null;
+    events = [];
+    selectedEvent = null;
     notes = '';
     intentionText = '';
   }
@@ -130,6 +136,8 @@ export function createMyWorksShell({session, client} = {}) {
       learn,
       selectedLearn,
       selectedTestimony,
+      events,
+      selectedEvent,
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -605,6 +613,43 @@ export function createMyWorksShell({session, client} = {}) {
         status = selectedTestimony?.testimony_id
           ? 'Published lay testimony. Not dispatched.'
           : 'Choose a published testimony first.';
+      });
+    },
+    async openEvents() {
+      return run(async () => {
+        route = 'events';
+        const listed = await client.listEvents();
+        events = Array.isArray(listed.items) ? listed.items : [];
+        if (listed.dispatch || listed.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        phase = events.length ? 'success' : 'empty';
+        status = events.length
+          ? 'Published parish activities and ministry announcements. Not dispatched.'
+          : 'No published parish activity or ministry announcement yet.';
+      });
+    },
+    async openEvent(eventId) {
+      return run(async () => {
+        route = 'event';
+        const value = eventId == null
+          ? String(selectedEvent?.event_id || '').trim()
+          : String(eventId || '').trim();
+        if (!value) {
+          selectedEvent = null;
+          phase = 'empty';
+          status = 'Choose a published parish activity first.';
+          return;
+        }
+        selectedEvent = await client.getEvent(value);
+        if (selectedEvent.dispatch || selectedEvent.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'event';
+        phase = selectedEvent?.event_id ? 'success' : 'empty';
+        status = selectedEvent?.event_id
+          ? 'Published parish activity. Not dispatched. No live email.'
+          : 'Choose a published parish activity first.';
       });
     },
     async refreshProfile() {

@@ -80,6 +80,7 @@ export default function App() {
             <PrimaryButton label="Minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
             <PrimaryButton label="Accessibility" onPress={() => run(() => shell.openAccessibility())} />
             <PrimaryButton label="Human triage" onPress={() => setView({...shell.openTriage()})} />
+            <PrimaryButton label="Notification settings" onPress={() => run(() => shell.openSettings())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -555,6 +556,21 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Back to triage" onPress={() => setView({...shell.openTriage()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'settings' ? (
+          <>
+            <Body>Privacy and notification preferences. Email stays queued.</Body>
+            <Muted>{view.status}</Muted>
+            {view.preferences ? (
+              <Card
+                title={`Channel: ${view.preferences.notification_channel}`}
+                meta={`Live email: ${String(Boolean(view.preferences.live_email))} · requests: ${view.preferences.request_count ?? 0} · not 911`}
+              />
+            ) : null}
+            <PrimaryButton label="Reload notification settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}

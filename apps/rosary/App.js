@@ -89,6 +89,7 @@ export default function App() {
             <PrimaryButton label="Reload account" onPress={() => run(() => shell.refreshAccount())} />
             <PrimaryButton label="Supported matrix" onPress={() => run(() => shell.openCapabilities())} />
             <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
+            <PrimaryButton label="Memorial handoff" onPress={() => run(() => shell.openMemorials())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -380,6 +381,47 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All devices" onPress={() => run(() => shell.openDevices())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'memorials' ? (
+          <>
+            <Body>Uncharged Offertory memorial handoff. No payment is attempted.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.memorials || []).map((item) => (
+              <Card
+                key={item.memorial_id || item.intent_id}
+                title={item.donor_reference || item.memorial_id}
+                meta={`${(Number(item.amount_cents || 0) / 100).toFixed(2)} ${item.currency_code || 'USD'} · charged: false`}
+                onPress={() => run(() => shell.openMemorial(item.memorial_id || item.intent_id))}
+                accessibilityHint="Open memorial handoff"
+              />
+            ))}
+            <PrimaryButton label="Record uncharged memorial handoff" onPress={() => run(() => shell.submitMemorial())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Reload memorials" onPress={() => run(() => shell.openMemorials())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'memorial' ? (
+          <>
+            <Body>Uncharged Offertory memorial handoff. Dedication stays private.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedMemorial ? (
+              <Card
+                title={view.selectedMemorial.donor_reference || view.selectedMemorial.memorial_id}
+                meta={`Charged: ${String(Boolean(view.selectedMemorial.charged))} · handoff: true`}
+              />
+            ) : null}
+            {view.selectedMemorial?.memorial_id || view.selectedMemorial?.intent_id ? (
+              <PrimaryButton
+                label="Reload memorial handoff"
+                onPress={() => run(() => shell.openMemorial(view.selectedMemorial.memorial_id || view.selectedMemorial.intent_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All memorials" onPress={() => run(() => shell.openMemorials())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

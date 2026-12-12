@@ -121,6 +121,18 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         method: 'POST',
         body: JSON.stringify({request_id: requestId})
       });
+    },
+    listMemorials() {
+      return json('/api/rosary/memorial-intents');
+    },
+    getMemorial(memorialId) {
+      return json(`/api/rosary/memorial-intents/${encodeURIComponent(memorialId)}`);
+    },
+    createMemorial({requestId, amountCents = 100}) {
+      return json('/api/rosary/memorial-intents', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId, amount_cents: amountCents})
+      });
     }
   };
 }

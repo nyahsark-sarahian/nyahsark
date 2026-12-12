@@ -49,13 +49,13 @@ Same Expo steps in `apps/rosary`, `apps/myworks`, or `apps/parish-assistance`.
 
 Copy `apps/.env.example` if you need a different origin. Do not point this at production.
 
-Offertory: local sign-in stub, parish directory with country and query filters including listed-only parishes, Mass/confession times, announcements with a date filter, campaigns, home parish, saved parishes, annual statement (not a receipt), anonymous and named uncharged intents, uncharged budget, uncharged monthly/weekly plans with pause/resume/amount/cancel. Each screen has empty / loading / error / success.
+Offertory: local sign-in stub, parish directory, Mass/confession times, announcements, campaigns, home parish, saved parishes, annual statement (not a receipt), uncharged intents, budget, recurring plans, plus CONFIRMED spine screens for pastoral intake (no payment fields), informational parish resources (not a legal product), and PRIVATE privacy preferences. Each screen has empty / loading / error / success.
 
-Rosary: member prayer account reload, 59-bead Worker session, parish group join, coordinated prayer counts, lighting-off device record, delivery-off reminders. Hardware, lighting, and crucifix counts stay unavailable. Each screen has empty / loading / error / success.
+Rosary: member prayer account, 59-bead Worker session, parish group join, coordinated prayer counts, lighting-off device record, delivery-off reminders, uncharged Offertory memorial handoff. Hardware, lighting, and crucifix counts stay unavailable. Each screen has empty / loading / error / success.
 
-MyWorks: lay profile reload, church directory/detail, testimonies, request list, private intentions, mercy signup, learn. Pastoral requests stay SUBMITTED for **human** priest routing. No dispatch. Each screen has empty / loading / error / success.
+MyWorks: lay profile, church directory, testimonies, request list, private intentions, mercy signup, learn, published parish events/announcements. Pastoral requests stay SUBMITTED for **human** priest routing. No dispatch. Each screen has empty / loading / error / success.
 
-Parish assistance: request intake, minister queue with accept/decline, status events, appointments, accessibility facts, captioned media, accommodation requests, human triage and consent-gated referral, in-app notice plus `EMAIL_QUEUED` (not sent). Each screen has empty / loading / error / success.
+Parish assistance: request intake, minister queue with accept/decline, status events, appointments, accessibility facts, captioned media, accommodation, human triage, consent-gated referral, in-app notice plus `EMAIL_QUEUED` (not sent), notification settings (queued, not sent). Each screen has empty / loading / error / success.
 
 ## Website
 

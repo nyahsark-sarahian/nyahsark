@@ -445,6 +445,24 @@ test('Parish assistance expired session returns to sign-in', async () => {
   assert.equal(expired.selected, null);
 });
 
+test('Parish assistance settings load queued notification preferences', async () => {
+  const {api, shell} = await live();
+  try {
+    shell.setDisplayName('Pat');
+    await shell.signIn();
+    const settings = await shell.openSettings();
+    assert.equal(settings.route, 'settings');
+    assert.equal(settings.phase, 'success');
+    assert.equal(settings.preferences.live_email, false);
+    assert.equal(settings.preferences.notification_channel, 'IN_APP_QUEUED');
+    assert.equal(settings.preferences.emergency, false);
+    const reloaded = await shell.openSettings();
+    assert.equal(reloaded.preferences.aid_promised, false);
+  } finally {
+    api.close();
+  }
+});
+
 test('Parish assistance notices screen refuses live email', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

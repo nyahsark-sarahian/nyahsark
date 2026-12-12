@@ -2,6 +2,13 @@ import {APP_NOTICE} from '../../shared/theme.mjs';
 import {newRequestId, parseAmountToCents} from '../../shared/ids.mjs';
 import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 
+export const PASTORAL_KINDS = ['PASTORAL', 'SACRAMENTAL'];
+export const RESOURCE_KINDS = ['FUNERAL', 'MEMORIAL', 'LEGACY', 'BEQUESTS', 'CEMETERY'];
+const PASTORAL_CATEGORY = {
+  PASTORAL: 'PRIEST_ASSISTANCE',
+  SACRAMENTAL: 'HOMEBOUND_COMMUNION'
+};
+
 function rejectCharged(payload) {
   if (payload?.charged || payload?.payment_attempted || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled) {
     throw new Error('Offertory app refused a charged or emailed response');
@@ -12,6 +19,20 @@ function rejectCharged(payload) {
 function rejectPublicHomeParish(payload) {
   if (payload?.privacy_visibility && payload.privacy_visibility !== 'PRIVATE') {
     throw new Error('Offertory app refused a public home-parish listing.');
+  }
+  return payload;
+}
+
+function rejectPastoralPromise(payload) {
+  if (payload?.dispatch || payload?.immediate_availability_promised || payload?.payment_fields || payload?.donation_prerequisite || payload?.charged || payload?.live_email) {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  return payload;
+}
+
+function rejectLegalResource(payload) {
+  if (payload?.legal_product || payload?.cemetery_reservation || payload?.live_email || payload?.charged) {
+    throw new Error('Offertory app refused a legal or cemetery product.');
   }
   return payload;
 }
@@ -48,6 +69,14 @@ export function createOffertoryShell({client, session} = {}) {
   let intents = [];
   let selectedIntent = null;
   let postsFrom = '';
+  let pastoralKind = 'PASTORAL';
+  let pastoralNotes = '';
+  let pastoralRequests = [];
+  let selectedPastoral = null;
+  let resourceKind = 'FUNERAL';
+  let resources = [];
+  let selectedResource = null;
+  let preferences = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -76,6 +105,11 @@ export function createOffertoryShell({client, session} = {}) {
       case 'history': return 'No recorded give-intent or named intent yet.';
       case 'statement': return 'Record a give-intent to see this statement.';
       case 'confirmation': return 'Record a give-intent to see this confirmation.';
+      case 'pastoral': return 'Describe pastoral help. This is not 911 and has no payment fields.';
+      case 'pastoral-request': return 'Submit a pastoral request first.';
+      case 'resources': return 'No informational parish notice is published yet.';
+      case 'resource': return 'Choose an informational parish notice first.';
+      case 'preferences': return 'Save a home parish first. Visibility stays PRIVATE.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -107,6 +141,12 @@ export function createOffertoryShell({client, session} = {}) {
     statement = null;
     intents = [];
     selectedIntent = null;
+    pastoralNotes = '';
+    pastoralRequests = [];
+    selectedPastoral = null;
+    resources = [];
+    selectedResource = null;
+    preferences = null;
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -155,6 +195,16 @@ export function createOffertoryShell({client, session} = {}) {
       statement,
       intents,
       selectedIntent,
+      pastoralKind,
+      pastoralKinds: PASTORAL_KINDS,
+      pastoralNotes,
+      pastoralRequests,
+      selectedPastoral,
+      resourceKind,
+      resourceKinds: RESOURCE_KINDS,
+      resources,
+      selectedResource,
+      preferences,
       canOpenLastConfirmation: Boolean(confirmation?.donor_reference),
       emptyLabel: emptyLabel(),
       error,
@@ -236,6 +286,20 @@ export function createOffertoryShell({client, session} = {}) {
     },
     setPostsFrom(value) {
       postsFrom = value;
+      return view();
+    },
+    setPastoralKind(value) {
+      if (!PASTORAL_KINDS.includes(value)) throw new Error('Pastoral kind is invalid.');
+      pastoralKind = value;
+      return view();
+    },
+    setPastoralNotes(value) {
+      pastoralNotes = value;
+      return view();
+    },
+    setResourceKind(value) {
+      if (!RESOURCE_KINDS.includes(value)) throw new Error('Resource kind is invalid.');
+      resourceKind = value;
       return view();
     },
     selectFund(fundId) {
@@ -941,6 +1005,115 @@ export function createOffertoryShell({client, session} = {}) {
       phase = parishes.length ? 'success' : 'empty';
       error = null;
       return view();
+    },
+    openPastoral() {
+      route = 'pastoral';
+      phase = pastoralNotes.trim() ? 'success' : 'empty';
+      error = null;
+      status = 'Confidential pastoral intake. No payment fields. Not 911.';
+      return view();
+    },
+    async submitPastoral() {
+      return run(async () => {
+        const text = String(pastoralNotes || '').trim();
+        if (!text) throw new Error('Describe the request before submitting.');
+        const category = PASTORAL_CATEGORY[pastoralKind];
+        if (!category) throw new Error('Pastoral kind is invalid.');
+        route = 'pastoral-request';
+        const created = rejectPastoralPromise(await client.createPastoralRequest({
+          requestId: newRequestId('ofr'),
+          category,
+          summary: text
+        }));
+        pastoralNotes = '';
+        const listed = await client.listPastoralRequests();
+        pastoralRequests = Array.isArray(listed.items) ? listed.items : [created];
+        if (listed.dispatch || listed.payment_fields || listed.donation_prerequisite) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        selectedPastoral = rejectPastoralPromise(await client.getPastoralRequest(created.request_id));
+        route = 'pastoral-request';
+        phase = 'success';
+        status = 'Pastoral request submitted for human routing. No payment. Not dispatched.';
+      });
+    },
+    async openPastoralRequest(requestId) {
+      return run(async () => {
+        route = 'pastoral-request';
+        const value = requestId == null
+          ? String(selectedPastoral?.request_id || '').trim()
+          : String(requestId || '').trim();
+        if (!value) {
+          selectedPastoral = null;
+          phase = 'empty';
+          status = 'Submit a pastoral request first.';
+          return;
+        }
+        selectedPastoral = rejectPastoralPromise(await client.getPastoralRequest(value));
+        route = 'pastoral-request';
+        phase = selectedPastoral?.request_id ? 'success' : 'empty';
+        status = selectedPastoral?.request_id
+          ? 'Pastoral request. Human routing. No payment fields.'
+          : 'Submit a pastoral request first.';
+      });
+    },
+    async openPastoralList() {
+      return run(async () => {
+        route = 'pastoral';
+        const listed = await client.listPastoralRequests();
+        pastoralRequests = Array.isArray(listed.items) ? listed.items : [];
+        if (listed.dispatch || listed.payment_fields || listed.donation_prerequisite) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        phase = pastoralRequests.length ? 'success' : 'empty';
+        status = pastoralRequests.length
+          ? 'Pastoral requests. Human routing. No payment.'
+          : 'Describe pastoral help. This is not 911 and has no payment fields.';
+      });
+    },
+    async openResources() {
+      return run(async () => {
+        route = 'resources';
+        const slug = selectedParish?.public_slug || 'local-sandbox-parish';
+        const listed = rejectLegalResource(await client.listResources(slug));
+        resources = Array.isArray(listed.items) ? listed.items : [];
+        phase = resources.length ? 'success' : 'empty';
+        status = listed.notice
+          || (resources.length
+            ? `${resourceKind} selector. Informational parish notices only.`
+            : 'No informational parish notice is published yet.');
+      });
+    },
+    async openResource(resourceId) {
+      return run(async () => {
+        route = 'resource';
+        const value = resourceId == null
+          ? String(selectedResource?.resource_id || selectedResource?.post_id || '').trim()
+          : String(resourceId || '').trim();
+        if (!value) {
+          selectedResource = null;
+          phase = 'empty';
+          status = 'Choose an informational parish notice first.';
+          return;
+        }
+        selectedResource = rejectLegalResource(await client.getResource(value));
+        route = 'resource';
+        phase = selectedResource?.resource_id || selectedResource?.post_id ? 'success' : 'empty';
+        status = selectedResource?.resource_id || selectedResource?.post_id
+          ? 'Informational parish notice. Not a legal or cemetery product.'
+          : 'Choose an informational parish notice first.';
+      });
+    },
+    async openPreferences() {
+      return run(async () => {
+        route = 'preferences';
+        preferences = rejectPublicHomeParish(rejectCharged(await client.getPreferences()));
+        if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');
+        phase = preferences.home_parish_id ? 'success' : 'empty';
+        status = preferences.home_parish_id
+          ? 'Privacy stays PRIVATE. Home parish is a preference, not canonical registration. No live email.'
+          : 'Save a home parish first. Visibility stays PRIVATE.';
+      });
     },
     async submitGiveIntent() {
       return run(async () => {

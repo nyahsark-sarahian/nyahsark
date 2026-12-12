@@ -795,6 +795,117 @@ async function handleOffertory(DB, request, url) {
       throw error;
     }
   }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/preferences') {
+    const actor = memberActor(request);
+    const prefs = await getOffertoryHomeParish(DB, actor.subject);
+    return json({
+      ...prefs,
+      live_email: false,
+      notification_channel: 'IN_APP',
+      grants_staff_access: false,
+      canonical_registration: false,
+      charged: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/pastoral/requests') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const created = await createMyWorksPastoralRequest(DB, {
+      requestId: body.request_id,
+      requesterSubject: actor.subject,
+      category: body.category,
+      forSelf: body.for_self !== false,
+      authorityNote: body.for_self === false ? body.authority_note : undefined,
+      summary: body.summary
+    }, actor);
+    return json({
+      ...created,
+      payment_fields: false,
+      donation_prerequisite: false,
+      dispatch: false,
+      routing: 'HUMAN',
+      charged: false,
+      live_email: false
+    }, created.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/pastoral/requests') {
+    const actor = memberActor(request);
+    const listed = await listMyWorksPastoralRequests(DB, actor.subject, actor);
+    return json({
+      ...listed,
+      payment_fields: false,
+      donation_prerequisite: false,
+      dispatch: false,
+      routing: 'HUMAN',
+      charged: false,
+      live_email: false,
+      items: listed.items.map((item) => ({
+        ...item,
+        payment_fields: false,
+        donation_prerequisite: false,
+        dispatch: false,
+        routing: 'HUMAN',
+        charged: false,
+        live_email: false
+      }))
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const pastoralGet = /^\/api\/offertory\/pastoral\/requests\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && pastoralGet) {
+    const actor = memberActor(request);
+    const record = await getMyWorksPastoralRequest(DB, decodeURIComponent(pastoralGet[1]), actor);
+    return json({
+      ...record,
+      payment_fields: false,
+      donation_prerequisite: false,
+      dispatch: false,
+      routing: 'HUMAN',
+      charged: false,
+      live_email: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/resources') {
+    memberActor(request);
+    const slug = url.searchParams.get('parish') || 'local-sandbox-parish';
+    const listed = await getPublicParishPosts(DB, slug);
+    return json({
+      parish_slug: listed.parish_slug,
+      parish_name: listed.parish_name,
+      legal_product: false,
+      cemetery_reservation: false,
+      live_email: false,
+      charged: false,
+      notice: 'Informational parish notices only. Not a legal, estate, or cemetery reservation product.',
+      items: listed.items.map((item) => ({
+        ...item,
+        legal_product: false,
+        cemetery_reservation: false,
+        live_email: false
+      }))
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const resourceGet = /^\/api\/offertory\/resources\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && resourceGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,post_type,title,body,event_date,start_minute
+       FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
+    ).bind(decodeURIComponent(resourceGet[1])).first();
+    if (!row) throw new HttpError(404, 'Parish resource not found');
+    return json({
+      resource_id: row.id,
+      post_id: row.id,
+      post_type: row.post_type,
+      title: row.title,
+      body: row.body,
+      event_date: row.event_date ?? null,
+      start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      legal_product: false,
+      cemetery_reservation: false,
+      live_email: false,
+      charged: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   return null;
 }
 
@@ -1160,6 +1271,74 @@ async function handleRosary(DB, request, url) {
     }, actor);
     return json({...joined, hardware: false, individual_enumeration: false}, joined.idempotent ? 200 : 201);
   }
+  if (request.method === 'POST' && url.pathname === '/api/rosary/memorial-intents') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const fund = await DB.prepare(
+      `SELECT f.id FROM offertory_funds f
+       JOIN offertory_parishes p ON p.id=f.parish_id
+       WHERE f.status='ACTIVE' AND p.giving_eligible=1
+       ORDER BY f.created_at ASC,f.id ASC LIMIT 1`
+    ).first();
+    if (!fund) throw new HttpError(409, 'No giving-eligible Offertory fund is recorded');
+    const created = await createOffertoryDonationIntent(DB, {
+      requestId: body.request_id,
+      fundId: fund.id,
+      amountCents: Number.isSafeInteger(body.amount_cents) ? body.amount_cents : 100,
+      visibility: 'NAMED'
+    }, actor);
+    return json({
+      ...created,
+      memorial_handoff: true,
+      charged: false,
+      payment_attempted: false,
+      live_email: false,
+      hardware: false
+    }, created.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/rosary/memorial-intents') {
+    const actor = memberActor(request);
+    const listed = await listOffertoryDonationIntents(DB, actor.subject);
+    return json({
+      memorial_handoff: true,
+      charged: false,
+      live_email: false,
+      hardware: false,
+      items: listed.items.map((item) => ({
+        ...item,
+        memorial_id: item.intent_id,
+        memorial_handoff: true,
+        charged: false,
+        live_email: false
+      }))
+    });
+  }
+  const memorialGet = /^\/api\/rosary\/memorial-intents\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && memorialGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,parish_id,fund_id,donor_reference,visibility,amount_cents,currency_code,status,payment_attempted,created_at
+       FROM offertory_donation_intents WHERE id=? AND donor_subject=?`
+    ).bind(decodeURIComponent(memorialGet[1]), actor.subject).first();
+    if (!row) throw new HttpError(404, 'Memorial handoff not found');
+    return json({
+      memorial_id: row.id,
+      intent_id: row.id,
+      parish_id: row.parish_id,
+      fund_id: row.fund_id,
+      donor_reference: row.donor_reference,
+      visibility: row.visibility,
+      amount_cents: Number(row.amount_cents),
+      currency_code: row.currency_code,
+      status: row.status,
+      payment_attempted: Number(row.payment_attempted) === 1,
+      memorial_handoff: true,
+      charged: false,
+      live_email: false,
+      hardware: false,
+      created_at: Number(row.created_at)
+    });
+  }
   return null;
 }
 
@@ -1368,6 +1547,50 @@ async function handleMyWorks(DB, request, url) {
       dispatch: false
     });
   }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/events') {
+    memberActor(request);
+    const rows = await DB.prepare(
+      `SELECT id,post_type,title,body,event_date,start_minute
+       FROM offertory_parish_posts
+       WHERE status='PUBLISHED' AND post_type IN ('EVENT','ANNOUNCEMENT')
+       ORDER BY event_date,created_at DESC,id`
+    ).all();
+    return json({
+      dispatch: false,
+      live_email: false,
+      items: (rows?.results || []).map((row) => ({
+        event_id: row.id,
+        post_id: row.id,
+        post_type: row.post_type,
+        title: row.title,
+        body: row.body,
+        event_date: row.event_date ?? null,
+        start_minute: row.start_minute == null ? null : Number(row.start_minute),
+        dispatch: false,
+        live_email: false
+      }))
+    });
+  }
+  const eventGet = /^\/api\/myworks\/events\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && eventGet) {
+    memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,post_type,title,body,event_date,start_minute
+       FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
+    ).bind(decodeURIComponent(eventGet[1])).first();
+    if (!row) throw new HttpError(404, 'Parish event not found');
+    return json({
+      event_id: row.id,
+      post_id: row.id,
+      post_type: row.post_type,
+      title: row.title,
+      body: row.body,
+      event_date: row.event_date ?? null,
+      start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      dispatch: false,
+      live_email: false
+    });
+  }
   const testimonyGet = /^\/api\/myworks\/testimonies\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && testimonyGet) {
     memberActor(request);
@@ -1429,6 +1652,19 @@ async function handleParish(DB, request, url, seedData) {
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/mine') {
     const actor = memberActor(request);
     return json(await listMineAssistance(DB, actor.subject));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/parish-assistance/preferences') {
+    const actor = memberActor(request);
+    const mine = await listMineAssistance(DB, actor.subject);
+    return json({
+      account_subject: actor.subject,
+      language: 'en',
+      notification_channel: 'IN_APP_QUEUED',
+      live_email: false,
+      emergency: false,
+      aid_promised: false,
+      request_count: mine.items.length
+    });
   }
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/queue') {
     memberActor(request);

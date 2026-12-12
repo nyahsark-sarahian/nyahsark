@@ -83,6 +83,12 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /openService/);
   assert.match(app, /Open budget year/);
   assert.match(app, /Open Mass or confession time/);
+  assert.match(app, /Pastoral intake/);
+  assert.match(app, /Parish resources/);
+  assert.match(app, /Privacy preferences/);
+  assert.match(app, /openPastoralRequest/);
+  assert.match(app, /openResource/);
+  assert.match(app, /Reload privacy preferences/);
   assert.match(notice, /not listed, linked, or advertised on nyahsark.com/);
   assert.equal(/itunes\.apple\.com|play\.google\.com|eas submit/.test(app + json), false);
   const config = JSON.parse(json);
@@ -129,6 +135,9 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Reload capability/);
   assert.match(rosary, /openDevice/);
   assert.match(rosary, /Reload device/);
+  assert.match(rosary, /Memorial handoff/);
+  assert.match(rosary, /openMemorial/);
+  assert.match(rosary, /Reload memorial handoff/);
   assert.match(myworks, /openProfile/);
   assert.match(myworks, /Reload lay profile/);
   assert.match(myworks, /openPriestReview/);
@@ -150,6 +159,9 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /Reload intention/);
   assert.match(myworks, /Open private prayer intention/);
   assert.match(myworks, /refreshHome/);
+  assert.match(myworks, /Parish events/);
+  assert.match(myworks, /openEvent/);
+  assert.match(myworks, /Reload parish activity/);
   assert.equal(myworks.includes('shell.openHome()'), false);
   assert.match(parish, /Decline first proposed assignment/);
   assert.match(parish, /Assign first open request/);
@@ -182,6 +194,9 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Reload accommodation/);
   assert.match(parish, /Reload triage/);
   assert.match(parish, /Open queued notice/);
+  assert.match(parish, /Notification settings/);
+  assert.match(parish, /openSettings/);
+  assert.match(parish, /Reload notification settings/);
   assert.equal(parish.includes('shell.openHome()'), false);
   assert.match(parish, /Propose appointment/);
   assert.equal(/itunes\.apple\.com|play\.google\.com/.test(rosary + myworks + parish), false);

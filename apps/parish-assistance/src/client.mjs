@@ -29,6 +29,9 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     listMine() {
       return json('/api/parish-assistance/mine');
     },
+    getPreferences() {
+      return json('/api/parish-assistance/preferences');
+    },
     ministerQueue() {
       return json('/api/parish-assistance/queue');
     },

@@ -171,6 +171,36 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     },
     getStatement(reference, year = 2026) {
       return json(`/api/offertory/statements/${encodeURIComponent(reference)}?year=${encodeURIComponent(String(year))}`);
+    },
+    getPreferences() {
+      return json('/api/offertory/preferences');
+    },
+    listPastoralRequests() {
+      return json('/api/offertory/pastoral/requests');
+    },
+    getPastoralRequest(requestId) {
+      return json(`/api/offertory/pastoral/requests/${encodeURIComponent(requestId)}`);
+    },
+    createPastoralRequest({requestId, category, summary, forSelf = true, authorityNote}) {
+      const body = {
+        request_id: requestId,
+        category,
+        summary,
+        for_self: forSelf !== false
+      };
+      if (forSelf === false && authorityNote) body.authority_note = authorityNote;
+      return json('/api/offertory/pastoral/requests', {
+        method: 'POST',
+        body: JSON.stringify(body)
+      });
+    },
+    listResources(parishSlug = '') {
+      const slug = String(parishSlug || '').trim();
+      const suffix = slug ? `?parish=${encodeURIComponent(slug)}` : '';
+      return json(`/api/offertory/resources${suffix}`);
+    },
+    getResource(resourceId) {
+      return json(`/api/offertory/resources/${encodeURIComponent(resourceId)}`);
     }
   };
 }

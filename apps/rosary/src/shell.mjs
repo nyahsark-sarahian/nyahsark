@@ -105,6 +105,8 @@ export function createRosaryShell({session, client} = {}) {
   let selectedCapability = null;
   let selectedDevice = null;
   let groupName = 'Local prayer circle';
+  let memorials = [];
+  let selectedMemorial = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -124,6 +126,8 @@ export function createRosaryShell({session, client} = {}) {
       case 'capabilities': return 'No lighting-off capability is recorded.';
       case 'capability': return 'Choose a recorded capability first.';
       case 'device': return 'Choose a recorded device first.';
+      case 'memorials': return 'No Offertory memorial handoff is recorded yet.';
+      case 'memorial': return 'Record an uncharged memorial handoff first.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -142,6 +146,8 @@ export function createRosaryShell({session, client} = {}) {
     capabilities = [];
     selectedCapability = null;
     selectedDevice = null;
+    memorials = [];
+    selectedMemorial = null;
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -183,6 +189,8 @@ export function createRosaryShell({session, client} = {}) {
       capabilities,
       selectedCapability,
       selectedDevice,
+      memorials,
+      selectedMemorial,
       groupName,
       emptyLabel: emptyLabel(),
       hardware: {
@@ -738,6 +746,61 @@ export function createRosaryShell({session, client} = {}) {
         const cap = (caps.items || []).find((item) => item.pairing_supported && item.lighting_supported);
         if (!cap) throw new Error('No lighting-supported capability is recorded.');
         throw new Error('Rosary app refused a hardware lighting claim.');
+      });
+    },
+    async openMemorials() {
+      return run(async () => {
+        route = 'memorials';
+        const listed = await client.listMemorials();
+        memorials = Array.isArray(listed.items) ? listed.items : [];
+        if (listed.charged || listed.live_email || listed.hardware) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        phase = memorials.length ? 'success' : 'empty';
+        status = memorials.length
+          ? 'Uncharged Offertory memorial handoff. No payment is attempted.'
+          : 'No Offertory memorial handoff is recorded yet.';
+      });
+    },
+    async submitMemorial() {
+      return run(async () => {
+        route = 'memorial';
+        const created = await client.createMemorial({requestId: newRequestId('ros')});
+        if (created.charged || created.payment_attempted || created.live_email || created.hardware) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        const listed = await client.listMemorials();
+        memorials = Array.isArray(listed.items) ? listed.items : [];
+        selectedMemorial = await client.getMemorial(created.memorial_id || created.intent_id);
+        if (selectedMemorial.charged || selectedMemorial.live_email || selectedMemorial.hardware) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        route = 'memorial';
+        phase = 'success';
+        status = 'Uncharged Offertory memorial handoff. Dedication stays private. Nothing was charged.';
+      });
+    },
+    async openMemorial(memorialId) {
+      return run(async () => {
+        route = 'memorial';
+        const value = memorialId == null
+          ? String(selectedMemorial?.memorial_id || selectedMemorial?.intent_id || '').trim()
+          : String(memorialId || '').trim();
+        if (!value) {
+          selectedMemorial = null;
+          phase = 'empty';
+          status = 'Record an uncharged memorial handoff first.';
+          return;
+        }
+        selectedMemorial = await client.getMemorial(value);
+        if (selectedMemorial.charged || selectedMemorial.live_email || selectedMemorial.hardware) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        route = 'memorial';
+        phase = selectedMemorial?.memorial_id || selectedMemorial?.intent_id ? 'success' : 'empty';
+        status = selectedMemorial?.memorial_id || selectedMemorial?.intent_id
+          ? 'Uncharged Offertory memorial handoff. No payment is attempted.'
+          : 'Record an uncharged memorial handoff first.';
       });
     },
     resumePray() {

@@ -88,6 +88,7 @@ export default function App() {
             <PrimaryButton label="Mercy opportunities" onPress={() => run(() => shell.openOpportunities())} />
             <PrimaryButton label="Reload profile" onPress={() => run(() => shell.refreshProfile())} />
             <PrimaryButton label="Learn" onPress={() => run(() => shell.openLearn())} />
+            <PrimaryButton label="Parish events" onPress={() => run(() => shell.openEvents())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -438,6 +439,46 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All testimonies" onPress={() => run(() => shell.openTestimonies())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'events' ? (
+          <>
+            <Body>Published parish activities and ministry announcements.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.events || []).map((item) => (
+              <Card
+                key={item.event_id}
+                title={item.title}
+                meta={`${item.post_type} · dispatch: false`}
+                onPress={() => run(() => shell.openEvent(item.event_id))}
+                accessibilityHint="Open parish activity"
+              />
+            ))}
+            <PrimaryButton label="Reload parish events" onPress={() => run(() => shell.openEvents())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'event' ? (
+          <>
+            <Body>Published parish activity. Not dispatched.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedEvent ? (
+              <Card
+                title={view.selectedEvent.title}
+                meta={`${view.selectedEvent.post_type} · ${view.selectedEvent.body || ''} · live email: false`}
+              />
+            ) : null}
+            {view.selectedEvent?.event_id ? (
+              <PrimaryButton
+                label="Reload parish activity"
+                onPress={() => run(() => shell.openEvent(view.selectedEvent.event_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All parish events" onPress={() => run(() => shell.openEvents())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}

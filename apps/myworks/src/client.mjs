@@ -95,6 +95,12 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     },
     getTestimony(testimonyId) {
       return json(`/api/myworks/testimonies/${encodeURIComponent(testimonyId)}`);
+    },
+    listEvents() {
+      return json('/api/myworks/events');
+    },
+    getEvent(eventId) {
+      return json(`/api/myworks/events/${encodeURIComponent(eventId)}`);
     }
   };
 }

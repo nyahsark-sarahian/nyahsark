@@ -343,6 +343,26 @@ test('MyWorks expired session returns to sign-in', async () => {
   assert.equal(expired.selectedIntention, null);
 });
 
+test('MyWorks events list published parish activities', async () => {
+  const {api, shell} = await live();
+  try {
+    shell.setDisplayName('Pat');
+    await shell.signIn();
+    const listed = await shell.openEvents();
+    assert.equal(listed.route, 'events');
+    assert.equal(listed.phase, 'success');
+    assert.ok(listed.events.length >= 1);
+    assert.equal(listed.dispatch, false);
+    const opened = await shell.openEvent(listed.events[0].event_id);
+    assert.equal(opened.route, 'event');
+    assert.equal(opened.selectedEvent.dispatch, false);
+    const empty = await shell.openEvent('');
+    assert.equal(empty.phase, 'empty');
+  } finally {
+    api.close();
+  }
+});
+
 test('MyWorks intention screen refuses public privacy', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

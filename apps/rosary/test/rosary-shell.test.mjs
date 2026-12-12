@@ -391,6 +391,27 @@ test('Rosary expired session returns to sign-in', async () => {
   assert.equal(expired.account, null);
 });
 
+test('Rosary memorial handoff records an uncharged Offertory intent', async () => {
+  const {api, shell} = await live();
+  try {
+    shell.setDisplayName('Maria');
+    await shell.signIn();
+    const empty = await shell.openMemorials();
+    assert.equal(empty.route, 'memorials');
+    const recorded = await shell.submitMemorial();
+    assert.equal(recorded.route, 'memorial');
+    assert.equal(recorded.phase, 'success');
+    assert.equal(recorded.selectedMemorial.charged, false);
+    assert.equal(recorded.selectedMemorial.memorial_handoff, true);
+    const reloaded = await shell.openMemorial(recorded.selectedMemorial.memorial_id);
+    assert.equal(reloaded.selectedMemorial.memorial_id, recorded.selectedMemorial.memorial_id);
+    const blank = await shell.openMemorial('');
+    assert.equal(blank.phase, 'empty');
+  } finally {
+    api.close();
+  }
+});
+
 test('Rosary live session screen refuses individual names', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

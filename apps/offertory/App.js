@@ -73,6 +73,9 @@ export default function App() {
             <PrimaryButton label="Recurring plans" onPress={() => run(() => shell.openPlans())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Named intents" onPress={() => run(() => shell.openIntents())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Giving history" onPress={() => run(() => shell.openHistory())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Pastoral intake" onPress={() => setView({...shell.openPastoral()})} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Parish resources" onPress={() => run(() => shell.openResources())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Privacy preferences" onPress={() => run(() => shell.openPreferences())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"
@@ -634,6 +637,126 @@ export default function App() {
             {view.selectedParish ? (
               <PrimaryButton label="Give again" onPress={() => setView({...shell.backToGive()})} />
             ) : null}
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'pastoral' ? (
+          <>
+            <Body>Confidential pastoral intake. No payment fields. Not 911.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.pastoralKinds || []).map((kind) => (
+              <Card
+                key={kind}
+                title={kind === 'PASTORAL' ? 'Pastoral assistance' : 'Sacramental assistance'}
+                meta={kind === view.pastoralKind ? 'Selected' : 'Tap to select'}
+                onPress={() => setView({...shell.setPastoralKind(kind)})}
+                accessibilityHint="Select pastoral kind"
+              />
+            ))}
+            <Field
+              label="Request notes"
+              value={view.pastoralNotes}
+              onChangeText={(value) => setView({...shell.setPastoralNotes(value)})}
+              placeholder="Minimal context. No confession content."
+            />
+            <PrimaryButton label="Submit pastoral request" onPress={() => run(() => shell.submitPastoral())} disabled={view.phase === 'loading'} />
+            {(view.pastoralRequests || []).map((item) => (
+              <Card
+                key={item.request_id}
+                title={item.category}
+                meta={`${item.status} · payment: false · ${item.summary}`}
+                onPress={() => run(() => shell.openPastoralRequest(item.request_id))}
+                accessibilityHint="Open pastoral request"
+              />
+            ))}
+            <PrimaryButton label="Reload pastoral requests" onPress={() => run(() => shell.openPastoralList())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'pastoral-request' ? (
+          <>
+            <Body>Pastoral request. Human routing. No payment.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedPastoral ? (
+              <Card
+                title={view.selectedPastoral.category}
+                meta={`${view.selectedPastoral.status} · dispatch: false · payment fields: false`}
+              />
+            ) : null}
+            {view.selectedPastoral?.request_id ? (
+              <PrimaryButton
+                label="Reload pastoral request"
+                onPress={() => run(() => shell.openPastoralRequest(view.selectedPastoral.request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Pastoral intake" onPress={() => run(() => shell.openPastoralList())} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'resources' ? (
+          <>
+            <Body>Informational parish notices. Not a legal or cemetery product.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.resourceKinds || []).map((kind) => (
+              <Card
+                key={kind}
+                title={kind}
+                meta={kind === view.resourceKind ? 'Selected resource kind' : 'Tap to select'}
+                onPress={() => setView({...shell.setResourceKind(kind)})}
+                accessibilityHint="Select resource kind"
+              />
+            ))}
+            {(view.resources || []).map((item) => (
+              <Card
+                key={item.resource_id || item.post_id}
+                title={item.title}
+                meta={`${item.post_type} · legal: false`}
+                onPress={() => run(() => shell.openResource(item.resource_id || item.post_id))}
+                accessibilityHint="Open informational parish notice"
+              />
+            ))}
+            <PrimaryButton label="Reload parish resources" onPress={() => run(() => shell.openResources())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'resource' ? (
+          <>
+            <Body>Informational parish notice. Not a legal product.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedResource ? (
+              <Card
+                title={view.selectedResource.title}
+                meta={`${view.selectedResource.post_type} · ${view.selectedResource.body || ''} · cemetery reservation: false`}
+              />
+            ) : null}
+            {view.selectedResource?.resource_id || view.selectedResource?.post_id ? (
+              <PrimaryButton
+                label="Reload parish notice"
+                onPress={() => run(() => shell.openResource(view.selectedResource.resource_id || view.selectedResource.post_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="Parish resources" onPress={() => run(() => shell.openResources())} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'preferences' ? (
+          <>
+            <Body>Communication and privacy preferences. Visibility stays PRIVATE.</Body>
+            <Muted>{view.status}</Muted>
+            {view.preferences ? (
+              <Card
+                title={view.preferences.parish_name || 'No home parish'}
+                meta={`Privacy: ${view.preferences.privacy_visibility} · canonical: false · live email: false`}
+              />
+            ) : null}
+            <PrimaryButton label="Reload privacy preferences" onPress={() => run(() => shell.openPreferences())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

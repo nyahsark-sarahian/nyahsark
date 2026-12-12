@@ -26,6 +26,7 @@ export function createParishAssistanceShell({session, client} = {}) {
   let selectedNotice = null;
   let selectedStatusEvent = null;
   let selectedAssignment = null;
+  let preferences = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -55,6 +56,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'accommodation': return 'Submit an accommodation request first.';
       case 'triage': return 'Submit a need for human triage. No aid promised.';
       case 'referral': return 'Create a human referral first.';
+      case 'settings': return 'Sign in to load notification preferences. Email stays queued.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -79,6 +81,7 @@ export function createParishAssistanceShell({session, client} = {}) {
     selectedStatusEvent = null;
     selectedAssignment = null;
     selectedCategory = null;
+    preferences = null;
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -117,6 +120,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       selectedNotice,
       selectedStatusEvent,
       selectedAssignment,
+      preferences,
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -840,6 +844,21 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = notices.some((item) => item.channel === 'EMAIL_QUEUED')
           ? 'Notices include EMAIL_QUEUED. No live email was sent.'
           : 'Open request. Assign from the queue. Email stays queued.';
+      });
+    },
+    async openSettings() {
+      return run(async () => {
+        route = 'settings';
+        preferences = await client.getPreferences();
+        if (preferences.live_email || preferences.emergency || preferences.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        const mine = await client.listMine();
+        requests = Array.isArray(mine.items) ? mine.items : [];
+        phase = preferences?.account_subject ? 'success' : 'empty';
+        status = preferences?.notification_channel === 'IN_APP_QUEUED'
+          ? 'Notification channel is IN_APP_QUEUED. No live email. Not 911.'
+          : 'Privacy and notification preferences. Email stays queued.';
       });
     },
     openTriage() {

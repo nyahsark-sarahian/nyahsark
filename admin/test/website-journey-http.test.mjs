@@ -13400,6 +13400,299 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       provenance_label: 'Diocesan archive gift 1890'
     }
   })).response.status, 404);
+  const vacantLanguageHttp = await call(env, '/api/app/language-preservation/resources', {token: buyer.token});
+  assert.equal(vacantLanguageHttp.response.status, 200);
+  assert.equal(vacantLanguageHttp.payload.state, 'empty');
+  assert.equal(vacantLanguageHttp.payload.public_default, false);
+  assert.equal(vacantLanguageHttp.payload.vault_bytes, false);
+  assert.equal((await call(env, '/api/app/language-preservation/resources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-lan-res-000000003',
+      public_slug: 'buyer-chant-http',
+      title: 'Buyer cannot preserve',
+      language_code: 'la',
+      dialect_label: 'Ecclesiastical Latin',
+      provenance_label: 'Parish choir archive',
+      rights_label: 'Community rights cleared',
+      speaker_consent: true,
+      classification_label: 'Liturgical text',
+      sensitivity_label: 'Community'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/language-preservation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-res-000000002',
+      public_slug: 'public-chant-http',
+      title: 'Public default is refused',
+      language_code: 'la',
+      dialect_label: 'Ecclesiastical Latin',
+      provenance_label: 'Parish choir archive',
+      rights_label: 'Community rights cleared',
+      speaker_consent: true,
+      classification_label: 'Liturgical text',
+      sensitivity_label: 'Community',
+      public_default: true
+    }
+  })).response.status, 400);
+  const languageResourceHttp = await call(env, '/api/app/language-preservation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-res-000000001',
+      public_slug: 'latin-chant-http',
+      title: 'Latin chant text',
+      language_code: 'la',
+      dialect_label: 'Ecclesiastical Latin',
+      provenance_label: 'Parish choir archive',
+      rights_label: 'Community rights cleared',
+      speaker_consent: true,
+      classification_label: 'Liturgical text',
+      sensitivity_label: 'Community'
+    }
+  });
+  assert.equal(languageResourceHttp.response.status, 201);
+  assert.equal(languageResourceHttp.payload.public_default, false);
+  assert.match(languageResourceHttp.payload.resource_id, /^lan-res-/);
+  const languageResourceReplay = await call(env, '/api/app/language-preservation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-res-000000001',
+      public_slug: 'latin-chant-http',
+      title: 'Latin chant text',
+      language_code: 'la',
+      dialect_label: 'Ecclesiastical Latin',
+      provenance_label: 'Parish choir archive',
+      rights_label: 'Community rights cleared',
+      speaker_consent: true,
+      classification_label: 'Liturgical text',
+      sensitivity_label: 'Community'
+    }
+  });
+  assert.equal(languageResourceReplay.response.status, 200);
+  assert.equal(languageResourceReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/language-preservation/resource?resource_id=${languageResourceHttp.payload.resource_id}`,
+    {token: buyer.token}
+  )).payload.provenance_label, 'Parish choir archive');
+  assert.equal('provenance_label' in (await call(env, '/api/app/language-preservation/resources', {token: buyer.token})).payload.items[0], false);
+  const languagePublicationHttp = await call(env, '/api/app/language-preservation/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-pub-000000001',
+      resource_id: languageResourceHttp.payload.resource_id,
+      script_label: 'Latin',
+      transcript_or_captions: 'Sample caption set',
+      coverage_honesty_note: 'Partial dialect coverage only',
+      access_mode: 'PUBLIC_APPROVED'
+    }
+  });
+  assert.equal(languagePublicationHttp.response.status, 201);
+  assert.equal(languagePublicationHttp.payload.status, 'APPROVED');
+  assert.match(languagePublicationHttp.payload.publication_id, /^lan-pub-/);
+  const languagePublicationReplay = await call(env, '/api/app/language-preservation/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-pub-000000001',
+      resource_id: languageResourceHttp.payload.resource_id,
+      script_label: 'Latin',
+      transcript_or_captions: 'Sample caption set',
+      coverage_honesty_note: 'Partial dialect coverage only',
+      access_mode: 'PUBLIC_APPROVED'
+    }
+  });
+  assert.equal(languagePublicationReplay.response.status, 200);
+  assert.equal(languagePublicationReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/language-preservation/publication?publication_id=${languagePublicationHttp.payload.publication_id}`,
+    {token: buyer.token}
+  )).payload.transcript_or_captions, 'Sample caption set');
+  assert.equal('transcript_or_captions' in (await call(env, '/api/app/language-preservation/publications', {token: buyer.token})).payload.items[0], false);
+  const restrictedLanguageHttp = await call(env, '/api/app/language-preservation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-res-000000008',
+      public_slug: 'restricted-chant-http',
+      title: 'Restricted chant text',
+      language_code: 'la',
+      dialect_label: 'Ecclesiastical Latin',
+      provenance_label: 'Community archive',
+      rights_label: 'Community rights cleared',
+      speaker_consent: true,
+      classification_label: 'Liturgical text',
+      sensitivity_label: 'Community'
+    }
+  });
+  const restrictedPublicationHttp = await call(env, '/api/app/language-preservation/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-pub-000000002',
+      resource_id: restrictedLanguageHttp.payload.resource_id,
+      script_label: 'Latin',
+      transcript_or_captions: 'Restricted caption set',
+      coverage_honesty_note: 'Community access only',
+      access_mode: 'COMMUNITY_RESTRICTED'
+    }
+  });
+  assert.equal((await call(
+    env,
+    `/api/app/language-preservation/publication?publication_id=${restrictedPublicationHttp.payload.publication_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  const languageContributionHttp = await call(env, '/api/app/language-preservation/contributions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-lan-ctr-000000001',
+      public_slug: 'dialect-clip-http',
+      material_summary: 'Family oral history notes',
+      authority_label: 'Family steward',
+      provenance_label: 'Recorded 2024 with consent',
+      consent_given: true,
+      desired_access_label: 'Community restricted'
+    }
+  });
+  assert.equal(languageContributionHttp.response.status, 201);
+  assert.equal(languageContributionHttp.payload.status, 'SUBMITTED');
+  assert.match(languageContributionHttp.payload.contribution_id, /^lan-ctr-/);
+  const languageContributionReplay = await call(env, '/api/app/language-preservation/contributions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-lan-ctr-000000001',
+      public_slug: 'dialect-clip-http',
+      material_summary: 'Family oral history notes',
+      authority_label: 'Family steward',
+      provenance_label: 'Recorded 2024 with consent',
+      consent_given: true,
+      desired_access_label: 'Community restricted'
+    }
+  });
+  assert.equal(languageContributionReplay.response.status, 200);
+  assert.equal(languageContributionReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/language-preservation/contribution?contribution_id=${languageContributionHttp.payload.contribution_id}`,
+    {token: buyer.token}
+  )).payload.material_summary, 'Family oral history notes');
+  assert.equal('material_summary' in (await call(env, '/api/app/language-preservation/contributions', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/language-preservation/reviews', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-lan-rev-000000003',
+      contribution_id: languageContributionHttp.payload.contribution_id,
+      decision: 'APPROVE',
+      rights_reviewed: true,
+      fluent_language_reviewed: true,
+      community_reviewed: true,
+      note_text: 'Buyer cannot review'
+    }
+  })).response.status, 403);
+  const languageReviewHttp = await call(env, '/api/app/language-preservation/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-rev-000000001',
+      contribution_id: languageContributionHttp.payload.contribution_id,
+      decision: 'APPROVE',
+      rights_reviewed: true,
+      fluent_language_reviewed: true,
+      community_reviewed: true,
+      note_text: 'Approved for preservation'
+    }
+  });
+  assert.equal(languageReviewHttp.response.status, 201);
+  assert.equal(languageReviewHttp.payload.status, 'RECORDED');
+  assert.match(languageReviewHttp.payload.review_id, /^lan-rev-/);
+  assert.equal((await call(
+    env,
+    `/api/app/language-preservation/review?review_id=${languageReviewHttp.payload.review_id}`,
+    {token: ownerToken}
+  )).payload.note_text, 'Approved for preservation');
+  assert.equal((await call(
+    env,
+    `/api/app/language-preservation/review?review_id=${languageReviewHttp.payload.review_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-res-000000004',
+      public_slug: 'photo-chant-http',
+      title: 'Photo is refused',
+      language_code: 'la',
+      dialect_label: 'Ecclesiastical Latin',
+      provenance_label: 'Parish choir archive',
+      rights_label: 'Community rights cleared',
+      speaker_consent: true,
+      classification_label: 'Liturgical text',
+      sensitivity_label: 'Community',
+      photo: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-res-000000005',
+      public_slug: 'hebrew-chant-http',
+      title: 'Hebrew is refused',
+      language_code: 'la',
+      dialect_label: 'Ecclesiastical Latin',
+      provenance_label: 'Parish choir archive',
+      rights_label: 'Community rights cleared',
+      speaker_consent: true,
+      classification_label: 'Liturgical text',
+      sensitivity_label: 'Community',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/language-preservation/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-res-000000006',
+      public_slug: 'confession-chant-http',
+      title: 'This records a confession of a living person.',
+      language_code: 'la',
+      dialect_label: 'Ecclesiastical Latin',
+      provenance_label: 'Parish choir archive',
+      rights_label: 'Community rights cleared',
+      speaker_consent: true,
+      classification_label: 'Liturgical text',
+      sensitivity_label: 'Community'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/resource', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/resource?resource_id=lan-res-missing-resource-0002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/resources?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lan-res-000000010',
+      public_slug: 'extra-chant-http',
+      title: 'Extra query is refused.',
+      language_code: 'la',
+      dialect_label: 'Ecclesiastical Latin',
+      provenance_label: 'Parish choir archive',
+      rights_label: 'Community rights cleared',
+      speaker_consent: true,
+      classification_label: 'Liturgical text',
+      sensitivity_label: 'Community'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

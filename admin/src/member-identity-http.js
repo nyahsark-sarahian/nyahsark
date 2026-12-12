@@ -712,6 +712,18 @@ import {
   listMemberManuscriptWorks,
   recordMemberManuscriptTranscription,
   verifyMemberManuscriptTranscription,
+  getMemberLanguageContribution,
+  getMemberLanguagePublication,
+  getMemberLanguageResource,
+  getMemberLanguageReview,
+  listMemberLanguageContributions,
+  listMemberLanguagePublications,
+  listMemberLanguageResources,
+  listMemberLanguageReviews,
+  preserveMemberLanguageResource,
+  publishMemberLanguageResourceAccess,
+  reviewMemberLanguageContribution,
+  submitMemberLanguageContribution,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -1254,7 +1266,15 @@ const MEMBER_PATHS = new Set([
   '/api/app/manuscript-transcription/transcription',
   '/api/app/manuscript-transcription/verify',
   '/api/app/manuscript-transcription/translations',
-  '/api/app/manuscript-transcription/translation'
+  '/api/app/manuscript-transcription/translation',
+  '/api/app/language-preservation/resources',
+  '/api/app/language-preservation/resource',
+  '/api/app/language-preservation/publications',
+  '/api/app/language-preservation/publication',
+  '/api/app/language-preservation/contributions',
+  '/api/app/language-preservation/contribution',
+  '/api/app/language-preservation/reviews',
+  '/api/app/language-preservation/review'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1549,7 +1569,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/manuscript-transcription/work',
   '/api/app/manuscript-transcription/page',
   '/api/app/manuscript-transcription/transcription',
-  '/api/app/manuscript-transcription/translation'
+  '/api/app/manuscript-transcription/translation',
+  '/api/app/language-preservation/resource',
+  '/api/app/language-preservation/publication',
+  '/api/app/language-preservation/contribution',
+  '/api/app/language-preservation/review'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1781,7 +1805,11 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/manuscript-transcription/work',
   '/api/app/manuscript-transcription/page',
   '/api/app/manuscript-transcription/transcription',
-  '/api/app/manuscript-transcription/translation'
+  '/api/app/manuscript-transcription/translation',
+  '/api/app/language-preservation/resource',
+  '/api/app/language-preservation/publication',
+  '/api/app/language-preservation/contribution',
+  '/api/app/language-preservation/review'
 ]);
 
 function equalSecret(provided, expected) {
@@ -9252,6 +9280,109 @@ async function dispatchMember(request, env, url) {
       humanReviewed: body.human_reviewed, autonomous: body.autonomous, photo: body.photo,
       image: body.image, file: body.file, object_key: body.object_key,
       storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/language-preservation/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLanguageResources(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/language-preservation/resource') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLanguageResource(
+      env.DB, principal, url.searchParams.get('resource_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/language-preservation/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await preserveMemberLanguageResource(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      languageCode: body.language_code, dialectLabel: body.dialect_label,
+      provenanceLabel: body.provenance_label, rightsLabel: body.rights_label,
+      speakerConsent: body.speaker_consent, classificationLabel: body.classification_label,
+      sensitivityLabel: body.sensitivity_label, sourceAltered: body.source_altered,
+      publicDefault: body.public_default, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/language-preservation/publications') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLanguagePublications(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/language-preservation/publication') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLanguagePublication(
+      env.DB, principal, url.searchParams.get('publication_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/language-preservation/publications') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberLanguageResourceAccess(env.DB, principal, {
+      requestId: body.request_id, resourceId: body.resource_id, scriptLabel: body.script_label,
+      transcriptOrCaptions: body.transcript_or_captions, coverageHonestyNote: body.coverage_honesty_note,
+      accessMode: body.access_mode, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/language-preservation/contributions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLanguageContributions(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/language-preservation/contribution') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLanguageContribution(
+      env.DB, principal, url.searchParams.get('contribution_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/language-preservation/contributions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberLanguageContribution(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, materialSummary: body.material_summary,
+      authorityLabel: body.authority_label, provenanceLabel: body.provenance_label,
+      consentGiven: body.consent_given, desiredAccessLabel: body.desired_access_label,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/language-preservation/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLanguageReviews(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/language-preservation/review') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLanguageReview(
+      env.DB, principal, url.searchParams.get('review_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/language-preservation/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reviewMemberLanguageContribution(env.DB, principal, {
+      requestId: body.request_id, contributionId: body.contribution_id, decision: body.decision,
+      rightsReviewed: body.rights_reviewed, fluentLanguageReviewed: body.fluent_language_reviewed,
+      communityReviewed: body.community_reviewed, noteText: body.note_text,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

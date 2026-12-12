@@ -348,6 +348,12 @@ import {
   recordManuscriptTranscription,
   verifyManuscriptTranscription
 } from './historical-manuscript-transcription-service.js';
+import {
+  preserveLanguageResource,
+  publishLanguageResourceAccess,
+  reviewLanguageContribution,
+  submitLanguageContribution
+} from './catholic-language-preservation-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5516,6 +5522,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/adoration-scheduler', title: 'Eucharistic adoration scheduler', permission: 'app:adoration:read'});
   cards.push({href: '/app/facilities-management', title: 'Church facilities management', permission: 'app:facilities:read'});
   cards.push({href: '/app/manuscript-transcription', title: 'Historical manuscript transcription', permission: 'app:manuscript:read'});
+  cards.push({href: '/app/language-preservation', title: 'Catholic language preservation', permission: 'app:language:read'});
   return cards;
 }
 
@@ -18819,4 +18826,320 @@ export async function createMemberManuscriptTranslation(database, principal, inp
     humanReviewed: input?.humanReviewed ?? input?.human_reviewed
   }, memberActor(principal));
   return {...mapManuscriptTranslation(result, {includeText: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+const LANGUAGE_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function languageIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function languageFlags() {
+  return {
+    source_altered: false,
+    public_default: false,
+    vault_bytes: false,
+    live_email: false,
+    emergency_dispatch: false,
+    autonomous_theology: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectLanguageAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot author an authoritative preservation, transcript, or translation');
+  }
+  if (input?.sourceAltered === true || input?.source_altered === true) {
+    fail(400, 'Preservation masters must not alter source materials');
+  }
+  if (input?.publicDefault === true || input?.public_default === true) {
+    fail(400, 'Preserved resources are not public by default');
+  }
+  const texts = [
+    input?.title, input?.materialSummary, input?.material_summary, input?.transcriptOrCaptions,
+    input?.transcript_or_captions, input?.noteText, input?.note_text
+  ];
+  if (texts.some((value) => typeof value === 'string' && LANGUAGE_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapLanguageResource(row, {includeProvenance = false} = {}) {
+  const mapped = {
+    resource_id: row.resource_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    language_code: row.language_code,
+    dialect_label: row.dialect_label,
+    speaker_consent: true,
+    public_default: false,
+    status: row.status,
+    ...languageFlags()
+  };
+  if (includeProvenance) {
+    mapped.provenance_label = row.provenance_label;
+    mapped.rights_label = row.rights_label;
+    mapped.classification_label = row.classification_label;
+    mapped.sensitivity_label = row.sensitivity_label;
+  }
+  return mapped;
+}
+
+function mapLanguagePublication(row, {includeTranscript = false} = {}) {
+  const mapped = {
+    publication_id: row.publication_id || row.id,
+    resource_id: row.resource_id,
+    script_label: row.script_label,
+    access_mode: row.access_mode,
+    status: row.status,
+    ...languageFlags()
+  };
+  if (includeTranscript) {
+    mapped.transcript_or_captions = row.transcript_or_captions;
+    mapped.coverage_honesty_note = row.coverage_honesty_note;
+  }
+  return mapped;
+}
+
+function mapLanguageContribution(row, {includeSummary = false} = {}) {
+  const mapped = {
+    contribution_id: row.contribution_id || row.id,
+    public_slug: row.public_slug,
+    consent_given: true,
+    status: row.status,
+    ...languageFlags()
+  };
+  if (includeSummary) {
+    mapped.material_summary = row.material_summary;
+    mapped.authority_label = row.authority_label;
+    mapped.provenance_label = row.provenance_label;
+    mapped.desired_access_label = row.desired_access_label;
+  }
+  return mapped;
+}
+
+function mapLanguageReview(row, {includeNote = false} = {}) {
+  const mapped = {
+    review_id: row.review_id || row.id,
+    contribution_id: row.contribution_id,
+    decision: row.decision,
+    contribution_status: row.contribution_status,
+    rights_reviewed: true,
+    fluent_language_reviewed: true,
+    community_reviewed: true,
+    status: row.status,
+    ...languageFlags()
+  };
+  if (includeNote) mapped.note_text = row.note_text;
+  return mapped;
+}
+
+async function languageList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberLanguageResources(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:read');
+  rejectHebrewStorefront(storefrontKey);
+  const sql = languageIsOwner(principal)
+    ? `SELECT id,public_slug,title,language_code,dialect_label,status FROM language_resources WHERE status IN ('PRESERVED','RESTRICTED') ORDER BY created_at DESC,id ASC LIMIT 20`
+    : `SELECT id,public_slug,title,language_code,dialect_label,status FROM language_resources WHERE status='PRESERVED' ORDER BY created_at DESC,id ASC LIMIT 20`;
+  const items = (await languageList(database, sql)).map((row) => mapLanguageResource(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_contribute: true,
+    can_curate: languageIsOwner(principal),
+    ...languageFlags(),
+    items
+  };
+}
+
+export async function getMemberLanguageResource(database, principal, resourceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = languageIsOwner(principal)
+    ? await database.prepare(
+      `SELECT id,public_slug,title,language_code,dialect_label,provenance_label,rights_label,classification_label,sensitivity_label,status FROM language_resources WHERE id=? AND status IN ('PRESERVED','RESTRICTED')`
+    ).bind(idValue(resourceId, 'Resource')).first()
+    : await database.prepare(
+      `SELECT id,public_slug,title,language_code,dialect_label,provenance_label,rights_label,classification_label,sensitivity_label,status FROM language_resources WHERE id=? AND status='PRESERVED'`
+    ).bind(idValue(resourceId, 'Resource')).first();
+  if (!row) fail(404, 'Language resource not found');
+  return {state: 'ready', ...mapLanguageResource(row, {includeProvenance: true})};
+}
+
+export async function preserveMemberLanguageResource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:curate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLanguageAutonomy(input);
+  const result = await preserveLanguageResource(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    languageCode: input?.languageCode || input?.language_code,
+    dialectLabel: input?.dialectLabel || input?.dialect_label,
+    provenanceLabel: input?.provenanceLabel || input?.provenance_label,
+    rightsLabel: input?.rightsLabel || input?.rights_label,
+    speakerConsent: input?.speakerConsent ?? input?.speaker_consent,
+    classificationLabel: input?.classificationLabel || input?.classification_label,
+    sensitivityLabel: input?.sensitivityLabel || input?.sensitivity_label,
+    sourceAltered: input?.sourceAltered ?? input?.source_altered,
+    publicDefault: input?.publicDefault ?? input?.public_default
+  }, memberActor(principal));
+  return {...mapLanguageResource(result, {includeProvenance: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberLanguagePublications(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:read');
+  rejectHebrewStorefront(storefrontKey);
+  const sql = languageIsOwner(principal)
+    ? `SELECT id,resource_id,script_label,access_mode,status FROM language_resource_publications WHERE status='APPROVED' ORDER BY created_at DESC,id ASC LIMIT 20`
+    : `SELECT id,resource_id,script_label,access_mode,status FROM language_resource_publications WHERE status='APPROVED' AND access_mode='PUBLIC_APPROVED' ORDER BY created_at DESC,id ASC LIMIT 20`;
+  const items = (await languageList(database, sql)).map((row) => mapLanguagePublication(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_contribute: true,
+    can_curate: languageIsOwner(principal),
+    ...languageFlags(),
+    items
+  };
+}
+
+export async function getMemberLanguagePublication(database, principal, publicationId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = languageIsOwner(principal)
+    ? await database.prepare(
+      `SELECT id,resource_id,script_label,transcript_or_captions,coverage_honesty_note,access_mode,status FROM language_resource_publications WHERE id=? AND status='APPROVED'`
+    ).bind(idValue(publicationId, 'Publication')).first()
+    : await database.prepare(
+      `SELECT id,resource_id,script_label,transcript_or_captions,coverage_honesty_note,access_mode,status FROM language_resource_publications WHERE id=? AND status='APPROVED' AND access_mode='PUBLIC_APPROVED'`
+    ).bind(idValue(publicationId, 'Publication')).first();
+  if (!row) fail(404, 'Language publication not found');
+  return {state: 'ready', ...mapLanguagePublication(row, {includeTranscript: true})};
+}
+
+export async function publishMemberLanguageResourceAccess(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:curate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLanguageAutonomy(input);
+  const result = await publishLanguageResourceAccess(database, {
+    requestId: input?.requestId,
+    resourceId: input?.resourceId || input?.resource_id,
+    scriptLabel: input?.scriptLabel || input?.script_label,
+    transcriptOrCaptions: input?.transcriptOrCaptions || input?.transcript_or_captions,
+    coverageHonestyNote: input?.coverageHonestyNote || input?.coverage_honesty_note,
+    accessMode: input?.accessMode || input?.access_mode
+  }, memberActor(principal));
+  return {...mapLanguagePublication(result, {includeTranscript: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberLanguageContributions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:read');
+  rejectHebrewStorefront(storefrontKey);
+  const sql = languageIsOwner(principal)
+    ? `SELECT id,public_slug,status FROM language_contributions ORDER BY created_at DESC,id ASC LIMIT 20`
+    : `SELECT id,public_slug,status FROM language_contributions WHERE contributor_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`;
+  const items = (await languageList(database, sql, languageIsOwner(principal) ? [] : [principal.subject]))
+    .map((row) => mapLanguageContribution(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_contribute: true,
+    can_curate: languageIsOwner(principal),
+    ...languageFlags(),
+    items
+  };
+}
+
+export async function getMemberLanguageContribution(database, principal, contributionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = languageIsOwner(principal)
+    ? await database.prepare(
+      `SELECT id,public_slug,material_summary,authority_label,provenance_label,desired_access_label,status FROM language_contributions WHERE id=?`
+    ).bind(idValue(contributionId, 'Contribution')).first()
+    : await database.prepare(
+      `SELECT id,public_slug,material_summary,authority_label,provenance_label,desired_access_label,status FROM language_contributions WHERE id=? AND contributor_subject=?`
+    ).bind(idValue(contributionId, 'Contribution'), principal.subject).first();
+  if (!row) fail(404, 'Language contribution not found');
+  return {state: 'ready', ...mapLanguageContribution(row, {includeSummary: true})};
+}
+
+export async function submitMemberLanguageContribution(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:contribute');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLanguageAutonomy(input);
+  const result = await submitLanguageContribution(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    materialSummary: input?.materialSummary || input?.material_summary,
+    authorityLabel: input?.authorityLabel || input?.authority_label,
+    provenanceLabel: input?.provenanceLabel || input?.provenance_label,
+    consentGiven: input?.consentGiven ?? input?.consent_given,
+    desiredAccessLabel: input?.desiredAccessLabel || input?.desired_access_label
+  }, memberActor(principal));
+  return {...mapLanguageContribution(result, {includeSummary: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberLanguageReviews(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (!languageIsOwner(principal)) {
+    return {state: 'empty', can_contribute: true, can_curate: false, ...languageFlags(), items: []};
+  }
+  const items = (await languageList(database,
+    `SELECT id,contribution_id,decision,status FROM language_contribution_reviews WHERE status='RECORDED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapLanguageReview(row));
+  return {state: items.length ? 'ready' : 'empty', can_contribute: true, can_curate: true, ...languageFlags(), items};
+}
+
+export async function getMemberLanguageReview(database, principal, reviewId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (!languageIsOwner(principal)) fail(404, 'Language review not found');
+  const row = await database.prepare(
+    `SELECT id,contribution_id,decision,note_text,status FROM language_contribution_reviews WHERE id=? AND status='RECORDED'`
+  ).bind(idValue(reviewId, 'Review')).first();
+  if (!row) fail(404, 'Language review not found');
+  return {state: 'ready', ...mapLanguageReview(row, {includeNote: true})};
+}
+
+export async function reviewMemberLanguageContribution(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:language:curate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLanguageAutonomy(input);
+  const result = await reviewLanguageContribution(database, {
+    requestId: input?.requestId,
+    contributionId: input?.contributionId || input?.contribution_id,
+    decision: input?.decision,
+    rightsReviewed: input?.rightsReviewed ?? input?.rights_reviewed,
+    fluentLanguageReviewed: input?.fluentLanguageReviewed ?? input?.fluent_language_reviewed,
+    communityReviewed: input?.communityReviewed ?? input?.community_reviewed,
+    noteText: input?.noteText || input?.note_text
+  }, memberActor(principal));
+  return {...mapLanguageReview(result, {includeNote: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

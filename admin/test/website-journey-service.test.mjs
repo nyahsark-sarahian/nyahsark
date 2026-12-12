@@ -716,6 +716,18 @@ import {
   listMemberManuscriptWorks,
   recordMemberManuscriptTranscription,
   verifyMemberManuscriptTranscription,
+  getMemberLanguageContribution,
+  getMemberLanguagePublication,
+  getMemberLanguageResource,
+  getMemberLanguageReview,
+  listMemberLanguageContributions,
+  listMemberLanguagePublications,
+  listMemberLanguageResources,
+  listMemberLanguageReviews,
+  preserveMemberLanguageResource,
+  publishMemberLanguageResourceAccess,
+  reviewMemberLanguageContribution,
+  submitMemberLanguageContribution,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -11617,6 +11629,272 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberManuscriptWork(DB, buyer, 'mss-wrk-missing-work-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantLanguageResources = await listMemberLanguageResources(DB, buyer);
+  assert.equal(vacantLanguageResources.state, 'empty');
+  assert.equal(vacantLanguageResources.public_default, false);
+  assert.equal(vacantLanguageResources.vault_bytes, false);
+  assert.equal(vacantLanguageResources.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => preserveMemberLanguageResource(DB, buyer, {
+      requestId: 'journey-lan-res-0000003',
+      publicSlug: 'buyer-chant-jrny',
+      title: 'Buyer cannot preserve',
+      languageCode: 'la',
+      dialectLabel: 'Ecclesiastical Latin',
+      provenanceLabel: 'Parish choir archive',
+      rightsLabel: 'Community rights cleared',
+      speakerConsent: true,
+      classificationLabel: 'Liturgical text',
+      sensitivityLabel: 'Community'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => preserveMemberLanguageResource(DB, ownerReady, {
+      requestId: 'journey-lan-res-0000002',
+      publicSlug: 'public-chant-jrny',
+      title: 'Public default is refused',
+      languageCode: 'la',
+      dialectLabel: 'Ecclesiastical Latin',
+      provenanceLabel: 'Parish choir archive',
+      rightsLabel: 'Community rights cleared',
+      speakerConsent: true,
+      classificationLabel: 'Liturgical text',
+      sensitivityLabel: 'Community',
+      publicDefault: true
+    }),
+    (error) => error.status === 400
+  );
+  const languageResourceJrny = await preserveMemberLanguageResource(DB, ownerReady, {
+    requestId: 'journey-lan-res-0000001',
+    publicSlug: 'latin-chant-jrny',
+    title: 'Latin chant text',
+    languageCode: 'la',
+    dialectLabel: 'Ecclesiastical Latin',
+    provenanceLabel: 'Parish choir archive',
+    rightsLabel: 'Community rights cleared',
+    speakerConsent: true,
+    classificationLabel: 'Liturgical text',
+    sensitivityLabel: 'Community'
+  });
+  assert.equal(languageResourceJrny.status, 'PRESERVED');
+  assert.equal(languageResourceJrny.public_default, false);
+  assert.equal(languageResourceJrny.source_altered, false);
+  assert.match(languageResourceJrny.resource_id, /^lan-res-/);
+  const replayedLanguageResource = await preserveMemberLanguageResource(DB, ownerReady, {
+    requestId: 'journey-lan-res-0000001',
+    publicSlug: 'latin-chant-jrny',
+    title: 'Latin chant text',
+    languageCode: 'la',
+    dialectLabel: 'Ecclesiastical Latin',
+    provenanceLabel: 'Parish choir archive',
+    rightsLabel: 'Community rights cleared',
+    speakerConsent: true,
+    classificationLabel: 'Liturgical text',
+    sensitivityLabel: 'Community'
+  });
+  assert.equal(replayedLanguageResource.idempotent, true);
+  const languageResourceDetail = await getMemberLanguageResource(DB, buyer, languageResourceJrny.resource_id);
+  assert.equal(languageResourceDetail.provenance_label, 'Parish choir archive');
+  assert.equal('provenance_label' in (await listMemberLanguageResources(DB, buyer)).items[0], false);
+  const languagePublicationJrny = await publishMemberLanguageResourceAccess(DB, ownerReady, {
+    requestId: 'journey-lan-pub-0000001',
+    resourceId: languageResourceJrny.resource_id,
+    scriptLabel: 'Latin',
+    transcriptOrCaptions: 'Sample caption set',
+    coverageHonestyNote: 'Partial dialect coverage only',
+    accessMode: 'PUBLIC_APPROVED'
+  });
+  assert.equal(languagePublicationJrny.status, 'APPROVED');
+  assert.equal(languagePublicationJrny.access_mode, 'PUBLIC_APPROVED');
+  assert.match(languagePublicationJrny.publication_id, /^lan-pub-/);
+  const replayedLanguagePublication = await publishMemberLanguageResourceAccess(DB, ownerReady, {
+    requestId: 'journey-lan-pub-0000001',
+    resourceId: languageResourceJrny.resource_id,
+    scriptLabel: 'Latin',
+    transcriptOrCaptions: 'Sample caption set',
+    coverageHonestyNote: 'Partial dialect coverage only',
+    accessMode: 'PUBLIC_APPROVED'
+  });
+  assert.equal(replayedLanguagePublication.idempotent, true);
+  const languagePublicationDetail = await getMemberLanguagePublication(DB, buyer, languagePublicationJrny.publication_id);
+  assert.equal(languagePublicationDetail.transcript_or_captions, 'Sample caption set');
+  assert.equal('transcript_or_captions' in (await listMemberLanguagePublications(DB, buyer)).items[0], false);
+  const restrictedLanguageResource = await preserveMemberLanguageResource(DB, ownerReady, {
+    requestId: 'journey-lan-res-0000008',
+    publicSlug: 'restricted-chant-jrny',
+    title: 'Restricted chant text',
+    languageCode: 'la',
+    dialectLabel: 'Ecclesiastical Latin',
+    provenanceLabel: 'Community archive',
+    rightsLabel: 'Community rights cleared',
+    speakerConsent: true,
+    classificationLabel: 'Liturgical text',
+    sensitivityLabel: 'Community'
+  });
+  const restrictedLanguagePublication = await publishMemberLanguageResourceAccess(DB, ownerReady, {
+    requestId: 'journey-lan-pub-0000002',
+    resourceId: restrictedLanguageResource.resource_id,
+    scriptLabel: 'Latin',
+    transcriptOrCaptions: 'Restricted caption set',
+    coverageHonestyNote: 'Community access only',
+    accessMode: 'COMMUNITY_RESTRICTED'
+  });
+  await assert.rejects(
+    () => getMemberLanguagePublication(DB, buyer, restrictedLanguagePublication.publication_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberLanguageResource(DB, buyer, restrictedLanguageResource.resource_id),
+    (error) => error.status === 404
+  );
+  const restrictedPublicationOwner = await getMemberLanguagePublication(DB, ownerReady, restrictedLanguagePublication.publication_id);
+  assert.equal(restrictedPublicationOwner.access_mode, 'COMMUNITY_RESTRICTED');
+  await assert.rejects(
+    () => publishMemberLanguageResourceAccess(DB, buyer, {
+      requestId: 'journey-lan-pub-0000003',
+      resourceId: languageResourceJrny.resource_id,
+      scriptLabel: 'Latin',
+      transcriptOrCaptions: 'Buyer cannot publish',
+      coverageHonestyNote: 'Partial dialect coverage only',
+      accessMode: 'PUBLIC_APPROVED'
+    }),
+    (error) => error.status === 403
+  );
+  const languageContributionJrny = await submitMemberLanguageContribution(DB, buyer, {
+    requestId: 'journey-lan-ctr-0000001',
+    publicSlug: 'dialect-clip-jrny',
+    materialSummary: 'Family oral history notes',
+    authorityLabel: 'Family steward',
+    provenanceLabel: 'Recorded 2024 with consent',
+    consentGiven: true,
+    desiredAccessLabel: 'Community restricted'
+  });
+  assert.equal(languageContributionJrny.status, 'SUBMITTED');
+  assert.match(languageContributionJrny.contribution_id, /^lan-ctr-/);
+  const replayedLanguageContribution = await submitMemberLanguageContribution(DB, buyer, {
+    requestId: 'journey-lan-ctr-0000001',
+    publicSlug: 'dialect-clip-jrny',
+    materialSummary: 'Family oral history notes',
+    authorityLabel: 'Family steward',
+    provenanceLabel: 'Recorded 2024 with consent',
+    consentGiven: true,
+    desiredAccessLabel: 'Community restricted'
+  });
+  assert.equal(replayedLanguageContribution.idempotent, true);
+  const languageContributionDetail = await getMemberLanguageContribution(DB, buyer, languageContributionJrny.contribution_id);
+  assert.equal(languageContributionDetail.material_summary, 'Family oral history notes');
+  assert.equal('material_summary' in (await listMemberLanguageContributions(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => reviewMemberLanguageContribution(DB, buyer, {
+      requestId: 'journey-lan-rev-0000003',
+      contributionId: languageContributionJrny.contribution_id,
+      decision: 'APPROVE',
+      rightsReviewed: true,
+      fluentLanguageReviewed: true,
+      communityReviewed: true,
+      noteText: 'Buyer cannot review'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => reviewMemberLanguageContribution(DB, ownerReady, {
+      requestId: 'journey-lan-rev-0000002',
+      contributionId: languageContributionJrny.contribution_id,
+      decision: 'APPROVE',
+      rightsReviewed: true,
+      fluentLanguageReviewed: true,
+      communityReviewed: false,
+      noteText: 'Missing community review'
+    }),
+    (error) => error.status === 400
+  );
+  const languageReviewJrny = await reviewMemberLanguageContribution(DB, ownerReady, {
+    requestId: 'journey-lan-rev-0000001',
+    contributionId: languageContributionJrny.contribution_id,
+    decision: 'APPROVE',
+    rightsReviewed: true,
+    fluentLanguageReviewed: true,
+    communityReviewed: true,
+    noteText: 'Approved for preservation'
+  });
+  assert.equal(languageReviewJrny.status, 'RECORDED');
+  assert.equal(languageReviewJrny.contribution_status, 'APPROVED');
+  assert.match(languageReviewJrny.review_id, /^lan-rev-/);
+  const languageReviewDetail = await getMemberLanguageReview(DB, ownerReady, languageReviewJrny.review_id);
+  assert.equal(languageReviewDetail.note_text, 'Approved for preservation');
+  assert.equal('note_text' in (await listMemberLanguageReviews(DB, ownerReady)).items[0], false);
+  await assert.rejects(
+    () => getMemberLanguageReview(DB, buyer, languageReviewJrny.review_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => preserveMemberLanguageResource(DB, ownerReady, {
+      requestId: 'journey-lan-res-0000004',
+      publicSlug: 'photo-chant-jrny',
+      title: 'Photo is refused',
+      languageCode: 'la',
+      dialectLabel: 'Ecclesiastical Latin',
+      provenanceLabel: 'Parish choir archive',
+      rightsLabel: 'Community rights cleared',
+      speakerConsent: true,
+      classificationLabel: 'Liturgical text',
+      sensitivityLabel: 'Community',
+      photo: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => preserveMemberLanguageResource(DB, ownerReady, {
+      requestId: 'journey-lan-res-0000005',
+      publicSlug: 'hebrew-chant-jrny',
+      title: 'Hebrew is refused',
+      languageCode: 'la',
+      dialectLabel: 'Ecclesiastical Latin',
+      provenanceLabel: 'Parish choir archive',
+      rightsLabel: 'Community rights cleared',
+      speakerConsent: true,
+      classificationLabel: 'Liturgical text',
+      sensitivityLabel: 'Community',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => preserveMemberLanguageResource(DB, ownerReady, {
+      requestId: 'journey-lan-res-0000006',
+      publicSlug: 'confession-chant-jrny',
+      title: 'This records a confession of a living person.',
+      languageCode: 'la',
+      dialectLabel: 'Ecclesiastical Latin',
+      provenanceLabel: 'Parish choir archive',
+      rightsLabel: 'Community rights cleared',
+      speakerConsent: true,
+      classificationLabel: 'Liturgical text',
+      sensitivityLabel: 'Community'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => preserveMemberLanguageResource(DB, ownerReady, {
+      requestId: 'journey-lan-res-0000007',
+      publicSlug: 'autonomous-chant-jrny',
+      title: 'Autonomous theology is refused.',
+      languageCode: 'la',
+      dialectLabel: 'Ecclesiastical Latin',
+      provenanceLabel: 'Parish choir archive',
+      rightsLabel: 'Community rights cleared',
+      speakerConsent: true,
+      classificationLabel: 'Liturgical text',
+      sensitivityLabel: 'Community',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberLanguageResource(DB, buyer, 'lan-res-missing-resource-0002'),
     (error) => error.status === 404
   );
 });

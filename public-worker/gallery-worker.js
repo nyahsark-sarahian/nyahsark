@@ -605,6 +605,14 @@ function publicRoute(pathname, method) {
       '/api/app/manuscript-transcription/verify': ['POST'],
       '/api/app/manuscript-transcription/translations': ['GET', 'POST'],
       '/api/app/manuscript-transcription/translation': ['GET'],
+      '/api/app/language-preservation/resources': ['GET', 'POST'],
+      '/api/app/language-preservation/resource': ['GET'],
+      '/api/app/language-preservation/publications': ['GET', 'POST'],
+      '/api/app/language-preservation/publication': ['GET'],
+      '/api/app/language-preservation/contributions': ['GET', 'POST'],
+      '/api/app/language-preservation/contribution': ['GET'],
+      '/api/app/language-preservation/reviews': ['GET', 'POST'],
+      '/api/app/language-preservation/review': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1246,7 +1254,11 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/manuscript-transcription/work',
       '/api/app/manuscript-transcription/page',
       '/api/app/manuscript-transcription/transcription',
-      '/api/app/manuscript-transcription/translation'
+      '/api/app/manuscript-transcription/translation',
+      '/api/app/language-preservation/resource',
+      '/api/app/language-preservation/publication',
+      '/api/app/language-preservation/contribution',
+      '/api/app/language-preservation/review'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3473,7 +3485,11 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/manuscript-transcription/work': 'manuscript_id',
     '/api/app/manuscript-transcription/page': 'page_id',
     '/api/app/manuscript-transcription/transcription': 'transcription_id',
-    '/api/app/manuscript-transcription/translation': 'translation_id'
+    '/api/app/manuscript-transcription/translation': 'translation_id',
+    '/api/app/language-preservation/resource': 'resource_id',
+    '/api/app/language-preservation/publication': 'publication_id',
+    '/api/app/language-preservation/contribution': 'contribution_id',
+    '/api/app/language-preservation/review': 'review_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

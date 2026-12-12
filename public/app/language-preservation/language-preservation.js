@@ -1,0 +1,172 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+function setForms(canContribute, canCurate) {
+  const contribution = document.getElementById('contribution-form');
+  if (contribution) contribution.hidden = !canContribute;
+  for (const id of ['resource-form', 'publication-form', 'review-form']) {
+    const form = document.getElementById(id);
+    if (form) form.hidden = !canCurate;
+  }
+}
+
+async function showOne(path, panelId, errorCopy, readyCopy) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const {response, payload} = await authorizedJson(path);
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || errorCopy);
+    return;
+  }
+  paintSurface(panel, 'ready', readyCopy(payload));
+}
+
+async function loadList(path, panelId, emptyCopy, readyCopy, firstId, show) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const listed = await authorizedJson(path);
+  if (!requireSession(listed.response, listed.payload)) return listed;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'The list could not be loaded.');
+    return listed;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', emptyCopy);
+    return listed;
+  }
+  paintSurface(panel, 'ready', readyCopy(items));
+  if (items[0]?.[firstId] && show) await show(items[0][firstId]);
+  return listed;
+}
+
+async function loadLanguages() {
+  const home = await authorizedJson('/api/app/home');
+  if (!requireSession(home.response, home.payload)) return;
+  renderJourneyState(home.response, home.payload, {
+    loading: 'Loading language preservation…',
+    empty: 'Sign in to read unaltered language metadata. Recordings are never stored.',
+    error: home.payload?.error || 'Language preservation could not be loaded.'
+  });
+  if (!home.response.ok) return;
+  const resources = await loadList(
+    '/api/app/language-preservation/resources',
+    'resource-list',
+    'No resources are listed. Resources are not public by default.',
+    (items) => items.map((item) => item.title).join('; ') + '. Resources are not public by default.',
+    'resource_id',
+    (id) => showOne(`/api/app/language-preservation/resource?resource_id=${encodeURIComponent(id)}`, 'resource-result', 'That resource could not be loaded.', (p) => `${p.status}. Resources are not public by default.`)
+  );
+  setForms(Boolean(resources?.payload?.can_contribute), Boolean(resources?.payload?.can_curate));
+  await loadList(
+    '/api/app/language-preservation/publications',
+    'publication-list',
+    'No approved publications are listed. Coverage stays honest.',
+    (items) => items.map((item) => item.script_label).join('; ') + '. Coverage stays honest.',
+    'publication_id',
+    (id) => showOne(`/api/app/language-preservation/publication?publication_id=${encodeURIComponent(id)}`, 'publication-result', 'That publication could not be loaded.', (p) => `${p.status}. Coverage stays honest.`)
+  );
+  await loadList(
+    '/api/app/language-preservation/contributions',
+    'contribution-list',
+    'No contributions are listed. Human review is required.',
+    (items) => items.map((item) => item.status).join('; ') + '. Human review is required.',
+    'contribution_id',
+    (id) => showOne(`/api/app/language-preservation/contribution?contribution_id=${encodeURIComponent(id)}`, 'contribution-result', 'That contribution could not be loaded.', (p) => `${p.status}. Human review is required.`)
+  );
+  await loadList(
+    '/api/app/language-preservation/reviews',
+    'review-list',
+    'No reviews are listed. Triple review is required.',
+    (items) => items.map((item) => item.decision).join('; ') + '. Triple review is required.',
+    'review_id',
+    (id) => showOne(`/api/app/language-preservation/review?review_id=${encodeURIComponent(id)}`, 'review-result', 'That review could not be loaded.', (p) => `${p.status}. Triple review is required.`)
+  );
+}
+
+async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show, idKey) {
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById(resultId);
+  button.disabled = true;
+  paintSurface(panel, 'loading', loadingCopy);
+  try {
+    const {response, payload} = await authorizedJson(path, {method: 'POST', body: JSON.stringify(body)});
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || errorCopy);
+      return;
+    }
+    await loadLanguages();
+    if (payload[idKey] && show) await show(payload[idKey]);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById('resource-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/language-preservation/resources', {
+    request_id: requestId('lan-res'),
+    public_slug: form.elements.public_slug.value,
+    title: form.elements.title.value,
+    language_code: form.elements.language_code.value,
+    dialect_label: form.elements.dialect_label.value,
+    provenance_label: form.elements.provenance_label.value,
+    rights_label: form.elements.rights_label.value,
+    speaker_consent: true,
+    classification_label: form.elements.classification_label.value,
+    sensitivity_label: form.elements.sensitivity_label.value
+  }, 'resource-result', 'Preserving resource…', 'The resource could not be preserved.',
+  (id) => showOne(`/api/app/language-preservation/resource?resource_id=${encodeURIComponent(id)}`, 'resource-result', 'That resource could not be loaded.', (p) => `${p.status}. Resources are not public by default.`),
+  'resource_id');
+});
+
+document.getElementById('publication-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/language-preservation/publications', {
+    request_id: requestId('lan-pub'),
+    resource_id: form.elements.resource_id.value,
+    script_label: form.elements.script_label.value,
+    transcript_or_captions: form.elements.transcript_or_captions.value,
+    coverage_honesty_note: form.elements.coverage_honesty_note.value,
+    access_mode: form.elements.access_mode.value
+  }, 'publication-result', 'Publishing access…', 'The publication could not be created.',
+  (id) => showOne(`/api/app/language-preservation/publication?publication_id=${encodeURIComponent(id)}`, 'publication-result', 'That publication could not be loaded.', (p) => `${p.status}. Coverage stays honest.`),
+  'publication_id');
+});
+
+document.getElementById('contribution-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/language-preservation/contributions', {
+    request_id: requestId('lan-ctr'),
+    public_slug: form.elements.public_slug.value,
+    material_summary: form.elements.material_summary.value,
+    authority_label: form.elements.authority_label.value,
+    provenance_label: form.elements.provenance_label.value,
+    consent_given: true,
+    desired_access_label: form.elements.desired_access_label.value
+  }, 'contribution-result', 'Submitting contribution…', 'The contribution could not be submitted.',
+  (id) => showOne(`/api/app/language-preservation/contribution?contribution_id=${encodeURIComponent(id)}`, 'contribution-result', 'That contribution could not be loaded.', (p) => `${p.status}. Human review is required.`),
+  'contribution_id');
+});
+
+document.getElementById('review-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/language-preservation/reviews', {
+    request_id: requestId('lan-rev'),
+    contribution_id: form.elements.contribution_id.value,
+    decision: form.elements.decision.value,
+    rights_reviewed: true,
+    fluent_language_reviewed: true,
+    community_reviewed: true,
+    note_text: form.elements.note_text.value
+  }, 'review-result', 'Recording review…', 'The review could not be recorded.',
+  (id) => showOne(`/api/app/language-preservation/review?review_id=${encodeURIComponent(id)}`, 'review-result', 'That review could not be loaded.', (p) => `${p.status}. Triple review is required.`),
+  'review_id');
+});
+
+loadLanguages();

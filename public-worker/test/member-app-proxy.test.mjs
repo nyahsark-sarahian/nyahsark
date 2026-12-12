@@ -178,7 +178,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/facilities-management/facilities-management.js', import.meta.url), 'utf8');
   const manuscriptPages = readFileSync(new URL('../../public/app/manuscript-transcription/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/manuscript-transcription/manuscript-transcription.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages + vocationPages + adorationPages + facilitiesPages + manuscriptPages;
+  const languagePreservePages = readFileSync(new URL('../../public/app/language-preservation/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/language-preservation/language-preservation.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages + vocationPages + adorationPages + facilitiesPages + manuscriptPages + languagePreservePages;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -931,6 +933,19 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(manuscriptPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(manuscriptPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(manuscriptPages), false);
+  assert.match(languagePreservePages, /\/api\/app\/language-preservation\/resources/);
+  assert.match(languagePreservePages, /\/api\/app\/language-preservation\/resource/);
+  assert.match(languagePreservePages, /\/api\/app\/language-preservation\/publications/);
+  assert.match(languagePreservePages, /\/api\/app\/language-preservation\/contributions/);
+  assert.match(languagePreservePages, /\/api\/app\/language-preservation\/reviews/);
+  assert.match(languagePreservePages, /Resources are not public by default/);
+  assert.match(languagePreservePages, /Coverage stays honest/);
+  assert.match(languagePreservePages, /This is not emergency dispatch/);
+  assert.match(languagePreservePages, /This is not live email/);
+  assert.match(languagePreservePages, /This is not autonomous theology/);
+  assert.match(languagePreservePages, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(languagePreservePages, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(languagePreservePages), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -3516,6 +3531,40 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?manuscript_id=mss-wrk-work-00000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/work?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/works?foo=1', {method: 'POST'}), env)).status, 404);
+  const languageListProxy = await proxyPublicRequest(request('/api/app/language-preservation/resources'), env);
+  assert.equal(languageListProxy.status, 200);
+  const languageResourceRow = await proxyPublicRequest(
+    request('/api/app/language-preservation/resource?resource_id=lan-res-resource-00000001'),
+    env
+  );
+  assert.equal(languageResourceRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=lan-res-resource-00000001');
+  const languagePublicationRow = await proxyPublicRequest(
+    request('/api/app/language-preservation/publication?publication_id=lan-pub-publication-0001'),
+    env
+  );
+  assert.equal(languagePublicationRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?publication_id=lan-pub-publication-0001');
+  const languageContributionRow = await proxyPublicRequest(
+    request('/api/app/language-preservation/contribution?contribution_id=lan-ctr-contribution-01'),
+    env
+  );
+  assert.equal(languageContributionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?contribution_id=lan-ctr-contribution-01');
+  const languageReviewRow = await proxyPublicRequest(
+    request('/api/app/language-preservation/review?review_id=lan-rev-review-000000001'),
+    env
+  );
+  assert.equal(languageReviewRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?review_id=lan-rev-review-000000001');
+  const hebrewLanguage = await proxyPublicRequest(
+    request('/api/app/language-preservation/resource?resource_id=lan-res-resource-00000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewLanguage.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=lan-res-resource-00000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/resource?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/resources?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

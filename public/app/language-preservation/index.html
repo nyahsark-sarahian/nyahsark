@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic language preservation for unaltered text metadata, approved access, and triple-reviewed contributions. Recordings and vault bytes are never stored.">
+  <title>Catholic language preservation | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-language-preservation">
+  <a class="skip" href="#workspace">Skip to language preservation</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/manuscript-transcription">Manuscript transcription</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 50 · Sandbox</p>
+    <h1>Catholic language preservation</h1>
+    <p class="help">Preserve an unaltered text resource, publish approved access with honest coverage, and submit a contribution that needs rights, fluent-language, and community review. Recordings and vault bytes are never stored. Resources are not public by default. This is not emergency dispatch. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading language preservation…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading language preservation…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="resource-form" class="panel" hidden>
+      <h2>Preserve a resource</h2>
+      <p>Owner-only. Source files stay unaltered. Resources are not public by default.</p>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Title <input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Language code <input name="language_code" type="text" required minlength="2" maxlength="24" value="la"></label>
+      <label>Dialect <input name="dialect_label" type="text" required minlength="1" maxlength="120"></label>
+      <label>Provenance <textarea name="provenance_label" required minlength="1" maxlength="400"></textarea></label>
+      <label>Rights <input name="rights_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Classification <input name="classification_label" type="text" required minlength="1" maxlength="120"></label>
+      <label>Sensitivity <input name="sensitivity_label" type="text" required minlength="1" maxlength="120"></label>
+      <button class="button" type="submit">Preserve resource</button>
+    </form>
+    <form id="publication-form" class="panel" hidden>
+      <h2>Publish approved access</h2>
+      <p>Owner-only. Restricted community access is never shown to the public catalog.</p>
+      <label>Resource id <input name="resource_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Script <input name="script_label" type="text" required minlength="1" maxlength="80"></label>
+      <label>Transcript or captions <textarea name="transcript_or_captions" required minlength="1" maxlength="800"></textarea></label>
+      <label>Coverage honesty <textarea name="coverage_honesty_note" required minlength="1" maxlength="400"></textarea></label>
+      <label>Access mode
+        <select name="access_mode" required>
+          <option value="PUBLIC_APPROVED">Public approved</option>
+          <option value="COMMUNITY_RESTRICTED">Community restricted</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Publish access</button>
+    </form>
+    <form id="contribution-form" class="panel" hidden>
+      <h2>Submit a contribution</h2>
+      <p>Consent is required. Review is human.</p>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Material summary <textarea name="material_summary" required minlength="1" maxlength="800"></textarea></label>
+      <label>Authority <input name="authority_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Provenance <textarea name="provenance_label" required minlength="1" maxlength="400"></textarea></label>
+      <label>Desired access <input name="desired_access_label" type="text" required minlength="1" maxlength="160"></label>
+      <button class="button" type="submit">Submit contribution</button>
+    </form>
+    <form id="review-form" class="panel" hidden>
+      <h2>Review a contribution</h2>
+      <p>Owner-only. Rights, fluent-language, and community review are all required.</p>
+      <label>Contribution id <input name="contribution_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Decision
+        <select name="decision" required>
+          <option value="APPROVE">Approve</option>
+          <option value="REJECT">Reject</option>
+          <option value="REQUEST_CHANGES">Request changes</option>
+        </select>
+      </label>
+      <label>Note <textarea name="note_text" required minlength="1" maxlength="400"></textarea></label>
+      <button class="button" type="submit">Record review</button>
+    </form>
+    <section id="resource-list" class="panel" data-state="empty">
+      <h2>Resources</h2>
+      <p id="resource-list-copy" data-surface-copy>No resources are listed. Resources are not public by default.</p>
+    </section>
+    <section id="resource-result" class="panel" data-state="empty">
+      <h2>Resource</h2>
+      <p id="resource-result-copy" data-surface-copy>No resource is open.</p>
+    </section>
+    <section id="publication-list" class="panel" data-state="empty">
+      <h2>Publications</h2>
+      <p id="publication-list-copy" data-surface-copy>No approved publications are listed. Coverage stays honest.</p>
+    </section>
+    <section id="publication-result" class="panel" data-state="empty">
+      <h2>Publication</h2>
+      <p id="publication-result-copy" data-surface-copy>No publication is open.</p>
+    </section>
+    <section id="contribution-list" class="panel" data-state="empty">
+      <h2>Contributions</h2>
+      <p id="contribution-list-copy" data-surface-copy>No contributions are listed. Human review is required.</p>
+    </section>
+    <section id="contribution-result" class="panel" data-state="empty">
+      <h2>Contribution</h2>
+      <p id="contribution-result-copy" data-surface-copy>No contribution is open.</p>
+    </section>
+    <section id="review-list" class="panel" data-state="empty">
+      <h2>Reviews</h2>
+      <p id="review-list-copy" data-surface-copy>No reviews are listed. Triple review is required.</p>
+    </section>
+    <section id="review-result" class="panel" data-state="empty">
+      <h2>Review</h2>
+      <p id="review-result-copy" data-surface-copy>No review is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/language-preservation/language-preservation.js"></script>
+</body>
+</html>

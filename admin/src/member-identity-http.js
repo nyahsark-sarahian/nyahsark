@@ -14,6 +14,7 @@ import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
   createMemberArtisanSubmission,
+  createMemberArtisanTimeEntry,
   createMemberFamilyInvitation,
   createMemberFamilyArchiveRecord,
   createMemberFamilyCalendarEvent,
@@ -848,6 +849,19 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/times') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberArtisanTimeEntries(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/times') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberArtisanTimeEntry(env.DB, principal, {
+      requestId: body.request_id,
+      assignmentId: body.assignment_id,
+      startedAt: body.started_at,
+      endedAt: body.ended_at,
+      breakSeconds: body.break_seconds,
+      note: body.note
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
   }
   if (request.method === 'POST' && url.pathname === '/api/app/artisan/assignments/respond') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

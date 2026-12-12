@@ -22,6 +22,7 @@ import {castFamilyBallotVote, openFamilyBallot, submitFamilyProposal} from './fa
 import {createFamilyArchiveRecord} from './family-archive-service.js';
 import {listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
+import {createArtisanTimeEntry} from './artisan-time-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
 import {createVaultDocument, submitVaultDocumentVersion} from './vault-document-service.js';
@@ -1835,7 +1836,7 @@ export async function getMemberArtisanWorkspace(database, principal) {
      FROM artisan_submissions WHERE participant_id=? ORDER BY created_at DESC LIMIT 20`
   ).bind(row.id).all();
   const timeRows = await database.prepare(
-    `SELECT id,assignment_id,started_at,ended_at,break_seconds,status
+    `SELECT id,assignment_id,started_at,ended_at,break_seconds,status,note
      FROM artisan_time_entries WHERE participant_id=? ORDER BY started_at DESC LIMIT 20`
   ).bind(row.id).all();
   return {
@@ -1866,7 +1867,8 @@ export async function getMemberArtisanWorkspace(database, principal) {
       started_at: Number(item.started_at),
       ended_at: item.ended_at == null ? null : Number(item.ended_at),
       break_seconds: Number(item.break_seconds || 0),
-      status: item.status
+      status: item.status,
+      note: item.note || ''
     }))
   };
 }
@@ -2010,6 +2012,41 @@ export async function listMemberArtisanSubmissions(database, principal) {
     state: items.length ? 'ready' : 'empty',
     identity_verification: workspace.identity_verification,
     items
+  };
+}
+
+export async function createMemberArtisanTimeEntry(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Participant not found');
+  const assignmentId = input?.assignmentId == null || input.assignmentId === ''
+    ? null
+    : idValue(input.assignmentId, 'Assignment');
+  if (assignmentId) {
+    const assignment = (workspace.assignments || []).find((item) => item.assignment_id === assignmentId);
+    if (!assignment) fail(404, 'Assignment not found');
+  }
+  if (!Number.isSafeInteger(input?.startedAt) || input.startedAt < 0) fail(400, 'Start time is invalid');
+  const endedAt = input?.endedAt == null || input.endedAt === ''
+    ? null
+    : input.endedAt;
+  if (endedAt != null && (!Number.isSafeInteger(endedAt) || endedAt < 0)) fail(400, 'End time is invalid');
+  const result = await createArtisanTimeEntry(database, {
+    requestId: requestId(input?.requestId),
+    participantId: workspace.participant.participant_id,
+    assignmentId,
+    startedAt: input.startedAt,
+    endedAt,
+    breakSeconds: input?.breakSeconds,
+    note: input?.note
+  }, {
+    subject: principal.subject,
+    ownerSubject: principal.subject
+  });
+  return {
+    ...result,
+    identity_verification: {enabled: false, status: 'DISABLED'}
   };
 }
 

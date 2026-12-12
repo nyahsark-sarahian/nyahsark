@@ -177,7 +177,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/workspace': ['GET'],
       '/api/app/artisan/assignments': ['GET'],
       '/api/app/artisan/assignments/respond': ['POST'],
-      '/api/app/artisan/times': ['GET'],
+      '/api/app/artisan/times': ['GET', 'POST'],
       '/api/app/artisan/submissions': ['GET', 'POST'],
       '/api/app/artisan/submission': ['GET'],
       '/api/app/artisan/assignment': ['GET'],

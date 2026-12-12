@@ -73,11 +73,32 @@ async function openTimeEntry(timeEntryId) {
     return;
   }
   const ended = detail.payload.ended_at ? new Date(detail.payload.ended_at * 1000).toLocaleString() : 'open';
+  const note = detail.payload.note ? `: ${detail.payload.note}` : '';
   paintSurface(
     panel,
     'ready',
-    `${detail.payload.status} · ${new Date(detail.payload.started_at * 1000).toLocaleString()} → ${ended}. Identity verification stays disabled.`
+    `${detail.payload.status} · ${new Date(detail.payload.started_at * 1000).toLocaleString()} → ${ended}${note}. Identity verification stays disabled.`
   );
+}
+
+function unixFromLocal(value) {
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  return Math.floor(ms / 1000);
+}
+
+function fillTimeForm(assignments) {
+  const form = document.getElementById('time-form');
+  if (!form) return;
+  const select = form.elements.namedItem('assignment_id');
+  while (select.options.length > 1) select.remove(1);
+  for (const item of assignments || []) {
+    const option = document.createElement('option');
+    option.value = item.assignment_id;
+    option.textContent = `${item.title} (${item.status})`;
+    select.append(option);
+  }
+  form.hidden = false;
 }
 
 async function loadAssignmentList() {
@@ -170,6 +191,8 @@ async function loadWorkspace() {
     return;
   }
   const idv = payload.identity_verification?.enabled ? 'enabled' : 'disabled';
+  const timeForm = document.getElementById('time-form');
+  if (timeForm) timeForm.hidden = true;
   if (payload.state === 'empty') {
     renderJourneyState('empty', 'No private artisan profile is linked yet.', (node) => {
       const heading = document.createElement('h2');
@@ -183,6 +206,7 @@ async function loadWorkspace() {
     await loadSubmissionList();
     return;
   }
+  fillTimeForm(payload.assignments);
   renderJourneyState('ready', 'Private artisan workspace loaded.', (node) => {
     const heading = document.createElement('h2');
     heading.textContent = payload.participant?.display_name || 'Private workspace';
@@ -298,5 +322,41 @@ async function loadWorkspace() {
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
   if (params.get('submission_id')) await openSubmission(params.get('submission_id'));
 }
+
+document.getElementById('time-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  const startedAt = unixFromLocal(form.elements.namedItem('started_at').value);
+  const endedAt = unixFromLocal(form.elements.namedItem('ended_at').value);
+  if (startedAt == null || endedAt == null) {
+    paintSurface(document.getElementById('time-history'), 'error', 'Start and end times are required.');
+    return;
+  }
+  submit.disabled = true;
+  try {
+    const body = {
+      request_id: requestId('artisan-time'),
+      started_at: startedAt,
+      ended_at: endedAt,
+      note: form.elements.namedItem('note').value
+    };
+    const assignmentId = form.elements.namedItem('assignment_id').value;
+    if (assignmentId) body.assignment_id = assignmentId;
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/times', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('time-history'), 'error', result?.error || 'The time entry could not be saved.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.time_entry_id) await openTimeEntry(result.time_entry_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 loadWorkspace();

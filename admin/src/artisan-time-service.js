@@ -42,13 +42,6 @@ export async function createArtisanTimeEntry(database, input, actor) {
     if (!assignment) throw new HttpError(404, 'Assignment not found');
     assignmentId = input.assignmentId;
   }
-  const overlap = await database.prepare(
-    `SELECT id FROM artisan_time_entries
-     WHERE participant_id=? AND status IN ('DRAFT','SUBMITTED','APPROVED','CORRECTED')
-       AND started_at < ?
-       AND coalesce(ended_at, 9223372036854775807) > ?`
-  ).bind(input.participantId, input.endedAt ?? Number.MAX_SAFE_INTEGER, input.startedAt).first();
-  if (overlap) throw new HttpError(409, 'Time entry overlaps an existing entry', {code: 'ARTISAN_TIME_OVERLAP'});
   const note = optionalNote(input.note);
   const contentHash = await sha256Hex(JSON.stringify({
     format: 'nyahsark.artisan-time.v1',
@@ -73,6 +66,13 @@ export async function createArtisanTimeEntry(database, input, actor) {
     if (prior.request_hash !== requestHash) throw new HttpError(409, 'Artisan time retry conflicts with the original request');
     return {...JSON.parse(prior.result_json), idempotent: true};
   }
+  const overlap = await database.prepare(
+    `SELECT id FROM artisan_time_entries
+     WHERE participant_id=? AND status IN ('DRAFT','SUBMITTED','APPROVED','CORRECTED')
+       AND started_at < ?
+       AND coalesce(ended_at, 9223372036854775807) > ?`
+  ).bind(input.participantId, input.endedAt ?? Number.MAX_SAFE_INTEGER, input.startedAt).first();
+  if (overlap) throw new HttpError(409, 'Time entry overlaps an existing entry', {code: 'ARTISAN_TIME_OVERLAP'});
   const id = `artisan-time-${(await sha256Hex(input.requestId)).slice(0, 32)}`;
   const commandId = `artisan-tcmd-${(await sha256Hex(`${input.requestId}\ncreate`)).slice(0, 32)}`;
   const result = {

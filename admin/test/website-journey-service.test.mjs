@@ -18,6 +18,7 @@ import {
   addMemberCatholicCartLine,
   createMemberFamilyInvitation,
   createMemberArtisanSubmission,
+  createMemberArtisanTimeEntry,
   createMemberFamilyArchiveRecord,
   createMemberFamilyCalendarEvent,
   createMemberFamilyTimelineEvent,
@@ -105,7 +106,6 @@ import {
   voteMemberFamilyReunionLocation
 } from '../src/website-journey-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
-import {createArtisanTimeEntry} from '../src/artisan-time-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -1206,17 +1206,55 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
     () => getMemberArtisanAssignment(DB, maker, 'artisan-asg-missing-assignment01'),
     (error) => error.status === 404
   );
-  const startedAt = Math.floor(Date.now() / 1000) - 3600;
-  const timed = await createArtisanTimeEntry(DB, {
+  const startedAt = 1_700_000_000;
+  const timed = await createMemberArtisanTimeEntry(DB, maker, {
     requestId: 'journey-artisan-time-00001',
-    participantId: workspace.participant.participant_id,
     assignmentId: assigned.assignments[0].assignment_id,
     startedAt,
     endedAt: startedAt + 1800,
-    breakSeconds: 0
-  }, {subject: ownerReady.subject, ownerSubject: ownerReady.subject});
+    breakSeconds: 0,
+    note: 'Sandbox hours'
+  });
+  assert.equal(timed.status, 'DRAFT');
+  assert.equal(timed.identity_verification.enabled, false);
   const timeDetail = await getMemberArtisanTimeEntry(DB, maker, timed.time_entry_id);
   assert.equal(timeDetail.status, 'DRAFT');
+  assert.equal(timeDetail.note, 'Sandbox hours');
+  const replayedTime = await createMemberArtisanTimeEntry(DB, maker, {
+    requestId: 'journey-artisan-time-00001',
+    assignmentId: assigned.assignments[0].assignment_id,
+    startedAt,
+    endedAt: startedAt + 1800,
+    breakSeconds: 0,
+    note: 'Sandbox hours'
+  });
+  assert.equal(replayedTime.idempotent, true);
+  await assert.rejects(
+    () => createMemberArtisanTimeEntry(DB, maker, {
+      requestId: 'journey-artisan-time-00002',
+      assignmentId: assigned.assignments[0].assignment_id,
+      startedAt: startedAt + 600,
+      endedAt: startedAt + 2400
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => createMemberArtisanTimeEntry(DB, maker, {
+      requestId: 'journey-artisan-time-00003',
+      assignmentId: 'artisan-asg-missing-assignment01',
+      startedAt: startedAt + 7200,
+      endedAt: startedAt + 9000
+    }),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => createMemberArtisanTimeEntry(DB, maker, {
+      requestId: 'journey-artisan-time-00004',
+      startedAt: 'now',
+      endedAt: startedAt + 1800
+    }),
+    (error) => error.status === 400
+  );
   const listedAssignments = await listMemberArtisanAssignments(DB, maker);
   assert.equal(listedAssignments.state, 'ready');
   const listedTimes = await listMemberArtisanTimeEntries(DB, maker);

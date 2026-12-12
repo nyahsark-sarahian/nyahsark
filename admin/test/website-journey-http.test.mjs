@@ -1230,6 +1230,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const vacantTimes = await call(env, '/api/app/artisan/times', {token: maker.token});
   assert.equal(vacantTimes.response.status, 200);
   assert.equal(vacantTimes.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-time-empty01',
+      started_at: 1_700_000_000,
+      ended_at: 1_700_001_800
+    }
+  })).response.status, 404);
   const makerSubject = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='http-idd-maker'").get().account_subject;
   await createArtisanParticipantProfile(env.DB, {
     requestId: 'http-artisan-profile-01',
@@ -1266,6 +1275,74 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(assignmentDetail.payload.title, 'HTTP supported task');
   assert.equal((await call(env, '/api/app/artisan/assignment?assignment_id=artisan-asg-missing-assignment01', {token: maker.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/time?time_entry_id=artisan-time-missing-entry-0001', {token: maker.token})).response.status, 404);
+  const timed = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-time-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      started_at: 1_700_000_000,
+      ended_at: 1_700_001_800,
+      note: 'HTTP sandbox hours'
+    }
+  });
+  assert.equal(timed.response.status, 201);
+  assert.equal(timed.payload.status, 'DRAFT');
+  assert.equal(timed.payload.note, 'HTTP sandbox hours');
+  assert.equal(timed.payload.identity_verification.enabled, false);
+  const timeDetail = await call(
+    env,
+    `/api/app/artisan/time?time_entry_id=${timed.payload.time_entry_id}`,
+    {token: maker.token}
+  );
+  assert.equal(timeDetail.response.status, 200);
+  assert.equal(timeDetail.payload.note, 'HTTP sandbox hours');
+  const listedTimes = await call(env, '/api/app/artisan/times', {token: maker.token});
+  assert.equal(listedTimes.response.status, 200);
+  assert.equal(listedTimes.payload.state, 'ready');
+  assert.equal(listedTimes.payload.items[0].time_entry_id, timed.payload.time_entry_id);
+  const replayedTime = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-time-00001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      started_at: 1_700_000_000,
+      ended_at: 1_700_001_800,
+      note: 'HTTP sandbox hours'
+    }
+  });
+  assert.equal(replayedTime.response.status, 200);
+  assert.equal(replayedTime.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-time-00002',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      started_at: 1_700_000_600,
+      ended_at: 1_700_002_400
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-time-00003',
+      assignment_id: 'artisan-asg-missing-assignment01',
+      started_at: 1_700_007_200,
+      ended_at: 1_700_009_000
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-time-00004',
+      started_at: 'now',
+      ended_at: 1_700_001_800
+    }
+  })).response.status, 400);
   const helped = await call(env, '/api/app/artisan/assignments/respond', {
     method: 'POST',
     token: maker.token,

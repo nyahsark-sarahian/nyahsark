@@ -46,6 +46,25 @@
       <h2>Time entry</h2>
       <p id="time-history-copy" data-surface-copy>No time entry is open.</p>
     </section>
+    <form id="time-form" class="panel" hidden>
+      <h2>Record working hours</h2>
+      <p>Sandbox time only. Identity verification stays disabled. No payment runs.</p>
+      <label>Assignment
+        <select name="assignment_id">
+          <option value="">Not linked to an assignment</option>
+        </select>
+      </label>
+      <label>Started
+        <input name="started_at" type="datetime-local" required>
+      </label>
+      <label>Ended
+        <input name="ended_at" type="datetime-local" required>
+      </label>
+      <label>Note
+        <input name="note" type="text" maxlength="2000">
+      </label>
+      <button class="button" type="submit">Save time entry</button>
+    </form>
     <section id="submission-list" class="panel" data-state="empty">
       <h2>Submission list</h2>
       <p id="submission-list-copy" data-surface-copy>No sandbox submissions are listed yet.</p>

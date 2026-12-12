@@ -232,6 +232,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/time/);
   assert.match(artisan, /assignment-history/);
   assert.match(artisan, /time-history/);
+  assert.match(artisan, /time-form/);
+  assert.match(artisan, /Record working hours/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -378,6 +380,17 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(assignments.status, 200);
   const times = await proxyPublicRequest(request('/api/app/artisan/times'), env);
   assert.equal(times.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/times?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const timesPost = await proxyPublicRequest(request('/api/app/artisan/times', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(timesPost.status, 200);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

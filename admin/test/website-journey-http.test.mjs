@@ -1040,6 +1040,77 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(listedMemorials.payload.state, 'ready');
   assert.equal(listedMemorials.payload.items.some((item) => item.person_id === memorialPerson.payload.person_id), true);
   assert.equal(listedMemorials.payload.items.some((item) => item.person_id === person.payload.person_id), false);
+  const listedTimelines = await call(env, `/api/app/family/timelines?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(listedTimelines.response.status, 200);
+  assert.equal(listedTimelines.payload.state, 'empty');
+  assert.equal(listedTimelines.payload.file_uploaded, false);
+  const emptyTimeline = await call(
+    env,
+    `/api/app/family/timeline?person_id=${memorialPerson.payload.person_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(emptyTimeline.response.status, 200);
+  assert.equal(emptyTimeline.payload.state, 'empty');
+  assert.equal(emptyTimeline.payload.file_uploaded, false);
+  assert.equal((await call(env, '/api/app/family/timelines', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/timeline', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/timeline?person_id=family-person-missing-000001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-timeline-0001',
+      family_id: family.family_id,
+      record_type: 'CERTIFICATE',
+      title: 'HTTP missing person',
+      note: 'Would need a person.'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-timeline-photo',
+      family_id: family.family_id,
+      person_id: memorialPerson.payload.person_id,
+      record_type: 'PHOTO',
+      title: 'HTTP timeline photo',
+      note: 'Would require file bytes.'
+    }
+  })).response.status, 400);
+  const timelineEvent = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-timeline-0002',
+      family_id: family.family_id,
+      person_id: memorialPerson.payload.person_id,
+      record_type: 'CERTIFICATE',
+      title: 'HTTP service certificate',
+      note: 'Recorded from family memory.'
+    }
+  });
+  assert.equal(timelineEvent.response.status, 201);
+  assert.equal(timelineEvent.payload.record_type, 'CERTIFICATE');
+  assert.equal(timelineEvent.payload.person_id, memorialPerson.payload.person_id);
+  assert.equal(timelineEvent.payload.file_uploaded, false);
+  assert.equal(timelineEvent.payload.live_storage, false);
+  assert.equal('object_key' in timelineEvent.payload, false);
+  const timelineDetail = await call(
+    env,
+    `/api/app/family/timeline?person_id=${memorialPerson.payload.person_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(timelineDetail.response.status, 200);
+  assert.equal(timelineDetail.payload.state, 'ready');
+  assert.equal(timelineDetail.payload.items.some((item) => item.record_id === timelineEvent.payload.record_id), true);
+  const listedTimelinesReady = await call(env, `/api/app/family/timelines?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(listedTimelinesReady.payload.state, 'ready');
+  assert.equal(listedTimelinesReady.payload.items.some((item) => item.person_id === memorialPerson.payload.person_id), true);
 
   const workspace = await call(env, '/api/app/artisan/workspace', {token: contributor.token});
   assert.equal(workspace.response.status, 403);

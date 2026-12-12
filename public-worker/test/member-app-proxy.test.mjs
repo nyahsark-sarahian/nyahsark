@@ -175,6 +175,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/memorials/);
   assert.match(family, /\/api\/app\/family\/memorial/);
   assert.match(family, /memorial_id/);
+  assert.match(family, /timeline-result/);
+  assert.match(family, /timeline-list/);
+  assert.match(family, /\/api\/app\/family\/timelines/);
+  assert.match(family, /\/api\/app\/family\/timeline/);
+  assert.match(family, /timeline_person_id/);
+  assert.match(family, /Save life event/);
   assert.match(family, /\/api\/app\/family\/reunions/);
   assert.match(family, /\/api\/app\/family\/reunion/);
   assert.match(family, /\/api\/app\/family\/reunions\/expenses/);
@@ -479,6 +485,31 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?person_id=family-person-0000000001');
   assert.equal((await proxyPublicRequest(request('/api/app/family/memorials?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/memorial?foo=1'), env)).status, 404);
+  const timelineList = await proxyPublicRequest(
+    request('/api/app/family/timelines?family_id=family-space-000000000001'),
+    env
+  );
+  assert.equal(timelineList.status, 200);
+  assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const timeline = await proxyPublicRequest(
+    request('/api/app/family/timeline?person_id=family-person-0000000001'),
+    env
+  );
+  assert.equal(timeline.status, 200);
+  assert.equal(new URL(observed.url).search, '?person_id=family-person-0000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/timelines?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/timeline?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/timeline?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const timelinePost = await proxyPublicRequest(request('/api/app/family/timeline', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(timelinePost.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/folder?folder_id=bad'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/document/submit?foo=1', {method: 'POST'}), env)).status, 404);
   const submit = await proxyPublicRequest(request('/api/app/vault/document/submit', {

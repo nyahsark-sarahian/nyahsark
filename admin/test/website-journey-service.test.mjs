@@ -20,6 +20,7 @@ import {
   createMemberArtisanSubmission,
   createMemberFamilyArchiveRecord,
   createMemberFamilyCalendarEvent,
+  createMemberFamilyTimelineEvent,
   createMemberFamilyComment,
   createMemberFamilyPerson,
   createMemberFamilyPost,
@@ -58,6 +59,7 @@ import {
   getMemberFamilyReunionVote,
   getMemberFamilyRsvp,
   getMemberFamilySpace,
+  getMemberFamilyTimeline,
   getMemberFamilyTree,
   getMemberMarketplace,
   getMemberMarketplaceInterest,
@@ -77,6 +79,7 @@ import {
   listMemberFamilyProposals,
   listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
+  listMemberFamilyTimelines,
   listMemberMarketplaceListings,
   listMemberVaultDocumentVersions,
   listMemberVaultDocuments,
@@ -989,6 +992,66 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(listedMemorials.state, 'ready');
   assert.equal(listedMemorials.items.some((item) => item.person_id === memorialPerson.person_id), true);
   assert.equal(listedMemorials.items.some((item) => item.person_id === person.person_id), false);
+  const listedTimelines = await listMemberFamilyTimelines(DB, contributor, family.family_id);
+  assert.equal(listedTimelines.state, 'ready');
+  assert.equal(listedTimelines.items.some((item) => item.person_id === person.person_id), true);
+  assert.equal(listedTimelines.items.some((item) => item.person_id === memorialPerson.person_id), false);
+  const emptyTimeline = await getMemberFamilyTimeline(DB, contributor, memorialPerson.person_id);
+  assert.equal(emptyTimeline.state, 'empty');
+  assert.equal(emptyTimeline.file_uploaded, false);
+  assert.equal(emptyTimeline.live_storage, false);
+  assert.equal(emptyTimeline.display_name, 'Remembered relative');
+  await assert.rejects(
+    () => listMemberFamilyTimelines(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyTimeline(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyTimeline(DB, contributor, 'family-person-missing-000001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => createMemberFamilyTimelineEvent(DB, contributor, {
+      requestId: 'journey-family-timeline-01',
+      familyId: family.family_id,
+      recordType: 'CERTIFICATE',
+      title: 'Missing person',
+      note: 'Would need a person.'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberFamilyTimelineEvent(DB, contributor, {
+      requestId: 'journey-family-timeline-photo',
+      familyId: family.family_id,
+      personId: memorialPerson.person_id,
+      recordType: 'PHOTO',
+      title: 'Timeline photo',
+      note: 'Would require file bytes.'
+    }),
+    (error) => error.status === 400
+  );
+  const timelineEvent = await createMemberFamilyTimelineEvent(DB, contributor, {
+    requestId: 'journey-family-timeline-02',
+    familyId: family.family_id,
+    personId: memorialPerson.person_id,
+    recordType: 'CERTIFICATE',
+    title: 'Service certificate',
+    note: 'Recorded from family memory.'
+  });
+  assert.equal(timelineEvent.record_type, 'CERTIFICATE');
+  assert.equal(timelineEvent.person_id, memorialPerson.person_id);
+  assert.equal(timelineEvent.file_uploaded, false);
+  assert.equal(timelineEvent.live_storage, false);
+  assert.equal('object_key' in timelineEvent, false);
+  const timelineDetail = await getMemberFamilyTimeline(DB, contributor, memorialPerson.person_id);
+  assert.equal(timelineDetail.state, 'ready');
+  assert.equal(timelineDetail.items.some((item) => item.record_id === timelineEvent.record_id), true);
+  const listedTimelinesReady = await listMemberFamilyTimelines(DB, contributor, family.family_id);
+  assert.equal(listedTimelinesReady.items.some((item) => item.person_id === memorialPerson.person_id), true);
   const thirdPerson = await createMemberFamilyPerson(DB, contributor, {
     requestId: 'journey-family-person-003',
     familyId: family.family_id,

@@ -12,6 +12,7 @@ const reunionRsvpForm = document.getElementById('reunion-rsvp-form');
 const expenseForm = document.getElementById('expense-form');
 const proposalForm = document.getElementById('proposal-form');
 const archiveForm = document.getElementById('archive-form');
+const timelineForm = document.getElementById('timeline-form');
 const familyPicker = document.getElementById('family-picker');
 let selectedFamilyId = '';
 let accountSubject = '';
@@ -29,7 +30,7 @@ function fillSelect(select, items, valueKey, labelKey) {
 
 function setFamilyId(familyId) {
   selectedFamilyId = familyId || '';
-  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm, proposalForm, archiveForm]) {
+  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm, proposalForm, archiveForm, timelineForm]) {
     if (!form) continue;
     form.hidden = !familyId;
     if (form.elements.family_id) form.elements.family_id.value = familyId || '';
@@ -99,7 +100,8 @@ async function openFamilyRecord(kind, id) {
     expense: document.getElementById('expense-result'),
     familyProposal: document.getElementById('proposal-result'),
     archive: document.getElementById('archive-result'),
-    memorial: document.getElementById('memorial-result')
+    memorial: document.getElementById('memorial-result'),
+    timeline: document.getElementById('timeline-result')
   };
   const panel = panels[kind];
   if (!panel) return;
@@ -119,7 +121,8 @@ async function openFamilyRecord(kind, id) {
     expense: `/api/app/family/reunions/expense?expense_id=${encodeURIComponent(id)}`,
     familyProposal: `/api/app/family/proposal?proposal_id=${encodeURIComponent(id)}`,
     archive: `/api/app/family/archive/record?record_id=${encodeURIComponent(id)}`,
-    memorial: `/api/app/family/memorial?person_id=${encodeURIComponent(id)}`
+    memorial: `/api/app/family/memorial?person_id=${encodeURIComponent(id)}`,
+    timeline: `/api/app/family/timeline?person_id=${encodeURIComponent(id)}`
   };
   paintSurface(panel, 'loading', `Loading family ${kind}…`);
   const detail = await authorizedJson(paths[kind]);
@@ -249,6 +252,18 @@ async function openFamilyRecord(kind, id) {
     );
     return;
   }
+  if (kind === 'timeline') {
+    const events = (detail.payload.items || []).map((item) => `${item.record_type} ${item.title}`).join(', ')
+      || 'no life events';
+    paintSurface(
+      panel,
+      detail.payload.state === 'empty' ? 'empty' : 'ready',
+      detail.payload.state === 'empty'
+        ? 'No life event is listed for this person. Metadata only. No file is uploaded.'
+        : `${detail.payload.display_name}: ${events}. Metadata only. No file is uploaded. Faith is never inferred.`
+    );
+    return;
+  }
   const comments = (detail.payload.comments || []).map((item) => item.body_text).filter(Boolean).join(' / ');
   paintSurface(
     panel,
@@ -266,6 +281,7 @@ async function renderMemberSurfaces(familyId, node) {
   const proposals = await authorizedJson(`/api/app/family/proposals?family_id=${encodeURIComponent(familyId)}`);
   const archive = await authorizedJson(`/api/app/family/archive?family_id=${encodeURIComponent(familyId)}`);
   const memorials = await authorizedJson(`/api/app/family/memorials?family_id=${encodeURIComponent(familyId)}`);
+  const timelines = await authorizedJson(`/api/app/family/timelines?family_id=${encodeURIComponent(familyId)}`);
   fillSelect(relationshipForm?.elements.person_a_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(relationshipForm?.elements.person_b_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(commentForm?.elements.post_id, forum.payload?.items || [], 'post_id', 'title');
@@ -273,6 +289,7 @@ async function renderMemberSurfaces(familyId, node) {
   fillSelect(reunionRsvpForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   fillSelect(expenseForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   fillSelect(archiveForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
+  fillSelect(timelineForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
   if (archiveForm?.elements.person_id) {
     const blank = document.createElement('option');
     blank.value = '';
@@ -285,6 +302,7 @@ async function renderMemberSurfaces(familyId, node) {
   if (locationForm) locationForm.hidden = !(reunions.payload?.items || []).length;
   if (reunionRsvpForm) reunionRsvpForm.hidden = !(reunions.payload?.items || []).length;
   if (expenseForm) expenseForm.hidden = !(reunions.payload?.items || []).length;
+  if (timelineForm) timelineForm.hidden = !(tree.payload?.people || []).length;
   const reunionList = document.getElementById('reunion-list');
   if (reunionList) {
     const kind = reunions.payload?.state === 'empty' || !reunions.response.ok ? (reunions.response.ok ? 'empty' : 'error') : 'ready';
@@ -349,6 +367,19 @@ async function renderMemberSurfaces(familyId, node) {
         : kind === 'error'
           ? (memorials.payload?.error || 'Memorial profiles could not be loaded.')
           : 'No deceased family member is listed. Metadata only. No file is uploaded.'
+    );
+  }
+  const timelineList = document.getElementById('timeline-list');
+  if (timelineList) {
+    const kind = timelines.payload?.state === 'empty' || !timelines.response.ok ? (timelines.response.ok ? 'empty' : 'error') : 'ready';
+    paintSurface(
+      timelineList,
+      kind,
+      kind === 'ready'
+        ? `${(timelines.payload.items || []).map((item) => `${item.display_name} (${item.item_count})`).join(', ')}. Metadata only. No file is uploaded.`
+        : kind === 'error'
+          ? (timelines.payload?.error || 'Life-event timelines could not be loaded.')
+          : 'No life-event timeline is listed. Metadata only. No file is uploaded.'
     );
   }
 
@@ -778,6 +809,7 @@ async function loadFamily() {
   if (params.get('family_proposal_id')) await openFamilyRecord('familyProposal', params.get('family_proposal_id'));
   if (params.get('record_id')) await openFamilyRecord('archive', params.get('record_id'));
   if (params.get('memorial_id')) await openFamilyRecord('memorial', params.get('memorial_id'));
+  if (params.get('timeline_person_id')) await openFamilyRecord('timeline', params.get('timeline_person_id'));
 }
 
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
@@ -1109,6 +1141,36 @@ archiveForm?.addEventListener('submit', async (event) => {
     archiveForm.elements.note.value = '';
     await loadFamily();
     if (payload.record_id) await openFamilyRecord('archive', payload.record_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+timelineForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = timelineForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/timeline', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-timeline'),
+        family_id: timelineForm.elements.family_id.value,
+        person_id: timelineForm.elements.person_id.value,
+        record_type: timelineForm.elements.record_type.value,
+        title: timelineForm.elements.title.value,
+        note: timelineForm.elements.note.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('timeline-result'), 'error', payload?.error || 'The life event could not be saved.');
+      return;
+    }
+    timelineForm.elements.title.value = '';
+    timelineForm.elements.note.value = '';
+    await loadFamily();
+    if (payload.person_id) await openFamilyRecord('timeline', payload.person_id);
   } finally {
     button.disabled = false;
   }

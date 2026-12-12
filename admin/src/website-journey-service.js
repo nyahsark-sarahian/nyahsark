@@ -1394,6 +1394,89 @@ export async function createMemberFamilyArchiveRecord(database, principal, input
   return {...detail, idempotent: created.idempotent};
 }
 
+function familyTimelineItem(record) {
+  return {
+    record_id: record.record_id,
+    record_type: record.record_type,
+    title: record.title,
+    note: record.note,
+    recorded_at: record.recorded_at,
+    file_uploaded: false,
+    live_storage: false,
+    self: record.self === true
+  };
+}
+
+export async function listMemberFamilyTimelines(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const space = await getMemberFamilySpace(database, principal, familyId);
+  const tree = await getMemberFamilyTree(database, principal, space.family_id);
+  const records = await listMemberFamilyArchiveRecords(database, principal, space.family_id);
+  const counts = new Map();
+  for (const record of records.items || []) {
+    if (!record.person_id) continue;
+    counts.set(record.person_id, (counts.get(record.person_id) || 0) + 1);
+  }
+  const items = (tree.people || [])
+    .filter((person) => counts.has(person.person_id))
+    .map((person) => ({
+      person_id: person.person_id,
+      display_name: person.display_name,
+      living_status: person.living_status,
+      item_count: counts.get(person.person_id),
+      faith_inferred: false,
+      file_uploaded: false,
+      live_storage: false
+    }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    items
+  };
+}
+
+export async function getMemberFamilyTimeline(database, principal, personId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const person = await getMemberFamilyPerson(database, principal, personId);
+  const records = await listMemberFamilyArchiveRecords(database, principal, person.family_id);
+  const items = (records.items || [])
+    .filter((record) => record.person_id === person.person_id)
+    .map(familyTimelineItem);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    family_id: person.family_id,
+    family_name: person.family_name,
+    person_id: person.person_id,
+    display_name: person.display_name,
+    living_status: person.living_status,
+    items
+  };
+}
+
+export async function createMemberFamilyTimelineEvent(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const personId = idValue(input?.personId, 'Person');
+  const created = await createMemberFamilyArchiveRecord(database, principal, {
+    requestId: input?.requestId,
+    familyId: input?.familyId,
+    personId,
+    recordType: input?.recordType,
+    title: input?.title,
+    note: input?.note
+  });
+  return created;
+}
+
 export async function listMemberFamilyInvitations(database, principal) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:family:accept');

@@ -17,6 +17,7 @@ import {
   createMemberFamilyInvitation,
   createMemberFamilyArchiveRecord,
   createMemberFamilyCalendarEvent,
+  createMemberFamilyTimelineEvent,
   createMemberFamilyComment,
   createMemberFamilyPerson,
   createMemberFamilyPost,
@@ -55,6 +56,7 @@ import {
   getMemberFamilyReunionVote,
   getMemberFamilyRsvp,
   getMemberFamilySpace,
+  getMemberFamilyTimeline,
   getMemberFamilyTree,
   getMemberMarketplace,
   getMemberMarketplaceInterest,
@@ -73,6 +75,7 @@ import {
   listMemberFamilyProposals,
   listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
+  listMemberFamilyTimelines,
   listMemberMarketplaceListings,
   listMemberVaultDocumentVersions,
   listMemberVaultDocuments,
@@ -146,6 +149,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/archive/record',
   '/api/app/family/memorials',
   '/api/app/family/memorial',
+  '/api/app/family/timelines',
+  '/api/app/family/timeline',
   '/api/app/artisan/workspace',
   '/api/app/artisan/assignments',
   '/api/app/artisan/assignments/respond',
@@ -195,6 +200,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/archive/record',
   '/api/app/family/memorials',
   '/api/app/family/memorial',
+  '/api/app/family/timelines',
+  '/api/app/family/timeline',
   '/api/app/family/invitations',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
@@ -756,6 +763,27 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/family/memorial') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilyMemorial(env.DB, principal, url.searchParams.get('person_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/timelines') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyTimelines(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/timeline') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyTimeline(env.DB, principal, url.searchParams.get('person_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/timeline') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyTimelineEvent(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      personId: body.person_id,
+      recordType: body.record_type,
+      title: body.title,
+      note: body.note
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/app/cart/switch') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

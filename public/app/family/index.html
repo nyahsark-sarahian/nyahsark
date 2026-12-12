@@ -135,6 +135,14 @@
       <h2>Family record</h2>
       <p id="archive-result-copy" data-surface-copy>No family record is open. Metadata only. No file is uploaded.</p>
     </section>
+    <section id="timeline-list" class="panel" data-state="empty">
+      <h2>Life-event timelines</h2>
+      <p id="timeline-list-copy" data-surface-copy>No life-event timeline is listed. Metadata only. No file is uploaded.</p>
+    </section>
+    <section id="timeline-result" class="panel" data-state="empty">
+      <h2>Life-event timeline</h2>
+      <p id="timeline-result-copy" data-surface-copy>No life-event timeline is open. Metadata only. No file is uploaded.</p>
+    </section>
     <form id="person-form" class="panel" hidden>
       <h2>Add a family person</h2>
       <p>Living, deceased, or unknown. Deceased people have a memorial profile. Metadata only. No file is uploaded. Faith is never inferred.</p>
@@ -250,6 +258,25 @@
       <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
       <label>Note<textarea name="note" required minlength="1" maxlength="400" rows="3"></textarea></label>
       <button class="button" type="submit">Save family record</button>
+    </form>
+    <form id="timeline-form" class="panel" hidden>
+      <h2>Add a life event</h2>
+      <p>Person-linked birth, marriage, death, diploma, certificate, and accomplishment notes. Metadata only. No file is uploaded. Faith is never inferred.</p>
+      <input type="hidden" name="family_id">
+      <label>Person<select name="person_id" required></select></label>
+      <label>Type
+        <select name="record_type" required>
+          <option value="BIRTH">Birth</option>
+          <option value="MARRIAGE">Marriage</option>
+          <option value="DEATH">Death</option>
+          <option value="DIPLOMA">Diploma</option>
+          <option value="CERTIFICATE">Certificate</option>
+          <option value="ACCOMPLISHMENT">Accomplishment</option>
+        </select>
+      </label>
+      <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Note<textarea name="note" required minlength="1" maxlength="400" rows="3"></textarea></label>
+      <button class="button" type="submit">Save life event</button>
     </form>
   </main>
   <script type="module" src="/app/family/family.js"></script>

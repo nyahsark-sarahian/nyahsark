@@ -246,6 +246,16 @@ import {
   reviewArchiveOwnershipAssertion,
   runArchiveUseCheck
 } from './religious-archive-rights-service.js';
+import {
+  addAppointmentDossierDocument,
+  approveAppointmentRequirementSet,
+  grantAppointmentDossierAccess,
+  listAppointmentReviewQueue,
+  openAppointmentDossier,
+  openAppointmentReviewStage,
+  recordAppointmentRequirementFinding,
+  transitionAppointmentReviewStage
+} from './ecclesiastical-appointment-dossiers-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5402,6 +5412,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/heritage-preservation', title: 'Catholic heritage preservation', permission: 'app:heritage:read'});
   cards.push({href: '/app/curial-drafting', title: 'Curial drafting workbench', permission: 'app:curia:read'});
   cards.push({href: '/app/archive-rights', title: 'Religious archive rights', permission: 'app:rights:read'});
+  cards.push({href: '/app/appointment-dossiers', title: 'Ecclesiastical appointment dossiers', permission: 'app:appointments:read'});
   return cards;
 }
 
@@ -14426,4 +14437,445 @@ export async function runMemberRightsCheck(database, principal, input) {
     legalGuarantee: input?.legalGuarantee ?? input?.legal_guarantee
   }, memberActor(principal));
   return {...mapRightsCheck(result, {includeSummaries: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+const DOSSIER_FORBIDDEN = /confession|spiritual.?direction|internal.?forum/i;
+
+function dossierFlags() {
+  return {
+    file_uploaded: false,
+    live_storage: false,
+    suitability_scored: false,
+    suitability_inferred: false,
+    conclusion_exposed: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    emergency_dispatch: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER',
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function dossierIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function rejectDossierAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI may not rank candidates or decide appointments');
+  }
+  if (input?.suitabilityScored === true || input?.suitability_scored === true) {
+    fail(400, 'Dossiers never compute suitability or ranking scores');
+  }
+  if (input?.suitabilityInferred === true || input?.suitability_inferred === true) {
+    fail(400, 'Completeness findings never infer suitability');
+  }
+  if (input?.conclusionExposed === true || input?.conclusion_exposed === true) {
+    fail(400, 'Review stages do not expose substantive conclusions');
+  }
+  const texts = [
+    input?.purposeSummary, input?.purpose_summary, input?.provenanceSummary, input?.provenance_summary,
+    input?.evidenceSummary, input?.evidence_summary, input?.reasonSummary, input?.reason_summary,
+    input?.stageLabel, input?.stage_label
+  ];
+  if (texts.some((value) => typeof value === 'string' && DOSSIER_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapDossier(row, {includePurpose = false} = {}) {
+  const mapped = {
+    dossier_id: row.dossier_id || row.id,
+    opaque_reference: row.opaque_reference,
+    process_type_label: row.process_type_label,
+    classification_label: row.classification_label,
+    status: row.status,
+    suitability_scored: false,
+    ...dossierFlags()
+  };
+  if (includePurpose) {
+    mapped.purpose_summary = row.purpose_summary;
+    mapped.competent_authority_label = row.competent_authority_label;
+  }
+  return mapped;
+}
+
+function mapDossierDocument(row, {includeProvenance = false} = {}) {
+  const mapped = {
+    document_id: row.document_id || row.id,
+    dossier_id: row.dossier_id,
+    document_class: row.document_class,
+    status: row.status,
+    file_uploaded: false,
+    live_storage: false,
+    ...dossierFlags()
+  };
+  if (includeProvenance) mapped.provenance_summary = row.provenance_summary;
+  return mapped;
+}
+
+function mapDossierGrant(row) {
+  return {
+    grant_id: row.grant_id || row.id,
+    dossier_id: row.dossier_id,
+    grant_scope: row.grant_scope,
+    status: row.status,
+    self: true,
+    ...dossierFlags()
+  };
+}
+
+function mapRequirementSet(row, {includeProcess = false} = {}) {
+  const mapped = {
+    requirement_set_id: row.requirement_set_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    status: row.status,
+    human_approved: Boolean(row.human_approved),
+    ...dossierFlags()
+  };
+  if (includeProcess) mapped.process_type_label = row.process_type_label;
+  return mapped;
+}
+
+function mapRequirementFinding(row, {includeEvidence = false} = {}) {
+  const mapped = {
+    finding_id: row.finding_id || row.id,
+    dossier_id: row.dossier_id,
+    requirement_set_id: row.requirement_set_id,
+    document_class: row.document_class,
+    finding_status: row.finding_status,
+    suitability_inferred: false,
+    status: row.status || 'RECORDED',
+    ...dossierFlags()
+  };
+  if (includeEvidence) mapped.evidence_summary = row.evidence_summary;
+  return mapped;
+}
+
+function mapReviewStage(row, {includeDue = false} = {}) {
+  const mapped = {
+    stage_id: row.stage_id || row.id,
+    dossier_id: row.dossier_id,
+    stage_label: row.stage_label,
+    status: row.status,
+    conclusion_exposed: false,
+    ...dossierFlags()
+  };
+  if (includeDue) mapped.due_at_label = row.due_at_label;
+  return mapped;
+}
+
+function mapReviewTransition(row, {includeReason = false} = {}) {
+  const mapped = {
+    transition_id: row.transition_id || row.id,
+    stage_id: row.stage_id,
+    dossier_id: row.dossier_id,
+    from_status: row.from_status,
+    to_status: row.to_status,
+    conclusion_exposed: false,
+    status: row.status || 'RECORDED',
+    ...dossierFlags()
+  };
+  if (includeReason) mapped.reason_summary = row.reason_summary;
+  return mapped;
+}
+
+async function dossierList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberAppointmentDossiers(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await dossierList(database,
+    `SELECT id,opaque_reference,process_type_label,classification_label,status FROM appt_dossiers ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapDossier(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: dossierIsOwner(principal), ...dossierFlags(), items};
+}
+
+export async function getMemberAppointmentDossier(database, principal, dossierId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,opaque_reference,purpose_summary,process_type_label,classification_label,competent_authority_label,status FROM appt_dossiers WHERE id=?`
+  ).bind(idValue(dossierId, 'Dossier')).first();
+  if (!row) fail(404, 'Appointment dossier not found');
+  return {state: 'ready', ...mapDossier(row, {includePurpose: true})};
+}
+
+export async function openMemberAppointmentDossier(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectDossierAutonomy(input);
+  const result = await openAppointmentDossier(database, {
+    requestId: input?.requestId,
+    opaqueReference: input?.opaqueReference || input?.opaque_reference,
+    purposeSummary: input?.purposeSummary || input?.purpose_summary,
+    processTypeLabel: input?.processTypeLabel || input?.process_type_label,
+    classificationLabel: input?.classificationLabel || input?.classification_label,
+    competentAuthorityLabel: input?.competentAuthorityLabel || input?.competent_authority_label,
+    suitabilityScored: input?.suitabilityScored ?? input?.suitability_scored
+  }, memberActor(principal));
+  return {...mapDossier(result, {includePurpose: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAppointmentDocuments(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await dossierList(database,
+    `SELECT id,dossier_id,document_class,status FROM appt_dossier_documents ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapDossierDocument(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: dossierIsOwner(principal), ...dossierFlags(), items};
+}
+
+export async function getMemberAppointmentDocument(database, principal, documentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,dossier_id,document_class,provenance_summary,status FROM appt_dossier_documents WHERE id=?`
+  ).bind(idValue(documentId, 'Document')).first();
+  if (!row) fail(404, 'Dossier document not found');
+  return {state: 'ready', ...mapDossierDocument(row, {includeProvenance: true})};
+}
+
+export async function addMemberAppointmentDocument(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectDossierAutonomy(input);
+  const documentClass = input?.documentClass || input?.document_class;
+  const provenanceSummary = input?.provenanceSummary || input?.provenance_summary;
+  const objectKey = `checksum-${await sha256Hex(JSON.stringify({
+    document_class: documentClass,
+    provenance_summary: provenanceSummary
+  }))}`;
+  const result = await addAppointmentDossierDocument(database, {
+    requestId: input?.requestId,
+    dossierId: input?.dossierId || input?.dossier_id,
+    documentClass,
+    provenanceSummary,
+    objectKey,
+    status: input?.status
+  }, memberActor(principal));
+  return {...mapDossierDocument(result, {includeProvenance: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAppointmentGrants(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await dossierList(database,
+    `SELECT id,dossier_id,grant_scope,status FROM appt_dossier_grants ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapDossierGrant(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: dossierIsOwner(principal), ...dossierFlags(), items};
+}
+
+export async function getMemberAppointmentGrant(database, principal, grantId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,dossier_id,grant_scope,status FROM appt_dossier_grants WHERE id=?`
+  ).bind(idValue(grantId, 'Grant')).first();
+  if (!row) fail(404, 'Dossier grant not found');
+  return {state: 'ready', ...mapDossierGrant(row)};
+}
+
+export async function grantMemberAppointmentAccess(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectDossierAutonomy(input);
+  const result = await grantAppointmentDossierAccess(database, {
+    requestId: input?.requestId,
+    dossierId: input?.dossierId || input?.dossier_id,
+    granteeSubject: input?.granteeSubject || input?.grantee_subject,
+    grantScope: input?.grantScope || input?.grant_scope
+  }, memberActor(principal));
+  return {...mapDossierGrant(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAppointmentRequirementSets(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await dossierList(database,
+    `SELECT id,public_slug,title,status,human_approved FROM appt_requirement_sets ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapRequirementSet(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: dossierIsOwner(principal), ...dossierFlags(), items};
+}
+
+export async function getMemberAppointmentRequirementSet(database, principal, setId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,process_type_label,status,human_approved FROM appt_requirement_sets WHERE id=?`
+  ).bind(idValue(setId, 'Requirement set')).first();
+  if (!row) fail(404, 'Requirement set not found');
+  return {state: 'ready', ...mapRequirementSet(row, {includeProcess: true})};
+}
+
+export async function approveMemberAppointmentRequirementSet(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectDossierAutonomy(input);
+  const result = await approveAppointmentRequirementSet(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    processTypeLabel: input?.processTypeLabel || input?.process_type_label,
+    humanApproved: input?.humanApproved ?? input?.human_approved
+  }, memberActor(principal));
+  return {...mapRequirementSet(result, {includeProcess: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAppointmentFindings(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await dossierList(database,
+    `SELECT id,dossier_id,requirement_set_id,document_class,finding_status,status FROM appt_dossier_requirements ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapRequirementFinding(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: dossierIsOwner(principal), ...dossierFlags(), items};
+}
+
+export async function getMemberAppointmentFinding(database, principal, findingId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,dossier_id,requirement_set_id,document_class,finding_status,evidence_summary,status FROM appt_dossier_requirements WHERE id=?`
+  ).bind(idValue(findingId, 'Finding')).first();
+  if (!row) fail(404, 'Requirement finding not found');
+  return {state: 'ready', ...mapRequirementFinding(row, {includeEvidence: true})};
+}
+
+export async function recordMemberAppointmentFinding(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectDossierAutonomy(input);
+  const result = await recordAppointmentRequirementFinding(database, {
+    requestId: input?.requestId,
+    dossierId: input?.dossierId || input?.dossier_id,
+    requirementSetId: input?.requirementSetId || input?.requirement_set_id,
+    documentClass: input?.documentClass || input?.document_class,
+    findingStatus: input?.findingStatus || input?.finding_status,
+    evidenceSummary: input?.evidenceSummary || input?.evidence_summary,
+    suitabilityInferred: input?.suitabilityInferred ?? input?.suitability_inferred
+  }, memberActor(principal));
+  return {...mapRequirementFinding(result, {includeEvidence: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAppointmentStages(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await dossierList(database,
+    `SELECT id,dossier_id,stage_label,status FROM appt_review_stages ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapReviewStage(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: dossierIsOwner(principal), ...dossierFlags(), items};
+}
+
+export async function getMemberAppointmentStage(database, principal, stageId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,dossier_id,stage_label,due_at_label,status FROM appt_review_stages WHERE id=?`
+  ).bind(idValue(stageId, 'Stage')).first();
+  if (!row) fail(404, 'Review stage not found');
+  return {state: 'ready', ...mapReviewStage(row, {includeDue: true})};
+}
+
+export async function openMemberAppointmentStage(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectDossierAutonomy(input);
+  const result = await openAppointmentReviewStage(database, {
+    requestId: input?.requestId,
+    dossierId: input?.dossierId || input?.dossier_id,
+    stageLabel: input?.stageLabel || input?.stage_label,
+    dueAtLabel: input?.dueAtLabel || input?.due_at_label,
+    assigneeSubject: input?.assigneeSubject || input?.assignee_subject,
+    conclusionExposed: input?.conclusionExposed ?? input?.conclusion_exposed
+  }, memberActor(principal));
+  return {...mapReviewStage(result, {includeDue: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAppointmentTransitions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await dossierList(database,
+    `SELECT id,stage_id,from_status,to_status,status FROM appt_review_transitions ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapReviewTransition(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: dossierIsOwner(principal), ...dossierFlags(), items};
+}
+
+export async function getMemberAppointmentTransition(database, principal, transitionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,stage_id,from_status,to_status,reason_summary,status FROM appt_review_transitions WHERE id=?`
+  ).bind(idValue(transitionId, 'Transition')).first();
+  if (!row) fail(404, 'Review transition not found');
+  return {state: 'ready', ...mapReviewTransition(row, {includeReason: true})};
+}
+
+export async function transitionMemberAppointmentStage(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectDossierAutonomy(input);
+  const result = await transitionAppointmentReviewStage(database, {
+    requestId: input?.requestId,
+    stageId: input?.stageId || input?.stage_id,
+    toStatus: input?.toStatus || input?.to_status,
+    actorSubject: input?.actorSubject || input?.actor_subject,
+    reasonSummary: input?.reasonSummary || input?.reason_summary,
+    conclusionExposed: input?.conclusionExposed ?? input?.conclusion_exposed
+  }, memberActor(principal));
+  return {...mapReviewTransition(result, {includeReason: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberAppointmentQueue(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:appointments:track');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await listAppointmentReviewQueue(database, dossierIsOwner(principal)
+    ? {}
+    : {assigneeSubject: principal.subject});
+  const items = (listed.items || []).map((row) => mapReviewStage(row, {includeDue: true}));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: dossierIsOwner(principal), ...dossierFlags(), items};
 }

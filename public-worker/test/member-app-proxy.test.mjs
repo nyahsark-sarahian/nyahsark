@@ -154,7 +154,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/curial-drafting/curial-drafting.js', import.meta.url), 'utf8');
   const rights = readFileSync(new URL('../../public/app/archive-rights/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/archive-rights/archive-rights.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights;
+  const dossiers = readFileSync(new URL('../../public/app/appointment-dossiers/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/appointment-dossiers/appointment-dossiers.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -756,6 +758,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(rights, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(rights, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(rights), false);
+  assert.match(dossiers, /\/api\/app\/appointment-dossiers\/dossiers/);
+  assert.match(dossiers, /\/api\/app\/appointment-dossiers\/dossier/);
+  assert.match(dossiers, /\/api\/app\/appointment-dossiers\/documents/);
+  assert.match(dossiers, /\/api\/app\/appointment-dossiers\/findings/);
+  assert.match(dossiers, /\/api\/app\/appointment-dossiers\/queue/);
+  assert.match(dossiers, /Completeness is never suitability/);
+  assert.match(dossiers, /does not rank candidates or decide appointments/);
+  assert.match(dossiers, /This is not live email/);
+  assert.match(dossiers, /This is not autonomous theology/);
+  assert.match(dossiers, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(dossiers, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(dossiers), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2817,6 +2831,60 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?work_id=rgt-wrk-work-00000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/work?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/works?foo=1', {method: 'POST'}), env)).status, 404);
+  const dossierListProxy = await proxyPublicRequest(request('/api/app/appointment-dossiers/dossiers'), env);
+  assert.equal(dossierListProxy.status, 200);
+  const dossierRow = await proxyPublicRequest(
+    request('/api/app/appointment-dossiers/dossier?dossier_id=dos-doss-dossier-00000001'),
+    env
+  );
+  assert.equal(dossierRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?dossier_id=dos-doss-dossier-00000001');
+  const documentRow = await proxyPublicRequest(
+    request('/api/app/appointment-dossiers/document?document_id=dos-doc-document-0000001'),
+    env
+  );
+  assert.equal(documentRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?document_id=dos-doc-document-0000001');
+  const grantRow = await proxyPublicRequest(
+    request('/api/app/appointment-dossiers/grant?grant_id=dos-grn-grant-0000000001'),
+    env
+  );
+  assert.equal(grantRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?grant_id=dos-grn-grant-0000000001');
+  const setRow = await proxyPublicRequest(
+    request('/api/app/appointment-dossiers/requirement-set?requirement_set_id=dos-req-reqset-000000001'),
+    env
+  );
+  assert.equal(setRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?requirement_set_id=dos-req-reqset-000000001');
+  const findingRow = await proxyPublicRequest(
+    request('/api/app/appointment-dossiers/finding?finding_id=dos-fnd-finding-00000001'),
+    env
+  );
+  assert.equal(findingRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?finding_id=dos-fnd-finding-00000001');
+  const stageRow = await proxyPublicRequest(
+    request('/api/app/appointment-dossiers/stage?stage_id=dos-stg-stage-0000000001'),
+    env
+  );
+  assert.equal(stageRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?stage_id=dos-stg-stage-0000000001');
+  const transitionRow = await proxyPublicRequest(
+    request('/api/app/appointment-dossiers/transition?transition_id=dos-trn-transition-000001'),
+    env
+  );
+  assert.equal(transitionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?transition_id=dos-trn-transition-000001');
+  const queueProxy = await proxyPublicRequest(request('/api/app/appointment-dossiers/queue'), env);
+  assert.equal(queueProxy.status, 200);
+  const hebrewDossier = await proxyPublicRequest(
+    request('/api/app/appointment-dossiers/dossier?dossier_id=dos-doss-dossier-00000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewDossier.status, 200);
+  assert.equal(new URL(observed.url).search, '?dossier_id=dos-doss-dossier-00000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/dossier?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/dossiers?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

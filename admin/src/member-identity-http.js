@@ -506,6 +506,28 @@ import {
   registerMemberRightsWork,
   reviewMemberRightsAssertion,
   runMemberRightsCheck,
+  addMemberAppointmentDocument,
+  approveMemberAppointmentRequirementSet,
+  getMemberAppointmentDocument,
+  getMemberAppointmentDossier,
+  getMemberAppointmentFinding,
+  getMemberAppointmentGrant,
+  getMemberAppointmentRequirementSet,
+  getMemberAppointmentStage,
+  getMemberAppointmentTransition,
+  grantMemberAppointmentAccess,
+  listMemberAppointmentDocuments,
+  listMemberAppointmentDossiers,
+  listMemberAppointmentFindings,
+  listMemberAppointmentGrants,
+  listMemberAppointmentQueue,
+  listMemberAppointmentRequirementSets,
+  listMemberAppointmentStages,
+  listMemberAppointmentTransitions,
+  openMemberAppointmentDossier,
+  openMemberAppointmentStage,
+  recordMemberAppointmentFinding,
+  transitionMemberAppointmentStage,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -906,7 +928,22 @@ const MEMBER_PATHS = new Set([
   '/api/app/archive-rights/terms',
   '/api/app/archive-rights/term',
   '/api/app/archive-rights/checks',
-  '/api/app/archive-rights/check'
+  '/api/app/archive-rights/check',
+  '/api/app/appointment-dossiers/dossiers',
+  '/api/app/appointment-dossiers/dossier',
+  '/api/app/appointment-dossiers/documents',
+  '/api/app/appointment-dossiers/document',
+  '/api/app/appointment-dossiers/grants',
+  '/api/app/appointment-dossiers/grant',
+  '/api/app/appointment-dossiers/requirement-sets',
+  '/api/app/appointment-dossiers/requirement-set',
+  '/api/app/appointment-dossiers/findings',
+  '/api/app/appointment-dossiers/finding',
+  '/api/app/appointment-dossiers/stages',
+  '/api/app/appointment-dossiers/stage',
+  '/api/app/appointment-dossiers/transitions',
+  '/api/app/appointment-dossiers/transition',
+  '/api/app/appointment-dossiers/queue'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1134,7 +1171,14 @@ const SEARCH_PATHS = new Set([
   '/api/app/archive-rights/message',
   '/api/app/archive-rights/license',
   '/api/app/archive-rights/term',
-  '/api/app/archive-rights/check'
+  '/api/app/archive-rights/check',
+  '/api/app/appointment-dossiers/dossier',
+  '/api/app/appointment-dossiers/document',
+  '/api/app/appointment-dossiers/grant',
+  '/api/app/appointment-dossiers/requirement-set',
+  '/api/app/appointment-dossiers/finding',
+  '/api/app/appointment-dossiers/stage',
+  '/api/app/appointment-dossiers/transition'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1299,7 +1343,14 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/archive-rights/message',
   '/api/app/archive-rights/license',
   '/api/app/archive-rights/term',
-  '/api/app/archive-rights/check'
+  '/api/app/archive-rights/check',
+  '/api/app/appointment-dossiers/dossier',
+  '/api/app/appointment-dossiers/document',
+  '/api/app/appointment-dossiers/grant',
+  '/api/app/appointment-dossiers/requirement-set',
+  '/api/app/appointment-dossiers/finding',
+  '/api/app/appointment-dossiers/stage',
+  '/api/app/appointment-dossiers/transition'
 ]);
 
 function equalSecret(provided, expected) {
@@ -7065,6 +7116,183 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/dossiers') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAppointmentDossiers(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/dossier') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAppointmentDossier(
+      env.DB, principal, url.searchParams.get('dossier_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/appointment-dossiers/dossiers') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberAppointmentDossier(env.DB, principal, {
+      requestId: body.request_id, opaqueReference: body.opaque_reference, purposeSummary: body.purpose_summary,
+      processTypeLabel: body.process_type_label, classificationLabel: body.classification_label,
+      competentAuthorityLabel: body.competent_authority_label, suitabilityScored: body.suitability_scored,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/documents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAppointmentDocuments(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/document') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAppointmentDocument(
+      env.DB, principal, url.searchParams.get('document_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/appointment-dossiers/documents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberAppointmentDocument(env.DB, principal, {
+      requestId: body.request_id, dossierId: body.dossier_id, documentClass: body.document_class,
+      provenanceSummary: body.provenance_summary, status: body.status, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/grants') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAppointmentGrants(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/grant') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAppointmentGrant(
+      env.DB, principal, url.searchParams.get('grant_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/appointment-dossiers/grants') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await grantMemberAppointmentAccess(env.DB, principal, {
+      requestId: body.request_id, dossierId: body.dossier_id, granteeSubject: body.grantee_subject,
+      grantScope: body.grant_scope, autonomous: body.autonomous, photo: body.photo, image: body.image,
+      file: body.file, object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/requirement-sets') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAppointmentRequirementSets(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/requirement-set') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAppointmentRequirementSet(
+      env.DB, principal, url.searchParams.get('requirement_set_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/appointment-dossiers/requirement-sets') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await approveMemberAppointmentRequirementSet(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      processTypeLabel: body.process_type_label, humanApproved: body.human_approved,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/findings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAppointmentFindings(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/finding') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAppointmentFinding(
+      env.DB, principal, url.searchParams.get('finding_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/appointment-dossiers/findings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberAppointmentFinding(env.DB, principal, {
+      requestId: body.request_id, dossierId: body.dossier_id, requirementSetId: body.requirement_set_id,
+      documentClass: body.document_class, findingStatus: body.finding_status,
+      evidenceSummary: body.evidence_summary, suitabilityInferred: body.suitability_inferred,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/stages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAppointmentStages(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/stage') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAppointmentStage(
+      env.DB, principal, url.searchParams.get('stage_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/appointment-dossiers/stages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberAppointmentStage(env.DB, principal, {
+      requestId: body.request_id, dossierId: body.dossier_id, stageLabel: body.stage_label,
+      dueAtLabel: body.due_at_label, assigneeSubject: body.assignee_subject,
+      conclusionExposed: body.conclusion_exposed, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/transitions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAppointmentTransitions(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/transition') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberAppointmentTransition(
+      env.DB, principal, url.searchParams.get('transition_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/appointment-dossiers/transitions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await transitionMemberAppointmentStage(env.DB, principal, {
+      requestId: body.request_id, stageId: body.stage_id, toStatus: body.to_status,
+      actorSubject: body.actor_subject, reasonSummary: body.reason_summary,
+      conclusionExposed: body.conclusion_exposed, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/queue') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAppointmentQueue(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   throw new HttpError(404, 'Not found');
 }

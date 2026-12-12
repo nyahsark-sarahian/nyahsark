@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox ecclesiastical appointment dossiers for Catholic authorized documentation, missing-record checks, and human review progress. Completeness is never suitability. The system does not rank candidates or decide appointments.">
+  <title>Appointment dossiers | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-appointment-dossiers">
+  <a class="skip" href="#workspace">Skip to appointment dossiers</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/archive-rights">Archive rights</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 38 · Sandbox</p>
+    <h1>Ecclesiastical appointment dossiers</h1>
+    <p class="help">Organize authorized Catholic dossier metadata, record missing-item findings, and track human review progress. Completeness is never suitability. The system does not rank candidates or decide appointments. Confession content is not collected. No file is uploaded. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading appointment dossiers…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading appointment dossiers…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="dossier-form" class="panel" hidden>
+      <h2>Open a dossier</h2>
+      <p>Owner-only. Opaque reference only. Suitability is never scored.</p>
+      <label>Opaque reference
+        <input name="opaque_reference" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Purpose summary
+        <textarea name="purpose_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Process type
+        <input name="process_type_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Classification
+        <input name="classification_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Competent authority
+        <input name="competent_authority_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Open dossier</button>
+    </form>
+    <section id="dossier-list" class="panel" data-state="empty">
+      <h2>Dossiers</h2>
+      <p id="dossier-list-copy" data-surface-copy>No appointment dossiers are listed. Completeness is never suitability.</p>
+    </section>
+    <section id="dossier-result" class="panel" data-state="empty">
+      <h2>Dossier</h2>
+      <p id="dossier-result-copy" data-surface-copy>No dossier is open.</p>
+    </section>
+    <form id="document-form" class="panel" hidden>
+      <h2>Register document metadata</h2>
+      <p>Owner-only. Text provenance only. No file is uploaded.</p>
+      <label>Dossier id
+        <input name="dossier_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Document class
+        <input name="document_class" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Provenance summary
+        <textarea name="provenance_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Record document</button>
+    </form>
+    <form id="grant-form" class="panel" hidden>
+      <h2>Grant access</h2>
+      <p>Owner-only. Named reviewer or coordinator only.</p>
+      <label>Dossier id
+        <input name="dossier_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Grantee subject
+        <input name="grantee_subject" type="text" required minlength="8" maxlength="120">
+      </label>
+      <label>Grant scope
+        <select name="grant_scope">
+          <option value="REVIEWER">REVIEWER</option>
+          <option value="COORDINATOR">COORDINATOR</option>
+          <option value="DOCUMENT_PROVIDER">DOCUMENT_PROVIDER</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Record grant</button>
+    </form>
+    <form id="set-form" class="panel" hidden>
+      <h2>Approve a requirement set</h2>
+      <p>Owner-only. Human approval is required.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Process type
+        <input name="process_type_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label><input name="human_approved" type="checkbox" value="true" required> Human approved</label>
+      <button class="button" type="submit">Approve set</button>
+    </form>
+    <form id="finding-form" class="panel" hidden>
+      <h2>Record a missing-item finding</h2>
+      <p>Owner-only. Completeness is never suitability.</p>
+      <label>Dossier id
+        <input name="dossier_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Requirement set id
+        <input name="requirement_set_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Document class
+        <input name="document_class" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Finding status
+        <select name="finding_status">
+          <option value="MISSING">MISSING</option>
+          <option value="PRESENT">PRESENT</option>
+          <option value="INVALID">INVALID</option>
+          <option value="EXPIRED">EXPIRED</option>
+          <option value="WAIVED">WAIVED</option>
+          <option value="NOT_APPLICABLE">NOT_APPLICABLE</option>
+        </select>
+      </label>
+      <label>Evidence summary
+        <textarea name="evidence_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Record finding</button>
+    </form>
+    <section id="finding-list" class="panel" data-state="empty">
+      <h2>Findings</h2>
+      <p id="finding-list-copy" data-surface-copy>No requirement findings are listed. Completeness is never suitability.</p>
+    </section>
+    <section id="finding-result" class="panel" data-state="empty">
+      <h2>Finding</h2>
+      <p id="finding-result-copy" data-surface-copy>No finding is open.</p>
+    </section>
+    <form id="stage-form" class="panel" hidden>
+      <h2>Open a review stage</h2>
+      <p>Owner-only. Substantive conclusions stay unexposed.</p>
+      <label>Dossier id
+        <input name="dossier_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Stage label
+        <input name="stage_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Due date label
+        <input name="due_at_label" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Assignee subject
+        <input name="assignee_subject" type="text" required minlength="8" maxlength="120">
+      </label>
+      <button class="button" type="submit">Open stage</button>
+    </form>
+    <form id="transition-form" class="panel" hidden>
+      <h2>Transition a stage</h2>
+      <p>Owner-only. A human must complete, return, or block.</p>
+      <label>Stage id
+        <input name="stage_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>To status
+        <select name="to_status">
+          <option value="IN_REVIEW">IN_REVIEW</option>
+          <option value="COMPLETED">COMPLETED</option>
+          <option value="RETURNED">RETURNED</option>
+          <option value="BLOCKED">BLOCKED</option>
+        </select>
+      </label>
+      <label>Reason summary
+        <textarea name="reason_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Record transition</button>
+    </form>
+    <section id="queue-list" class="panel" data-state="empty">
+      <h2>Review queue</h2>
+      <p id="queue-list-copy" data-surface-copy>No assigned review stages are listed. Substantive conclusions stay unexposed.</p>
+    </section>
+    <section id="stage-result" class="panel" data-state="empty">
+      <h2>Review stage</h2>
+      <p id="stage-result-copy" data-surface-copy>No review stage is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/appointment-dossiers/appointment-dossiers.js"></script>
+</body>
+</html>

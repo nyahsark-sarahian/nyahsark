@@ -10348,6 +10348,251 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       audience_label: 'parish'
     }
   })).response.status, 404);
+  const vacantDossierHttp = await call(env, '/api/app/appointment-dossiers/dossiers', {token: buyer.token});
+  assert.equal(vacantDossierHttp.response.status, 200);
+  assert.equal(vacantDossierHttp.payload.state, 'empty');
+  assert.equal(vacantDossierHttp.payload.suitability_scored, false);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-dos-doss-000000002',
+      opaque_reference: 'opaque-http-0001',
+      purpose_summary: 'Canonical appointment file',
+      process_type_label: 'Diocesan appointment',
+      classification_label: 'Restricted',
+      competent_authority_label: 'Demo diocese'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-doss-000000003',
+      opaque_reference: 'opaque-http-0002',
+      purpose_summary: 'Canonical appointment file',
+      process_type_label: 'Diocesan appointment',
+      classification_label: 'Restricted',
+      competent_authority_label: 'Demo diocese',
+      suitability_scored: true
+    }
+  })).response.status, 400);
+  const dossierHttp = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-doss-000000001',
+      opaque_reference: 'opaque-http-0001',
+      purpose_summary: 'Canonical appointment file',
+      process_type_label: 'Diocesan appointment',
+      classification_label: 'Restricted',
+      competent_authority_label: 'Demo diocese'
+    }
+  });
+  assert.equal(dossierHttp.response.status, 201);
+  assert.equal(dossierHttp.payload.suitability_scored, false);
+  const dossierReplay = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-doss-000000001',
+      opaque_reference: 'opaque-http-0001',
+      purpose_summary: 'Canonical appointment file',
+      process_type_label: 'Diocesan appointment',
+      classification_label: 'Restricted',
+      competent_authority_label: 'Demo diocese'
+    }
+  });
+  assert.equal(dossierReplay.response.status, 200);
+  assert.equal(dossierReplay.payload.idempotent, true);
+  const dossierGet = await call(
+    env,
+    `/api/app/appointment-dossiers/dossier?dossier_id=${dossierHttp.payload.dossier_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(dossierGet.payload.purpose_summary.includes('Canonical'), true);
+  assert.equal('purpose_summary' in (await call(env, '/api/app/appointment-dossiers/dossiers', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/documents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-doc-000000002',
+      dossier_id: dossierHttp.payload.dossier_id,
+      document_class: 'curriculum-vitae',
+      provenance_summary: 'Coordinator catalog note.',
+      object_key: 'private/dossiers/demo/cv-v1.pdf'
+    }
+  })).response.status, 400);
+  const documentHttp = await call(env, '/api/app/appointment-dossiers/documents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-doc-000000001',
+      dossier_id: dossierHttp.payload.dossier_id,
+      document_class: 'curriculum-vitae',
+      provenance_summary: 'Coordinator catalog note.'
+    }
+  });
+  assert.equal(documentHttp.response.status, 201);
+  assert.equal(documentHttp.payload.file_uploaded, false);
+  const documentGet = await call(
+    env,
+    `/api/app/appointment-dossiers/document?document_id=${documentHttp.payload.document_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(documentGet.payload.provenance_summary.includes('catalog'), true);
+  const grantHttp = await call(env, '/api/app/appointment-dossiers/grants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-grn-000000001',
+      dossier_id: dossierHttp.payload.dossier_id,
+      grantee_subject: 'reviewer-subject-0001',
+      grant_scope: 'REVIEWER'
+    }
+  });
+  assert.equal(grantHttp.response.status, 201);
+  const grantGet = await call(
+    env,
+    `/api/app/appointment-dossiers/grant?grant_id=${grantHttp.payload.grant_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(grantGet.payload.grant_scope, 'REVIEWER');
+  const setHttp = await call(env, '/api/app/appointment-dossiers/requirement-sets', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-req-000000001',
+      public_slug: 'demo-set-http',
+      title: 'HTTP requirement set',
+      process_type_label: 'Diocesan appointment',
+      human_approved: true
+    }
+  });
+  assert.equal(setHttp.response.status, 201);
+  const setGet = await call(
+    env,
+    `/api/app/appointment-dossiers/requirement-set?requirement_set_id=${setHttp.payload.requirement_set_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(setGet.payload.process_type_label.includes('Diocesan'), true);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/findings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-fnd-000000002',
+      dossier_id: dossierHttp.payload.dossier_id,
+      requirement_set_id: setHttp.payload.requirement_set_id,
+      document_class: 'medical-clearance',
+      finding_status: 'MISSING',
+      evidence_summary: 'Not on file.',
+      suitability_inferred: true
+    }
+  })).response.status, 400);
+  const findingHttp = await call(env, '/api/app/appointment-dossiers/findings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-fnd-000000001',
+      dossier_id: dossierHttp.payload.dossier_id,
+      requirement_set_id: setHttp.payload.requirement_set_id,
+      document_class: 'medical-clearance',
+      finding_status: 'MISSING',
+      evidence_summary: 'Not on file.'
+    }
+  });
+  assert.equal(findingHttp.response.status, 201);
+  assert.equal(findingHttp.payload.suitability_inferred, false);
+  const findingGet = await call(
+    env,
+    `/api/app/appointment-dossiers/finding?finding_id=${findingHttp.payload.finding_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(findingGet.payload.evidence_summary.includes('Not on file'), true);
+  const stageHttp = await call(env, '/api/app/appointment-dossiers/stages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-stg-000000001',
+      dossier_id: dossierHttp.payload.dossier_id,
+      stage_label: 'Canonical review',
+      due_at_label: '2026-12-20',
+      assignee_subject: 'reviewer-subject-0001'
+    }
+  });
+  assert.equal(stageHttp.response.status, 201);
+  assert.equal(stageHttp.payload.conclusion_exposed, false);
+  const stageGet = await call(
+    env,
+    `/api/app/appointment-dossiers/stage?stage_id=${stageHttp.payload.stage_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(stageGet.payload.due_at_label, '2026-12-20');
+  const transitionHttp = await call(env, '/api/app/appointment-dossiers/transitions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-trn-000000001',
+      stage_id: stageHttp.payload.stage_id,
+      to_status: 'IN_REVIEW',
+      actor_subject: 'reviewer-subject-0001',
+      reason_summary: 'Reviewer opened the assigned packet.'
+    }
+  });
+  assert.equal(transitionHttp.response.status, 201);
+  const transitionGet = await call(
+    env,
+    `/api/app/appointment-dossiers/transition?transition_id=${transitionHttp.payload.transition_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(transitionGet.payload.reason_summary.includes('packet'), true);
+  const queueHttp = await call(env, '/api/app/appointment-dossiers/queue', {token: ownerToken});
+  assert.equal(queueHttp.response.status, 200);
+  assert.equal(queueHttp.payload.items.some((row) => row.stage_id === stageHttp.payload.stage_id), true);
+  assert.equal((await call(
+    env,
+    `/api/app/appointment-dossiers/dossier?dossier_id=${dossierHttp.payload.dossier_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-doss-000000008',
+      opaque_reference: 'photo-refused-doss',
+      purpose_summary: 'Photos are refused.',
+      process_type_label: 'Diocesan appointment',
+      classification_label: 'Restricted',
+      competent_authority_label: 'Demo diocese',
+      photo: 'dossier.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossier', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossier?dossier_id=dos-doss-missing-dossier-0002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-doss-000000010',
+      opaque_reference: 'extra-query-doss',
+      purpose_summary: 'Extra query is refused.',
+      process_type_label: 'Diocesan appointment',
+      classification_label: 'Restricted',
+      competent_authority_label: 'Demo diocese'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/findings?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-dos-fnd-000000006',
+      dossier_id: dossierHttp.payload.dossier_id,
+      requirement_set_id: setHttp.payload.requirement_set_id,
+      document_class: 'medical-clearance',
+      finding_status: 'PRESENT',
+      evidence_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

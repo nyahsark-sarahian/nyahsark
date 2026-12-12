@@ -463,6 +463,21 @@ function publicRoute(pathname, method) {
       '/api/app/archive-rights/term': ['GET'],
       '/api/app/archive-rights/checks': ['GET', 'POST'],
       '/api/app/archive-rights/check': ['GET'],
+      '/api/app/appointment-dossiers/dossiers': ['GET', 'POST'],
+      '/api/app/appointment-dossiers/dossier': ['GET'],
+      '/api/app/appointment-dossiers/documents': ['GET', 'POST'],
+      '/api/app/appointment-dossiers/document': ['GET'],
+      '/api/app/appointment-dossiers/grants': ['GET', 'POST'],
+      '/api/app/appointment-dossiers/grant': ['GET'],
+      '/api/app/appointment-dossiers/requirement-sets': ['GET', 'POST'],
+      '/api/app/appointment-dossiers/requirement-set': ['GET'],
+      '/api/app/appointment-dossiers/findings': ['GET', 'POST'],
+      '/api/app/appointment-dossiers/finding': ['GET'],
+      '/api/app/appointment-dossiers/stages': ['GET', 'POST'],
+      '/api/app/appointment-dossiers/stage': ['GET'],
+      '/api/app/appointment-dossiers/transitions': ['GET', 'POST'],
+      '/api/app/appointment-dossiers/transition': ['GET'],
+      '/api/app/appointment-dossiers/queue': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1037,7 +1052,14 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/archive-rights/message',
       '/api/app/archive-rights/license',
       '/api/app/archive-rights/term',
-      '/api/app/archive-rights/check'
+      '/api/app/archive-rights/check',
+      '/api/app/appointment-dossiers/dossier',
+      '/api/app/appointment-dossiers/document',
+      '/api/app/appointment-dossiers/grant',
+      '/api/app/appointment-dossiers/requirement-set',
+      '/api/app/appointment-dossiers/finding',
+      '/api/app/appointment-dossiers/stage',
+      '/api/app/appointment-dossiers/transition'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3156,7 +3178,14 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/archive-rights/message': 'message_id',
     '/api/app/archive-rights/license': 'license_id',
     '/api/app/archive-rights/term': 'term_id',
-    '/api/app/archive-rights/check': 'use_check_id'
+    '/api/app/archive-rights/check': 'use_check_id',
+    '/api/app/appointment-dossiers/dossier': 'dossier_id',
+    '/api/app/appointment-dossiers/document': 'document_id',
+    '/api/app/appointment-dossiers/grant': 'grant_id',
+    '/api/app/appointment-dossiers/requirement-set': 'requirement_set_id',
+    '/api/app/appointment-dossiers/finding': 'finding_id',
+    '/api/app/appointment-dossiers/stage': 'stage_id',
+    '/api/app/appointment-dossiers/transition': 'transition_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

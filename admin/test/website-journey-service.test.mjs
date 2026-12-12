@@ -510,6 +510,28 @@ import {
   registerMemberRightsWork,
   reviewMemberRightsAssertion,
   runMemberRightsCheck,
+  addMemberAppointmentDocument,
+  approveMemberAppointmentRequirementSet,
+  getMemberAppointmentDocument,
+  getMemberAppointmentDossier,
+  getMemberAppointmentFinding,
+  getMemberAppointmentGrant,
+  getMemberAppointmentRequirementSet,
+  getMemberAppointmentStage,
+  getMemberAppointmentTransition,
+  grantMemberAppointmentAccess,
+  listMemberAppointmentDocuments,
+  listMemberAppointmentDossiers,
+  listMemberAppointmentFindings,
+  listMemberAppointmentGrants,
+  listMemberAppointmentQueue,
+  listMemberAppointmentRequirementSets,
+  listMemberAppointmentStages,
+  listMemberAppointmentTransitions,
+  openMemberAppointmentDossier,
+  openMemberAppointmentStage,
+  recordMemberAppointmentFinding,
+  transitionMemberAppointmentStage,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -8896,6 +8918,210 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberRightsWork(DB, buyer, 'rgt-wrk-missing-work-000002'),
+    (error) => error.status === 404
+  );
+  const vacantDossiers = await listMemberAppointmentDossiers(DB, buyer);
+  assert.equal(vacantDossiers.state, 'empty');
+  assert.equal(vacantDossiers.suitability_scored, false);
+  assert.equal(vacantDossiers.suitability_inferred, false);
+  assert.equal(vacantDossiers.conclusion_exposed, false);
+  assert.equal(vacantDossiers.file_uploaded, false);
+  assert.equal(vacantDossiers.live_email, false);
+  assert.equal(vacantDossiers.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => openMemberAppointmentDossier(DB, buyer, {
+      requestId: 'journey-dos-doss-0000002',
+      opaqueReference: 'opaque-jrny-0001',
+      purposeSummary: 'Canonical appointment file',
+      processTypeLabel: 'Diocesan appointment',
+      classificationLabel: 'Restricted',
+      competentAuthorityLabel: 'Demo diocese'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => openMemberAppointmentDossier(DB, ownerReady, {
+      requestId: 'journey-dos-doss-0000003',
+      opaqueReference: 'opaque-jrny-0002',
+      purposeSummary: 'Canonical appointment file',
+      processTypeLabel: 'Diocesan appointment',
+      classificationLabel: 'Restricted',
+      competentAuthorityLabel: 'Demo diocese',
+      suitabilityScored: true
+    }),
+    (error) => error.status === 400
+  );
+  const appointmentDossier = await openMemberAppointmentDossier(DB, ownerReady, {
+    requestId: 'journey-dos-doss-0000001',
+    opaqueReference: 'opaque-jrny-0001',
+    purposeSummary: 'Canonical appointment file',
+    processTypeLabel: 'Diocesan appointment',
+    classificationLabel: 'Restricted',
+    competentAuthorityLabel: 'Demo diocese'
+  });
+  assert.equal(appointmentDossier.suitability_scored, false);
+  assert.match(appointmentDossier.dossier_id, /^dos-doss-/);
+  const replayedDossier = await openMemberAppointmentDossier(DB, ownerReady, {
+    requestId: 'journey-dos-doss-0000001',
+    opaqueReference: 'opaque-jrny-0001',
+    purposeSummary: 'Canonical appointment file',
+    processTypeLabel: 'Diocesan appointment',
+    classificationLabel: 'Restricted',
+    competentAuthorityLabel: 'Demo diocese'
+  });
+  assert.equal(replayedDossier.idempotent, true);
+  const dossierDetail = await getMemberAppointmentDossier(DB, buyer, appointmentDossier.dossier_id);
+  assert.equal(dossierDetail.purpose_summary.includes('Canonical'), true);
+  assert.equal('purpose_summary' in (await listMemberAppointmentDossiers(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => addMemberAppointmentDocument(DB, ownerReady, {
+      requestId: 'journey-dos-doc-0000002',
+      dossierId: appointmentDossier.dossier_id,
+      documentClass: 'curriculum-vitae',
+      provenanceSummary: 'Coordinator catalog note.',
+      object_key: 'private/dossiers/demo/cv-v1.pdf'
+    }),
+    (error) => error.status === 400
+  );
+  const appointmentDocument = await addMemberAppointmentDocument(DB, ownerReady, {
+    requestId: 'journey-dos-doc-0000001',
+    dossierId: appointmentDossier.dossier_id,
+    documentClass: 'curriculum-vitae',
+    provenanceSummary: 'Coordinator catalog note.'
+  });
+  assert.equal(appointmentDocument.file_uploaded, false);
+  assert.equal('object_key' in appointmentDocument, false);
+  const appointmentDocumentDetail = await getMemberAppointmentDocument(DB, buyer, appointmentDocument.document_id);
+  assert.equal(appointmentDocumentDetail.provenance_summary.includes('catalog'), true);
+  assert.equal('provenance_summary' in (await listMemberAppointmentDocuments(DB, buyer)).items[0], false);
+  const appointmentGrant = await grantMemberAppointmentAccess(DB, ownerReady, {
+    requestId: 'journey-dos-grn-0000001',
+    dossierId: appointmentDossier.dossier_id,
+    granteeSubject: 'reviewer-subject-0001',
+    grantScope: 'REVIEWER'
+  });
+  assert.equal(appointmentGrant.status, 'ACTIVE');
+  assert.equal('grantee_subject' in appointmentGrant, false);
+  const grantDetail = await getMemberAppointmentGrant(DB, buyer, appointmentGrant.grant_id);
+  assert.equal(grantDetail.grant_scope, 'REVIEWER');
+  await assert.rejects(
+    () => approveMemberAppointmentRequirementSet(DB, ownerReady, {
+      requestId: 'journey-dos-req-0000002',
+      publicSlug: 'demo-set-jrny',
+      title: 'Journey requirement set',
+      processTypeLabel: 'Diocesan appointment',
+      humanApproved: false
+    }),
+    (error) => error.status === 400
+  );
+  const appointmentSet = await approveMemberAppointmentRequirementSet(DB, ownerReady, {
+    requestId: 'journey-dos-req-0000001',
+    publicSlug: 'demo-set-jrny',
+    title: 'Journey requirement set',
+    processTypeLabel: 'Diocesan appointment',
+    humanApproved: true
+  });
+  assert.equal(appointmentSet.human_approved, true);
+  const setDetail = await getMemberAppointmentRequirementSet(DB, buyer, appointmentSet.requirement_set_id);
+  assert.equal(setDetail.process_type_label.includes('Diocesan'), true);
+  assert.equal('process_type_label' in (await listMemberAppointmentRequirementSets(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => recordMemberAppointmentFinding(DB, ownerReady, {
+      requestId: 'journey-dos-fnd-0000002',
+      dossierId: appointmentDossier.dossier_id,
+      requirementSetId: appointmentSet.requirement_set_id,
+      documentClass: 'medical-clearance',
+      findingStatus: 'MISSING',
+      evidenceSummary: 'Not on file.',
+      suitabilityInferred: true
+    }),
+    (error) => error.status === 400
+  );
+  const appointmentFinding = await recordMemberAppointmentFinding(DB, ownerReady, {
+    requestId: 'journey-dos-fnd-0000001',
+    dossierId: appointmentDossier.dossier_id,
+    requirementSetId: appointmentSet.requirement_set_id,
+    documentClass: 'medical-clearance',
+    findingStatus: 'MISSING',
+    evidenceSummary: 'Not on file.'
+  });
+  assert.equal(appointmentFinding.suitability_inferred, false);
+  const findingDetail = await getMemberAppointmentFinding(DB, buyer, appointmentFinding.finding_id);
+  assert.equal(findingDetail.evidence_summary.includes('Not on file'), true);
+  assert.equal('evidence_summary' in (await listMemberAppointmentFindings(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => openMemberAppointmentStage(DB, ownerReady, {
+      requestId: 'journey-dos-stg-0000002',
+      dossierId: appointmentDossier.dossier_id,
+      stageLabel: 'Canonical review',
+      dueAtLabel: '2026-12-20',
+      assigneeSubject: 'reviewer-subject-0001',
+      conclusionExposed: true
+    }),
+    (error) => error.status === 400
+  );
+  const appointmentStage = await openMemberAppointmentStage(DB, ownerReady, {
+    requestId: 'journey-dos-stg-0000001',
+    dossierId: appointmentDossier.dossier_id,
+    stageLabel: 'Canonical review',
+    dueAtLabel: '2026-12-20',
+    assigneeSubject: 'reviewer-subject-0001'
+  });
+  assert.equal(appointmentStage.conclusion_exposed, false);
+  assert.equal(appointmentStage.status, 'ASSIGNED');
+  const stageDetail = await getMemberAppointmentStage(DB, buyer, appointmentStage.stage_id);
+  assert.equal(stageDetail.due_at_label, '2026-12-20');
+  assert.equal('due_at_label' in (await listMemberAppointmentStages(DB, buyer)).items[0], false);
+  const appointmentTransition = await transitionMemberAppointmentStage(DB, ownerReady, {
+    requestId: 'journey-dos-trn-0000001',
+    stageId: appointmentStage.stage_id,
+    toStatus: 'IN_REVIEW',
+    actorSubject: 'reviewer-subject-0001',
+    reasonSummary: 'Reviewer opened the assigned packet.'
+  });
+  assert.equal(appointmentTransition.to_status, 'IN_REVIEW');
+  const transitionDetail = await getMemberAppointmentTransition(DB, buyer, appointmentTransition.transition_id);
+  assert.equal(transitionDetail.reason_summary.includes('packet'), true);
+  assert.equal('reason_summary' in (await listMemberAppointmentTransitions(DB, buyer)).items[0], false);
+  const appointmentQueue = await listMemberAppointmentQueue(DB, ownerReady);
+  assert.equal(appointmentQueue.items.some((row) => row.stage_id === appointmentStage.stage_id), true);
+  await assert.rejects(
+    () => openMemberAppointmentDossier(DB, ownerReady, {
+      requestId: 'journey-dos-doss-0000008',
+      opaqueReference: 'photo-refused-doss',
+      purposeSummary: 'Photos are refused.',
+      processTypeLabel: 'Diocesan appointment',
+      classificationLabel: 'Restricted',
+      competentAuthorityLabel: 'Demo diocese',
+      photo: 'dossier.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => openMemberAppointmentDossier(DB, ownerReady, {
+      requestId: 'journey-dos-doss-0000009',
+      opaqueReference: 'hebrew-refused-dos',
+      purposeSummary: 'Hebrew storefront is refused.',
+      processTypeLabel: 'Diocesan appointment',
+      classificationLabel: 'Restricted',
+      competentAuthorityLabel: 'Demo diocese',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => openMemberAppointmentDossier(DB, ownerReady, {
+      requestId: 'journey-dos-doss-0000010',
+      opaqueReference: 'confess-refused-do',
+      purposeSummary: 'This records a confession of a living person.',
+      processTypeLabel: 'Diocesan appointment',
+      classificationLabel: 'Restricted',
+      competentAuthorityLabel: 'Demo diocese'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberAppointmentDossier(DB, buyer, 'dos-doss-missing-dossier-0002'),
     (error) => error.status === 404
   );
 });

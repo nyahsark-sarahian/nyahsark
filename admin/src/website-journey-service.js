@@ -53,6 +53,12 @@ import {
   publishAccessibleMedia,
   submitAccommodationRequest
 } from './parish-accessibility-service.js';
+import {
+  listSafeguardingResources,
+  publishSafeguardingResource,
+  recordSafeguardingReferral,
+  submitSafeguardingReport
+} from './safeguarding-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -4968,6 +4974,47 @@ function mapMemberAccommodationRequest(row) {
   };
 }
 
+export async function listMemberAccessibilityParishes(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accessibility:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT DISTINCT parish_public_id
+     FROM accessibility_facts
+     WHERE status='PUBLISHED' AND faith_scope='CATHOLIC'
+     ORDER BY parish_public_id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => ({
+    parish_public_id: row.parish_public_id,
+    ...accessibilityFlags()
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...accessibilityFlags(),
+    items
+  };
+}
+
+export async function listMemberAccessibleMediaCatalog(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:accessibility:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,media_public_id,title,language_tag,caption_status,transcript_status,media_ref,status
+     FROM accessible_media
+     WHERE status='PUBLISHED' AND faith_scope='CATHOLIC'
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberAccessibleMedia(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...accessibilityFlags(),
+    items
+  };
+}
+
 export async function listMemberAccessibilityFacts(database, principal, parishPublicId, storefrontKey) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:accessibility:read');
@@ -5142,5 +5189,243 @@ export function memberJourneyCards(principal) {
   }
   cards.push({href: '/app/verified', title: 'Verified communications', permission: 'app:verified:check'});
   cards.push({href: '/app/accessibility', title: 'Parish accessibility', permission: 'app:accessibility:read'});
+  cards.push({href: '/app/safeguarding', title: 'Safeguarding portal', permission: 'app:safeguarding:read'});
   return cards;
+}
+
+const SAFEGUARDING_EMERGENCY_PLACEHOLDER = 'EMERGENCY_NOTICE_PLACEHOLDER';
+const SAFEGUARDING_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function safeguardingFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    file_uploaded: false,
+    live_storage: false,
+    emergency_response: false,
+    ai_triage: false,
+    emergency_notice: SAFEGUARDING_EMERGENCY_PLACEHOLDER,
+    legal_copy: SAFEGUARDING_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberSafeguardingReport(row, {includeSummary = false} = {}) {
+  const mapped = {
+    report_id: row.report_id || row.id,
+    jurisdiction_code: row.jurisdiction_code,
+    concern_category: row.concern_category,
+    immediate_danger_indicated: Boolean(row.immediate_danger_indicated),
+    status: row.status,
+    ...safeguardingFlags()
+  };
+  if (includeSummary) mapped.concern_summary = row.concern_summary;
+  return mapped;
+}
+
+function mapMemberSafeguardingResource(row) {
+  return {
+    resource_id: row.resource_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    audience: row.audience,
+    jurisdiction_code: row.jurisdiction_code,
+    summary: row.summary,
+    resource_url: row.resource_url,
+    status: row.status,
+    ...safeguardingFlags()
+  };
+}
+
+function mapMemberSafeguardingReferral(row) {
+  return {
+    referral_id: row.referral_id || row.id,
+    report_id: row.report_id,
+    partner_label: row.partner_label,
+    status: row.status,
+    ...safeguardingFlags()
+  };
+}
+
+export async function listMemberSafeguardingReports(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:safeguarding:report');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,jurisdiction_code,concern_category,immediate_danger_indicated,status
+     FROM safeguarding_reports
+     WHERE reporter_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberSafeguardingReport(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    can_refer: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...safeguardingFlags(),
+    items
+  };
+}
+
+export async function getMemberSafeguardingReport(database, principal, reportId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:safeguarding:report');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(reportId, 'Report');
+  const row = await database.prepare(
+    `SELECT id,jurisdiction_code,concern_category,immediate_danger_indicated,concern_summary,status
+     FROM safeguarding_reports WHERE id=? AND reporter_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Safeguarding report not found');
+  return {
+    state: 'ready',
+    ...mapMemberSafeguardingReport(row, {includeSummary: true})
+  };
+}
+
+export async function submitMemberSafeguardingReport(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:safeguarding:report');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  if (input?.anonymous === true) fail(400, 'Anonymous intake stays off the member route');
+  const safeContact = String(input?.safeContact || input?.safe_contact || 'IN_APP').trim().toUpperCase();
+  if (safeContact !== 'IN_APP') fail(400, 'Safe contact must be IN_APP');
+  const result = await submitSafeguardingReport(database, {
+    requestId: input?.requestId,
+    jurisdictionCode: input?.jurisdictionCode || input?.jurisdiction_code,
+    concernCategory: input?.concernCategory || input?.concern_category,
+    immediateDangerIndicated: input?.immediateDangerIndicated ?? input?.immediate_danger_indicated ?? false,
+    anonymous: false,
+    concernSummary: input?.concernSummary || input?.concern_summary,
+    safeContact,
+    consentVersion: input?.consentVersion || input?.consent_version || 'sandbox-v1'
+  }, memberActor(principal));
+  return {
+    ...mapMemberSafeguardingReport(result, {includeSummary: true}),
+    concern_summary: input?.concernSummary || input?.concern_summary,
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSafeguardingResources(database, principal, jurisdictionCode, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:safeguarding:read');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await listSafeguardingResources(database, {
+    jurisdictionCode: jurisdictionCode || undefined
+  });
+  const items = (listed.items || []).map((row) => mapMemberSafeguardingResource(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...safeguardingFlags(),
+    items
+  };
+}
+
+export async function getMemberSafeguardingResource(database, principal, resourceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:safeguarding:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(resourceId, 'Resource');
+  const listed = await listMemberSafeguardingResources(database, principal);
+  const found = (listed.items || []).find((item) => item.resource_id === wanted);
+  if (!found) fail(404, 'Safeguarding resource not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberSafeguardingResource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:safeguarding:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  let result;
+  try {
+    result = await publishSafeguardingResource(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      audience: input?.audience,
+      jurisdictionCode: input?.jurisdictionCode || input?.jurisdiction_code,
+      summary: input?.summary,
+      resourceUrl: input?.resourceUrl || input?.resource_url
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Safeguarding resource already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberSafeguardingResource(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberSafeguardingReferrals(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:safeguarding:report');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,report_id,partner_label,status
+       FROM safeguarding_referrals
+       ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT r.id,r.report_id,r.partner_label,r.status
+       FROM safeguarding_referrals r
+       JOIN safeguarding_reports p ON p.id=r.report_id
+       WHERE p.reporter_subject=?
+       ORDER BY r.created_at DESC,r.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberSafeguardingReferral(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_refer: owner,
+    ...safeguardingFlags(),
+    items
+  };
+}
+
+export async function getMemberSafeguardingReferral(database, principal, referralId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:safeguarding:report');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(referralId, 'Referral');
+  const listed = await listMemberSafeguardingReferrals(database, principal);
+  const found = (listed.items || []).find((item) => item.referral_id === wanted);
+  if (!found) fail(404, 'Safeguarding referral not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function recordMemberSafeguardingReferral(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:safeguarding:refer');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await recordSafeguardingReferral(database, {
+    requestId: input?.requestId,
+    reportId: input?.reportId || input?.report_id,
+    partnerLabel: input?.partnerLabel || input?.partner_label,
+    referralNote: input?.referralNote || input?.referral_note
+  }, memberActor(principal));
+  return {
+    ...mapMemberSafeguardingReferral(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
 }

@@ -161,12 +161,23 @@ import {
   getMemberAccommodationRequest,
   getMemberVerifiedAnnouncement,
   listMemberAccessibilityFacts,
+  listMemberAccessibilityParishes,
+  listMemberAccessibleMediaCatalog,
   listMemberAccommodationRequests,
+  listMemberSafeguardingReferrals,
+  listMemberSafeguardingReports,
+  listMemberSafeguardingResources,
   listMemberVerifiedAnnouncements,
   publishMemberAccessibleMedia,
   publishMemberAccessibilityFact,
+  publishMemberSafeguardingResource,
+  recordMemberSafeguardingReferral,
   registerMemberVerifiedAnnouncement,
   submitMemberAccommodationRequest,
+  submitMemberSafeguardingReport,
+  getMemberSafeguardingReferral,
+  getMemberSafeguardingReport,
+  getMemberSafeguardingResource,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -336,7 +347,15 @@ const MEMBER_PATHS = new Set([
   '/api/app/accessibility/fact',
   '/api/app/accessibility/media',
   '/api/app/accessibility/requests',
-  '/api/app/accessibility/request'
+  '/api/app/accessibility/request',
+  '/api/app/accessibility/parishes',
+  '/api/app/accessibility/captions',
+  '/api/app/safeguarding/reports',
+  '/api/app/safeguarding/report',
+  '/api/app/safeguarding/resources',
+  '/api/app/safeguarding/resource',
+  '/api/app/safeguarding/referrals',
+  '/api/app/safeguarding/referral'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -427,7 +446,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/accessibility/parish',
   '/api/app/accessibility/fact',
   '/api/app/accessibility/media',
-  '/api/app/accessibility/request'
+  '/api/app/accessibility/request',
+  '/api/app/accessibility/parishes',
+  '/api/app/accessibility/captions',
+  '/api/app/safeguarding/report',
+  '/api/app/safeguarding/resources',
+  '/api/app/safeguarding/resource',
+  '/api/app/safeguarding/referral'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -455,7 +480,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/accessibility/parish',
   '/api/app/accessibility/fact',
   '/api/app/accessibility/media',
-  '/api/app/accessibility/request'
+  '/api/app/accessibility/request',
+  '/api/app/accessibility/parishes',
+  '/api/app/accessibility/captions',
+  '/api/app/safeguarding/report',
+  '/api/app/safeguarding/resources',
+  '/api/app/safeguarding/resource',
+  '/api/app/safeguarding/referral'
 ]);
 
 function equalSecret(provided, expected) {
@@ -2058,6 +2089,151 @@ async function dispatchMember(request, env, url) {
       needSummary: body.need_summary,
       preferredContact: body.preferred_contact,
       consentVersion: body.consent_version,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/accessibility/parishes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAccessibilityParishes(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/accessibility/captions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberAccessibleMediaCatalog(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/safeguarding/reports') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSafeguardingReports(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/safeguarding/report') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSafeguardingReport(
+      env.DB,
+      principal,
+      url.searchParams.get('report_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/safeguarding/reports') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberSafeguardingReport(env.DB, principal, {
+      requestId: body.request_id,
+      jurisdictionCode: body.jurisdiction_code,
+      concernCategory: body.concern_category,
+      immediateDangerIndicated: body.immediate_danger_indicated,
+      anonymous: body.anonymous,
+      concernSummary: body.concern_summary,
+      safeContact: body.safe_contact,
+      consentVersion: body.consent_version,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/safeguarding/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSafeguardingResources(
+      env.DB,
+      principal,
+      url.searchParams.get('jurisdiction_code'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/safeguarding/resource') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSafeguardingResource(
+      env.DB,
+      principal,
+      url.searchParams.get('resource_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/safeguarding/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberSafeguardingResource(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      audience: body.audience,
+      jurisdictionCode: body.jurisdiction_code,
+      summary: body.summary,
+      resourceUrl: body.resource_url,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/safeguarding/referrals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSafeguardingReferrals(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/safeguarding/referral') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSafeguardingReferral(
+      env.DB,
+      principal,
+      url.searchParams.get('referral_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/safeguarding/referrals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberSafeguardingReferral(env.DB, principal, {
+      requestId: body.request_id,
+      reportId: body.report_id,
+      partnerLabel: body.partner_label,
+      referralNote: body.referral_note,
       photo: body.photo,
       image: body.image,
       file: body.file,

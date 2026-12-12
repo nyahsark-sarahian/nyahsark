@@ -3889,6 +3889,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       channel_label: 'Sandbox bulletin'
     }
   })).response.status, 404);
+  const vacantParishes = await call(env, '/api/app/accessibility/parishes', {token: buyer.token});
+  assert.equal(vacantParishes.response.status, 200);
+  assert.equal(vacantParishes.payload.state, 'empty');
+  const vacantCaptions = await call(env, '/api/app/accessibility/captions', {token: buyer.token});
+  assert.equal(vacantCaptions.response.status, 200);
+  assert.equal(vacantCaptions.payload.state, 'empty');
   const vacantFacts = await call(env, '/api/app/accessibility/parish?parish_public_id=parish-demo-0001', {token: buyer.token});
   assert.equal(vacantFacts.response.status, 200);
   assert.equal(vacantFacts.payload.state, 'empty');
@@ -4164,6 +4170,273 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       need_summary: 'Extra query refused.',
       preferred_contact: 'IN_APP',
       consent_version: 'sandbox-v1'
+    }
+  })).response.status, 404);
+  const parishes = await call(env, '/api/app/accessibility/parishes', {token: buyer.token});
+  assert.equal(parishes.response.status, 200);
+  assert.equal(parishes.payload.state, 'ready');
+  assert.equal(parishes.payload.items.some((item) => item.parish_public_id === 'parish-demo-0001'), true);
+  assert.equal((await call(env, '/api/app/accessibility/parishes?storefront_key=HEBREW_JEWISH', {token: buyer.token})).response.status, 403);
+  const captions = await call(env, '/api/app/accessibility/captions', {token: buyer.token});
+  assert.equal(captions.response.status, 200);
+  assert.equal(captions.payload.state, 'ready');
+  assert.equal(captions.payload.items.some((item) => item.media_public_id === 'media-homily-0001'), true);
+  assert.equal((await call(env, '/api/app/accessibility/captions?storefront_key=HEBREW_JEWISH', {token: buyer.token})).response.status, 403);
+  const vacantReports = await call(env, '/api/app/safeguarding/reports', {token: buyer.token});
+  assert.equal(vacantReports.response.status, 200);
+  assert.equal(vacantReports.payload.state, 'empty');
+  assert.equal(vacantReports.payload.emergency_response, false);
+  assert.equal(vacantReports.payload.ai_triage, false);
+  assert.equal(vacantReports.payload.emergency_notice, 'EMERGENCY_NOTICE_PLACEHOLDER');
+  const report = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-safe-rep-0000001',
+      jurisdiction_code: 'US-NY',
+      concern_category: 'OTHER',
+      immediate_danger_indicated: false,
+      concern_summary: 'Request for reporting guidance about a historical concern.',
+      safe_contact: 'IN_APP',
+      consent_version: 'sandbox-v1'
+    }
+  });
+  assert.equal(report.response.status, 201);
+  assert.equal(report.payload.status, 'RECEIVED');
+  assert.equal(report.payload.self, true);
+  assert.equal(report.payload.emergency_response, false);
+  assert.equal('status_token' in report.payload, false);
+  assert.equal('reporter_subject' in report.payload, false);
+  const reportDetail = await call(
+    env,
+    `/api/app/safeguarding/report?report_id=${report.payload.report_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(reportDetail.response.status, 200);
+  assert.equal(reportDetail.payload.concern_summary, 'Request for reporting guidance about a historical concern.');
+  const listedReports = await call(env, '/api/app/safeguarding/reports', {token: buyer.token});
+  assert.equal(listedReports.payload.state, 'ready');
+  const replayedReport = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-safe-rep-0000001',
+      jurisdiction_code: 'US-NY',
+      concern_category: 'OTHER',
+      immediate_danger_indicated: false,
+      concern_summary: 'Request for reporting guidance about a historical concern.',
+      safe_contact: 'IN_APP',
+      consent_version: 'sandbox-v1'
+    }
+  });
+  assert.equal(replayedReport.response.status, 200);
+  assert.equal(replayedReport.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-safe-rep-0000002',
+      jurisdiction_code: 'US-NY',
+      concern_category: 'OTHER',
+      immediate_danger_indicated: false,
+      anonymous: true,
+      concern_summary: 'Anonymous intake stays off the member route.',
+      safe_contact: 'IN_APP',
+      consent_version: 'sandbox-v1'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-safe-rep-0000003',
+      jurisdiction_code: 'US-NY',
+      concern_category: 'OTHER',
+      immediate_danger_indicated: false,
+      concern_summary: 'Live email is off.',
+      safe_contact: 'EMAIL',
+      consent_version: 'sandbox-v1'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-safe-rep-0000004',
+      jurisdiction_code: 'US-NY',
+      concern_category: 'OTHER',
+      immediate_danger_indicated: false,
+      concern_summary: 'Hebrew storefront is refused.',
+      safe_contact: 'IN_APP',
+      consent_version: 'sandbox-v1',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(
+    env,
+    `/api/app/safeguarding/report?report_id=${report.payload.report_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/safeguarding/report', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/report?report_id=safe-rep-missing-report-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/reports?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-safe-rep-0000005',
+      jurisdiction_code: 'US-NY',
+      concern_category: 'OTHER',
+      immediate_danger_indicated: false,
+      concern_summary: 'Extra query refused.',
+      safe_contact: 'IN_APP',
+      consent_version: 'sandbox-v1'
+    }
+  })).response.status, 404);
+  const vacantResources = await call(env, '/api/app/safeguarding/resources', {token: buyer.token});
+  assert.equal(vacantResources.response.status, 200);
+  assert.equal(vacantResources.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-safe-res-0000001',
+      public_slug: 'ny-http-reporting',
+      title: 'New York reporting overview',
+      audience: 'PUBLIC',
+      jurisdiction_code: 'US-NY',
+      summary: 'Published overview of civil reporting contacts for New York.',
+      resource_url: 'https://example.test/safeguarding/ny'
+    }
+  })).response.status, 403);
+  const resource = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-safe-res-0000002',
+      public_slug: 'ny-http-reporting',
+      title: 'New York reporting overview',
+      audience: 'PUBLIC',
+      jurisdiction_code: 'US-NY',
+      summary: 'Published overview of civil reporting contacts for New York.',
+      resource_url: 'https://example.test/safeguarding/ny'
+    }
+  });
+  assert.equal(resource.response.status, 201);
+  assert.equal(resource.payload.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal('content_hash' in resource.payload, false);
+  const resourceDetail = await call(
+    env,
+    `/api/app/safeguarding/resource?resource_id=${resource.payload.resource_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(resourceDetail.response.status, 200);
+  assert.equal(resourceDetail.payload.public_slug, 'ny-http-reporting');
+  const listedResources = await call(env, '/api/app/safeguarding/resources?jurisdiction_code=US-NY', {token: buyer.token});
+  assert.equal(listedResources.payload.state, 'ready');
+  const replayedResource = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-safe-res-0000002',
+      public_slug: 'ny-http-reporting',
+      title: 'New York reporting overview',
+      audience: 'PUBLIC',
+      jurisdiction_code: 'US-NY',
+      summary: 'Published overview of civil reporting contacts for New York.',
+      resource_url: 'https://example.test/safeguarding/ny'
+    }
+  });
+  assert.equal(replayedResource.response.status, 200);
+  assert.equal(replayedResource.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-safe-res-0000003',
+      public_slug: 'ny-http-reporting',
+      title: 'Duplicate slug',
+      audience: 'PUBLIC',
+      jurisdiction_code: 'US-NY',
+      summary: 'Duplicate public slug is refused.',
+      resource_url: 'https://example.test/safeguarding/ny-dup'
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/safeguarding/resource?resource_id=${resource.payload.resource_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/safeguarding/resource', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/resource?resource_id=safe-res-missing-resource-0002', {token: buyer.token})).response.status, 404);
+  const vacantReferrals = await call(env, '/api/app/safeguarding/referrals', {token: buyer.token});
+  assert.equal(vacantReferrals.response.status, 200);
+  assert.equal(vacantReferrals.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/safeguarding/referrals', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-safe-ref-0000001',
+      report_id: report.payload.report_id,
+      partner_label: 'Independent intake partner',
+      referral_note: 'Human-selected referral for civil reporting guidance.'
+    }
+  })).response.status, 403);
+  const referral = await call(env, '/api/app/safeguarding/referrals', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-safe-ref-0000002',
+      report_id: report.payload.report_id,
+      partner_label: 'Independent intake partner',
+      referral_note: 'Human-selected referral for civil reporting guidance.'
+    }
+  });
+  assert.equal(referral.response.status, 201);
+  assert.equal(referral.payload.status, 'SENT_QUEUED');
+  assert.equal(referral.payload.ai_triage, false);
+  assert.equal('referred_by_subject' in referral.payload, false);
+  const referralDetail = await call(
+    env,
+    `/api/app/safeguarding/referral?referral_id=${referral.payload.referral_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(referralDetail.response.status, 200);
+  assert.equal(referralDetail.payload.partner_label, 'Independent intake partner');
+  const listedReferrals = await call(env, '/api/app/safeguarding/referrals', {token: buyer.token});
+  assert.equal(listedReferrals.payload.state, 'ready');
+  const replayedReferral = await call(env, '/api/app/safeguarding/referrals', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-safe-ref-0000002',
+      report_id: report.payload.report_id,
+      partner_label: 'Independent intake partner',
+      referral_note: 'Human-selected referral for civil reporting guidance.'
+    }
+  });
+  assert.equal(replayedReferral.response.status, 200);
+  assert.equal(replayedReferral.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-safe-ref-0000003',
+      report_id: report.payload.report_id,
+      partner_label: 'Hebrew storefront is refused',
+      referral_note: 'Human-selected referral for civil reporting guidance.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/safeguarding/referral', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/referral?referral_id=safe-ref-missing-referral-0002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-safe-ref-0000004',
+      report_id: report.payload.report_id,
+      partner_label: 'Extra query refused',
+      referral_note: 'Human-selected referral for civil reporting guidance.'
     }
   })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');

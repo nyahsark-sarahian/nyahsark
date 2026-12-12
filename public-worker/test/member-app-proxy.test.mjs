@@ -102,7 +102,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/verified/verified.js', import.meta.url), 'utf8');
   const accessibility = readFileSync(new URL('../../public/app/accessibility/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/accessibility/accessibility.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility;
+  const safeguarding = readFileSync(new URL('../../public/app/safeguarding/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/safeguarding/safeguarding.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -355,6 +357,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(market, /buyer-protections/);
   assert.match(html, /\/app\/verified/);
   assert.match(html, /\/app\/accessibility/);
+  assert.match(html, /\/app\/safeguarding/);
   assert.match(verified, /\/api\/app\/verified\/checks/);
   assert.match(verified, /\/api\/app\/verified\/check/);
   assert.match(verified, /\/api\/app\/verified\/reviews/);
@@ -377,6 +380,22 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accessibility, /request-result/);
   assert.match(accessibility, /IN_APP/);
   assert.match(accessibility, /Availability is not promised/);
+  assert.match(accessibility, /\/api\/app\/accessibility\/parishes/);
+  assert.match(accessibility, /\/api\/app\/accessibility\/captions/);
+  assert.match(accessibility, /parish-directory/);
+  assert.match(accessibility, /caption-catalog/);
+  assert.match(accessibility, /This is website remaining PRD, not a listing of the Parish assistance mobile app/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(accessibility), false);
+  assert.match(safeguarding, /\/api\/app\/safeguarding\/reports/);
+  assert.match(safeguarding, /\/api\/app\/safeguarding\/report/);
+  assert.match(safeguarding, /\/api\/app\/safeguarding\/resources/);
+  assert.match(safeguarding, /\/api\/app\/safeguarding\/resource/);
+  assert.match(safeguarding, /\/api\/app\/safeguarding\/referrals/);
+  assert.match(safeguarding, /\/api\/app\/safeguarding\/referral/);
+  assert.match(safeguarding, /EMERGENCY_NOTICE_PLACEHOLDER/);
+  assert.match(safeguarding, /data-app-state="empty"/);
+  assert.match(safeguarding, /This is not the Parish assistance mobile app/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(safeguarding), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1110,6 +1129,74 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewAccessibilityRequest.status, 200);
   assert.equal(new URL(observed.url).search, '?accommodation_id=acc-req-request-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/accessibility/request?foo=1'), env)).status, 404);
+  const accessibilityParishes = await proxyPublicRequest(request('/api/app/accessibility/parishes'), env);
+  assert.equal(accessibilityParishes.status, 200);
+  const hebrewAccessibilityParishes = await proxyPublicRequest(
+    request('/api/app/accessibility/parishes?storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewAccessibilityParishes.status, 200);
+  assert.equal(new URL(observed.url).search, '?storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/parishes?foo=1'), env)).status, 404);
+  const accessibilityCaptions = await proxyPublicRequest(request('/api/app/accessibility/captions'), env);
+  assert.equal(accessibilityCaptions.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/captions?foo=1'), env)).status, 404);
+  const safeguardingReports = await proxyPublicRequest(request('/api/app/safeguarding/reports'), env);
+  assert.equal(safeguardingReports.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/reports?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const safeguardingReportPost = await proxyPublicRequest(request('/api/app/safeguarding/reports', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(safeguardingReportPost.status, 200);
+  const safeguardingReport = await proxyPublicRequest(
+    request('/api/app/safeguarding/report?report_id=safe-rep-report-00000000001'),
+    env
+  );
+  assert.equal(safeguardingReport.status, 200);
+  assert.equal(new URL(observed.url).search, '?report_id=safe-rep-report-00000000001');
+  const hebrewSafeguardingReport = await proxyPublicRequest(
+    request('/api/app/safeguarding/report?report_id=safe-rep-report-00000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewSafeguardingReport.status, 200);
+  assert.equal(new URL(observed.url).search, '?report_id=safe-rep-report-00000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/report?foo=1'), env)).status, 404);
+  const safeguardingResources = await proxyPublicRequest(request('/api/app/safeguarding/resources'), env);
+  assert.equal(safeguardingResources.status, 200);
+  const safeguardingResourcesNy = await proxyPublicRequest(
+    request('/api/app/safeguarding/resources?jurisdiction_code=US-NY'),
+    env
+  );
+  assert.equal(safeguardingResourcesNy.status, 200);
+  assert.equal(new URL(observed.url).search, '?jurisdiction_code=US-NY');
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resources?foo=1'), env)).status, 404);
+  const safeguardingResource = await proxyPublicRequest(
+    request('/api/app/safeguarding/resource?resource_id=safe-res-resource-000000001'),
+    env
+  );
+  assert.equal(safeguardingResource.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=safe-res-resource-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resource?foo=1'), env)).status, 404);
+  const safeguardingReferrals = await proxyPublicRequest(request('/api/app/safeguarding/referrals'), env);
+  assert.equal(safeguardingReferrals.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/referrals?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const safeguardingReferral = await proxyPublicRequest(
+    request('/api/app/safeguarding/referral?referral_id=safe-ref-referral-000000001'),
+    env
+  );
+  assert.equal(safeguardingReferral.status, 200);
+  assert.equal(new URL(observed.url).search, '?referral_id=safe-ref-referral-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/referral?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

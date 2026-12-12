@@ -121,6 +121,9 @@ import {
   getMemberAccessibleMedia,
   getMemberAccessibilityFact,
   getMemberAccommodationRequest,
+  getMemberSafeguardingReferral,
+  getMemberSafeguardingReport,
+  getMemberSafeguardingResource,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -162,15 +165,23 @@ import {
   listMemberContractorQualifications,
   listMemberContractorStorefronts,
   listMemberAccessibilityFacts,
+  listMemberAccessibilityParishes,
+  listMemberAccessibleMediaCatalog,
   listMemberAccommodationRequests,
+  listMemberSafeguardingReferrals,
+  listMemberSafeguardingReports,
+  listMemberSafeguardingResources,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
   openMemberVerifiedReview,
   publishMemberAccessibleMedia,
   publishMemberAccessibilityFact,
+  publishMemberSafeguardingResource,
+  recordMemberSafeguardingReferral,
   registerMemberVerifiedAnnouncement,
   submitMemberAccommodationRequest,
+  submitMemberSafeguardingReport,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -3580,6 +3591,216 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberAccommodationRequest(DB, buyer, 'acc-req-missing-request-00002'),
+    (error) => error.status === 404
+  );
+  const parishes = await listMemberAccessibilityParishes(DB, buyer);
+  assert.equal(parishes.state, 'ready');
+  assert.equal(parishes.items.some((item) => item.parish_public_id === 'parish-demo-0001'), true);
+  assert.equal(parishes.availability_promised, false);
+  await assert.rejects(
+    () => listMemberAccessibilityParishes(DB, buyer, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  const captions = await listMemberAccessibleMediaCatalog(DB, buyer);
+  assert.equal(captions.state, 'ready');
+  assert.equal(captions.items.some((item) => item.media_public_id === 'media-homily-0001'), true);
+  assert.equal(captions.file_uploaded, false);
+  await assert.rejects(
+    () => listMemberAccessibleMediaCatalog(DB, buyer, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  const vacantReports = await listMemberSafeguardingReports(DB, buyer);
+  assert.equal(vacantReports.state, 'empty');
+  assert.equal(vacantReports.emergency_response, false);
+  assert.equal(vacantReports.ai_triage, false);
+  assert.equal(vacantReports.emergency_notice, 'EMERGENCY_NOTICE_PLACEHOLDER');
+  const report = await submitMemberSafeguardingReport(DB, buyer, {
+    requestId: 'journey-safe-rep-0000001',
+    jurisdictionCode: 'US-NY',
+    concernCategory: 'OTHER',
+    immediateDangerIndicated: false,
+    concernSummary: 'Request for reporting guidance about a historical concern.',
+    safeContact: 'IN_APP',
+    consentVersion: 'sandbox-v1'
+  });
+  assert.equal(report.status, 'RECEIVED');
+  assert.equal(report.self, true);
+  assert.equal(report.emergency_response, false);
+  assert.equal(report.ai_triage, false);
+  assert.equal('status_token' in report, false);
+  assert.equal('reporter_subject' in report, false);
+  assert.equal('content_hash' in report, false);
+  const reportDetail = await getMemberSafeguardingReport(DB, buyer, report.report_id);
+  assert.equal(reportDetail.concern_summary, 'Request for reporting guidance about a historical concern.');
+  const listedReports = await listMemberSafeguardingReports(DB, buyer);
+  assert.equal(listedReports.state, 'ready');
+  assert.equal('concern_summary' in listedReports.items[0], false);
+  const replayedReport = await submitMemberSafeguardingReport(DB, buyer, {
+    requestId: 'journey-safe-rep-0000001',
+    jurisdictionCode: 'US-NY',
+    concernCategory: 'OTHER',
+    immediateDangerIndicated: false,
+    concernSummary: 'Request for reporting guidance about a historical concern.',
+    safeContact: 'IN_APP',
+    consentVersion: 'sandbox-v1'
+  });
+  assert.equal(replayedReport.idempotent, true);
+  await assert.rejects(
+    () => submitMemberSafeguardingReport(DB, buyer, {
+      requestId: 'journey-safe-rep-0000002',
+      jurisdictionCode: 'US-NY',
+      concernCategory: 'OTHER',
+      immediateDangerIndicated: false,
+      anonymous: true,
+      concernSummary: 'Anonymous intake stays off the member route.',
+      safeContact: 'IN_APP',
+      consentVersion: 'sandbox-v1'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberSafeguardingReport(DB, buyer, {
+      requestId: 'journey-safe-rep-0000003',
+      jurisdictionCode: 'US-NY',
+      concernCategory: 'OTHER',
+      immediateDangerIndicated: false,
+      concernSummary: 'Live email is off.',
+      safeContact: 'EMAIL',
+      consentVersion: 'sandbox-v1'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberSafeguardingReport(DB, buyer, {
+      requestId: 'journey-safe-rep-0000004',
+      jurisdictionCode: 'US-NY',
+      concernCategory: 'OTHER',
+      immediateDangerIndicated: false,
+      concernSummary: 'Hebrew storefront is refused.',
+      safeContact: 'IN_APP',
+      consentVersion: 'sandbox-v1',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberSafeguardingReport(DB, buyer, 'safe-rep-missing-report-00002'),
+    (error) => error.status === 404
+  );
+  const vacantResources = await listMemberSafeguardingResources(DB, buyer);
+  assert.equal(vacantResources.state, 'empty');
+  assert.equal(vacantResources.can_publish, false);
+  await assert.rejects(
+    () => publishMemberSafeguardingResource(DB, buyer, {
+      requestId: 'journey-safe-res-0000001',
+      publicSlug: 'ny-reporting-overview',
+      title: 'New York reporting overview',
+      audience: 'PUBLIC',
+      jurisdictionCode: 'US-NY',
+      summary: 'Published overview of civil reporting contacts for New York.',
+      resourceUrl: 'https://example.test/safeguarding/ny'
+    }),
+    (error) => error.status === 403
+  );
+  const resource = await publishMemberSafeguardingResource(DB, ownerReady, {
+    requestId: 'journey-safe-res-0000002',
+    publicSlug: 'ny-reporting-overview',
+    title: 'New York reporting overview',
+    audience: 'PUBLIC',
+    jurisdictionCode: 'US-NY',
+    summary: 'Published overview of civil reporting contacts for New York.',
+    resourceUrl: 'https://example.test/safeguarding/ny'
+  });
+  assert.equal(resource.status, 'PUBLISHED');
+  assert.equal(resource.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal('content_hash' in resource, false);
+  const resourceDetail = await getMemberSafeguardingResource(DB, buyer, resource.resource_id);
+  assert.equal(resourceDetail.public_slug, 'ny-reporting-overview');
+  const listedResources = await listMemberSafeguardingResources(DB, buyer, 'US-NY');
+  assert.equal(listedResources.state, 'ready');
+  const replayedResource = await publishMemberSafeguardingResource(DB, ownerReady, {
+    requestId: 'journey-safe-res-0000002',
+    publicSlug: 'ny-reporting-overview',
+    title: 'New York reporting overview',
+    audience: 'PUBLIC',
+    jurisdictionCode: 'US-NY',
+    summary: 'Published overview of civil reporting contacts for New York.',
+    resourceUrl: 'https://example.test/safeguarding/ny'
+  });
+  assert.equal(replayedResource.idempotent, true);
+  await assert.rejects(
+    () => publishMemberSafeguardingResource(DB, ownerReady, {
+      requestId: 'journey-safe-res-0000003',
+      publicSlug: 'ny-reporting-overview',
+      title: 'Duplicate slug',
+      audience: 'PUBLIC',
+      jurisdictionCode: 'US-NY',
+      summary: 'Duplicate public slug is refused.',
+      resourceUrl: 'https://example.test/safeguarding/ny-dup'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => publishMemberSafeguardingResource(DB, ownerReady, {
+      requestId: 'journey-safe-res-0000004',
+      publicSlug: 'ny-photo-refused',
+      title: 'Photo upload is refused',
+      audience: 'PUBLIC',
+      jurisdictionCode: 'US-NY',
+      summary: 'Photos are refused.',
+      resourceUrl: 'https://example.test/safeguarding/photo',
+      photo: 'poster.jpg'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberSafeguardingResource(DB, buyer, 'safe-res-missing-resource-0002'),
+    (error) => error.status === 404
+  );
+  const vacantReferrals = await listMemberSafeguardingReferrals(DB, buyer);
+  assert.equal(vacantReferrals.state, 'empty');
+  await assert.rejects(
+    () => recordMemberSafeguardingReferral(DB, buyer, {
+      requestId: 'journey-safe-ref-0000001',
+      reportId: report.report_id,
+      partnerLabel: 'Independent intake partner',
+      referralNote: 'Human-selected referral for civil reporting guidance.'
+    }),
+    (error) => error.status === 403
+  );
+  const referral = await recordMemberSafeguardingReferral(DB, ownerReady, {
+    requestId: 'journey-safe-ref-0000002',
+    reportId: report.report_id,
+    partnerLabel: 'Independent intake partner',
+    referralNote: 'Human-selected referral for civil reporting guidance.'
+  });
+  assert.equal(referral.status, 'SENT_QUEUED');
+  assert.equal(referral.ai_triage, false);
+  assert.equal('referred_by_subject' in referral, false);
+  assert.equal('referral_note' in referral, false);
+  const referralDetail = await getMemberSafeguardingReferral(DB, buyer, referral.referral_id);
+  assert.equal(referralDetail.partner_label, 'Independent intake partner');
+  const listedReferrals = await listMemberSafeguardingReferrals(DB, buyer);
+  assert.equal(listedReferrals.state, 'ready');
+  const replayedReferral = await recordMemberSafeguardingReferral(DB, ownerReady, {
+    requestId: 'journey-safe-ref-0000002',
+    reportId: report.report_id,
+    partnerLabel: 'Independent intake partner',
+    referralNote: 'Human-selected referral for civil reporting guidance.'
+  });
+  assert.equal(replayedReferral.idempotent, true);
+  await assert.rejects(
+    () => recordMemberSafeguardingReferral(DB, ownerReady, {
+      requestId: 'journey-safe-ref-0000003',
+      reportId: report.report_id,
+      partnerLabel: 'Hebrew storefront is refused',
+      referralNote: 'Human-selected referral for civil reporting guidance.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberSafeguardingReferral(DB, buyer, 'safe-ref-missing-referral-0002'),
     (error) => error.status === 404
   );
 });

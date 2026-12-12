@@ -109,6 +109,51 @@ async function loadRequests() {
   if (items[0]?.accommodation_id) await showRequest(items[0].accommodation_id);
 }
 
+async function loadParishes() {
+  const panel = document.getElementById('parish-directory');
+  paintSurface(panel, 'loading', 'Loading participating parishes…');
+  const listed = await authorizedJson('/api/app/accessibility/parishes');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Participating parishes could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No participating Catholic parishes are listed. Availability is not promised.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => item.parish_public_id).join('; ')
+      + '. Availability is not promised. File uploaded is off.'
+  );
+}
+
+async function loadCaptions() {
+  const panel = document.getElementById('caption-catalog');
+  paintSurface(panel, 'loading', 'Loading caption and transcript catalog…');
+  const listed = await authorizedJson('/api/app/accessibility/captions');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Caption catalog could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No caption or transcript metadata is listed. File uploaded is off.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    items.map((item) => `${item.title} · captions ${item.caption_status}`).join('; ')
+      + '. File uploaded is off.'
+  );
+  if (items[0]?.media_public_id) await showMedia(items[0].media_public_id);
+}
+
 async function loadAccessibility() {
   renderJourneyState('loading', 'Loading parish accessibility…');
   const listed = await authorizedJson('/api/app/accessibility/requests');
@@ -124,6 +169,8 @@ async function loadAccessibility() {
       ? 'No accommodation requests yet. Availability is not promised. File uploaded is off.'
       : 'Parish accessibility loaded. Availability is not promised. File uploaded is off.'
   );
+  await loadParishes();
+  await loadCaptions();
   await loadRequests();
   const query = new URLSearchParams(location.search);
   if (query.get('parish_public_id')) {

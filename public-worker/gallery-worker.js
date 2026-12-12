@@ -232,6 +232,14 @@ function publicRoute(pathname, method) {
       '/api/app/accessibility/media': ['GET', 'POST'],
       '/api/app/accessibility/requests': ['GET', 'POST'],
       '/api/app/accessibility/request': ['GET'],
+      '/api/app/accessibility/parishes': ['GET'],
+      '/api/app/accessibility/captions': ['GET'],
+      '/api/app/safeguarding/reports': ['GET', 'POST'],
+      '/api/app/safeguarding/report': ['GET'],
+      '/api/app/safeguarding/resources': ['GET', 'POST'],
+      '/api/app/safeguarding/resource': ['GET'],
+      '/api/app/safeguarding/referrals': ['GET', 'POST'],
+      '/api/app/safeguarding/referral': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -669,7 +677,13 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/accessibility/parish',
       '/api/app/accessibility/fact',
       '/api/app/accessibility/media',
-      '/api/app/accessibility/request'
+      '/api/app/accessibility/request',
+      '/api/app/accessibility/parishes',
+      '/api/app/accessibility/captions',
+      '/api/app/safeguarding/report',
+      '/api/app/safeguarding/resources',
+      '/api/app/safeguarding/resource',
+      '/api/app/safeguarding/referral'
     ].includes(url.pathname)) {
     return null;
   }
@@ -991,6 +1005,66 @@ function sanitizedMemberAppSearch(url) {
       return `?media_public_id=${encodeURIComponent(mediaPublicId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?media_public_id=${encodeURIComponent(mediaPublicId)}`;
+  }
+  if (url.pathname === '/api/app/accessibility/parishes' || url.pathname === '/api/app/accessibility/captions') {
+    return sanitizedStorefrontQuery(params);
+  }
+  if (url.pathname === '/api/app/safeguarding/resources') {
+    const jurisdiction = params.get('jurisdiction_code');
+    if (jurisdiction) {
+      if (params.getAll('jurisdiction_code').length !== 1) return null;
+      if (!/^[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}$/.test(jurisdiction)) return null;
+      const storefrontKey = params.get('storefront_key') || params.get('storefront');
+      if (storefrontKey) {
+        if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+          || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+        if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+        if (![...params.keys()].every((key) => key === 'jurisdiction_code' || key === 'storefront_key' || key === 'storefront')) return null;
+        return `?jurisdiction_code=${encodeURIComponent(jurisdiction)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+      }
+      if (![...params.keys()].every((key) => key === 'jurisdiction_code')) return null;
+      return `?jurisdiction_code=${encodeURIComponent(jurisdiction)}`;
+    }
+    return sanitizedStorefrontQuery(params);
+  }
+  if (url.pathname === '/api/app/safeguarding/report') {
+    const reportId = params.get('report_id');
+    if (!reportId || params.getAll('report_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reportId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?report_id=${encodeURIComponent(reportId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?report_id=${encodeURIComponent(reportId)}`;
+  }
+  if (url.pathname === '/api/app/safeguarding/resource') {
+    const resourceId = params.get('resource_id');
+    if (!resourceId || params.getAll('resource_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(resourceId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?resource_id=${encodeURIComponent(resourceId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?resource_id=${encodeURIComponent(resourceId)}`;
+  }
+  if (url.pathname === '/api/app/safeguarding/referral') {
+    const referralId = params.get('referral_id');
+    if (!referralId || params.getAll('referral_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(referralId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?referral_id=${encodeURIComponent(referralId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?referral_id=${encodeURIComponent(referralId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

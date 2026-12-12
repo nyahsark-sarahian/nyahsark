@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic safeguarding portal for reporting resources and identified reports. No emergency dispatch, attachments, or live email.">
+  <title>Safeguarding portal | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-safeguarding">
+  <a class="skip" href="#workspace">Skip to safeguarding portal</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/accessibility">Parish accessibility</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 12 · Sandbox</p>
+    <h1>Safeguarding portal</h1>
+    <p class="help">Submit an identified Catholic concern, read published reporting resources, and record a human-selected referral. Emergency dispatch is off. AI triage is off. Attachments are refused. Live email is off. Faith is never inferred. This is not the Parish assistance mobile app.</p>
+    <p id="emergency-notice" class="help">EMERGENCY_NOTICE_PLACEHOLDER. This sandbox does not dispatch emergency services.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading safeguarding portal…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading safeguarding portal…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="report-form" class="panel">
+      <h2>Submit a safeguarding concern</h2>
+      <p>Identified sandbox intake only. Anonymous intake stays off this member route. Photos are refused.</p>
+      <label>Jurisdiction
+        <input name="jurisdiction_code" type="text" required minlength="2" maxlength="16" value="US-NY" pattern="[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}">
+      </label>
+      <label>Category
+        <select name="concern_category" required>
+          <option value="OTHER">Other</option>
+          <option value="CHILD">Child</option>
+          <option value="VULNERABLE_ADULT">Vulnerable adult</option>
+          <option value="CLERGY">Clergy</option>
+          <option value="VOLUNTEER">Volunteer</option>
+        </select>
+      </label>
+      <label>Concern summary
+        <textarea name="concern_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <input name="immediate_danger_indicated" type="hidden" value="false">
+      <input name="safe_contact" type="hidden" value="IN_APP">
+      <input name="consent_version" type="hidden" value="sandbox-v1">
+      <button class="button" type="submit">Submit report</button>
+    </form>
+    <section id="report-list" class="panel" data-state="empty">
+      <h2>Your reports</h2>
+      <p id="report-list-copy" data-surface-copy>No safeguarding reports are listed. Emergency dispatch is off.</p>
+    </section>
+    <section id="report-result" class="panel" data-state="empty">
+      <h2>Report</h2>
+      <p id="report-result-copy" data-surface-copy>No safeguarding report is open.</p>
+    </section>
+    <form id="publish-resource-form" class="panel" hidden>
+      <h2>Publish a reporting resource</h2>
+      <p>Owner-only sandbox publish. Resource URL must be https. Photos are refused.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Audience
+        <select name="audience" required>
+          <option value="PUBLIC">Public</option>
+          <option value="REPORTER">Reporter</option>
+          <option value="MANDATED">Mandated</option>
+          <option value="ALL">All</option>
+        </select>
+      </label>
+      <label>Jurisdiction
+        <input name="jurisdiction_code" type="text" required minlength="2" maxlength="16" value="US-NY" pattern="[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}">
+      </label>
+      <label>Summary
+        <textarea name="summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Resource URL
+        <input name="resource_url" type="url" required minlength="8" maxlength="300" placeholder="https://example.test/safeguarding/ny">
+      </label>
+      <button class="button" type="submit">Publish resource</button>
+    </form>
+    <section id="resource-list" class="panel" data-state="empty">
+      <h2>Reporting resources</h2>
+      <p id="resource-list-copy" data-surface-copy>No reporting resources are listed. Legal copy is a placeholder.</p>
+    </section>
+    <section id="resource-result" class="panel" data-state="empty">
+      <h2>Resource</h2>
+      <p id="resource-result-copy" data-surface-copy>No reporting resource is open.</p>
+    </section>
+    <form id="referral-form" class="panel" hidden>
+      <h2>Record a human-selected referral</h2>
+      <p>Owner-only sandbox referral. No partner portal is contacted. Live email is off.</p>
+      <input name="report_id" type="hidden">
+      <label>Partner label
+        <input name="partner_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Referral note
+        <textarea name="referral_note" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Record referral</button>
+    </form>
+    <section id="referral-list" class="panel" data-state="empty">
+      <h2>Referrals</h2>
+      <p id="referral-list-copy" data-surface-copy>No safeguarding referrals are listed. AI triage is off.</p>
+    </section>
+    <section id="referral-result" class="panel" data-state="empty">
+      <h2>Referral</h2>
+      <p id="referral-result-copy" data-surface-copy>No safeguarding referral is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/safeguarding/safeguarding.js"></script>
+</body>
+</html>

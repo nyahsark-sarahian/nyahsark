@@ -331,6 +331,26 @@ Local sandbox only. `/app/cart` shows a dedicated sandbox receipt and checkout h
 
 Local sandbox only. Mixed catalog stays later because it would invent Hebrew/Jewish goods. FamilyTies now opens person, event, post, and invitation records for the signed-in member without returning invitation tokens. Artisan workspace opens assignment and time-entry records with IDV still disabled. Vault lists document version metadata only and still does not upload a file. Marketplace opens the signed-in member's TEST_ONLY interest; Hebrew `storefront_key` remains `STOREFRONT_COMMERCE_UNAVAILABLE`. Unknown ids are 404. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
 
+## DEC-095 — Sandbox safeguarding referrals on `/app/safeguarding`
+
+Local sandbox only. This slice implements SRC-12-F003: receive appropriate referrals via `/app/safeguarding` on existing `0068` tables. Owner POST `/api/app/safeguarding/referrals` then GET `/api/app/safeguarding/referral?referral_id=` records a SENT_QUEUED human-selected referral. Buyer record is 403. `referred_by_subject`, `referral_note`, and `content_hash` are omitted. AI triage is off. Live email is off. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Extra query on the referral POST is 404. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-094 — Sandbox safeguarding reporting resources on `/app/safeguarding`
+
+Local sandbox only. This slice implements SRC-12-F002: access reporting resources via `/app/safeguarding` on existing `0068` tables. GET `/api/app/safeguarding/resources` lists PUBLISHED Catholic resources. Owner POST `/api/app/safeguarding/resources` then GET `/api/app/safeguarding/resource?resource_id=` publishes an https resource URL. Buyer publish is 403. Duplicate slug is 409. Photos are 400. Legal copy stays `COUNSEL_COPY_PLACEHOLDER`. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-093 — Sandbox safeguarding concern submit on `/app/safeguarding`
+
+Local sandbox only. This slice implements SRC-12-F001: submit safeguarding concerns via `/app/safeguarding` on existing `0068` tables. POST `/api/app/safeguarding/reports` then GET `/api/app/safeguarding/report?report_id=` records a RECEIVED identified report for the signed-in member. Anonymous intake is 400 on the member route. Safe contact EMAIL is 400. `status_token`, `reporter_subject`, and `content_hash` are omitted; the payload uses `self`. Emergency dispatch is off. AI triage is off. Emergency notice stays `EMERGENCY_NOTICE_PLACEHOLDER`. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Extra query on the report POST is 404. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-092 — Sandbox parish caption catalog on `/app/accessibility`
+
+Local sandbox only. This leftover SRC-11-F002 slice lists published caption and transcript metadata via GET `/api/app/accessibility/captions` on existing `0066` tables. `media_ref` is text. File uploaded and live storage stay false. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-091 — Sandbox parish accessibility directory on `/app/accessibility`
+
+Local sandbox only. This leftover SRC-11-F001 slice lists participating Catholic parishes via GET `/api/app/accessibility/parishes` on existing `0066` tables. The directory is derived from PUBLISHED facts. Availability is not promised. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. `/app/accessibility` is website remaining PRD, not a listing of the Parish assistance mobile app. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
 ## DEC-090 — Sandbox parish accommodation request on `/app/accessibility`
 
 Local sandbox only. This slice implements SRC-11-F003: disability accommodations via `/app/accessibility` on existing `0066` tables. POST `/api/app/accessibility/requests` then GET `/api/app/accessibility/request?accommodation_id=` records a SUBMITTED IN_APP request for the signed-in member. `requester_subject` and `content_hash` are omitted; the payload uses `self`. Preferred contact EMAIL or PHONE is 400. Availability is not promised. Hebrew `storefront_key` is `STOREFRONT_COMMERCE_UNAVAILABLE`. Extra query on the request POST is 404. Offertory `0125`/`0126` were not cloned. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.

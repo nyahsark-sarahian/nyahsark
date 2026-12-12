@@ -257,6 +257,18 @@ import {
   publishMemberSchedulingOffering,
   recordMemberSchedulingPreparation,
   submitMemberSchedulingRequest,
+  getMemberTribunalCase,
+  getMemberTribunalDocument,
+  getMemberTribunalEvent,
+  getMemberTribunalGrant,
+  grantMemberTribunalAccess,
+  listMemberTribunalCases,
+  listMemberTribunalDocuments,
+  listMemberTribunalEvents,
+  listMemberTribunalGrants,
+  openMemberTribunalCase,
+  recordMemberTribunalEvent,
+  submitMemberTribunalDocument,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -487,7 +499,15 @@ const MEMBER_PATHS = new Set([
   '/api/app/sacramental-scheduling/item',
   '/api/app/sacramental-scheduling/offers',
   '/api/app/sacramental-scheduling/offer',
-  '/api/app/sacramental-scheduling/accept'
+  '/api/app/sacramental-scheduling/accept',
+  '/api/app/tribunal/cases',
+  '/api/app/tribunal/case',
+  '/api/app/tribunal/grants',
+  '/api/app/tribunal/grant',
+  '/api/app/tribunal/documents',
+  '/api/app/tribunal/document',
+  '/api/app/tribunal/events',
+  '/api/app/tribunal/event'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -621,7 +641,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/sacramental-scheduling/offerings',
   '/api/app/sacramental-scheduling/offering',
   '/api/app/sacramental-scheduling/item',
-  '/api/app/sacramental-scheduling/offer'
+  '/api/app/sacramental-scheduling/offer',
+  '/api/app/tribunal/case',
+  '/api/app/tribunal/grant',
+  '/api/app/tribunal/document',
+  '/api/app/tribunal/event'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -692,7 +716,11 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/sacramental-scheduling/offerings',
   '/api/app/sacramental-scheduling/offering',
   '/api/app/sacramental-scheduling/item',
-  '/api/app/sacramental-scheduling/offer'
+  '/api/app/sacramental-scheduling/offer',
+  '/api/app/tribunal/case',
+  '/api/app/tribunal/grant',
+  '/api/app/tribunal/document',
+  '/api/app/tribunal/event'
 ]);
 
 function equalSecret(provided, expected) {
@@ -3508,6 +3536,165 @@ async function dispatchMember(request, env, url) {
     const result = await acceptMemberSchedulingOffer(env.DB, principal, {
       requestId: body.request_id,
       offerId: body.offer_id,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/tribunal/cases') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTribunalCases(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/tribunal/case') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTribunalCase(
+      env.DB,
+      principal,
+      url.searchParams.get('case_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/tribunal/cases') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberTribunalCase(env.DB, principal, {
+      requestId: body.request_id,
+      tribunalId: body.tribunal_id,
+      publicRef: body.public_ref,
+      caseType: body.case_type,
+      disclosureLabel: body.disclosure_label,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/tribunal/grants') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTribunalGrants(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/tribunal/grant') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTribunalGrant(
+      env.DB,
+      principal,
+      url.searchParams.get('grant_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/tribunal/grants') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await grantMemberTribunalAccess(env.DB, principal, {
+      requestId: body.request_id,
+      caseId: body.case_id,
+      granteeSubject: body.grantee_subject,
+      role: body.role,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/tribunal/documents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTribunalDocuments(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/tribunal/document') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTribunalDocument(
+      env.DB,
+      principal,
+      url.searchParams.get('document_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/tribunal/documents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberTribunalDocument(env.DB, principal, {
+      requestId: body.request_id,
+      caseId: body.case_id,
+      documentType: body.document_type,
+      fileName: body.file_name,
+      contentChecksum: body.content_checksum,
+      versionLabel: body.version_label,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/tribunal/events') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberTribunalEvents(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/tribunal/event') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberTribunalEvent(
+      env.DB,
+      principal,
+      url.searchParams.get('event_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/tribunal/events') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberTribunalEvent(env.DB, principal, {
+      requestId: body.request_id,
+      caseId: body.case_id,
+      proceduralStatus: body.procedural_status,
+      disclosureLabel: body.disclosure_label,
       photo: body.photo,
       image: body.image,
       file: body.file,

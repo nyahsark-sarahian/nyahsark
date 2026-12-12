@@ -293,6 +293,14 @@ function publicRoute(pathname, method) {
       '/api/app/sacramental-scheduling/offers': ['GET', 'POST'],
       '/api/app/sacramental-scheduling/offer': ['GET'],
       '/api/app/sacramental-scheduling/accept': ['POST'],
+      '/api/app/tribunal/cases': ['GET', 'POST'],
+      '/api/app/tribunal/case': ['GET'],
+      '/api/app/tribunal/grants': ['GET', 'POST'],
+      '/api/app/tribunal/grant': ['GET'],
+      '/api/app/tribunal/documents': ['GET', 'POST'],
+      '/api/app/tribunal/document': ['GET'],
+      '/api/app/tribunal/events': ['GET', 'POST'],
+      '/api/app/tribunal/event': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -773,7 +781,11 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/sacramental-scheduling/offerings',
       '/api/app/sacramental-scheduling/offering',
       '/api/app/sacramental-scheduling/item',
-      '/api/app/sacramental-scheduling/offer'
+      '/api/app/sacramental-scheduling/offer',
+      '/api/app/tribunal/case',
+      '/api/app/tribunal/grant',
+      '/api/app/tribunal/document',
+      '/api/app/tribunal/event'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1715,6 +1727,58 @@ function sanitizedMemberAppSearch(url) {
       return `?offer_id=${encodeURIComponent(offerId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?offer_id=${encodeURIComponent(offerId)}`;
+  }
+  if (url.pathname === '/api/app/tribunal/case') {
+    const caseId = params.get('case_id');
+    if (!caseId || params.getAll('case_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(caseId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?case_id=${encodeURIComponent(caseId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?case_id=${encodeURIComponent(caseId)}`;
+  }
+  if (url.pathname === '/api/app/tribunal/grant') {
+    const grantId = params.get('grant_id');
+    if (!grantId || params.getAll('grant_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(grantId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?grant_id=${encodeURIComponent(grantId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?grant_id=${encodeURIComponent(grantId)}`;
+  }
+  if (url.pathname === '/api/app/tribunal/document') {
+    const documentId = params.get('document_id');
+    if (!documentId || params.getAll('document_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(documentId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?document_id=${encodeURIComponent(documentId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?document_id=${encodeURIComponent(documentId)}`;
+  }
+  if (url.pathname === '/api/app/tribunal/event') {
+    const eventId = params.get('event_id');
+    if (!eventId || params.getAll('event_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(eventId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?event_id=${encodeURIComponent(eventId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?event_id=${encodeURIComponent(eventId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

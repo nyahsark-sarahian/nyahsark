@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic tribunal tracker for authorized filing metadata, grant-scoped case status, and queued procedural notices. Live email is off. Canonical outcome is not implied.">
+  <title>Tribunal tracker | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-tribunal-tracker">
+  <a class="skip" href="#workspace">Skip to tribunal tracker</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/sacramental-scheduling">Sacramental scheduling</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 21 · Sandbox</p>
+    <h1>Tribunal tracker</h1>
+    <p class="help">Submit authorized filing metadata, view a grant-scoped case status, and receive queued procedural notices. Filings stay private. Canonical outcome is not implied. Live email is off. This is website remaining PRD, not the Parish assistance mobile app. Faith is never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading tribunal tracker…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading tribunal tracker…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <section id="case-list" class="panel" data-state="empty">
+      <h2>Your cases</h2>
+      <p id="case-list-copy" data-surface-copy>No tribunal cases are listed. Canonical outcome is not implied.</p>
+    </section>
+    <section id="case-result" class="panel" data-state="empty">
+      <h2>Case</h2>
+      <p id="case-result-copy" data-surface-copy>No tribunal case is open.</p>
+    </section>
+    <form id="open-case-form" class="panel" hidden>
+      <h2>Open a case</h2>
+      <p>Owner-only sandbox registry. Canonical outcome is not implied.</p>
+      <label>Tribunal id
+        <input name="tribunal_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Public reference
+        <input name="public_ref" type="text" required minlength="8" maxlength="40">
+      </label>
+      <label>Case type
+        <select name="case_type" required>
+          <option value="NULLITY">Nullity</option>
+          <option value="DISPENSATION">Dispensation</option>
+          <option value="ADMINISTRATIVE">Administrative</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <label>Disclosure label
+        <input name="disclosure_label" type="text" required minlength="1" maxlength="120" value="Intake received">
+      </label>
+      <button class="button" type="submit">Open case</button>
+    </form>
+    <form id="grant-form" class="panel" hidden>
+      <h2>Grant access</h2>
+      <p>Owner-only. Filings stay private.</p>
+      <label>Case id
+        <input name="case_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Grantee subject
+        <input name="grantee_subject" type="text" required minlength="8" maxlength="120">
+      </label>
+      <label>Role
+        <select name="role" required>
+          <option value="PARTY">Party</option>
+          <option value="REPRESENTATIVE">Representative</option>
+          <option value="TRIBUNAL_STAFF">Tribunal staff</option>
+          <option value="OBSERVER">Observer</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Grant access</button>
+    </form>
+    <form id="document-form" class="panel">
+      <h2>Submit filing metadata</h2>
+      <p>Checksum and file name only. No file is uploaded. Filings stay private.</p>
+      <label>Case id
+        <input name="case_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Document type
+        <select name="document_type" required>
+          <option value="PETITION">Petition</option>
+          <option value="MANDATE">Mandate</option>
+          <option value="EVIDENCE">Evidence</option>
+          <option value="DECREE">Decree</option>
+          <option value="CORRESPONDENCE">Correspondence</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </label>
+      <label>File name
+        <input name="file_name" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Content checksum
+        <input name="content_checksum" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}">
+      </label>
+      <label>Version label
+        <input name="version_label" type="text" required minlength="1" maxlength="40" value="v1">
+      </label>
+      <button class="button" type="submit">Submit filing</button>
+    </form>
+    <section id="document-list" class="panel" data-state="empty">
+      <h2>Filings</h2>
+      <p id="document-list-copy" data-surface-copy>No tribunal filings are listed. Filings stay private.</p>
+    </section>
+    <section id="document-result" class="panel" data-state="empty">
+      <h2>Filing</h2>
+      <p id="document-result-copy" data-surface-copy>No tribunal filing is open.</p>
+    </section>
+    <form id="event-form" class="panel" hidden>
+      <h2>Record a status notice</h2>
+      <p>Owner-only. Live email is off.</p>
+      <label>Case id
+        <input name="case_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Procedural status
+        <select name="procedural_status" required>
+          <option value="PENDING">Pending</option>
+          <option value="IN_PROGRESS">In progress</option>
+          <option value="AWAITING_PARTY">Awaiting party</option>
+          <option value="DECIDED">Decided</option>
+          <option value="CLOSED">Closed</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+        </select>
+      </label>
+      <label>Disclosure label
+        <input name="disclosure_label" type="text" required minlength="1" maxlength="120">
+      </label>
+      <button class="button" type="submit">Record notice</button>
+    </form>
+    <section id="event-list" class="panel" data-state="empty">
+      <h2>Procedural notices</h2>
+      <p id="event-list-copy" data-surface-copy>No procedural notices are listed. Live email is off.</p>
+    </section>
+    <section id="event-result" class="panel" data-state="empty">
+      <h2>Notice</h2>
+      <p id="event-result-copy" data-surface-copy>No procedural notice is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/tribunal-tracker/tribunal-tracker.js"></script>
+</body>
+</html>

@@ -120,7 +120,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/ethics-research/ethics-research.js', import.meta.url), 'utf8');
   const scheduling = readFileSync(new URL('../../public/app/sacramental-scheduling/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/sacramental-scheduling/sacramental-scheduling.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling;
+  const tribunal = readFileSync(new URL('../../public/app/tribunal-tracker/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/tribunal-tracker/tribunal-tracker.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -521,6 +523,19 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(scheduling, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(scheduling, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(scheduling), false);
+  assert.match(tribunal, /\/api\/app\/tribunal\/cases/);
+  assert.match(tribunal, /\/api\/app\/tribunal\/case/);
+  assert.match(tribunal, /\/api\/app\/tribunal\/grants/);
+  assert.match(tribunal, /\/api\/app\/tribunal\/documents/);
+  assert.match(tribunal, /\/api\/app\/tribunal\/document/);
+  assert.match(tribunal, /\/api\/app\/tribunal\/events/);
+  assert.match(tribunal, /\/api\/app\/tribunal\/event/);
+  assert.match(tribunal, /Filings stay private/);
+  assert.match(tribunal, /Canonical outcome is not implied/);
+  assert.match(tribunal, /Live email is off/);
+  assert.match(tribunal, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(tribunal, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(tribunal), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1721,6 +1736,60 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewSchedulingOffer.status, 200);
   assert.equal(new URL(observed.url).search, '?offer_id=sac-slot-offer-000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offer?foo=1'), env)).status, 404);
+  const tribunalCases = await proxyPublicRequest(request('/api/app/tribunal/cases'), env);
+  assert.equal(tribunalCases.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/cases?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const tribunalCase = await proxyPublicRequest(
+    request('/api/app/tribunal/case?case_id=tri-case-case-00000000000001'),
+    env
+  );
+  assert.equal(tribunalCase.status, 200);
+  assert.equal(new URL(observed.url).search, '?case_id=tri-case-case-00000000000001');
+  const tribunalGrants = await proxyPublicRequest(request('/api/app/tribunal/grants'), env);
+  assert.equal(tribunalGrants.status, 200);
+  const tribunalGrant = await proxyPublicRequest(
+    request('/api/app/tribunal/grant?grant_id=tri-grn-grant-0000000000001'),
+    env
+  );
+  assert.equal(tribunalGrant.status, 200);
+  assert.equal(new URL(observed.url).search, '?grant_id=tri-grn-grant-0000000000001');
+  const tribunalDocuments = await proxyPublicRequest(request('/api/app/tribunal/documents'), env);
+  assert.equal(tribunalDocuments.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/documents?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const tribunalDocument = await proxyPublicRequest(
+    request('/api/app/tribunal/document?document_id=tri-doc-document-000000001'),
+    env
+  );
+  assert.equal(tribunalDocument.status, 200);
+  assert.equal(new URL(observed.url).search, '?document_id=tri-doc-document-000000001');
+  const tribunalEvents = await proxyPublicRequest(request('/api/app/tribunal/events'), env);
+  assert.equal(tribunalEvents.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/events?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const tribunalEvent = await proxyPublicRequest(
+    request('/api/app/tribunal/event?event_id=tri-evt-event-0000000000001'),
+    env
+  );
+  assert.equal(tribunalEvent.status, 200);
+  assert.equal(new URL(observed.url).search, '?event_id=tri-evt-event-0000000000001');
+  const hebrewTribunalEvent = await proxyPublicRequest(
+    request('/api/app/tribunal/event?event_id=tri-evt-event-0000000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewTribunalEvent.status, 200);
+  assert.equal(new URL(observed.url).search, '?event_id=tri-evt-event-0000000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/event?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

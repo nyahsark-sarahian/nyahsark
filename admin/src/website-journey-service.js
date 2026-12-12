@@ -111,6 +111,13 @@ import {
   recordPreparationItem,
   submitSacramentalAppointmentRequest
 } from './sacramental-scheduling-service.js';
+import {
+  getTribunalCaseStatus,
+  grantTribunalCaseAccess,
+  openTribunalCase,
+  recordTribunalStatus,
+  submitTribunalDocument
+} from './tribunal-tracker-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5250,6 +5257,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/fact-checker', title: 'Catholic fact checker', permission: 'app:fact:read'});
   cards.push({href: '/app/ethics-research', title: 'Catholic ethics research', permission: 'app:ethics:read'});
   cards.push({href: '/app/sacramental-scheduling', title: 'Sacramental scheduling', permission: 'app:schedule:read'});
+  cards.push({href: '/app/tribunal-tracker', title: 'Tribunal tracker', permission: 'app:tribunal:read'});
   return cards;
 }
 
@@ -7557,6 +7565,374 @@ export async function acceptMemberSchedulingOffer(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberSchedulingOffer(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const TRIBUNAL_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const TRIBUNAL_CASE_TYPES = new Set(['NULLITY', 'DISPENSATION', 'ADMINISTRATIVE', 'OTHER']);
+const TRIBUNAL_ROLES = new Set(['PARTY', 'REPRESENTATIVE', 'TRIBUNAL_STAFF', 'OBSERVER']);
+const TRIBUNAL_DOC_TYPES = new Set(['PETITION', 'MANDATE', 'EVIDENCE', 'DECREE', 'CORRESPONDENCE', 'OTHER']);
+const TRIBUNAL_PROCEDURAL = new Set([
+  'INTAKE', 'PENDING', 'IN_PROGRESS', 'AWAITING_PARTY', 'DECIDED', 'CLOSED', 'WITHDRAWN'
+]);
+const TRIBUNAL_HEX64 = /^[0-9a-f]{64}$/;
+
+function tribunalFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    internal_notes_exposed: false,
+    canonical_outcome: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    dispatch_promised: false,
+    legal_copy: TRIBUNAL_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberTribunalCase(row) {
+  return {
+    case_id: row.case_id || row.id,
+    tribunal_id: row.tribunal_id,
+    public_ref: row.public_ref,
+    case_type: row.case_type,
+    procedural_status: row.procedural_status,
+    disclosure_label: row.disclosure_label,
+    status: row.status,
+    ...tribunalFlags()
+  };
+}
+
+function mapMemberTribunalGrant(row) {
+  return {
+    grant_id: row.grant_id || row.id,
+    case_id: row.case_id,
+    role: row.role,
+    status: row.status,
+    ...tribunalFlags()
+  };
+}
+
+function mapMemberTribunalDocument(row, {includeFile = false} = {}) {
+  const mapped = {
+    document_id: row.document_id || row.id,
+    case_id: row.case_id,
+    document_type: row.document_type,
+    version_label: row.version_label,
+    scan_status: row.scan_status,
+    disclosure_state: row.disclosure_state,
+    status: row.status,
+    receipt_issued: row.receipt_issued !== false,
+    ...tribunalFlags()
+  };
+  if (includeFile) {
+    mapped.file_name = row.file_name;
+    mapped.content_checksum = row.content_checksum;
+  }
+  return mapped;
+}
+
+function mapMemberTribunalEvent(row) {
+  return {
+    event_id: row.event_id || row.id,
+    case_id: row.case_id,
+    procedural_status: row.procedural_status,
+    disclosure_label: row.disclosure_label,
+    notification_status: row.notification_status,
+    case_status: row.case_status || '',
+    ...tribunalFlags()
+  };
+}
+
+export async function listMemberTribunalCases(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,tribunal_id,public_ref,case_type,procedural_status,disclosure_label,status
+       FROM tribunal_cases ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT c.id,c.tribunal_id,c.public_ref,c.case_type,c.procedural_status,c.disclosure_label,c.status
+       FROM tribunal_cases c
+       JOIN tribunal_case_grants g ON g.case_id=c.id
+       WHERE g.subject=? AND g.status='ACTIVE'
+       ORDER BY c.created_at DESC,c.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberTribunalCase(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: owner,
+    ...tribunalFlags(),
+    items
+  };
+}
+
+export async function getMemberTribunalCase(database, principal, caseId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(caseId, 'Case');
+  const result = await getTribunalCaseStatus(database, wanted, memberActor(principal));
+  return {
+    ...mapMemberTribunalCase(result),
+    internal_notes_exposed: false,
+    events: (result.events || []).map((event) => mapMemberTribunalEvent({...event, case_id: wanted})),
+    state: 'ready'
+  };
+}
+
+export async function openMemberTribunalCase(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const caseType = input?.caseType || input?.case_type;
+  if (caseType && !TRIBUNAL_CASE_TYPES.has(caseType)) fail(400, 'Case type is invalid');
+  let result;
+  try {
+    result = await openTribunalCase(database, {
+      requestId: input?.requestId,
+      tribunalId: input?.tribunalId || input?.tribunal_id,
+      publicRef: input?.publicRef || input?.public_ref,
+      caseType,
+      disclosureLabel: input?.disclosureLabel || input?.disclosure_label
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Tribunal case already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberTribunalCase(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberTribunalGrants(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,case_id,role,status FROM tribunal_case_grants ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,case_id,role,status FROM tribunal_case_grants
+       WHERE subject=? AND status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberTribunalGrant(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...tribunalFlags(),
+    items
+  };
+}
+
+export async function getMemberTribunalGrant(database, principal, grantId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(grantId, 'Grant');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,case_id,role,status FROM tribunal_case_grants WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,case_id,role,status FROM tribunal_case_grants WHERE id=? AND subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Tribunal grant not found');
+  return {
+    state: 'ready',
+    ...mapMemberTribunalGrant(row)
+  };
+}
+
+export async function grantMemberTribunalAccess(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const role = input?.role;
+  if (role && !TRIBUNAL_ROLES.has(role)) fail(400, 'Role is invalid');
+  let result;
+  try {
+    result = await grantTribunalCaseAccess(database, {
+      requestId: input?.requestId,
+      caseId: input?.caseId || input?.case_id,
+      subject: input?.granteeSubject || input?.grantee_subject,
+      role
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Tribunal grant already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberTribunalGrant(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberTribunalDocuments(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:submit');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,case_id,document_type,version_label,scan_status,disclosure_state,status
+       FROM tribunal_documents ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT d.id,d.case_id,d.document_type,d.version_label,d.scan_status,d.disclosure_state,d.status
+       FROM tribunal_documents d
+       JOIN tribunal_case_grants g ON g.case_id=d.case_id
+       WHERE g.subject=? AND g.status='ACTIVE'
+       ORDER BY d.created_at DESC,d.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberTribunalDocument(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...tribunalFlags(),
+    items
+  };
+}
+
+export async function getMemberTribunalDocument(database, principal, documentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:submit');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(documentId, 'Document');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,case_id,document_type,file_name,content_checksum,version_label,scan_status,disclosure_state,status
+       FROM tribunal_documents WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT d.id,d.case_id,d.document_type,d.file_name,d.content_checksum,d.version_label,d.scan_status,d.disclosure_state,d.status
+       FROM tribunal_documents d
+       JOIN tribunal_case_grants g ON g.case_id=d.case_id
+       WHERE d.id=? AND g.subject=? AND g.status='ACTIVE'`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Tribunal document not found');
+  return {
+    state: 'ready',
+    ...mapMemberTribunalDocument(row, {includeFile: true})
+  };
+}
+
+export async function submitMemberTribunalDocument(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:submit');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const documentType = input?.documentType || input?.document_type;
+  if (documentType && !TRIBUNAL_DOC_TYPES.has(documentType)) fail(400, 'Document type is invalid');
+  const contentChecksum = input?.contentChecksum || input?.content_checksum;
+  if (contentChecksum != null && (typeof contentChecksum !== 'string' || !TRIBUNAL_HEX64.test(contentChecksum))) {
+    fail(400, 'Content checksum is invalid');
+  }
+  const result = await submitTribunalDocument(database, {
+    requestId: input?.requestId,
+    caseId: input?.caseId || input?.case_id,
+    documentType,
+    fileName: input?.fileName || input?.file_name,
+    contentChecksum,
+    versionLabel: input?.versionLabel || input?.version_label
+  }, memberActor(principal));
+  return {
+    ...mapMemberTribunalDocument(result, {includeFile: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberTribunalEvents(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,case_id,procedural_status,disclosure_label,notification_status
+       FROM tribunal_status_events ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT e.id,e.case_id,e.procedural_status,e.disclosure_label,e.notification_status
+       FROM tribunal_status_events e
+       JOIN tribunal_case_grants g ON g.case_id=e.case_id
+       WHERE g.subject=? AND g.status='ACTIVE'
+       ORDER BY e.created_at DESC,e.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberTribunalEvent(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...tribunalFlags(),
+    items
+  };
+}
+
+export async function getMemberTribunalEvent(database, principal, eventId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(eventId, 'Event');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,case_id,procedural_status,disclosure_label,notification_status
+       FROM tribunal_status_events WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT e.id,e.case_id,e.procedural_status,e.disclosure_label,e.notification_status
+       FROM tribunal_status_events e
+       JOIN tribunal_case_grants g ON g.case_id=e.case_id
+       WHERE e.id=? AND g.subject=? AND g.status='ACTIVE'`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Tribunal event not found');
+  return {
+    state: 'ready',
+    ...mapMemberTribunalEvent(row)
+  };
+}
+
+export async function recordMemberTribunalEvent(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:tribunal:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const proceduralStatus = input?.proceduralStatus || input?.procedural_status;
+  if (proceduralStatus && !TRIBUNAL_PROCEDURAL.has(proceduralStatus)) fail(400, 'Procedural status is invalid');
+  const result = await recordTribunalStatus(database, {
+    requestId: input?.requestId,
+    caseId: input?.caseId || input?.case_id,
+    proceduralStatus,
+    disclosureLabel: input?.disclosureLabel || input?.disclosure_label
+  }, memberActor(principal));
+  return {
+    ...mapMemberTribunalEvent(result),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

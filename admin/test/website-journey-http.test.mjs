@@ -6301,6 +6301,277 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       offer_id: schedulingOffer.payload.offer_id
     }
   })).response.status, 404);
+  const vacantTribunalCases = await call(env, '/api/app/tribunal/cases', {token: buyer.token});
+  assert.equal(vacantTribunalCases.response.status, 200);
+  assert.equal(vacantTribunalCases.payload.state, 'empty');
+  assert.equal(vacantTribunalCases.payload.canonical_outcome, false);
+  assert.equal((await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-tri-case-0000001',
+      tribunal_id: 'tribunal-http-000001',
+      public_ref: 'CASE-HTTP-0000001',
+      case_type: 'NULLITY',
+      disclosure_label: 'Intake received'
+    }
+  })).response.status, 403);
+  const tribunalCase = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tri-case-0000001',
+      tribunal_id: 'tribunal-http-000001',
+      public_ref: 'CASE-HTTP-0000001',
+      case_type: 'NULLITY',
+      disclosure_label: 'Intake received'
+    }
+  });
+  assert.equal(tribunalCase.response.status, 201);
+  assert.equal(tribunalCase.payload.status, 'OPEN');
+  assert.equal((await call(
+    env,
+    `/api/app/tribunal/case?case_id=${tribunalCase.payload.case_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  const replayedTribunalCase = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tri-case-0000001',
+      tribunal_id: 'tribunal-http-000001',
+      public_ref: 'CASE-HTTP-0000001',
+      case_type: 'NULLITY',
+      disclosure_label: 'Intake received'
+    }
+  });
+  assert.equal(replayedTribunalCase.response.status, 200);
+  assert.equal(replayedTribunalCase.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tri-case-0000003',
+      tribunal_id: 'tribunal-http-000001',
+      public_ref: 'CASE-HTTP-0000001',
+      case_type: 'NULLITY',
+      disclosure_label: 'Duplicate reference'
+    }
+  })).response.status, 409);
+  const tribunalBuyerSubject = sqlite.prepare(
+    "SELECT account_subject FROM member_accounts WHERE handle='http-ctr-buyer'"
+  ).get().account_subject;
+  const tribunalGrant = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tri-grn-00000001',
+      case_id: tribunalCase.payload.case_id,
+      grantee_subject: tribunalBuyerSubject,
+      role: 'PARTY'
+    }
+  });
+  assert.equal(tribunalGrant.response.status, 201);
+  assert.equal(tribunalGrant.payload.status, 'ACTIVE');
+  const tribunalGrantDetail = await call(
+    env,
+    `/api/app/tribunal/grant?grant_id=${tribunalGrant.payload.grant_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(tribunalGrantDetail.response.status, 200);
+  assert.equal(tribunalGrantDetail.payload.role, 'PARTY');
+  const replayedTribunalGrant = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tri-grn-00000001',
+      case_id: tribunalCase.payload.case_id,
+      grantee_subject: tribunalBuyerSubject,
+      role: 'PARTY'
+    }
+  });
+  assert.equal(replayedTribunalGrant.response.status, 200);
+  assert.equal(replayedTribunalGrant.payload.idempotent, true);
+  const tribunalCaseDetail = await call(
+    env,
+    `/api/app/tribunal/case?case_id=${tribunalCase.payload.case_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(tribunalCaseDetail.response.status, 200);
+  assert.equal(tribunalCaseDetail.payload.procedural_status, 'INTAKE');
+  assert.equal(tribunalCaseDetail.payload.internal_notes_exposed, false);
+  const listedTribunalCases = await call(env, '/api/app/tribunal/cases', {token: buyer.token});
+  assert.equal(listedTribunalCases.payload.state, 'ready');
+  assert.equal((await call(
+    env,
+    `/api/app/tribunal/case?case_id=${tribunalCase.payload.case_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/tribunal/case', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/case?case_id=tri-case-missing-case-000002', {token: buyer.token})).response.status, 404);
+  const vacantTribunalDocuments = await call(env, '/api/app/tribunal/documents', {token: buyer.token});
+  assert.equal(vacantTribunalDocuments.response.status, 200);
+  assert.equal(vacantTribunalDocuments.payload.state, 'empty');
+  const tribunalChecksum = 'c'.repeat(64);
+  const tribunalDocument = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-tri-doc-00000001',
+      case_id: tribunalCase.payload.case_id,
+      document_type: 'PETITION',
+      file_name: 'petition-http.txt',
+      content_checksum: tribunalChecksum,
+      version_label: 'v1'
+    }
+  });
+  assert.equal(tribunalDocument.response.status, 201);
+  assert.equal(tribunalDocument.payload.status, 'RECEIVED');
+  assert.equal(tribunalDocument.payload.scan_status, 'QUEUED');
+  assert.equal(tribunalDocument.payload.file_uploaded, false);
+  const tribunalDocumentDetail = await call(
+    env,
+    `/api/app/tribunal/document?document_id=${tribunalDocument.payload.document_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(tribunalDocumentDetail.response.status, 200);
+  assert.equal(tribunalDocumentDetail.payload.file_name, 'petition-http.txt');
+  assert.equal('file_name' in (await call(env, '/api/app/tribunal/documents', {token: buyer.token})).payload.items[0], false);
+  const replayedTribunalDocument = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-tri-doc-00000001',
+      case_id: tribunalCase.payload.case_id,
+      document_type: 'PETITION',
+      file_name: 'petition-http.txt',
+      content_checksum: tribunalChecksum,
+      version_label: 'v1'
+    }
+  });
+  assert.equal(replayedTribunalDocument.response.status, 200);
+  assert.equal(replayedTribunalDocument.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-tri-doc-00000002',
+      case_id: tribunalCase.payload.case_id,
+      document_type: 'PETITION',
+      file_name: 'petition-http.txt',
+      content_checksum: tribunalChecksum,
+      version_label: 'v1',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-tri-doc-00000003',
+      case_id: tribunalCase.payload.case_id,
+      document_type: 'PETITION',
+      file_name: 'petition-http.txt',
+      content_checksum: tribunalChecksum,
+      version_label: 'v1',
+      photo: 'petition.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/document', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/document?document_id=tri-doc-missing-document-0002', {token: buyer.token})).response.status, 404);
+  const vacantTribunalEvents = await call(env, '/api/app/tribunal/events', {token: buyer.token});
+  assert.equal(vacantTribunalEvents.response.status, 200);
+  assert.equal(vacantTribunalEvents.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-tri-evt-00000001',
+      case_id: tribunalCase.payload.case_id,
+      procedural_status: 'PENDING',
+      disclosure_label: 'Case pending tribunal review'
+    }
+  })).response.status, 403);
+  const tribunalEvent = await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tri-evt-00000001',
+      case_id: tribunalCase.payload.case_id,
+      procedural_status: 'PENDING',
+      disclosure_label: 'Case pending tribunal review'
+    }
+  });
+  assert.equal(tribunalEvent.response.status, 201);
+  assert.equal(tribunalEvent.payload.notification_status, 'QUEUED');
+  assert.equal(tribunalEvent.payload.live_email, false);
+  const tribunalEventDetail = await call(
+    env,
+    `/api/app/tribunal/event?event_id=${tribunalEvent.payload.event_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(tribunalEventDetail.response.status, 200);
+  assert.equal(tribunalEventDetail.payload.procedural_status, 'PENDING');
+  const listedTribunalEvents = await call(env, '/api/app/tribunal/events', {token: buyer.token});
+  assert.equal(listedTribunalEvents.payload.state, 'ready');
+  const replayedTribunalEvent = await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tri-evt-00000001',
+      case_id: tribunalCase.payload.case_id,
+      procedural_status: 'PENDING',
+      disclosure_label: 'Case pending tribunal review'
+    }
+  });
+  assert.equal(replayedTribunalEvent.response.status, 200);
+  assert.equal(replayedTribunalEvent.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tri-evt-00000002',
+      case_id: tribunalCase.payload.case_id,
+      procedural_status: 'PENDING',
+      disclosure_label: 'Hebrew storefront is refused.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tri-evt-00000003',
+      case_id: tribunalCase.payload.case_id,
+      procedural_status: 'PENDING',
+      disclosure_label: 'Photos are refused.',
+      photo: 'notice.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/event', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/event?event_id=tri-evt-missing-event-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/events?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tri-evt-00000004',
+      case_id: tribunalCase.payload.case_id,
+      procedural_status: 'PENDING',
+      disclosure_label: 'Extra query is refused.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/documents?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-tri-doc-00000004',
+      case_id: tribunalCase.payload.case_id,
+      document_type: 'PETITION',
+      file_name: 'petition-http.txt',
+      content_checksum: tribunalChecksum,
+      version_label: 'v1'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

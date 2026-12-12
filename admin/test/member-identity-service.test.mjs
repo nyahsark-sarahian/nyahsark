@@ -257,6 +257,8 @@ test('roles are server-enforced, deny-by-default, and ignore browser-sent role v
   assert.equal(requirePermission(buyer, 'app:ethics:research'), true);
   assert.equal(requirePermission(buyer, 'app:schedule:read'), true);
   assert.equal(requirePermission(buyer, 'app:schedule:request'), true);
+  assert.equal(requirePermission(buyer, 'app:tribunal:read'), true);
+  assert.equal(requirePermission(buyer, 'app:tribunal:submit'), true);
   assert.throws(() => requirePermission(buyer, 'app:verified:register'), (error) => error.status === 403);
   assert.throws(() => requirePermission(buyer, 'app:accessibility:publish'), (error) => error.status === 403);
   assert.throws(() => requirePermission(buyer, 'app:safeguarding:publish'), (error) => error.status === 403);
@@ -269,6 +271,7 @@ test('roles are server-enforced, deny-by-default, and ignore browser-sent role v
   assert.throws(() => requirePermission(buyer, 'app:fact:review'), (error) => error.status === 403);
   assert.throws(() => requirePermission(buyer, 'app:ethics:publish'), (error) => error.status === 403);
   assert.throws(() => requirePermission(buyer, 'app:schedule:publish'), (error) => error.status === 403);
+  assert.throws(() => requirePermission(buyer, 'app:tribunal:publish'), (error) => error.status === 403);
   assert.throws(() => requirePermission(buyer, 'app:members:write'), (error) => error.status === 403);
   assert.throws(() => requirePermission(buyer, 'app:review:read'), (error) => error.status === 403);
   const buyerHome = await getAppHome(DB, buyer);

@@ -151,6 +151,10 @@ import {
   getMemberSchedulingOffering,
   getMemberSchedulingPreparation,
   getMemberSchedulingRequest,
+  getMemberTribunalCase,
+  getMemberTribunalDocument,
+  getMemberTribunalEvent,
+  getMemberTribunalGrant,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -224,6 +228,10 @@ import {
   listMemberSchedulingOfferings,
   listMemberSchedulingPreparation,
   listMemberSchedulingRequests,
+  listMemberTribunalCases,
+  listMemberTribunalDocuments,
+  listMemberTribunalEvents,
+  listMemberTribunalGrants,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -261,6 +269,10 @@ import {
   publishMemberSchedulingOffering,
   recordMemberSchedulingPreparation,
   submitMemberSchedulingRequest,
+  grantMemberTribunalAccess,
+  openMemberTribunalCase,
+  recordMemberTribunalEvent,
+  submitMemberTribunalDocument,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -5258,6 +5270,197 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberSchedulingOffer(DB, buyer, 'sac-slot-missing-offer-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantTribunalCases = await listMemberTribunalCases(DB, buyer);
+  assert.equal(vacantTribunalCases.state, 'empty');
+  assert.equal(vacantTribunalCases.can_publish, false);
+  assert.equal(vacantTribunalCases.canonical_outcome, false);
+  await assert.rejects(
+    () => openMemberTribunalCase(DB, buyer, {
+      requestId: 'journey-tri-case-00001',
+      tribunalId: 'tribunal-journey-0001',
+      publicRef: 'CASE-JOURNEY-0001',
+      caseType: 'NULLITY',
+      disclosureLabel: 'Intake received'
+    }),
+    (error) => error.status === 403
+  );
+  const tribunalCase = await openMemberTribunalCase(DB, ownerReady, {
+    requestId: 'journey-tri-case-00001',
+    tribunalId: 'tribunal-journey-0001',
+    publicRef: 'CASE-JOURNEY-0001',
+    caseType: 'NULLITY',
+    disclosureLabel: 'Intake received'
+  });
+  assert.equal(tribunalCase.status, 'OPEN');
+  assert.equal(tribunalCase.public, false);
+  assert.equal('content_hash' in tribunalCase, false);
+  await assert.rejects(
+    () => getMemberTribunalCase(DB, buyer, tribunalCase.case_id),
+    (error) => error.status === 404
+  );
+  const replayedTribunalCase = await openMemberTribunalCase(DB, ownerReady, {
+    requestId: 'journey-tri-case-00001',
+    tribunalId: 'tribunal-journey-0001',
+    publicRef: 'CASE-JOURNEY-0001',
+    caseType: 'NULLITY',
+    disclosureLabel: 'Intake received'
+  });
+  assert.equal(replayedTribunalCase.idempotent, true);
+  await assert.rejects(
+    () => openMemberTribunalCase(DB, ownerReady, {
+      requestId: 'journey-tri-case-00003',
+      tribunalId: 'tribunal-journey-0001',
+      publicRef: 'CASE-JOURNEY-0001',
+      caseType: 'NULLITY',
+      disclosureLabel: 'Duplicate reference'
+    }),
+    (error) => error.status === 409
+  );
+  const tribunalGrant = await grantMemberTribunalAccess(DB, ownerReady, {
+    requestId: 'journey-tri-grn-0000001',
+    caseId: tribunalCase.case_id,
+    granteeSubject: buyer.subject,
+    role: 'PARTY'
+  });
+  assert.equal(tribunalGrant.status, 'ACTIVE');
+  assert.equal('subject' in tribunalGrant, false);
+  const tribunalGrantDetail = await getMemberTribunalGrant(DB, buyer, tribunalGrant.grant_id);
+  assert.equal(tribunalGrantDetail.role, 'PARTY');
+  const replayedTribunalGrant = await grantMemberTribunalAccess(DB, ownerReady, {
+    requestId: 'journey-tri-grn-0000001',
+    caseId: tribunalCase.case_id,
+    granteeSubject: buyer.subject,
+    role: 'PARTY'
+  });
+  assert.equal(replayedTribunalGrant.idempotent, true);
+  const listedTribunalGrants = await listMemberTribunalGrants(DB, buyer);
+  assert.equal(listedTribunalGrants.state, 'ready');
+  const tribunalCaseDetail = await getMemberTribunalCase(DB, buyer, tribunalCase.case_id);
+  assert.equal(tribunalCaseDetail.procedural_status, 'INTAKE');
+  assert.equal(tribunalCaseDetail.internal_notes_exposed, false);
+  const listedTribunalCases = await listMemberTribunalCases(DB, buyer);
+  assert.equal(listedTribunalCases.state, 'ready');
+  await assert.rejects(
+    () => listMemberTribunalCases(DB, buyer, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberTribunalCase(DB, buyer, 'tri-case-missing-case-000002'),
+    (error) => error.status === 404
+  );
+  const vacantTribunalDocuments = await listMemberTribunalDocuments(DB, buyer);
+  assert.equal(vacantTribunalDocuments.state, 'empty');
+  const tribunalChecksum = 'b'.repeat(64);
+  const tribunalDocument = await submitMemberTribunalDocument(DB, buyer, {
+    requestId: 'journey-tri-doc-0000001',
+    caseId: tribunalCase.case_id,
+    documentType: 'PETITION',
+    fileName: 'petition-journey.txt',
+    contentChecksum: tribunalChecksum,
+    versionLabel: 'v1'
+  });
+  assert.equal(tribunalDocument.status, 'RECEIVED');
+  assert.equal(tribunalDocument.scan_status, 'QUEUED');
+  assert.equal(tribunalDocument.receipt_issued, true);
+  assert.equal(tribunalDocument.file_uploaded, false);
+  assert.equal(tribunalDocument.public, false);
+  assert.equal('uploaded_by_subject' in tribunalDocument, false);
+  const tribunalDocumentDetail = await getMemberTribunalDocument(DB, buyer, tribunalDocument.document_id);
+  assert.equal(tribunalDocumentDetail.file_name, 'petition-journey.txt');
+  assert.equal('file_name' in (await listMemberTribunalDocuments(DB, buyer)).items[0], false);
+  const replayedTribunalDocument = await submitMemberTribunalDocument(DB, buyer, {
+    requestId: 'journey-tri-doc-0000001',
+    caseId: tribunalCase.case_id,
+    documentType: 'PETITION',
+    fileName: 'petition-journey.txt',
+    contentChecksum: tribunalChecksum,
+    versionLabel: 'v1'
+  });
+  assert.equal(replayedTribunalDocument.idempotent, true);
+  await assert.rejects(
+    () => submitMemberTribunalDocument(DB, buyer, {
+      requestId: 'journey-tri-doc-0000002',
+      caseId: tribunalCase.case_id,
+      documentType: 'PETITION',
+      fileName: 'petition-journey.txt',
+      contentChecksum: tribunalChecksum,
+      versionLabel: 'v1',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberTribunalDocument(DB, buyer, {
+      requestId: 'journey-tri-doc-0000003',
+      caseId: tribunalCase.case_id,
+      documentType: 'PETITION',
+      fileName: 'petition-journey.txt',
+      contentChecksum: tribunalChecksum,
+      versionLabel: 'v1',
+      photo: 'petition.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberTribunalDocument(DB, buyer, 'tri-doc-missing-document-0002'),
+    (error) => error.status === 404
+  );
+  const vacantTribunalEvents = await listMemberTribunalEvents(DB, buyer);
+  assert.equal(vacantTribunalEvents.state, 'empty');
+  await assert.rejects(
+    () => recordMemberTribunalEvent(DB, buyer, {
+      requestId: 'journey-tri-evt-0000001',
+      caseId: tribunalCase.case_id,
+      proceduralStatus: 'PENDING',
+      disclosureLabel: 'Case pending tribunal review'
+    }),
+    (error) => error.status === 403
+  );
+  const tribunalEvent = await recordMemberTribunalEvent(DB, ownerReady, {
+    requestId: 'journey-tri-evt-0000001',
+    caseId: tribunalCase.case_id,
+    proceduralStatus: 'PENDING',
+    disclosureLabel: 'Case pending tribunal review'
+  });
+  assert.equal(tribunalEvent.notification_status, 'QUEUED');
+  assert.equal(tribunalEvent.live_email, false);
+  assert.equal(tribunalEvent.email_sent, false);
+  assert.equal('created_by_subject' in tribunalEvent, false);
+  const tribunalEventDetail = await getMemberTribunalEvent(DB, buyer, tribunalEvent.event_id);
+  assert.equal(tribunalEventDetail.procedural_status, 'PENDING');
+  const listedTribunalEvents = await listMemberTribunalEvents(DB, buyer);
+  assert.equal(listedTribunalEvents.state, 'ready');
+  const replayedTribunalEvent = await recordMemberTribunalEvent(DB, ownerReady, {
+    requestId: 'journey-tri-evt-0000001',
+    caseId: tribunalCase.case_id,
+    proceduralStatus: 'PENDING',
+    disclosureLabel: 'Case pending tribunal review'
+  });
+  assert.equal(replayedTribunalEvent.idempotent, true);
+  await assert.rejects(
+    () => recordMemberTribunalEvent(DB, ownerReady, {
+      requestId: 'journey-tri-evt-0000002',
+      caseId: tribunalCase.case_id,
+      proceduralStatus: 'PENDING',
+      disclosureLabel: 'Hebrew storefront is refused.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => recordMemberTribunalEvent(DB, ownerReady, {
+      requestId: 'journey-tri-evt-0000003',
+      caseId: tribunalCase.case_id,
+      proceduralStatus: 'PENDING',
+      disclosureLabel: 'Photos are refused.',
+      photo: 'notice.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberTribunalEvent(DB, buyer, 'tri-evt-missing-event-0000002'),
     (error) => error.status === 404
   );
 });

@@ -624,6 +624,23 @@ import {
   listMemberSacredMusicWorks,
   openMemberSacredMusicEnsemble,
   scheduleMemberSacredMusicRehearsal,
+  addMemberJournalReadingItem,
+  checkinMemberJournalGoal,
+  createMemberJournalEntry,
+  createMemberJournalGoal,
+  getMemberJournalCheckin,
+  getMemberJournalEntry,
+  getMemberJournalGoal,
+  getMemberJournalProgress,
+  getMemberJournalReadingItem,
+  listMemberJournalCheckins,
+  listMemberJournalEntries,
+  listMemberJournalGoals,
+  listMemberJournalProgress,
+  listMemberJournalReading,
+  sealMemberJournalEntry,
+  updateMemberJournalGoalStatus,
+  updateMemberJournalProgress,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -10099,6 +10116,174 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberSacredMusicWork(DB, buyer, 'mus-wrk-missing-work-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantJournalEntries = await listMemberJournalEntries(DB, buyer);
+  assert.equal(vacantJournalEntries.state, 'empty');
+  assert.equal(vacantJournalEntries.plaintext_retained, false);
+  assert.equal(vacantJournalEntries.server_can_read_plaintext, false);
+  assert.equal(vacantJournalEntries.punitive_streak, false);
+  assert.equal(vacantJournalEntries.live_email, false);
+  assert.equal(vacantJournalEntries.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => createMemberJournalEntry(DB, buyer, {
+      requestId: 'journey-frm-ent-0000002',
+      ciphertextBlob: 'Y2lwaGVyLWpybnktZW50cnktMDAx',
+      keyEnvelope: 'ZW52ZWxvcGUtam91cm5leS0wMDE',
+      plaintext: 'secret prayer notes'
+    }),
+    (error) => error.status === 400
+  );
+  const journalEntryJrny = await createMemberJournalEntry(DB, buyer, {
+    requestId: 'journey-frm-ent-0000001',
+    ciphertextBlob: 'Y2lwaGVyLWpybnktZW50cnktMDAx',
+    keyEnvelope: 'ZW52ZWxvcGUtam91cm5leS0wMDE'
+  });
+  assert.equal(journalEntryJrny.plaintext_retained, false);
+  assert.equal(journalEntryJrny.server_can_read_plaintext, false);
+  assert.match(journalEntryJrny.entry_id, /^frm-ent-/);
+  const replayedJournalEntry = await createMemberJournalEntry(DB, buyer, {
+    requestId: 'journey-frm-ent-0000001',
+    ciphertextBlob: 'Y2lwaGVyLWpybnktZW50cnktMDAx',
+    keyEnvelope: 'ZW52ZWxvcGUtam91cm5leS0wMDE'
+  });
+  assert.equal(replayedJournalEntry.idempotent, true);
+  await assert.rejects(
+    () => getMemberJournalEntry(DB, ownerReady, journalEntryJrny.entry_id),
+    (error) => error.status === 404
+  );
+  const journalEntryDetail = await getMemberJournalEntry(DB, buyer, journalEntryJrny.entry_id);
+  assert.equal(journalEntryDetail.ciphertext_blob, 'Y2lwaGVyLWpybnktZW50cnktMDAx');
+  assert.equal('ciphertext_blob' in (await listMemberJournalEntries(DB, buyer)).items[0], false);
+  const journalSealedJrny = await sealMemberJournalEntry(DB, buyer, {
+    requestId: 'journey-frm-sel-0000001',
+    entryId: journalEntryJrny.entry_id
+  });
+  assert.equal(journalSealedJrny.sealed, true);
+  await assert.rejects(
+    () => addMemberJournalReadingItem(DB, buyer, {
+      requestId: 'journey-frm-rdg-0000002',
+      title: 'Introduction to the Devout Life',
+      sourceLabel: 'St. Francis de Sales',
+      publicMetadataLeaked: true
+    }),
+    (error) => error.status === 400
+  );
+  const journalReadingJrny = await addMemberJournalReadingItem(DB, buyer, {
+    requestId: 'journey-frm-rdg-0000001',
+    title: 'Devout Life journey',
+    sourceLabel: 'St. Francis de Sales',
+    privateNoteSummary: 'Private queue only'
+  });
+  assert.equal(journalReadingJrny.public_metadata_leaked, false);
+  const replayedJournalReading = await addMemberJournalReadingItem(DB, buyer, {
+    requestId: 'journey-frm-rdg-0000001',
+    title: 'Devout Life journey',
+    sourceLabel: 'St. Francis de Sales',
+    privateNoteSummary: 'Private queue only'
+  });
+  assert.equal(replayedJournalReading.idempotent, true);
+  const journalReadingDetail = await getMemberJournalReadingItem(DB, buyer, journalReadingJrny.reading_item_id);
+  assert.equal(journalReadingDetail.private_note_summary, 'Private queue only');
+  assert.equal('private_note_summary' in (await listMemberJournalReading(DB, buyer)).items[0], false);
+  const journalProgressJrny = await updateMemberJournalProgress(DB, buyer, {
+    requestId: 'journey-frm-prg-0000001',
+    readingItemId: journalReadingJrny.reading_item_id,
+    progressPercent: 40
+  });
+  assert.equal(journalProgressJrny.progress_percent, 40);
+  const replayedJournalProgress = await updateMemberJournalProgress(DB, buyer, {
+    requestId: 'journey-frm-prg-0000001',
+    readingItemId: journalReadingJrny.reading_item_id,
+    progressPercent: 40
+  });
+  assert.equal(replayedJournalProgress.idempotent, true);
+  const journalProgressDetail = await getMemberJournalProgress(DB, buyer, journalProgressJrny.progress_id);
+  assert.equal(journalProgressDetail.progress_percent, 40);
+  assert.equal('progress_percent' in (await listMemberJournalProgress(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => createMemberJournalGoal(DB, buyer, {
+      requestId: 'journey-frm-gol-0000002',
+      title: 'Daily examen journey',
+      goalSummary: 'Practice nightly examen',
+      spiritualState: 'advanced'
+    }),
+    (error) => error.status === 400
+  );
+  const journalGoalJrny = await createMemberJournalGoal(DB, buyer, {
+    requestId: 'journey-frm-gol-0000001',
+    title: 'Daily examen journey',
+    goalSummary: 'Practice nightly examen'
+  });
+  assert.equal(journalGoalJrny.punitive_streak, false);
+  assert.equal(journalGoalJrny.spiritual_state_inferred, false);
+  const replayedJournalGoal = await createMemberJournalGoal(DB, buyer, {
+    requestId: 'journey-frm-gol-0000001',
+    title: 'Daily examen journey',
+    goalSummary: 'Practice nightly examen'
+  });
+  assert.equal(replayedJournalGoal.idempotent, true);
+  const journalGoalDetail = await getMemberJournalGoal(DB, buyer, journalGoalJrny.goal_id);
+  assert.equal(journalGoalDetail.goal_summary, 'Practice nightly examen');
+  assert.equal('goal_summary' in (await listMemberJournalGoals(DB, buyer)).items[0], false);
+  const journalCheckinJrny = await checkinMemberJournalGoal(DB, buyer, {
+    requestId: 'journey-frm-chk-0000001',
+    goalId: journalGoalJrny.goal_id,
+    checkinSummary: 'Completed examen on Monday'
+  });
+  assert.equal(journalCheckinJrny.status, 'RECORDED');
+  const replayedJournalCheckin = await checkinMemberJournalGoal(DB, buyer, {
+    requestId: 'journey-frm-chk-0000001',
+    goalId: journalGoalJrny.goal_id,
+    checkinSummary: 'Completed examen on Monday'
+  });
+  assert.equal(replayedJournalCheckin.idempotent, true);
+  const journalCheckinDetail = await getMemberJournalCheckin(DB, buyer, journalCheckinJrny.checkin_id);
+  assert.equal(journalCheckinDetail.checkin_summary, 'Completed examen on Monday');
+  assert.equal('checkin_summary' in (await listMemberJournalCheckins(DB, buyer)).items[0], false);
+  const journalCompletedJrny = await updateMemberJournalGoalStatus(DB, buyer, {
+    requestId: 'journey-frm-sts-0000001',
+    goalId: journalGoalJrny.goal_id,
+    status: 'COMPLETED'
+  });
+  assert.equal(journalCompletedJrny.status, 'COMPLETED');
+  await assert.rejects(
+    () => createMemberJournalEntry(DB, buyer, {
+      requestId: 'journey-frm-ent-0000008',
+      ciphertextBlob: 'Y2lwaGVyLXBob3RvLXJlZnVzZWQwMDE',
+      keyEnvelope: 'ZW52ZWxvcGUtcGhvdG8tMDAx',
+      photo: 'journal.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberJournalEntry(DB, buyer, {
+      requestId: 'journey-frm-ent-0000009',
+      ciphertextBlob: 'Y2lwaGVyLWhlYnJldy1yZWZ1c2UwMDE',
+      keyEnvelope: 'ZW52ZWxvcGUtaGVicmV3LTAwMQ',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => addMemberJournalReadingItem(DB, buyer, {
+      requestId: 'journey-frm-rdg-0000010',
+      title: 'This records a confession of a living person.',
+      sourceLabel: 'St. Francis de Sales'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberJournalGoal(DB, buyer, {
+      requestId: 'journey-frm-gol-0000011',
+      title: 'Autonomous theology is refused.',
+      goalSummary: 'Practice nightly examen',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberJournalEntry(DB, buyer, 'frm-ent-missing-entry-0000002'),
     (error) => error.status === 404
   );
 });

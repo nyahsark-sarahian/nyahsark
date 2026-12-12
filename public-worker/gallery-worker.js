@@ -542,6 +542,18 @@ function publicRoute(pathname, method) {
       '/api/app/sacred-music/ensemble': ['GET'],
       '/api/app/sacred-music/rehearsals': ['GET', 'POST'],
       '/api/app/sacred-music/rehearsal': ['GET'],
+      '/api/app/formation-journal/entries': ['GET', 'POST'],
+      '/api/app/formation-journal/entry': ['GET'],
+      '/api/app/formation-journal/seal': ['POST'],
+      '/api/app/formation-journal/reading': ['GET', 'POST'],
+      '/api/app/formation-journal/reading-item': ['GET'],
+      '/api/app/formation-journal/progress': ['GET', 'POST'],
+      '/api/app/formation-journal/progress-record': ['GET'],
+      '/api/app/formation-journal/goals': ['GET', 'POST'],
+      '/api/app/formation-journal/goal': ['GET'],
+      '/api/app/formation-journal/checkins': ['GET', 'POST'],
+      '/api/app/formation-journal/checkin': ['GET'],
+      '/api/app/formation-journal/status': ['POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1154,7 +1166,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/sacred-music/plan',
       '/api/app/sacred-music/resource',
       '/api/app/sacred-music/ensemble',
-      '/api/app/sacred-music/rehearsal'
+      '/api/app/sacred-music/rehearsal',
+      '/api/app/formation-journal/entry',
+      '/api/app/formation-journal/reading-item',
+      '/api/app/formation-journal/progress-record',
+      '/api/app/formation-journal/goal',
+      '/api/app/formation-journal/checkin'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3352,7 +3369,12 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/sacred-music/plan': 'plan_id',
     '/api/app/sacred-music/resource': 'resource_id',
     '/api/app/sacred-music/ensemble': 'ensemble_id',
-    '/api/app/sacred-music/rehearsal': 'rehearsal_id'
+    '/api/app/sacred-music/rehearsal': 'rehearsal_id',
+    '/api/app/formation-journal/entry': 'entry_id',
+    '/api/app/formation-journal/reading-item': 'reading_item_id',
+    '/api/app/formation-journal/progress-record': 'progress_id',
+    '/api/app/formation-journal/goal': 'goal_id',
+    '/api/app/formation-journal/checkin': 'checkin_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

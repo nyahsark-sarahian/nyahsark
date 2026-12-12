@@ -166,7 +166,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/liturgical-rubrics/liturgical-rubrics.js', import.meta.url), 'utf8');
   const musicPages = readFileSync(new URL('../../public/app/sacred-music/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/sacred-music/sacred-music.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages;
+  const journalPages = readFileSync(new URL('../../public/app/formation-journal/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/formation-journal/formation-journal.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -840,6 +842,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(musicPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(musicPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(musicPages), false);
+  assert.match(journalPages, /\/api\/app\/formation-journal\/entries/);
+  assert.match(journalPages, /\/api\/app\/formation-journal\/entry/);
+  assert.match(journalPages, /\/api\/app\/formation-journal\/reading/);
+  assert.match(journalPages, /\/api\/app\/formation-journal\/goals/);
+  assert.match(journalPages, /\/api\/app\/formation-journal\/checkins/);
+  assert.match(journalPages, /The server cannot read plaintext/);
+  assert.match(journalPages, /Spiritual state is never inferred/);
+  assert.match(journalPages, /This is not live email/);
+  assert.match(journalPages, /This is not autonomous theology/);
+  assert.match(journalPages, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(journalPages, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(journalPages), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -3191,6 +3205,46 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?work_id=mus-wrk-work-00000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/work?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/works?foo=1', {method: 'POST'}), env)).status, 404);
+  const journalListProxy = await proxyPublicRequest(request('/api/app/formation-journal/entries'), env);
+  assert.equal(journalListProxy.status, 200);
+  const journalEntryRow = await proxyPublicRequest(
+    request('/api/app/formation-journal/entry?entry_id=frm-ent-entry-000000001'),
+    env
+  );
+  assert.equal(journalEntryRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?entry_id=frm-ent-entry-000000001');
+  const journalReadingRow = await proxyPublicRequest(
+    request('/api/app/formation-journal/reading-item?reading_item_id=frm-rdg-reading-000001'),
+    env
+  );
+  assert.equal(journalReadingRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?reading_item_id=frm-rdg-reading-000001');
+  const journalProgressRow = await proxyPublicRequest(
+    request('/api/app/formation-journal/progress-record?progress_id=frm-prg-progress-00001'),
+    env
+  );
+  assert.equal(journalProgressRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?progress_id=frm-prg-progress-00001');
+  const journalGoalRow = await proxyPublicRequest(
+    request('/api/app/formation-journal/goal?goal_id=frm-gol-goal-0000000001'),
+    env
+  );
+  assert.equal(journalGoalRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?goal_id=frm-gol-goal-0000000001');
+  const journalCheckinRow = await proxyPublicRequest(
+    request('/api/app/formation-journal/checkin?checkin_id=frm-chk-checkin-000001'),
+    env
+  );
+  assert.equal(journalCheckinRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?checkin_id=frm-chk-checkin-000001');
+  const hebrewJournal = await proxyPublicRequest(
+    request('/api/app/formation-journal/entry?entry_id=frm-ent-entry-000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewJournal.status, 200);
+  assert.equal(new URL(observed.url).search, '?entry_id=frm-ent-entry-000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/entry?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/entries?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

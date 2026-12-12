@@ -11727,6 +11727,198 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       human_reviewed: true
     }
   })).response.status, 404);
+  const vacantJournalHttp = await call(env, '/api/app/formation-journal/entries', {token: buyer.token});
+  assert.equal(vacantJournalHttp.response.status, 200);
+  assert.equal(vacantJournalHttp.payload.state, 'empty');
+  assert.equal(vacantJournalHttp.payload.plaintext_retained, false);
+  assert.equal((await call(env, '/api/app/formation-journal/entries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-ent-000000002',
+      ciphertext_blob: 'Y2lwaGVyLWh0dHAtZW50cnktMDAx',
+      key_envelope: 'ZW52ZWxvcGUtaHR0cC0wMDE=',
+      plaintext: 'secret prayer notes'
+    }
+  })).response.status, 400);
+  const journalEntryHttp = await call(env, '/api/app/formation-journal/entries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-ent-000000001',
+      ciphertext_blob: 'Y2lwaGVyLWh0dHAtZW50cnktMDAx',
+      key_envelope: 'ZW52ZWxvcGUtaHR0cC0wMDE='
+    }
+  });
+  assert.equal(journalEntryHttp.response.status, 201);
+  assert.equal(journalEntryHttp.payload.server_can_read_plaintext, false);
+  const journalEntryReplay = await call(env, '/api/app/formation-journal/entries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-ent-000000001',
+      ciphertext_blob: 'Y2lwaGVyLWh0dHAtZW50cnktMDAx',
+      key_envelope: 'ZW52ZWxvcGUtaHR0cC0wMDE='
+    }
+  });
+  assert.equal(journalEntryReplay.response.status, 200);
+  assert.equal(journalEntryReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/formation-journal/entry?entry_id=${journalEntryHttp.payload.entry_id}`,
+    {token: ownerToken}
+  )).response.status, 404);
+  const journalEntryGet = await call(
+    env,
+    `/api/app/formation-journal/entry?entry_id=${journalEntryHttp.payload.entry_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(journalEntryGet.payload.ciphertext_blob, 'Y2lwaGVyLWh0dHAtZW50cnktMDAx');
+  assert.equal('ciphertext_blob' in (await call(env, '/api/app/formation-journal/entries', {token: buyer.token})).payload.items[0], false);
+  const journalSealHttp = await call(env, '/api/app/formation-journal/seal', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-sel-000000001',
+      entry_id: journalEntryHttp.payload.entry_id
+    }
+  });
+  assert.equal(journalSealHttp.response.status, 201);
+  assert.equal(journalSealHttp.payload.sealed, true);
+  assert.equal((await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-rdg-000000002',
+      title: 'Devout Life HTTP',
+      source_label: 'St. Francis de Sales',
+      public_metadata_leaked: true
+    }
+  })).response.status, 400);
+  const journalReadingHttp = await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-rdg-000000001',
+      title: 'Devout Life HTTP',
+      source_label: 'St. Francis de Sales',
+      private_note_summary: 'Private queue only'
+    }
+  });
+  assert.equal(journalReadingHttp.response.status, 201);
+  assert.equal(journalReadingHttp.payload.public_metadata_leaked, false);
+  const journalReadingGet = await call(
+    env,
+    `/api/app/formation-journal/reading-item?reading_item_id=${journalReadingHttp.payload.reading_item_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(journalReadingGet.payload.private_note_summary, 'Private queue only');
+  const journalProgressHttp = await call(env, '/api/app/formation-journal/progress', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-prg-000000001',
+      reading_item_id: journalReadingHttp.payload.reading_item_id,
+      progress_percent: 40
+    }
+  });
+  assert.equal(journalProgressHttp.response.status, 201);
+  assert.equal(journalProgressHttp.payload.progress_percent, 40);
+  const journalProgressGet = await call(
+    env,
+    `/api/app/formation-journal/progress-record?progress_id=${journalProgressHttp.payload.progress_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(journalProgressGet.payload.progress_percent, 40);
+  assert.equal((await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-gol-000000002',
+      title: 'Daily examen HTTP',
+      goal_summary: 'Practice nightly examen',
+      spiritual_state: 'advanced'
+    }
+  })).response.status, 400);
+  const journalGoalHttp = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-gol-000000001',
+      title: 'Daily examen HTTP',
+      goal_summary: 'Practice nightly examen'
+    }
+  });
+  assert.equal(journalGoalHttp.response.status, 201);
+  assert.equal(journalGoalHttp.payload.punitive_streak, false);
+  const journalGoalGet = await call(
+    env,
+    `/api/app/formation-journal/goal?goal_id=${journalGoalHttp.payload.goal_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(journalGoalGet.payload.goal_summary, 'Practice nightly examen');
+  const journalCheckinHttp = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-chk-000000001',
+      goal_id: journalGoalHttp.payload.goal_id,
+      checkin_summary: 'Completed examen on Monday'
+    }
+  });
+  assert.equal(journalCheckinHttp.response.status, 201);
+  const journalCheckinGet = await call(
+    env,
+    `/api/app/formation-journal/checkin?checkin_id=${journalCheckinHttp.payload.checkin_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(journalCheckinGet.payload.checkin_summary.includes('Monday'), true);
+  const journalStatusHttp = await call(env, '/api/app/formation-journal/status', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-sts-000000001',
+      goal_id: journalGoalHttp.payload.goal_id,
+      status: 'COMPLETED'
+    }
+  });
+  assert.equal(journalStatusHttp.response.status, 201);
+  assert.equal(journalStatusHttp.payload.status, 'COMPLETED');
+  assert.equal((await call(
+    env,
+    `/api/app/formation-journal/entry?entry_id=${journalEntryHttp.payload.entry_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/formation-journal/entries', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-ent-000000008',
+      ciphertext_blob: 'Y2lwaGVyLXBob3RvLXJlZnVzZWQwMDE',
+      key_envelope: 'ZW52ZWxvcGUtcGhvdG8tMDAx',
+      photo: 'journal.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/formation-journal/entry', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/formation-journal/entry?entry_id=frm-ent-missing-entry-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/entries?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-ent-000000010',
+      ciphertext_blob: 'Y2lwaGVyLWV4dHJhLXF1ZXJ5MDAx',
+      key_envelope: 'ZW52ZWxvcGUtZXh0cmEtMDAx'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-rdg-000000006',
+      title: 'Extra query is refused.',
+      source_label: 'St. Francis de Sales'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

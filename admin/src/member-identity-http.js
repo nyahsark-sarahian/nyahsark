@@ -620,6 +620,23 @@ import {
   listMemberSacredMusicWorks,
   openMemberSacredMusicEnsemble,
   scheduleMemberSacredMusicRehearsal,
+  addMemberJournalReadingItem,
+  checkinMemberJournalGoal,
+  createMemberJournalEntry,
+  createMemberJournalGoal,
+  getMemberJournalCheckin,
+  getMemberJournalEntry,
+  getMemberJournalGoal,
+  getMemberJournalProgress,
+  getMemberJournalReadingItem,
+  listMemberJournalCheckins,
+  listMemberJournalEntries,
+  listMemberJournalGoals,
+  listMemberJournalProgress,
+  listMemberJournalReading,
+  sealMemberJournalEntry,
+  updateMemberJournalGoalStatus,
+  updateMemberJournalProgress,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -1099,7 +1116,19 @@ const MEMBER_PATHS = new Set([
   '/api/app/sacred-music/ensembles',
   '/api/app/sacred-music/ensemble',
   '/api/app/sacred-music/rehearsals',
-  '/api/app/sacred-music/rehearsal'
+  '/api/app/sacred-music/rehearsal',
+  '/api/app/formation-journal/entries',
+  '/api/app/formation-journal/entry',
+  '/api/app/formation-journal/seal',
+  '/api/app/formation-journal/reading',
+  '/api/app/formation-journal/reading-item',
+  '/api/app/formation-journal/progress',
+  '/api/app/formation-journal/progress-record',
+  '/api/app/formation-journal/goals',
+  '/api/app/formation-journal/goal',
+  '/api/app/formation-journal/checkins',
+  '/api/app/formation-journal/checkin',
+  '/api/app/formation-journal/status'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1365,7 +1394,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/sacred-music/plan',
   '/api/app/sacred-music/resource',
   '/api/app/sacred-music/ensemble',
-  '/api/app/sacred-music/rehearsal'
+  '/api/app/sacred-music/rehearsal',
+  '/api/app/formation-journal/entry',
+  '/api/app/formation-journal/reading-item',
+  '/api/app/formation-journal/progress-record',
+  '/api/app/formation-journal/goal',
+  '/api/app/formation-journal/checkin'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1568,7 +1602,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/sacred-music/plan',
   '/api/app/sacred-music/resource',
   '/api/app/sacred-music/ensemble',
-  '/api/app/sacred-music/rehearsal'
+  '/api/app/sacred-music/rehearsal',
+  '/api/app/formation-journal/entry',
+  '/api/app/formation-journal/reading-item',
+  '/api/app/formation-journal/progress-record',
+  '/api/app/formation-journal/goal',
+  '/api/app/formation-journal/checkin'
 ]);
 
 function equalSecret(provided, expected) {
@@ -8279,6 +8318,145 @@ async function dispatchMember(request, env, url) {
       performanceScored: body.performance_scored, autonomous: body.autonomous, photo: body.photo,
       image: body.image, file: body.file, object_key: body.object_key,
       storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/entries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberJournalEntries(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/entry') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberJournalEntry(
+      env.DB, principal, url.searchParams.get('entry_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/formation-journal/entries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberJournalEntry(env.DB, principal, {
+      requestId: body.request_id, ciphertextBlob: body.ciphertext_blob, keyEnvelope: body.key_envelope,
+      plaintext: body.plaintext, autonomous: body.autonomous, photo: body.photo, image: body.image,
+      file: body.file, object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/formation-journal/seal') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await sealMemberJournalEntry(env.DB, principal, {
+      requestId: body.request_id, entryId: body.entry_id, plaintext: body.plaintext,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/reading') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberJournalReading(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/reading-item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberJournalReadingItem(
+      env.DB, principal, url.searchParams.get('reading_item_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/formation-journal/reading') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberJournalReadingItem(env.DB, principal, {
+      requestId: body.request_id, title: body.title, sourceLabel: body.source_label,
+      privateNoteSummary: body.private_note_summary, publicMetadataLeaked: body.public_metadata_leaked,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/progress') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberJournalProgress(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/progress-record') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberJournalProgress(
+      env.DB, principal, url.searchParams.get('progress_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/formation-journal/progress') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await updateMemberJournalProgress(env.DB, principal, {
+      requestId: body.request_id, readingItemId: body.reading_item_id,
+      progressPercent: body.progress_percent, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/goals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberJournalGoals(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/goal') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberJournalGoal(
+      env.DB, principal, url.searchParams.get('goal_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/formation-journal/goals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberJournalGoal(env.DB, principal, {
+      requestId: body.request_id, title: body.title, goalSummary: body.goal_summary,
+      spiritualState: body.spiritual_state, punitiveStreak: body.punitive_streak,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/checkins') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberJournalCheckins(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/checkin') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberJournalCheckin(
+      env.DB, principal, url.searchParams.get('checkin_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/formation-journal/checkins') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await checkinMemberJournalGoal(env.DB, principal, {
+      requestId: body.request_id, goalId: body.goal_id, checkinSummary: body.checkin_summary,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/formation-journal/status') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await updateMemberJournalGoalStatus(env.DB, principal, {
+      requestId: body.request_id, goalId: body.goal_id, status: body.status,
+      spiritualState: body.spiritual_state, punitiveStreak: body.punitive_streak,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

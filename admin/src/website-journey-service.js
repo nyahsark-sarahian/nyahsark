@@ -302,6 +302,15 @@ import {
   openSacredMusicEnsemble,
   scheduleSacredMusicRehearsal
 } from './sacred-music-service.js';
+import {
+  addFormationReadingItem,
+  checkinFormationGoal,
+  createEncryptedFormationEntry,
+  createFormationGoal,
+  pauseOrCompleteFormationGoal,
+  sealFormationEntry,
+  updateFormationReadingProgress
+} from './spiritual-formation-journal-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5464,6 +5473,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/homily-research', title: 'Homily research', permission: 'app:homily:read'});
   cards.push({href: '/app/liturgical-rubrics', title: 'Liturgical rubrics', permission: 'app:liturgy:read'});
   cards.push({href: '/app/sacred-music', title: 'Sacred music', permission: 'app:music:read'});
+  cards.push({href: '/app/formation-journal', title: 'Spiritual formation journal', permission: 'app:journal:read'});
   return cards;
 }
 
@@ -16799,4 +16809,359 @@ export async function scheduleMemberSacredMusicRehearsal(database, principal, in
     performanceScored: input?.performanceScored ?? input?.performance_scored
   }, memberActor(principal));
   return {...mapMusicRehearsal(result, {includePart: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+const JOURNAL_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function journalFlags() {
+  return {
+    plaintext_retained: false,
+    server_can_read_plaintext: false,
+    public_metadata_leaked: false,
+    punitive_streak: false,
+    spiritual_state_inferred: false,
+    live_email: false,
+    autonomous_theology: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectJournalAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot author spiritual direction');
+  }
+  if (input?.plaintext != null || input?.plainText != null || input?.cleartext != null) {
+    fail(400, 'Plaintext journal content is never accepted by the server');
+  }
+  if (input?.publicMetadataLeaked === true || input?.public_metadata_leaked === true) {
+    fail(400, 'Reading choices must not leak into public metadata');
+  }
+  if (input?.spiritualState != null || input?.spiritual_state != null
+    || input?.inferredState != null || input?.inferred_state != null || input?.rank != null) {
+    fail(400, 'Spiritual state inference is forbidden');
+  }
+  if (input?.punitiveStreak === true || input?.punitive_streak === true || input?.streakPenalty != null) {
+    fail(400, 'Punitive streak tracking is forbidden');
+  }
+  const texts = [
+    input?.title, input?.sourceLabel, input?.source_label, input?.privateNoteSummary,
+    input?.private_note_summary, input?.goalSummary, input?.goal_summary,
+    input?.checkinSummary, input?.checkin_summary
+  ];
+  if (texts.some((value) => typeof value === 'string' && JOURNAL_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapJournalEntry(row, {includeCipher = false} = {}) {
+  const mapped = {
+    entry_id: row.entry_id || row.id,
+    sealed: Boolean(row.sealed),
+    plaintext_retained: false,
+    server_can_read_plaintext: false,
+    status: row.status,
+    self: true,
+    ...journalFlags()
+  };
+  if (includeCipher) {
+    mapped.ciphertext_blob = row.ciphertext_blob;
+    mapped.key_envelope = row.key_envelope;
+  }
+  return mapped;
+}
+
+function mapJournalReading(row, {includeNote = false} = {}) {
+  const mapped = {
+    reading_item_id: row.reading_item_id || row.id,
+    title: row.title,
+    source_label: row.source_label,
+    public_metadata_leaked: false,
+    status: row.status,
+    self: true,
+    ...journalFlags()
+  };
+  if (includeNote) mapped.private_note_summary = row.private_note_summary;
+  return mapped;
+}
+
+function mapJournalProgress(row, {includePercent = false} = {}) {
+  const mapped = {
+    progress_id: row.progress_id || row.id,
+    reading_item_id: row.reading_item_id,
+    reading_status: row.reading_status,
+    status: row.status,
+    self: true,
+    ...journalFlags()
+  };
+  if (includePercent) mapped.progress_percent = row.progress_percent;
+  return mapped;
+}
+
+function mapJournalGoal(row, {includeSummary = false} = {}) {
+  const mapped = {
+    goal_id: row.goal_id || row.id,
+    title: row.title,
+    punitive_streak: false,
+    spiritual_state_inferred: false,
+    status: row.status,
+    self: true,
+    ...journalFlags()
+  };
+  if (includeSummary) mapped.goal_summary = row.goal_summary;
+  return mapped;
+}
+
+function mapJournalCheckin(row, {includeSummary = false} = {}) {
+  const mapped = {
+    checkin_id: row.checkin_id || row.id,
+    goal_id: row.goal_id,
+    status: row.status,
+    self: true,
+    ...journalFlags()
+  };
+  if (includeSummary) mapped.checkin_summary = row.checkin_summary;
+  return mapped;
+}
+
+async function journalList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberJournalEntries(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await journalList(database,
+    `SELECT id,sealed,status FROM formation_encrypted_entries WHERE owner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapJournalEntry(row));
+  return {state: items.length ? 'ready' : 'empty', can_write: true, ...journalFlags(), items};
+}
+
+export async function getMemberJournalEntry(database, principal, entryId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,ciphertext_blob,key_envelope,sealed,status FROM formation_encrypted_entries WHERE id=? AND owner_subject=?`
+  ).bind(idValue(entryId, 'Entry'), principal.subject).first();
+  if (!row) fail(404, 'Encrypted entry not found');
+  return {state: 'ready', ...mapJournalEntry(row, {includeCipher: true})};
+}
+
+export async function createMemberJournalEntry(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:write');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectJournalAutonomy(input);
+  const result = await createEncryptedFormationEntry(database, {
+    requestId: input?.requestId,
+    ciphertextBlob: input?.ciphertextBlob || input?.ciphertext_blob,
+    keyEnvelope: input?.keyEnvelope || input?.key_envelope,
+    plaintext: input?.plaintext,
+    plainText: input?.plainText,
+    cleartext: input?.cleartext
+  }, memberActor(principal));
+  return {...mapJournalEntry(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function sealMemberJournalEntry(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:write');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectJournalAutonomy(input);
+  const result = await sealFormationEntry(database, {
+    requestId: input?.requestId,
+    entryId: input?.entryId || input?.entry_id,
+    plaintext: input?.plaintext
+  }, memberActor(principal));
+  return {...mapJournalEntry(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberJournalReading(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await journalList(database,
+    `SELECT id,title,source_label,status FROM formation_reading_items WHERE owner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapJournalReading(row));
+  return {state: items.length ? 'ready' : 'empty', can_write: true, ...journalFlags(), items};
+}
+
+export async function getMemberJournalReadingItem(database, principal, readingItemId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,title,source_label,private_note_summary,status FROM formation_reading_items WHERE id=? AND owner_subject=?`
+  ).bind(idValue(readingItemId, 'Reading item'), principal.subject).first();
+  if (!row) fail(404, 'Reading item not found');
+  return {state: 'ready', ...mapJournalReading(row, {includeNote: true})};
+}
+
+export async function addMemberJournalReadingItem(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:write');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectJournalAutonomy(input);
+  const result = await addFormationReadingItem(database, {
+    requestId: input?.requestId,
+    title: input?.title,
+    sourceLabel: input?.sourceLabel || input?.source_label,
+    privateNoteSummary: input?.privateNoteSummary || input?.private_note_summary,
+    publicMetadataLeaked: input?.publicMetadataLeaked ?? input?.public_metadata_leaked
+  }, memberActor(principal));
+  return {...mapJournalReading(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberJournalProgress(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await journalList(database,
+    `SELECT p.id,p.reading_item_id,p.status,i.status AS reading_status
+     FROM formation_reading_progress p
+     JOIN formation_reading_items i ON i.id=p.reading_item_id
+     WHERE i.owner_subject=? ORDER BY p.created_at DESC,p.id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapJournalProgress(row));
+  return {state: items.length ? 'ready' : 'empty', can_write: true, ...journalFlags(), items};
+}
+
+export async function getMemberJournalProgress(database, principal, progressId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT p.id,p.reading_item_id,p.progress_percent,p.status,i.status AS reading_status
+     FROM formation_reading_progress p
+     JOIN formation_reading_items i ON i.id=p.reading_item_id
+     WHERE p.id=? AND i.owner_subject=?`
+  ).bind(idValue(progressId, 'Progress'), principal.subject).first();
+  if (!row) fail(404, 'Reading progress not found');
+  return {state: 'ready', ...mapJournalProgress(row, {includePercent: true})};
+}
+
+export async function updateMemberJournalProgress(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:write');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectJournalAutonomy(input);
+  const result = await updateFormationReadingProgress(database, {
+    requestId: input?.requestId,
+    readingItemId: input?.readingItemId || input?.reading_item_id,
+    progressPercent: input?.progressPercent ?? input?.progress_percent
+  }, memberActor(principal));
+  return {...mapJournalProgress(result, {includePercent: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberJournalGoals(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await journalList(database,
+    `SELECT id,title,status FROM formation_goals WHERE owner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapJournalGoal(row));
+  return {state: items.length ? 'ready' : 'empty', can_write: true, ...journalFlags(), items};
+}
+
+export async function getMemberJournalGoal(database, principal, goalId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,title,goal_summary,status FROM formation_goals WHERE id=? AND owner_subject=?`
+  ).bind(idValue(goalId, 'Goal'), principal.subject).first();
+  if (!row) fail(404, 'Formation goal not found');
+  return {state: 'ready', ...mapJournalGoal(row, {includeSummary: true})};
+}
+
+export async function createMemberJournalGoal(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:write');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectJournalAutonomy(input);
+  const result = await createFormationGoal(database, {
+    requestId: input?.requestId,
+    title: input?.title,
+    goalSummary: input?.goalSummary || input?.goal_summary,
+    spiritualState: input?.spiritualState || input?.spiritual_state,
+    punitiveStreak: input?.punitiveStreak ?? input?.punitive_streak
+  }, memberActor(principal));
+  return {...mapJournalGoal(result, {includeSummary: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberJournalCheckins(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await journalList(database,
+    `SELECT c.id,c.goal_id,c.status
+     FROM formation_goal_checkins c
+     JOIN formation_goals g ON g.id=c.goal_id
+     WHERE g.owner_subject=? ORDER BY c.created_at DESC,c.id ASC LIMIT 20`,
+    [principal.subject]
+  )).map((row) => mapJournalCheckin(row));
+  return {state: items.length ? 'ready' : 'empty', can_write: true, ...journalFlags(), items};
+}
+
+export async function getMemberJournalCheckin(database, principal, checkinId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT c.id,c.goal_id,c.checkin_summary,c.status
+     FROM formation_goal_checkins c
+     JOIN formation_goals g ON g.id=c.goal_id
+     WHERE c.id=? AND g.owner_subject=?`
+  ).bind(idValue(checkinId, 'Check-in'), principal.subject).first();
+  if (!row) fail(404, 'Goal check-in not found');
+  return {state: 'ready', ...mapJournalCheckin(row, {includeSummary: true})};
+}
+
+export async function checkinMemberJournalGoal(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:write');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectJournalAutonomy(input);
+  const result = await checkinFormationGoal(database, {
+    requestId: input?.requestId,
+    goalId: input?.goalId || input?.goal_id,
+    checkinSummary: input?.checkinSummary || input?.checkin_summary
+  }, memberActor(principal));
+  return {...mapJournalCheckin(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function updateMemberJournalGoalStatus(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:journal:write');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectJournalAutonomy(input);
+  const result = await pauseOrCompleteFormationGoal(database, {
+    requestId: input?.requestId,
+    goalId: input?.goalId || input?.goal_id,
+    status: input?.status,
+    spiritualState: input?.spiritualState || input?.spiritual_state,
+    punitiveStreak: input?.punitiveStreak ?? input?.punitive_streak
+  }, memberActor(principal));
+  return {...mapJournalGoal(result), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

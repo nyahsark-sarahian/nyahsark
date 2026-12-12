@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox spiritual formation journal for ciphertext-only reflections, private reading, and non-punitive goals. The server cannot read plaintext. Spiritual state is never inferred.">
+  <title>Spiritual formation journal | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-formation-journal">
+  <a class="skip" href="#workspace">Skip to formation journal</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/sacred-music">Sacred music</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 44 · Sandbox</p>
+    <h1>Spiritual formation journal</h1>
+    <p class="help">Store ciphertext-only reflections, keep a private reading queue, and track non-punitive goals. The server cannot read plaintext. Reading choices never leak. Goals never infer spiritual state. Confession content is not collected. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading formation journal…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading formation journal…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="entry-form" class="panel" hidden>
+      <h2>Store an encrypted entry</h2>
+      <p>Ciphertext metadata only. Plaintext is refused. The server cannot read the reflection.</p>
+      <label>Ciphertext
+        <input name="ciphertext_blob" type="text" required minlength="8" maxlength="4000" autocomplete="off">
+      </label>
+      <label>Key envelope
+        <input name="key_envelope" type="text" required minlength="8" maxlength="800" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Store entry</button>
+    </form>
+    <form id="seal-form" class="panel" hidden>
+      <h2>Seal an entry</h2>
+      <label>Entry id
+        <input name="entry_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <button class="button" type="submit">Seal entry</button>
+    </form>
+    <section id="entry-list" class="panel" data-state="empty">
+      <h2>Entries</h2>
+      <p id="entry-list-copy" data-surface-copy>No encrypted entries are listed. The server cannot read plaintext.</p>
+    </section>
+    <section id="entry-result" class="panel" data-state="empty">
+      <h2>Entry</h2>
+      <p id="entry-result-copy" data-surface-copy>No entry is open.</p>
+    </section>
+    <form id="reading-form" class="panel" hidden>
+      <h2>Add private reading</h2>
+      <p>Reading choices never leak into public metadata.</p>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Source
+        <input name="source_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Private note
+        <textarea name="private_note_summary" minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Add reading</button>
+    </form>
+    <form id="progress-form" class="panel" hidden>
+      <h2>Record reading progress</h2>
+      <label>Reading item id
+        <input name="reading_item_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Progress percent
+        <input name="progress_percent" type="number" required min="0" max="100" value="40">
+      </label>
+      <button class="button" type="submit">Record progress</button>
+    </form>
+    <section id="reading-list" class="panel" data-state="empty">
+      <h2>Reading</h2>
+      <p id="reading-list-copy" data-surface-copy>No private reading items are listed. Reading choices never leak.</p>
+    </section>
+    <section id="reading-result" class="panel" data-state="empty">
+      <h2>Reading item</h2>
+      <p id="reading-result-copy" data-surface-copy>No reading item is open.</p>
+    </section>
+    <section id="progress-list" class="panel" data-state="empty">
+      <h2>Progress</h2>
+      <p id="progress-list-copy" data-surface-copy>No reading progress is listed.</p>
+    </section>
+    <section id="progress-result" class="panel" data-state="empty">
+      <h2>Progress record</h2>
+      <p id="progress-result-copy" data-surface-copy>No progress record is open.</p>
+    </section>
+    <form id="goal-form" class="panel" hidden>
+      <h2>Create a formation goal</h2>
+      <p>Goals never infer spiritual state. Punitive streaks are refused.</p>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Summary
+        <textarea name="goal_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Create goal</button>
+    </form>
+    <form id="checkin-form" class="panel" hidden>
+      <h2>Record a check-in</h2>
+      <label>Goal id
+        <input name="goal_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Check-in
+        <textarea name="checkin_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Record check-in</button>
+    </form>
+    <form id="status-form" class="panel" hidden>
+      <h2>Pause or complete a goal</h2>
+      <label>Goal id
+        <input name="goal_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Status
+        <select name="status">
+          <option value="PAUSED">Paused</option>
+          <option value="COMPLETED">Completed</option>
+          <option value="REVISED">Revised</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Update goal</button>
+    </form>
+    <section id="goal-list" class="panel" data-state="empty">
+      <h2>Goals</h2>
+      <p id="goal-list-copy" data-surface-copy>No formation goals are listed. Spiritual state is never inferred.</p>
+    </section>
+    <section id="goal-result" class="panel" data-state="empty">
+      <h2>Goal</h2>
+      <p id="goal-result-copy" data-surface-copy>No goal is open.</p>
+    </section>
+    <section id="checkin-list" class="panel" data-state="empty">
+      <h2>Check-ins</h2>
+      <p id="checkin-list-copy" data-surface-copy>No goal check-ins are listed.</p>
+    </section>
+    <section id="checkin-result" class="panel" data-state="empty">
+      <h2>Check-in</h2>
+      <p id="checkin-result-copy" data-surface-copy>No check-in is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/formation-journal/formation-journal.js"></script>
+</body>
+</html>

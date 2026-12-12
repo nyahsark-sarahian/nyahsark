@@ -195,6 +195,12 @@ import {
   getMemberCrisisIncident,
   getMemberCrisisReport,
   getMemberCrisisTask,
+  getMemberClergyAppointment,
+  getMemberClergyCorrespondence,
+  getMemberClergyDraft,
+  getMemberClergyOffer,
+  getMemberClergyOffice,
+  getMemberClergyTask,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -311,6 +317,12 @@ import {
   listMemberCrisisIncidents,
   listMemberCrisisReports,
   listMemberCrisisTasks,
+  listMemberClergyAppointments,
+  listMemberClergyCorrespondence,
+  listMemberClergyDrafts,
+  listMemberClergyOffers,
+  listMemberClergyOffices,
+  listMemberClergyTasks,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -396,6 +408,13 @@ import {
   declareMemberCrisisIncident,
   queueMemberCrisisAlert,
   submitMemberCrisisReport,
+  acceptMemberClergyOffer,
+  createMemberClergyCorrespondence,
+  createMemberClergyDraft,
+  createMemberClergyTask,
+  offerMemberClergyTime,
+  registerMemberClergyOffice,
+  submitMemberClergyAppointment,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -7510,6 +7529,198 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberCrisisReport(DB, buyer, 'crs-rpt-missing-report-000002'),
+    (error) => error.status === 404
+  );
+  const clergyNow = Math.floor(Date.now() / 1000) + 86_400;
+  const vacantClergyOffices = await listMemberClergyOffices(DB, buyer);
+  assert.equal(vacantClergyOffices.state, 'empty');
+  await assert.rejects(
+    () => registerMemberClergyOffice(DB, buyer, {
+      requestId: 'journey-caa-off-0000002',
+      publicSlug: 'demo-rectory-journey',
+      name: 'Demo Rectory Office'
+    }),
+    (error) => error.status === 403
+  );
+  const clergyOffice = await registerMemberClergyOffice(DB, ownerReady, {
+    requestId: 'journey-caa-off-0000001',
+    publicSlug: 'demo-rectory-journey',
+    name: 'Demo Rectory Office'
+  });
+  assert.equal(clergyOffice.status, 'ACTIVE');
+  assert.equal(clergyOffice.confession_content, false);
+  const clergyOfficeDetail = await getMemberClergyOffice(DB, buyer, clergyOffice.office_id);
+  assert.equal(clergyOfficeDetail.name.includes('Rectory'), true);
+  assert.equal('principal_subject' in clergyOfficeDetail, false);
+  const replayedClergyOffice = await registerMemberClergyOffice(DB, ownerReady, {
+    requestId: 'journey-caa-off-0000001',
+    publicSlug: 'demo-rectory-journey',
+    name: 'Demo Rectory Office'
+  });
+  assert.equal(replayedClergyOffice.idempotent, true);
+  const vacantClergyAppointments = await listMemberClergyAppointments(DB, buyer);
+  assert.equal(vacantClergyAppointments.state, 'empty');
+  await assert.rejects(
+    () => submitMemberClergyAppointment(DB, buyer, {
+      requestId: 'journey-caa-apr-0000005',
+      officeId: clergyOffice.office_id,
+      requestType: 'Confession scheduling',
+      preferredWindowSummary: 'Tomorrow morning'
+    }),
+    (error) => error.status === 400
+  );
+  const clergyAppointment = await submitMemberClergyAppointment(DB, buyer, {
+    requestId: 'journey-caa-apr-0000001',
+    officeId: clergyOffice.office_id,
+    requestType: 'Parish meeting',
+    preferredWindowSummary: 'Weekday afternoon'
+  });
+  assert.equal(clergyAppointment.status, 'REQUESTED');
+  assert.equal(clergyAppointment.eligibility_implied, false);
+  const clergyAppointmentDetail = await getMemberClergyAppointment(DB, buyer, clergyAppointment.appointment_request_id);
+  assert.equal(clergyAppointmentDetail.preferred_window_summary.includes('afternoon'), true);
+  assert.equal('preferred_window_summary' in (await listMemberClergyAppointments(DB, buyer)).items[0], false);
+  const replayedClergyAppointment = await submitMemberClergyAppointment(DB, buyer, {
+    requestId: 'journey-caa-apr-0000001',
+    officeId: clergyOffice.office_id,
+    requestType: 'Parish meeting',
+    preferredWindowSummary: 'Weekday afternoon'
+  });
+  assert.equal(replayedClergyAppointment.idempotent, true);
+  await assert.rejects(
+    () => offerMemberClergyTime(DB, buyer, {
+      requestId: 'journey-caa-offr-0000002',
+      appointmentRequestId: clergyAppointment.appointment_request_id,
+      startsAt: clergyNow,
+      endsAt: clergyNow + 3600,
+      expiresAt: clergyNow + 7200
+    }),
+    (error) => error.status === 403
+  );
+  const clergyOffer = await offerMemberClergyTime(DB, ownerReady, {
+    requestId: 'journey-caa-offr-0000001',
+    appointmentRequestId: clergyAppointment.appointment_request_id,
+    startsAt: clergyNow,
+    endsAt: clergyNow + 3600,
+    expiresAt: clergyNow + 7200
+  });
+  assert.equal(clergyOffer.status, 'OFFERED');
+  await assert.rejects(
+    () => offerMemberClergyTime(DB, ownerReady, {
+      requestId: 'journey-caa-offr-0000003',
+      appointmentRequestId: clergyAppointment.appointment_request_id,
+      startsAt: clergyNow + 1800,
+      endsAt: clergyNow + 5400,
+      expiresAt: clergyNow + 7200
+    }),
+    (error) => error.status === 409
+  );
+  const clergyAccept = await acceptMemberClergyOffer(DB, buyer, {
+    requestId: 'journey-caa-acc-0000001',
+    offerId: clergyOffer.offer_id
+  });
+  assert.equal(clergyAccept.status, 'CONFIRMED');
+  assert.equal(clergyAccept.eligibility_implied, false);
+  const confirmedAppointment = await getMemberClergyAppointment(DB, buyer, clergyAppointment.appointment_request_id);
+  assert.equal(confirmedAppointment.status, 'CONFIRMED');
+  await assert.rejects(
+    () => createMemberClergyCorrespondence(DB, buyer, {
+      requestId: 'journey-caa-cor-0000003',
+      officeId: clergyOffice.office_id,
+      subjectSummary: 'Buyer correspondence is refused',
+      confidentiality: 'GENERAL'
+    }),
+    (error) => error.status === 403
+  );
+  const clergyGeneral = await createMemberClergyCorrespondence(DB, ownerReady, {
+    requestId: 'journey-caa-cor-0000001',
+    officeId: clergyOffice.office_id,
+    subjectSummary: 'General parish bulletin note',
+    confidentiality: 'GENERAL'
+  });
+  assert.equal(clergyGeneral.confidentiality, 'GENERAL');
+  const clergyPrivate = await createMemberClergyCorrespondence(DB, ownerReady, {
+    requestId: 'journey-caa-cor-0000002',
+    officeId: clergyOffice.office_id,
+    subjectSummary: 'Clergy-only personnel note',
+    confidentiality: 'CLERGY_ONLY'
+  });
+  await assert.rejects(
+    () => getMemberClergyCorrespondence(DB, buyer, clergyPrivate.correspondence_id),
+    (error) => error.status === 404
+  );
+  assert.equal((await listMemberClergyCorrespondence(DB, buyer)).items.some((item) => item.correspondence_id === clergyPrivate.correspondence_id), false);
+  const ownerPrivate = await getMemberClergyCorrespondence(DB, ownerReady, clergyPrivate.correspondence_id);
+  assert.equal(ownerPrivate.confidentiality, 'CLERGY_ONLY');
+  await assert.rejects(
+    () => createMemberClergyDraft(DB, buyer, {
+      requestId: 'journey-caa-dft-0000002',
+      correspondenceId: clergyGeneral.correspondence_id,
+      templateVersion: 'v1',
+      draftSummary: 'Buyer draft is refused'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => createMemberClergyDraft(DB, ownerReady, {
+      requestId: 'journey-caa-dft-0000003',
+      correspondenceId: clergyGeneral.correspondence_id,
+      templateVersion: 'v1',
+      draftSummary: 'Auto-send this reply',
+      autonomousSend: true
+    }),
+    (error) => error.status === 400
+  );
+  const clergyDraft = await createMemberClergyDraft(DB, ownerReady, {
+    requestId: 'journey-caa-dft-0000001',
+    correspondenceId: clergyGeneral.correspondence_id,
+    templateVersion: 'bulletin-v1',
+    draftSummary: 'Thank you for writing. A staff member will follow up.'
+  });
+  assert.equal(clergyDraft.approval_state, 'REVIEW_REQUIRED');
+  assert.equal(clergyDraft.autonomous_send, false);
+  const clergyDraftDetail = await getMemberClergyDraft(DB, ownerReady, clergyDraft.draft_id);
+  assert.equal(clergyDraftDetail.draft_summary.includes('follow up'), true);
+  assert.equal('draft_summary' in (await listMemberClergyDrafts(DB, ownerReady)).items[0], false);
+  await assert.rejects(
+    () => createMemberClergyTask(DB, buyer, {
+      requestId: 'journey-caa-tsk-0000002',
+      officeId: clergyOffice.office_id,
+      title: 'Buyer task is refused',
+      recurrenceRule: 'WEEKLY'
+    }),
+    (error) => error.status === 403
+  );
+  const clergyTask = await createMemberClergyTask(DB, ownerReady, {
+    requestId: 'journey-caa-tsk-0000001',
+    officeId: clergyOffice.office_id,
+    title: 'Prepare weekly mail batch',
+    recurrenceRule: 'WEEKLY'
+  });
+  assert.equal(clergyTask.cancelable, true);
+  const clergyTaskDetail = await getMemberClergyTask(DB, ownerReady, clergyTask.task_id);
+  assert.equal(clergyTaskDetail.recurrence_rule, 'WEEKLY');
+  assert.equal('recurrence_rule' in (await listMemberClergyTasks(DB, ownerReady)).items[0], false);
+  await assert.rejects(
+    () => registerMemberClergyOffice(DB, ownerReady, {
+      requestId: 'journey-caa-off-0000005',
+      publicSlug: 'photo-refused-office',
+      name: 'Photos are refused.',
+      photo: 'office.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => registerMemberClergyOffice(DB, ownerReady, {
+      requestId: 'journey-caa-off-0000006',
+      publicSlug: 'hebrew-refused-office',
+      name: 'Hebrew storefront is refused.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberClergyOffice(DB, buyer, 'caa-off-missing-office-000002'),
     (error) => error.status === 404
   );
 });

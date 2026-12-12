@@ -392,6 +392,25 @@ import {
   listMemberCrisisTasks,
   queueMemberCrisisAlert,
   submitMemberCrisisReport,
+  acceptMemberClergyOffer,
+  createMemberClergyCorrespondence,
+  createMemberClergyDraft,
+  createMemberClergyTask,
+  getMemberClergyAppointment,
+  getMemberClergyCorrespondence,
+  getMemberClergyDraft,
+  getMemberClergyOffer,
+  getMemberClergyOffice,
+  getMemberClergyTask,
+  listMemberClergyAppointments,
+  listMemberClergyCorrespondence,
+  listMemberClergyDrafts,
+  listMemberClergyOffers,
+  listMemberClergyOffices,
+  listMemberClergyTasks,
+  offerMemberClergyTime,
+  registerMemberClergyOffice,
+  submitMemberClergyAppointment,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -714,7 +733,20 @@ const MEMBER_PATHS = new Set([
   '/api/app/crisis-coordination/alerts',
   '/api/app/crisis-coordination/alert',
   '/api/app/crisis-coordination/tasks',
-  '/api/app/crisis-coordination/task'
+  '/api/app/crisis-coordination/task',
+  '/api/app/clergy-office/offices',
+  '/api/app/clergy-office/office',
+  '/api/app/clergy-office/appointments',
+  '/api/app/clergy-office/appointment',
+  '/api/app/clergy-office/offers',
+  '/api/app/clergy-office/offer',
+  '/api/app/clergy-office/accept',
+  '/api/app/clergy-office/correspondence',
+  '/api/app/clergy-office/item',
+  '/api/app/clergy-office/drafts',
+  '/api/app/clergy-office/draft',
+  '/api/app/clergy-office/tasks',
+  '/api/app/clergy-office/task'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -902,7 +934,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/crisis-coordination/report',
   '/api/app/crisis-coordination/incident',
   '/api/app/crisis-coordination/alert',
-  '/api/app/crisis-coordination/task'
+  '/api/app/crisis-coordination/task',
+  '/api/app/clergy-office/office',
+  '/api/app/clergy-office/appointment',
+  '/api/app/clergy-office/offer',
+  '/api/app/clergy-office/item',
+  '/api/app/clergy-office/draft',
+  '/api/app/clergy-office/task'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1027,7 +1065,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/crisis-coordination/report',
   '/api/app/crisis-coordination/incident',
   '/api/app/crisis-coordination/alert',
-  '/api/app/crisis-coordination/task'
+  '/api/app/crisis-coordination/task',
+  '/api/app/clergy-office/office',
+  '/api/app/clergy-office/appointment',
+  '/api/app/clergy-office/offer',
+  '/api/app/clergy-office/item',
+  '/api/app/clergy-office/draft',
+  '/api/app/clergy-office/task'
 ]);
 
 function equalSecret(provided, expected) {
@@ -5726,6 +5770,274 @@ async function dispatchMember(request, env, url) {
       incidentId: body.incident_id,
       assigneeSubject: body.assignee_subject,
       instructionSummary: body.instruction_summary,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/offices') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberClergyOffices(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/office') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberClergyOffice(
+      env.DB,
+      principal,
+      url.searchParams.get('office_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/clergy-office/offices') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberClergyOffice(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      name: body.name,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/appointments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberClergyAppointments(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/appointment') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberClergyAppointment(
+      env.DB,
+      principal,
+      url.searchParams.get('appointment_request_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/clergy-office/appointments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberClergyAppointment(env.DB, principal, {
+      requestId: body.request_id,
+      officeId: body.office_id,
+      requestType: body.request_type,
+      preferredWindowSummary: body.preferred_window_summary,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      preferred_contact: body.preferred_contact,
+      channel: body.channel,
+      email: body.email,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/offers') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberClergyOffers(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/offer') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberClergyOffer(
+      env.DB,
+      principal,
+      url.searchParams.get('offer_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/clergy-office/offers') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await offerMemberClergyTime(env.DB, principal, {
+      requestId: body.request_id,
+      appointmentRequestId: body.appointment_request_id,
+      startsAt: body.starts_at,
+      endsAt: body.ends_at,
+      expiresAt: body.expires_at,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/clergy-office/accept') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await acceptMemberClergyOffer(env.DB, principal, {
+      requestId: body.request_id,
+      offerId: body.offer_id,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/correspondence') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberClergyCorrespondence(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberClergyCorrespondence(
+      env.DB,
+      principal,
+      url.searchParams.get('correspondence_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/clergy-office/correspondence') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberClergyCorrespondence(env.DB, principal, {
+      requestId: body.request_id,
+      officeId: body.office_id,
+      subjectSummary: body.subject_summary,
+      confidentiality: body.confidentiality,
+      assigneeSubject: body.assignee_subject,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      preferred_contact: body.preferred_contact,
+      channel: body.channel,
+      email: body.email,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/drafts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberClergyDrafts(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/draft') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberClergyDraft(
+      env.DB,
+      principal,
+      url.searchParams.get('draft_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/clergy-office/drafts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberClergyDraft(env.DB, principal, {
+      requestId: body.request_id,
+      correspondenceId: body.correspondence_id,
+      templateVersion: body.template_version,
+      draftSummary: body.draft_summary,
+      autonomousSend: body.autonomous_send,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      preferred_contact: body.preferred_contact,
+      channel: body.channel,
+      email: body.email,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/tasks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberClergyTasks(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/task') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberClergyTask(
+      env.DB,
+      principal,
+      url.searchParams.get('task_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/clergy-office/tasks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberClergyTask(env.DB, principal, {
+      requestId: body.request_id,
+      officeId: body.office_id,
+      title: body.title,
+      recurrenceRule: body.recurrence_rule,
       autonomous: body.autonomous,
       photo: body.photo,
       image: body.image,

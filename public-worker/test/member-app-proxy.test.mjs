@@ -142,7 +142,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/institute-knowledge/institute-knowledge.js', import.meta.url), 'utf8');
   const crisis = readFileSync(new URL('../../public/app/crisis-coordination/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/crisis-coordination/crisis-coordination.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis;
+  const clergy = readFileSync(new URL('../../public/app/clergy-office/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/clergy-office/clergy-office.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -663,6 +665,19 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(crisis, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(crisis, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(crisis), false);
+  assert.match(clergy, /\/api\/app\/clergy-office\/offices/);
+  assert.match(clergy, /\/api\/app\/clergy-office\/office/);
+  assert.match(clergy, /\/api\/app\/clergy-office\/appointments/);
+  assert.match(clergy, /\/api\/app\/clergy-office\/offers/);
+  assert.match(clergy, /\/api\/app\/clergy-office\/correspondence/);
+  assert.match(clergy, /\/api\/app\/clergy-office\/drafts/);
+  assert.match(clergy, /Confession content is not collected/);
+  assert.match(clergy, /Drafts cannot send autonomously/);
+  assert.match(clergy, /This is not live email/);
+  assert.match(clergy, /This is not autonomous theology/);
+  assert.match(clergy, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(clergy, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(clergy), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2367,6 +2382,65 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewTask.status, 200);
   assert.equal(new URL(observed.url).search, '?task_id=crs-tsk-task-000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/alert?foo=1'), env)).status, 404);
+  const offices = await proxyPublicRequest(request('/api/app/clergy-office/offices'), env);
+  assert.equal(offices.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/offices?foo=1', {
+    method: 'POST',
+    body: '{}'
+  }), env)).status, 404);
+  const officeRow = await proxyPublicRequest(
+    request('/api/app/clergy-office/office?office_id=caa-off-office-00000000001'),
+    env
+  );
+  assert.equal(officeRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?office_id=caa-off-office-00000000001');
+  const appointments = await proxyPublicRequest(request('/api/app/clergy-office/appointments'), env);
+  assert.equal(appointments.status, 200);
+  const appointmentRow = await proxyPublicRequest(
+    request('/api/app/clergy-office/appointment?appointment_request_id=caa-apr-appoint-0000000001'),
+    env
+  );
+  assert.equal(appointmentRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?appointment_request_id=caa-apr-appoint-0000000001');
+  const clergyOffers = await proxyPublicRequest(request('/api/app/clergy-office/offers'), env);
+  assert.equal(clergyOffers.status, 200);
+  const clergyOfferRow = await proxyPublicRequest(
+    request('/api/app/clergy-office/offer?offer_id=caa-offr-offer-00000000001'),
+    env
+  );
+  assert.equal(clergyOfferRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?offer_id=caa-offr-offer-00000000001');
+  const correspondence = await proxyPublicRequest(request('/api/app/clergy-office/correspondence'), env);
+  assert.equal(correspondence.status, 200);
+  const correspondenceRow = await proxyPublicRequest(
+    request('/api/app/clergy-office/item?correspondence_id=caa-cor-item-000000000001'),
+    env
+  );
+  assert.equal(correspondenceRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?correspondence_id=caa-cor-item-000000000001');
+  const drafts = await proxyPublicRequest(request('/api/app/clergy-office/drafts'), env);
+  assert.equal(drafts.status, 200);
+  const draftRow = await proxyPublicRequest(
+    request('/api/app/clergy-office/draft?draft_id=caa-dft-draft-00000000001'),
+    env
+  );
+  assert.equal(draftRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?draft_id=caa-dft-draft-00000000001');
+  const clergyTasks = await proxyPublicRequest(request('/api/app/clergy-office/tasks'), env);
+  assert.equal(clergyTasks.status, 200);
+  const clergyTaskRow = await proxyPublicRequest(
+    request('/api/app/clergy-office/task?task_id=caa-tsk-task-000000000001'),
+    env
+  );
+  assert.equal(clergyTaskRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?task_id=caa-tsk-task-000000000001');
+  const hebrewClergyOffice = await proxyPublicRequest(
+    request('/api/app/clergy-office/office?office_id=caa-off-office-00000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewClergyOffice.status, 200);
+  assert.equal(new URL(observed.url).search, '?office_id=caa-off-office-00000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/draft?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

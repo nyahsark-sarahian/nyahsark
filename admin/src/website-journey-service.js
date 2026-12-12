@@ -188,6 +188,15 @@ import {
   queueAuthorizedCrisisAlert,
   submitCrisisReport
 } from './church-crisis-coordination-service.js';
+import {
+  acceptClergyAppointmentOffer,
+  createClergyCorrespondence,
+  createClergyCorrespondenceDraft,
+  createClergyOfficeTask,
+  offerClergyAppointmentTime,
+  registerClergyOffice,
+  requestClergyAppointment
+} from './clergy-administrative-assistant-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5338,6 +5347,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/ai-literacy', title: 'Catholic AI literacy', permission: 'app:literacy:read'});
   cards.push({href: '/app/institute-knowledge', title: 'Religious institute knowledge', permission: 'app:institute:read'});
   cards.push({href: '/app/crisis-coordination', title: 'Church crisis coordination', permission: 'app:crisis:read'});
+  cards.push({href: '/app/clergy-office', title: 'Clergy administrative assistant', permission: 'app:clergy:read'});
   return cards;
 }
 
@@ -11579,6 +11589,491 @@ export async function assignMemberCrisisTask(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberCrisisTask(result, {includeInstruction: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const CLERGY_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function clergyFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    private: true,
+    eligibility_implied: false,
+    confession_content: false,
+    emergency_dispatch: false,
+    autonomous_send: false,
+    autonomous: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    legal_copy: CLERGY_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function rejectClergyAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI may not send or decide clergy-office work');
+  }
+  if (input?.autonomousSend === true || input?.autonomous_send === true) {
+    fail(400, 'Drafts cannot send autonomously; human approval is required');
+  }
+}
+
+function clergyIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function mapMemberClergyOffice(row) {
+  return {
+    office_id: row.office_id || row.id,
+    public_slug: row.public_slug,
+    name: row.name,
+    status: row.status,
+    ...clergyFlags()
+  };
+}
+
+function mapMemberClergyAppointment(row, {includeWindow = false} = {}) {
+  const mapped = {
+    appointment_request_id: row.appointment_request_id || row.id,
+    office_id: row.office_id,
+    request_type: row.request_type,
+    status: row.status,
+    version: row.version || 1,
+    eligibility_implied: false,
+    ...clergyFlags()
+  };
+  if (includeWindow) mapped.preferred_window_summary = row.preferred_window_summary;
+  return mapped;
+}
+
+function mapMemberClergyOffer(row) {
+  return {
+    offer_id: row.offer_id || row.id,
+    appointment_request_id: row.appointment_request_id || row.request_id,
+    starts_at: row.starts_at,
+    ends_at: row.ends_at,
+    expires_at: row.expires_at,
+    status: row.status === 'ACCEPTED' || row.offer_status === 'ACCEPTED' ? (row.status === 'CONFIRMED' ? 'CONFIRMED' : row.status) : row.status,
+    offer_status: row.offer_status || (row.status === 'CONFIRMED' ? 'ACCEPTED' : row.status),
+    eligibility_implied: false,
+    ...clergyFlags()
+  };
+}
+
+function mapMemberClergyCorrespondence(row) {
+  return {
+    correspondence_id: row.correspondence_id || row.id,
+    office_id: row.office_id,
+    subject_summary: row.subject_summary,
+    confidentiality: row.confidentiality,
+    status: row.status,
+    version: row.version || 1,
+    ...clergyFlags()
+  };
+}
+
+function mapMemberClergyDraft(row, {includeSummary = false} = {}) {
+  const mapped = {
+    draft_id: row.draft_id || row.id,
+    correspondence_id: row.correspondence_id || row.item_id,
+    template_version: row.template_version,
+    approval_state: row.approval_state,
+    autonomous_send: false,
+    delivery_status: row.delivery_status ?? null,
+    ...clergyFlags()
+  };
+  if (includeSummary) mapped.draft_summary = row.draft_summary;
+  return mapped;
+}
+
+function mapMemberClergyTask(row, {includeRule = false} = {}) {
+  const mapped = {
+    task_id: row.task_id || row.id,
+    office_id: row.office_id,
+    title: row.title,
+    status: row.status,
+    version: row.version || 1,
+    cancelable: row.cancelable !== false,
+    ...clergyFlags()
+  };
+  if (includeRule) mapped.recurrence_rule = row.recurrence_rule;
+  return mapped;
+}
+
+export async function listMemberClergyOffices(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,public_slug,name,status
+     FROM clergy_offices WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberClergyOffice(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_office: clergyIsOwner(principal),
+    ...clergyFlags(),
+    items
+  };
+}
+
+export async function getMemberClergyOffice(database, principal, officeId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(officeId, 'Office');
+  const row = await database.prepare(
+    `SELECT id,public_slug,name,status FROM clergy_offices WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Clergy office not found');
+  return {state: 'ready', ...mapMemberClergyOffice(row)};
+}
+
+export async function registerMemberClergyOffice(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:office');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectClergyAutonomy(input);
+  const result = await registerClergyOffice(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    name: input?.name,
+    principalSubject: principal.subject
+  }, memberActor(principal));
+  return {
+    ...mapMemberClergyOffice(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberClergyAppointments(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:request');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = clergyIsOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,office_id,request_type,status,version
+       FROM clergy_appointment_requests ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,office_id,request_type,status,version
+       FROM clergy_appointment_requests WHERE requester_subject=?
+       ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberClergyAppointment(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_office: owner,
+    ...clergyFlags(),
+    items
+  };
+}
+
+export async function getMemberClergyAppointment(database, principal, appointmentRequestId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:request');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(appointmentRequestId, 'Appointment request');
+  const owner = clergyIsOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,office_id,request_type,preferred_window_summary,status,version
+       FROM clergy_appointment_requests WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,office_id,request_type,preferred_window_summary,status,version
+       FROM clergy_appointment_requests WHERE id=? AND requester_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Appointment request not found');
+  return {state: 'ready', ...mapMemberClergyAppointment(row, {includeWindow: true})};
+}
+
+export async function submitMemberClergyAppointment(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectClergyAutonomy(input);
+  const result = await requestClergyAppointment(database, {
+    requestId: input?.requestId,
+    officeId: input?.officeId || input?.office_id,
+    requesterSubject: principal.subject,
+    requestType: input?.requestType || input?.request_type,
+    preferredWindowSummary: input?.preferredWindowSummary || input?.preferred_window_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberClergyAppointment(result, {includeWindow: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberClergyOffers(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:request');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = clergyIsOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,request_id,starts_at,ends_at,expires_at,status
+       FROM clergy_calendar_offers ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT o.id,o.request_id,o.starts_at,o.ends_at,o.expires_at,o.status
+       FROM clergy_calendar_offers o
+       JOIN clergy_appointment_requests r ON r.id=o.request_id
+       WHERE r.requester_subject=?
+       ORDER BY o.created_at DESC,o.id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberClergyOffer(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_office: owner,
+    ...clergyFlags(),
+    items
+  };
+}
+
+export async function getMemberClergyOffer(database, principal, offerId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:request');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(offerId, 'Offer');
+  const owner = clergyIsOwner(principal);
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,request_id,starts_at,ends_at,expires_at,status FROM clergy_calendar_offers WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT o.id,o.request_id,o.starts_at,o.ends_at,o.expires_at,o.status
+       FROM clergy_calendar_offers o
+       JOIN clergy_appointment_requests r ON r.id=o.request_id
+       WHERE o.id=? AND r.requester_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Calendar offer not found');
+  return {state: 'ready', ...mapMemberClergyOffer(row)};
+}
+
+export async function offerMemberClergyTime(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:office');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectClergyAutonomy(input);
+  const result = await offerClergyAppointmentTime(database, {
+    requestId: input?.requestId,
+    appointmentRequestId: input?.appointmentRequestId || input?.appointment_request_id,
+    startsAt: input?.startsAt ?? input?.starts_at,
+    endsAt: input?.endsAt ?? input?.ends_at,
+    expiresAt: input?.expiresAt ?? input?.expires_at
+  }, memberActor(principal));
+  return {
+    ...mapMemberClergyOffer(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function acceptMemberClergyOffer(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:request');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectClergyAutonomy(input);
+  const result = await acceptClergyAppointmentOffer(database, {
+    requestId: input?.requestId,
+    offerId: input?.offerId || input?.offer_id
+  }, memberActor(principal));
+  return {
+    offer_id: result.offer_id,
+    appointment_request_id: result.appointment_request_id,
+    status: result.status,
+    offer_status: result.offer_status,
+    eligibility_implied: false,
+    ...clergyFlags(),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberClergyCorrespondence(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = clergyIsOwner(principal);
+  const allowed = owner ? ['GENERAL', 'RESTRICTED', 'CLERGY_ONLY'] : ['GENERAL'];
+  const placeholders = allowed.map(() => '?').join(',');
+  const rows = await database.prepare(
+    `SELECT id,office_id,subject_summary,confidentiality,status,version
+     FROM clergy_correspondence_items
+     WHERE confidentiality IN (${placeholders})
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(...allowed).all();
+  const items = (rows.results || []).map((row) => mapMemberClergyCorrespondence(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_office: owner,
+    ...clergyFlags(),
+    items
+  };
+}
+
+export async function getMemberClergyCorrespondence(database, principal, correspondenceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(correspondenceId, 'Correspondence');
+  const owner = clergyIsOwner(principal);
+  const row = await database.prepare(
+    `SELECT id,office_id,subject_summary,confidentiality,status,version
+     FROM clergy_correspondence_items WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Correspondence item not found');
+  if (!owner && row.confidentiality !== 'GENERAL') fail(404, 'Correspondence item not found');
+  return {state: 'ready', ...mapMemberClergyCorrespondence(row)};
+}
+
+export async function createMemberClergyCorrespondence(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:office');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectClergyAutonomy(input);
+  const result = await createClergyCorrespondence(database, {
+    requestId: input?.requestId,
+    officeId: input?.officeId || input?.office_id,
+    subjectSummary: input?.subjectSummary || input?.subject_summary,
+    confidentiality: input?.confidentiality,
+    assigneeSubject: input?.assigneeSubject || input?.assignee_subject
+  }, memberActor(principal));
+  return {
+    ...mapMemberClergyCorrespondence(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberClergyDrafts(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:office');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,item_id,template_version,approval_state
+     FROM clergy_correspondence_drafts ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberClergyDraft(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_office: true,
+    ...clergyFlags(),
+    items
+  };
+}
+
+export async function getMemberClergyDraft(database, principal, draftId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:office');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(draftId, 'Draft');
+  const row = await database.prepare(
+    `SELECT id,item_id,template_version,draft_summary,approval_state
+     FROM clergy_correspondence_drafts WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Correspondence draft not found');
+  return {state: 'ready', ...mapMemberClergyDraft(row, {includeSummary: true})};
+}
+
+export async function createMemberClergyDraft(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:office');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectClergyAutonomy(input);
+  const result = await createClergyCorrespondenceDraft(database, {
+    requestId: input?.requestId,
+    correspondenceId: input?.correspondenceId || input?.correspondence_id,
+    templateVersion: input?.templateVersion || input?.template_version,
+    draftSummary: input?.draftSummary || input?.draft_summary,
+    autonomousSend: input?.autonomousSend ?? input?.autonomous_send,
+    authorSubject: principal.subject
+  }, memberActor(principal));
+  return {
+    ...mapMemberClergyDraft(result, {includeSummary: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberClergyTasks(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:office');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,office_id,title,status,version
+     FROM clergy_office_tasks ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberClergyTask(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_office: true,
+    ...clergyFlags(),
+    items
+  };
+}
+
+export async function getMemberClergyTask(database, principal, taskId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:office');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(taskId, 'Task');
+  const row = await database.prepare(
+    `SELECT id,office_id,title,recurrence_rule,status,version
+     FROM clergy_office_tasks WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Office task not found');
+  return {state: 'ready', ...mapMemberClergyTask(row, {includeRule: true})};
+}
+
+export async function createMemberClergyTask(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:clergy:office');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectClergyAutonomy(input);
+  const result = await createClergyOfficeTask(database, {
+    requestId: input?.requestId,
+    officeId: input?.officeId || input?.office_id,
+    title: input?.title,
+    recurrenceRule: input?.recurrenceRule || input?.recurrence_rule,
+    ownerSubject: principal.subject
+  }, memberActor(principal));
+  return {
+    ...mapMemberClergyTask(result, {includeRule: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

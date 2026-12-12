@@ -8883,6 +8883,220 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       approved: true
     }
   })).response.status, 404);
+  const clergyNow = Math.floor(Date.now() / 1000) + 86_400;
+  assert.equal((await call(env, '/api/app/clergy-office/offices', {token: buyer.token})).payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-caa-off-000000002',
+      public_slug: 'demo-rectory-http',
+      name: 'Demo Rectory Office'
+    }
+  })).response.status, 403);
+  const clergyOffice = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-off-000000001',
+      public_slug: 'demo-rectory-http',
+      name: 'Demo Rectory Office'
+    }
+  });
+  assert.equal(clergyOffice.response.status, 201);
+  assert.equal(clergyOffice.payload.confession_content, false);
+  const clergyOfficeDetail = await call(
+    env,
+    `/api/app/clergy-office/office?office_id=${clergyOffice.payload.office_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(clergyOfficeDetail.response.status, 200);
+  const replayedClergyOffice = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-off-000000001',
+      public_slug: 'demo-rectory-http',
+      name: 'Demo Rectory Office'
+    }
+  });
+  assert.equal(replayedClergyOffice.response.status, 200);
+  assert.equal(replayedClergyOffice.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-caa-apr-000000005',
+      office_id: clergyOffice.payload.office_id,
+      request_type: 'Confession scheduling',
+      preferred_window_summary: 'Tomorrow morning'
+    }
+  })).response.status, 400);
+  const clergyAppointment = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-caa-apr-000000001',
+      office_id: clergyOffice.payload.office_id,
+      request_type: 'Parish meeting',
+      preferred_window_summary: 'Weekday afternoon'
+    }
+  });
+  assert.equal(clergyAppointment.response.status, 201);
+  assert.equal(clergyAppointment.payload.eligibility_implied, false);
+  const clergyAppointmentDetail = await call(
+    env,
+    `/api/app/clergy-office/appointment?appointment_request_id=${clergyAppointment.payload.appointment_request_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(clergyAppointmentDetail.response.status, 200);
+  assert.equal('preferred_window_summary' in (await call(env, '/api/app/clergy-office/appointments', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/clergy-office/offers', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-caa-offr-000000002',
+      appointment_request_id: clergyAppointment.payload.appointment_request_id,
+      starts_at: clergyNow,
+      ends_at: clergyNow + 3600,
+      expires_at: clergyNow + 7200
+    }
+  })).response.status, 403);
+  const clergyOffer = await call(env, '/api/app/clergy-office/offers', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-offr-000000001',
+      appointment_request_id: clergyAppointment.payload.appointment_request_id,
+      starts_at: clergyNow,
+      ends_at: clergyNow + 3600,
+      expires_at: clergyNow + 7200
+    }
+  });
+  assert.equal(clergyOffer.response.status, 201);
+  assert.equal((await call(env, '/api/app/clergy-office/offers', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-offr-000000003',
+      appointment_request_id: clergyAppointment.payload.appointment_request_id,
+      starts_at: clergyNow + 1800,
+      ends_at: clergyNow + 5400,
+      expires_at: clergyNow + 7200
+    }
+  })).response.status, 409);
+  const clergyAccept = await call(env, '/api/app/clergy-office/accept', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-caa-acc-000000001',
+      offer_id: clergyOffer.payload.offer_id
+    }
+  });
+  assert.equal(clergyAccept.response.status, 201);
+  assert.equal(clergyAccept.payload.status, 'CONFIRMED');
+  const clergyGeneral = await call(env, '/api/app/clergy-office/correspondence', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-cor-000000001',
+      office_id: clergyOffice.payload.office_id,
+      subject_summary: 'General parish bulletin note',
+      confidentiality: 'GENERAL'
+    }
+  });
+  assert.equal(clergyGeneral.response.status, 201);
+  const clergyPrivate = await call(env, '/api/app/clergy-office/correspondence', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-cor-000000002',
+      office_id: clergyOffice.payload.office_id,
+      subject_summary: 'Clergy-only personnel note',
+      confidentiality: 'CLERGY_ONLY'
+    }
+  });
+  assert.equal((await call(
+    env,
+    `/api/app/clergy-office/item?correspondence_id=${clergyPrivate.payload.correspondence_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-dft-000000003',
+      correspondence_id: clergyGeneral.payload.correspondence_id,
+      template_version: 'v1',
+      draft_summary: 'Auto-send this reply',
+      autonomous_send: true
+    }
+  })).response.status, 400);
+  const clergyDraft = await call(env, '/api/app/clergy-office/drafts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-dft-000000001',
+      correspondence_id: clergyGeneral.payload.correspondence_id,
+      template_version: 'bulletin-v1',
+      draft_summary: 'Thank you for writing. A staff member will follow up.'
+    }
+  });
+  assert.equal(clergyDraft.response.status, 201);
+  assert.equal(clergyDraft.payload.autonomous_send, false);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts', {token: buyer.token})).response.status, 403);
+  const clergyTask = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-tsk-000000001',
+      office_id: clergyOffice.payload.office_id,
+      title: 'Prepare weekly mail batch',
+      recurrence_rule: 'WEEKLY'
+    }
+  });
+  assert.equal(clergyTask.response.status, 201);
+  assert.equal((await call(
+    env,
+    `/api/app/clergy-office/task?task_id=${clergyTask.payload.task_id}`,
+    {token: ownerToken}
+  )).response.status, 200);
+  assert.equal((await call(
+    env,
+    `/api/app/clergy-office/office?office_id=${clergyOffice.payload.office_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-off-000000005',
+      public_slug: 'photo-refused-office',
+      name: 'Photos are refused.',
+      photo: 'office.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/office', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/office?office_id=caa-off-missing-office-000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/offices?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-caa-off-000000006',
+      public_slug: 'extra-query-office',
+      name: 'Extra query is refused.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-caa-apr-000000006',
+      office_id: clergyOffice.payload.office_id,
+      request_type: 'Parish meeting',
+      preferred_window_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

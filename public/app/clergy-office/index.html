@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox clergy administrative assistant for Catholic office appointments, correspondence metadata, reviewed drafts, and recurring tasks. Confession content is not collected. Drafts cannot send autonomously.">
+  <title>Clergy administrative assistant | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-clergy-office">
+  <a class="skip" href="#workspace">Skip to clergy office</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/crisis-coordination">Crisis coordination</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 32 · Sandbox</p>
+    <h1>Clergy administrative assistant</h1>
+    <p class="help">Request a parish meeting, accept an unexpired office offer, and review correspondence metadata. Confession and spiritual-direction content is not collected. Eligibility is not implied. Drafts cannot send autonomously. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading clergy office…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading clergy office…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="office-form" class="panel" hidden>
+      <h2>Register an office</h2>
+      <p>Owner-only. Catholic text metadata only.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Name
+        <input name="name" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Register office</button>
+    </form>
+    <section id="office-list" class="panel" data-state="empty">
+      <h2>Offices</h2>
+      <p id="office-list-copy" data-surface-copy>No clergy offices are listed. Confession content is not collected.</p>
+    </section>
+    <section id="office-result" class="panel" data-state="empty">
+      <h2>Office</h2>
+      <p id="office-result-copy" data-surface-copy>No office is open.</p>
+    </section>
+    <form id="appointment-form" class="panel">
+      <h2>Request an appointment</h2>
+      <p>Parish meetings only. Confession scheduling is refused.</p>
+      <label>Office id
+        <input name="office_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Request type
+        <input name="request_type" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Preferred window
+        <input name="preferred_window_summary" type="text" required minlength="1" maxlength="400">
+      </label>
+      <button class="button" type="submit">Request appointment</button>
+    </form>
+    <section id="appointment-list" class="panel" data-state="empty">
+      <h2>Appointments</h2>
+      <p id="appointment-list-copy" data-surface-copy>No appointment requests are listed. Eligibility is not implied.</p>
+    </section>
+    <section id="appointment-result" class="panel" data-state="empty">
+      <h2>Appointment</h2>
+      <p id="appointment-result-copy" data-surface-copy>No appointment is open.</p>
+    </section>
+    <form id="offer-form" class="panel" hidden>
+      <h2>Offer a calendar time</h2>
+      <p>Owner-only. Double-booking is refused.</p>
+      <label>Appointment request id
+        <input name="appointment_request_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Starts at (unix seconds)
+        <input name="starts_at" type="number" required min="1">
+      </label>
+      <label>Ends at (unix seconds)
+        <input name="ends_at" type="number" required min="1">
+      </label>
+      <label>Expires at (unix seconds)
+        <input name="expires_at" type="number" required min="1">
+      </label>
+      <button class="button" type="submit">Offer time</button>
+    </form>
+    <form id="accept-form" class="panel">
+      <h2>Accept an offer</h2>
+      <p>Only an unexpired office offer can confirm. Eligibility is not implied.</p>
+      <label>Offer id
+        <input name="offer_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <button class="button" type="submit">Accept offer</button>
+    </form>
+    <section id="offer-list" class="panel" data-state="empty">
+      <h2>Offers</h2>
+      <p id="offer-list-copy" data-surface-copy>No calendar offers are listed. Double-booking is refused.</p>
+    </section>
+    <section id="offer-result" class="panel" data-state="empty">
+      <h2>Offer</h2>
+      <p id="offer-result-copy" data-surface-copy>No offer is open.</p>
+    </section>
+    <form id="correspondence-form" class="panel" hidden>
+      <h2>Create correspondence metadata</h2>
+      <p>Owner-only. Restricted items do not leak. This is not live email.</p>
+      <label>Office id
+        <input name="office_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Subject summary
+        <input name="subject_summary" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Confidentiality
+        <select name="confidentiality" required>
+          <option value="GENERAL">General</option>
+          <option value="RESTRICTED">Restricted</option>
+          <option value="CLERGY_ONLY">Clergy only</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Create correspondence</button>
+    </form>
+    <section id="correspondence-list" class="panel" data-state="empty">
+      <h2>Correspondence</h2>
+      <p id="correspondence-list-copy" data-surface-copy>No correspondence is listed. Restricted items do not leak.</p>
+    </section>
+    <section id="correspondence-result" class="panel" data-state="empty">
+      <h2>Correspondence item</h2>
+      <p id="correspondence-result-copy" data-surface-copy>No correspondence item is open.</p>
+    </section>
+    <form id="draft-form" class="panel" hidden>
+      <h2>Create a reviewed draft</h2>
+      <p>Owner-only. Drafts cannot send autonomously. This is not live email.</p>
+      <label>Correspondence id
+        <input name="correspondence_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Template version
+        <input name="template_version" type="text" required minlength="1" maxlength="40" value="v1">
+      </label>
+      <label>Draft summary
+        <textarea name="draft_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Create draft</button>
+    </form>
+    <section id="draft-list" class="panel" data-state="empty">
+      <h2>Drafts</h2>
+      <p id="draft-list-copy" data-surface-copy>No drafts are listed. Drafts cannot send autonomously.</p>
+    </section>
+    <section id="draft-result" class="panel" data-state="empty">
+      <h2>Draft</h2>
+      <p id="draft-result-copy" data-surface-copy>No draft is open.</p>
+    </section>
+    <form id="task-form" class="panel" hidden>
+      <h2>Create a recurring office task</h2>
+      <p>Owner-only. Tasks stay cancelable. This is not autonomous theology.</p>
+      <label>Office id
+        <input name="office_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Recurrence rule
+        <input name="recurrence_rule" type="text" required minlength="1" maxlength="80" value="WEEKLY">
+      </label>
+      <button class="button" type="submit">Create task</button>
+    </form>
+    <section id="task-list" class="panel" data-state="empty">
+      <h2>Tasks</h2>
+      <p id="task-list-copy" data-surface-copy>No office tasks are listed. This is not autonomous theology.</p>
+    </section>
+    <section id="task-result" class="panel" data-state="empty">
+      <h2>Task</h2>
+      <p id="task-result-copy" data-surface-copy>No task is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/clergy-office/clergy-office.js"></script>
+</body>
+</html>

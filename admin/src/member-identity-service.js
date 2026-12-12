@@ -23,7 +23,7 @@ const ROLE_PERMISSIONS = Object.freeze({
   ]),
   BUYER: Object.freeze([
     'app:home:read', 'app:buyer:read', 'app:cart:read', 'app:checkout:sandbox',
-    'app:family:accept', 'app:marketplace:read'
+    'app:family:accept', 'app:marketplace:read', 'app:marketplace:write'
   ]),
   MAKER: Object.freeze([
     'app:home:read', 'app:maker:read', 'app:family:accept', 'app:artisan:workspace',

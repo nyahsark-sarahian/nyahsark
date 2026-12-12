@@ -185,6 +185,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(market, /interest_id/);
   assert.match(market, /Duplicate interest is refused/);
   assert.match(market, /listings-list/);
+  assert.match(market, /listing-write/);
+  assert.match(market, /Buyer TEST_ONLY write/);
+  assert.match(market, /Save TEST_ONLY listing/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);

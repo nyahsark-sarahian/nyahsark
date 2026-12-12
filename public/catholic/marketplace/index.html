@@ -35,6 +35,10 @@
       <h2>TEST_ONLY listings</h2>
       <p id="listings-list-copy" data-surface-copy>No TEST_ONLY listings are listed. Payments stay off.</p>
     </section>
+    <section id="listing-write" class="panel" data-state="empty">
+      <h2>Buyer TEST_ONLY write</h2>
+      <p id="listing-write-copy" data-surface-copy>No TEST_ONLY listing was saved in this session. Payments stay off. Live selling stays off.</p>
+    </section>
     <section id="listing-detail" class="panel" data-state="empty">
       <h2>Listing detail</h2>
       <p id="listing-detail-copy" data-surface-copy>No TEST_ONLY listing is open. Payments stay off.</p>
@@ -44,10 +48,10 @@
       <p id="interest-detail-copy" data-surface-copy>No TEST_ONLY interest is open. Payments stay off.</p>
     </section>
     <form id="listing-form" class="panel" hidden>
-      <h2>Add a Catholic test listing</h2>
-      <p>Payments stay off. This never creates Hebrew/Jewish goods.</p>
+      <h2>Add a Catholic TEST_ONLY listing</h2>
+      <p>Buyers can save TEST_ONLY listings. Payments stay off. Live selling stays off. This never creates Hebrew/Jewish goods.</p>
       <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
-      <button class="button" type="submit">Save test listing</button>
+      <button class="button" type="submit">Save TEST_ONLY listing</button>
     </form>
   </main>
   <script type="module" src="/catholic/marketplace/marketplace.js"></script>

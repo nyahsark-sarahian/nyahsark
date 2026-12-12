@@ -835,22 +835,44 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   assert.equal(market.live, false);
   assert.equal(market.storefront_key, 'CATHOLIC_CHRISTIAN');
   assert.equal(market.hebrew_invented, false);
-  assert.equal(market.can_write, false);
+  assert.equal(market.can_write, true);
   assert.equal(market.state, 'empty');
   assert.equal(market.items.length, 0);
   const ownerMarket = await getMemberMarketplace(DB, ownerReady);
   assert.equal(ownerMarket.can_write, true);
+  const created = await createMemberMarketplaceListing(DB, buyer, {
+    requestId: 'journey-market-write-0001',
+    title: 'Catholic test print'
+  });
+  assert.equal(created.status, 'TEST_ONLY');
+  assert.equal(created.payments_enabled, false);
+  assert.equal(created.live, false);
+  assert.equal(created.hebrew_invented, false);
   await assert.rejects(
     () => createMemberMarketplaceListing(DB, buyer, {
-      requestId: 'journey-market-write-0001',
+      requestId: 'journey-market-buyer-hebr1',
+      title: 'Catholic test print',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  const maker = await member(DB, env, ownerReady, {
+    handle: 'journey-market-maker',
+    role: 'MAKER',
+    requestPrefix: 'journey-mktm'
+  });
+  await assert.rejects(
+    () => createMemberMarketplaceListing(DB, maker, {
+      requestId: 'journey-market-maker-0001',
       title: 'Catholic test print'
     }),
     (error) => error.status === 403
   );
-  const created = await createMemberMarketplaceListing(DB, ownerReady, {
+  const ownerCreated = await createMemberMarketplaceListing(DB, ownerReady, {
     requestId: 'journey-market-write-0002',
-    title: 'Catholic test print'
+    title: 'Catholic test print two'
   });
+  assert.equal(ownerCreated.status, 'TEST_ONLY');
   assert.equal(created.payments_enabled, false);
   assert.equal(created.hebrew_invented, false);
   await assert.rejects(
@@ -865,6 +887,7 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   assert.equal(listedMarket.state, 'ready');
   const listedOnly = await listMemberMarketplaceListings(DB, buyer);
   assert.equal(listedOnly.state, 'ready');
+  assert.equal(listedOnly.can_write, true);
   assert.equal(listedOnly.items[0].status, 'TEST_ONLY');
   await assert.rejects(
     () => getMemberMarketplace(DB, buyer, 'HEBREW_JEWISH'),

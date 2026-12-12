@@ -1314,7 +1314,9 @@ export async function getMemberMarketplace(database, principal, storefrontKey) {
     live: false,
     storefront_key: 'CATHOLIC_CHRISTIAN',
     hebrew_invented: false,
-    can_write: principal.roles.includes('OWNER_SUPERADMIN') || principal.roles.includes('REVIEWER'),
+    can_write: principal.roles.includes('OWNER_SUPERADMIN')
+      || principal.roles.includes('REVIEWER')
+      || principal.roles.includes('BUYER'),
     items,
     interests
   };
@@ -1333,6 +1335,7 @@ export async function listMemberMarketplaceListings(database, principal, storefr
     live: false,
     storefront_key: 'CATHOLIC_CHRISTIAN',
     hebrew_invented: false,
+    can_write: market.can_write,
     items
   };
 }

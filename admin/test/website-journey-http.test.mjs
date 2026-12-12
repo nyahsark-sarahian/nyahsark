@@ -198,7 +198,7 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(market.response.status, 200);
   assert.equal(market.payload.mode, 'TEST');
   assert.equal(market.payload.hebrew_invented, false);
-  assert.equal(market.payload.can_write, false);
+  assert.equal(market.payload.can_write, true);
   assert.equal(market.payload.state, 'empty');
   const ownerMarket = await call(env, '/api/app/marketplace', {token: ownerToken});
   assert.equal(ownerMarket.payload.can_write, true);
@@ -287,18 +287,46 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   const history = await call(env, '/api/app/checkouts', {token: buyer.token});
   assert.equal(history.response.status, 200);
   assert.equal(history.payload.items[0].live_payment, false);
-  const listingDenied = await call(env, '/api/app/marketplace/listings', {
+  const listed = await call(env, '/api/app/marketplace/listings', {
     method: 'POST',
     token: buyer.token,
     body: {request_id: 'http-market-buyer-0001', title: 'Catholic test print'}
   });
-  assert.equal(listingDenied.response.status, 403);
-  const listed = await call(env, '/api/app/marketplace/listings', {
+  assert.equal(listed.response.status, 201);
+  assert.equal(listed.payload.status, 'TEST_ONLY');
+  assert.equal(listed.payload.payments_enabled, false);
+  assert.equal(listed.payload.live, false);
+  assert.equal(listed.payload.hebrew_invented, false);
+  const hebrewWrite = await call(env, '/api/app/marketplace/listings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-market-buyer-hebr1',
+      title: 'Catholic test print',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrewWrite.response.status, 403);
+  assert.equal(hebrewWrite.payload.details.code, 'STOREFRONT_COMMERCE_UNAVAILABLE');
+  const makerWrite = await call(env, '/api/app/marketplace/listings', {
+    method: 'POST',
+    token: maker.token,
+    body: {request_id: 'http-market-maker-0001', title: 'Catholic test print'}
+  });
+  assert.equal(makerWrite.response.status, 403);
+  const listedAfterWrite = await call(
+    env,
+    `/api/app/marketplace/listing?listing_id=${listed.payload.listing_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(listedAfterWrite.response.status, 200);
+  assert.equal(listedAfterWrite.payload.status, 'TEST_ONLY');
+  const ownerListed = await call(env, '/api/app/marketplace/listings', {
     method: 'POST',
     token: ownerToken,
-    body: {request_id: 'http-market-owner-0001', title: 'Catholic test print'}
+    body: {request_id: 'http-market-owner-0001', title: 'Catholic owner print'}
   });
-  assert.equal(listed.response.status, 201);
+  assert.equal(ownerListed.response.status, 201);
   const ownerList = await call(env, '/api/app/marketplace', {token: ownerToken});
   assert.equal(ownerList.payload.items[0].status, 'TEST_ONLY');
   const detail = await call(env, `/api/app/marketplace/listing?listing_id=${listed.payload.listing_id}`, {

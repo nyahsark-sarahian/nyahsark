@@ -161,8 +161,9 @@ document.getElementById('listing-form')?.addEventListener('submit', async (event
   event.preventDefault();
   const form = event.currentTarget;
   const button = form.querySelector('button[type="submit"]');
+  const write = document.getElementById('listing-write');
   button.disabled = true;
-  renderJourneyState('loading', 'Saving test listing…');
+  paintSurface(write, 'loading', 'Saving TEST_ONLY listing…');
   try {
     const {response, payload} = await authorizedJson('/api/app/marketplace/listings', {
       method: 'POST',
@@ -173,13 +174,18 @@ document.getElementById('listing-form')?.addEventListener('submit', async (event
     });
     if (!requireSession(response, payload)) return;
     if (response.status === 403) {
-      renderJourneyState('error', payload?.error || 'Reviewer or owner permission is required to add a test listing.');
+      paintSurface(write, 'error', payload?.error || 'TEST_ONLY listing writes stay Catholic sandbox-only.');
       return;
     }
     if (!response.ok) {
-      renderJourneyState('error', payload?.error || 'The test listing could not be saved.');
+      paintSurface(write, 'error', payload?.error || 'The TEST_ONLY listing could not be saved.');
       return;
     }
+    paintSurface(
+      write,
+      'ready',
+      `${payload.title} · ${payload.status}. Payments off. Live selling off. Hebrew/Jewish goods are not invented.`
+    );
     form.reset();
     await loadMarketplace();
     if (payload.listing_id) await showListing(payload.listing_id);

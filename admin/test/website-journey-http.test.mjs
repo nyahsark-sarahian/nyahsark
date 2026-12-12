@@ -13148,6 +13148,258 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       urgency_label: 'High'
     }
   })).response.status, 404);
+  const vacantManuscriptHttp = await call(env, '/api/app/manuscript-transcription/works', {token: buyer.token});
+  assert.equal(vacantManuscriptHttp.response.status, 200);
+  assert.equal(vacantManuscriptHttp.payload.state, 'empty');
+  assert.equal(vacantManuscriptHttp.payload.source_altered, false);
+  assert.equal(vacantManuscriptHttp.payload.vault_bytes, false);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-mss-wrk-000000003',
+      public_slug: 'buyer-codex-http',
+      title: 'Buyer cannot ingest',
+      rights_label: 'Archive rights cleared',
+      provenance_label: 'Diocesan archive gift 1890'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-wrk-000000002',
+      public_slug: 'altered-codex-http',
+      title: 'Altered source is refused',
+      rights_label: 'Archive rights cleared',
+      provenance_label: 'Diocesan archive gift 1890',
+      source_altered: true
+    }
+  })).response.status, 400);
+  const manuscriptWorkHttp = await call(env, '/api/app/manuscript-transcription/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-wrk-000000001',
+      public_slug: 'demo-codex-http',
+      title: 'Demo codex',
+      rights_label: 'Archive rights cleared',
+      provenance_label: 'Diocesan archive gift 1890'
+    }
+  });
+  assert.equal(manuscriptWorkHttp.response.status, 201);
+  assert.equal(manuscriptWorkHttp.payload.source_altered, false);
+  assert.match(manuscriptWorkHttp.payload.manuscript_id, /^mss-wrk-/);
+  const manuscriptWorkReplay = await call(env, '/api/app/manuscript-transcription/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-wrk-000000001',
+      public_slug: 'demo-codex-http',
+      title: 'Demo codex',
+      rights_label: 'Archive rights cleared',
+      provenance_label: 'Diocesan archive gift 1890'
+    }
+  });
+  assert.equal(manuscriptWorkReplay.response.status, 200);
+  assert.equal(manuscriptWorkReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/manuscript-transcription/work?manuscript_id=${manuscriptWorkHttp.payload.manuscript_id}`,
+    {token: buyer.token}
+  )).payload.provenance_label, 'Diocesan archive gift 1890');
+  assert.equal('provenance_label' in (await call(env, '/api/app/manuscript-transcription/works', {token: buyer.token})).payload.items[0], false);
+  const manuscriptPageHttp = await call(env, '/api/app/manuscript-transcription/pages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-pg-000000001',
+      manuscript_id: manuscriptWorkHttp.payload.manuscript_id,
+      page_order: 1,
+      color_label: 'sRGB',
+      scale_label: '1:1',
+      image_hash: '4'.repeat(64)
+    }
+  });
+  assert.equal(manuscriptPageHttp.response.status, 201);
+  assert.equal(manuscriptPageHttp.payload.status, 'CAPTURED');
+  assert.match(manuscriptPageHttp.payload.page_id, /^mss-pg-/);
+  const manuscriptPageReplay = await call(env, '/api/app/manuscript-transcription/pages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-pg-000000001',
+      manuscript_id: manuscriptWorkHttp.payload.manuscript_id,
+      page_order: 1,
+      color_label: 'sRGB',
+      scale_label: '1:1',
+      image_hash: '4'.repeat(64)
+    }
+  });
+  assert.equal(manuscriptPageReplay.response.status, 200);
+  assert.equal(manuscriptPageReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/manuscript-transcription/page?page_id=${manuscriptPageHttp.payload.page_id}`,
+    {token: buyer.token}
+  )).payload.image_hash, '4'.repeat(64));
+  assert.equal('image_hash' in (await call(env, '/api/app/manuscript-transcription/pages', {token: buyer.token})).payload.items[0], false);
+  const manuscriptTranscriptionHttp = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-tr-000000001',
+      page_id: manuscriptPageHttp.payload.page_id,
+      diplomatic_text: 'In nomine Domini',
+      normalized_text: 'In nomine Domini',
+      uncertainty_note: 'Ligature uncertain at end'
+    }
+  });
+  assert.equal(manuscriptTranscriptionHttp.response.status, 201);
+  assert.equal(manuscriptTranscriptionHttp.payload.status, 'DRAFT');
+  assert.equal(manuscriptTranscriptionHttp.payload.machine_suggestion_only, true);
+  assert.match(manuscriptTranscriptionHttp.payload.transcription_id, /^mss-tr-/);
+  const manuscriptTranscriptionReplay = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-tr-000000001',
+      page_id: manuscriptPageHttp.payload.page_id,
+      diplomatic_text: 'In nomine Domini',
+      normalized_text: 'In nomine Domini',
+      uncertainty_note: 'Ligature uncertain at end'
+    }
+  });
+  assert.equal(manuscriptTranscriptionReplay.response.status, 200);
+  assert.equal(manuscriptTranscriptionReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/manuscript-transcription/transcription?transcription_id=${manuscriptTranscriptionHttp.payload.transcription_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/verify', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-mss-vr-000000003',
+      transcription_id: manuscriptTranscriptionHttp.payload.transcription_id,
+      human_verified: true
+    }
+  })).response.status, 403);
+  const verifiedManuscriptHttp = await call(env, '/api/app/manuscript-transcription/verify', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-vr-000000001',
+      transcription_id: manuscriptTranscriptionHttp.payload.transcription_id,
+      human_verified: true
+    }
+  });
+  assert.equal(verifiedManuscriptHttp.response.status, 201);
+  assert.equal(verifiedManuscriptHttp.payload.status, 'VERIFIED');
+  assert.equal((await call(
+    env,
+    `/api/app/manuscript-transcription/transcription?transcription_id=${manuscriptTranscriptionHttp.payload.transcription_id}`,
+    {token: buyer.token}
+  )).payload.diplomatic_text, 'In nomine Domini');
+  assert.equal('diplomatic_text' in (await call(env, '/api/app/manuscript-transcription/transcriptions', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-tl-000000002',
+      transcription_id: manuscriptTranscriptionHttp.payload.transcription_id,
+      language_label: 'English',
+      translation_text: 'In the name of the Lord',
+      uncertainty_note: 'Literal rendering',
+      illegible_claim: true,
+      human_reviewed: true
+    }
+  })).response.status, 400);
+  const manuscriptTranslationHttp = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-tl-000000001',
+      transcription_id: manuscriptTranscriptionHttp.payload.transcription_id,
+      language_label: 'English',
+      translation_text: 'In the name of the Lord',
+      uncertainty_note: 'Literal rendering',
+      human_reviewed: true
+    }
+  });
+  assert.equal(manuscriptTranslationHttp.response.status, 201);
+  assert.equal(manuscriptTranslationHttp.payload.status, 'REVIEWED');
+  assert.equal(manuscriptTranslationHttp.payload.illegible_claim, false);
+  assert.match(manuscriptTranslationHttp.payload.translation_id, /^mss-tl-/);
+  const manuscriptTranslationReplay = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-tl-000000001',
+      transcription_id: manuscriptTranscriptionHttp.payload.transcription_id,
+      language_label: 'English',
+      translation_text: 'In the name of the Lord',
+      uncertainty_note: 'Literal rendering',
+      human_reviewed: true
+    }
+  });
+  assert.equal(manuscriptTranslationReplay.response.status, 200);
+  assert.equal(manuscriptTranslationReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/manuscript-transcription/translation?translation_id=${manuscriptTranslationHttp.payload.translation_id}`,
+    {token: buyer.token}
+  )).payload.translation_text, 'In the name of the Lord');
+  assert.equal('translation_text' in (await call(env, '/api/app/manuscript-transcription/translations', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-wrk-000000004',
+      public_slug: 'photo-codex-http',
+      title: 'Photo is refused',
+      rights_label: 'Archive rights cleared',
+      provenance_label: 'Diocesan archive gift 1890',
+      photo: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-wrk-000000005',
+      public_slug: 'hebrew-codex-http',
+      title: 'Hebrew is refused',
+      rights_label: 'Archive rights cleared',
+      provenance_label: 'Diocesan archive gift 1890',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-wrk-000000006',
+      public_slug: 'confession-codex-http',
+      title: 'This records a confession of a living person.',
+      rights_label: 'Archive rights cleared',
+      provenance_label: 'Diocesan archive gift 1890'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/work', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/work?manuscript_id=mss-wrk-missing-work-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mss-wrk-000000010',
+      public_slug: 'extra-codex-http',
+      title: 'Extra query is refused.',
+      rights_label: 'Archive rights cleared',
+      provenance_label: 'Diocesan archive gift 1890'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox historical manuscript transcription for unaltered captures, suggestion-only machine text, and human-reviewed translations. Source files are never stored.">
+  <title>Historical manuscript transcription | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-manuscript-transcription">
+  <a class="skip" href="#workspace">Skip to manuscript transcription</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/facilities-management">Facilities management</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 49 · Sandbox</p>
+    <h1>Historical manuscript transcription</h1>
+    <p class="help">Ingest an unaltered manuscript, capture page checksums, record suggestion-only transcription, verify it with a human, and add a reviewed translation. Source files are never stored. Machine text is never authoritative. This is not emergency dispatch. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading manuscript transcription…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading manuscript transcription…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="work-form" class="panel" hidden>
+      <h2>Ingest a manuscript</h2>
+      <p>Owner-only. Source files stay unaltered. Vault bytes are not stored.</p>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Title <input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Rights <input name="rights_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Provenance <textarea name="provenance_label" required minlength="1" maxlength="400"></textarea></label>
+      <button class="button" type="submit">Ingest manuscript</button>
+    </form>
+    <form id="page-form" class="panel" hidden>
+      <h2>Capture a page checksum</h2>
+      <p>Owner-only. This stores a hash, not an image file.</p>
+      <label>Manuscript id <input name="manuscript_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Page order <input name="page_order" type="number" required min="1" max="100000" value="1"></label>
+      <label>Color <input name="color_label" type="text" required minlength="1" maxlength="80" value="sRGB"></label>
+      <label>Scale <input name="scale_label" type="text" required minlength="1" maxlength="80" value="1:1"></label>
+      <label>Image hash <input name="image_hash" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}"></label>
+      <button class="button" type="submit">Capture page</button>
+    </form>
+    <section id="work-list" class="panel" data-state="empty">
+      <h2>Manuscripts</h2>
+      <p id="work-list-copy" data-surface-copy>No manuscripts are listed. Source files stay unaltered.</p>
+    </section>
+    <section id="work-result" class="panel" data-state="empty">
+      <h2>Manuscript</h2>
+      <p id="work-result-copy" data-surface-copy>No manuscript is open.</p>
+    </section>
+    <section id="page-list" class="panel" data-state="empty">
+      <h2>Pages</h2>
+      <p id="page-list-copy" data-surface-copy>No pages are listed. Vault bytes are not stored.</p>
+    </section>
+    <section id="page-result" class="panel" data-state="empty">
+      <h2>Page</h2>
+      <p id="page-result-copy" data-surface-copy>No page is open.</p>
+    </section>
+    <form id="transcription-form" class="panel" hidden>
+      <h2>Record a transcription</h2>
+      <p>Owner-only. Machine text remains suggestion-only until human verification.</p>
+      <label>Page id <input name="page_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Diplomatic text <textarea name="diplomatic_text" required minlength="1" maxlength="4000"></textarea></label>
+      <label>Normalized text <textarea name="normalized_text" required minlength="1" maxlength="4000"></textarea></label>
+      <label>Uncertainty <input name="uncertainty_note" type="text" required minlength="1" maxlength="400"></label>
+      <button class="button" type="submit">Record transcription</button>
+    </form>
+    <form id="verify-form" class="panel" hidden>
+      <h2>Verify a transcription</h2>
+      <label>Transcription id <input name="transcription_id" type="text" required minlength="8" maxlength="80"></label>
+      <button class="button" type="submit">Verify transcription</button>
+    </form>
+    <form id="translation-form" class="panel" hidden>
+      <h2>Create a translation</h2>
+      <p>Owner-only. Human review is required. Illegible claims are refused.</p>
+      <label>Transcription id <input name="transcription_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Language <input name="language_label" type="text" required minlength="1" maxlength="80" value="English"></label>
+      <label>Translation <textarea name="translation_text" required minlength="1" maxlength="4000"></textarea></label>
+      <label>Uncertainty <input name="uncertainty_note" type="text" required minlength="1" maxlength="400"></label>
+      <button class="button" type="submit">Create translation</button>
+    </form>
+    <section id="transcription-list" class="panel" data-state="empty">
+      <h2>Transcriptions</h2>
+      <p id="transcription-list-copy" data-surface-copy>No transcriptions are listed. Machine text is suggestion-only.</p>
+    </section>
+    <section id="transcription-result" class="panel" data-state="empty">
+      <h2>Transcription</h2>
+      <p id="transcription-result-copy" data-surface-copy>No transcription is open.</p>
+    </section>
+    <section id="translation-list" class="panel" data-state="empty">
+      <h2>Translations</h2>
+      <p id="translation-list-copy" data-surface-copy>No translations are listed. Human review is required.</p>
+    </section>
+    <section id="translation-result" class="panel" data-state="empty">
+      <h2>Translation</h2>
+      <p id="translation-result-copy" data-surface-copy>No translation is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/manuscript-transcription/manuscript-transcription.js"></script>
+</body>
+</html>

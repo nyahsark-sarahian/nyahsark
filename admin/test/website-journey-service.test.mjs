@@ -703,6 +703,19 @@ import {
   registerMemberFacilitiesMeter,
   submitMemberFacilitiesReport,
   transitionMemberFacilitiesWorkOrder,
+  captureMemberManuscriptPage,
+  createMemberManuscriptTranslation,
+  getMemberManuscriptPage,
+  getMemberManuscriptTranscription,
+  getMemberManuscriptTranslation,
+  getMemberManuscriptWork,
+  ingestMemberManuscriptWork,
+  listMemberManuscriptPages,
+  listMemberManuscriptTranscriptions,
+  listMemberManuscriptTranslations,
+  listMemberManuscriptWorks,
+  recordMemberManuscriptTranscription,
+  verifyMemberManuscriptTranscription,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -11367,6 +11380,243 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberFacilitiesReport(DB, buyer, 'fac-rpt-missing-report-00002'),
+    (error) => error.status === 404
+  );
+  const vacantManuscriptWorks = await listMemberManuscriptWorks(DB, buyer);
+  assert.equal(vacantManuscriptWorks.state, 'empty');
+  assert.equal(vacantManuscriptWorks.source_altered, false);
+  assert.equal(vacantManuscriptWorks.machine_suggestion_only, true);
+  assert.equal(vacantManuscriptWorks.vault_bytes, false);
+  assert.equal(vacantManuscriptWorks.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => ingestMemberManuscriptWork(DB, buyer, {
+      requestId: 'journey-mss-wrk-0000003',
+      publicSlug: 'buyer-codex-jrny',
+      title: 'Buyer cannot ingest',
+      rightsLabel: 'Archive rights cleared',
+      provenanceLabel: 'Diocesan archive gift 1890'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => ingestMemberManuscriptWork(DB, ownerReady, {
+      requestId: 'journey-mss-wrk-0000002',
+      publicSlug: 'altered-codex-jrny',
+      title: 'Altered source is refused',
+      rightsLabel: 'Archive rights cleared',
+      provenanceLabel: 'Diocesan archive gift 1890',
+      sourceAltered: true
+    }),
+    (error) => error.status === 400
+  );
+  const manuscriptWorkJrny = await ingestMemberManuscriptWork(DB, ownerReady, {
+    requestId: 'journey-mss-wrk-0000001',
+    publicSlug: 'demo-codex-jrny',
+    title: 'Demo codex',
+    rightsLabel: 'Archive rights cleared',
+    provenanceLabel: 'Diocesan archive gift 1890'
+  });
+  assert.equal(manuscriptWorkJrny.status, 'INGESTING');
+  assert.equal(manuscriptWorkJrny.source_altered, false);
+  assert.match(manuscriptWorkJrny.manuscript_id, /^mss-wrk-/);
+  const replayedManuscriptWork = await ingestMemberManuscriptWork(DB, ownerReady, {
+    requestId: 'journey-mss-wrk-0000001',
+    publicSlug: 'demo-codex-jrny',
+    title: 'Demo codex',
+    rightsLabel: 'Archive rights cleared',
+    provenanceLabel: 'Diocesan archive gift 1890'
+  });
+  assert.equal(replayedManuscriptWork.idempotent, true);
+  const manuscriptWorkDetail = await getMemberManuscriptWork(DB, buyer, manuscriptWorkJrny.manuscript_id);
+  assert.equal(manuscriptWorkDetail.provenance_label, 'Diocesan archive gift 1890');
+  assert.equal('provenance_label' in (await listMemberManuscriptWorks(DB, buyer)).items[0], false);
+  const manuscriptPageJrny = await captureMemberManuscriptPage(DB, ownerReady, {
+    requestId: 'journey-mss-pg-0000001',
+    manuscriptId: manuscriptWorkJrny.manuscript_id,
+    pageOrder: 1,
+    colorLabel: 'sRGB',
+    scaleLabel: '1:1',
+    imageHash: '3'.repeat(64)
+  });
+  assert.equal(manuscriptPageJrny.status, 'CAPTURED');
+  assert.match(manuscriptPageJrny.page_id, /^mss-pg-/);
+  const replayedManuscriptPage = await captureMemberManuscriptPage(DB, ownerReady, {
+    requestId: 'journey-mss-pg-0000001',
+    manuscriptId: manuscriptWorkJrny.manuscript_id,
+    pageOrder: 1,
+    colorLabel: 'sRGB',
+    scaleLabel: '1:1',
+    imageHash: '3'.repeat(64)
+  });
+  assert.equal(replayedManuscriptPage.idempotent, true);
+  const manuscriptPageDetail = await getMemberManuscriptPage(DB, buyer, manuscriptPageJrny.page_id);
+  assert.equal(manuscriptPageDetail.image_hash, '3'.repeat(64));
+  assert.equal('image_hash' in (await listMemberManuscriptPages(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => captureMemberManuscriptPage(DB, buyer, {
+      requestId: 'journey-mss-pg-0000003',
+      manuscriptId: manuscriptWorkJrny.manuscript_id,
+      pageOrder: 2,
+      colorLabel: 'sRGB',
+      scaleLabel: '1:1',
+      imageHash: '3'.repeat(64)
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => recordMemberManuscriptTranscription(DB, ownerReady, {
+      requestId: 'journey-mss-tr-0000002',
+      pageId: manuscriptPageJrny.page_id,
+      diplomaticText: 'In nomine Domini',
+      normalizedText: 'In nomine Domini',
+      uncertaintyNote: 'Ligature uncertain at end',
+      machineSuggestionOnly: false
+    }),
+    (error) => error.status === 400
+  );
+  const manuscriptTranscriptionJrny = await recordMemberManuscriptTranscription(DB, ownerReady, {
+    requestId: 'journey-mss-tr-0000001',
+    pageId: manuscriptPageJrny.page_id,
+    diplomaticText: 'In nomine Domini',
+    normalizedText: 'In nomine Domini',
+    uncertaintyNote: 'Ligature uncertain at end'
+  });
+  assert.equal(manuscriptTranscriptionJrny.status, 'DRAFT');
+  assert.equal(manuscriptTranscriptionJrny.machine_suggestion_only, true);
+  assert.equal(manuscriptTranscriptionJrny.human_verified, false);
+  assert.match(manuscriptTranscriptionJrny.transcription_id, /^mss-tr-/);
+  const replayedManuscriptTranscription = await recordMemberManuscriptTranscription(DB, ownerReady, {
+    requestId: 'journey-mss-tr-0000001',
+    pageId: manuscriptPageJrny.page_id,
+    diplomaticText: 'In nomine Domini',
+    normalizedText: 'In nomine Domini',
+    uncertaintyNote: 'Ligature uncertain at end'
+  });
+  assert.equal(replayedManuscriptTranscription.idempotent, true);
+  await assert.rejects(
+    () => getMemberManuscriptTranscription(DB, buyer, manuscriptTranscriptionJrny.transcription_id),
+    (error) => error.status === 404
+  );
+  const manuscriptTranscriptionDetail = await getMemberManuscriptTranscription(DB, ownerReady, manuscriptTranscriptionJrny.transcription_id);
+  assert.equal(manuscriptTranscriptionDetail.diplomatic_text, 'In nomine Domini');
+  assert.equal('diplomatic_text' in (await listMemberManuscriptTranscriptions(DB, ownerReady)).items[0], false);
+  await assert.rejects(
+    () => verifyMemberManuscriptTranscription(DB, buyer, {
+      requestId: 'journey-mss-vr-0000003',
+      transcriptionId: manuscriptTranscriptionJrny.transcription_id,
+      humanVerified: true
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => verifyMemberManuscriptTranscription(DB, ownerReady, {
+      requestId: 'journey-mss-vr-0000002',
+      transcriptionId: manuscriptTranscriptionJrny.transcription_id,
+      humanVerified: false
+    }),
+    (error) => error.status === 400
+  );
+  const verifiedManuscriptJrny = await verifyMemberManuscriptTranscription(DB, ownerReady, {
+    requestId: 'journey-mss-vr-0000001',
+    transcriptionId: manuscriptTranscriptionJrny.transcription_id,
+    humanVerified: true
+  });
+  assert.equal(verifiedManuscriptJrny.status, 'VERIFIED');
+  assert.equal(verifiedManuscriptJrny.human_verified, true);
+  const verifiedManuscriptDetail = await getMemberManuscriptTranscription(DB, buyer, manuscriptTranscriptionJrny.transcription_id);
+  assert.equal(verifiedManuscriptDetail.status, 'VERIFIED');
+  await assert.rejects(
+    () => createMemberManuscriptTranslation(DB, ownerReady, {
+      requestId: 'journey-mss-tl-0000002',
+      transcriptionId: manuscriptTranscriptionJrny.transcription_id,
+      languageLabel: 'English',
+      translationText: 'In the name of the Lord',
+      uncertaintyNote: 'Literal rendering',
+      illegibleClaim: true,
+      humanReviewed: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberManuscriptTranslation(DB, buyer, {
+      requestId: 'journey-mss-tl-0000003',
+      transcriptionId: manuscriptTranscriptionJrny.transcription_id,
+      languageLabel: 'English',
+      translationText: 'In the name of the Lord',
+      uncertaintyNote: 'Literal rendering',
+      humanReviewed: true
+    }),
+    (error) => error.status === 403
+  );
+  const manuscriptTranslationJrny = await createMemberManuscriptTranslation(DB, ownerReady, {
+    requestId: 'journey-mss-tl-0000001',
+    transcriptionId: manuscriptTranscriptionJrny.transcription_id,
+    languageLabel: 'English',
+    translationText: 'In the name of the Lord',
+    uncertaintyNote: 'Literal rendering',
+    humanReviewed: true
+  });
+  assert.equal(manuscriptTranslationJrny.status, 'REVIEWED');
+  assert.equal(manuscriptTranslationJrny.illegible_claim, false);
+  assert.equal(manuscriptTranslationJrny.human_reviewed, true);
+  assert.match(manuscriptTranslationJrny.translation_id, /^mss-tl-/);
+  const replayedManuscriptTranslation = await createMemberManuscriptTranslation(DB, ownerReady, {
+    requestId: 'journey-mss-tl-0000001',
+    transcriptionId: manuscriptTranscriptionJrny.transcription_id,
+    languageLabel: 'English',
+    translationText: 'In the name of the Lord',
+    uncertaintyNote: 'Literal rendering',
+    humanReviewed: true
+  });
+  assert.equal(replayedManuscriptTranslation.idempotent, true);
+  const manuscriptTranslationDetail = await getMemberManuscriptTranslation(DB, buyer, manuscriptTranslationJrny.translation_id);
+  assert.equal(manuscriptTranslationDetail.translation_text, 'In the name of the Lord');
+  assert.equal('translation_text' in (await listMemberManuscriptTranslations(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => ingestMemberManuscriptWork(DB, ownerReady, {
+      requestId: 'journey-mss-wrk-0000004',
+      publicSlug: 'photo-codex-jrny',
+      title: 'Photo is refused',
+      rightsLabel: 'Archive rights cleared',
+      provenanceLabel: 'Diocesan archive gift 1890',
+      photo: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => ingestMemberManuscriptWork(DB, ownerReady, {
+      requestId: 'journey-mss-wrk-0000005',
+      publicSlug: 'hebrew-codex-jrny',
+      title: 'Hebrew is refused',
+      rightsLabel: 'Archive rights cleared',
+      provenanceLabel: 'Diocesan archive gift 1890',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => ingestMemberManuscriptWork(DB, ownerReady, {
+      requestId: 'journey-mss-wrk-0000006',
+      publicSlug: 'confession-codex-jrny',
+      title: 'This records a confession of a living person.',
+      rightsLabel: 'Archive rights cleared',
+      provenanceLabel: 'Diocesan archive gift 1890'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => ingestMemberManuscriptWork(DB, ownerReady, {
+      requestId: 'journey-mss-wrk-0000007',
+      publicSlug: 'autonomous-codex-jrny',
+      title: 'Autonomous theology is refused.',
+      rightsLabel: 'Archive rights cleared',
+      provenanceLabel: 'Diocesan archive gift 1890',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberManuscriptWork(DB, buyer, 'mss-wrk-missing-work-0000002'),
     (error) => error.status === 404
   );
 });

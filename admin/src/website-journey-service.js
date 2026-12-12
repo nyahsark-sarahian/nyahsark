@@ -341,6 +341,13 @@ import {
   submitFacilitiesMaintenanceReport,
   transitionFacilitiesWorkOrder
 } from './church-facilities-management-service.js';
+import {
+  captureManuscriptPage,
+  createManuscriptTranslation,
+  ingestManuscriptWork,
+  recordManuscriptTranscription,
+  verifyManuscriptTranscription
+} from './historical-manuscript-transcription-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5508,6 +5515,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/vocation-resources', title: 'Catholic vocation resources', permission: 'app:vocation:read'});
   cards.push({href: '/app/adoration-scheduler', title: 'Eucharistic adoration scheduler', permission: 'app:adoration:read'});
   cards.push({href: '/app/facilities-management', title: 'Church facilities management', permission: 'app:facilities:read'});
+  cards.push({href: '/app/manuscript-transcription', title: 'Historical manuscript transcription', permission: 'app:manuscript:read'});
   return cards;
 }
 
@@ -18529,4 +18537,286 @@ export async function ingestMemberFacilitiesReading(database, principal, input) 
     humanReviewed: input?.humanReviewed ?? input?.human_reviewed
   }, memberActor(principal));
   return {...mapFacilitiesReading(result, {includeValue: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+const MANUSCRIPT_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function manuscriptIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function manuscriptFlags() {
+  return {
+    source_altered: false,
+    machine_suggestion_only: true,
+    vault_bytes: false,
+    live_email: false,
+    emergency_dispatch: false,
+    autonomous_theology: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectManuscriptAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot author an authoritative transcription or translation');
+  }
+  if (input?.sourceAltered === true || input?.source_altered === true) {
+    fail(400, 'Source manuscripts must not be altered');
+  }
+  if (input?.illegibleClaim === true || input?.illegible_claim === true) {
+    fail(400, 'Translations must not claim text where the source is illegible');
+  }
+  const texts = [
+    input?.title, input?.diplomaticText, input?.diplomatic_text, input?.normalizedText,
+    input?.normalized_text, input?.translationText, input?.translation_text
+  ];
+  if (texts.some((value) => typeof value === 'string' && MANUSCRIPT_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapManuscriptWork(row, {includeProvenance = false} = {}) {
+  const mapped = {
+    manuscript_id: row.manuscript_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    rights_label: row.rights_label,
+    status: row.status,
+    ...manuscriptFlags()
+  };
+  if (includeProvenance) mapped.provenance_label = row.provenance_label;
+  return mapped;
+}
+
+function mapManuscriptPage(row, {includeHash = false} = {}) {
+  const mapped = {
+    page_id: row.page_id || row.id,
+    manuscript_id: row.manuscript_id,
+    page_order: row.page_order,
+    color_label: row.color_label,
+    scale_label: row.scale_label,
+    status: row.status,
+    ...manuscriptFlags()
+  };
+  if (includeHash) mapped.image_hash = row.image_hash;
+  return mapped;
+}
+
+function mapManuscriptTranscription(row, {includeText = false} = {}) {
+  const mapped = {
+    transcription_id: row.transcription_id || row.id,
+    page_id: row.page_id,
+    machine_suggestion_only: true,
+    human_verified: Boolean(row.human_verified),
+    status: row.status,
+    ...manuscriptFlags()
+  };
+  if (includeText) {
+    mapped.diplomatic_text = row.diplomatic_text;
+    mapped.normalized_text = row.normalized_text;
+    mapped.uncertainty_note = row.uncertainty_note;
+  }
+  return mapped;
+}
+
+function mapManuscriptTranslation(row, {includeText = false} = {}) {
+  const mapped = {
+    translation_id: row.translation_id || row.id,
+    transcription_id: row.transcription_id,
+    language_label: row.language_label,
+    illegible_claim: false,
+    human_reviewed: true,
+    status: row.status,
+    ...manuscriptFlags()
+  };
+  if (includeText) {
+    mapped.translation_text = row.translation_text;
+    mapped.uncertainty_note = row.uncertainty_note;
+  }
+  return mapped;
+}
+
+async function manuscriptList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberManuscriptWorks(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await manuscriptList(database,
+    `SELECT id,public_slug,title,rights_label,status FROM manuscript_works WHERE status IN ('INGESTING','QC','READY') ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapManuscriptWork(row));
+  return {state: items.length ? 'ready' : 'empty', can_curate: manuscriptIsOwner(principal), ...manuscriptFlags(), items};
+}
+
+export async function getMemberManuscriptWork(database, principal, manuscriptId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,rights_label,provenance_label,source_altered,status FROM manuscript_works WHERE id=? AND status IN ('INGESTING','QC','READY')`
+  ).bind(idValue(manuscriptId, 'Manuscript')).first();
+  if (!row) fail(404, 'Manuscript not found');
+  return {state: 'ready', ...mapManuscriptWork(row, {includeProvenance: true})};
+}
+
+export async function ingestMemberManuscriptWork(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:curate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectManuscriptAutonomy(input);
+  const result = await ingestManuscriptWork(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    rightsLabel: input?.rightsLabel || input?.rights_label,
+    provenanceLabel: input?.provenanceLabel || input?.provenance_label,
+    sourceAltered: input?.sourceAltered ?? input?.source_altered
+  }, memberActor(principal));
+  return {...mapManuscriptWork(result, {includeProvenance: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberManuscriptPages(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await manuscriptList(database,
+    `SELECT id,manuscript_id,page_order,color_label,scale_label,status FROM manuscript_pages WHERE status<>'QC_FAILED' ORDER BY page_order ASC,id ASC LIMIT 20`
+  )).map((row) => mapManuscriptPage(row));
+  return {state: items.length ? 'ready' : 'empty', can_curate: manuscriptIsOwner(principal), ...manuscriptFlags(), items};
+}
+
+export async function getMemberManuscriptPage(database, principal, pageId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,manuscript_id,page_order,color_label,scale_label,image_hash,status FROM manuscript_pages WHERE id=? AND status<>'QC_FAILED'`
+  ).bind(idValue(pageId, 'Page')).first();
+  if (!row) fail(404, 'Manuscript page not found');
+  return {state: 'ready', ...mapManuscriptPage(row, {includeHash: true})};
+}
+
+export async function captureMemberManuscriptPage(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:curate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectManuscriptAutonomy(input);
+  const result = await captureManuscriptPage(database, {
+    requestId: input?.requestId,
+    manuscriptId: input?.manuscriptId || input?.manuscript_id,
+    pageOrder: input?.pageOrder ?? input?.page_order,
+    colorLabel: input?.colorLabel || input?.color_label,
+    scaleLabel: input?.scaleLabel || input?.scale_label,
+    imageHash: input?.imageHash || input?.image_hash
+  }, memberActor(principal));
+  return {...mapManuscriptPage(result, {includeHash: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberManuscriptTranscriptions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:read');
+  rejectHebrewStorefront(storefrontKey);
+  const sql = manuscriptIsOwner(principal)
+    ? `SELECT id,page_id,human_verified,status FROM manuscript_transcriptions ORDER BY created_at DESC,id ASC LIMIT 20`
+    : `SELECT id,page_id,human_verified,status FROM manuscript_transcriptions WHERE status='VERIFIED' ORDER BY created_at DESC,id ASC LIMIT 20`;
+  const items = (await manuscriptList(database, sql)).map((row) => mapManuscriptTranscription(row));
+  return {state: items.length ? 'ready' : 'empty', can_curate: manuscriptIsOwner(principal), ...manuscriptFlags(), items};
+}
+
+export async function getMemberManuscriptTranscription(database, principal, transcriptionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = manuscriptIsOwner(principal)
+    ? await database.prepare(
+      `SELECT id,page_id,diplomatic_text,normalized_text,uncertainty_note,human_verified,status FROM manuscript_transcriptions WHERE id=?`
+    ).bind(idValue(transcriptionId, 'Transcription')).first()
+    : await database.prepare(
+      `SELECT id,page_id,diplomatic_text,normalized_text,uncertainty_note,human_verified,status FROM manuscript_transcriptions WHERE id=? AND status='VERIFIED'`
+    ).bind(idValue(transcriptionId, 'Transcription')).first();
+  if (!row) fail(404, 'Transcription not found');
+  return {state: 'ready', ...mapManuscriptTranscription(row, {includeText: true})};
+}
+
+export async function recordMemberManuscriptTranscription(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:curate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectManuscriptAutonomy(input);
+  const result = await recordManuscriptTranscription(database, {
+    requestId: input?.requestId,
+    pageId: input?.pageId || input?.page_id,
+    diplomaticText: input?.diplomaticText || input?.diplomatic_text,
+    normalizedText: input?.normalizedText || input?.normalized_text,
+    uncertaintyNote: input?.uncertaintyNote || input?.uncertainty_note,
+    machineSuggestionOnly: input?.machineSuggestionOnly ?? input?.machine_suggestion_only
+  }, memberActor(principal));
+  return {...mapManuscriptTranscription(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function verifyMemberManuscriptTranscription(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:curate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectManuscriptAutonomy(input);
+  const result = await verifyManuscriptTranscription(database, {
+    requestId: input?.requestId,
+    transcriptionId: input?.transcriptionId || input?.transcription_id,
+    humanVerified: input?.humanVerified ?? input?.human_verified
+  }, memberActor(principal));
+  return {...mapManuscriptTranscription(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberManuscriptTranslations(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await manuscriptList(database,
+    `SELECT id,transcription_id,language_label,human_reviewed,status FROM manuscript_translations WHERE status='REVIEWED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapManuscriptTranslation(row));
+  return {state: items.length ? 'ready' : 'empty', can_curate: manuscriptIsOwner(principal), ...manuscriptFlags(), items};
+}
+
+export async function getMemberManuscriptTranslation(database, principal, translationId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,transcription_id,language_label,translation_text,uncertainty_note,human_reviewed,status FROM manuscript_translations WHERE id=? AND status='REVIEWED'`
+  ).bind(idValue(translationId, 'Translation')).first();
+  if (!row) fail(404, 'Translation not found');
+  return {state: 'ready', ...mapManuscriptTranslation(row, {includeText: true})};
+}
+
+export async function createMemberManuscriptTranslation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:manuscript:curate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectManuscriptAutonomy(input);
+  const result = await createManuscriptTranslation(database, {
+    requestId: input?.requestId,
+    transcriptionId: input?.transcriptionId || input?.transcription_id,
+    languageLabel: input?.languageLabel || input?.language_label,
+    translationText: input?.translationText || input?.translation_text,
+    uncertaintyNote: input?.uncertaintyNote || input?.uncertainty_note,
+    illegibleClaim: input?.illegibleClaim ?? input?.illegible_claim,
+    humanReviewed: input?.humanReviewed ?? input?.human_reviewed
+  }, memberActor(principal));
+  return {...mapManuscriptTranslation(result, {includeText: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

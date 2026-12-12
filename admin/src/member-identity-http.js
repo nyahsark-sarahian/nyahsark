@@ -699,6 +699,19 @@ import {
   registerMemberFacilitiesMeter,
   submitMemberFacilitiesReport,
   transitionMemberFacilitiesWorkOrder,
+  captureMemberManuscriptPage,
+  createMemberManuscriptTranslation,
+  getMemberManuscriptPage,
+  getMemberManuscriptTranscription,
+  getMemberManuscriptTranslation,
+  getMemberManuscriptWork,
+  ingestMemberManuscriptWork,
+  listMemberManuscriptPages,
+  listMemberManuscriptTranscriptions,
+  listMemberManuscriptTranslations,
+  listMemberManuscriptWorks,
+  recordMemberManuscriptTranscription,
+  verifyMemberManuscriptTranscription,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -1232,7 +1245,16 @@ const MEMBER_PATHS = new Set([
   '/api/app/facilities-management/meters',
   '/api/app/facilities-management/meter',
   '/api/app/facilities-management/readings',
-  '/api/app/facilities-management/reading'
+  '/api/app/facilities-management/reading',
+  '/api/app/manuscript-transcription/works',
+  '/api/app/manuscript-transcription/work',
+  '/api/app/manuscript-transcription/pages',
+  '/api/app/manuscript-transcription/page',
+  '/api/app/manuscript-transcription/transcriptions',
+  '/api/app/manuscript-transcription/transcription',
+  '/api/app/manuscript-transcription/verify',
+  '/api/app/manuscript-transcription/translations',
+  '/api/app/manuscript-transcription/translation'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1523,7 +1545,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/facilities-management/work-order',
   '/api/app/facilities-management/transition',
   '/api/app/facilities-management/meter',
-  '/api/app/facilities-management/reading'
+  '/api/app/facilities-management/reading',
+  '/api/app/manuscript-transcription/work',
+  '/api/app/manuscript-transcription/page',
+  '/api/app/manuscript-transcription/transcription',
+  '/api/app/manuscript-transcription/translation'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1751,7 +1777,11 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/facilities-management/work-order',
   '/api/app/facilities-management/transition',
   '/api/app/facilities-management/meter',
-  '/api/app/facilities-management/reading'
+  '/api/app/facilities-management/reading',
+  '/api/app/manuscript-transcription/work',
+  '/api/app/manuscript-transcription/page',
+  '/api/app/manuscript-transcription/transcription',
+  '/api/app/manuscript-transcription/translation'
 ]);
 
 function equalSecret(provided, expected) {
@@ -9108,6 +9138,117 @@ async function dispatchMember(request, env, url) {
     const result = await ingestMemberFacilitiesReading(env.DB, principal, {
       requestId: body.request_id, meterId: body.meter_id, readingValue: body.reading_value,
       qualityLabel: body.quality_label, anomalyFlagged: body.anomaly_flagged,
+      humanReviewed: body.human_reviewed, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/manuscript-transcription/works') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberManuscriptWorks(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/manuscript-transcription/work') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberManuscriptWork(
+      env.DB, principal, url.searchParams.get('manuscript_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/manuscript-transcription/works') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await ingestMemberManuscriptWork(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      rightsLabel: body.rights_label, provenanceLabel: body.provenance_label,
+      sourceAltered: body.source_altered, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/manuscript-transcription/pages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberManuscriptPages(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/manuscript-transcription/page') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberManuscriptPage(
+      env.DB, principal, url.searchParams.get('page_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/manuscript-transcription/pages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await captureMemberManuscriptPage(env.DB, principal, {
+      requestId: body.request_id, manuscriptId: body.manuscript_id, pageOrder: body.page_order,
+      colorLabel: body.color_label, scaleLabel: body.scale_label, imageHash: body.image_hash,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/manuscript-transcription/transcriptions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberManuscriptTranscriptions(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/manuscript-transcription/transcription') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberManuscriptTranscription(
+      env.DB, principal, url.searchParams.get('transcription_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/manuscript-transcription/transcriptions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberManuscriptTranscription(env.DB, principal, {
+      requestId: body.request_id, pageId: body.page_id, diplomaticText: body.diplomatic_text,
+      normalizedText: body.normalized_text, uncertaintyNote: body.uncertainty_note,
+      machineSuggestionOnly: body.machine_suggestion_only, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/manuscript-transcription/verify') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await verifyMemberManuscriptTranscription(env.DB, principal, {
+      requestId: body.request_id, transcriptionId: body.transcription_id,
+      humanVerified: body.human_verified, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/manuscript-transcription/translations') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberManuscriptTranslations(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/manuscript-transcription/translation') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberManuscriptTranslation(
+      env.DB, principal, url.searchParams.get('translation_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/manuscript-transcription/translations') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberManuscriptTranslation(env.DB, principal, {
+      requestId: body.request_id, transcriptionId: body.transcription_id,
+      languageLabel: body.language_label, translationText: body.translation_text,
+      uncertaintyNote: body.uncertainty_note, illegibleClaim: body.illegible_claim,
       humanReviewed: body.human_reviewed, autonomous: body.autonomous, photo: body.photo,
       image: body.image, file: body.file, object_key: body.object_key,
       storefrontKey: body.storefront_key || body.storefront

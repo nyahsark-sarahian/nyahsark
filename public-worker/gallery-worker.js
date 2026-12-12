@@ -596,6 +596,15 @@ function publicRoute(pathname, method) {
       '/api/app/facilities-management/meter': ['GET'],
       '/api/app/facilities-management/readings': ['GET', 'POST'],
       '/api/app/facilities-management/reading': ['GET'],
+      '/api/app/manuscript-transcription/works': ['GET', 'POST'],
+      '/api/app/manuscript-transcription/work': ['GET'],
+      '/api/app/manuscript-transcription/pages': ['GET', 'POST'],
+      '/api/app/manuscript-transcription/page': ['GET'],
+      '/api/app/manuscript-transcription/transcriptions': ['GET', 'POST'],
+      '/api/app/manuscript-transcription/transcription': ['GET'],
+      '/api/app/manuscript-transcription/verify': ['POST'],
+      '/api/app/manuscript-transcription/translations': ['GET', 'POST'],
+      '/api/app/manuscript-transcription/translation': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1233,7 +1242,11 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/facilities-management/work-order',
       '/api/app/facilities-management/transition',
       '/api/app/facilities-management/meter',
-      '/api/app/facilities-management/reading'
+      '/api/app/facilities-management/reading',
+      '/api/app/manuscript-transcription/work',
+      '/api/app/manuscript-transcription/page',
+      '/api/app/manuscript-transcription/transcription',
+      '/api/app/manuscript-transcription/translation'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3456,7 +3469,11 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/facilities-management/work-order': 'work_order_id',
     '/api/app/facilities-management/transition': 'transition_id',
     '/api/app/facilities-management/meter': 'meter_id',
-    '/api/app/facilities-management/reading': 'reading_id'
+    '/api/app/facilities-management/reading': 'reading_id',
+    '/api/app/manuscript-transcription/work': 'manuscript_id',
+    '/api/app/manuscript-transcription/page': 'page_id',
+    '/api/app/manuscript-transcription/transcription': 'transcription_id',
+    '/api/app/manuscript-transcription/translation': 'translation_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

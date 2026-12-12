@@ -688,6 +688,21 @@ import {
   requestMemberAdorationSubstitute,
   reserveMemberAdorationHour,
   setMemberAdorationPreference,
+  getMemberFacilitiesMeter,
+  getMemberFacilitiesReading,
+  getMemberFacilitiesReport,
+  getMemberFacilitiesTransition,
+  getMemberFacilitiesWorkOrder,
+  ingestMemberFacilitiesReading,
+  listMemberFacilitiesMeters,
+  listMemberFacilitiesReadings,
+  listMemberFacilitiesReports,
+  listMemberFacilitiesTransitions,
+  listMemberFacilitiesWorkOrders,
+  openMemberFacilitiesWorkOrder,
+  registerMemberFacilitiesMeter,
+  submitMemberFacilitiesReport,
+  transitionMemberFacilitiesWorkOrder,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -11105,6 +11120,253 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberAdorationSchedule(DB, buyer, 'ado-sch-missing-hour-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantFacilitiesReports = await listMemberFacilitiesReports(DB, buyer);
+  assert.equal(vacantFacilitiesReports.state, 'empty');
+  assert.equal(vacantFacilitiesReports.emergency_dispatch, false);
+  assert.equal(vacantFacilitiesReports.surveillance_or_control, false);
+  assert.equal(vacantFacilitiesReports.live_email, false);
+  assert.equal(vacantFacilitiesReports.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  const facilitiesReportJrny = await submitMemberFacilitiesReport(DB, buyer, {
+    requestId: 'journey-fac-rpt-0000001',
+    publicSlug: 'boiler-leak-jrny',
+    siteLabel: 'Parish hall',
+    assetLabel: 'Boiler',
+    categoryLabel: 'Plumbing',
+    descriptionText: 'Visible drip near valve',
+    urgencyLabel: 'High',
+    safetyNotice: 'Human triage required. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+  });
+  assert.equal(facilitiesReportJrny.status, 'SUBMITTED');
+  assert.equal(facilitiesReportJrny.human_triage_required, true);
+  assert.equal(facilitiesReportJrny.emergency_dispatch, false);
+  assert.match(facilitiesReportJrny.report_id, /^fac-rpt-/);
+  const replayedFacilitiesReport = await submitMemberFacilitiesReport(DB, buyer, {
+    requestId: 'journey-fac-rpt-0000001',
+    publicSlug: 'boiler-leak-jrny',
+    siteLabel: 'Parish hall',
+    assetLabel: 'Boiler',
+    categoryLabel: 'Plumbing',
+    descriptionText: 'Visible drip near valve',
+    urgencyLabel: 'High',
+    safetyNotice: 'Human triage required. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+  });
+  assert.equal(replayedFacilitiesReport.idempotent, true);
+  const facilitiesReportDetail = await getMemberFacilitiesReport(DB, buyer, facilitiesReportJrny.report_id);
+  assert.equal(facilitiesReportDetail.description_text, 'Visible drip near valve');
+  assert.equal('description_text' in (await listMemberFacilitiesReports(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => getMemberFacilitiesReport(DB, contributor, facilitiesReportJrny.report_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => openMemberFacilitiesWorkOrder(DB, buyer, {
+      requestId: 'journey-fac-wo-0000003',
+      reportId: facilitiesReportJrny.report_id,
+      assigneeLabel: 'Vendor A',
+      estimateLabel: '2 hours',
+      partsLabel: 'Gasket kit',
+      authorizationApproved: true
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => openMemberFacilitiesWorkOrder(DB, ownerReady, {
+      requestId: 'journey-fac-wo-0000002',
+      reportId: facilitiesReportJrny.report_id,
+      assigneeLabel: 'Vendor A',
+      estimateLabel: '2 hours',
+      partsLabel: 'Gasket kit',
+      authorizationApproved: false
+    }),
+    (error) => error.status === 400
+  );
+  const facilitiesWorkOrderJrny = await openMemberFacilitiesWorkOrder(DB, ownerReady, {
+    requestId: 'journey-fac-wo-0000001',
+    reportId: facilitiesReportJrny.report_id,
+    assigneeLabel: 'Vendor A',
+    estimateLabel: '2 hours',
+    partsLabel: 'Gasket kit',
+    authorizationApproved: true
+  });
+  assert.equal(facilitiesWorkOrderJrny.status, 'OPEN');
+  assert.equal(facilitiesWorkOrderJrny.authorization_approved, true);
+  assert.match(facilitiesWorkOrderJrny.work_order_id, /^fac-wo-/);
+  const replayedFacilitiesWorkOrder = await openMemberFacilitiesWorkOrder(DB, ownerReady, {
+    requestId: 'journey-fac-wo-0000001',
+    reportId: facilitiesReportJrny.report_id,
+    assigneeLabel: 'Vendor A',
+    estimateLabel: '2 hours',
+    partsLabel: 'Gasket kit',
+    authorizationApproved: true
+  });
+  assert.equal(replayedFacilitiesWorkOrder.idempotent, true);
+  const facilitiesWorkOrderDetail = await getMemberFacilitiesWorkOrder(DB, buyer, facilitiesWorkOrderJrny.work_order_id);
+  assert.equal(facilitiesWorkOrderDetail.parts_label, 'Gasket kit');
+  assert.equal('parts_label' in (await listMemberFacilitiesWorkOrders(DB, buyer)).items[0], false);
+  const facilitiesTransitionJrny = await transitionMemberFacilitiesWorkOrder(DB, ownerReady, {
+    requestId: 'journey-fac-trn-0000001',
+    workOrderId: facilitiesWorkOrderJrny.work_order_id,
+    toStatus: 'IN_PROGRESS',
+    noteText: 'Vendor on site'
+  });
+  assert.equal(facilitiesTransitionJrny.to_status, 'IN_PROGRESS');
+  assert.match(facilitiesTransitionJrny.transition_id, /^fac-trn-/);
+  const facilitiesTransitionDetail = await getMemberFacilitiesTransition(DB, buyer, facilitiesTransitionJrny.transition_id);
+  assert.equal(facilitiesTransitionDetail.note_text, 'Vendor on site');
+  assert.equal('note_text' in (await listMemberFacilitiesTransitions(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => transitionMemberFacilitiesWorkOrder(DB, buyer, {
+      requestId: 'journey-fac-trn-0000003',
+      workOrderId: facilitiesWorkOrderJrny.work_order_id,
+      toStatus: 'INSPECTING',
+      noteText: 'Buyer cannot transition'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => registerMemberFacilitiesMeter(DB, buyer, {
+      requestId: 'journey-fac-mtr-0000003',
+      publicSlug: 'buyer-meter-jrny',
+      meterLabel: 'Buyer meter',
+      sourceLabel: 'Utility feed',
+      intervalLabel: 'hourly',
+      baselineLabel: '2025 average'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => registerMemberFacilitiesMeter(DB, ownerReady, {
+      requestId: 'journey-fac-mtr-0000002',
+      publicSlug: 'surveillance-meter-jrny',
+      meterLabel: 'Hall electric',
+      sourceLabel: 'Utility feed',
+      intervalLabel: 'hourly',
+      baselineLabel: '2025 average',
+      surveillanceOrControl: true
+    }),
+    (error) => error.status === 400
+  );
+  const facilitiesMeterJrny = await registerMemberFacilitiesMeter(DB, ownerReady, {
+    requestId: 'journey-fac-mtr-0000001',
+    publicSlug: 'hall-electric-jrny',
+    meterLabel: 'Hall electric',
+    sourceLabel: 'Utility feed',
+    intervalLabel: 'hourly',
+    baselineLabel: '2025 average'
+  });
+  assert.equal(facilitiesMeterJrny.status, 'ACTIVE');
+  assert.equal(facilitiesMeterJrny.surveillance_or_control, false);
+  assert.match(facilitiesMeterJrny.meter_id, /^fac-mtr-/);
+  const replayedFacilitiesMeter = await registerMemberFacilitiesMeter(DB, ownerReady, {
+    requestId: 'journey-fac-mtr-0000001',
+    publicSlug: 'hall-electric-jrny',
+    meterLabel: 'Hall electric',
+    sourceLabel: 'Utility feed',
+    intervalLabel: 'hourly',
+    baselineLabel: '2025 average'
+  });
+  assert.equal(replayedFacilitiesMeter.idempotent, true);
+  const facilitiesMeterDetail = await getMemberFacilitiesMeter(DB, buyer, facilitiesMeterJrny.meter_id);
+  assert.equal(facilitiesMeterDetail.baseline_label, '2025 average');
+  assert.equal('baseline_label' in (await listMemberFacilitiesMeters(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => ingestMemberFacilitiesReading(DB, buyer, {
+      requestId: 'journey-fac-rdg-0000003',
+      meterId: facilitiesMeterJrny.meter_id,
+      readingValue: '120',
+      qualityLabel: 'valid'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => ingestMemberFacilitiesReading(DB, ownerReady, {
+      requestId: 'journey-fac-rdg-0000002',
+      meterId: facilitiesMeterJrny.meter_id,
+      readingValue: '9999',
+      qualityLabel: 'valid',
+      anomalyFlagged: true,
+      humanReviewed: false
+    }),
+    (error) => error.status === 400
+  );
+  const facilitiesReadingJrny = await ingestMemberFacilitiesReading(DB, ownerReady, {
+    requestId: 'journey-fac-rdg-0000001',
+    meterId: facilitiesMeterJrny.meter_id,
+    readingValue: '120',
+    qualityLabel: 'valid'
+  });
+  assert.equal(facilitiesReadingJrny.status, 'RECORDED');
+  assert.equal(facilitiesReadingJrny.anomaly_flagged, false);
+  assert.match(facilitiesReadingJrny.reading_id, /^fac-rdg-/);
+  const replayedFacilitiesReading = await ingestMemberFacilitiesReading(DB, ownerReady, {
+    requestId: 'journey-fac-rdg-0000001',
+    meterId: facilitiesMeterJrny.meter_id,
+    readingValue: '120',
+    qualityLabel: 'valid'
+  });
+  assert.equal(replayedFacilitiesReading.idempotent, true);
+  const facilitiesReadingDetail = await getMemberFacilitiesReading(DB, ownerReady, facilitiesReadingJrny.reading_id);
+  assert.equal(facilitiesReadingDetail.reading_value, '120');
+  assert.equal('reading_value' in (await listMemberFacilitiesReadings(DB, ownerReady)).items[0], false);
+  await assert.rejects(
+    () => getMemberFacilitiesReading(DB, buyer, facilitiesReadingJrny.reading_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => submitMemberFacilitiesReport(DB, buyer, {
+      requestId: 'journey-fac-rpt-0000004',
+      publicSlug: 'photo-report-jrny',
+      siteLabel: 'Parish hall',
+      assetLabel: 'Boiler',
+      categoryLabel: 'Plumbing',
+      descriptionText: 'Photo is refused',
+      urgencyLabel: 'High',
+      photo: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberFacilitiesReport(DB, buyer, {
+      requestId: 'journey-fac-rpt-0000005',
+      publicSlug: 'hebrew-report-jrny',
+      siteLabel: 'Parish hall',
+      assetLabel: 'Boiler',
+      categoryLabel: 'Plumbing',
+      descriptionText: 'Hebrew is refused',
+      urgencyLabel: 'High',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => submitMemberFacilitiesReport(DB, buyer, {
+      requestId: 'journey-fac-rpt-0000006',
+      publicSlug: 'confession-report-jrny',
+      siteLabel: 'Parish hall',
+      assetLabel: 'Boiler',
+      categoryLabel: 'Plumbing',
+      descriptionText: 'This records a confession of a living person.',
+      urgencyLabel: 'High'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberFacilitiesReport(DB, buyer, {
+      requestId: 'journey-fac-rpt-0000007',
+      publicSlug: 'autonomous-report-jrny',
+      siteLabel: 'Parish hall',
+      assetLabel: 'Boiler',
+      categoryLabel: 'Plumbing',
+      descriptionText: 'Autonomous theology is refused.',
+      urgencyLabel: 'High',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFacilitiesReport(DB, buyer, 'fac-rpt-missing-report-00002'),
     (error) => error.status === 404
   );
 });

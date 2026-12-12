@@ -684,6 +684,21 @@ import {
   requestMemberAdorationSubstitute,
   reserveMemberAdorationHour,
   setMemberAdorationPreference,
+  getMemberFacilitiesMeter,
+  getMemberFacilitiesReading,
+  getMemberFacilitiesReport,
+  getMemberFacilitiesTransition,
+  getMemberFacilitiesWorkOrder,
+  ingestMemberFacilitiesReading,
+  listMemberFacilitiesMeters,
+  listMemberFacilitiesReadings,
+  listMemberFacilitiesReports,
+  listMemberFacilitiesTransitions,
+  listMemberFacilitiesWorkOrders,
+  openMemberFacilitiesWorkOrder,
+  registerMemberFacilitiesMeter,
+  submitMemberFacilitiesReport,
+  transitionMemberFacilitiesWorkOrder,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -1207,7 +1222,17 @@ const MEMBER_PATHS = new Set([
   '/api/app/adoration-scheduler/substitutes',
   '/api/app/adoration-scheduler/substitute',
   '/api/app/adoration-scheduler/offers',
-  '/api/app/adoration-scheduler/offer'
+  '/api/app/adoration-scheduler/offer',
+  '/api/app/facilities-management/reports',
+  '/api/app/facilities-management/report',
+  '/api/app/facilities-management/work-orders',
+  '/api/app/facilities-management/work-order',
+  '/api/app/facilities-management/transitions',
+  '/api/app/facilities-management/transition',
+  '/api/app/facilities-management/meters',
+  '/api/app/facilities-management/meter',
+  '/api/app/facilities-management/readings',
+  '/api/app/facilities-management/reading'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1493,7 +1518,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/adoration-scheduler/preference',
   '/api/app/adoration-scheduler/reminder',
   '/api/app/adoration-scheduler/substitute',
-  '/api/app/adoration-scheduler/offer'
+  '/api/app/adoration-scheduler/offer',
+  '/api/app/facilities-management/report',
+  '/api/app/facilities-management/work-order',
+  '/api/app/facilities-management/transition',
+  '/api/app/facilities-management/meter',
+  '/api/app/facilities-management/reading'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1716,7 +1746,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/adoration-scheduler/preference',
   '/api/app/adoration-scheduler/reminder',
   '/api/app/adoration-scheduler/substitute',
-  '/api/app/adoration-scheduler/offer'
+  '/api/app/adoration-scheduler/offer',
+  '/api/app/facilities-management/report',
+  '/api/app/facilities-management/work-order',
+  '/api/app/facilities-management/transition',
+  '/api/app/facilities-management/meter',
+  '/api/app/facilities-management/reading'
 ]);
 
 function equalSecret(provided, expected) {
@@ -8952,6 +8987,130 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id, substituteRequestId: body.substitute_request_id,
       autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/facilities-management/reports') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFacilitiesReports(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/facilities-management/report') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFacilitiesReport(
+      env.DB, principal, url.searchParams.get('report_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/facilities-management/reports') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberFacilitiesReport(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, siteLabel: body.site_label,
+      assetLabel: body.asset_label, categoryLabel: body.category_label,
+      descriptionText: body.description_text, urgencyLabel: body.urgency_label,
+      safetyNotice: body.safety_notice, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/facilities-management/work-orders') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFacilitiesWorkOrders(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/facilities-management/work-order') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFacilitiesWorkOrder(
+      env.DB, principal, url.searchParams.get('work_order_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/facilities-management/work-orders') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberFacilitiesWorkOrder(env.DB, principal, {
+      requestId: body.request_id, reportId: body.report_id, assigneeLabel: body.assignee_label,
+      estimateLabel: body.estimate_label, partsLabel: body.parts_label,
+      inspectionEvidence: body.inspection_evidence, authorizationApproved: body.authorization_approved,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/facilities-management/transitions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFacilitiesTransitions(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/facilities-management/transition') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFacilitiesTransition(
+      env.DB, principal, url.searchParams.get('transition_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/facilities-management/transitions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await transitionMemberFacilitiesWorkOrder(env.DB, principal, {
+      requestId: body.request_id, workOrderId: body.work_order_id, toStatus: body.to_status,
+      noteText: body.note_text, autonomous: body.autonomous, photo: body.photo, image: body.image,
+      file: body.file, object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/facilities-management/meters') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFacilitiesMeters(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/facilities-management/meter') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFacilitiesMeter(
+      env.DB, principal, url.searchParams.get('meter_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/facilities-management/meters') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberFacilitiesMeter(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, meterLabel: body.meter_label,
+      sourceLabel: body.source_label, intervalLabel: body.interval_label,
+      baselineLabel: body.baseline_label, surveillanceOrControl: body.surveillance_or_control,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/facilities-management/readings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFacilitiesReadings(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/facilities-management/reading') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFacilitiesReading(
+      env.DB, principal, url.searchParams.get('reading_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/facilities-management/readings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await ingestMemberFacilitiesReading(env.DB, principal, {
+      requestId: body.request_id, meterId: body.meter_id, readingValue: body.reading_value,
+      qualityLabel: body.quality_label, anomalyFlagged: body.anomaly_flagged,
+      humanReviewed: body.human_reviewed, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

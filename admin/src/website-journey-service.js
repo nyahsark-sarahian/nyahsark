@@ -334,6 +334,13 @@ import {
   reserveAdorationHour,
   setAdorationReminderPreference
 } from './eucharistic-adoration-scheduler-service.js';
+import {
+  ingestFacilitiesMeterReading,
+  openFacilitiesWorkOrder,
+  registerFacilitiesMeter,
+  submitFacilitiesMaintenanceReport,
+  transitionFacilitiesWorkOrder
+} from './church-facilities-management-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5500,6 +5507,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/evangelization', title: 'Catholic evangelization', permission: 'app:evangel:read'});
   cards.push({href: '/app/vocation-resources', title: 'Catholic vocation resources', permission: 'app:vocation:read'});
   cards.push({href: '/app/adoration-scheduler', title: 'Eucharistic adoration scheduler', permission: 'app:adoration:read'});
+  cards.push({href: '/app/facilities-management', title: 'Church facilities management', permission: 'app:facilities:read'});
   return cards;
 }
 
@@ -18171,4 +18179,354 @@ export async function acceptMemberAdorationSubstitute(database, principal, input
     substituteRequestId: input?.substituteRequestId || input?.substitute_request_id
   }, memberActor(principal));
   return {...mapAdorationOffer(result, {includeRequest: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+const FACILITIES_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function facilitiesIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function facilitiesFlags() {
+  return {
+    emergency_dispatch: false,
+    live_email: false,
+    surveillance_or_control: false,
+    autonomous_theology: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectFacilitiesAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot author doctrine or safety decisions');
+  }
+  if (input?.emergencyDispatch === true || input?.emergency_dispatch === true) {
+    fail(400, 'Emergency dispatch is unavailable');
+  }
+  if (input?.surveillanceOrControl === true || input?.surveillance_or_control === true) {
+    fail(400, 'Facility meters must not enable surveillance or control');
+  }
+  const texts = [
+    input?.descriptionText, input?.description_text, input?.siteLabel, input?.site_label,
+    input?.noteText, input?.note_text, input?.meterLabel, input?.meter_label
+  ];
+  if (texts.some((value) => typeof value === 'string' && FACILITIES_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapFacilitiesReport(row, {includeDescription = false} = {}) {
+  const mapped = {
+    report_id: row.report_id || row.id,
+    public_slug: row.public_slug,
+    site_label: row.site_label,
+    category_label: row.category_label,
+    urgency_label: row.urgency_label,
+    status: row.status,
+    human_triage_required: true,
+    self: true,
+    ...facilitiesFlags()
+  };
+  if (includeDescription) {
+    mapped.asset_label = row.asset_label;
+    mapped.description_text = row.description_text;
+    mapped.safety_notice = row.safety_notice;
+  }
+  return mapped;
+}
+
+function mapFacilitiesWorkOrder(row, {includeParts = false} = {}) {
+  const mapped = {
+    work_order_id: row.work_order_id || row.id,
+    report_id: row.report_id,
+    assignee_label: row.assignee_label,
+    authorization_approved: true,
+    status: row.status,
+    ...facilitiesFlags()
+  };
+  if (includeParts) {
+    mapped.estimate_label = row.estimate_label;
+    mapped.parts_label = row.parts_label;
+    mapped.inspection_evidence = row.inspection_evidence;
+  }
+  return mapped;
+}
+
+function mapFacilitiesTransition(row, {includeNote = false} = {}) {
+  const mapped = {
+    transition_id: row.transition_id || row.id,
+    work_order_id: row.work_order_id,
+    from_status: row.from_status,
+    to_status: row.to_status,
+    status: row.to_status || row.status,
+    ...facilitiesFlags()
+  };
+  if (includeNote) mapped.note_text = row.note_text;
+  return mapped;
+}
+
+function mapFacilitiesMeter(row, {includeBaseline = false} = {}) {
+  const mapped = {
+    meter_id: row.meter_id || row.id,
+    public_slug: row.public_slug,
+    meter_label: row.meter_label,
+    source_label: row.source_label,
+    interval_label: row.interval_label,
+    surveillance_or_control: false,
+    status: row.status,
+    ...facilitiesFlags()
+  };
+  if (includeBaseline) mapped.baseline_label = row.baseline_label;
+  return mapped;
+}
+
+function mapFacilitiesReading(row, {includeValue = false} = {}) {
+  const mapped = {
+    reading_id: row.reading_id || row.id,
+    meter_id: row.meter_id,
+    quality_label: row.quality_label,
+    anomaly_flagged: Boolean(row.anomaly_flagged),
+    human_reviewed: Boolean(row.human_reviewed),
+    status: row.status,
+    ...facilitiesFlags()
+  };
+  if (includeValue) mapped.reading_value = row.reading_value;
+  return mapped;
+}
+
+async function facilitiesList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberFacilitiesReports(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:read');
+  rejectHebrewStorefront(storefrontKey);
+  const sql = facilitiesIsOwner(principal)
+    ? `SELECT id,public_slug,site_label,category_label,urgency_label,status FROM facilities_maintenance_reports ORDER BY created_at DESC,id ASC LIMIT 20`
+    : `SELECT id,public_slug,site_label,category_label,urgency_label,status FROM facilities_maintenance_reports WHERE reporter_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`;
+  const items = (await facilitiesList(database, sql, facilitiesIsOwner(principal) ? [] : [principal.subject]))
+    .map((row) => mapFacilitiesReport(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: facilitiesIsOwner(principal), ...facilitiesFlags(), items};
+}
+
+export async function getMemberFacilitiesReport(database, principal, reportId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = facilitiesIsOwner(principal)
+    ? await database.prepare(
+      `SELECT id,public_slug,site_label,asset_label,category_label,description_text,urgency_label,safety_notice,status FROM facilities_maintenance_reports WHERE id=?`
+    ).bind(idValue(reportId, 'Report')).first()
+    : await database.prepare(
+      `SELECT id,public_slug,site_label,asset_label,category_label,description_text,urgency_label,safety_notice,status FROM facilities_maintenance_reports WHERE id=? AND reporter_subject=?`
+    ).bind(idValue(reportId, 'Report'), principal.subject).first();
+  if (!row) fail(404, 'Maintenance report not found');
+  return {state: 'ready', ...mapFacilitiesReport(row, {includeDescription: true})};
+}
+
+export async function submitMemberFacilitiesReport(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:report');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectFacilitiesAutonomy(input);
+  const result = await submitFacilitiesMaintenanceReport(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    siteLabel: input?.siteLabel || input?.site_label,
+    assetLabel: input?.assetLabel || input?.asset_label,
+    categoryLabel: input?.categoryLabel || input?.category_label,
+    descriptionText: input?.descriptionText || input?.description_text,
+    urgencyLabel: input?.urgencyLabel || input?.urgency_label,
+    safetyNotice: input?.safetyNotice || input?.safety_notice
+  }, memberActor(principal));
+  return {...mapFacilitiesReport(result, {includeDescription: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberFacilitiesWorkOrders(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:read');
+  rejectHebrewStorefront(storefrontKey);
+  const sql = facilitiesIsOwner(principal)
+    ? `SELECT id,report_id,assignee_label,status FROM facilities_work_orders ORDER BY created_at DESC,id ASC LIMIT 20`
+    : `SELECT w.id,w.report_id,w.assignee_label,w.status FROM facilities_work_orders w
+       JOIN facilities_maintenance_reports r ON r.id=w.report_id
+       WHERE r.reporter_subject=? ORDER BY w.created_at DESC,w.id ASC LIMIT 20`;
+  const items = (await facilitiesList(database, sql, facilitiesIsOwner(principal) ? [] : [principal.subject]))
+    .map((row) => mapFacilitiesWorkOrder(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: facilitiesIsOwner(principal), ...facilitiesFlags(), items};
+}
+
+export async function getMemberFacilitiesWorkOrder(database, principal, workOrderId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = facilitiesIsOwner(principal)
+    ? await database.prepare(
+      `SELECT id,report_id,assignee_label,estimate_label,parts_label,inspection_evidence,status FROM facilities_work_orders WHERE id=?`
+    ).bind(idValue(workOrderId, 'Work order')).first()
+    : await database.prepare(
+      `SELECT w.id,w.report_id,w.assignee_label,w.estimate_label,w.parts_label,w.inspection_evidence,w.status
+       FROM facilities_work_orders w JOIN facilities_maintenance_reports r ON r.id=w.report_id
+       WHERE w.id=? AND r.reporter_subject=?`
+    ).bind(idValue(workOrderId, 'Work order'), principal.subject).first();
+  if (!row) fail(404, 'Work order not found');
+  return {state: 'ready', ...mapFacilitiesWorkOrder(row, {includeParts: true})};
+}
+
+export async function openMemberFacilitiesWorkOrder(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectFacilitiesAutonomy(input);
+  const result = await openFacilitiesWorkOrder(database, {
+    requestId: input?.requestId,
+    reportId: input?.reportId || input?.report_id,
+    assigneeLabel: input?.assigneeLabel || input?.assignee_label,
+    estimateLabel: input?.estimateLabel || input?.estimate_label,
+    partsLabel: input?.partsLabel || input?.parts_label,
+    inspectionEvidence: input?.inspectionEvidence || input?.inspection_evidence,
+    authorizationApproved: input?.authorizationApproved ?? input?.authorization_approved
+  }, memberActor(principal));
+  return {...mapFacilitiesWorkOrder(result, {includeParts: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberFacilitiesTransitions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:read');
+  rejectHebrewStorefront(storefrontKey);
+  const sql = facilitiesIsOwner(principal)
+    ? `SELECT id,work_order_id,from_status,to_status FROM facilities_work_order_transitions ORDER BY created_at DESC,id ASC LIMIT 20`
+    : `SELECT t.id,t.work_order_id,t.from_status,t.to_status FROM facilities_work_order_transitions t
+       JOIN facilities_work_orders w ON w.id=t.work_order_id
+       JOIN facilities_maintenance_reports r ON r.id=w.report_id
+       WHERE r.reporter_subject=? ORDER BY t.created_at DESC,t.id ASC LIMIT 20`;
+  const items = (await facilitiesList(database, sql, facilitiesIsOwner(principal) ? [] : [principal.subject]))
+    .map((row) => mapFacilitiesTransition(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: facilitiesIsOwner(principal), ...facilitiesFlags(), items};
+}
+
+export async function getMemberFacilitiesTransition(database, principal, transitionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = facilitiesIsOwner(principal)
+    ? await database.prepare(
+      `SELECT id,work_order_id,from_status,to_status,note_text FROM facilities_work_order_transitions WHERE id=?`
+    ).bind(idValue(transitionId, 'Transition')).first()
+    : await database.prepare(
+      `SELECT t.id,t.work_order_id,t.from_status,t.to_status,t.note_text FROM facilities_work_order_transitions t
+       JOIN facilities_work_orders w ON w.id=t.work_order_id
+       JOIN facilities_maintenance_reports r ON r.id=w.report_id
+       WHERE t.id=? AND r.reporter_subject=?`
+    ).bind(idValue(transitionId, 'Transition'), principal.subject).first();
+  if (!row) fail(404, 'Work order transition not found');
+  return {state: 'ready', ...mapFacilitiesTransition(row, {includeNote: true})};
+}
+
+export async function transitionMemberFacilitiesWorkOrder(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectFacilitiesAutonomy(input);
+  const result = await transitionFacilitiesWorkOrder(database, {
+    requestId: input?.requestId,
+    workOrderId: input?.workOrderId || input?.work_order_id,
+    toStatus: input?.toStatus || input?.to_status,
+    noteText: input?.noteText || input?.note_text
+  }, memberActor(principal));
+  return {...mapFacilitiesTransition(result, {includeNote: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberFacilitiesMeters(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await facilitiesList(database,
+    `SELECT id,public_slug,meter_label,source_label,interval_label,status FROM facilities_meters WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapFacilitiesMeter(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: facilitiesIsOwner(principal), ...facilitiesFlags(), items};
+}
+
+export async function getMemberFacilitiesMeter(database, principal, meterId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,meter_label,source_label,interval_label,baseline_label,status FROM facilities_meters WHERE id=? AND status='ACTIVE'`
+  ).bind(idValue(meterId, 'Meter')).first();
+  if (!row) fail(404, 'Active meter not found');
+  return {state: 'ready', ...mapFacilitiesMeter(row, {includeBaseline: true})};
+}
+
+export async function registerMemberFacilitiesMeter(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectFacilitiesAutonomy(input);
+  const result = await registerFacilitiesMeter(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    meterLabel: input?.meterLabel || input?.meter_label,
+    sourceLabel: input?.sourceLabel || input?.source_label,
+    intervalLabel: input?.intervalLabel || input?.interval_label,
+    baselineLabel: input?.baselineLabel || input?.baseline_label,
+    surveillanceOrControl: input?.surveillanceOrControl ?? input?.surveillance_or_control
+  }, memberActor(principal));
+  return {...mapFacilitiesMeter(result, {includeBaseline: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberFacilitiesReadings(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (!facilitiesIsOwner(principal)) {
+    return {state: 'empty', can_coordinate: false, ...facilitiesFlags(), items: []};
+  }
+  const items = (await facilitiesList(database,
+    `SELECT id,meter_id,quality_label,anomaly_flagged,human_reviewed,status FROM facilities_meter_readings ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapFacilitiesReading(row));
+  return {state: items.length ? 'ready' : 'empty', can_coordinate: true, ...facilitiesFlags(), items};
+}
+
+export async function getMemberFacilitiesReading(database, principal, readingId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (!facilitiesIsOwner(principal)) fail(404, 'Meter reading not found');
+  const row = await database.prepare(
+    `SELECT id,meter_id,reading_value,quality_label,anomaly_flagged,human_reviewed,status FROM facilities_meter_readings WHERE id=?`
+  ).bind(idValue(readingId, 'Reading')).first();
+  if (!row) fail(404, 'Meter reading not found');
+  return {state: 'ready', ...mapFacilitiesReading(row, {includeValue: true})};
+}
+
+export async function ingestMemberFacilitiesReading(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:facilities:coordinate');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectFacilitiesAutonomy(input);
+  const result = await ingestFacilitiesMeterReading(database, {
+    requestId: input?.requestId,
+    meterId: input?.meterId || input?.meter_id,
+    readingValue: input?.readingValue || input?.reading_value,
+    qualityLabel: input?.qualityLabel || input?.quality_label,
+    anomalyFlagged: input?.anomalyFlagged ?? input?.anomaly_flagged,
+    humanReviewed: input?.humanReviewed ?? input?.human_reviewed
+  }, memberActor(principal));
+  return {...mapFacilitiesReading(result, {includeValue: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

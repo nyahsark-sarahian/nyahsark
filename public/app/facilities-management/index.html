@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Church facilities management for human-triaged maintenance reports, authorized work orders, and non-surveillance meter readings. Emergency dispatch is off.">
+  <title>Church facilities management | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-facilities-management">
+  <a class="skip" href="#workspace">Skip to facilities management</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/adoration-scheduler">Adoration scheduler</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 48 · Sandbox</p>
+    <h1>Church facilities management</h1>
+    <p class="help">Report a maintenance need, track a human-authorized work order, and record non-surveillance meter readings. This is not emergency dispatch. This is not live email. This is not autonomous theology. Software has no teaching authority. Surveillance and control are off. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading facilities management…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading facilities management…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="report-form" class="panel" hidden>
+      <h2>Report a maintenance need</h2>
+      <p>Human triage is required. This is not emergency dispatch.</p>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Site <input name="site_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Asset <input name="asset_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Category <input name="category_label" type="text" required minlength="1" maxlength="120"></label>
+      <label>Description <textarea name="description_text" required minlength="1" maxlength="800"></textarea></label>
+      <label>Urgency <input name="urgency_label" type="text" required minlength="1" maxlength="80" value="High"></label>
+      <button class="button" type="submit">Submit report</button>
+    </form>
+    <form id="work-order-form" class="panel" hidden>
+      <h2>Open a work order</h2>
+      <p>Owner-only. Human authorization is required.</p>
+      <label>Report id <input name="report_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Assignee <input name="assignee_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Estimate <input name="estimate_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Parts <input name="parts_label" type="text" required minlength="1" maxlength="400"></label>
+      <button class="button" type="submit">Open work order</button>
+    </form>
+    <form id="transition-form" class="panel" hidden>
+      <h2>Transition a work order</h2>
+      <label>Work order id <input name="work_order_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>To status <input name="to_status" type="text" required minlength="1" maxlength="20" value="IN_PROGRESS"></label>
+      <label>Note <textarea name="note_text" required minlength="1" maxlength="400">Vendor on site</textarea></label>
+      <button class="button" type="submit">Record transition</button>
+    </form>
+    <section id="report-list" class="panel" data-state="empty">
+      <h2>Reports</h2>
+      <p id="report-list-copy" data-surface-copy>No maintenance reports are listed. Human triage is required.</p>
+    </section>
+    <section id="report-result" class="panel" data-state="empty">
+      <h2>Report</h2>
+      <p id="report-result-copy" data-surface-copy>No report is open.</p>
+    </section>
+    <section id="work-order-list" class="panel" data-state="empty">
+      <h2>Work orders</h2>
+      <p id="work-order-list-copy" data-surface-copy>No work orders are listed. Authorization is human.</p>
+    </section>
+    <section id="work-order-result" class="panel" data-state="empty">
+      <h2>Work order</h2>
+      <p id="work-order-result-copy" data-surface-copy>No work order is open.</p>
+    </section>
+    <section id="transition-list" class="panel" data-state="empty">
+      <h2>Transitions</h2>
+      <p id="transition-list-copy" data-surface-copy>No work-order transitions are listed.</p>
+    </section>
+    <section id="transition-result" class="panel" data-state="empty">
+      <h2>Transition</h2>
+      <p id="transition-result-copy" data-surface-copy>No transition is open.</p>
+    </section>
+    <form id="meter-form" class="panel" hidden>
+      <h2>Register a meter</h2>
+      <p>Owner-only. Surveillance and control stay off.</p>
+      <label>Public slug <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}"></label>
+      <label>Meter <input name="meter_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Source <input name="source_label" type="text" required minlength="1" maxlength="160"></label>
+      <label>Interval <input name="interval_label" type="text" required minlength="1" maxlength="80" value="hourly"></label>
+      <label>Baseline <input name="baseline_label" type="text" required minlength="1" maxlength="160"></label>
+      <button class="button" type="submit">Register meter</button>
+    </form>
+    <form id="reading-form" class="panel" hidden>
+      <h2>Ingest a meter reading</h2>
+      <p>Owner-only. Anomalies require human review. This is not live email.</p>
+      <label>Meter id <input name="meter_id" type="text" required minlength="8" maxlength="80"></label>
+      <label>Reading <input name="reading_value" type="text" required minlength="1" maxlength="80"></label>
+      <label>Quality <input name="quality_label" type="text" required minlength="1" maxlength="80" value="valid"></label>
+      <button class="button" type="submit">Record reading</button>
+    </form>
+    <section id="meter-list" class="panel" data-state="empty">
+      <h2>Meters</h2>
+      <p id="meter-list-copy" data-surface-copy>No meters are listed. Surveillance and control are off.</p>
+    </section>
+    <section id="meter-result" class="panel" data-state="empty">
+      <h2>Meter</h2>
+      <p id="meter-result-copy" data-surface-copy>No meter is open.</p>
+    </section>
+    <section id="reading-list" class="panel" data-state="empty">
+      <h2>Readings</h2>
+      <p id="reading-list-copy" data-surface-copy>No meter readings are listed. Anomalies require human review.</p>
+    </section>
+    <section id="reading-result" class="panel" data-state="empty">
+      <h2>Reading</h2>
+      <p id="reading-result-copy" data-surface-copy>No reading is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/facilities-management/facilities-management.js"></script>
+</body>
+</html>

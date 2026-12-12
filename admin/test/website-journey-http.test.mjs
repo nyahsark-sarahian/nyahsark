@@ -12846,6 +12846,308 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       timezone_label: 'America/New_York'
     }
   })).response.status, 404);
+  const vacantFacilitiesHttp = await call(env, '/api/app/facilities-management/reports', {token: buyer.token});
+  assert.equal(vacantFacilitiesHttp.response.status, 200);
+  assert.equal(vacantFacilitiesHttp.payload.state, 'empty');
+  assert.equal(vacantFacilitiesHttp.payload.emergency_dispatch, false);
+  assert.equal(vacantFacilitiesHttp.payload.surveillance_or_control, false);
+  const facilitiesReportHttp = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-rpt-000000001',
+      public_slug: 'boiler-leak-http',
+      site_label: 'Parish hall',
+      asset_label: 'Boiler',
+      category_label: 'Plumbing',
+      description_text: 'Visible drip near valve',
+      urgency_label: 'High',
+      safety_notice: 'Human triage required. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }
+  });
+  assert.equal(facilitiesReportHttp.response.status, 201);
+  assert.equal(facilitiesReportHttp.payload.status, 'SUBMITTED');
+  assert.equal(facilitiesReportHttp.payload.human_triage_required, true);
+  assert.match(facilitiesReportHttp.payload.report_id, /^fac-rpt-/);
+  const facilitiesReportReplay = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-rpt-000000001',
+      public_slug: 'boiler-leak-http',
+      site_label: 'Parish hall',
+      asset_label: 'Boiler',
+      category_label: 'Plumbing',
+      description_text: 'Visible drip near valve',
+      urgency_label: 'High',
+      safety_notice: 'Human triage required. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+    }
+  });
+  assert.equal(facilitiesReportReplay.response.status, 200);
+  assert.equal(facilitiesReportReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/facilities-management/report?report_id=${facilitiesReportHttp.payload.report_id}`,
+    {token: buyer.token}
+  )).payload.description_text, 'Visible drip near valve');
+  assert.equal('description_text' in (await call(env, '/api/app/facilities-management/reports', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(
+    env,
+    `/api/app/facilities-management/report?report_id=${facilitiesReportHttp.payload.report_id}`,
+    {token: contributor.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/work-orders', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-wo-000000003',
+      report_id: facilitiesReportHttp.payload.report_id,
+      assignee_label: 'Vendor A',
+      estimate_label: '2 hours',
+      parts_label: 'Gasket kit',
+      authorization_approved: true
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/facilities-management/work-orders', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-wo-000000002',
+      report_id: facilitiesReportHttp.payload.report_id,
+      assignee_label: 'Vendor A',
+      estimate_label: '2 hours',
+      parts_label: 'Gasket kit',
+      authorization_approved: false
+    }
+  })).response.status, 400);
+  const facilitiesWorkOrderHttp = await call(env, '/api/app/facilities-management/work-orders', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-wo-000000001',
+      report_id: facilitiesReportHttp.payload.report_id,
+      assignee_label: 'Vendor A',
+      estimate_label: '2 hours',
+      parts_label: 'Gasket kit',
+      authorization_approved: true
+    }
+  });
+  assert.equal(facilitiesWorkOrderHttp.response.status, 201);
+  assert.equal(facilitiesWorkOrderHttp.payload.status, 'OPEN');
+  assert.match(facilitiesWorkOrderHttp.payload.work_order_id, /^fac-wo-/);
+  const facilitiesWorkOrderReplay = await call(env, '/api/app/facilities-management/work-orders', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-wo-000000001',
+      report_id: facilitiesReportHttp.payload.report_id,
+      assignee_label: 'Vendor A',
+      estimate_label: '2 hours',
+      parts_label: 'Gasket kit',
+      authorization_approved: true
+    }
+  });
+  assert.equal(facilitiesWorkOrderReplay.response.status, 200);
+  assert.equal(facilitiesWorkOrderReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/facilities-management/work-order?work_order_id=${facilitiesWorkOrderHttp.payload.work_order_id}`,
+    {token: buyer.token}
+  )).payload.parts_label, 'Gasket kit');
+  assert.equal('parts_label' in (await call(env, '/api/app/facilities-management/work-orders', {token: buyer.token})).payload.items[0], false);
+  const facilitiesTransitionHttp = await call(env, '/api/app/facilities-management/transitions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-trn-000000001',
+      work_order_id: facilitiesWorkOrderHttp.payload.work_order_id,
+      to_status: 'IN_PROGRESS',
+      note_text: 'Vendor on site'
+    }
+  });
+  assert.equal(facilitiesTransitionHttp.response.status, 201);
+  assert.equal(facilitiesTransitionHttp.payload.to_status, 'IN_PROGRESS');
+  assert.match(facilitiesTransitionHttp.payload.transition_id, /^fac-trn-/);
+  assert.equal((await call(
+    env,
+    `/api/app/facilities-management/transition?transition_id=${facilitiesTransitionHttp.payload.transition_id}`,
+    {token: buyer.token}
+  )).payload.note_text, 'Vendor on site');
+  assert.equal('note_text' in (await call(env, '/api/app/facilities-management/transitions', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/facilities-management/meters', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-mtr-000000003',
+      public_slug: 'buyer-meter-http',
+      meter_label: 'Buyer meter',
+      source_label: 'Utility feed',
+      interval_label: 'hourly',
+      baseline_label: '2025 average'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/facilities-management/meters', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-mtr-000000002',
+      public_slug: 'surveillance-meter-http',
+      meter_label: 'Hall electric',
+      source_label: 'Utility feed',
+      interval_label: 'hourly',
+      baseline_label: '2025 average',
+      surveillance_or_control: true
+    }
+  })).response.status, 400);
+  const facilitiesMeterHttp = await call(env, '/api/app/facilities-management/meters', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-mtr-000000001',
+      public_slug: 'hall-electric-http',
+      meter_label: 'Hall electric',
+      source_label: 'Utility feed',
+      interval_label: 'hourly',
+      baseline_label: '2025 average'
+    }
+  });
+  assert.equal(facilitiesMeterHttp.response.status, 201);
+  assert.equal(facilitiesMeterHttp.payload.surveillance_or_control, false);
+  assert.match(facilitiesMeterHttp.payload.meter_id, /^fac-mtr-/);
+  const facilitiesMeterReplay = await call(env, '/api/app/facilities-management/meters', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-mtr-000000001',
+      public_slug: 'hall-electric-http',
+      meter_label: 'Hall electric',
+      source_label: 'Utility feed',
+      interval_label: 'hourly',
+      baseline_label: '2025 average'
+    }
+  });
+  assert.equal(facilitiesMeterReplay.response.status, 200);
+  assert.equal(facilitiesMeterReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/facilities-management/meter?meter_id=${facilitiesMeterHttp.payload.meter_id}`,
+    {token: buyer.token}
+  )).payload.baseline_label, '2025 average');
+  assert.equal('baseline_label' in (await call(env, '/api/app/facilities-management/meters', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/facilities-management/readings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-rdg-000000003',
+      meter_id: facilitiesMeterHttp.payload.meter_id,
+      reading_value: '120',
+      quality_label: 'valid'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/facilities-management/readings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-rdg-000000002',
+      meter_id: facilitiesMeterHttp.payload.meter_id,
+      reading_value: '9999',
+      quality_label: 'valid',
+      anomaly_flagged: true,
+      human_reviewed: false
+    }
+  })).response.status, 400);
+  const facilitiesReadingHttp = await call(env, '/api/app/facilities-management/readings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-rdg-000000001',
+      meter_id: facilitiesMeterHttp.payload.meter_id,
+      reading_value: '120',
+      quality_label: 'valid'
+    }
+  });
+  assert.equal(facilitiesReadingHttp.response.status, 201);
+  assert.equal(facilitiesReadingHttp.payload.status, 'RECORDED');
+  assert.match(facilitiesReadingHttp.payload.reading_id, /^fac-rdg-/);
+  const facilitiesReadingReplay = await call(env, '/api/app/facilities-management/readings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-rdg-000000001',
+      meter_id: facilitiesMeterHttp.payload.meter_id,
+      reading_value: '120',
+      quality_label: 'valid'
+    }
+  });
+  assert.equal(facilitiesReadingReplay.response.status, 200);
+  assert.equal(facilitiesReadingReplay.payload.idempotent, true);
+  assert.equal((await call(
+    env,
+    `/api/app/facilities-management/reading?reading_id=${facilitiesReadingHttp.payload.reading_id}`,
+    {token: ownerToken}
+  )).payload.reading_value, '120');
+  assert.equal('reading_value' in (await call(env, '/api/app/facilities-management/readings', {token: ownerToken})).payload.items[0], false);
+  assert.equal((await call(
+    env,
+    `/api/app/facilities-management/reading?reading_id=${facilitiesReadingHttp.payload.reading_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-rpt-000000004',
+      public_slug: 'photo-report-http',
+      site_label: 'Parish hall',
+      asset_label: 'Boiler',
+      category_label: 'Plumbing',
+      description_text: 'Photo is refused',
+      urgency_label: 'High',
+      photo: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-rpt-000000005',
+      public_slug: 'hebrew-report-http',
+      site_label: 'Parish hall',
+      asset_label: 'Boiler',
+      category_label: 'Plumbing',
+      description_text: 'Hebrew is refused',
+      urgency_label: 'High',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-rpt-000000006',
+      public_slug: 'confession-report-http',
+      site_label: 'Parish hall',
+      asset_label: 'Boiler',
+      category_label: 'Plumbing',
+      description_text: 'This records a confession of a living person.',
+      urgency_label: 'High'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/report', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/report?report_id=fac-rpt-missing-report-00002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/reports?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-fac-rpt-000000010',
+      public_slug: 'extra-report-http',
+      site_label: 'Parish hall',
+      asset_label: 'Boiler',
+      category_label: 'Plumbing',
+      description_text: 'Extra query is refused.',
+      urgency_label: 'High'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

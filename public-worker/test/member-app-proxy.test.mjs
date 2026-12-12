@@ -174,7 +174,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/vocation-resources/vocation-resources.js', import.meta.url), 'utf8');
   const adorationPages = readFileSync(new URL('../../public/app/adoration-scheduler/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/adoration-scheduler/adoration-scheduler.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages + vocationPages + adorationPages;
+  const facilitiesPages = readFileSync(new URL('../../public/app/facilities-management/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/facilities-management/facilities-management.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages + vocationPages + adorationPages + facilitiesPages;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -901,6 +903,19 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(adorationPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(adorationPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(adorationPages), false);
+  assert.match(facilitiesPages, /\/api\/app\/facilities-management\/reports/);
+  assert.match(facilitiesPages, /\/api\/app\/facilities-management\/report/);
+  assert.match(facilitiesPages, /\/api\/app\/facilities-management\/work-orders/);
+  assert.match(facilitiesPages, /\/api\/app\/facilities-management\/meters/);
+  assert.match(facilitiesPages, /\/api\/app\/facilities-management\/readings/);
+  assert.match(facilitiesPages, /Human triage is required/);
+  assert.match(facilitiesPages, /Surveillance and control are off/);
+  assert.match(facilitiesPages, /This is not emergency dispatch/);
+  assert.match(facilitiesPages, /This is not live email/);
+  assert.match(facilitiesPages, /This is not autonomous theology/);
+  assert.match(facilitiesPages, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(facilitiesPages, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(facilitiesPages), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -3412,6 +3427,46 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?schedule_id=ado-sch-schedule-00000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedule?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedules?foo=1', {method: 'POST'}), env)).status, 404);
+  const facilitiesListProxy = await proxyPublicRequest(request('/api/app/facilities-management/reports'), env);
+  assert.equal(facilitiesListProxy.status, 200);
+  const facilitiesReportRow = await proxyPublicRequest(
+    request('/api/app/facilities-management/report?report_id=fac-rpt-report-0000000001'),
+    env
+  );
+  assert.equal(facilitiesReportRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?report_id=fac-rpt-report-0000000001');
+  const facilitiesWorkOrderRow = await proxyPublicRequest(
+    request('/api/app/facilities-management/work-order?work_order_id=fac-wo-work-order-000001'),
+    env
+  );
+  assert.equal(facilitiesWorkOrderRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?work_order_id=fac-wo-work-order-000001');
+  const facilitiesTransitionRow = await proxyPublicRequest(
+    request('/api/app/facilities-management/transition?transition_id=fac-trn-transition-00001'),
+    env
+  );
+  assert.equal(facilitiesTransitionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?transition_id=fac-trn-transition-00001');
+  const facilitiesMeterRow = await proxyPublicRequest(
+    request('/api/app/facilities-management/meter?meter_id=fac-mtr-meter-0000000001'),
+    env
+  );
+  assert.equal(facilitiesMeterRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?meter_id=fac-mtr-meter-0000000001');
+  const facilitiesReadingRow = await proxyPublicRequest(
+    request('/api/app/facilities-management/reading?reading_id=fac-rdg-reading-00000001'),
+    env
+  );
+  assert.equal(facilitiesReadingRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?reading_id=fac-rdg-reading-00000001');
+  const hebrewFacilities = await proxyPublicRequest(
+    request('/api/app/facilities-management/report?report_id=fac-rpt-report-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewFacilities.status, 200);
+  assert.equal(new URL(observed.url).search, '?report_id=fac-rpt-report-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/report?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/reports?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

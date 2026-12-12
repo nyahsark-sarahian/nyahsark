@@ -1,0 +1,187 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+function setForms(canCoordinate, canReport) {
+  for (const id of ['work-order-form', 'transition-form', 'meter-form', 'reading-form']) {
+    const form = document.getElementById(id);
+    if (form) form.hidden = !canCoordinate;
+  }
+  const reportForm = document.getElementById('report-form');
+  if (reportForm) reportForm.hidden = !canReport;
+}
+
+async function showOne(path, panelId, errorCopy, readyCopy) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const {response, payload} = await authorizedJson(path);
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || errorCopy);
+    return;
+  }
+  paintSurface(panel, 'ready', readyCopy(payload));
+}
+
+async function loadList(path, panelId, emptyCopy, readyCopy, firstId, show) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const listed = await authorizedJson(path);
+  if (!requireSession(listed.response, listed.payload)) return listed;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'The list could not be loaded.');
+    return listed;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', emptyCopy);
+    return listed;
+  }
+  paintSurface(panel, 'ready', readyCopy(items));
+  if (items[0]?.[firstId] && show) await show(items[0][firstId]);
+  return listed;
+}
+
+async function loadFacilities() {
+  const home = await authorizedJson('/api/app/home');
+  if (!requireSession(home.response, home.payload)) return;
+  renderJourneyState(home.response, home.payload, {
+    loading: 'Loading facilities management…',
+    empty: 'Sign in to report a maintenance need. Human triage is required.',
+    error: home.payload?.error || 'Facilities management could not be loaded.'
+  });
+  if (!home.response.ok) return;
+  const reports = await loadList(
+    '/api/app/facilities-management/reports',
+    'report-list',
+    'No maintenance reports are listed. Human triage is required.',
+    (items) => items.map((item) => item.status).join('; ') + '. Human triage is required.',
+    'report_id',
+    (id) => showOne(`/api/app/facilities-management/report?report_id=${encodeURIComponent(id)}`, 'report-result', 'That report could not be loaded.', (p) => `${p.status}. This is not emergency dispatch.`)
+  );
+  setForms(Boolean(reports?.payload?.can_coordinate), true);
+  await loadList(
+    '/api/app/facilities-management/work-orders',
+    'work-order-list',
+    'No work orders are listed. Authorization is human.',
+    (items) => items.map((item) => item.status).join('; ') + '. Authorization is human.',
+    'work_order_id',
+    (id) => showOne(`/api/app/facilities-management/work-order?work_order_id=${encodeURIComponent(id)}`, 'work-order-result', 'That work order could not be loaded.', (p) => `${p.status}. Authorization is human.`)
+  );
+  await loadList(
+    '/api/app/facilities-management/transitions',
+    'transition-list',
+    'No work-order transitions are listed.',
+    (items) => items.map((item) => item.to_status).join('; ') + '.',
+    'transition_id',
+    (id) => showOne(`/api/app/facilities-management/transition?transition_id=${encodeURIComponent(id)}`, 'transition-result', 'That transition could not be loaded.', (p) => `${p.to_status}.`)
+  );
+  await loadList(
+    '/api/app/facilities-management/meters',
+    'meter-list',
+    'No meters are listed. Surveillance and control are off.',
+    (items) => items.map((item) => item.meter_label).join('; ') + '. Surveillance and control are off.',
+    'meter_id',
+    (id) => showOne(`/api/app/facilities-management/meter?meter_id=${encodeURIComponent(id)}`, 'meter-result', 'That meter could not be loaded.', (p) => `${p.status}. Surveillance and control are off.`)
+  );
+  await loadList(
+    '/api/app/facilities-management/readings',
+    'reading-list',
+    'No meter readings are listed. Anomalies require human review.',
+    (items) => items.map((item) => item.status).join('; ') + '. Anomalies require human review.',
+    'reading_id',
+    (id) => showOne(`/api/app/facilities-management/reading?reading_id=${encodeURIComponent(id)}`, 'reading-result', 'That reading could not be loaded.', (p) => `${p.status}. Anomalies require human review.`)
+  );
+}
+
+async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show, idKey) {
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById(resultId);
+  button.disabled = true;
+  paintSurface(panel, 'loading', loadingCopy);
+  try {
+    const {response, payload} = await authorizedJson(path, {method: 'POST', body: JSON.stringify(body)});
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || errorCopy);
+      return;
+    }
+    await loadFacilities();
+    if (payload[idKey] && show) await show(payload[idKey]);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById('report-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/facilities-management/reports', {
+    request_id: requestId('fac-rpt'),
+    public_slug: form.elements.public_slug.value,
+    site_label: form.elements.site_label.value,
+    asset_label: form.elements.asset_label.value,
+    category_label: form.elements.category_label.value,
+    description_text: form.elements.description_text.value,
+    urgency_label: form.elements.urgency_label.value,
+    safety_notice: 'Human triage required. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+  }, 'report-result', 'Submitting report…', 'The report could not be submitted.',
+  (id) => showOne(`/api/app/facilities-management/report?report_id=${encodeURIComponent(id)}`, 'report-result', 'That report could not be loaded.', (p) => `${p.status}. This is not emergency dispatch.`),
+  'report_id');
+});
+
+document.getElementById('work-order-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/facilities-management/work-orders', {
+    request_id: requestId('fac-wo'),
+    report_id: form.elements.report_id.value,
+    assignee_label: form.elements.assignee_label.value,
+    estimate_label: form.elements.estimate_label.value,
+    parts_label: form.elements.parts_label.value,
+    authorization_approved: true
+  }, 'work-order-result', 'Opening work order…', 'The work order could not be opened.',
+  (id) => showOne(`/api/app/facilities-management/work-order?work_order_id=${encodeURIComponent(id)}`, 'work-order-result', 'That work order could not be loaded.', (p) => `${p.status}. Authorization is human.`),
+  'work_order_id');
+});
+
+document.getElementById('transition-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/facilities-management/transitions', {
+    request_id: requestId('fac-trn'),
+    work_order_id: form.elements.work_order_id.value,
+    to_status: form.elements.to_status.value,
+    note_text: form.elements.note_text.value
+  }, 'transition-result', 'Recording transition…', 'The transition could not be recorded.',
+  (id) => showOne(`/api/app/facilities-management/transition?transition_id=${encodeURIComponent(id)}`, 'transition-result', 'That transition could not be loaded.', (p) => `${p.to_status}.`),
+  'transition_id');
+});
+
+document.getElementById('meter-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/facilities-management/meters', {
+    request_id: requestId('fac-mtr'),
+    public_slug: form.elements.public_slug.value,
+    meter_label: form.elements.meter_label.value,
+    source_label: form.elements.source_label.value,
+    interval_label: form.elements.interval_label.value,
+    baseline_label: form.elements.baseline_label.value
+  }, 'meter-result', 'Registering meter…', 'The meter could not be registered.',
+  (id) => showOne(`/api/app/facilities-management/meter?meter_id=${encodeURIComponent(id)}`, 'meter-result', 'That meter could not be loaded.', (p) => `${p.status}. Surveillance and control are off.`),
+  'meter_id');
+});
+
+document.getElementById('reading-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/facilities-management/readings', {
+    request_id: requestId('fac-rdg'),
+    meter_id: form.elements.meter_id.value,
+    reading_value: form.elements.reading_value.value,
+    quality_label: form.elements.quality_label.value
+  }, 'reading-result', 'Recording reading…', 'The reading could not be recorded.',
+  (id) => showOne(`/api/app/facilities-management/reading?reading_id=${encodeURIComponent(id)}`, 'reading-result', 'That reading could not be loaded.', (p) => `${p.status}. Anomalies require human review.`),
+  'reading_id');
+});
+
+loadFacilities();

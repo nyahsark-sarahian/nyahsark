@@ -586,6 +586,16 @@ function publicRoute(pathname, method) {
       '/api/app/adoration-scheduler/substitute': ['GET'],
       '/api/app/adoration-scheduler/offers': ['GET', 'POST'],
       '/api/app/adoration-scheduler/offer': ['GET'],
+      '/api/app/facilities-management/reports': ['GET', 'POST'],
+      '/api/app/facilities-management/report': ['GET'],
+      '/api/app/facilities-management/work-orders': ['GET', 'POST'],
+      '/api/app/facilities-management/work-order': ['GET'],
+      '/api/app/facilities-management/transitions': ['GET', 'POST'],
+      '/api/app/facilities-management/transition': ['GET'],
+      '/api/app/facilities-management/meters': ['GET', 'POST'],
+      '/api/app/facilities-management/meter': ['GET'],
+      '/api/app/facilities-management/readings': ['GET', 'POST'],
+      '/api/app/facilities-management/reading': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1218,7 +1228,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/adoration-scheduler/preference',
       '/api/app/adoration-scheduler/reminder',
       '/api/app/adoration-scheduler/substitute',
-      '/api/app/adoration-scheduler/offer'
+      '/api/app/adoration-scheduler/offer',
+      '/api/app/facilities-management/report',
+      '/api/app/facilities-management/work-order',
+      '/api/app/facilities-management/transition',
+      '/api/app/facilities-management/meter',
+      '/api/app/facilities-management/reading'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3436,7 +3451,12 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/adoration-scheduler/preference': 'preference_id',
     '/api/app/adoration-scheduler/reminder': 'reminder_id',
     '/api/app/adoration-scheduler/substitute': 'substitute_request_id',
-    '/api/app/adoration-scheduler/offer': 'offer_id'
+    '/api/app/adoration-scheduler/offer': 'offer_id',
+    '/api/app/facilities-management/report': 'report_id',
+    '/api/app/facilities-management/work-order': 'work_order_id',
+    '/api/app/facilities-management/transition': 'transition_id',
+    '/api/app/facilities-management/meter': 'meter_id',
+    '/api/app/facilities-management/reading': 'reading_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox liturgical rubrics for verified Catholic requirement search, human-confirmed applicability, and celebration plans. Approval is never a validity guarantee. Jurisdiction is never chosen silently.">
+  <title>Liturgical rubrics | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-liturgical-rubrics">
+  <a class="skip" href="#workspace">Skip to liturgical rubrics</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/homily-research">Homily research</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 42 · Sandbox</p>
+    <h1>Liturgical rubrics</h1>
+    <p class="help">Search verified Catholic liturgical requirements, locate applicable rubrics for human confirmation, and prepare celebration plans. Jurisdiction is never chosen silently. Approval is never a validity guarantee. Confession content is not collected. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading liturgical rubrics…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading liturgical rubrics…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="norm-form" class="panel" hidden>
+      <h2>Publish a liturgical norm</h2>
+      <p>Owner-only. Verified text metadata only. Jurisdiction is explicit.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Celebration
+        <input name="celebration_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Rite
+        <input name="rite_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Jurisdiction
+        <input name="jurisdiction_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Edition
+        <input name="edition_label" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Authority
+        <input name="authority_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Publish norm</button>
+    </form>
+    <section id="norm-list" class="panel" data-state="empty">
+      <h2>Norms</h2>
+      <p id="norm-list-copy" data-surface-copy>No verified liturgical norms are listed. Jurisdiction is never chosen silently.</p>
+    </section>
+    <section id="norm-result" class="panel" data-state="empty">
+      <h2>Norm</h2>
+      <p id="norm-result-copy" data-surface-copy>No norm is open.</p>
+    </section>
+    <form id="passage-form" class="panel" hidden>
+      <h2>Add a rubric passage</h2>
+      <p>Owner-only. Locator, summary, and limitations.</p>
+      <label>Norm id
+        <input name="norm_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Locator
+        <input name="locator_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Passage summary
+        <textarea name="passage_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Limitations
+        <textarea name="limitations_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Add passage</button>
+    </form>
+    <form id="search-form" class="panel">
+      <h2>Search requirements</h2>
+      <p>Exact celebration, rite, and jurisdiction filters. Gaps are shown when nothing matches.</p>
+      <label>Celebration
+        <input name="celebration_label" type="text" maxlength="160">
+      </label>
+      <label>Rite
+        <input name="rite_label" type="text" maxlength="160">
+      </label>
+      <label>Jurisdiction
+        <input name="jurisdiction_label" type="text" maxlength="160">
+      </label>
+      <button class="button" type="submit">Search norms</button>
+    </form>
+    <section id="search-result" class="panel" data-state="empty">
+      <h2>Search</h2>
+      <p id="search-result-copy" data-surface-copy>No requirement search is open.</p>
+    </section>
+    <form id="applicability-form" class="panel" hidden>
+      <h2>Run applicability</h2>
+      <p>Owner-only. Candidates require human confirmation. Jurisdiction is never silent.</p>
+      <label>Celebration
+        <input name="celebration_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Rite
+        <input name="rite_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Jurisdiction
+        <input name="jurisdiction_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Date label
+        <input name="date_label" type="text" required minlength="1" maxlength="40">
+      </label>
+      <button class="button" type="submit">Run applicability</button>
+    </form>
+    <form id="confirm-form" class="panel" hidden>
+      <h2>Confirm applicability</h2>
+      <p>Owner-only. Explicit human confirmation is required.</p>
+      <label>Applicability run id
+        <input name="applicability_run_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <button class="button" type="submit">Confirm</button>
+    </form>
+    <section id="run-list" class="panel" data-state="empty">
+      <h2>Applicability runs</h2>
+      <p id="run-list-copy" data-surface-copy>No applicability runs are listed. Human confirmation is required.</p>
+    </section>
+    <section id="run-result" class="panel" data-state="empty">
+      <h2>Applicability run</h2>
+      <p id="run-result-copy" data-surface-copy>No run is open.</p>
+    </section>
+    <form id="plan-form" class="panel" hidden>
+      <h2>Create a celebration plan</h2>
+      <p>Owner-only. Approval is never a validity guarantee.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Celebration
+        <input name="celebration_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Create plan</button>
+    </form>
+    <form id="item-form" class="panel" hidden>
+      <h2>Add a plan item</h2>
+      <p>Owner-only. Text checklist item only.</p>
+      <label>Plan id
+        <input name="plan_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Item summary
+        <textarea name="item_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Add item</button>
+    </form>
+    <form id="approve-form" class="panel" hidden>
+      <h2>Approve a plan</h2>
+      <p>Owner-only. Approval is never a validity guarantee.</p>
+      <label>Plan id
+        <input name="plan_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <button class="button" type="submit">Approve plan</button>
+    </form>
+    <section id="plan-list" class="panel" data-state="empty">
+      <h2>Plans</h2>
+      <p id="plan-list-copy" data-surface-copy>No celebration plans are listed. Approval is never a validity guarantee.</p>
+    </section>
+    <section id="plan-result" class="panel" data-state="empty">
+      <h2>Plan</h2>
+      <p id="plan-result-copy" data-surface-copy>No plan is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/liturgical-rubrics/liturgical-rubrics.js"></script>
+</body>
+</html>

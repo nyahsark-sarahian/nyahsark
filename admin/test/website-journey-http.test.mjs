@@ -11291,6 +11291,231 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       human_reviewed: true
     }
   })).response.status, 404);
+  const vacantLiturgyHttp = await call(env, '/api/app/liturgical-rubrics/norms', {token: buyer.token});
+  assert.equal(vacantLiturgyHttp.response.status, 200);
+  assert.equal(vacantLiturgyHttp.payload.state, 'empty');
+  assert.equal(vacantLiturgyHttp.payload.silent_jurisdiction, false);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-lit-nrm-000000002',
+      public_slug: 'girm-http',
+      title: 'GIRM HTTP excerpt',
+      celebration_label: 'Sunday Mass',
+      rite_label: 'Roman Rite',
+      jurisdiction_label: 'United States',
+      edition_label: '2011',
+      authority_label: 'USCCB demo'
+    }
+  })).response.status, 403);
+  const liturgyNormHttp = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-nrm-000000001',
+      public_slug: 'girm-http',
+      title: 'GIRM HTTP excerpt',
+      celebration_label: 'Sunday Mass',
+      rite_label: 'Roman Rite',
+      jurisdiction_label: 'United States',
+      edition_label: '2011',
+      authority_label: 'USCCB demo'
+    }
+  });
+  assert.equal(liturgyNormHttp.response.status, 201);
+  assert.equal(liturgyNormHttp.payload.silent_jurisdiction, false);
+  const liturgyNormReplay = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-nrm-000000001',
+      public_slug: 'girm-http',
+      title: 'GIRM HTTP excerpt',
+      celebration_label: 'Sunday Mass',
+      rite_label: 'Roman Rite',
+      jurisdiction_label: 'United States',
+      edition_label: '2011',
+      authority_label: 'USCCB demo'
+    }
+  });
+  assert.equal(liturgyNormReplay.response.status, 200);
+  assert.equal(liturgyNormReplay.payload.idempotent, true);
+  const liturgyNormGet = await call(
+    env,
+    `/api/app/liturgical-rubrics/norm?norm_id=${liturgyNormHttp.payload.norm_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(liturgyNormGet.payload.jurisdiction_label, 'United States');
+  assert.equal('jurisdiction_label' in (await call(env, '/api/app/liturgical-rubrics/norms', {token: buyer.token})).payload.items[0], false);
+  const liturgyPassageHttp = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-rbc-000000001',
+      norm_id: liturgyNormHttp.payload.norm_id,
+      locator_label: 'n. 43',
+      passage_summary: 'The faithful kneel after the Agnus Dei.',
+      limitations_summary: 'Local adaptations may apply'
+    }
+  });
+  assert.equal(liturgyPassageHttp.response.status, 201);
+  const liturgyPassageGet = await call(
+    env,
+    `/api/app/liturgical-rubrics/passage?passage_id=${liturgyPassageHttp.payload.passage_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(liturgyPassageGet.payload.passage_summary.includes('kneel'), true);
+  const liturgySearchHttp = await call(
+    env,
+    '/api/app/liturgical-rubrics/search?celebration_label=Sunday%20Mass&rite_label=Roman%20Rite&jurisdiction_label=United%20States',
+    {token: buyer.token}
+  );
+  assert.equal(liturgySearchHttp.response.status, 200);
+  assert.equal(liturgySearchHttp.payload.items.length, 1);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/applicability', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-app-000000002',
+      celebration_label: 'Sunday Mass',
+      rite_label: 'Roman Rite',
+      jurisdiction_label: 'United States',
+      date_label: '2026-12-06',
+      silent_jurisdiction: true
+    }
+  })).response.status, 400);
+  const liturgyRunHttp = await call(env, '/api/app/liturgical-rubrics/applicability', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-app-000000001',
+      celebration_label: 'Sunday Mass',
+      rite_label: 'Roman Rite',
+      jurisdiction_label: 'United States',
+      date_label: '2026-12-06'
+    }
+  });
+  assert.equal(liturgyRunHttp.response.status, 201);
+  assert.equal(liturgyRunHttp.payload.status, 'CANDIDATE');
+  const liturgyRunGet = await call(
+    env,
+    `/api/app/liturgical-rubrics/run?applicability_run_id=${liturgyRunHttp.payload.applicability_run_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(liturgyRunGet.payload.date_label, '2026-12-06');
+  const liturgyConfirmHttp = await call(env, '/api/app/liturgical-rubrics/confirm', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-cnf-000000001',
+      applicability_run_id: liturgyRunHttp.payload.applicability_run_id,
+      human_confirmed: true
+    }
+  });
+  assert.equal(liturgyConfirmHttp.response.status, 201);
+  assert.equal(liturgyConfirmHttp.payload.status, 'CONFIRMED');
+  const liturgyPlanHttp = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-pln-000000001',
+      public_slug: 'sunday-plan-http',
+      title: 'Sunday Mass plan HTTP',
+      celebration_label: 'Sunday Mass'
+    }
+  });
+  assert.equal(liturgyPlanHttp.response.status, 201);
+  assert.equal(liturgyPlanHttp.payload.validity_guaranteed, false);
+  const liturgyPlanGet = await call(
+    env,
+    `/api/app/liturgical-rubrics/plan?plan_id=${liturgyPlanHttp.payload.plan_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(liturgyPlanGet.payload.celebration_label, 'Sunday Mass');
+  const liturgyItemHttp = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-itm-000000001',
+      plan_id: liturgyPlanHttp.payload.plan_id,
+      item_summary: 'Prepare altar books'
+    }
+  });
+  assert.equal(liturgyItemHttp.response.status, 201);
+  const liturgyItemGet = await call(
+    env,
+    `/api/app/liturgical-rubrics/item?item_id=${liturgyItemHttp.payload.item_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(liturgyItemGet.payload.item_summary.includes('altar'), true);
+  assert.equal('assignee_subject' in liturgyItemGet.payload, false);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-apr-000000002',
+      plan_id: liturgyPlanHttp.payload.plan_id,
+      validity_guaranteed: true
+    }
+  })).response.status, 400);
+  const liturgyApproveHttp = await call(env, '/api/app/liturgical-rubrics/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-apr-000000001',
+      plan_id: liturgyPlanHttp.payload.plan_id
+    }
+  });
+  assert.equal(liturgyApproveHttp.response.status, 201);
+  assert.equal(liturgyApproveHttp.payload.status, 'APPROVED');
+  assert.equal((await call(
+    env,
+    `/api/app/liturgical-rubrics/norm?norm_id=${liturgyNormHttp.payload.norm_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-nrm-000000008',
+      public_slug: 'photo-refused-lit',
+      title: 'Photos are refused.',
+      celebration_label: 'Sunday Mass',
+      rite_label: 'Roman Rite',
+      jurisdiction_label: 'United States',
+      edition_label: '2011',
+      authority_label: 'USCCB demo',
+      photo: 'rubric.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norm', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norm?norm_id=lit-nrm-missing-norm-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-nrm-000000010',
+      public_slug: 'extra-query-liturgy',
+      title: 'Extra query is refused.',
+      celebration_label: 'Sunday Mass',
+      rite_label: 'Roman Rite',
+      jurisdiction_label: 'United States',
+      edition_label: '2011',
+      authority_label: 'USCCB demo'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/applicability?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-app-000000006',
+      celebration_label: 'Sunday Mass',
+      rite_label: 'Roman Rite',
+      jurisdiction_label: 'United States',
+      date_label: '2026-12-06'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

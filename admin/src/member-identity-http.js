@@ -587,6 +587,24 @@ import {
   reviewMemberHomilyContext,
   searchMemberHomilyPatristics,
   searchMemberHomilyScripture,
+  addMemberLiturgyItem,
+  addMemberLiturgyPassage,
+  approveMemberLiturgyPlan,
+  confirmMemberLiturgyApplicability,
+  createMemberLiturgyPlan,
+  getMemberLiturgyItem,
+  getMemberLiturgyNorm,
+  getMemberLiturgyPassage,
+  getMemberLiturgyPlan,
+  getMemberLiturgyRun,
+  listMemberLiturgyItems,
+  listMemberLiturgyNorms,
+  listMemberLiturgyPassages,
+  listMemberLiturgyPlans,
+  listMemberLiturgyRuns,
+  publishMemberLiturgyNorm,
+  runMemberLiturgyApplicability,
+  searchMemberLiturgyNorms,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -1043,7 +1061,20 @@ const MEMBER_PATHS = new Set([
   '/api/app/homily-research/context',
   '/api/app/homily-research/context-entry',
   '/api/app/homily-research/packets',
-  '/api/app/homily-research/packet'
+  '/api/app/homily-research/packet',
+  '/api/app/liturgical-rubrics/norms',
+  '/api/app/liturgical-rubrics/norm',
+  '/api/app/liturgical-rubrics/passages',
+  '/api/app/liturgical-rubrics/passage',
+  '/api/app/liturgical-rubrics/search',
+  '/api/app/liturgical-rubrics/applicability',
+  '/api/app/liturgical-rubrics/run',
+  '/api/app/liturgical-rubrics/confirm',
+  '/api/app/liturgical-rubrics/plans',
+  '/api/app/liturgical-rubrics/plan',
+  '/api/app/liturgical-rubrics/items',
+  '/api/app/liturgical-rubrics/item',
+  '/api/app/liturgical-rubrics/approve'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1298,7 +1329,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/homily-research/patristic-passage',
   '/api/app/homily-research/patristics-search',
   '/api/app/homily-research/context-entry',
-  '/api/app/homily-research/packet'
+  '/api/app/homily-research/packet',
+  '/api/app/liturgical-rubrics/norm',
+  '/api/app/liturgical-rubrics/passage',
+  '/api/app/liturgical-rubrics/search',
+  '/api/app/liturgical-rubrics/run',
+  '/api/app/liturgical-rubrics/plan',
+  '/api/app/liturgical-rubrics/item'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1490,7 +1527,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/homily-research/patristic-passage',
   '/api/app/homily-research/patristics-search',
   '/api/app/homily-research/context-entry',
-  '/api/app/homily-research/packet'
+  '/api/app/homily-research/packet',
+  '/api/app/liturgical-rubrics/norm',
+  '/api/app/liturgical-rubrics/passage',
+  '/api/app/liturgical-rubrics/search',
+  '/api/app/liturgical-rubrics/run',
+  '/api/app/liturgical-rubrics/plan',
+  '/api/app/liturgical-rubrics/item'
 ]);
 
 function equalSecret(provided, expected) {
@@ -7921,6 +7964,161 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
       scripturePassageId: body.scripture_passage_id, patristicPassageId: body.patristic_passage_id,
       contextEntryId: body.context_entry_id, presentedAsDoctrine: body.presented_as_doctrine,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/norms') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLiturgyNorms(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/norm') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLiturgyNorm(
+      env.DB, principal, url.searchParams.get('norm_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/liturgical-rubrics/norms') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberLiturgyNorm(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      celebrationLabel: body.celebration_label, riteLabel: body.rite_label,
+      jurisdictionLabel: body.jurisdiction_label, editionLabel: body.edition_label,
+      authorityLabel: body.authority_label, effectiveStatus: body.effective_status,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/passages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLiturgyPassages(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/passage') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLiturgyPassage(
+      env.DB, principal, url.searchParams.get('passage_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/liturgical-rubrics/passages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberLiturgyPassage(env.DB, principal, {
+      requestId: body.request_id, normId: body.norm_id, locatorLabel: body.locator_label,
+      passageSummary: body.passage_summary, limitationsSummary: body.limitations_summary,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/search') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await searchMemberLiturgyNorms(
+      env.DB, principal, {
+        celebrationLabel: url.searchParams.get('celebration_label'),
+        riteLabel: url.searchParams.get('rite_label'),
+        jurisdictionLabel: url.searchParams.get('jurisdiction_label')
+      },
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/applicability') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLiturgyRuns(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/run') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLiturgyRun(
+      env.DB, principal, url.searchParams.get('applicability_run_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/liturgical-rubrics/applicability') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await runMemberLiturgyApplicability(env.DB, principal, {
+      requestId: body.request_id, celebrationLabel: body.celebration_label, riteLabel: body.rite_label,
+      jurisdictionLabel: body.jurisdiction_label, dateLabel: body.date_label,
+      silentJurisdiction: body.silent_jurisdiction, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/liturgical-rubrics/confirm') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await confirmMemberLiturgyApplicability(env.DB, principal, {
+      requestId: body.request_id, applicabilityRunId: body.applicability_run_id,
+      humanConfirmed: body.human_confirmed, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/plans') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLiturgyPlans(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/plan') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLiturgyPlan(
+      env.DB, principal, url.searchParams.get('plan_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/liturgical-rubrics/plans') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberLiturgyPlan(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      celebrationLabel: body.celebration_label, validityGuaranteed: body.validity_guaranteed,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/items') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLiturgyItems(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLiturgyItem(
+      env.DB, principal, url.searchParams.get('item_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/liturgical-rubrics/items') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberLiturgyItem(env.DB, principal, {
+      requestId: body.request_id, planId: body.plan_id, itemSummary: body.item_summary,
+      assigneeSubject: body.assignee_subject, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/liturgical-rubrics/approve') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await approveMemberLiturgyPlan(env.DB, principal, {
+      requestId: body.request_id, planId: body.plan_id, validityGuaranteed: body.validity_guaranteed,
       autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });

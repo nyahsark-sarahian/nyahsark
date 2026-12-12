@@ -591,6 +591,24 @@ import {
   reviewMemberHomilyContext,
   searchMemberHomilyPatristics,
   searchMemberHomilyScripture,
+  addMemberLiturgyItem,
+  addMemberLiturgyPassage,
+  approveMemberLiturgyPlan,
+  confirmMemberLiturgyApplicability,
+  createMemberLiturgyPlan,
+  getMemberLiturgyItem,
+  getMemberLiturgyNorm,
+  getMemberLiturgyPassage,
+  getMemberLiturgyPlan,
+  getMemberLiturgyRun,
+  listMemberLiturgyItems,
+  listMemberLiturgyNorms,
+  listMemberLiturgyPassages,
+  listMemberLiturgyPlans,
+  listMemberLiturgyRuns,
+  publishMemberLiturgyNorm,
+  runMemberLiturgyApplicability,
+  searchMemberLiturgyNorms,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -9694,6 +9712,174 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberHomilyEdition(DB, buyer, 'hom-edt-missing-edition-0002'),
+    (error) => error.status === 404
+  );
+  const vacantLiturgyNorms = await listMemberLiturgyNorms(DB, buyer);
+  assert.equal(vacantLiturgyNorms.state, 'empty');
+  assert.equal(vacantLiturgyNorms.silent_jurisdiction, false);
+  assert.equal(vacantLiturgyNorms.validity_guaranteed, false);
+  assert.equal(vacantLiturgyNorms.live_email, false);
+  assert.equal(vacantLiturgyNorms.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => publishMemberLiturgyNorm(DB, buyer, {
+      requestId: 'journey-lit-nrm-0000002',
+      publicSlug: 'girm-jrny',
+      title: 'GIRM journey excerpt',
+      celebrationLabel: 'Sunday Mass',
+      riteLabel: 'Roman Rite',
+      jurisdictionLabel: 'United States',
+      editionLabel: '2011',
+      authorityLabel: 'USCCB demo'
+    }),
+    (error) => error.status === 403
+  );
+  const liturgyNormJrny = await publishMemberLiturgyNorm(DB, ownerReady, {
+    requestId: 'journey-lit-nrm-0000001',
+    publicSlug: 'girm-jrny',
+    title: 'GIRM journey excerpt',
+    celebrationLabel: 'Sunday Mass',
+    riteLabel: 'Roman Rite',
+    jurisdictionLabel: 'United States',
+    editionLabel: '2011',
+    authorityLabel: 'USCCB demo'
+  });
+  assert.equal(liturgyNormJrny.silent_jurisdiction, false);
+  assert.match(liturgyNormJrny.norm_id, /^lit-nrm-/);
+  const replayedLiturgyNorm = await publishMemberLiturgyNorm(DB, ownerReady, {
+    requestId: 'journey-lit-nrm-0000001',
+    publicSlug: 'girm-jrny',
+    title: 'GIRM journey excerpt',
+    celebrationLabel: 'Sunday Mass',
+    riteLabel: 'Roman Rite',
+    jurisdictionLabel: 'United States',
+    editionLabel: '2011',
+    authorityLabel: 'USCCB demo'
+  });
+  assert.equal(replayedLiturgyNorm.idempotent, true);
+  const liturgyNormDetail = await getMemberLiturgyNorm(DB, buyer, liturgyNormJrny.norm_id);
+  assert.equal(liturgyNormDetail.jurisdiction_label, 'United States');
+  assert.equal('jurisdiction_label' in (await listMemberLiturgyNorms(DB, buyer)).items[0], false);
+  const liturgyPassageJrny = await addMemberLiturgyPassage(DB, ownerReady, {
+    requestId: 'journey-lit-rbc-0000001',
+    normId: liturgyNormJrny.norm_id,
+    locatorLabel: 'n. 43',
+    passageSummary: 'The faithful kneel after the Agnus Dei.',
+    limitationsSummary: 'Local adaptations may apply'
+  });
+  const liturgyPassageDetail = await getMemberLiturgyPassage(DB, buyer, liturgyPassageJrny.passage_id);
+  assert.equal(liturgyPassageDetail.passage_summary.includes('kneel'), true);
+  assert.equal('passage_summary' in (await listMemberLiturgyPassages(DB, buyer)).items[0], false);
+  const liturgySearched = await searchMemberLiturgyNorms(DB, buyer, {
+    celebrationLabel: 'Sunday Mass',
+    riteLabel: 'Roman Rite',
+    jurisdictionLabel: 'United States'
+  });
+  assert.equal(liturgySearched.items.length, 1);
+  await assert.rejects(
+    () => runMemberLiturgyApplicability(DB, ownerReady, {
+      requestId: 'journey-lit-app-0000002',
+      celebrationLabel: 'Sunday Mass',
+      riteLabel: 'Roman Rite',
+      jurisdictionLabel: 'United States',
+      dateLabel: '2026-12-06',
+      silentJurisdiction: true
+    }),
+    (error) => error.status === 400
+  );
+  const liturgyRunJrny = await runMemberLiturgyApplicability(DB, ownerReady, {
+    requestId: 'journey-lit-app-0000001',
+    celebrationLabel: 'Sunday Mass',
+    riteLabel: 'Roman Rite',
+    jurisdictionLabel: 'United States',
+    dateLabel: '2026-12-06'
+  });
+  assert.equal(liturgyRunJrny.status, 'CANDIDATE');
+  assert.equal(liturgyRunJrny.human_confirmed, false);
+  const liturgyRunDetail = await getMemberLiturgyRun(DB, buyer, liturgyRunJrny.applicability_run_id);
+  assert.equal(liturgyRunDetail.date_label, '2026-12-06');
+  assert.equal('date_label' in (await listMemberLiturgyRuns(DB, buyer)).items[0], false);
+  const liturgyConfirmedJrny = await confirmMemberLiturgyApplicability(DB, ownerReady, {
+    requestId: 'journey-lit-cnf-0000001',
+    applicabilityRunId: liturgyRunJrny.applicability_run_id,
+    humanConfirmed: true
+  });
+  assert.equal(liturgyConfirmedJrny.status, 'CONFIRMED');
+  const liturgyPlanJrny = await createMemberLiturgyPlan(DB, ownerReady, {
+    requestId: 'journey-lit-pln-0000001',
+    publicSlug: 'sunday-plan-jrny',
+    title: 'Sunday Mass plan journey',
+    celebrationLabel: 'Sunday Mass'
+  });
+  assert.equal(liturgyPlanJrny.validity_guaranteed, false);
+  const liturgyPlanDetail = await getMemberLiturgyPlan(DB, buyer, liturgyPlanJrny.plan_id);
+  assert.equal(liturgyPlanDetail.celebration_label, 'Sunday Mass');
+  assert.equal('celebration_label' in (await listMemberLiturgyPlans(DB, buyer)).items[0], false);
+  const liturgyItemJrny = await addMemberLiturgyItem(DB, ownerReady, {
+    requestId: 'journey-lit-itm-0000001',
+    planId: liturgyPlanJrny.plan_id,
+    itemSummary: 'Prepare altar books'
+  });
+  const liturgyItemDetail = await getMemberLiturgyItem(DB, buyer, liturgyItemJrny.item_id);
+  assert.equal(liturgyItemDetail.item_summary.includes('altar'), true);
+  assert.equal('item_summary' in (await listMemberLiturgyItems(DB, buyer)).items[0], false);
+  assert.equal('assignee_subject' in liturgyItemDetail, false);
+  await assert.rejects(
+    () => approveMemberLiturgyPlan(DB, ownerReady, {
+      requestId: 'journey-lit-apr-0000002',
+      planId: liturgyPlanJrny.plan_id,
+      validityGuaranteed: true
+    }),
+    (error) => error.status === 400
+  );
+  const liturgyApprovedJrny = await approveMemberLiturgyPlan(DB, ownerReady, {
+    requestId: 'journey-lit-apr-0000001',
+    planId: liturgyPlanJrny.plan_id
+  });
+  assert.equal(liturgyApprovedJrny.status, 'APPROVED');
+  assert.equal(liturgyApprovedJrny.validity_guaranteed, false);
+  await assert.rejects(
+    () => publishMemberLiturgyNorm(DB, ownerReady, {
+      requestId: 'journey-lit-nrm-0000008',
+      publicSlug: 'photo-refused-lit',
+      title: 'Photos are refused.',
+      celebrationLabel: 'Sunday Mass',
+      riteLabel: 'Roman Rite',
+      jurisdictionLabel: 'United States',
+      editionLabel: '2011',
+      authorityLabel: 'USCCB demo',
+      photo: 'rubric.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => publishMemberLiturgyNorm(DB, ownerReady, {
+      requestId: 'journey-lit-nrm-0000009',
+      publicSlug: 'hebrew-refused-lit',
+      title: 'Hebrew storefront is refused.',
+      celebrationLabel: 'Sunday Mass',
+      riteLabel: 'Roman Rite',
+      jurisdictionLabel: 'United States',
+      editionLabel: '2011',
+      authorityLabel: 'USCCB demo',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberLiturgyNorm(DB, ownerReady, {
+      requestId: 'journey-lit-nrm-0000010',
+      publicSlug: 'confess-refused-lt',
+      title: 'This records a confession of a living person.',
+      celebrationLabel: 'Sunday Mass',
+      riteLabel: 'Roman Rite',
+      jurisdictionLabel: 'United States',
+      editionLabel: '2011',
+      authorityLabel: 'USCCB demo'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberLiturgyNorm(DB, buyer, 'lit-nrm-missing-norm-0000002'),
     (error) => error.status === 404
   );
 });

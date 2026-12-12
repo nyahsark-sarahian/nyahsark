@@ -162,7 +162,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/canon-law/canon-law.js', import.meta.url), 'utf8');
   const homilyPages = readFileSync(new URL('../../public/app/homily-research/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/homily-research/homily-research.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages;
+  const liturgyPages = readFileSync(new URL('../../public/app/liturgical-rubrics/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/liturgical-rubrics/liturgical-rubrics.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -812,6 +814,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(homilyPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(homilyPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(homilyPages), false);
+  assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/norms/);
+  assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/norm/);
+  assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/search/);
+  assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/applicability/);
+  assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/plans/);
+  assert.match(liturgyPages, /Jurisdiction is never chosen silently/);
+  assert.match(liturgyPages, /Approval is never a validity guarantee/);
+  assert.match(liturgyPages, /This is not live email/);
+  assert.match(liturgyPages, /This is not autonomous theology/);
+  assert.match(liturgyPages, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(liturgyPages, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(liturgyPages), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -3077,6 +3091,52 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?edition_id=hom-edt-edition-0000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/edition?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/editions?foo=1', {method: 'POST'}), env)).status, 404);
+  const liturgyListProxy = await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms'), env);
+  assert.equal(liturgyListProxy.status, 200);
+  const liturgyNormRow = await proxyPublicRequest(
+    request('/api/app/liturgical-rubrics/norm?norm_id=lit-nrm-norm-0000000001'),
+    env
+  );
+  assert.equal(liturgyNormRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?norm_id=lit-nrm-norm-0000000001');
+  const liturgyPassageRow = await proxyPublicRequest(
+    request('/api/app/liturgical-rubrics/passage?passage_id=lit-rbc-passage-0000001'),
+    env
+  );
+  assert.equal(liturgyPassageRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?passage_id=lit-rbc-passage-0000001');
+  const liturgySearchRow = await proxyPublicRequest(
+    request('/api/app/liturgical-rubrics/search?celebration_label=Sunday%20Mass&rite_label=Roman%20Rite&jurisdiction_label=United%20States'),
+    env
+  );
+  assert.equal(liturgySearchRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?celebration_label=Sunday%20Mass&rite_label=Roman%20Rite&jurisdiction_label=United%20States');
+  const liturgyRunRow = await proxyPublicRequest(
+    request('/api/app/liturgical-rubrics/run?applicability_run_id=lit-app-run-00000000001'),
+    env
+  );
+  assert.equal(liturgyRunRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?applicability_run_id=lit-app-run-00000000001');
+  const liturgyPlanRow = await proxyPublicRequest(
+    request('/api/app/liturgical-rubrics/plan?plan_id=lit-pln-plan-0000000001'),
+    env
+  );
+  assert.equal(liturgyPlanRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?plan_id=lit-pln-plan-0000000001');
+  const liturgyItemRow = await proxyPublicRequest(
+    request('/api/app/liturgical-rubrics/item?item_id=lit-itm-item-0000000001'),
+    env
+  );
+  assert.equal(liturgyItemRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?item_id=lit-itm-item-0000000001');
+  const hebrewLiturgy = await proxyPublicRequest(
+    request('/api/app/liturgical-rubrics/norm?norm_id=lit-nrm-norm-0000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewLiturgy.status, 200);
+  assert.equal(new URL(observed.url).search, '?norm_id=lit-nrm-norm-0000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norm?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

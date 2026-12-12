@@ -519,6 +519,19 @@ function publicRoute(pathname, method) {
       '/api/app/homily-research/context-entry': ['GET'],
       '/api/app/homily-research/packets': ['GET', 'POST'],
       '/api/app/homily-research/packet': ['GET'],
+      '/api/app/liturgical-rubrics/norms': ['GET', 'POST'],
+      '/api/app/liturgical-rubrics/norm': ['GET'],
+      '/api/app/liturgical-rubrics/passages': ['GET', 'POST'],
+      '/api/app/liturgical-rubrics/passage': ['GET'],
+      '/api/app/liturgical-rubrics/search': ['GET'],
+      '/api/app/liturgical-rubrics/applicability': ['GET', 'POST'],
+      '/api/app/liturgical-rubrics/run': ['GET'],
+      '/api/app/liturgical-rubrics/confirm': ['POST'],
+      '/api/app/liturgical-rubrics/plans': ['GET', 'POST'],
+      '/api/app/liturgical-rubrics/plan': ['GET'],
+      '/api/app/liturgical-rubrics/items': ['GET', 'POST'],
+      '/api/app/liturgical-rubrics/item': ['GET'],
+      '/api/app/liturgical-rubrics/approve': ['POST'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1120,7 +1133,13 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/homily-research/patristic-passage',
       '/api/app/homily-research/patristics-search',
       '/api/app/homily-research/context-entry',
-      '/api/app/homily-research/packet'
+      '/api/app/homily-research/packet',
+      '/api/app/liturgical-rubrics/norm',
+      '/api/app/liturgical-rubrics/passage',
+      '/api/app/liturgical-rubrics/search',
+      '/api/app/liturgical-rubrics/run',
+      '/api/app/liturgical-rubrics/plan',
+      '/api/app/liturgical-rubrics/item'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3186,6 +3205,30 @@ function sanitizedMemberAppSearch(url) {
     }
     return `?revision_id=${encodeURIComponent(revisionId)}`;
   }
+  if (url.pathname === '/api/app/liturgical-rubrics/search') {
+    const allowed = new Set(['celebration_label', 'rite_label', 'jurisdiction_label', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    const labelPattern = /^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/;
+    for (const key of ['celebration_label', 'rite_label', 'jurisdiction_label']) {
+      if (params.has(key)) {
+        if (params.getAll(key).length !== 1) return null;
+        if (!labelPattern.test(params.get(key))) return null;
+      }
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('celebration_label')) parts.push(`celebration_label=${encodeURIComponent(params.get('celebration_label'))}`);
+    if (params.get('rite_label')) parts.push(`rite_label=${encodeURIComponent(params.get('rite_label'))}`);
+    if (params.get('jurisdiction_label')) parts.push(`jurisdiction_label=${encodeURIComponent(params.get('jurisdiction_label'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
   if (url.pathname === '/api/app/homily-research/scripture-search'
     || url.pathname === '/api/app/homily-research/patristics-search') {
     const allowed = new Set(['q', 'storefront_key', 'storefront']);
@@ -3284,7 +3327,12 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/homily-research/work': 'work_id',
     '/api/app/homily-research/patristic-passage': 'patristic_passage_id',
     '/api/app/homily-research/context-entry': 'context_entry_id',
-    '/api/app/homily-research/packet': 'packet_id'
+    '/api/app/homily-research/packet': 'packet_id',
+    '/api/app/liturgical-rubrics/norm': 'norm_id',
+    '/api/app/liturgical-rubrics/passage': 'passage_id',
+    '/api/app/liturgical-rubrics/run': 'applicability_run_id',
+    '/api/app/liturgical-rubrics/plan': 'plan_id',
+    '/api/app/liturgical-rubrics/item': 'item_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

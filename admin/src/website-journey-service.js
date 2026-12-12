@@ -285,6 +285,16 @@ import {
   searchHomilyPatristics,
   searchHomilyScripture
 } from './homily-research-service.js';
+import {
+  addLiturgyPlanItem,
+  addLiturgyRubricPassage,
+  approveLiturgyCelebrationPlan,
+  confirmLiturgyApplicability,
+  createLiturgyCelebrationPlan,
+  publishLiturgyNorm,
+  runLiturgyApplicability,
+  searchLiturgyNorms
+} from './liturgical-rubrics-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5445,6 +5455,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/synodal-consultation', title: 'Synodal consultation', permission: 'app:synod:read'});
   cards.push({href: '/app/canon-law', title: 'Canon law research', permission: 'app:canon:read'});
   cards.push({href: '/app/homily-research', title: 'Homily research', permission: 'app:homily:read'});
+  cards.push({href: '/app/liturgical-rubrics', title: 'Liturgical rubrics', permission: 'app:liturgy:read'});
   return cards;
 }
 
@@ -16106,4 +16117,369 @@ export async function createMemberHomilyPacket(database, principal, input) {
     presentedAsDoctrine: input?.presentedAsDoctrine ?? input?.presented_as_doctrine
   }, memberActor(principal));
   return {...mapHomilyPacket(result, {includeLinks: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+const LITURGY_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function liturgyIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function liturgyFlags() {
+  return {
+    silent_jurisdiction: false,
+    validity_guaranteed: false,
+    sacrament_validity: false,
+    live_email: false,
+    autonomous_theology: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectLiturgyAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot decide liturgical applicability or approval');
+  }
+  if (input?.silentJurisdiction === true || input?.silent_jurisdiction === true) {
+    fail(400, 'Jurisdiction may not be chosen silently');
+  }
+  if (input?.validityGuaranteed === true || input?.validity_guaranteed === true) {
+    fail(400, 'Celebration plan approval is never a validity guarantee');
+  }
+  const texts = [
+    input?.title, input?.passageSummary, input?.passage_summary, input?.itemSummary, input?.item_summary,
+    input?.limitationsSummary, input?.limitations_summary, input?.celebrationLabel, input?.celebration_label
+  ];
+  if (texts.some((value) => typeof value === 'string' && LITURGY_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapLiturgyNorm(row, {includeJurisdiction = false} = {}) {
+  const mapped = {
+    norm_id: row.norm_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    celebration_label: row.celebration_label,
+    rite_label: row.rite_label,
+    edition_label: row.edition_label,
+    authority_label: row.authority_label,
+    effective_status: row.effective_status,
+    status: row.status || 'VERIFIED',
+    ...liturgyFlags()
+  };
+  if (includeJurisdiction) mapped.jurisdiction_label = row.jurisdiction_label;
+  return mapped;
+}
+
+function mapLiturgyPassage(row, {includeSummary = false} = {}) {
+  const mapped = {
+    passage_id: row.passage_id || row.id,
+    norm_id: row.norm_id,
+    locator_label: row.locator_label,
+    status: row.status || 'ACTIVE',
+    ...liturgyFlags()
+  };
+  if (includeSummary) {
+    mapped.passage_summary = row.passage_summary;
+    mapped.limitations_summary = row.limitations_summary;
+  }
+  return mapped;
+}
+
+function mapLiturgyRun(row, {includeDate = false} = {}) {
+  const mapped = {
+    applicability_run_id: row.applicability_run_id || row.id,
+    celebration_label: row.celebration_label,
+    rite_label: row.rite_label,
+    jurisdiction_label: row.jurisdiction_label,
+    silent_jurisdiction: false,
+    human_confirmed: Boolean(row.human_confirmed),
+    status: row.status,
+    ...liturgyFlags(),
+    human_confirmed: Boolean(row.human_confirmed)
+  };
+  if (includeDate) mapped.date_label = row.date_label;
+  return mapped;
+}
+
+function mapLiturgyPlan(row, {includeCelebration = false} = {}) {
+  const mapped = {
+    plan_id: row.plan_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    version_number: row.version_number,
+    status: row.status,
+    validity_guaranteed: false,
+    ...liturgyFlags()
+  };
+  if (includeCelebration) mapped.celebration_label = row.celebration_label;
+  return mapped;
+}
+
+function mapLiturgyItem(row, {includeSummary = false} = {}) {
+  const mapped = {
+    item_id: row.item_id || row.id,
+    plan_id: row.plan_id,
+    status: row.status,
+    self: true,
+    ...liturgyFlags()
+  };
+  if (includeSummary) mapped.item_summary = row.item_summary;
+  return mapped;
+}
+
+async function liturgyList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberLiturgyNorms(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await liturgyList(database,
+    `SELECT id,public_slug,title,celebration_label,rite_label,edition_label,authority_label,effective_status,status FROM liturgy_norms WHERE status='VERIFIED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapLiturgyNorm(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: liturgyIsOwner(principal), ...liturgyFlags(), items};
+}
+
+export async function getMemberLiturgyNorm(database, principal, normId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,celebration_label,rite_label,jurisdiction_label,edition_label,authority_label,effective_status,status FROM liturgy_norms WHERE id=?`
+  ).bind(idValue(normId, 'Norm')).first();
+  if (!row || row.status !== 'VERIFIED') fail(404, 'Verified liturgical norm not found');
+  return {state: 'ready', ...mapLiturgyNorm(row, {includeJurisdiction: true})};
+}
+
+export async function publishMemberLiturgyNorm(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiturgyAutonomy(input);
+  const result = await publishLiturgyNorm(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    celebrationLabel: input?.celebrationLabel || input?.celebration_label,
+    riteLabel: input?.riteLabel || input?.rite_label,
+    jurisdictionLabel: input?.jurisdictionLabel || input?.jurisdiction_label,
+    editionLabel: input?.editionLabel || input?.edition_label,
+    authorityLabel: input?.authorityLabel || input?.authority_label,
+    effectiveStatus: input?.effectiveStatus || input?.effective_status
+  }, memberActor(principal));
+  return {...mapLiturgyNorm(result, {includeJurisdiction: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberLiturgyPassages(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await liturgyList(database,
+    `SELECT id,norm_id,locator_label,status FROM liturgy_rubric_passages WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapLiturgyPassage(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: liturgyIsOwner(principal), ...liturgyFlags(), items};
+}
+
+export async function getMemberLiturgyPassage(database, principal, passageId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,norm_id,locator_label,passage_summary,limitations_summary,status FROM liturgy_rubric_passages WHERE id=?`
+  ).bind(idValue(passageId, 'Passage')).first();
+  if (!row || row.status !== 'ACTIVE') fail(404, 'Rubric passage not found');
+  return {state: 'ready', ...mapLiturgyPassage(row, {includeSummary: true})};
+}
+
+export async function addMemberLiturgyPassage(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiturgyAutonomy(input);
+  const result = await addLiturgyRubricPassage(database, {
+    requestId: input?.requestId,
+    normId: input?.normId || input?.norm_id,
+    locatorLabel: input?.locatorLabel || input?.locator_label,
+    passageSummary: input?.passageSummary || input?.passage_summary,
+    limitationsSummary: input?.limitationsSummary || input?.limitations_summary
+  }, memberActor(principal));
+  return {...mapLiturgyPassage(result, {includeSummary: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function searchMemberLiturgyNorms(database, principal, input, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await searchLiturgyNorms(database, {
+    celebrationLabel: input?.celebrationLabel || input?.celebration_label || undefined,
+    riteLabel: input?.riteLabel || input?.rite_label || undefined,
+    jurisdictionLabel: input?.jurisdictionLabel || input?.jurisdiction_label || undefined
+  });
+  const items = (listed.items || []).map((row) => mapLiturgyNorm(row, {includeJurisdiction: true}));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_review: liturgyIsOwner(principal),
+    gaps: listed.gaps || [],
+    ...liturgyFlags(),
+    items
+  };
+}
+
+export async function listMemberLiturgyRuns(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await liturgyList(database,
+    `SELECT id,celebration_label,rite_label,jurisdiction_label,human_confirmed,status FROM liturgy_applicability_runs ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapLiturgyRun(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: liturgyIsOwner(principal), ...liturgyFlags(), items};
+}
+
+export async function getMemberLiturgyRun(database, principal, runId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,celebration_label,rite_label,jurisdiction_label,date_label,human_confirmed,status FROM liturgy_applicability_runs WHERE id=?`
+  ).bind(idValue(runId, 'Applicability run')).first();
+  if (!row) fail(404, 'Applicability run not found');
+  return {state: 'ready', ...mapLiturgyRun(row, {includeDate: true})};
+}
+
+export async function runMemberLiturgyApplicability(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiturgyAutonomy(input);
+  const result = await runLiturgyApplicability(database, {
+    requestId: input?.requestId,
+    celebrationLabel: input?.celebrationLabel || input?.celebration_label,
+    riteLabel: input?.riteLabel || input?.rite_label,
+    jurisdictionLabel: input?.jurisdictionLabel || input?.jurisdiction_label,
+    dateLabel: input?.dateLabel || input?.date_label,
+    silentJurisdiction: input?.silentJurisdiction ?? input?.silent_jurisdiction
+  }, memberActor(principal));
+  return {
+    ...mapLiturgyRun(result, {includeDate: true}),
+    items: (result.items || []).map((row) => mapLiturgyPassage(row, {includeSummary: true})),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function confirmMemberLiturgyApplicability(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiturgyAutonomy(input);
+  const result = await confirmLiturgyApplicability(database, {
+    requestId: input?.requestId,
+    applicabilityRunId: input?.applicabilityRunId || input?.applicability_run_id,
+    humanConfirmed: input?.humanConfirmed ?? input?.human_confirmed
+  }, memberActor(principal));
+  return {...mapLiturgyRun(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberLiturgyPlans(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await liturgyList(database,
+    `SELECT id,public_slug,title,version_number,status FROM liturgy_celebration_plans ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapLiturgyPlan(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: liturgyIsOwner(principal), ...liturgyFlags(), items};
+}
+
+export async function getMemberLiturgyPlan(database, principal, planId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,celebration_label,version_number,status FROM liturgy_celebration_plans WHERE id=?`
+  ).bind(idValue(planId, 'Plan')).first();
+  if (!row) fail(404, 'Celebration plan not found');
+  return {state: 'ready', ...mapLiturgyPlan(row, {includeCelebration: true})};
+}
+
+export async function createMemberLiturgyPlan(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiturgyAutonomy(input);
+  const result = await createLiturgyCelebrationPlan(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    celebrationLabel: input?.celebrationLabel || input?.celebration_label,
+    validityGuaranteed: input?.validityGuaranteed ?? input?.validity_guaranteed
+  }, memberActor(principal));
+  return {...mapLiturgyPlan(result, {includeCelebration: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberLiturgyItems(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await liturgyList(database,
+    `SELECT id,plan_id,status FROM liturgy_plan_items ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapLiturgyItem(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: liturgyIsOwner(principal), ...liturgyFlags(), items};
+}
+
+export async function getMemberLiturgyItem(database, principal, itemId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,plan_id,item_summary,status FROM liturgy_plan_items WHERE id=?`
+  ).bind(idValue(itemId, 'Item')).first();
+  if (!row) fail(404, 'Plan item not found');
+  return {state: 'ready', ...mapLiturgyItem(row, {includeSummary: true})};
+}
+
+export async function addMemberLiturgyItem(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiturgyAutonomy(input);
+  const result = await addLiturgyPlanItem(database, {
+    requestId: input?.requestId,
+    planId: input?.planId || input?.plan_id,
+    itemSummary: input?.itemSummary || input?.item_summary,
+    assigneeSubject: input?.assigneeSubject || input?.assignee_subject
+  }, memberActor(principal));
+  return {...mapLiturgyItem(result, {includeSummary: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function approveMemberLiturgyPlan(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:liturgy:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectLiturgyAutonomy(input);
+  const result = await approveLiturgyCelebrationPlan(database, {
+    requestId: input?.requestId,
+    planId: input?.planId || input?.plan_id,
+    validityGuaranteed: input?.validityGuaranteed ?? input?.validity_guaranteed
+  }, memberActor(principal));
+  return {...mapLiturgyPlan(result), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

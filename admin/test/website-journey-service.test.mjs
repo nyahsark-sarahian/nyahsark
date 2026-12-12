@@ -137,6 +137,10 @@ import {
   getMemberToolkitGuide,
   getMemberToolkitRequest,
   getMemberToolkitResource,
+  getMemberVolunteerApplication,
+  getMemberVolunteerCompletion,
+  getMemberVolunteerNotification,
+  getMemberVolunteerTraining,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -196,6 +200,10 @@ import {
   listMemberToolkitGuides,
   listMemberToolkitRequests,
   listMemberToolkitResources,
+  listMemberVolunteerApplications,
+  listMemberVolunteerCompletions,
+  listMemberVolunteerNotifications,
+  listMemberVolunteerTraining,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -210,6 +218,7 @@ import {
   publishMemberCyberModule,
   publishMemberToolkitGuide,
   publishMemberToolkitResource,
+  publishMemberVolunteerTraining,
   recordMemberSafeguardingReferral,
   registerMemberVerifiedAnnouncement,
   submitMemberAccommodationRequest,
@@ -218,6 +227,9 @@ import {
   submitMemberCharityInquiry,
   submitMemberCyberCheck,
   submitMemberToolkitRequest,
+  completeMemberVolunteerTraining,
+  queueMemberVolunteerRenewal,
+  registerMemberVolunteer,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -4475,6 +4487,178 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberToolkitRequest(DB, buyer, 'pct-sup-missing-support-00002'),
+    (error) => error.status === 404
+  );
+  const vacantVolunteerApplications = await listMemberVolunteerApplications(DB, buyer);
+  assert.equal(vacantVolunteerApplications.state, 'empty');
+  assert.equal(vacantVolunteerApplications.live_email, false);
+  assert.equal(vacantVolunteerApplications.safeguarding_guaranteed, false);
+  assert.equal(vacantVolunteerApplications.employment_decision, false);
+  const volunteerApplication = await registerMemberVolunteer(DB, buyer, {
+    requestId: 'journey-vol-app-0000001',
+    parishLabel: 'St. Mark Parish journey',
+    roleInterest: 'Hospitality ministry'
+  });
+  assert.equal(volunteerApplication.status, 'SUBMITTED');
+  assert.equal(volunteerApplication.self, true);
+  assert.equal('applicant_subject' in volunteerApplication, false);
+  assert.equal('content_hash' in volunteerApplication, false);
+  const volunteerApplicationDetail = await getMemberVolunteerApplication(DB, buyer, volunteerApplication.application_id);
+  assert.equal(volunteerApplicationDetail.role_interest, 'Hospitality ministry');
+  assert.equal('role_interest' in (await listMemberVolunteerApplications(DB, buyer)).items[0], false);
+  const replayedVolunteerApplication = await registerMemberVolunteer(DB, buyer, {
+    requestId: 'journey-vol-app-0000001',
+    parishLabel: 'St. Mark Parish journey',
+    roleInterest: 'Hospitality ministry'
+  });
+  assert.equal(replayedVolunteerApplication.idempotent, true);
+  await assert.rejects(
+    () => registerMemberVolunteer(DB, buyer, {
+      requestId: 'journey-vol-app-0000002',
+      parishLabel: 'Hebrew storefront is refused.',
+      roleInterest: 'Hospitality ministry',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => registerMemberVolunteer(DB, buyer, {
+      requestId: 'journey-vol-app-0000003',
+      parishLabel: 'Photos are refused.',
+      roleInterest: 'Hospitality ministry',
+      photo: 'id-photo.jpg'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberVolunteerApplication(DB, buyer, 'vol-app-missing-application-02'),
+    (error) => error.status === 404
+  );
+  const vacantVolunteerModules = await listMemberVolunteerTraining(DB, buyer);
+  assert.equal(vacantVolunteerModules.state, 'empty');
+  assert.equal(vacantVolunteerModules.can_publish, false);
+  await assert.rejects(
+    () => publishMemberVolunteerTraining(DB, buyer, {
+      requestId: 'journey-vol-trn-0000001',
+      publicSlug: 'safe-environment-journey',
+      title: 'Safe environment training',
+      required: true,
+      renewEveryDays: 365
+    }),
+    (error) => error.status === 403
+  );
+  const volunteerModule = await publishMemberVolunteerTraining(DB, ownerReady, {
+    requestId: 'journey-vol-trn-0000001',
+    publicSlug: 'safe-environment-journey',
+    title: 'Safe environment training',
+    required: true,
+    renewEveryDays: 365
+  });
+  assert.equal(volunteerModule.status, 'PUBLISHED');
+  assert.equal(volunteerModule.required, true);
+  assert.equal('content_hash' in volunteerModule, false);
+  const volunteerModuleDetail = await getMemberVolunteerTraining(DB, buyer, volunteerModule.training_module_id);
+  assert.equal(volunteerModuleDetail.public_slug, 'safe-environment-journey');
+  const listedVolunteerModules = await listMemberVolunteerTraining(DB, buyer, true);
+  assert.equal(listedVolunteerModules.state, 'ready');
+  const replayedVolunteerModule = await publishMemberVolunteerTraining(DB, ownerReady, {
+    requestId: 'journey-vol-trn-0000001',
+    publicSlug: 'safe-environment-journey',
+    title: 'Safe environment training',
+    required: true,
+    renewEveryDays: 365
+  });
+  assert.equal(replayedVolunteerModule.idempotent, true);
+  await assert.rejects(
+    () => publishMemberVolunteerTraining(DB, ownerReady, {
+      requestId: 'journey-vol-trn-0000003',
+      publicSlug: 'safe-environment-journey',
+      title: 'Duplicate slug',
+      required: true,
+      renewEveryDays: 365
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => listMemberVolunteerTraining(DB, buyer, false, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberVolunteerTraining(DB, buyer, 'vol-trn-missing-training-00002'),
+    (error) => error.status === 404
+  );
+  const vacantVolunteerCompletions = await listMemberVolunteerCompletions(DB, buyer);
+  assert.equal(vacantVolunteerCompletions.state, 'empty');
+  const volunteerCompletion = await completeMemberVolunteerTraining(DB, buyer, {
+    requestId: 'journey-vol-cmp-0000001',
+    trainingModuleId: volunteerModule.training_module_id
+  });
+  assert.equal(volunteerCompletion.status, 'COMPLETE');
+  assert.equal(volunteerCompletion.employment_decision, false);
+  assert.equal('applicant_subject' in volunteerCompletion, false);
+  const volunteerCompletionDetail = await getMemberVolunteerCompletion(DB, buyer, volunteerCompletion.completion_id);
+  assert.ok(volunteerCompletionDetail.expires_at > volunteerCompletionDetail.completed_at);
+  const listedVolunteerCompletions = await listMemberVolunteerCompletions(DB, buyer);
+  assert.equal(listedVolunteerCompletions.state, 'ready');
+  const replayedVolunteerCompletion = await completeMemberVolunteerTraining(DB, buyer, {
+    requestId: 'journey-vol-cmp-0000001',
+    trainingModuleId: volunteerModule.training_module_id
+  });
+  assert.equal(replayedVolunteerCompletion.idempotent, true);
+  await assert.rejects(
+    () => getMemberVolunteerCompletion(DB, buyer, 'vol-cmp-missing-complete-00002'),
+    (error) => error.status === 404
+  );
+  const vacantVolunteerNotifications = await listMemberVolunteerNotifications(DB, buyer);
+  assert.equal(vacantVolunteerNotifications.state, 'empty');
+  const volunteerNotification = await queueMemberVolunteerRenewal(DB, buyer, {
+    requestId: 'journey-vol-ntf-0000001',
+    trainingModuleId: volunteerModule.training_module_id,
+    channel: 'IN_APP'
+  });
+  assert.equal(volunteerNotification.status, 'QUEUED');
+  assert.equal(volunteerNotification.channel, 'IN_APP');
+  assert.equal(volunteerNotification.live_email, false);
+  assert.equal(volunteerNotification.email_sent, false);
+  assert.equal('applicant_subject' in volunteerNotification, false);
+  const volunteerNotificationDetail = await getMemberVolunteerNotification(DB, buyer, volunteerNotification.notification_id);
+  assert.equal(volunteerNotificationDetail.status, 'QUEUED');
+  const listedVolunteerNotifications = await listMemberVolunteerNotifications(DB, buyer);
+  assert.equal(listedVolunteerNotifications.state, 'ready');
+  const replayedVolunteerNotification = await queueMemberVolunteerRenewal(DB, buyer, {
+    requestId: 'journey-vol-ntf-0000001',
+    trainingModuleId: volunteerModule.training_module_id,
+    channel: 'IN_APP'
+  });
+  assert.equal(replayedVolunteerNotification.idempotent, true);
+  await assert.rejects(
+    () => queueMemberVolunteerRenewal(DB, buyer, {
+      requestId: 'journey-vol-ntf-0000002',
+      trainingModuleId: volunteerModule.training_module_id,
+      channel: 'IN_APP',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => queueMemberVolunteerRenewal(DB, buyer, {
+      requestId: 'journey-vol-ntf-0000003',
+      trainingModuleId: volunteerModule.training_module_id,
+      channel: 'IN_APP',
+      photo: 'notice.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => queueMemberVolunteerRenewal(DB, buyer, {
+      requestId: 'journey-vol-ntf-0000005',
+      trainingModuleId: volunteerModule.training_module_id,
+      channel: 'EMAIL'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberVolunteerNotification(DB, buyer, 'vol-ntf-missing-notify-0000002'),
     (error) => error.status === 404
   );
 });

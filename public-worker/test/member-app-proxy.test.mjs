@@ -112,7 +112,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/cyber-coach/cyber-coach.js', import.meta.url), 'utf8');
   const toolkit = readFileSync(new URL('../../public/app/support-toolkit/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/support-toolkit/support-toolkit.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit;
+  const volunteer = readFileSync(new URL('../../public/app/volunteer/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/volunteer/volunteer.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -370,6 +372,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /\/app\/catholic-charities/);
   assert.match(html, /\/app\/cyber-coach/);
   assert.match(html, /\/app\/support-toolkit/);
+  assert.match(html, /\/app\/volunteer/);
   assert.match(verified, /\/api\/app\/verified\/checks/);
   assert.match(verified, /\/api\/app\/verified\/check/);
   assert.match(verified, /\/api\/app\/verified\/reviews/);
@@ -456,6 +459,21 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(toolkit, /data-app-state="empty"/);
   assert.match(toolkit, /IN_APP/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(toolkit), false);
+  assert.match(volunteer, /\/api\/app\/volunteer\/applications/);
+  assert.match(volunteer, /\/api\/app\/volunteer\/application/);
+  assert.match(volunteer, /\/api\/app\/volunteer\/training/);
+  assert.match(volunteer, /\/api\/app\/volunteer\/module/);
+  assert.match(volunteer, /\/api\/app\/volunteer\/completions/);
+  assert.match(volunteer, /\/api\/app\/volunteer\/completion/);
+  assert.match(volunteer, /\/api\/app\/volunteer\/notifications/);
+  assert.match(volunteer, /\/api\/app\/volunteer\/notification/);
+  assert.match(volunteer, /Safeguarding is not guaranteed/);
+  assert.match(volunteer, /Live email is off/);
+  assert.match(volunteer, /Email is not sent/);
+  assert.match(volunteer, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(volunteer, /data-app-state="empty"/);
+  assert.match(volunteer, /IN_APP/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(volunteer), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -1448,6 +1466,62 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewToolkitRequest.status, 200);
   assert.equal(new URL(observed.url).search, '?support_request_id=pct-sup-support-000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/request?foo=1'), env)).status, 404);
+  const volunteerApplications = await proxyPublicRequest(request('/api/app/volunteer/applications'), env);
+  assert.equal(volunteerApplications.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/applications?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const volunteerApplication = await proxyPublicRequest(
+    request('/api/app/volunteer/application?application_id=vol-app-application-00000001'),
+    env
+  );
+  assert.equal(volunteerApplication.status, 200);
+  assert.equal(new URL(observed.url).search, '?application_id=vol-app-application-00000001');
+  const volunteerTraining = await proxyPublicRequest(request('/api/app/volunteer/training'), env);
+  assert.equal(volunteerTraining.status, 200);
+  const volunteerTrainingRequired = await proxyPublicRequest(
+    request('/api/app/volunteer/training?required=1'),
+    env
+  );
+  assert.equal(volunteerTrainingRequired.status, 200);
+  assert.equal(new URL(observed.url).search, '?required=1');
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/training?foo=1'), env)).status, 404);
+  const volunteerModule = await proxyPublicRequest(
+    request('/api/app/volunteer/module?training_module_id=vol-trn-training-00000000001'),
+    env
+  );
+  assert.equal(volunteerModule.status, 200);
+  assert.equal(new URL(observed.url).search, '?training_module_id=vol-trn-training-00000000001');
+  const volunteerCompletions = await proxyPublicRequest(request('/api/app/volunteer/completions'), env);
+  assert.equal(volunteerCompletions.status, 200);
+  const volunteerCompletion = await proxyPublicRequest(
+    request('/api/app/volunteer/completion?completion_id=vol-cmp-completion-000000001'),
+    env
+  );
+  assert.equal(volunteerCompletion.status, 200);
+  assert.equal(new URL(observed.url).search, '?completion_id=vol-cmp-completion-000000001');
+  const volunteerNotifications = await proxyPublicRequest(request('/api/app/volunteer/notifications'), env);
+  assert.equal(volunteerNotifications.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/notifications?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const volunteerNotification = await proxyPublicRequest(
+    request('/api/app/volunteer/notification?notification_id=vol-ntf-notification-00000001'),
+    env
+  );
+  assert.equal(volunteerNotification.status, 200);
+  assert.equal(new URL(observed.url).search, '?notification_id=vol-ntf-notification-00000001');
+  const hebrewVolunteerNotification = await proxyPublicRequest(
+    request('/api/app/volunteer/notification?notification_id=vol-ntf-notification-00000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewVolunteerNotification.status, 200);
+  assert.equal(new URL(observed.url).search, '?notification_id=vol-ntf-notification-00000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/notification?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

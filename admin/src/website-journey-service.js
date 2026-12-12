@@ -86,6 +86,12 @@ import {
   publishPctResource,
   submitPctSupportRequest
 } from './support-toolkit-service.js';
+import {
+  completeVolunteerTraining,
+  publishVolunteerTraining,
+  queueVolunteerRenewalNotification,
+  registerVolunteer
+} from './volunteer-compliance-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5221,6 +5227,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/catholic-charities', title: 'Catholic charities', permission: 'app:charity:read'});
   cards.push({href: '/app/cyber-coach', title: 'Cyber coach', permission: 'app:cyber:read'});
   cards.push({href: '/app/support-toolkit', title: 'Support toolkit', permission: 'app:toolkit:read'});
+  cards.push({href: '/app/volunteer', title: 'Volunteer compliance', permission: 'app:volunteer:read'});
   return cards;
 }
 
@@ -6399,6 +6406,296 @@ export async function submitMemberToolkitRequest(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberToolkitRequest({...result, preferred_contact: preferred, need_summary: input?.needSummary || input?.need_summary}, {includeNeed: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const VOLUNTEER_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function volunteerFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    safeguarding_guaranteed: false,
+    employment_decision: false,
+    background_check_adjudicated: false,
+    legal_copy: VOLUNTEER_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function mapMemberVolunteerApplication(row, {includeRole = false} = {}) {
+  const mapped = {
+    application_id: row.application_id || row.id,
+    parish_label: row.parish_label,
+    status: row.status,
+    ...volunteerFlags()
+  };
+  if (includeRole) mapped.role_interest = row.role_interest;
+  return mapped;
+}
+
+function mapMemberVolunteerModule(row) {
+  return {
+    training_module_id: row.training_module_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    required: Boolean(row.required),
+    renew_every_days: row.renew_every_days,
+    status: row.status,
+    ...volunteerFlags()
+  };
+}
+
+function mapMemberVolunteerCompletion(row) {
+  return {
+    completion_id: row.completion_id || row.id,
+    training_module_id: row.training_module_id,
+    completed_at: row.completed_at,
+    expires_at: row.expires_at,
+    status: row.status,
+    ...volunteerFlags()
+  };
+}
+
+function mapMemberVolunteerNotification(row) {
+  return {
+    notification_id: row.notification_id || row.id,
+    training_module_id: row.training_module_id,
+    channel: row.channel || 'IN_APP',
+    status: row.status,
+    ...volunteerFlags()
+  };
+}
+
+export async function listMemberVolunteerApplications(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,parish_label,status
+     FROM volunteer_applications
+     WHERE applicant_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberVolunteerApplication(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...volunteerFlags(),
+    items
+  };
+}
+
+export async function getMemberVolunteerApplication(database, principal, applicationId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(applicationId, 'Application');
+  const row = await database.prepare(
+    `SELECT id,parish_label,role_interest,status
+     FROM volunteer_applications
+     WHERE id=? AND applicant_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Volunteer application not found');
+  return {
+    state: 'ready',
+    ...mapMemberVolunteerApplication(row, {includeRole: true})
+  };
+}
+
+export async function registerMemberVolunteer(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:apply');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await registerVolunteer(database, {
+    requestId: input?.requestId,
+    parishLabel: input?.parishLabel || input?.parish_label,
+    roleInterest: input?.roleInterest || input?.role_interest
+  }, memberActor(principal));
+  return {
+    ...mapMemberVolunteerApplication(result, {includeRole: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberVolunteerTraining(database, principal, requiredOnly, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:read');
+  rejectHebrewStorefront(storefrontKey);
+  const sql = requiredOnly
+    ? `SELECT id AS training_module_id,public_slug,title,required,renew_every_days,status
+       FROM volunteer_training_modules
+       WHERE status='PUBLISHED' AND required=1
+       ORDER BY title,id`
+    : `SELECT id AS training_module_id,public_slug,title,required,renew_every_days,status
+       FROM volunteer_training_modules
+       WHERE status='PUBLISHED'
+       ORDER BY required DESC,title,id`;
+  const rows = await database.prepare(sql).all();
+  const items = (rows.results || []).map((row) => mapMemberVolunteerModule(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...volunteerFlags(),
+    items
+  };
+}
+
+export async function getMemberVolunteerTraining(database, principal, trainingModuleId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(trainingModuleId, 'Training module');
+  const listed = await listMemberVolunteerTraining(database, principal);
+  const found = (listed.items || []).find((item) => item.training_module_id === wanted);
+  if (!found) fail(404, 'Volunteer training module not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function publishMemberVolunteerTraining(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const required = input?.required;
+  const days = Number(input?.renewEveryDays ?? input?.renew_every_days);
+  let result;
+  try {
+    result = await publishVolunteerTraining(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      title: input?.title,
+      required: required === true || required === 1 || required === '1',
+      renewEveryDays: Number.isSafeInteger(days) ? days : days
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Volunteer training module already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberVolunteerModule(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberVolunteerCompletions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,training_module_id,completed_at,expires_at,status
+     FROM volunteer_training_completions
+     WHERE applicant_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberVolunteerCompletion(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...volunteerFlags(),
+    items
+  };
+}
+
+export async function getMemberVolunteerCompletion(database, principal, completionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(completionId, 'Completion');
+  const row = await database.prepare(
+    `SELECT id,training_module_id,completed_at,expires_at,status
+     FROM volunteer_training_completions
+     WHERE id=? AND applicant_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Volunteer training completion not found');
+  return {
+    state: 'ready',
+    ...mapMemberVolunteerCompletion(row)
+  };
+}
+
+export async function completeMemberVolunteerTraining(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:apply');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const result = await completeVolunteerTraining(database, {
+    requestId: input?.requestId,
+    trainingModuleId: input?.trainingModuleId || input?.training_module_id
+  }, memberActor(principal));
+  return {
+    ...mapMemberVolunteerCompletion(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberVolunteerNotifications(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,training_module_id,channel,status
+     FROM volunteer_renewal_notifications
+     WHERE applicant_subject=?
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberVolunteerNotification(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...volunteerFlags(),
+    items
+  };
+}
+
+export async function getMemberVolunteerNotification(database, principal, notificationId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(notificationId, 'Notification');
+  const row = await database.prepare(
+    `SELECT id,training_module_id,channel,status
+     FROM volunteer_renewal_notifications
+     WHERE id=? AND applicant_subject=?`
+  ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Volunteer renewal notification not found');
+  return {
+    state: 'ready',
+    ...mapMemberVolunteerNotification(row)
+  };
+}
+
+export async function queueMemberVolunteerRenewal(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:volunteer:apply');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  const channel = String(input?.channel || 'IN_APP').trim().toUpperCase();
+  if (channel !== 'IN_APP') fail(400, 'Channel must be IN_APP');
+  const result = await queueVolunteerRenewalNotification(database, {
+    requestId: input?.requestId,
+    trainingModuleId: input?.trainingModuleId || input?.training_module_id,
+    channel
+  }, memberActor(principal));
+  return {
+    ...mapMemberVolunteerNotification(result),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

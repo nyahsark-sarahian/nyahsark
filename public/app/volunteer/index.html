@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic volunteer compliance for registration, required training, and in-app renewal notices. Live email is off. Safeguarding is not guaranteed.">
+  <title>Volunteer compliance | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-volunteer">
+  <a class="skip" href="#workspace">Skip to volunteer compliance</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/support-toolkit">Support toolkit</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 17 · Sandbox</p>
+    <h1>Volunteer compliance</h1>
+    <p class="help">Register as a Catholic volunteer, track required training, and queue an in-app renewal notice. Live email is off. Email is not sent. Safeguarding is not guaranteed. This is not an employment decision. Background checks are not adjudicated. This is website remaining PRD, not the Parish assistance mobile app. Faith is never inferred.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading volunteer compliance…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading volunteer compliance…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="register-form" class="panel">
+      <h2>Register as a volunteer</h2>
+      <p>Identified sandbox registration only. Photos are refused. Live KYC is off.</p>
+      <label>Parish label
+        <input name="parish_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Role interest
+        <input name="role_interest" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Submit application</button>
+    </form>
+    <section id="application-list" class="panel" data-state="empty">
+      <h2>Your applications</h2>
+      <p id="application-list-copy" data-surface-copy>No volunteer applications are listed. Safeguarding is not guaranteed.</p>
+    </section>
+    <section id="application-result" class="panel" data-state="empty">
+      <h2>Application</h2>
+      <p id="application-result-copy" data-surface-copy>No volunteer application is open.</p>
+    </section>
+    <section id="training-list" class="panel" data-state="empty">
+      <h2>Required training</h2>
+      <p id="training-list-copy" data-surface-copy>No published training modules are listed. Safeguarding is not guaranteed.</p>
+    </section>
+    <section id="training-result" class="panel" data-state="empty">
+      <h2>Training module</h2>
+      <p id="training-result-copy" data-surface-copy>No volunteer training module is open.</p>
+    </section>
+    <form id="publish-training-form" class="panel" hidden>
+      <h2>Publish training</h2>
+      <p>Owner-only sandbox publish. This is not an employment decision.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Required
+        <select name="required" required>
+          <option value="true">Required</option>
+          <option value="false">Optional</option>
+        </select>
+      </label>
+      <label>Renew every days
+        <input name="renew_every_days" type="number" required min="30" max="1825" value="365">
+      </label>
+      <button class="button" type="submit">Publish module</button>
+    </form>
+    <form id="complete-form" class="panel">
+      <h2>Record a completion</h2>
+      <p>Track required training for the signed-in volunteer. Photos are refused.</p>
+      <label>Training module id
+        <input name="training_module_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <button class="button" type="submit">Record completion</button>
+    </form>
+    <section id="completion-list" class="panel" data-state="empty">
+      <h2>Your completions</h2>
+      <p id="completion-list-copy" data-surface-copy>No training completions are listed. Safeguarding is not guaranteed.</p>
+    </section>
+    <section id="completion-result" class="panel" data-state="empty">
+      <h2>Completion</h2>
+      <p id="completion-result-copy" data-surface-copy>No volunteer training completion is open.</p>
+    </section>
+    <form id="notify-form" class="panel">
+      <h2>Queue a renewal notice</h2>
+      <p>In-app only. Live email is off. Email is not sent.</p>
+      <label>Training module id
+        <input name="training_module_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Channel
+        <select name="channel" required>
+          <option value="IN_APP">In app</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Queue notice</button>
+    </form>
+    <section id="notification-list" class="panel" data-state="empty">
+      <h2>Your renewal notices</h2>
+      <p id="notification-list-copy" data-surface-copy>No renewal notices are listed. Live email is off.</p>
+    </section>
+    <section id="notification-result" class="panel" data-state="empty">
+      <h2>Notice</h2>
+      <p id="notification-result-copy" data-surface-copy>No volunteer renewal notice is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/volunteer/volunteer.js"></script>
+</body>
+</html>

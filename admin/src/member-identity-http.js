@@ -214,6 +214,18 @@ import {
   publishMemberToolkitGuide,
   publishMemberToolkitResource,
   submitMemberToolkitRequest,
+  completeMemberVolunteerTraining,
+  getMemberVolunteerApplication,
+  getMemberVolunteerCompletion,
+  getMemberVolunteerNotification,
+  getMemberVolunteerTraining,
+  listMemberVolunteerApplications,
+  listMemberVolunteerCompletions,
+  listMemberVolunteerNotifications,
+  listMemberVolunteerTraining,
+  publishMemberVolunteerTraining,
+  queueMemberVolunteerRenewal,
+  registerMemberVolunteer,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -415,7 +427,15 @@ const MEMBER_PATHS = new Set([
   '/api/app/support-toolkit/guides',
   '/api/app/support-toolkit/guide',
   '/api/app/support-toolkit/requests',
-  '/api/app/support-toolkit/request'
+  '/api/app/support-toolkit/request',
+  '/api/app/volunteer/applications',
+  '/api/app/volunteer/application',
+  '/api/app/volunteer/training',
+  '/api/app/volunteer/module',
+  '/api/app/volunteer/completions',
+  '/api/app/volunteer/completion',
+  '/api/app/volunteer/notifications',
+  '/api/app/volunteer/notification'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -531,7 +551,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/support-toolkit/resource',
   '/api/app/support-toolkit/guides',
   '/api/app/support-toolkit/guide',
-  '/api/app/support-toolkit/request'
+  '/api/app/support-toolkit/request',
+  '/api/app/volunteer/application',
+  '/api/app/volunteer/training',
+  '/api/app/volunteer/module',
+  '/api/app/volunteer/completion',
+  '/api/app/volunteer/notification'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -584,7 +609,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/support-toolkit/resource',
   '/api/app/support-toolkit/guides',
   '/api/app/support-toolkit/guide',
-  '/api/app/support-toolkit/request'
+  '/api/app/support-toolkit/request',
+  '/api/app/volunteer/application',
+  '/api/app/volunteer/training',
+  '/api/app/volunteer/module',
+  '/api/app/volunteer/completion',
+  '/api/app/volunteer/notification'
 ]);
 
 function equalSecret(provided, expected) {
@@ -2825,6 +2855,160 @@ async function dispatchMember(request, env, url) {
       regionCode: body.region_code,
       needSummary: body.need_summary,
       preferredContact: body.preferred_contact,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/volunteer/applications') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVolunteerApplications(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/volunteer/application') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVolunteerApplication(
+      env.DB,
+      principal,
+      url.searchParams.get('application_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/volunteer/applications') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberVolunteer(env.DB, principal, {
+      requestId: body.request_id,
+      parishLabel: body.parish_label,
+      roleInterest: body.role_interest,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/volunteer/training') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVolunteerTraining(
+      env.DB,
+      principal,
+      url.searchParams.get('required') === '1',
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/volunteer/module') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVolunteerTraining(
+      env.DB,
+      principal,
+      url.searchParams.get('training_module_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/volunteer/training') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberVolunteerTraining(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      required: body.required,
+      renewEveryDays: body.renew_every_days,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/volunteer/completions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVolunteerCompletions(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/volunteer/completion') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVolunteerCompletion(
+      env.DB,
+      principal,
+      url.searchParams.get('completion_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/volunteer/completions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await completeMemberVolunteerTraining(env.DB, principal, {
+      requestId: body.request_id,
+      trainingModuleId: body.training_module_id,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/volunteer/notifications') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVolunteerNotifications(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/volunteer/notification') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVolunteerNotification(
+      env.DB,
+      principal,
+      url.searchParams.get('notification_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/volunteer/notifications') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await queueMemberVolunteerRenewal(env.DB, principal, {
+      requestId: body.request_id,
+      trainingModuleId: body.training_module_id,
+      channel: body.channel,
       photo: body.photo,
       image: body.image,
       file: body.file,

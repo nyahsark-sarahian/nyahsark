@@ -5309,6 +5309,250 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       preferred_contact: 'IN_APP'
     }
   })).response.status, 404);
+  const vacantVolunteerApplications = await call(env, '/api/app/volunteer/applications', {token: buyer.token});
+  assert.equal(vacantVolunteerApplications.response.status, 200);
+  assert.equal(vacantVolunteerApplications.payload.state, 'empty');
+  assert.equal(vacantVolunteerApplications.payload.live_email, false);
+  assert.equal(vacantVolunteerApplications.payload.safeguarding_guaranteed, false);
+  const volunteerApplication = await call(env, '/api/app/volunteer/applications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-app-0000001',
+      parish_label: 'St. Mark Parish http',
+      role_interest: 'Hospitality ministry'
+    }
+  });
+  assert.equal(volunteerApplication.response.status, 201);
+  assert.equal(volunteerApplication.payload.status, 'SUBMITTED');
+  assert.equal(volunteerApplication.payload.self, true);
+  assert.equal('applicant_subject' in volunteerApplication.payload, false);
+  const volunteerApplicationDetail = await call(
+    env,
+    `/api/app/volunteer/application?application_id=${volunteerApplication.payload.application_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(volunteerApplicationDetail.response.status, 200);
+  assert.equal(volunteerApplicationDetail.payload.role_interest, 'Hospitality ministry');
+  const listedVolunteerApplications = await call(env, '/api/app/volunteer/applications', {token: buyer.token});
+  assert.equal(listedVolunteerApplications.payload.state, 'ready');
+  assert.equal('role_interest' in listedVolunteerApplications.payload.items[0], false);
+  const replayedVolunteerApplication = await call(env, '/api/app/volunteer/applications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-app-0000001',
+      parish_label: 'St. Mark Parish http',
+      role_interest: 'Hospitality ministry'
+    }
+  });
+  assert.equal(replayedVolunteerApplication.response.status, 200);
+  assert.equal(replayedVolunteerApplication.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/volunteer/applications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-app-0000002',
+      parish_label: 'Hebrew storefront is refused.',
+      role_interest: 'Hospitality ministry',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/applications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-app-0000003',
+      parish_label: 'Photos are refused.',
+      role_interest: 'Hospitality ministry',
+      photo: 'id-photo.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/application', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/application?application_id=vol-app-missing-application-02', {token: buyer.token})).response.status, 404);
+  const vacantVolunteerModules = await call(env, '/api/app/volunteer/training', {token: buyer.token});
+  assert.equal(vacantVolunteerModules.response.status, 200);
+  assert.equal(vacantVolunteerModules.payload.state, 'empty');
+  assert.equal(vacantVolunteerModules.payload.can_publish, false);
+  assert.equal((await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-trn-0000001',
+      public_slug: 'safe-environment-http',
+      title: 'Safe environment training',
+      required: true,
+      renew_every_days: 365
+    }
+  })).response.status, 403);
+  const volunteerModule = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-vol-trn-0000001',
+      public_slug: 'safe-environment-http',
+      title: 'Safe environment training',
+      required: true,
+      renew_every_days: 365
+    }
+  });
+  assert.equal(volunteerModule.response.status, 201);
+  assert.equal(volunteerModule.payload.required, true);
+  const volunteerModuleDetail = await call(
+    env,
+    `/api/app/volunteer/module?training_module_id=${volunteerModule.payload.training_module_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(volunteerModuleDetail.response.status, 200);
+  assert.equal(volunteerModuleDetail.payload.public_slug, 'safe-environment-http');
+  const listedVolunteerModules = await call(
+    env,
+    '/api/app/volunteer/training?required=1',
+    {token: buyer.token}
+  );
+  assert.equal(listedVolunteerModules.payload.state, 'ready');
+  const replayedVolunteerModule = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-vol-trn-0000001',
+      public_slug: 'safe-environment-http',
+      title: 'Safe environment training',
+      required: true,
+      renew_every_days: 365
+    }
+  });
+  assert.equal(replayedVolunteerModule.response.status, 200);
+  assert.equal(replayedVolunteerModule.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-vol-trn-0000003',
+      public_slug: 'safe-environment-http',
+      title: 'Duplicate slug',
+      required: true,
+      renew_every_days: 365
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/volunteer/module?training_module_id=${volunteerModule.payload.training_module_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/module', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/module?training_module_id=vol-trn-missing-training-00002', {token: buyer.token})).response.status, 404);
+  const vacantVolunteerCompletions = await call(env, '/api/app/volunteer/completions', {token: buyer.token});
+  assert.equal(vacantVolunteerCompletions.response.status, 200);
+  assert.equal(vacantVolunteerCompletions.payload.state, 'empty');
+  const volunteerCompletion = await call(env, '/api/app/volunteer/completions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-cmp-0000001',
+      training_module_id: volunteerModule.payload.training_module_id
+    }
+  });
+  assert.equal(volunteerCompletion.response.status, 201);
+  assert.equal(volunteerCompletion.payload.status, 'COMPLETE');
+  assert.equal(volunteerCompletion.payload.employment_decision, false);
+  const volunteerCompletionDetail = await call(
+    env,
+    `/api/app/volunteer/completion?completion_id=${volunteerCompletion.payload.completion_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(volunteerCompletionDetail.response.status, 200);
+  assert.ok(volunteerCompletionDetail.payload.expires_at > volunteerCompletionDetail.payload.completed_at);
+  const listedVolunteerCompletions = await call(env, '/api/app/volunteer/completions', {token: buyer.token});
+  assert.equal(listedVolunteerCompletions.payload.state, 'ready');
+  const replayedVolunteerCompletion = await call(env, '/api/app/volunteer/completions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-cmp-0000001',
+      training_module_id: volunteerModule.payload.training_module_id
+    }
+  });
+  assert.equal(replayedVolunteerCompletion.response.status, 200);
+  assert.equal(replayedVolunteerCompletion.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/volunteer/completion', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/completion?completion_id=vol-cmp-missing-complete-00002', {token: buyer.token})).response.status, 404);
+  const vacantVolunteerNotifications = await call(env, '/api/app/volunteer/notifications', {token: buyer.token});
+  assert.equal(vacantVolunteerNotifications.response.status, 200);
+  assert.equal(vacantVolunteerNotifications.payload.state, 'empty');
+  const volunteerNotification = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-ntf-0000001',
+      training_module_id: volunteerModule.payload.training_module_id,
+      channel: 'IN_APP'
+    }
+  });
+  assert.equal(volunteerNotification.response.status, 201);
+  assert.equal(volunteerNotification.payload.status, 'QUEUED');
+  assert.equal(volunteerNotification.payload.live_email, false);
+  assert.equal(volunteerNotification.payload.email_sent, false);
+  const volunteerNotificationDetail = await call(
+    env,
+    `/api/app/volunteer/notification?notification_id=${volunteerNotification.payload.notification_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(volunteerNotificationDetail.response.status, 200);
+  assert.equal(volunteerNotificationDetail.payload.channel, 'IN_APP');
+  const listedVolunteerNotifications = await call(env, '/api/app/volunteer/notifications', {token: buyer.token});
+  assert.equal(listedVolunteerNotifications.payload.state, 'ready');
+  const replayedVolunteerNotification = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-ntf-0000001',
+      training_module_id: volunteerModule.payload.training_module_id,
+      channel: 'IN_APP'
+    }
+  });
+  assert.equal(replayedVolunteerNotification.response.status, 200);
+  assert.equal(replayedVolunteerNotification.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-ntf-0000002',
+      training_module_id: volunteerModule.payload.training_module_id,
+      channel: 'IN_APP',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-ntf-0000003',
+      training_module_id: volunteerModule.payload.training_module_id,
+      channel: 'IN_APP',
+      photo: 'notice.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-ntf-0000005',
+      training_module_id: volunteerModule.payload.training_module_id,
+      channel: 'EMAIL'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notification', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notification?notification_id=vol-ntf-missing-notify-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-vol-ntf-0000004',
+      training_module_id: volunteerModule.payload.training_module_id,
+      channel: 'IN_APP'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

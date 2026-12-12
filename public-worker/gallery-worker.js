@@ -264,6 +264,14 @@ function publicRoute(pathname, method) {
       '/api/app/support-toolkit/guide': ['GET'],
       '/api/app/support-toolkit/requests': ['GET', 'POST'],
       '/api/app/support-toolkit/request': ['GET'],
+      '/api/app/volunteer/applications': ['GET', 'POST'],
+      '/api/app/volunteer/application': ['GET'],
+      '/api/app/volunteer/training': ['GET', 'POST'],
+      '/api/app/volunteer/module': ['GET'],
+      '/api/app/volunteer/completions': ['GET', 'POST'],
+      '/api/app/volunteer/completion': ['GET'],
+      '/api/app/volunteer/notifications': ['GET', 'POST'],
+      '/api/app/volunteer/notification': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -726,7 +734,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/support-toolkit/resource',
       '/api/app/support-toolkit/guides',
       '/api/app/support-toolkit/guide',
-      '/api/app/support-toolkit/request'
+      '/api/app/support-toolkit/request',
+      '/api/app/volunteer/application',
+      '/api/app/volunteer/training',
+      '/api/app/volunteer/module',
+      '/api/app/volunteer/completion',
+      '/api/app/volunteer/notification'
     ].includes(url.pathname)) {
     return null;
   }
@@ -1410,6 +1423,77 @@ function sanitizedMemberAppSearch(url) {
       return `?support_request_id=${encodeURIComponent(supportRequestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?support_request_id=${encodeURIComponent(supportRequestId)}`;
+  }
+  if (url.pathname === '/api/app/volunteer/training') {
+    const allowed = new Set(['required', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('required')) {
+      if (params.getAll('required').length !== 1) return null;
+      if (params.get('required') !== '1') return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('required') === '1') parts.push('required=1');
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/volunteer/application') {
+    const applicationId = params.get('application_id');
+    if (!applicationId || params.getAll('application_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(applicationId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?application_id=${encodeURIComponent(applicationId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?application_id=${encodeURIComponent(applicationId)}`;
+  }
+  if (url.pathname === '/api/app/volunteer/module') {
+    const trainingModuleId = params.get('training_module_id');
+    if (!trainingModuleId || params.getAll('training_module_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(trainingModuleId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?training_module_id=${encodeURIComponent(trainingModuleId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?training_module_id=${encodeURIComponent(trainingModuleId)}`;
+  }
+  if (url.pathname === '/api/app/volunteer/completion') {
+    const completionId = params.get('completion_id');
+    if (!completionId || params.getAll('completion_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(completionId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?completion_id=${encodeURIComponent(completionId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?completion_id=${encodeURIComponent(completionId)}`;
+  }
+  if (url.pathname === '/api/app/volunteer/notification') {
+    const notificationId = params.get('notification_id');
+    if (!notificationId || params.getAll('notification_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(notificationId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?notification_id=${encodeURIComponent(notificationId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?notification_id=${encodeURIComponent(notificationId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

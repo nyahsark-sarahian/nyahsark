@@ -179,6 +179,9 @@ import {
   getMemberFinanceBatch,
   getMemberFinanceFund,
   getMemberFinanceReport,
+  getMemberEcumenicalProject,
+  getMemberEcumenicalReview,
+  getMemberEcumenicalSource,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -279,6 +282,9 @@ import {
   listMemberFinanceBatches,
   listMemberFinanceFunds,
   listMemberFinanceReports,
+  listMemberEcumenicalProjects,
+  listMemberEcumenicalReviews,
+  listMemberEcumenicalSources,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -348,6 +354,9 @@ import {
   importMemberFinanceBatch,
   registerMemberFinanceFund,
   resolveMemberFinanceAnomaly,
+  openMemberEcumenicalProject,
+  publishMemberEcumenicalSource,
+  recordMemberEcumenicalReview,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -6812,6 +6821,173 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberFinanceFund(DB, buyer, 'fin-fnd-missing-fund-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantEcumenicalProjects = await listMemberEcumenicalProjects(DB, buyer);
+  assert.equal(vacantEcumenicalProjects.state, 'empty');
+  await assert.rejects(
+    () => openMemberEcumenicalProject(DB, buyer, {
+      requestId: 'journey-ecu-prj-0000002',
+      title: 'Ranked comparison',
+      topicSummary: 'Prove which tradition is superior.',
+      traditions: ['Catholic', 'Orthodox']
+    }),
+    (error) => error.status === 400
+  );
+  const ecumenicalProject = await openMemberEcumenicalProject(DB, buyer, {
+    requestId: 'journey-ecu-prj-0000001',
+    title: 'Baptism comparison',
+    topicSummary: 'Compare baptismal teaching across selected traditions without ranking.',
+    traditions: ['Catholic', 'Orthodox', 'Lutheran']
+  });
+  assert.equal(ecumenicalProject.status, 'OPEN');
+  assert.equal(ecumenicalProject.ranking_or_merge, false);
+  assert.equal(ecumenicalProject.traditions.length, 3);
+  const ecumenicalProjectDetail = await getMemberEcumenicalProject(DB, buyer, ecumenicalProject.project_id);
+  assert.equal(ecumenicalProjectDetail.topic_summary.includes('without ranking'), true);
+  assert.equal('topic_summary' in (await listMemberEcumenicalProjects(DB, buyer)).items[0], false);
+  const replayedEcumenicalProject = await openMemberEcumenicalProject(DB, buyer, {
+    requestId: 'journey-ecu-prj-0000001',
+    title: 'Baptism comparison',
+    topicSummary: 'Compare baptismal teaching across selected traditions without ranking.',
+    traditions: ['Catholic', 'Orthodox', 'Lutheran']
+  });
+  assert.equal(replayedEcumenicalProject.idempotent, true);
+  await assert.rejects(
+    () => getMemberEcumenicalProject(DB, buyer, 'ecu-prj-missing-project-00002'),
+    (error) => error.status === 404
+  );
+  const vacantEcumenicalSources = await listMemberEcumenicalSources(DB, buyer);
+  assert.equal(vacantEcumenicalSources.state, 'empty');
+  await assert.rejects(
+    () => publishMemberEcumenicalSource(DB, buyer, {
+      requestId: 'journey-ecu-src-0000002',
+      publicSlug: 'ccc-baptism-demo-journey',
+      traditionLabel: 'Catholic',
+      title: 'Catechism baptism excerpt',
+      issuerLabel: 'Holy See',
+      editionLabel: 'Demo edition',
+      locator: 'CCC demo 1213',
+      verified: true
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => publishMemberEcumenicalSource(DB, ownerReady, {
+      requestId: 'journey-ecu-src-0000003',
+      publicSlug: 'unverified-source-jrny',
+      traditionLabel: 'Catholic',
+      title: 'Unverified note',
+      issuerLabel: 'Unknown',
+      editionLabel: 'n/a',
+      locator: 'n/a',
+      verified: false
+    }),
+    (error) => error.status === 400
+  );
+  const ecumenicalSource = await publishMemberEcumenicalSource(DB, ownerReady, {
+    requestId: 'journey-ecu-src-0000001',
+    publicSlug: 'ccc-baptism-demo-journey',
+    traditionLabel: 'Catholic',
+    title: 'Catechism baptism excerpt',
+    issuerLabel: 'Holy See',
+    editionLabel: 'Demo edition',
+    locator: 'CCC demo 1213',
+    verified: true
+  });
+  assert.equal(ecumenicalSource.status, 'PUBLISHED');
+  assert.equal(ecumenicalSource.verified, true);
+  const ecumenicalSourceDetail = await getMemberEcumenicalSource(DB, buyer, ecumenicalSource.source_id);
+  assert.equal(ecumenicalSourceDetail.title.includes('Catechism'), true);
+  const replayedEcumenicalSource = await publishMemberEcumenicalSource(DB, ownerReady, {
+    requestId: 'journey-ecu-src-0000001',
+    publicSlug: 'ccc-baptism-demo-journey',
+    traditionLabel: 'Catholic',
+    title: 'Catechism baptism excerpt',
+    issuerLabel: 'Holy See',
+    editionLabel: 'Demo edition',
+    locator: 'CCC demo 1213',
+    verified: true
+  });
+  assert.equal(replayedEcumenicalSource.idempotent, true);
+  await assert.rejects(
+    () => publishMemberEcumenicalSource(DB, ownerReady, {
+      requestId: 'journey-ecu-src-0000004',
+      publicSlug: 'ccc-baptism-demo-journey',
+      traditionLabel: 'Catholic',
+      title: 'Catechism baptism excerpt copy',
+      issuerLabel: 'Holy See',
+      editionLabel: 'Demo edition',
+      locator: 'CCC demo 1213',
+      verified: true
+    }),
+    (error) => error.status === 409
+  );
+  const vacantEcumenicalReviews = await listMemberEcumenicalReviews(DB, buyer);
+  assert.equal(vacantEcumenicalReviews.state, 'empty');
+  await assert.rejects(
+    () => recordMemberEcumenicalReview(DB, buyer, {
+      requestId: 'journey-ecu-rev-0000002',
+      projectId: ecumenicalProject.project_id,
+      traditionScope: 'Orthodox',
+      decision: 'OBJECT',
+      rationale: 'Prove which tradition is superior.',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => recordMemberEcumenicalReview(DB, buyer, {
+      requestId: 'journey-ecu-rev-0000003',
+      projectId: ecumenicalProject.project_id,
+      traditionScope: 'Orthodox',
+      decision: 'OBJECT',
+      rationale: 'This tradition is superior.'
+    }),
+    (error) => error.status === 400
+  );
+  const ecumenicalReview = await recordMemberEcumenicalReview(DB, buyer, {
+    requestId: 'journey-ecu-rev-0000001',
+    projectId: ecumenicalProject.project_id,
+    traditionScope: 'Orthodox',
+    decision: 'OBJECT',
+    rationale: 'Material difference on chrismation timing remains unresolved for publication.'
+  });
+  assert.equal(ecumenicalReview.project_status, 'BLOCKED');
+  assert.equal(ecumenicalReview.publication_allowed, false);
+  const ecumenicalReviewDetail = await getMemberEcumenicalReview(DB, buyer, ecumenicalReview.review_id);
+  assert.equal(ecumenicalReviewDetail.rationale.includes('unresolved'), true);
+  assert.equal('rationale' in (await listMemberEcumenicalReviews(DB, buyer)).items[0], false);
+  const replayedEcumenicalReview = await recordMemberEcumenicalReview(DB, buyer, {
+    requestId: 'journey-ecu-rev-0000001',
+    projectId: ecumenicalProject.project_id,
+    traditionScope: 'Orthodox',
+    decision: 'OBJECT',
+    rationale: 'Material difference on chrismation timing remains unresolved for publication.'
+  });
+  assert.equal(replayedEcumenicalReview.idempotent, true);
+  await assert.rejects(
+    () => openMemberEcumenicalProject(DB, buyer, {
+      requestId: 'journey-ecu-prj-0000004',
+      title: 'Hebrew storefront is refused.',
+      topicSummary: 'Compare baptismal teaching across selected traditions without ranking.',
+      traditions: ['Catholic', 'Orthodox'],
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => openMemberEcumenicalProject(DB, buyer, {
+      requestId: 'journey-ecu-prj-0000005',
+      title: 'Photos are refused.',
+      topicSummary: 'Compare baptismal teaching across selected traditions without ranking.',
+      traditions: ['Catholic', 'Orthodox'],
+      photo: 'project.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberEcumenicalReview(DB, buyer, 'ecu-rev-missing-review-000002'),
     (error) => error.status === 404
   );
 });

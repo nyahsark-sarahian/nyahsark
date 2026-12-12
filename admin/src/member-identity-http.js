@@ -344,6 +344,15 @@ import {
   listMemberFinanceReports,
   registerMemberFinanceFund,
   resolveMemberFinanceAnomaly,
+  getMemberEcumenicalProject,
+  getMemberEcumenicalReview,
+  getMemberEcumenicalSource,
+  listMemberEcumenicalProjects,
+  listMemberEcumenicalReviews,
+  listMemberEcumenicalSources,
+  openMemberEcumenicalProject,
+  publishMemberEcumenicalSource,
+  recordMemberEcumenicalReview,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -634,7 +643,13 @@ const MEMBER_PATHS = new Set([
   '/api/app/financial-integrity/anomaly',
   '/api/app/financial-integrity/anomalies/resolve',
   '/api/app/financial-integrity/funds',
-  '/api/app/financial-integrity/fund'
+  '/api/app/financial-integrity/fund',
+  '/api/app/ecumenical-research/projects',
+  '/api/app/ecumenical-research/project',
+  '/api/app/ecumenical-research/sources',
+  '/api/app/ecumenical-research/source',
+  '/api/app/ecumenical-research/reviews',
+  '/api/app/ecumenical-research/review'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -804,7 +819,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/financial-integrity/report',
   '/api/app/financial-integrity/anomaly',
   '/api/app/financial-integrity/fund',
-  '/api/app/financial-integrity/funds'
+  '/api/app/financial-integrity/funds',
+  '/api/app/ecumenical-research/project',
+  '/api/app/ecumenical-research/source',
+  '/api/app/ecumenical-research/sources',
+  '/api/app/ecumenical-research/review'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -911,7 +930,11 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/financial-integrity/report',
   '/api/app/financial-integrity/anomaly',
   '/api/app/financial-integrity/fund',
-  '/api/app/financial-integrity/funds'
+  '/api/app/financial-integrity/funds',
+  '/api/app/ecumenical-research/project',
+  '/api/app/ecumenical-research/source',
+  '/api/app/ecumenical-research/sources',
+  '/api/app/ecumenical-research/review'
 ]);
 
 function equalSecret(provided, expected) {
@@ -4934,6 +4957,131 @@ async function dispatchMember(request, env, url) {
       title: body.title,
       restrictionVersion: body.restriction_version,
       restrictionSummary: body.restriction_summary,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ecumenical-research/projects') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberEcumenicalProjects(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ecumenical-research/project') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberEcumenicalProject(
+      env.DB,
+      principal,
+      url.searchParams.get('project_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ecumenical-research/projects') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberEcumenicalProject(env.DB, principal, {
+      requestId: body.request_id,
+      title: body.title,
+      topicSummary: body.topic_summary,
+      traditions: body.traditions,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ecumenical-research/sources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberEcumenicalSources(
+      env.DB,
+      principal,
+      url.searchParams.get('q'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ecumenical-research/source') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberEcumenicalSource(
+      env.DB,
+      principal,
+      url.searchParams.get('source_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ecumenical-research/sources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberEcumenicalSource(env.DB, principal, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      traditionLabel: body.tradition_label,
+      title: body.title,
+      issuerLabel: body.issuer_label,
+      editionLabel: body.edition_label,
+      locator: body.locator,
+      verified: body.verified,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ecumenical-research/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberEcumenicalReviews(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ecumenical-research/review') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberEcumenicalReview(
+      env.DB,
+      principal,
+      url.searchParams.get('review_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ecumenical-research/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberEcumenicalReview(env.DB, principal, {
+      requestId: body.request_id,
+      projectId: body.project_id,
+      traditionScope: body.tradition_scope,
+      decision: body.decision,
+      rationale: body.rationale,
+      autonomous: body.autonomous,
       photo: body.photo,
       image: body.image,
       file: body.file,

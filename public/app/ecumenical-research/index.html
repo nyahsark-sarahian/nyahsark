@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox ecumenical research for Catholic-hosted comparison of Christian teachings, verified denominational sources, and human review. Ranking and merging are not allowed.">
+  <title>Ecumenical research | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-ecumenical-research">
+  <a class="skip" href="#workspace">Skip to ecumenical research</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/financial-integrity">Financial integrity</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 28 · Sandbox</p>
+    <h1>Ecumenical research</h1>
+    <p class="help">Compare Christian teachings with cited sources and record a human review. Ranking or merging traditions is not allowed. Unresolved objection blocks publication. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading ecumenical research…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading ecumenical research…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="project-form" class="panel">
+      <h2>Open a comparison project</h2>
+      <p>At least two traditions. Ranking is not allowed.</p>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Topic summary
+        <textarea name="topic_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Traditions (comma-separated)
+        <input name="traditions" type="text" required minlength="3" maxlength="400" value="Catholic, Orthodox">
+      </label>
+      <button class="button" type="submit">Open project</button>
+    </form>
+    <section id="project-list" class="panel" data-state="empty">
+      <h2>Your projects</h2>
+      <p id="project-list-copy" data-surface-copy>No comparison projects are listed. Ranking is not allowed.</p>
+    </section>
+    <section id="project-result" class="panel" data-state="empty">
+      <h2>Project</h2>
+      <p id="project-result-copy" data-surface-copy>No comparison project is open.</p>
+    </section>
+    <form id="source-form" class="panel" hidden>
+      <h2>Publish a verified source</h2>
+      <p>Owner-only. Unverified sources cannot enter the registry.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Tradition label
+        <input name="tradition_label" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Issuer label
+        <input name="issuer_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Edition label
+        <input name="edition_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Locator
+        <input name="locator" type="text" required minlength="1" maxlength="200">
+      </label>
+      <button class="button" type="submit">Publish source</button>
+    </form>
+    <section id="source-list" class="panel" data-state="empty">
+      <h2>Verified sources</h2>
+      <p id="source-list-copy" data-surface-copy>No verified sources are listed.</p>
+    </section>
+    <section id="source-result" class="panel" data-state="empty">
+      <h2>Source</h2>
+      <p id="source-result-copy" data-surface-copy>No source is open.</p>
+    </section>
+    <form id="review-form" class="panel">
+      <h2>Record a review</h2>
+      <p>An unresolved objection blocks publication.</p>
+      <label>Project id
+        <input name="project_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Tradition scope
+        <input name="tradition_scope" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Decision
+        <select name="decision" required>
+          <option value="APPROVE">Approve</option>
+          <option value="RETURN">Return</option>
+          <option value="OBJECT">Object</option>
+        </select>
+      </label>
+      <label>Rationale
+        <textarea name="rationale" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Record review</button>
+    </form>
+    <section id="review-list" class="panel" data-state="empty">
+      <h2>Reviews</h2>
+      <p id="review-list-copy" data-surface-copy>No reviews are listed. Unresolved objection blocks publication.</p>
+    </section>
+    <section id="review-result" class="panel" data-state="empty">
+      <h2>Review</h2>
+      <p id="review-result-copy" data-surface-copy>No review is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/ecumenical-research/ecumenical-research.js"></script>
+</body>
+</html>

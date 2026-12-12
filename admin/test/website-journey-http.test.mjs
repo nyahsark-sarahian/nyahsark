@@ -8214,6 +8214,159 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       expected_outflow_cents: 2000
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects', {token: buyer.token})).payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ecu-prj-000000002',
+      title: 'Ranked comparison',
+      topic_summary: 'Prove which tradition is superior.',
+      traditions: ['Catholic', 'Orthodox']
+    }
+  })).response.status, 400);
+  const ecumenicalProject = await call(env, '/api/app/ecumenical-research/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ecu-prj-000000001',
+      title: 'Baptism comparison',
+      topic_summary: 'Compare baptismal teaching across selected traditions without ranking.',
+      traditions: ['Catholic', 'Orthodox', 'Lutheran']
+    }
+  });
+  assert.equal(ecumenicalProject.response.status, 201);
+  assert.equal(ecumenicalProject.payload.ranking_or_merge, false);
+  const ecumenicalProjectDetail = await call(
+    env,
+    `/api/app/ecumenical-research/project?project_id=${ecumenicalProject.payload.project_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(ecumenicalProjectDetail.response.status, 200);
+  assert.equal(ecumenicalProjectDetail.payload.topic_summary.includes('without ranking'), true);
+  assert.equal('topic_summary' in (await call(env, '/api/app/ecumenical-research/projects', {token: buyer.token})).payload.items[0], false);
+  const replayedEcumenicalProject = await call(env, '/api/app/ecumenical-research/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ecu-prj-000000001',
+      title: 'Baptism comparison',
+      topic_summary: 'Compare baptismal teaching across selected traditions without ranking.',
+      traditions: ['Catholic', 'Orthodox', 'Lutheran']
+    }
+  });
+  assert.equal(replayedEcumenicalProject.response.status, 200);
+  assert.equal(replayedEcumenicalProject.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ecumenical-research/sources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ecu-src-000000002',
+      public_slug: 'ccc-baptism-demo-http',
+      tradition_label: 'Catholic',
+      title: 'Catechism baptism excerpt',
+      issuer_label: 'Holy See',
+      edition_label: 'Demo edition',
+      locator: 'CCC demo 1213',
+      verified: true
+    }
+  })).response.status, 403);
+  const ecumenicalSource = await call(env, '/api/app/ecumenical-research/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ecu-src-000000001',
+      public_slug: 'ccc-baptism-demo-http',
+      tradition_label: 'Catholic',
+      title: 'Catechism baptism excerpt',
+      issuer_label: 'Holy See',
+      edition_label: 'Demo edition',
+      locator: 'CCC demo 1213',
+      verified: true
+    }
+  });
+  assert.equal(ecumenicalSource.response.status, 201);
+  const ecumenicalSourceDetail = await call(
+    env,
+    `/api/app/ecumenical-research/source?source_id=${ecumenicalSource.payload.source_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(ecumenicalSourceDetail.response.status, 200);
+  assert.equal(ecumenicalSourceDetail.payload.title.includes('Catechism'), true);
+  assert.equal((await call(env, '/api/app/ecumenical-research/sources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ecu-src-000000004',
+      public_slug: 'ccc-baptism-demo-http',
+      tradition_label: 'Catholic',
+      title: 'Catechism baptism excerpt copy',
+      issuer_label: 'Holy See',
+      edition_label: 'Demo edition',
+      locator: 'CCC demo 1213',
+      verified: true
+    }
+  })).response.status, 409);
+  const ecumenicalReview = await call(env, '/api/app/ecumenical-research/reviews', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ecu-rev-000000001',
+      project_id: ecumenicalProject.payload.project_id,
+      tradition_scope: 'Orthodox',
+      decision: 'OBJECT',
+      rationale: 'Material difference on chrismation timing remains unresolved for publication.'
+    }
+  });
+  assert.equal(ecumenicalReview.response.status, 201);
+  assert.equal(ecumenicalReview.payload.publication_allowed, false);
+  const ecumenicalReviewDetail = await call(
+    env,
+    `/api/app/ecumenical-research/review?review_id=${ecumenicalReview.payload.review_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(ecumenicalReviewDetail.response.status, 200);
+  assert.equal(ecumenicalReviewDetail.payload.rationale.includes('unresolved'), true);
+  assert.equal('rationale' in (await call(env, '/api/app/ecumenical-research/reviews', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(
+    env,
+    `/api/app/ecumenical-research/project?project_id=${ecumenicalProject.payload.project_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ecu-prj-000000005',
+      title: 'Photos are refused.',
+      topic_summary: 'Compare baptismal teaching across selected traditions without ranking.',
+      traditions: ['Catholic', 'Orthodox'],
+      photo: 'project.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/ecumenical-research/review', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ecumenical-research/review?review_id=ecu-rev-missing-review-000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ecu-prj-000000006',
+      title: 'Extra query is refused.',
+      topic_summary: 'Compare baptismal teaching across selected traditions without ranking.',
+      traditions: ['Catholic', 'Orthodox']
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/ecumenical-research/reviews?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ecu-rev-000000005',
+      project_id: ecumenicalProject.payload.project_id,
+      tradition_scope: 'Orthodox',
+      decision: 'OBJECT',
+      rationale: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

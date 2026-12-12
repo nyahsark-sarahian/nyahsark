@@ -353,6 +353,12 @@ function publicRoute(pathname, method) {
       '/api/app/financial-integrity/anomalies/resolve': ['POST'],
       '/api/app/financial-integrity/funds': ['GET', 'POST'],
       '/api/app/financial-integrity/fund': ['GET'],
+      '/api/app/ecumenical-research/projects': ['GET', 'POST'],
+      '/api/app/ecumenical-research/project': ['GET'],
+      '/api/app/ecumenical-research/sources': ['GET', 'POST'],
+      '/api/app/ecumenical-research/source': ['GET'],
+      '/api/app/ecumenical-research/reviews': ['GET', 'POST'],
+      '/api/app/ecumenical-research/review': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -869,7 +875,11 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/financial-integrity/report',
       '/api/app/financial-integrity/anomaly',
       '/api/app/financial-integrity/fund',
-      '/api/app/financial-integrity/funds'
+      '/api/app/financial-integrity/funds',
+      '/api/app/ecumenical-research/project',
+      '/api/app/ecumenical-research/source',
+      '/api/app/ecumenical-research/sources',
+      '/api/app/ecumenical-research/review'
     ].includes(url.pathname)) {
     return null;
   }
@@ -2289,6 +2299,64 @@ function sanitizedMemberAppSearch(url) {
       return `?fund_id=${encodeURIComponent(fundId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?fund_id=${encodeURIComponent(fundId)}`;
+  }
+  if (url.pathname === '/api/app/ecumenical-research/sources') {
+    const allowed = new Set(['q', 'storefront_key', 'storefront']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    if (params.has('q')) {
+      if (params.getAll('q').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(params.get('q'))) return null;
+    }
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+    }
+    const parts = [];
+    if (params.get('q')) parts.push(`q=${encodeURIComponent(params.get('q'))}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    if (!parts.length) return null;
+    return `?${parts.join('&')}`;
+  }
+  if (url.pathname === '/api/app/ecumenical-research/project') {
+    const projectId = params.get('project_id');
+    if (!projectId || params.getAll('project_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(projectId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?project_id=${encodeURIComponent(projectId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?project_id=${encodeURIComponent(projectId)}`;
+  }
+  if (url.pathname === '/api/app/ecumenical-research/source') {
+    const sourceId = params.get('source_id');
+    if (!sourceId || params.getAll('source_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(sourceId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?source_id=${encodeURIComponent(sourceId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?source_id=${encodeURIComponent(sourceId)}`;
+  }
+  if (url.pathname === '/api/app/ecumenical-research/review') {
+    const reviewId = params.get('review_id');
+    if (!reviewId || params.getAll('review_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reviewId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?review_id=${encodeURIComponent(reviewId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?review_id=${encodeURIComponent(reviewId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

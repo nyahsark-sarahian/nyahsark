@@ -162,6 +162,12 @@ import {
   registerDesignatedFund,
   resolveFinancialAnomaly
 } from './church-financial-integrity-service.js';
+import {
+  listEcumenicalSources,
+  openEcumenicalProject,
+  publishEcumenicalSource,
+  recordEcumenicalReview
+} from './ecumenical-research-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5308,6 +5314,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/assistance-triage', title: 'Parish assistance triage', permission: 'app:triage:read'});
   cards.push({href: '/app/disability-accommodation', title: 'Disability accommodation', permission: 'app:accommodate:read'});
   cards.push({href: '/app/financial-integrity', title: 'Church financial integrity', permission: 'app:finance:read'});
+  cards.push({href: '/app/ecumenical-research', title: 'Ecumenical research', permission: 'app:ecumenical:read'});
   return cards;
 }
 
@@ -10164,6 +10171,279 @@ export async function registerMemberFinanceFund(database, principal, input) {
   }
   return {
     ...mapMemberFinanceFund(result, {includeRestriction: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const ECUMENICAL_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function ecumenicalFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    private: true,
+    ranking_or_merge: false,
+    autonomous: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    legal_copy: ECUMENICAL_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function parseTraditions(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== 'string') return [];
+  try { return JSON.parse(value); } catch { return []; }
+}
+
+function mapMemberEcumenicalProject(row, {includeSummary = false} = {}) {
+  const mapped = {
+    project_id: row.project_id || row.id,
+    title: row.title,
+    traditions: parseTraditions(row.traditions || row.traditions_json),
+    status: row.status,
+    ...ecumenicalFlags()
+  };
+  if (includeSummary) mapped.topic_summary = row.topic_summary;
+  return mapped;
+}
+
+function mapMemberEcumenicalSource(row) {
+  return {
+    source_id: row.source_id || row.id,
+    public_slug: row.public_slug,
+    tradition_label: row.tradition_label,
+    title: row.title,
+    issuer_label: row.issuer_label,
+    edition_label: row.edition_label,
+    locator: row.locator,
+    verified: true,
+    status: row.status,
+    ...ecumenicalFlags(),
+    public: false,
+    private: false
+  };
+}
+
+function mapMemberEcumenicalReview(row, {includeRationale = false} = {}) {
+  const mapped = {
+    review_id: row.review_id || row.id,
+    project_id: row.project_id,
+    tradition_scope: row.tradition_scope,
+    decision: row.decision,
+    project_status: row.project_status,
+    publication_allowed: row.publication_allowed ?? row.decision !== 'OBJECT',
+    status: row.status || 'RECORDED',
+    ...ecumenicalFlags()
+  };
+  if (includeRationale) mapped.rationale = row.rationale;
+  return mapped;
+}
+
+export async function listMemberEcumenicalProjects(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ecumenical:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,title,traditions_json,status
+       FROM ecumenical_projects ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,title,traditions_json,status
+       FROM ecumenical_projects WHERE owner_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberEcumenicalProject(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...ecumenicalFlags(),
+    items
+  };
+}
+
+export async function getMemberEcumenicalProject(database, principal, projectId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ecumenical:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(projectId, 'Project');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT id,title,topic_summary,traditions_json,status
+       FROM ecumenical_projects WHERE id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT id,title,topic_summary,traditions_json,status
+       FROM ecumenical_projects WHERE id=? AND owner_subject=?`
+    ).bind(wanted, principal.subject).first();
+  if (!row) fail(404, 'Ecumenical project not found');
+  return {state: 'ready', ...mapMemberEcumenicalProject(row, {includeSummary: true})};
+}
+
+export async function openMemberEcumenicalProject(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ecumenical:research');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  if (input?.autonomous === true) fail(400, 'AI may not rank or merge traditions');
+  const result = await openEcumenicalProject(database, {
+    requestId: input?.requestId,
+    title: input?.title,
+    topicSummary: input?.topicSummary || input?.topic_summary,
+    traditions: input?.traditions
+  }, memberActor(principal));
+  return {
+    ...mapMemberEcumenicalProject(result, {includeSummary: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberEcumenicalSources(database, principal, query, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ecumenical:read');
+  rejectHebrewStorefront(storefrontKey);
+  if (query != null && query !== '') {
+    if (typeof query !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .:-]{0,79}$/.test(query)) {
+      fail(400, 'Source query is invalid');
+    }
+  }
+  const listed = await listEcumenicalSources(database, {q: query});
+  const items = (listed.items || []).map((row) => mapMemberEcumenicalSource(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...ecumenicalFlags(),
+    public: false,
+    private: false,
+    items
+  };
+}
+
+export async function getMemberEcumenicalSource(database, principal, sourceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ecumenical:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(sourceId, 'Source');
+  const listed = await listMemberEcumenicalSources(database, principal);
+  const found = (listed.items || []).find((item) => item.source_id === wanted);
+  if (!found) fail(404, 'Ecumenical source not found');
+  return {state: 'ready', ...found};
+}
+
+export async function publishMemberEcumenicalSource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ecumenical:publish');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  let result;
+  try {
+    result = await publishEcumenicalSource(database, {
+      requestId: input?.requestId,
+      publicSlug: input?.publicSlug || input?.public_slug,
+      traditionLabel: input?.traditionLabel || input?.tradition_label,
+      title: input?.title,
+      issuerLabel: input?.issuerLabel || input?.issuer_label,
+      editionLabel: input?.editionLabel || input?.edition_label,
+      locator: input?.locator,
+      verified: input?.verified === true
+    }, memberActor(principal));
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Ecumenical source already exists');
+    throw error;
+  }
+  return {
+    ...mapMemberEcumenicalSource(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberEcumenicalReviews(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ecumenical:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const rows = owner
+    ? await database.prepare(
+      `SELECT r.id,r.project_id,r.tradition_scope,r.decision,r.status,p.status AS project_status
+       FROM ecumenical_reviews r
+       JOIN ecumenical_projects p ON p.id=r.project_id
+       ORDER BY r.created_at DESC,r.id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT r.id,r.project_id,r.tradition_scope,r.decision,r.status,p.status AS project_status
+       FROM ecumenical_reviews r
+       JOIN ecumenical_projects p ON p.id=r.project_id
+       WHERE r.reviewer_subject=? OR p.owner_subject=?
+       ORDER BY r.created_at DESC,r.id ASC LIMIT 20`
+    ).bind(principal.subject, principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberEcumenicalReview(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_publish: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...ecumenicalFlags(),
+    items
+  };
+}
+
+export async function getMemberEcumenicalReview(database, principal, reviewId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ecumenical:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(reviewId, 'Review');
+  const owner = (principal.roles || []).includes('OWNER_SUPERADMIN');
+  const row = owner
+    ? await database.prepare(
+      `SELECT r.id,r.project_id,r.tradition_scope,r.decision,r.rationale,r.status,p.status AS project_status
+       FROM ecumenical_reviews r
+       JOIN ecumenical_projects p ON p.id=r.project_id
+       WHERE r.id=?`
+    ).bind(wanted).first()
+    : await database.prepare(
+      `SELECT r.id,r.project_id,r.tradition_scope,r.decision,r.rationale,r.status,p.status AS project_status
+       FROM ecumenical_reviews r
+       JOIN ecumenical_projects p ON p.id=r.project_id
+       WHERE r.id=? AND (r.reviewer_subject=? OR p.owner_subject=?)`
+    ).bind(wanted, principal.subject, principal.subject).first();
+  if (!row) fail(404, 'Ecumenical review not found');
+  return {state: 'ready', ...mapMemberEcumenicalReview(row, {includeRationale: true})};
+}
+
+export async function recordMemberEcumenicalReview(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:ecumenical:research');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  if (input?.autonomous === true) fail(400, 'AI may not record ecumenical reviews');
+  const result = await recordEcumenicalReview(database, {
+    requestId: input?.requestId,
+    projectId: input?.projectId || input?.project_id,
+    traditionScope: input?.traditionScope || input?.tradition_scope,
+    decision: input?.decision,
+    rationale: input?.rationale
+  }, memberActor(principal));
+  return {
+    ...mapMemberEcumenicalReview(result, {includeRationale: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

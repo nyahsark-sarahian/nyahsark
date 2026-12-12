@@ -134,7 +134,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/disability-accommodation/disability-accommodation.js', import.meta.url), 'utf8');
   const finance = readFileSync(new URL('../../public/app/financial-integrity/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/financial-integrity/financial-integrity.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance;
+  const ecumenical = readFileSync(new URL('../../public/app/ecumenical-research/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/ecumenical-research/ecumenical-research.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -614,6 +616,15 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(finance, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(finance, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(finance), false);
+  assert.match(ecumenical, /\/api\/app\/ecumenical-research\/projects/);
+  assert.match(ecumenical, /\/api\/app\/ecumenical-research\/project/);
+  assert.match(ecumenical, /\/api\/app\/ecumenical-research\/sources/);
+  assert.match(ecumenical, /\/api\/app\/ecumenical-research\/reviews/);
+  assert.match(ecumenical, /Ranking is not allowed/);
+  assert.match(ecumenical, /This is not autonomous theology/);
+  assert.match(ecumenical, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(ecumenical, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(ecumenical), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2146,6 +2157,41 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewFinanceFund.status, 200);
   assert.equal(new URL(observed.url).search, '?fund_id=fin-fnd-fund-0000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/fund?foo=1'), env)).status, 404);
+  const ecumenicalProjects = await proxyPublicRequest(request('/api/app/ecumenical-research/projects'), env);
+  assert.equal(ecumenicalProjects.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/projects?foo=1', {
+    method: 'POST',
+    body: '{}'
+  }), env)).status, 404);
+  const ecumenicalProject = await proxyPublicRequest(
+    request('/api/app/ecumenical-research/project?project_id=ecu-prj-project-00000000001'),
+    env
+  );
+  assert.equal(ecumenicalProject.status, 200);
+  assert.equal(new URL(observed.url).search, '?project_id=ecu-prj-project-00000000001');
+  const ecumenicalSources = await proxyPublicRequest(request('/api/app/ecumenical-research/sources'), env);
+  assert.equal(ecumenicalSources.status, 200);
+  const ecumenicalSource = await proxyPublicRequest(
+    request('/api/app/ecumenical-research/source?source_id=ecu-src-source-000000000001'),
+    env
+  );
+  assert.equal(ecumenicalSource.status, 200);
+  assert.equal(new URL(observed.url).search, '?source_id=ecu-src-source-000000000001');
+  const ecumenicalReviews = await proxyPublicRequest(request('/api/app/ecumenical-research/reviews'), env);
+  assert.equal(ecumenicalReviews.status, 200);
+  const ecumenicalReview = await proxyPublicRequest(
+    request('/api/app/ecumenical-research/review?review_id=ecu-rev-review-000000000001'),
+    env
+  );
+  assert.equal(ecumenicalReview.status, 200);
+  assert.equal(new URL(observed.url).search, '?review_id=ecu-rev-review-000000000001');
+  const hebrewEcumenicalReview = await proxyPublicRequest(
+    request('/api/app/ecumenical-research/review?review_id=ecu-rev-review-000000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewEcumenicalReview.status, 200);
+  assert.equal(new URL(observed.url).search, '?review_id=ecu-rev-review-000000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/review?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

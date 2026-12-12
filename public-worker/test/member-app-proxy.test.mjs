@@ -148,7 +148,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/seminary-formation/seminary-formation.js', import.meta.url), 'utf8');
   const archive = readFileSync(new URL('../../public/app/archive-verification/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/archive-verification/archive-verification.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive;
+  const heritage = readFileSync(new URL('../../public/app/heritage-preservation/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/heritage-preservation/heritage-preservation.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -710,6 +712,20 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(archive, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(archive), false);
+  assert.match(heritage, /\/api\/app\/heritage-preservation\/sites/);
+  assert.match(heritage, /\/api\/app\/heritage-preservation\/site/);
+  assert.match(heritage, /\/api\/app\/heritage-preservation\/artifacts/);
+  assert.match(heritage, /\/api\/app\/heritage-preservation\/needs/);
+  assert.match(heritage, /\/api\/app\/heritage-preservation\/transition/);
+  assert.match(heritage, /\/api\/app\/heritage-preservation\/inventories/);
+  assert.match(heritage, /Restricted locations do not leak/);
+  assert.match(heritage, /Models cannot determine treatment or safety/);
+  assert.match(heritage, /Snapshots are never rewritten/);
+  assert.match(heritage, /This is not live email/);
+  assert.match(heritage, /This is not autonomous theology/);
+  assert.match(heritage, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(heritage, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(heritage), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2601,6 +2617,63 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewArchive.status, 200);
   assert.equal(new URL(observed.url).search, '?archive_id=eav-arc-archive-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/segment?foo=1'), env)).status, 404);
+  const heritageSitesProxy = await proxyPublicRequest(request('/api/app/heritage-preservation/sites'), env);
+  assert.equal(heritageSitesProxy.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/sites?foo=1', {
+    method: 'POST',
+    body: '{}'
+  }), env)).status, 404);
+  const heritageSiteRow = await proxyPublicRequest(
+    request('/api/app/heritage-preservation/site?site_id=her-sit-site-000000000001'),
+    env
+  );
+  assert.equal(heritageSiteRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?site_id=her-sit-site-000000000001');
+  const heritageArtifactsProxy = await proxyPublicRequest(request('/api/app/heritage-preservation/artifacts'), env);
+  assert.equal(heritageArtifactsProxy.status, 200);
+  const heritageArtifactRow = await proxyPublicRequest(
+    request('/api/app/heritage-preservation/artifact?artifact_id=her-art-artifact-00000001'),
+    env
+  );
+  assert.equal(heritageArtifactRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?artifact_id=her-art-artifact-00000001');
+  const heritageNeedsProxy = await proxyPublicRequest(request('/api/app/heritage-preservation/needs'), env);
+  assert.equal(heritageNeedsProxy.status, 200);
+  const heritageNeedRow = await proxyPublicRequest(
+    request('/api/app/heritage-preservation/need?need_id=her-need-need-0000000001'),
+    env
+  );
+  assert.equal(heritageNeedRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?need_id=her-need-need-0000000001');
+  const heritageTransitionRow = await proxyPublicRequest(
+    request('/api/app/heritage-preservation/transition?transition_id=her-trn-trans-0000000001'),
+    env
+  );
+  assert.equal(heritageTransitionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?transition_id=her-trn-trans-0000000001');
+  const heritageInventoriesProxy = await proxyPublicRequest(request('/api/app/heritage-preservation/inventories'), env);
+  assert.equal(heritageInventoriesProxy.status, 200);
+  const heritageInventoryRow = await proxyPublicRequest(
+    request('/api/app/heritage-preservation/inventory?run_id=her-inv-invent-000000001'),
+    env
+  );
+  assert.equal(heritageInventoryRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?run_id=her-inv-invent-000000001');
+  const heritageEntriesProxy = await proxyPublicRequest(request('/api/app/heritage-preservation/entries'), env);
+  assert.equal(heritageEntriesProxy.status, 200);
+  const heritageEntryRow = await proxyPublicRequest(
+    request('/api/app/heritage-preservation/entry?entry_id=her-ent-entry-0000000001'),
+    env
+  );
+  assert.equal(heritageEntryRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?entry_id=her-ent-entry-0000000001');
+  const hebrewHeritage = await proxyPublicRequest(
+    request('/api/app/heritage-preservation/site?site_id=her-sit-site-000000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewHeritage.status, 200);
+  assert.equal(new URL(observed.url).search, '?site_id=her-sit-site-000000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/site?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

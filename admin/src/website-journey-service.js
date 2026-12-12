@@ -216,6 +216,15 @@ import {
   searchArchiveDocuments,
   verifyTranscriptionSegment
 } from './ecclesiastical-archive-verification-service.js';
+import {
+  addHeritageInventoryEntry,
+  listHeritageSites,
+  openHeritageInventoryRun,
+  registerHeritageArtifact,
+  registerHeritageSite,
+  reportPreservationNeed,
+  transitionPreservationNeed
+} from './catholic-heritage-preservation-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5369,6 +5378,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/clergy-office', title: 'Clergy administrative assistant', permission: 'app:clergy:read'});
   cards.push({href: '/app/seminary-formation', title: 'Seminary formation companion', permission: 'app:seminary:read'});
   cards.push({href: '/app/archive-verification', title: 'Ecclesiastical archive verification', permission: 'app:archive:read'});
+  cards.push({href: '/app/heritage-preservation', title: 'Catholic heritage preservation', permission: 'app:heritage:read'});
   return cards;
 }
 
@@ -13103,6 +13113,428 @@ export async function classifyMemberArchiveInconsistency(database, principal, in
   return {
     ...mapMemberArchiveReview(result, {includeRationale: true}),
     presented_as_fact: false,
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const HERITAGE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function heritageFlags() {
+  return {
+    file_uploaded: false,
+    live_storage: false,
+    treatment_by_model: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    emergency_dispatch: false,
+    rewritten: false,
+    restricted_location_exposed: false,
+    legal_copy: HERITAGE_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function rejectHeritageAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI may not determine heritage treatment or safety');
+  }
+  if (input?.treatmentByModel === true || input?.treatment_by_model === true) {
+    fail(400, 'Models cannot determine treatment or safety');
+  }
+}
+
+function heritageIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function mapMemberHeritageSite(row, {includeProvenance = false} = {}) {
+  const mapped = {
+    site_id: row.site_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    site_type: row.site_type,
+    location_class: row.location_class,
+    public_location_summary: row.location_class === 'PUBLIC_APPROXIMATE' ? row.public_location_summary : null,
+    restricted_location_exposed: false,
+    status: row.status,
+    ...heritageFlags()
+  };
+  if (includeProvenance) mapped.provenance_summary = row.provenance_summary;
+  return mapped;
+}
+
+function mapMemberHeritageArtifact(row, {includeCustody = false} = {}) {
+  const mapped = {
+    artifact_id: row.artifact_id || row.id,
+    site_id: row.site_id,
+    public_slug: row.public_slug,
+    title: row.title,
+    status: row.status,
+    ...heritageFlags()
+  };
+  if (includeCustody) mapped.custody_summary = row.custody_summary;
+  return mapped;
+}
+
+function mapMemberHeritageNeed(row, {includeSummary = false} = {}) {
+  const mapped = {
+    need_id: row.need_id || row.id,
+    site_id: row.site_id,
+    artifact_id: row.artifact_id || null,
+    status: row.status,
+    treatment_by_model: false,
+    ...heritageFlags()
+  };
+  if (includeSummary) mapped.need_summary = row.need_summary;
+  return mapped;
+}
+
+function mapMemberHeritageTransition(row, {includeRationale = false} = {}) {
+  const mapped = {
+    transition_id: row.transition_id || row.id,
+    need_id: row.need_id,
+    from_status: row.from_status,
+    to_status: row.to_status,
+    treatment_by_model: false,
+    ...heritageFlags()
+  };
+  if (includeRationale) mapped.rationale = row.rationale;
+  return mapped;
+}
+
+function mapMemberHeritageRun(row) {
+  return {
+    run_id: row.run_id || row.id,
+    site_id: row.site_id,
+    run_label: row.run_label,
+    snapshot_at: row.snapshot_at,
+    status: row.status,
+    rewritten: false,
+    ...heritageFlags()
+  };
+}
+
+function mapMemberHeritageEntry(row, {includeNote = false} = {}) {
+  const mapped = {
+    entry_id: row.entry_id || row.id,
+    run_id: row.run_id,
+    artifact_id: row.artifact_id,
+    custody_state: row.custody_state,
+    rewritten: false,
+    ...heritageFlags()
+  };
+  if (includeNote) mapped.note_summary = row.note_summary;
+  return mapped;
+}
+
+export async function listMemberHeritageSites(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await listHeritageSites(database, {authorized: heritageIsOwner(principal)});
+  const items = (listed.items || []).map((row) => mapMemberHeritageSite(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_register: heritageIsOwner(principal),
+    can_report: true,
+    ...heritageFlags(),
+    items
+  };
+}
+
+export async function getMemberHeritageSite(database, principal, siteId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(siteId, 'Site');
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,site_type,provenance_summary,location_class,public_location_summary,status
+     FROM heritage_sites WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Heritage site not found');
+  if (!heritageIsOwner(principal) && row.status !== 'VERIFIED') fail(404, 'Heritage site not found');
+  return {state: 'ready', ...mapMemberHeritageSite(row, {includeProvenance: true})};
+}
+
+export async function registerMemberHeritageSite(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:register');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHeritageAutonomy(input);
+  const result = await registerHeritageSite(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    siteType: input?.siteType || input?.site_type,
+    provenanceSummary: input?.provenanceSummary || input?.provenance_summary,
+    locationClass: input?.locationClass || input?.location_class,
+    publicLocationSummary: input?.publicLocationSummary || input?.public_location_summary,
+    restrictedLocationNote: input?.restrictedLocationNote || input?.restricted_location_note,
+    status: input?.status,
+    verified: input?.verified
+  }, memberActor(principal));
+  return {
+    ...mapMemberHeritageSite(result, {includeProvenance: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberHeritageArtifacts(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = heritageIsOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,site_id,public_slug,title,status FROM heritage_artifacts
+       WHERE status IN ('DRAFT','VERIFIED') ORDER BY title ASC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,site_id,public_slug,title,status FROM heritage_artifacts
+       WHERE status='VERIFIED' ORDER BY title ASC,id ASC LIMIT 20`
+    ).all();
+  const items = (rows.results || []).map((row) => mapMemberHeritageArtifact(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_register: owner,
+    ...heritageFlags(),
+    items
+  };
+}
+
+export async function getMemberHeritageArtifact(database, principal, artifactId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(artifactId, 'Artifact');
+  const row = await database.prepare(
+    `SELECT id,site_id,public_slug,title,custody_summary,status FROM heritage_artifacts WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Heritage artifact not found');
+  if (!heritageIsOwner(principal) && row.status !== 'VERIFIED') fail(404, 'Heritage artifact not found');
+  return {state: 'ready', ...mapMemberHeritageArtifact(row, {includeCustody: true})};
+}
+
+export async function registerMemberHeritageArtifact(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:register');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHeritageAutonomy(input);
+  const result = await registerHeritageArtifact(database, {
+    requestId: input?.requestId,
+    siteId: input?.siteId || input?.site_id,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    custodySummary: input?.custodySummary || input?.custody_summary,
+    status: input?.status,
+    verified: input?.verified
+  }, memberActor(principal));
+  return {
+    ...mapMemberHeritageArtifact(result, {includeCustody: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberHeritageNeeds(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const owner = heritageIsOwner(principal);
+  const rows = owner
+    ? await database.prepare(
+      `SELECT id,site_id,artifact_id,status FROM heritage_preservation_needs
+       ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,site_id,artifact_id,status FROM heritage_preservation_needs
+       WHERE reporter_subject=? ORDER BY created_at DESC,id ASC LIMIT 20`
+    ).bind(principal.subject).all();
+  const items = (rows.results || []).map((row) => mapMemberHeritageNeed(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_register: owner,
+    can_report: true,
+    ...heritageFlags(),
+    items
+  };
+}
+
+export async function getMemberHeritageNeed(database, principal, needId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(needId, 'Need');
+  const owner = heritageIsOwner(principal);
+  const row = await database.prepare(
+    `SELECT id,site_id,artifact_id,reporter_subject,need_summary,status FROM heritage_preservation_needs WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Preservation need not found');
+  if (!owner && row.reporter_subject !== principal.subject) fail(404, 'Preservation need not found');
+  return {state: 'ready', ...mapMemberHeritageNeed(row, {includeSummary: true})};
+}
+
+export async function reportMemberHeritageNeed(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:report');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHeritageAutonomy(input);
+  const result = await reportPreservationNeed(database, {
+    requestId: input?.requestId,
+    siteId: input?.siteId || input?.site_id,
+    artifactId: input?.artifactId || input?.artifact_id,
+    reporterSubject: principal.subject,
+    needSummary: input?.needSummary || input?.need_summary,
+    treatmentByModel: input?.treatmentByModel ?? input?.treatment_by_model
+  }, memberActor(principal));
+  return {
+    ...mapMemberHeritageNeed(result, {includeSummary: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function getMemberHeritageTransition(database, principal, transitionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(transitionId, 'Transition');
+  const owner = heritageIsOwner(principal);
+  const row = await database.prepare(
+    `SELECT id,need_id,from_status,to_status,rationale FROM heritage_need_transitions WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Preservation transition not found');
+  if (!owner) fail(404, 'Preservation transition not found');
+  return {state: 'ready', ...mapMemberHeritageTransition(row, {includeRationale: true})};
+}
+
+export async function transitionMemberHeritageNeed(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:register');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHeritageAutonomy(input);
+  const result = await transitionPreservationNeed(database, {
+    requestId: input?.requestId,
+    needId: input?.needId || input?.need_id,
+    toStatus: input?.toStatus || input?.to_status,
+    rationale: input?.rationale,
+    treatmentByModel: input?.treatmentByModel ?? input?.treatment_by_model
+  }, memberActor(principal));
+  return {
+    ...mapMemberHeritageTransition(result, {includeRationale: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberHeritageInventories(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,site_id,run_label,snapshot_at,status FROM heritage_inventory_runs
+     ORDER BY snapshot_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberHeritageRun(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_register: heritageIsOwner(principal),
+    ...heritageFlags(),
+    items
+  };
+}
+
+export async function getMemberHeritageInventory(database, principal, runId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(runId, 'Inventory');
+  const row = await database.prepare(
+    `SELECT id,site_id,run_label,snapshot_at,status FROM heritage_inventory_runs WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Heritage inventory not found');
+  return {state: 'ready', ...mapMemberHeritageRun(row)};
+}
+
+export async function openMemberHeritageInventory(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:register');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHeritageAutonomy(input);
+  const result = await openHeritageInventoryRun(database, {
+    requestId: input?.requestId,
+    siteId: input?.siteId || input?.site_id,
+    runLabel: input?.runLabel || input?.run_label,
+    snapshotAt: input?.snapshotAt ?? input?.snapshot_at
+  }, memberActor(principal));
+  return {
+    ...mapMemberHeritageRun(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberHeritageEntries(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,run_id,artifact_id,custody_state FROM heritage_inventory_entries
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberHeritageEntry(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_register: heritageIsOwner(principal),
+    ...heritageFlags(),
+    items
+  };
+}
+
+export async function getMemberHeritageEntry(database, principal, entryId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(entryId, 'Entry');
+  const row = await database.prepare(
+    `SELECT id,run_id,artifact_id,custody_state,note_summary FROM heritage_inventory_entries WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Heritage inventory entry not found');
+  return {state: 'ready', ...mapMemberHeritageEntry(row, {includeNote: true})};
+}
+
+export async function addMemberHeritageEntry(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:heritage:register');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectHeritageAutonomy(input);
+  const result = await addHeritageInventoryEntry(database, {
+    requestId: input?.requestId,
+    runId: input?.runId || input?.run_id,
+    artifactId: input?.artifactId || input?.artifact_id,
+    custodyState: input?.custodyState || input?.custody_state,
+    noteSummary: input?.noteSummary || input?.note_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberHeritageEntry(result, {includeNote: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

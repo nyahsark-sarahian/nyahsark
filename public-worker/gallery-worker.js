@@ -423,6 +423,17 @@ function publicRoute(pathname, method) {
       '/api/app/archive-verification/inconsistencies': ['GET', 'POST'],
       '/api/app/archive-verification/inconsistency': ['GET'],
       '/api/app/archive-verification/classify': ['POST'],
+      '/api/app/heritage-preservation/sites': ['GET', 'POST'],
+      '/api/app/heritage-preservation/site': ['GET'],
+      '/api/app/heritage-preservation/artifacts': ['GET', 'POST'],
+      '/api/app/heritage-preservation/artifact': ['GET'],
+      '/api/app/heritage-preservation/needs': ['GET', 'POST'],
+      '/api/app/heritage-preservation/need': ['GET'],
+      '/api/app/heritage-preservation/transition': ['GET', 'POST'],
+      '/api/app/heritage-preservation/inventories': ['GET', 'POST'],
+      '/api/app/heritage-preservation/inventory': ['GET'],
+      '/api/app/heritage-preservation/entries': ['GET', 'POST'],
+      '/api/app/heritage-preservation/entry': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -977,7 +988,13 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/archive-verification/document',
       '/api/app/archive-verification/segment',
       '/api/app/archive-verification/review',
-      '/api/app/archive-verification/inconsistency'
+      '/api/app/archive-verification/inconsistency',
+      '/api/app/heritage-preservation/site',
+      '/api/app/heritage-preservation/artifact',
+      '/api/app/heritage-preservation/need',
+      '/api/app/heritage-preservation/transition',
+      '/api/app/heritage-preservation/inventory',
+      '/api/app/heritage-preservation/entry'
     ].includes(url.pathname)) {
     return null;
   }
@@ -2925,6 +2942,84 @@ function sanitizedMemberAppSearch(url) {
       return `?inconsistency_id=${encodeURIComponent(inconsistencyId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?inconsistency_id=${encodeURIComponent(inconsistencyId)}`;
+  }
+  if (url.pathname === '/api/app/heritage-preservation/site') {
+    const siteId = params.get('site_id');
+    if (!siteId || params.getAll('site_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(siteId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?site_id=${encodeURIComponent(siteId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?site_id=${encodeURIComponent(siteId)}`;
+  }
+  if (url.pathname === '/api/app/heritage-preservation/artifact') {
+    const artifactId = params.get('artifact_id');
+    if (!artifactId || params.getAll('artifact_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(artifactId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?artifact_id=${encodeURIComponent(artifactId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?artifact_id=${encodeURIComponent(artifactId)}`;
+  }
+  if (url.pathname === '/api/app/heritage-preservation/need') {
+    const needId = params.get('need_id');
+    if (!needId || params.getAll('need_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(needId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?need_id=${encodeURIComponent(needId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?need_id=${encodeURIComponent(needId)}`;
+  }
+  if (url.pathname === '/api/app/heritage-preservation/transition') {
+    const transitionId = params.get('transition_id');
+    if (!transitionId || params.getAll('transition_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(transitionId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?transition_id=${encodeURIComponent(transitionId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?transition_id=${encodeURIComponent(transitionId)}`;
+  }
+  if (url.pathname === '/api/app/heritage-preservation/inventory') {
+    const runId = params.get('run_id');
+    if (!runId || params.getAll('run_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(runId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?run_id=${encodeURIComponent(runId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?run_id=${encodeURIComponent(runId)}`;
+  }
+  if (url.pathname === '/api/app/heritage-preservation/entry') {
+    const entryId = params.get('entry_id');
+    if (!entryId || params.getAll('entry_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(entryId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?entry_id=${encodeURIComponent(entryId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?entry_id=${encodeURIComponent(entryId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic heritage preservation for verified site and artifact records, human-triaged preservation needs, and immutable inventory snapshots. Restricted locations do not leak. Models cannot determine treatment or safety.">
+  <title>Catholic heritage preservation | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-heritage-preservation">
+  <a class="skip" href="#workspace">Skip to heritage preservation</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/archive-verification">Archive verification</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 35 · Sandbox</p>
+    <h1>Catholic heritage preservation</h1>
+    <p class="help">Document verified Catholic buildings and artifacts, report preservation needs for a human to triage, and keep dated inventory snapshots. Restricted locations do not leak. Drafts stay unpublished. Models cannot determine treatment or safety. Snapshots are never rewritten. No file is uploaded. This is not live email. This is not autonomous theology. This is not emergency dispatch. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading heritage preservation…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading heritage preservation…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="site-form" class="panel" hidden>
+      <h2>Register a site</h2>
+      <p>Owner-only. Catholic holding metadata only. Public verification requires a human.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Site type
+        <input name="site_type" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Provenance summary
+        <textarea name="provenance_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Location class
+        <input name="location_class" type="text" required value="PUBLIC_APPROXIMATE">
+      </label>
+      <label>Public location summary
+        <input name="public_location_summary" type="text" maxlength="400">
+      </label>
+      <label>Status
+        <input name="status" type="text" required value="VERIFIED">
+      </label>
+      <label>Verified
+        <input name="verified" type="text" value="true">
+      </label>
+      <button class="button" type="submit">Register site</button>
+    </form>
+    <section id="site-list" class="panel" data-state="empty">
+      <h2>Sites</h2>
+      <p id="site-list-copy" data-surface-copy>No verified heritage sites are listed. Restricted locations do not leak.</p>
+    </section>
+    <section id="site-result" class="panel" data-state="empty">
+      <h2>Site</h2>
+      <p id="site-result-copy" data-surface-copy>No site is open.</p>
+    </section>
+    <form id="artifact-form" class="panel" hidden>
+      <h2>Register an artifact</h2>
+      <p>Owner-only. Custody metadata only. No file is uploaded.</p>
+      <label>Site id
+        <input name="site_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Custody summary
+        <textarea name="custody_summary" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Status
+        <input name="status" type="text" required value="VERIFIED">
+      </label>
+      <label>Verified
+        <input name="verified" type="text" value="true">
+      </label>
+      <button class="button" type="submit">Register artifact</button>
+    </form>
+    <section id="artifact-list" class="panel" data-state="empty">
+      <h2>Artifacts</h2>
+      <p id="artifact-list-copy" data-surface-copy>No verified artifacts are listed. Restricted locations do not leak.</p>
+    </section>
+    <section id="artifact-result" class="panel" data-state="empty">
+      <h2>Artifact</h2>
+      <p id="artifact-result-copy" data-surface-copy>No artifact is open.</p>
+    </section>
+    <form id="need-form" class="panel" hidden>
+      <h2>Report a preservation need</h2>
+      <p>Models cannot determine treatment or safety. A human triages the report.</p>
+      <label>Site id
+        <input name="site_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Artifact id
+        <input name="artifact_id" type="text" minlength="8" maxlength="80">
+      </label>
+      <label>Need summary
+        <textarea name="need_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Report need</button>
+    </form>
+    <section id="need-list" class="panel" data-state="empty">
+      <h2>Preservation needs</h2>
+      <p id="need-list-copy" data-surface-copy>No preservation needs are listed. Models cannot determine treatment or safety.</p>
+    </section>
+    <section id="need-result" class="panel" data-state="empty">
+      <h2>Need</h2>
+      <p id="need-result-copy" data-surface-copy>No need is open.</p>
+    </section>
+    <form id="transition-form" class="panel" hidden>
+      <h2>Triage a need</h2>
+      <p>Owner-only. Human transition with a recorded rationale.</p>
+      <label>Need id
+        <input name="need_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>To status
+        <input name="to_status" type="text" required value="TRIAGED">
+      </label>
+      <label>Rationale
+        <textarea name="rationale" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Record transition</button>
+    </form>
+    <section id="transition-result" class="panel" data-state="empty">
+      <h2>Transition</h2>
+      <p id="transition-result-copy" data-surface-copy>No transition is open.</p>
+    </section>
+    <form id="inventory-form" class="panel" hidden>
+      <h2>Open an inventory snapshot</h2>
+      <p>Owner-only. Dated snapshots are never rewritten.</p>
+      <label>Site id
+        <input name="site_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Run label
+        <input name="run_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Snapshot at
+        <input name="snapshot_at" type="text" required value="1734000000">
+      </label>
+      <button class="button" type="submit">Open inventory</button>
+    </form>
+    <section id="inventory-list" class="panel" data-state="empty">
+      <h2>Inventories</h2>
+      <p id="inventory-list-copy" data-surface-copy>No inventory snapshots are listed. Snapshots are never rewritten.</p>
+    </section>
+    <section id="inventory-result" class="panel" data-state="empty">
+      <h2>Inventory</h2>
+      <p id="inventory-result-copy" data-surface-copy>No inventory is open.</p>
+    </section>
+    <form id="entry-form" class="panel" hidden>
+      <h2>Add an inventory entry</h2>
+      <p>Owner-only. Count metadata only. No file is uploaded.</p>
+      <label>Run id
+        <input name="run_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Artifact id
+        <input name="artifact_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Custody state
+        <input name="custody_state" type="text" required value="PRESENT">
+      </label>
+      <label>Note summary
+        <input name="note_summary" type="text" required minlength="1" maxlength="400">
+      </label>
+      <button class="button" type="submit">Add entry</button>
+    </form>
+    <section id="entry-list" class="panel" data-state="empty">
+      <h2>Entries</h2>
+      <p id="entry-list-copy" data-surface-copy>No inventory entries are listed. Snapshots are never rewritten.</p>
+    </section>
+    <section id="entry-result" class="panel" data-state="empty">
+      <h2>Entry</h2>
+      <p id="entry-result-copy" data-surface-copy>No entry is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/heritage-preservation/heritage-preservation.js"></script>
+</body>
+</html>

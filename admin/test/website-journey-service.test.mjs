@@ -451,6 +451,23 @@ import {
   publishMemberArchiveDocument,
   registerMemberArchive,
   verifyMemberArchiveSegment,
+  addMemberHeritageEntry,
+  getMemberHeritageArtifact,
+  getMemberHeritageEntry,
+  getMemberHeritageInventory,
+  getMemberHeritageNeed,
+  getMemberHeritageSite,
+  getMemberHeritageTransition,
+  listMemberHeritageArtifacts,
+  listMemberHeritageEntries,
+  listMemberHeritageInventories,
+  listMemberHeritageNeeds,
+  listMemberHeritageSites,
+  openMemberHeritageInventory,
+  registerMemberHeritageArtifact,
+  registerMemberHeritageSite,
+  reportMemberHeritageNeed,
+  transitionMemberHeritageNeed,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -8211,6 +8228,232 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberArchive(DB, buyer, 'eav-arc-missing-archive-000002'),
+    (error) => error.status === 404
+  );
+  const vacantHeritageSites = await listMemberHeritageSites(DB, buyer);
+  assert.equal(vacantHeritageSites.state, 'empty');
+  await assert.rejects(
+    () => registerMemberHeritageSite(DB, buyer, {
+      requestId: 'journey-her-sit-0000002',
+      publicSlug: 'demo-basilica-jrny',
+      title: 'Demo basilica',
+      siteType: 'Basilica',
+      provenanceSummary: 'Verified custodian record for the journey wrap.',
+      locationClass: 'RESTRICTED',
+      restrictedLocationNote: 'Exact pin withheld.',
+      status: 'VERIFIED',
+      verified: true
+    }),
+    (error) => error.status === 403
+  );
+  const draftHeritageSite = await registerMemberHeritageSite(DB, ownerReady, {
+    requestId: 'journey-her-sit-0000002',
+    publicSlug: 'draft-chapel-jrny',
+    title: 'Draft chapel journey',
+    siteType: 'Chapel',
+    provenanceSummary: 'Draft only and unpublished.',
+    locationClass: 'PUBLIC_APPROXIMATE',
+    publicLocationSummary: 'Town center area',
+    status: 'DRAFT'
+  });
+  assert.equal(draftHeritageSite.status, 'DRAFT');
+  await assert.rejects(
+    () => getMemberHeritageSite(DB, buyer, draftHeritageSite.site_id),
+    (error) => error.status === 404
+  );
+  const ownerDraftSite = await getMemberHeritageSite(DB, ownerReady, draftHeritageSite.site_id);
+  assert.equal(ownerDraftSite.provenance_summary.includes('Draft'), true);
+  await assert.rejects(
+    () => registerMemberHeritageSite(DB, ownerReady, {
+      requestId: 'journey-her-sit-0000003',
+      publicSlug: 'unverified-basilica-jrny',
+      title: 'Unverified basilica',
+      siteType: 'Basilica',
+      provenanceSummary: 'Human verification is required.',
+      locationClass: 'PUBLIC_APPROXIMATE',
+      publicLocationSummary: 'Town center area',
+      status: 'VERIFIED'
+    }),
+    (error) => error.status === 400
+  );
+  const heritageSite = await registerMemberHeritageSite(DB, ownerReady, {
+    requestId: 'journey-her-sit-0000001',
+    publicSlug: 'demo-basilica-jrny',
+    title: 'Demo basilica',
+    siteType: 'Basilica',
+    provenanceSummary: 'Verified custodian record for the journey wrap.',
+    locationClass: 'RESTRICTED',
+    restrictedLocationNote: 'Exact pin withheld.',
+    status: 'VERIFIED',
+    verified: true
+  });
+  assert.equal(heritageSite.status, 'VERIFIED');
+  assert.equal(heritageSite.restricted_location_exposed, false);
+  assert.equal(heritageSite.file_uploaded, false);
+  const heritageSiteDetail = await getMemberHeritageSite(DB, buyer, heritageSite.site_id);
+  assert.equal(heritageSiteDetail.provenance_summary.includes('custodian'), true);
+  assert.equal(heritageSiteDetail.public_location_summary, null);
+  assert.equal('provenance_summary' in (await listMemberHeritageSites(DB, buyer)).items.find((row) => row.site_id === heritageSite.site_id), false);
+  const replayedHeritageSite = await registerMemberHeritageSite(DB, ownerReady, {
+    requestId: 'journey-her-sit-0000001',
+    publicSlug: 'demo-basilica-jrny',
+    title: 'Demo basilica',
+    siteType: 'Basilica',
+    provenanceSummary: 'Verified custodian record for the journey wrap.',
+    locationClass: 'RESTRICTED',
+    restrictedLocationNote: 'Exact pin withheld.',
+    status: 'VERIFIED',
+    verified: true
+  });
+  assert.equal(replayedHeritageSite.idempotent, true);
+  await assert.rejects(
+    () => registerMemberHeritageArtifact(DB, buyer, {
+      requestId: 'journey-her-art-0000002',
+      siteId: heritageSite.site_id,
+      publicSlug: 'altar-piece-jrny',
+      title: 'Altar piece',
+      custodySummary: 'On-site custody.',
+      status: 'VERIFIED',
+      verified: true
+    }),
+    (error) => error.status === 403
+  );
+  const heritageArtifact = await registerMemberHeritageArtifact(DB, ownerReady, {
+    requestId: 'journey-her-art-0000001',
+    siteId: heritageSite.site_id,
+    publicSlug: 'altar-piece-jrny',
+    title: 'Altar piece',
+    custodySummary: 'On-site custody.',
+    status: 'VERIFIED',
+    verified: true
+  });
+  assert.equal(heritageArtifact.status, 'VERIFIED');
+  const heritageArtifactDetail = await getMemberHeritageArtifact(DB, buyer, heritageArtifact.artifact_id);
+  assert.equal(heritageArtifactDetail.custody_summary.includes('custody'), true);
+  assert.equal('custody_summary' in (await listMemberHeritageArtifacts(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => reportMemberHeritageNeed(DB, buyer, {
+      requestId: 'journey-her-need-0000002',
+      siteId: heritageSite.site_id,
+      artifactId: heritageArtifact.artifact_id,
+      needSummary: 'Auto treat now.',
+      treatmentByModel: true
+    }),
+    (error) => error.status === 400
+  );
+  const heritageNeed = await reportMemberHeritageNeed(DB, buyer, {
+    requestId: 'journey-her-need-0000001',
+    siteId: heritageSite.site_id,
+    artifactId: heritageArtifact.artifact_id,
+    needSummary: 'Moisture observed near base; request human assessment.'
+  });
+  assert.equal(heritageNeed.status, 'REPORTED');
+  assert.equal(heritageNeed.treatment_by_model, false);
+  const heritageNeedDetail = await getMemberHeritageNeed(DB, buyer, heritageNeed.need_id);
+  assert.equal(heritageNeedDetail.need_summary.includes('Moisture'), true);
+  assert.equal('need_summary' in (await listMemberHeritageNeeds(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => transitionMemberHeritageNeed(DB, buyer, {
+      requestId: 'journey-her-trn-0000002',
+      needId: heritageNeed.need_id,
+      toStatus: 'TRIAGED',
+      rationale: 'Buyer triage is refused.'
+    }),
+    (error) => error.status === 403
+  );
+  const heritageTransition = await transitionMemberHeritageNeed(DB, ownerReady, {
+    requestId: 'journey-her-trn-0000001',
+    needId: heritageNeed.need_id,
+    toStatus: 'TRIAGED',
+    rationale: 'Assigned to a qualified conservator for assessment.'
+  });
+  assert.equal(heritageTransition.to_status, 'TRIAGED');
+  const ownerHeritageTransition = await getMemberHeritageTransition(DB, ownerReady, heritageTransition.transition_id);
+  assert.equal(ownerHeritageTransition.rationale.includes('conservator'), true);
+  await assert.rejects(
+    () => getMemberHeritageTransition(DB, buyer, heritageTransition.transition_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => openMemberHeritageInventory(DB, buyer, {
+      requestId: 'journey-her-inv-0000002',
+      siteId: heritageSite.site_id,
+      runLabel: '2026 annual count',
+      snapshotAt: 1734000000
+    }),
+    (error) => error.status === 403
+  );
+  const heritageRun = await openMemberHeritageInventory(DB, ownerReady, {
+    requestId: 'journey-her-inv-0000001',
+    siteId: heritageSite.site_id,
+    runLabel: '2026 annual count',
+    snapshotAt: 1734000000
+  });
+  assert.equal(heritageRun.rewritten, false);
+  const heritageRunDetail = await getMemberHeritageInventory(DB, buyer, heritageRun.run_id);
+  assert.equal(heritageRunDetail.run_label.includes('annual'), true);
+  await assert.rejects(
+    () => addMemberHeritageEntry(DB, buyer, {
+      requestId: 'journey-her-ent-0000002',
+      runId: heritageRun.run_id,
+      artifactId: heritageArtifact.artifact_id,
+      custodyState: 'PRESENT',
+      noteSummary: 'Counted in place.'
+    }),
+    (error) => error.status === 403
+  );
+  const heritageEntry = await addMemberHeritageEntry(DB, ownerReady, {
+    requestId: 'journey-her-ent-0000001',
+    runId: heritageRun.run_id,
+    artifactId: heritageArtifact.artifact_id,
+    custodyState: 'PRESENT',
+    noteSummary: 'Counted in place.'
+  });
+  assert.equal(heritageEntry.custody_state, 'PRESENT');
+  const heritageEntryDetail = await getMemberHeritageEntry(DB, buyer, heritageEntry.entry_id);
+  assert.equal(heritageEntryDetail.note_summary.includes('Counted'), true);
+  assert.equal('note_summary' in (await listMemberHeritageEntries(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => registerMemberHeritageSite(DB, ownerReady, {
+      requestId: 'journey-her-sit-0000008',
+      publicSlug: 'photo-refused-site-jrny',
+      title: 'Photos are refused.',
+      siteType: 'Chapel',
+      provenanceSummary: 'Photos are refused.',
+      locationClass: 'PUBLIC_APPROXIMATE',
+      publicLocationSummary: 'Town center area',
+      photo: 'site.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => registerMemberHeritageSite(DB, ownerReady, {
+      requestId: 'journey-her-sit-0000009',
+      publicSlug: 'hebrew-refused-site-jrny',
+      title: 'Hebrew storefront is refused.',
+      siteType: 'Chapel',
+      provenanceSummary: 'Hebrew storefront is refused.',
+      locationClass: 'PUBLIC_APPROXIMATE',
+      publicLocationSummary: 'Town center area',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => registerMemberHeritageSite(DB, ownerReady, {
+      requestId: 'journey-her-sit-0000010',
+      publicSlug: 'autonomy-refused-site',
+      title: 'Autonomous theology is refused.',
+      siteType: 'Chapel',
+      provenanceSummary: 'Autonomous theology is refused.',
+      locationClass: 'PUBLIC_APPROXIMATE',
+      publicLocationSummary: 'Town center area',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberHeritageSite(DB, buyer, 'her-sit-missing-site-000002'),
     (error) => error.status === 404
   );
 });

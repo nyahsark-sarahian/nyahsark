@@ -447,6 +447,23 @@ import {
   publishMemberArchiveDocument,
   registerMemberArchive,
   verifyMemberArchiveSegment,
+  addMemberHeritageEntry,
+  getMemberHeritageArtifact,
+  getMemberHeritageEntry,
+  getMemberHeritageInventory,
+  getMemberHeritageNeed,
+  getMemberHeritageSite,
+  getMemberHeritageTransition,
+  listMemberHeritageArtifacts,
+  listMemberHeritageEntries,
+  listMemberHeritageInventories,
+  listMemberHeritageNeeds,
+  listMemberHeritageSites,
+  openMemberHeritageInventory,
+  registerMemberHeritageArtifact,
+  registerMemberHeritageSite,
+  reportMemberHeritageNeed,
+  transitionMemberHeritageNeed,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -807,7 +824,18 @@ const MEMBER_PATHS = new Set([
   '/api/app/archive-verification/review',
   '/api/app/archive-verification/inconsistencies',
   '/api/app/archive-verification/inconsistency',
-  '/api/app/archive-verification/classify'
+  '/api/app/archive-verification/classify',
+  '/api/app/heritage-preservation/sites',
+  '/api/app/heritage-preservation/site',
+  '/api/app/heritage-preservation/artifacts',
+  '/api/app/heritage-preservation/artifact',
+  '/api/app/heritage-preservation/needs',
+  '/api/app/heritage-preservation/need',
+  '/api/app/heritage-preservation/transition',
+  '/api/app/heritage-preservation/inventories',
+  '/api/app/heritage-preservation/inventory',
+  '/api/app/heritage-preservation/entries',
+  '/api/app/heritage-preservation/entry'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1015,7 +1043,13 @@ const SEARCH_PATHS = new Set([
   '/api/app/archive-verification/document',
   '/api/app/archive-verification/segment',
   '/api/app/archive-verification/review',
-  '/api/app/archive-verification/inconsistency'
+  '/api/app/archive-verification/inconsistency',
+  '/api/app/heritage-preservation/site',
+  '/api/app/heritage-preservation/artifact',
+  '/api/app/heritage-preservation/need',
+  '/api/app/heritage-preservation/transition',
+  '/api/app/heritage-preservation/inventory',
+  '/api/app/heritage-preservation/entry'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1160,7 +1194,13 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/archive-verification/document',
   '/api/app/archive-verification/segment',
   '/api/app/archive-verification/review',
-  '/api/app/archive-verification/inconsistency'
+  '/api/app/archive-verification/inconsistency',
+  '/api/app/heritage-preservation/site',
+  '/api/app/heritage-preservation/artifact',
+  '/api/app/heritage-preservation/need',
+  '/api/app/heritage-preservation/transition',
+  '/api/app/heritage-preservation/inventory',
+  '/api/app/heritage-preservation/entry'
 ]);
 
 function equalSecret(provided, expected) {
@@ -6433,6 +6473,148 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id, inconsistencyId: body.inconsistency_id, decision: body.decision,
       rationale: body.rationale, autonomous: body.autonomous, photo: body.photo, image: body.image,
       file: body.file, object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/sites') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHeritageSites(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/site') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHeritageSite(
+      env.DB, principal, url.searchParams.get('site_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/heritage-preservation/sites') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberHeritageSite(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      siteType: body.site_type, provenanceSummary: body.provenance_summary,
+      locationClass: body.location_class, publicLocationSummary: body.public_location_summary,
+      restrictedLocationNote: body.restricted_location_note, status: body.status,
+      verified: body.verified, treatmentByModel: body.treatment_by_model,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/artifacts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHeritageArtifacts(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/artifact') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHeritageArtifact(
+      env.DB, principal, url.searchParams.get('artifact_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/heritage-preservation/artifacts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberHeritageArtifact(env.DB, principal, {
+      requestId: body.request_id, siteId: body.site_id, publicSlug: body.public_slug,
+      title: body.title, custodySummary: body.custody_summary, status: body.status,
+      verified: body.verified, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/needs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHeritageNeeds(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/need') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHeritageNeed(
+      env.DB, principal, url.searchParams.get('need_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/heritage-preservation/needs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reportMemberHeritageNeed(env.DB, principal, {
+      requestId: body.request_id, siteId: body.site_id, artifactId: body.artifact_id,
+      needSummary: body.need_summary, treatmentByModel: body.treatment_by_model,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/transition') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHeritageTransition(
+      env.DB, principal, url.searchParams.get('transition_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/heritage-preservation/transition') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await transitionMemberHeritageNeed(env.DB, principal, {
+      requestId: body.request_id, needId: body.need_id, toStatus: body.to_status,
+      rationale: body.rationale, treatmentByModel: body.treatment_by_model,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/inventories') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHeritageInventories(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/inventory') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHeritageInventory(
+      env.DB, principal, url.searchParams.get('run_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/heritage-preservation/inventories') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberHeritageInventory(env.DB, principal, {
+      requestId: body.request_id, siteId: body.site_id, runLabel: body.run_label,
+      snapshotAt: body.snapshot_at, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/entries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberHeritageEntries(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/entry') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberHeritageEntry(
+      env.DB, principal, url.searchParams.get('entry_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/heritage-preservation/entries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberHeritageEntry(env.DB, principal, {
+      requestId: body.request_id, runId: body.run_id, artifactId: body.artifact_id,
+      custodyState: body.custody_state, noteSummary: body.note_summary,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

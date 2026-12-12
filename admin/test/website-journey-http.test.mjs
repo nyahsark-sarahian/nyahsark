@@ -9623,6 +9623,277 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       source_image_hash: archiveChecksum
     }
   })).response.status, 404);
+  const vacantHeritageHttp = await call(env, '/api/app/heritage-preservation/sites', {token: buyer.token});
+  assert.equal(vacantHeritageHttp.response.status, 200);
+  assert.equal(vacantHeritageHttp.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-her-sit-000000002',
+      public_slug: 'demo-basilica-http',
+      title: 'Demo basilica',
+      site_type: 'Basilica',
+      provenance_summary: 'Verified custodian record for the HTTP wrap.',
+      location_class: 'RESTRICTED',
+      restricted_location_note: 'Exact pin withheld.',
+      status: 'VERIFIED',
+      verified: true
+    }
+  })).response.status, 403);
+  const draftHeritageHttp = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-her-sit-000000002',
+      public_slug: 'draft-chapel-http',
+      title: 'Draft chapel HTTP',
+      site_type: 'Chapel',
+      provenance_summary: 'Draft only and unpublished.',
+      location_class: 'PUBLIC_APPROXIMATE',
+      public_location_summary: 'Town center area',
+      status: 'DRAFT'
+    }
+  });
+  assert.equal(draftHeritageHttp.response.status, 201);
+  assert.equal((await call(
+    env,
+    `/api/app/heritage-preservation/site?site_id=${draftHeritageHttp.payload.site_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-her-sit-000000003',
+      public_slug: 'unverified-basilica-http',
+      title: 'Unverified basilica',
+      site_type: 'Basilica',
+      provenance_summary: 'Human verification is required.',
+      location_class: 'PUBLIC_APPROXIMATE',
+      public_location_summary: 'Town center area',
+      status: 'VERIFIED'
+    }
+  })).response.status, 400);
+  const heritageSiteHttp = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-her-sit-000000001',
+      public_slug: 'demo-basilica-http',
+      title: 'Demo basilica',
+      site_type: 'Basilica',
+      provenance_summary: 'Verified custodian record for the HTTP wrap.',
+      location_class: 'RESTRICTED',
+      restricted_location_note: 'Exact pin withheld.',
+      status: 'VERIFIED',
+      verified: true
+    }
+  });
+  assert.equal(heritageSiteHttp.response.status, 201);
+  assert.equal(heritageSiteHttp.payload.restricted_location_exposed, false);
+  const heritageSiteGet = await call(
+    env,
+    `/api/app/heritage-preservation/site?site_id=${heritageSiteHttp.payload.site_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(heritageSiteGet.response.status, 200);
+  assert.equal(heritageSiteGet.payload.provenance_summary.includes('custodian'), true);
+  const heritageSiteReplay = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-her-sit-000000001',
+      public_slug: 'demo-basilica-http',
+      title: 'Demo basilica',
+      site_type: 'Basilica',
+      provenance_summary: 'Verified custodian record for the HTTP wrap.',
+      location_class: 'RESTRICTED',
+      restricted_location_note: 'Exact pin withheld.',
+      status: 'VERIFIED',
+      verified: true
+    }
+  });
+  assert.equal(heritageSiteReplay.response.status, 200);
+  assert.equal(heritageSiteReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-her-art-000000002',
+      site_id: heritageSiteHttp.payload.site_id,
+      public_slug: 'altar-piece-http',
+      title: 'Altar piece',
+      custody_summary: 'On-site custody.',
+      status: 'VERIFIED',
+      verified: true
+    }
+  })).response.status, 403);
+  const heritageArtifactHttp = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-her-art-000000001',
+      site_id: heritageSiteHttp.payload.site_id,
+      public_slug: 'altar-piece-http',
+      title: 'Altar piece',
+      custody_summary: 'On-site custody.',
+      status: 'VERIFIED',
+      verified: true
+    }
+  });
+  assert.equal(heritageArtifactHttp.response.status, 201);
+  assert.equal((await call(
+    env,
+    `/api/app/heritage-preservation/artifact?artifact_id=${heritageArtifactHttp.payload.artifact_id}`,
+    {token: buyer.token}
+  )).response.status, 200);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-her-need-000000002',
+      site_id: heritageSiteHttp.payload.site_id,
+      artifact_id: heritageArtifactHttp.payload.artifact_id,
+      need_summary: 'Auto treat now.',
+      treatment_by_model: true
+    }
+  })).response.status, 400);
+  const heritageNeedHttp = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-her-need-000000001',
+      site_id: heritageSiteHttp.payload.site_id,
+      artifact_id: heritageArtifactHttp.payload.artifact_id,
+      need_summary: 'Moisture observed near base; request human assessment.'
+    }
+  });
+  assert.equal(heritageNeedHttp.response.status, 201);
+  assert.equal((await call(
+    env,
+    `/api/app/heritage-preservation/need?need_id=${heritageNeedHttp.payload.need_id}`,
+    {token: buyer.token}
+  )).response.status, 200);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-her-trn-000000002',
+      need_id: heritageNeedHttp.payload.need_id,
+      to_status: 'TRIAGED',
+      rationale: 'Buyer triage is refused.'
+    }
+  })).response.status, 403);
+  const heritageTransitionHttp = await call(env, '/api/app/heritage-preservation/transition', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-her-trn-000000001',
+      need_id: heritageNeedHttp.payload.need_id,
+      to_status: 'TRIAGED',
+      rationale: 'Assigned to a qualified conservator for assessment.'
+    }
+  });
+  assert.equal(heritageTransitionHttp.response.status, 201);
+  assert.equal((await call(
+    env,
+    `/api/app/heritage-preservation/transition?transition_id=${heritageTransitionHttp.payload.transition_id}`,
+    {token: ownerToken}
+  )).response.status, 200);
+  assert.equal((await call(
+    env,
+    `/api/app/heritage-preservation/transition?transition_id=${heritageTransitionHttp.payload.transition_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-her-inv-000000002',
+      site_id: heritageSiteHttp.payload.site_id,
+      run_label: '2026 annual count',
+      snapshot_at: 1734000001
+    }
+  })).response.status, 403);
+  const heritageRunHttp = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-her-inv-000000001',
+      site_id: heritageSiteHttp.payload.site_id,
+      run_label: '2026 annual count',
+      snapshot_at: 1734000001
+    }
+  });
+  assert.equal(heritageRunHttp.response.status, 201);
+  assert.equal(heritageRunHttp.payload.rewritten, false);
+  assert.equal((await call(
+    env,
+    `/api/app/heritage-preservation/inventory?run_id=${heritageRunHttp.payload.run_id}`,
+    {token: buyer.token}
+  )).response.status, 200);
+  const heritageEntryHttp = await call(env, '/api/app/heritage-preservation/entries', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-her-ent-000000001',
+      run_id: heritageRunHttp.payload.run_id,
+      artifact_id: heritageArtifactHttp.payload.artifact_id,
+      custody_state: 'PRESENT',
+      note_summary: 'Counted in place.'
+    }
+  });
+  assert.equal(heritageEntryHttp.response.status, 201);
+  assert.equal((await call(
+    env,
+    `/api/app/heritage-preservation/entry?entry_id=${heritageEntryHttp.payload.entry_id}`,
+    {token: buyer.token}
+  )).response.status, 200);
+  assert.equal((await call(
+    env,
+    `/api/app/heritage-preservation/site?site_id=${heritageSiteHttp.payload.site_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-her-sit-000000008',
+      public_slug: 'photo-refused-site-http',
+      title: 'Photos are refused.',
+      site_type: 'Chapel',
+      provenance_summary: 'Photos are refused.',
+      location_class: 'PUBLIC_APPROXIMATE',
+      public_location_summary: 'Town center area',
+      photo: 'site.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/site', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/site?site_id=her-sit-missing-site-000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-her-sit-000000010',
+      public_slug: 'extra-query-site-http',
+      title: 'Extra query is refused.',
+      site_type: 'Chapel',
+      provenance_summary: 'Extra query is refused.',
+      location_class: 'PUBLIC_APPROXIMATE',
+      public_location_summary: 'Town center area'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-her-need-000000006',
+      site_id: heritageSiteHttp.payload.site_id,
+      artifact_id: heritageArtifactHttp.payload.artifact_id,
+      need_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

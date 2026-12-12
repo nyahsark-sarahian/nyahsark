@@ -191,6 +191,10 @@ import {
   getMemberInstituteContribution,
   getMemberInstituteEvent,
   getMemberInstituteRecord,
+  getMemberCrisisAlert,
+  getMemberCrisisIncident,
+  getMemberCrisisReport,
+  getMemberCrisisTask,
   getMemberVerifiedAnnouncement,
   getMemberVerifiedCheck,
   getMemberVerifiedReview,
@@ -303,6 +307,10 @@ import {
   listMemberInstituteEvents,
   listMemberInstituteRecords,
   listMemberInstitutes,
+  listMemberCrisisAlerts,
+  listMemberCrisisIncidents,
+  listMemberCrisisReports,
+  listMemberCrisisTasks,
   listMemberVerifiedAnnouncements,
   listMemberVerifiedChecks,
   listMemberVerifiedReviews,
@@ -384,6 +392,10 @@ import {
   recordMemberInstituteEvent,
   registerMemberInstitute,
   submitMemberInstituteContribution,
+  assignMemberCrisisTask,
+  declareMemberCrisisIncident,
+  queueMemberCrisisAlert,
+  submitMemberCrisisReport,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -7335,6 +7347,169 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberInstituteEvent(DB, buyer, 'rik-pre-missing-event-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantCrisisReports = await listMemberCrisisReports(DB, buyer);
+  assert.equal(vacantCrisisReports.state, 'empty');
+  assert.equal(vacantCrisisReports.emergency_dispatch, false);
+  const crisisReport = await submitMemberCrisisReport(DB, buyer, {
+    requestId: 'journey-crs-rpt-0000001',
+    organizationLabel: 'Demo Parish Journey',
+    category: 'Weather',
+    factualSummary: 'Roof leak reported after a storm. Building is already evacuated.',
+    imminentDanger: true
+  });
+  assert.equal(crisisReport.status, 'RECEIVED');
+  assert.equal(crisisReport.declares_incident, false);
+  assert.equal(crisisReport.emergency_dispatch, false);
+  assert.match(crisisReport.emergency_guidance, /does not dispatch responders/);
+  const crisisReportDetail = await getMemberCrisisReport(DB, buyer, crisisReport.report_id);
+  assert.equal(crisisReportDetail.factual_summary.includes('evacuated'), true);
+  assert.equal('factual_summary' in (await listMemberCrisisReports(DB, buyer)).items[0], false);
+  const replayedCrisisReport = await submitMemberCrisisReport(DB, buyer, {
+    requestId: 'journey-crs-rpt-0000001',
+    organizationLabel: 'Demo Parish Journey',
+    category: 'Weather',
+    factualSummary: 'Roof leak reported after a storm. Building is already evacuated.',
+    imminentDanger: true
+  });
+  assert.equal(replayedCrisisReport.idempotent, true);
+  await assert.rejects(
+    () => declareMemberCrisisIncident(DB, buyer, {
+      requestId: 'journey-crs-inc-0000002',
+      reportId: crisisReport.report_id,
+      mode: 'DRILL',
+      severity: 'MODERATE'
+    }),
+    (error) => error.status === 403
+  );
+  const crisisIncident = await declareMemberCrisisIncident(DB, ownerReady, {
+    requestId: 'journey-crs-inc-0000001',
+    reportId: crisisReport.report_id,
+    mode: 'DRILL',
+    severity: 'MODERATE'
+  });
+  assert.equal(crisisIncident.mode, 'DRILL');
+  assert.equal(crisisIncident.automation_dispatch, false);
+  const crisisIncidentDetail = await getMemberCrisisIncident(DB, buyer, crisisIncident.incident_id);
+  assert.equal(crisisIncidentDetail.status, 'DECLARED');
+  assert.equal('commander_subject' in crisisIncidentDetail, false);
+  await assert.rejects(
+    () => queueMemberCrisisAlert(DB, buyer, {
+      requestId: 'journey-crs-alt-0000002',
+      incidentId: crisisIncident.incident_id,
+      messageSummary: 'Drill: remain in place until the commander closes the exercise.',
+      audienceSummary: 'Sandbox drill roster',
+      approved: true
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => queueMemberCrisisAlert(DB, ownerReady, {
+      requestId: 'journey-crs-alt-0000003',
+      incidentId: crisisIncident.incident_id,
+      messageSummary: 'Unapproved alert is refused.',
+      audienceSummary: 'Sandbox drill roster',
+      approved: false
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => queueMemberCrisisAlert(DB, ownerReady, {
+      requestId: 'journey-crs-alt-0000004',
+      incidentId: crisisIncident.incident_id,
+      messageSummary: 'Drill cannot force a real audience.',
+      audienceSummary: 'Sandbox drill roster',
+      approved: true,
+      forceRealAudience: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => queueMemberCrisisAlert(DB, ownerReady, {
+      requestId: 'journey-crs-alt-0000005',
+      incidentId: crisisIncident.incident_id,
+      messageSummary: 'Automation cannot send.',
+      audienceSummary: 'Sandbox drill roster',
+      approved: true,
+      automationSend: true
+    }),
+    (error) => error.status === 400
+  );
+  const crisisAlert = await queueMemberCrisisAlert(DB, ownerReady, {
+    requestId: 'journey-crs-alt-0000001',
+    incidentId: crisisIncident.incident_id,
+    messageSummary: 'Drill: remain in place until the commander closes the exercise.',
+    audienceSummary: 'Sandbox drill roster',
+    approved: true
+  });
+  assert.equal(crisisAlert.status, 'QUEUED');
+  assert.equal(crisisAlert.delivery_mode, 'DRILL_SANDBOX');
+  assert.equal(crisisAlert.live_send, false);
+  assert.equal(crisisAlert.live_email, false);
+  const crisisAlertDetail = await getMemberCrisisAlert(DB, buyer, crisisAlert.alert_id);
+  assert.equal(crisisAlertDetail.message_summary.includes('remain in place'), true);
+  assert.equal('message_summary' in (await listMemberCrisisAlerts(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => assignMemberCrisisTask(DB, buyer, {
+      requestId: 'journey-crs-tsk-0000002',
+      incidentId: crisisIncident.incident_id,
+      instructionSummary: 'Confirm the building remains empty until the commander closes the drill.'
+    }),
+    (error) => error.status === 403
+  );
+  const crisisTask = await assignMemberCrisisTask(DB, ownerReady, {
+    requestId: 'journey-crs-tsk-0000001',
+    incidentId: crisisIncident.incident_id,
+    instructionSummary: 'Confirm the building remains empty until the commander closes the drill.'
+  });
+  assert.equal(crisisTask.status, 'ASSIGNED');
+  const crisisTaskDetail = await getMemberCrisisTask(DB, buyer, crisisTask.task_id);
+  assert.equal(crisisTaskDetail.instruction_summary.includes('building remains empty'), true);
+  assert.equal('instruction_summary' in (await listMemberCrisisTasks(DB, buyer)).items[0], false);
+  assert.equal('assignee_subject' in crisisTaskDetail, false);
+  await assert.rejects(
+    () => submitMemberCrisisReport(DB, buyer, {
+      requestId: 'journey-crs-rpt-0000005',
+      organizationLabel: 'Autonomous refused',
+      category: 'Weather',
+      factualSummary: 'Autonomous dispatch is refused.',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberCrisisReport(DB, buyer, {
+      requestId: 'journey-crs-rpt-0000006',
+      organizationLabel: 'Dispatch refused',
+      category: 'Weather',
+      factualSummary: 'Emergency dispatch is refused.',
+      emergencyDispatch: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberCrisisReport(DB, buyer, {
+      requestId: 'journey-crs-rpt-0000007',
+      organizationLabel: 'Photos refused',
+      category: 'Weather',
+      factualSummary: 'Photos are refused.',
+      photo: 'scene.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => submitMemberCrisisReport(DB, buyer, {
+      requestId: 'journey-crs-rpt-0000008',
+      organizationLabel: 'Hebrew refused',
+      category: 'Weather',
+      factualSummary: 'Hebrew storefront is refused.',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => getMemberCrisisReport(DB, buyer, 'crs-rpt-missing-report-000002'),
     (error) => error.status === 404
   );
 });

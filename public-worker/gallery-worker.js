@@ -377,6 +377,14 @@ function publicRoute(pathname, method) {
       '/api/app/institute-knowledge/contribution': ['GET'],
       '/api/app/institute-knowledge/preservation': ['GET', 'POST'],
       '/api/app/institute-knowledge/event': ['GET'],
+      '/api/app/crisis-coordination/reports': ['GET', 'POST'],
+      '/api/app/crisis-coordination/report': ['GET'],
+      '/api/app/crisis-coordination/incidents': ['GET', 'POST'],
+      '/api/app/crisis-coordination/incident': ['GET'],
+      '/api/app/crisis-coordination/alerts': ['GET', 'POST'],
+      '/api/app/crisis-coordination/alert': ['GET'],
+      '/api/app/crisis-coordination/tasks': ['GET', 'POST'],
+      '/api/app/crisis-coordination/task': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -907,7 +915,11 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/institute-knowledge/records',
       '/api/app/institute-knowledge/record',
       '/api/app/institute-knowledge/contribution',
-      '/api/app/institute-knowledge/event'
+      '/api/app/institute-knowledge/event',
+      '/api/app/crisis-coordination/report',
+      '/api/app/crisis-coordination/incident',
+      '/api/app/crisis-coordination/alert',
+      '/api/app/crisis-coordination/task'
     ].includes(url.pathname)) {
     return null;
   }
@@ -2526,6 +2538,58 @@ function sanitizedMemberAppSearch(url) {
       return `?event_id=${encodeURIComponent(eventId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?event_id=${encodeURIComponent(eventId)}`;
+  }
+  if (url.pathname === '/api/app/crisis-coordination/report') {
+    const reportId = params.get('report_id');
+    if (!reportId || params.getAll('report_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reportId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?report_id=${encodeURIComponent(reportId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?report_id=${encodeURIComponent(reportId)}`;
+  }
+  if (url.pathname === '/api/app/crisis-coordination/incident') {
+    const incidentId = params.get('incident_id');
+    if (!incidentId || params.getAll('incident_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(incidentId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?incident_id=${encodeURIComponent(incidentId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?incident_id=${encodeURIComponent(incidentId)}`;
+  }
+  if (url.pathname === '/api/app/crisis-coordination/alert') {
+    const alertId = params.get('alert_id');
+    if (!alertId || params.getAll('alert_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(alertId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?alert_id=${encodeURIComponent(alertId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?alert_id=${encodeURIComponent(alertId)}`;
+  }
+  if (url.pathname === '/api/app/crisis-coordination/task') {
+    const taskId = params.get('task_id');
+    if (!taskId || params.getAll('task_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(taskId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?task_id=${encodeURIComponent(taskId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?task_id=${encodeURIComponent(taskId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

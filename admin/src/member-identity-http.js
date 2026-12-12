@@ -380,6 +380,18 @@ import {
   recordMemberInstituteEvent,
   registerMemberInstitute,
   submitMemberInstituteContribution,
+  assignMemberCrisisTask,
+  declareMemberCrisisIncident,
+  getMemberCrisisAlert,
+  getMemberCrisisIncident,
+  getMemberCrisisReport,
+  getMemberCrisisTask,
+  listMemberCrisisAlerts,
+  listMemberCrisisIncidents,
+  listMemberCrisisReports,
+  listMemberCrisisTasks,
+  queueMemberCrisisAlert,
+  submitMemberCrisisReport,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -694,7 +706,15 @@ const MEMBER_PATHS = new Set([
   '/api/app/institute-knowledge/contributions',
   '/api/app/institute-knowledge/contribution',
   '/api/app/institute-knowledge/preservation',
-  '/api/app/institute-knowledge/event'
+  '/api/app/institute-knowledge/event',
+  '/api/app/crisis-coordination/reports',
+  '/api/app/crisis-coordination/report',
+  '/api/app/crisis-coordination/incidents',
+  '/api/app/crisis-coordination/incident',
+  '/api/app/crisis-coordination/alerts',
+  '/api/app/crisis-coordination/alert',
+  '/api/app/crisis-coordination/tasks',
+  '/api/app/crisis-coordination/task'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -878,7 +898,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/institute-knowledge/records',
   '/api/app/institute-knowledge/record',
   '/api/app/institute-knowledge/contribution',
-  '/api/app/institute-knowledge/event'
+  '/api/app/institute-knowledge/event',
+  '/api/app/crisis-coordination/report',
+  '/api/app/crisis-coordination/incident',
+  '/api/app/crisis-coordination/alert',
+  '/api/app/crisis-coordination/task'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -999,7 +1023,11 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/institute-knowledge/records',
   '/api/app/institute-knowledge/record',
   '/api/app/institute-knowledge/contribution',
-  '/api/app/institute-knowledge/event'
+  '/api/app/institute-knowledge/event',
+  '/api/app/crisis-coordination/report',
+  '/api/app/crisis-coordination/incident',
+  '/api/app/crisis-coordination/alert',
+  '/api/app/crisis-coordination/task'
 ]);
 
 function equalSecret(provided, expected) {
@@ -5526,6 +5554,178 @@ async function dispatchMember(request, env, url) {
       eventType: body.event_type,
       beforeChecksum: body.before_checksum,
       afterChecksum: body.after_checksum,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/crisis-coordination/reports') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCrisisReports(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/crisis-coordination/report') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCrisisReport(
+      env.DB,
+      principal,
+      url.searchParams.get('report_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/crisis-coordination/reports') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await submitMemberCrisisReport(env.DB, principal, {
+      requestId: body.request_id,
+      organizationLabel: body.organization_label,
+      category: body.category,
+      factualSummary: body.factual_summary,
+      imminentDanger: body.imminent_danger,
+      autonomous: body.autonomous,
+      emergencyDispatch: body.emergency_dispatch,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      preferred_contact: body.preferred_contact,
+      channel: body.channel,
+      email: body.email,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/crisis-coordination/incidents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCrisisIncidents(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/crisis-coordination/incident') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCrisisIncident(
+      env.DB,
+      principal,
+      url.searchParams.get('incident_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/crisis-coordination/incidents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await declareMemberCrisisIncident(env.DB, principal, {
+      requestId: body.request_id,
+      reportId: body.report_id,
+      mode: body.mode,
+      severity: body.severity,
+      autonomous: body.autonomous,
+      emergencyDispatch: body.emergency_dispatch,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/crisis-coordination/alerts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCrisisAlerts(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/crisis-coordination/alert') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCrisisAlert(
+      env.DB,
+      principal,
+      url.searchParams.get('alert_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/crisis-coordination/alerts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await queueMemberCrisisAlert(env.DB, principal, {
+      requestId: body.request_id,
+      incidentId: body.incident_id,
+      messageSummary: body.message_summary,
+      audienceSummary: body.audience_summary,
+      approved: body.approved,
+      forceRealAudience: body.force_real_audience,
+      automationSend: body.automation_send,
+      autonomous: body.autonomous,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      object_key: body.object_key,
+      preferred_contact: body.preferred_contact,
+      channel: body.channel,
+      email: body.email,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/crisis-coordination/tasks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCrisisTasks(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/crisis-coordination/task') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCrisisTask(
+      env.DB,
+      principal,
+      url.searchParams.get('task_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/crisis-coordination/tasks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await assignMemberCrisisTask(env.DB, principal, {
+      requestId: body.request_id,
+      incidentId: body.incident_id,
+      assigneeSubject: body.assignee_subject,
+      instructionSummary: body.instruction_summary,
       autonomous: body.autonomous,
       photo: body.photo,
       image: body.image,

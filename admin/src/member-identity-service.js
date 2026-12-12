@@ -40,7 +40,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:finance:read', 'app:finance:review', 'app:finance:publish',
     'app:ecumenical:read', 'app:ecumenical:research', 'app:ecumenical:publish',
     'app:literacy:read', 'app:literacy:learn', 'app:literacy:publish',
-    'app:institute:read', 'app:institute:contribute', 'app:institute:publish'
+    'app:institute:read', 'app:institute:contribute', 'app:institute:publish',
+    'app:crisis:read', 'app:crisis:report', 'app:crisis:command'
   ]),
   BUYER: Object.freeze([
     'app:home:read', 'app:buyer:read', 'app:cart:read', 'app:checkout:sandbox',
@@ -65,7 +66,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:finance:read', 'app:finance:review',
     'app:ecumenical:read', 'app:ecumenical:research',
     'app:literacy:read', 'app:literacy:learn',
-    'app:institute:read', 'app:institute:contribute'
+    'app:institute:read', 'app:institute:contribute',
+    'app:crisis:read', 'app:crisis:report'
   ]),
   MAKER: Object.freeze([
     'app:home:read', 'app:maker:read', 'app:family:accept', 'app:artisan:workspace',
@@ -89,7 +91,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:finance:read', 'app:finance:review',
     'app:ecumenical:read', 'app:ecumenical:research',
     'app:literacy:read', 'app:literacy:learn',
-    'app:institute:read', 'app:institute:contribute'
+    'app:institute:read', 'app:institute:contribute',
+    'app:crisis:read', 'app:crisis:report'
   ]),
   CONTRIBUTOR: Object.freeze([
     'app:home:read', 'app:contributor:read', 'app:family:accept', 'app:vault:read',
@@ -113,7 +116,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:finance:read', 'app:finance:review',
     'app:ecumenical:read', 'app:ecumenical:research',
     'app:literacy:read', 'app:literacy:learn',
-    'app:institute:read', 'app:institute:contribute'
+    'app:institute:read', 'app:institute:contribute',
+    'app:crisis:read', 'app:crisis:report'
   ]),
   PARISH_OPERATOR: Object.freeze([
     'app:home:read', 'app:parish:read', 'app:family:accept',
@@ -137,7 +141,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:finance:read', 'app:finance:review',
     'app:ecumenical:read', 'app:ecumenical:research',
     'app:literacy:read', 'app:literacy:learn',
-    'app:institute:read', 'app:institute:contribute'
+    'app:institute:read', 'app:institute:contribute',
+    'app:crisis:read', 'app:crisis:report'
   ]),
   REVIEWER: Object.freeze([
     'app:home:read', 'app:review:read', 'app:family:accept', 'app:marketplace:read',
@@ -161,7 +166,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:finance:read', 'app:finance:review',
     'app:ecumenical:read', 'app:ecumenical:research',
     'app:literacy:read', 'app:literacy:learn',
-    'app:institute:read', 'app:institute:contribute'
+    'app:institute:read', 'app:institute:contribute',
+    'app:crisis:read', 'app:crisis:report'
   ]),
   SUPPORT: Object.freeze([
     'app:home:read', 'app:support:read', 'app:family:accept', 'app:marketplace:read',
@@ -185,7 +191,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'app:finance:read', 'app:finance:review',
     'app:ecumenical:read', 'app:ecumenical:research',
     'app:literacy:read', 'app:literacy:learn',
-    'app:institute:read', 'app:institute:contribute'
+    'app:institute:read', 'app:institute:contribute',
+    'app:crisis:read', 'app:crisis:report'
   ])
 });
 

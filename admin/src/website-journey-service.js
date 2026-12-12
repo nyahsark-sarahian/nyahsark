@@ -182,6 +182,12 @@ import {
   searchInstituteKnowledge,
   submitKnowledgeContribution
 } from './religious-institute-knowledge-service.js';
+import {
+  assignCrisisTask,
+  declareCrisisIncident,
+  queueAuthorizedCrisisAlert,
+  submitCrisisReport
+} from './church-crisis-coordination-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5331,6 +5337,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/ecumenical-research', title: 'Ecumenical research', permission: 'app:ecumenical:read'});
   cards.push({href: '/app/ai-literacy', title: 'Catholic AI literacy', permission: 'app:literacy:read'});
   cards.push({href: '/app/institute-knowledge', title: 'Religious institute knowledge', permission: 'app:institute:read'});
+  cards.push({href: '/app/crisis-coordination', title: 'Church crisis coordination', permission: 'app:crisis:read'});
   return cards;
 }
 
@@ -11270,6 +11277,308 @@ export async function recordMemberInstituteEvent(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberInstituteEvent(result, {includeChecksums: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+const CRISIS_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function crisisFlags() {
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    self: true,
+    live: false,
+    faith_inferred: false,
+    hebrew_invented: false,
+    faith_scope: 'CATHOLIC',
+    public: false,
+    private: true,
+    emergency_dispatch: false,
+    automation_dispatch: false,
+    live_send: false,
+    live_email: false,
+    email_sent: false,
+    declares_incident: false,
+    autonomous: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_payment: false,
+    kyc_live: false,
+    file_uploaded: false,
+    live_storage: false,
+    legal_copy: CRISIS_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function rejectCrisisAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI may not dispatch or command a crisis');
+  }
+  if (input?.automationSend === true || input?.automation_send === true) {
+    fail(400, 'Automation cannot send crisis alerts');
+  }
+  if (input?.emergencyDispatch === true || input?.emergency_dispatch === true) {
+    fail(400, 'This system does not dispatch responders');
+  }
+}
+
+function mapMemberCrisisReport(row, {includeSummary = false} = {}) {
+  const mapped = {
+    report_id: row.report_id || row.id,
+    organization_label: row.organization_label,
+    category: row.category,
+    imminent_danger: Boolean(row.imminent_danger),
+    emergency_guidance: row.emergency_guidance,
+    declares_incident: false,
+    status: row.status,
+    ...crisisFlags()
+  };
+  if (includeSummary) mapped.factual_summary = row.factual_summary;
+  return mapped;
+}
+
+function mapMemberCrisisIncident(row) {
+  return {
+    incident_id: row.incident_id || row.id,
+    report_id: row.report_id,
+    organization_label: row.organization_label,
+    mode: row.mode,
+    severity: row.severity,
+    status: row.status,
+    version: row.version || 1,
+    automation_dispatch: false,
+    ...crisisFlags()
+  };
+}
+
+function mapMemberCrisisAlert(row, {includeMessage = false} = {}) {
+  const mapped = {
+    alert_id: row.alert_id || row.id,
+    incident_id: row.incident_id,
+    audience_summary: row.audience_summary,
+    status: row.status,
+    delivery_mode: row.delivery_mode,
+    live_send: false,
+    ...crisisFlags()
+  };
+  if (includeMessage) mapped.message_summary = row.message_summary;
+  return mapped;
+}
+
+function mapMemberCrisisTask(row, {includeInstruction = false} = {}) {
+  const mapped = {
+    task_id: row.task_id || row.id,
+    incident_id: row.incident_id,
+    status: row.status,
+    version: row.version || 1,
+    capacity_fabricated: false,
+    ...crisisFlags()
+  };
+  if (includeInstruction) mapped.instruction_summary = row.instruction_summary;
+  return mapped;
+}
+
+export async function listMemberCrisisReports(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,organization_label,category,imminent_danger,emergency_guidance,status
+     FROM crisis_reports ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberCrisisReport(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_command: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...crisisFlags(),
+    items
+  };
+}
+
+export async function getMemberCrisisReport(database, principal, reportId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(reportId, 'Report');
+  const row = await database.prepare(
+    `SELECT id,organization_label,category,factual_summary,imminent_danger,emergency_guidance,status
+     FROM crisis_reports WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Crisis report not found');
+  return {state: 'ready', ...mapMemberCrisisReport(row, {includeSummary: true})};
+}
+
+export async function submitMemberCrisisReport(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:report');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCrisisAutonomy(input);
+  const result = await submitCrisisReport(database, {
+    requestId: input?.requestId,
+    organizationLabel: input?.organizationLabel || input?.organization_label,
+    category: input?.category,
+    factualSummary: input?.factualSummary || input?.factual_summary,
+    imminentDanger: input?.imminentDanger ?? input?.imminent_danger
+  }, memberActor(principal));
+  return {
+    ...mapMemberCrisisReport(result, {includeSummary: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCrisisIncidents(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,report_id,organization_label,mode,severity,status,version
+     FROM crisis_incidents ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberCrisisIncident(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_command: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...crisisFlags(),
+    items
+  };
+}
+
+export async function getMemberCrisisIncident(database, principal, incidentId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(incidentId, 'Incident');
+  const row = await database.prepare(
+    `SELECT id,report_id,organization_label,mode,severity,status,version
+     FROM crisis_incidents WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Crisis incident not found');
+  return {state: 'ready', ...mapMemberCrisisIncident(row)};
+}
+
+export async function declareMemberCrisisIncident(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:command');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCrisisAutonomy(input);
+  const result = await declareCrisisIncident(database, {
+    requestId: input?.requestId,
+    reportId: input?.reportId || input?.report_id,
+    mode: input?.mode,
+    severity: input?.severity
+  }, memberActor(principal));
+  return {
+    ...mapMemberCrisisIncident(result),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCrisisAlerts(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,incident_id,audience_summary,status,delivery_mode
+     FROM crisis_alerts ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberCrisisAlert(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_command: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...crisisFlags(),
+    items
+  };
+}
+
+export async function getMemberCrisisAlert(database, principal, alertId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(alertId, 'Alert');
+  const row = await database.prepare(
+    `SELECT id,incident_id,message_summary,audience_summary,status,delivery_mode
+     FROM crisis_alerts WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Crisis alert not found');
+  return {state: 'ready', ...mapMemberCrisisAlert(row, {includeMessage: true})};
+}
+
+export async function queueMemberCrisisAlert(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:command');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCrisisAutonomy(input);
+  const result = await queueAuthorizedCrisisAlert(database, {
+    requestId: input?.requestId,
+    incidentId: input?.incidentId || input?.incident_id,
+    messageSummary: input?.messageSummary || input?.message_summary,
+    audienceSummary: input?.audienceSummary || input?.audience_summary,
+    approved: input?.approved === true,
+    forceRealAudience: input?.forceRealAudience ?? input?.force_real_audience,
+    automationSend: input?.automationSend ?? input?.automation_send
+  }, memberActor(principal));
+  return {
+    ...mapMemberCrisisAlert(result, {includeMessage: true}),
+    state: 'ready',
+    idempotent: Boolean(result.idempotent)
+  };
+}
+
+export async function listMemberCrisisTasks(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:read');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,incident_id,status,version
+     FROM crisis_tasks ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).all();
+  const items = (rows.results || []).map((row) => mapMemberCrisisTask(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    can_command: (principal.roles || []).includes('OWNER_SUPERADMIN'),
+    ...crisisFlags(),
+    items
+  };
+}
+
+export async function getMemberCrisisTask(database, principal, taskId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(taskId, 'Task');
+  const row = await database.prepare(
+    `SELECT id,incident_id,instruction_summary,status,version
+     FROM crisis_tasks WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) fail(404, 'Crisis task not found');
+  return {state: 'ready', ...mapMemberCrisisTask(row, {includeInstruction: true})};
+}
+
+export async function assignMemberCrisisTask(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:crisis:command');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectCrisisAutonomy(input);
+  const result = await assignCrisisTask(database, {
+    requestId: input?.requestId,
+    incidentId: input?.incidentId || input?.incident_id,
+    assigneeSubject: input?.assigneeSubject || input?.assignee_subject || principal.subject,
+    instructionSummary: input?.instructionSummary || input?.instruction_summary
+  }, memberActor(principal));
+  return {
+    ...mapMemberCrisisTask(result, {includeInstruction: true}),
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };

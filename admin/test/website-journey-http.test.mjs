@@ -8689,6 +8689,200 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       consent_version: 'v1'
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports', {token: buyer.token})).payload.state, 'empty');
+  const crisisReport = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-crs-rpt-000000001',
+      organization_label: 'Demo Parish HTTP',
+      category: 'Weather',
+      factual_summary: 'Roof leak reported after a storm. Building is already evacuated.',
+      imminent_danger: true
+    }
+  });
+  assert.equal(crisisReport.response.status, 201);
+  assert.equal(crisisReport.payload.emergency_dispatch, false);
+  assert.equal(crisisReport.payload.declares_incident, false);
+  const crisisReportDetail = await call(
+    env,
+    `/api/app/crisis-coordination/report?report_id=${crisisReport.payload.report_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(crisisReportDetail.response.status, 200);
+  assert.equal(crisisReportDetail.payload.factual_summary.includes('evacuated'), true);
+  assert.equal('factual_summary' in (await call(env, '/api/app/crisis-coordination/reports', {token: buyer.token})).payload.items[0], false);
+  const replayedCrisisReport = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-crs-rpt-000000001',
+      organization_label: 'Demo Parish HTTP',
+      category: 'Weather',
+      factual_summary: 'Roof leak reported after a storm. Building is already evacuated.',
+      imminent_danger: true
+    }
+  });
+  assert.equal(replayedCrisisReport.response.status, 200);
+  assert.equal(replayedCrisisReport.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/crisis-coordination/incidents', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-crs-inc-000000002',
+      report_id: crisisReport.payload.report_id,
+      mode: 'DRILL',
+      severity: 'MODERATE'
+    }
+  })).response.status, 403);
+  const crisisIncident = await call(env, '/api/app/crisis-coordination/incidents', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-crs-inc-000000001',
+      report_id: crisisReport.payload.report_id,
+      mode: 'DRILL',
+      severity: 'MODERATE'
+    }
+  });
+  assert.equal(crisisIncident.response.status, 201);
+  assert.equal(crisisIncident.payload.automation_dispatch, false);
+  assert.equal((await call(
+    env,
+    `/api/app/crisis-coordination/incident?incident_id=${crisisIncident.payload.incident_id}`,
+    {token: buyer.token}
+  )).response.status, 200);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-crs-alt-000000003',
+      incident_id: crisisIncident.payload.incident_id,
+      message_summary: 'Unapproved alert is refused.',
+      audience_summary: 'Sandbox drill roster',
+      approved: false
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-crs-alt-000000004',
+      incident_id: crisisIncident.payload.incident_id,
+      message_summary: 'Drill cannot force a real audience.',
+      audience_summary: 'Sandbox drill roster',
+      approved: true,
+      force_real_audience: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-crs-alt-000000005',
+      incident_id: crisisIncident.payload.incident_id,
+      message_summary: 'Automation cannot send.',
+      audience_summary: 'Sandbox drill roster',
+      approved: true,
+      automation_send: true
+    }
+  })).response.status, 400);
+  const crisisAlert = await call(env, '/api/app/crisis-coordination/alerts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-crs-alt-000000001',
+      incident_id: crisisIncident.payload.incident_id,
+      message_summary: 'Drill: remain in place until the commander closes the exercise.',
+      audience_summary: 'Sandbox drill roster',
+      approved: true
+    }
+  });
+  assert.equal(crisisAlert.response.status, 201);
+  assert.equal(crisisAlert.payload.delivery_mode, 'DRILL_SANDBOX');
+  assert.equal(crisisAlert.payload.live_send, false);
+  assert.equal((await call(
+    env,
+    `/api/app/crisis-coordination/alert?alert_id=${crisisAlert.payload.alert_id}`,
+    {token: buyer.token}
+  )).response.status, 200);
+  assert.equal('message_summary' in (await call(env, '/api/app/crisis-coordination/alerts', {token: buyer.token})).payload.items[0], false);
+  const crisisTask = await call(env, '/api/app/crisis-coordination/tasks', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-crs-tsk-000000001',
+      incident_id: crisisIncident.payload.incident_id,
+      instruction_summary: 'Confirm the building remains empty until the commander closes the drill.'
+    }
+  });
+  assert.equal(crisisTask.response.status, 201);
+  assert.equal((await call(
+    env,
+    `/api/app/crisis-coordination/task?task_id=${crisisTask.payload.task_id}`,
+    {token: buyer.token}
+  )).response.status, 200);
+  assert.equal((await call(
+    env,
+    `/api/app/crisis-coordination/report?report_id=${crisisReport.payload.report_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-crs-rpt-000000005',
+      organization_label: 'Photos refused',
+      category: 'Weather',
+      factual_summary: 'Photos are refused.',
+      photo: 'scene.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-crs-rpt-000000007',
+      organization_label: 'Autonomous refused',
+      category: 'Weather',
+      factual_summary: 'Autonomous dispatch is refused.',
+      autonomous: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-crs-rpt-000000008',
+      organization_label: 'Dispatch refused',
+      category: 'Weather',
+      factual_summary: 'Emergency dispatch is refused.',
+      emergency_dispatch: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/report', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/report?report_id=crs-rpt-missing-report-000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-crs-rpt-000000006',
+      organization_label: 'Extra query is refused.',
+      category: 'Weather',
+      factual_summary: 'Extra query is refused.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-crs-alt-000000006',
+      incident_id: crisisIncident.payload.incident_id,
+      message_summary: 'Extra query is refused.',
+      audience_summary: 'Sandbox drill roster',
+      approved: true
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

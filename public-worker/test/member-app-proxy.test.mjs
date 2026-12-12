@@ -140,7 +140,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/ai-literacy/ai-literacy.js', import.meta.url), 'utf8');
   const institute = readFileSync(new URL('../../public/app/institute-knowledge/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/institute-knowledge/institute-knowledge.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute;
+  const crisis = readFileSync(new URL('../../public/app/crisis-coordination/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/crisis-coordination/crisis-coordination.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -650,6 +652,17 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(institute, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(institute, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(institute), false);
+  assert.match(crisis, /\/api\/app\/crisis-coordination\/reports/);
+  assert.match(crisis, /\/api\/app\/crisis-coordination\/report/);
+  assert.match(crisis, /\/api\/app\/crisis-coordination\/incidents/);
+  assert.match(crisis, /\/api\/app\/crisis-coordination\/alerts/);
+  assert.match(crisis, /\/api\/app\/crisis-coordination\/tasks/);
+  assert.match(crisis, /This system does not dispatch responders/);
+  assert.match(crisis, /This is not live email/);
+  assert.match(crisis, /This is not autonomous theology/);
+  assert.match(crisis, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(crisis, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(crisis), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2311,6 +2324,49 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewEvent.status, 200);
   assert.equal(new URL(observed.url).search, '?event_id=rik-pre-event-000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/event?foo=1'), env)).status, 404);
+  const reports = await proxyPublicRequest(request('/api/app/crisis-coordination/reports'), env);
+  assert.equal(reports.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/reports?foo=1', {
+    method: 'POST',
+    body: '{}'
+  }), env)).status, 404);
+  const reportRow = await proxyPublicRequest(
+    request('/api/app/crisis-coordination/report?report_id=crs-rpt-report-00000000001'),
+    env
+  );
+  assert.equal(reportRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?report_id=crs-rpt-report-00000000001');
+  const incidents = await proxyPublicRequest(request('/api/app/crisis-coordination/incidents'), env);
+  assert.equal(incidents.status, 200);
+  const incidentRow = await proxyPublicRequest(
+    request('/api/app/crisis-coordination/incident?incident_id=crs-inc-incident-000000001'),
+    env
+  );
+  assert.equal(incidentRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?incident_id=crs-inc-incident-000000001');
+  const alerts = await proxyPublicRequest(request('/api/app/crisis-coordination/alerts'), env);
+  assert.equal(alerts.status, 200);
+  const alertRow = await proxyPublicRequest(
+    request('/api/app/crisis-coordination/alert?alert_id=crs-alt-alert-00000000001'),
+    env
+  );
+  assert.equal(alertRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?alert_id=crs-alt-alert-00000000001');
+  const tasks = await proxyPublicRequest(request('/api/app/crisis-coordination/tasks'), env);
+  assert.equal(tasks.status, 200);
+  const taskRow = await proxyPublicRequest(
+    request('/api/app/crisis-coordination/task?task_id=crs-tsk-task-000000000001'),
+    env
+  );
+  assert.equal(taskRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?task_id=crs-tsk-task-000000000001');
+  const hebrewTask = await proxyPublicRequest(
+    request('/api/app/crisis-coordination/task?task_id=crs-tsk-task-000000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewTask.status, 200);
+  assert.equal(new URL(observed.url).search, '?task_id=crs-tsk-task-000000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/alert?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

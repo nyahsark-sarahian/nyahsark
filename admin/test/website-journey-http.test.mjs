@@ -3041,6 +3041,113 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       evidence_ref: 'sandbox-ip-ref-0002'
     }
   })).response.status, 404);
+  const buyer = await readyMember(env, ownerToken, {handle: 'http-ctr-buyer', role: 'BUYER', prefix: 'http-ctr'});
+  const vacantContractor = await call(env, '/api/app/contractor/applications', {token: buyer.token});
+  assert.equal(vacantContractor.response.status, 200);
+  assert.equal(vacantContractor.payload.state, 'empty');
+  assert.equal(vacantContractor.payload.kyc_live, false);
+  assert.equal(vacantContractor.payload.payments_enabled, false);
+  assert.equal(vacantContractor.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal((await call(env, '/api/app/contractor/applications', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-0002',
+      display_name: 'HTTP Merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: true,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-0003',
+      display_name: 'HTTP Merchant',
+      seller_type: 'MERCHANT'
+    }
+  })).response.status, 400);
+  const contractorApplied = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-0001',
+      display_name: 'HTTP Merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: true
+    }
+  });
+  assert.equal(contractorApplied.response.status, 201);
+  assert.equal(contractorApplied.payload.status, 'APPLIED');
+  assert.equal(contractorApplied.payload.kyc_live, false);
+  assert.equal(contractorApplied.payload.payments_enabled, false);
+  assert.equal(contractorApplied.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(contractorApplied.payload.self, true);
+  assert.equal('account_subject' in contractorApplied.payload, false);
+  assert.equal(contractorApplied.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const contractorDetail = await call(
+    env,
+    `/api/app/contractor/application?application_id=${contractorApplied.payload.application_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(contractorDetail.response.status, 200);
+  assert.equal(contractorDetail.payload.display_name, 'HTTP Merchant');
+  const listedContractor = await call(env, '/api/app/contractor/applications', {token: buyer.token});
+  assert.equal(listedContractor.response.status, 200);
+  assert.equal(listedContractor.payload.state, 'ready');
+  const replayedContractor = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-0001',
+      display_name: 'HTTP Merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: true
+    }
+  });
+  assert.equal(replayedContractor.response.status, 200);
+  assert.equal(replayedContractor.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-0004',
+      display_name: 'Second Merchant',
+      seller_type: 'ARTIST',
+      catholic_attestation: true
+    }
+  })).response.status, 409);
+  assert.equal((await call(
+    env,
+    `/api/app/contractor/application?application_id=${contractorApplied.payload.application_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/application', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/application?application_id=ctr-app-missing-application-0001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-contractor-0005',
+      display_name: 'Query Merchant',
+      seller_type: 'ARTIST',
+      catholic_attestation: true
+    }
+  })).response.status, 404);
+  const makerContractor = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-contractor-maker-0001',
+      display_name: 'HTTP Artist',
+      seller_type: 'ARTIST',
+      catholic_attestation: true
+    }
+  });
+  assert.equal(makerContractor.response.status, 201);
+  assert.equal(makerContractor.payload.seller_type, 'ARTIST');
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

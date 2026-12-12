@@ -39,6 +39,7 @@ import {
   createMemberFamilyRelationship,
   createMemberFamilyReunion,
   createMemberFamilyRsvp,
+  applyMemberContractorQualification,
   createMemberMarketplaceInterest,
   createMemberMarketplaceListing,
   archiveMemberVaultDocument,
@@ -103,6 +104,7 @@ import {
   getMemberFamilySpace,
   getMemberFamilyTimeline,
   getMemberFamilyTree,
+  getMemberContractorQualification,
   getMemberMarketplace,
   getMemberMarketplaceInterest,
   getMemberMarketplaceListing,
@@ -134,6 +136,7 @@ import {
   listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
   listMemberFamilyTimelines,
+  listMemberContractorQualifications,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
   listMemberVaultDocumentVersions,
@@ -2619,4 +2622,81 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
     (error) => error.status === 404
   );
   await assert.rejects(() => listMemberVault(DB, buyer), (error) => error.status === 403);
+  const vacantContractor = await listMemberContractorQualifications(DB, buyer);
+  assert.equal(vacantContractor.state, 'empty');
+  assert.equal(vacantContractor.kyc_live, false);
+  assert.equal(vacantContractor.payments_enabled, false);
+  assert.equal(vacantContractor.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => applyMemberContractorQualification(DB, buyer, {
+      requestId: 'journey-contractor-0002',
+      displayName: 'Sandbox Merchant',
+      sellerType: 'MERCHANT',
+      catholicAttestation: true,
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403 && error.details?.code === 'STOREFRONT_COMMERCE_UNAVAILABLE'
+  );
+  await assert.rejects(
+    () => applyMemberContractorQualification(DB, buyer, {
+      requestId: 'journey-contractor-0003',
+      displayName: 'Sandbox Merchant',
+      sellerType: 'MERCHANT'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => applyMemberContractorQualification(DB, buyer, {
+      requestId: 'journey-contractor-0004',
+      displayName: '',
+      sellerType: 'MERCHANT',
+      catholicAttestation: true
+    }),
+    (error) => error.status === 400
+  );
+  const applied = await applyMemberContractorQualification(DB, buyer, {
+    requestId: 'journey-contractor-0001',
+    displayName: 'Sandbox Merchant',
+    sellerType: 'MERCHANT',
+    catholicAttestation: true
+  });
+  assert.equal(applied.status, 'APPLIED');
+  assert.equal(applied.seller_type, 'MERCHANT');
+  assert.equal(applied.kyc_live, false);
+  assert.equal(applied.payments_enabled, false);
+  assert.equal(applied.live, false);
+  assert.equal(applied.hebrew_invented, false);
+  assert.equal(applied.faith_inferred, false);
+  assert.equal(applied.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(applied.self, true);
+  assert.equal('account_subject' in applied, false);
+  const applicationDetail = await getMemberContractorQualification(DB, buyer, applied.application_id);
+  assert.equal(applicationDetail.display_name, 'Sandbox Merchant');
+  const listedContractor = await listMemberContractorQualifications(DB, buyer);
+  assert.equal(listedContractor.state, 'ready');
+  assert.equal(listedContractor.items[0].application_id, applied.application_id);
+  const replayedContractor = await applyMemberContractorQualification(DB, buyer, {
+    requestId: 'journey-contractor-0001',
+    displayName: 'Sandbox Merchant',
+    sellerType: 'MERCHANT',
+    catholicAttestation: true
+  });
+  assert.equal(replayedContractor.idempotent, true);
+  await assert.rejects(
+    () => applyMemberContractorQualification(DB, buyer, {
+      requestId: 'journey-contractor-0005',
+      displayName: 'Second Merchant',
+      sellerType: 'ARTIST',
+      catholicAttestation: true
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    () => getMemberContractorQualification(DB, buyer, 'ctr-app-missing-application-0001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberContractorQualification(DB, buyer, applied.application_id, 'HEBREW_JEWISH'),
+    (error) => error.status === 403
+  );
 });

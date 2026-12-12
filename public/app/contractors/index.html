@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox Catholic contractor qualification. Live KYC and live payment stay off. Counsel copy is a placeholder.">
+  <title>Contractor qualification | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-contractor">
+  <a class="skip" href="#workspace">Skip to contractor qualification</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/catholic/marketplace">Marketplace</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 07 · Sandbox qualification</p>
+    <h1>Contractor qualification</h1>
+    <p class="help">Register as an independent Catholic merchant or artist. This is sandbox only. Live KYC is off. Live payment is off. Counsel copy is the explicit placeholder COUNSEL_COPY_PLACEHOLDER. Faith is never inferred. Hebrew/Jewish goods are not invented.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading contractor qualification…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading contractor qualification…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <section id="application-list" class="panel" data-state="empty">
+      <h2>Applications</h2>
+      <p id="application-list-copy" data-surface-copy>No contractor application is on file. Live KYC is off.</p>
+    </section>
+    <form id="application-form" class="panel">
+      <h2>Apply as Catholic merchant or artist</h2>
+      <p>Sandbox application only. Status stays APPLIED. Payments stay off. Counsel copy is COUNSEL_COPY_PLACEHOLDER, not legal advice.</p>
+      <label>Display name
+        <input name="display_name" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Seller type
+        <select name="seller_type" required>
+          <option value="MERCHANT">Merchant</option>
+          <option value="ARTIST">Artist</option>
+        </select>
+      </label>
+      <label>
+        <input name="catholic_attestation" type="checkbox" required>
+        I attest this application is for the Catholic/Christian marketplace. Faith is never inferred from my name.
+      </label>
+      <button class="button" type="submit">Save sandbox application</button>
+    </form>
+    <section id="application-result" class="panel" data-state="empty">
+      <h2>Application</h2>
+      <p id="application-result-copy" data-surface-copy>No contractor application is open. Live KYC is off. Live payment is off.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/contractors/contractors.js"></script>
+</body>
+</html>

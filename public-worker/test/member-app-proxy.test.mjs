@@ -92,11 +92,13 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/family/family.js', import.meta.url), 'utf8');
   const artisan = readFileSync(new URL('../../public/app/artisans/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/artisans/artisans.js', import.meta.url), 'utf8');
+  const contractor = readFileSync(new URL('../../public/app/contractors/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/contractors/contractors.js', import.meta.url), 'utf8');
   const market = readFileSync(new URL('../../public/catholic/marketplace/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/catholic/marketplace/marketplace.js', import.meta.url), 'utf8');
   const vault = readFileSync(new URL('../../public/app/vault/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/vault/vault.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + market + vault;
+  const site = html + js + cart + family + artisan + contractor + market + vault;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -294,6 +296,15 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Record skills progress/);
   assert.match(artisan, /\/api\/app\/artisan\/skills\/progress/);
   assert.match(artisan, /\/api\/app\/artisan\/skills\/progress\/item/);
+  assert.match(html, /\/app\/contractors/);
+  assert.match(contractor, /\/api\/app\/contractor\/applications/);
+  assert.match(contractor, /\/api\/app\/contractor\/application/);
+  assert.match(contractor, /COUNSEL_COPY_PLACEHOLDER/);
+  assert.match(contractor, /catholic_attestation/);
+  assert.match(contractor, /seller_type/);
+  assert.match(contractor, /application-result/);
+  assert.match(contractor, /data-app-state="empty"/);
+  assert.match(contractor, /Live KYC is off/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
@@ -711,6 +722,30 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(skillsProgress.status, 200);
   assert.equal(new URL(observed.url).search, '?progress_id=artisan-skg-progress-00000001');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/progress/item?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/applications?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const contractorApplicationsPost = await proxyPublicRequest(request('/api/app/contractor/applications', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(contractorApplicationsPost.status, 200);
+  const contractorApplication = await proxyPublicRequest(
+    request('/api/app/contractor/application?application_id=ctr-app-application-000000001'),
+    env
+  );
+  assert.equal(contractorApplication.status, 200);
+  assert.equal(new URL(observed.url).search, '?application_id=ctr-app-application-000000001');
+  const hebrewContractor = await proxyPublicRequest(
+    request('/api/app/contractor/application?application_id=ctr-app-application-000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewContractor.status, 200);
+  assert.equal(new URL(observed.url).search, '?application_id=ctr-app-application-000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/application?foo=1'), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

@@ -3813,6 +3813,141 @@ export async function createMemberVaultIpRecord(database, principal, input) {
   };
 }
 
+const CONTRACTOR_COUNSEL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const CONTRACTOR_SELLER_TYPES = new Set(['MERCHANT', 'ARTIST']);
+
+function requireCatholicAttestation(value) {
+  if (value === true || value === 1 || value === '1') return 1;
+  fail(400, 'Catholic marketplace attestation is required');
+}
+
+function sellerTypeValue(value) {
+  const normalized = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  if (!CONTRACTOR_SELLER_TYPES.has(normalized)) fail(400, 'Seller type is invalid');
+  return normalized;
+}
+
+function mapMemberContractorQualification(row) {
+  return {
+    application_id: row.id || row.application_id,
+    display_name: row.display_name,
+    seller_type: row.seller_type,
+    status: row.status,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    catholic_attestation: true,
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    counsel_copy_status: 'PLACEHOLDER',
+    self: true
+  };
+}
+
+export async function listMemberContractorQualifications(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const rows = await database.prepare(
+    `SELECT id,display_name,seller_type,status
+     FROM contractor_qualification_applications
+     WHERE account_id=? AND storefront_key='CATHOLIC_CHRISTIAN' AND hebrew_invented=0
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(principal.accountId).all();
+  const items = (rows.results || []).map((row) => mapMemberContractorQualification(row));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    kyc_live: false,
+    payments_enabled: false,
+    live: false,
+    hebrew_invented: false,
+    faith_inferred: false,
+    counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
+    items
+  };
+}
+
+export async function getMemberContractorQualification(database, principal, applicationId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(applicationId, 'Application');
+  const listed = await listMemberContractorQualifications(database, principal);
+  const found = (listed.items || []).find((item) => item.application_id === wanted);
+  if (!found) fail(404, 'Contractor application not found');
+  return {
+    state: 'ready',
+    ...found
+  };
+}
+
+export async function applyMemberContractorQualification(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:contractor:apply');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  const idValue = requestId(input?.requestId);
+  const displayName = titleValue(input?.displayName || input?.display_name, 'Display name');
+  const sellerType = sellerTypeValue(input?.sellerType || input?.seller_type);
+  requireCatholicAttestation(input?.catholicAttestation ?? input?.catholic_attestation);
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.contractor-qualification.apply.v1',
+    request_id: idValue,
+    account_id: principal.accountId,
+    display_name: displayName,
+    seller_type: sellerType,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    catholic_attestation: 1,
+    kyc_live: 0,
+    payments_enabled: 0
+  }));
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM contractor_qualification_commands WHERE request_id=?'
+  ).bind(idValue).first();
+  if (prior) {
+    if (prior.request_hash !== requestHash) fail(409, 'Contractor application retry conflicts with the original request');
+    return {...JSON.parse(prior.result_json), idempotent: true};
+  }
+  const applicationId = `ctr-app-${(await sha256Hex(`${idValue}\napply`)).slice(0, 32)}`;
+  const commandId = `ctr-cmd-${(await sha256Hex(`${idValue}\ncommand`)).slice(0, 32)}`;
+  const result = mapMemberContractorQualification({
+    id: applicationId,
+    display_name: displayName,
+    seller_type: sellerType,
+    status: 'APPLIED'
+  });
+  try {
+    await database.batch([
+      database.prepare(
+        `INSERT INTO contractor_qualification_applications(
+          id,account_id,display_name,seller_type,storefront_key,status,catholic_attestation,
+          kyc_live,payments_enabled,live,hebrew_invented,faith_inferred,counsel_placeholder,
+          request_id,request_hash
+        ) VALUES(?,?,?,?,'CATHOLIC_CHRISTIAN','APPLIED',1,0,0,0,0,0,'COUNSEL_COPY_PLACEHOLDER',?,?)`
+      ).bind(
+        applicationId,
+        principal.accountId,
+        displayName,
+        sellerType,
+        idValue,
+        requestHash
+      ),
+      database.prepare(
+        `INSERT INTO contractor_qualification_commands(
+          id,application_id,account_id,request_id,request_hash,action,result_json
+        ) VALUES(?,?,?,?,?,'APPLY',?)`
+      ).bind(commandId, applicationId, principal.accountId, idValue, requestHash, JSON.stringify(result))
+    ]);
+  } catch (error) {
+    if (error?.status) throw error;
+    if (String(error).includes('UNIQUE')) fail(409, 'Contractor application already exists');
+    throw error;
+  }
+  return {...result, idempotent: false};
+}
+
 export function memberJourneyCards(principal) {
   const cards = [];
   const roles = principal?.roles || [];
@@ -3823,6 +3958,9 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/family', title: 'FamilyTies', permission: 'app:family:accept'});
   if (owner || roles.includes('MAKER')) {
     cards.push({href: '/app/artisans', title: 'Artisan workspace', permission: 'app:artisan:workspace'});
+  }
+  if (owner || roles.includes('BUYER') || roles.includes('MAKER')) {
+    cards.push({href: '/app/contractors', title: 'Contractor qualification', permission: 'app:contractor:apply'});
   }
   if (owner || roles.includes('BUYER') || roles.includes('MAKER') || roles.includes('REVIEWER') || roles.includes('SUPPORT')) {
     cards.push({href: '/catholic/marketplace', title: 'Marketplace test mode', permission: 'app:marketplace:read'});

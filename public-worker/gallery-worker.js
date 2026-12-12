@@ -205,6 +205,8 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/skills/module': ['GET'],
       '/api/app/artisan/skills/progress': ['GET', 'POST'],
       '/api/app/artisan/skills/progress/item': ['GET'],
+      '/api/app/contractor/applications': ['GET', 'POST'],
+      '/api/app/contractor/application': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -625,7 +627,8 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/cart',
       '/api/app/cart/quote',
       '/api/app/catalog',
-      '/api/app/catalog/item'
+      '/api/app/catalog/item',
+      '/api/app/contractor/application'
     ].includes(url.pathname)) {
     return null;
   }
@@ -757,6 +760,19 @@ function sanitizedMemberAppSearch(url) {
     if (!progressId || params.getAll('progress_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(progressId)) return null;
     return `?progress_id=${encodeURIComponent(progressId)}`;
+  }
+  if (url.pathname === '/api/app/contractor/application') {
+    const applicationId = params.get('application_id');
+    if (!applicationId || params.getAll('application_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(applicationId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?application_id=${encodeURIComponent(applicationId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?application_id=${encodeURIComponent(applicationId)}`;
   }
   if (url.pathname === '/api/app/artisan/assessment') {
     const assessmentId = params.get('assessment_id');

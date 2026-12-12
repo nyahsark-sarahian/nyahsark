@@ -153,7 +153,10 @@ import {
   submitMemberArtisanAssessment,
   submitMemberVaultDocumentVersion,
   voteMemberFamilyBallot,
-  voteMemberFamilyReunionLocation
+  voteMemberFamilyReunionLocation,
+  applyMemberContractorQualification,
+  getMemberContractorQualification,
+  listMemberContractorQualifications
 } from './website-journey-service.js';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -272,7 +275,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/vault/ip',
   '/api/app/vault/ip/records',
   '/api/app/vault/ip/record',
-  '/api/app/vault/project'
+  '/api/app/vault/project',
+  '/api/app/contractor/applications',
+  '/api/app/contractor/application'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -346,7 +351,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/vault/search/hit',
   '/api/app/vault/ip',
   '/api/app/vault/ip/record',
-  '/api/app/vault/project'
+  '/api/app/vault/project',
+  '/api/app/contractor/application'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -357,7 +363,8 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/cart',
   '/api/app/cart/quote',
   '/api/app/catalog',
-  '/api/app/catalog/item'
+  '/api/app/catalog/item',
+  '/api/app/contractor/application'
 ]);
 
 function equalSecret(provided, expected) {
@@ -1495,6 +1502,41 @@ async function dispatchMember(request, env, url) {
       jurisdiction: body.jurisdiction
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/applications') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberContractorQualifications(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/application') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberContractorQualification(
+      env.DB,
+      principal,
+      url.searchParams.get('application_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/contractor/applications') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await applyMemberContractorQualification(env.DB, principal, {
+      requestId: body.request_id,
+      displayName: body.display_name,
+      sellerType: body.seller_type,
+      catholicAttestation: body.catholic_attestation,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
   }
   throw new HttpError(404, 'Not found');
 }

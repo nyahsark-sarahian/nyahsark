@@ -77,6 +77,7 @@ export default function App() {
             <PrimaryButton label="Parish resources" onPress={() => run(() => shell.openResources())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Privacy preferences" onPress={() => run(() => shell.openPreferences())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Memorial contributions" onPress={() => run(() => shell.openMemorials())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Travel parishes" onPress={() => run(() => shell.openTravel())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"
@@ -112,6 +113,7 @@ export default function App() {
             <PrimaryButton label="Announcements" onPress={() => run(() => shell.openPosts())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Campaigns" onPress={() => run(() => shell.openCampaigns())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save as home parish" onPress={() => run(() => shell.saveCurrentParish())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Save as travel parish" onPress={() => run(() => shell.saveTravelParish())} disabled={view.phase === 'loading'} />
             {view.route === 'give' ? (
               <>
                 {view.funds.map((fund) => (
@@ -281,6 +283,13 @@ export default function App() {
               <PrimaryButton
                 label="Reload campaign"
                 onPress={() => run(() => shell.openCampaign(view.selectedCampaign.campaign_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedCampaign?.fund_id ? (
+              <PrimaryButton
+                label="Record uncharged campaign pledge"
+                onPress={() => run(() => shell.submitCampaignGift())}
                 disabled={view.phase === 'loading'}
               />
             ) : null}
@@ -759,6 +768,8 @@ export default function App() {
                 meta={`Privacy: ${view.preferences.privacy_visibility} · canonical: false · live email: false`}
               />
             ) : null}
+            <PrimaryButton label="Save PRIVATE preferences" onPress={() => run(() => shell.savePreferences())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Revoke home parish preference" onPress={() => run(() => shell.revokePreferences())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload privacy preferences" onPress={() => run(() => shell.openPreferences())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
@@ -801,6 +812,28 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All memorial contributions" onPress={() => run(() => shell.openMemorials())} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'travel' ? (
+          <>
+            <Body>Travel directory. Listing is not giving eligibility.</Body>
+            <Muted>{view.status}</Muted>
+            <Field label="Country" value={view.country} onChangeText={(value) => setView({...shell.setCountry(value)})} placeholder="US" />
+            <PrimaryButton label="Search travel directory" onPress={() => run(() => shell.openTravel())} disabled={view.phase === 'loading'} />
+            {view.parishes.map((parish) => (
+              <Card
+                key={parish.parish_id}
+                title={parish.display_name}
+                meta={[
+                  [parish.city, parish.region, parish.country_code].filter(Boolean).join(', '),
+                  parish.giving_eligible ? 'Giving eligible' : 'Not giving-eligible'
+                ].join(' · ')}
+                onPress={() => run(() => shell.openParish(parish.public_slug))}
+                accessibilityHint="Open travel parish"
+              />
+            ))}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

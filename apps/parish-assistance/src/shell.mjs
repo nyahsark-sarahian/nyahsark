@@ -442,6 +442,33 @@ export function createParishAssistanceShell({session, client} = {}) {
           : 'Choose an appointment first.';
       });
     },
+    async rescheduleAppointment() {
+      return run(async () => {
+        route = 'appointment';
+        const assistanceRequestId = String(appointment?.request_id || selected?.request_id || '').trim();
+        const assignmentId = String(appointment?.assignment_id || '').trim();
+        if (!assistanceRequestId || !assignmentId) throw new Error('Choose an appointment first.');
+        const startsAt = Number(appointment?.starts_at || 1_900_000_000) + 86_400;
+        const endsAt = startsAt + 3_600;
+        const created = await client.proposeAppointment({
+          requestId: newRequestId('pas'),
+          assistanceRequestId,
+          assignmentId,
+          startsAt,
+          endsAt,
+          contactMode: appointmentMode || appointment?.contact_mode || 'IN_PERSON'
+        });
+        if (created.live_email || created.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        selected = await client.getRequest(assistanceRequestId);
+        appointment = await client.getAppointment(created.appointment_id);
+        if (appointment.live_email) throw new Error('Parish assistance app refused live email.');
+        route = 'appointment';
+        phase = 'success';
+        status = `${appointment.contact_mode} appointment rescheduled as ${appointment.state}. No live email.`;
+      });
+    },
     async completeRequest() {
       return run(async () => {
         if (!selected?.request_id) throw new Error('Open a request first.');

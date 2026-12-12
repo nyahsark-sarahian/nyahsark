@@ -114,6 +114,7 @@ export function createOffertoryShell({client, session} = {}) {
       case 'preferences': return 'Save a home parish first. Visibility stays PRIVATE.';
       case 'memorials': return 'No uncharged memorial contribution is recorded yet.';
       case 'memorial': return 'Record an uncharged memorial contribution first.';
+      case 'travel': return 'Enter a country to find parishes while traveling.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -494,6 +495,31 @@ export function createOffertoryShell({client, session} = {}) {
         status = selectedCampaign?.campaign_id
           ? 'Campaign progress is pledged intents, not payments. Received stays 0.00.'
           : 'Choose a campaign first.';
+      });
+    },
+    async submitCampaignGift() {
+      return run(async () => {
+        route = 'campaign';
+        const fundId = String(selectedCampaign?.fund_id || selectedFundId || '').trim();
+        if (!selectedCampaign?.campaign_id) throw new Error('Choose a campaign first.');
+        if (!fundId) throw new Error('Choose a parish fund.');
+        const amountCents = parseAmountToCents(amountText);
+        if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
+        const created = rejectCharged(await client.createNamedIntent({
+          requestId: newRequestId('ofr'),
+          fundId,
+          amountCents
+        }));
+        const listed = await client.listIntents();
+        intents = Array.isArray(listed.items) ? listed.items : [];
+        selectedIntent = rejectCharged(await client.getIntent(created.intent_id));
+        selectedCampaign = rejectCharged(await client.getCampaign(selectedCampaign.campaign_id));
+        if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0) {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
+        route = 'campaign';
+        phase = 'success';
+        status = `Uncharged campaign pledge recorded. Pledged ${(Number(selectedCampaign.pledged_cents || 0) / 100).toFixed(2)}. Received 0.00. Nothing was charged.`;
       });
     },
     async saveCurrentParish() {
@@ -1149,6 +1175,73 @@ export function createOffertoryShell({client, session} = {}) {
         status = preferences.home_parish_id
           ? 'Privacy stays PRIVATE. Home parish is a preference, not canonical registration. No live email.'
           : 'Save a home parish first. Visibility stays PRIVATE.';
+      });
+    },
+    async savePreferences() {
+      return run(async () => {
+        route = 'preferences';
+        const parishId = String(preferences?.home_parish_id || selectedParish?.parish_id || '').trim();
+        if (!parishId) throw new Error('Save a home parish first.');
+        await client.setHomeParish({
+          requestId: newRequestId('ofr'),
+          parishId
+        });
+        preferences = rejectPublicHomeParish(rejectCharged(await client.getPreferences()));
+        homeParish = rejectPublicHomeParish(await client.getHomeParish());
+        if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');
+        route = 'preferences';
+        phase = preferences.home_parish_id ? 'success' : 'empty';
+        status = 'Privacy stays PRIVATE. Home parish is a preference, not canonical registration. No live email.';
+      });
+    },
+    async revokePreferences() {
+      return run(async () => {
+        route = 'preferences';
+        await client.clearHomeParish({requestId: newRequestId('ofr')});
+        preferences = rejectPublicHomeParish(rejectCharged(await client.getPreferences()));
+        homeParish = rejectPublicHomeParish(await client.getHomeParish());
+        if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');
+        route = 'preferences';
+        phase = preferences.home_parish_id ? 'success' : 'empty';
+        status = 'Home parish preference revoked. Visibility stays PRIVATE. Not canonical registration.';
+      });
+    },
+    async openTravel() {
+      return run(async () => {
+        route = 'travel';
+        const countryCode = String(country || '').trim().toUpperCase();
+        if (!countryCode) {
+          parishes = [];
+          phase = 'empty';
+          status = 'Enter a country to find parishes while traveling.';
+          return;
+        }
+        const payload = await client.listParishes({query, country: countryCode});
+        parishes = Array.isArray(payload.items) ? payload.items : [];
+        route = 'travel';
+        phase = parishes.length ? 'success' : 'empty';
+        status = parishes.length
+          ? 'Travel directory. Giving eligibility stays distinct from listing. Nothing was charged.'
+          : 'No verified parish is listed for that country yet.';
+      });
+    },
+    async saveTravelParish() {
+      return run(async () => {
+        if (!selectedParish?.parish_id) throw new Error('Choose a parish first.');
+        route = 'saved-parish';
+        await client.saveParish({
+          requestId: newRequestId('ofr'),
+          parishId: selectedParish.parish_id
+        });
+        const saved = await client.listSavedParishes();
+        savedParishes = Array.isArray(saved.items) ? saved.items : [];
+        selectedSavedParish = rejectCharged(await client.getSavedParish(selectedParish.parish_id));
+        if (selectedSavedParish.canonical_registration) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
+        route = 'saved-parish';
+        phase = 'success';
+        status = 'Travel parish saved. This is not canonical registration. Home parish was not changed.';
       });
     },
     async openMemorials() {

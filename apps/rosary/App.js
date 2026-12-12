@@ -187,6 +187,7 @@ export default function App() {
             <Field label="Group name" value={view.groupName} onChangeText={(value) => setView({...shell.setGroupName(value)})} />
             <PrimaryButton label="Create private group" onPress={() => run(() => shell.createGroup())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Create organization group" onPress={() => run(() => shell.createOrganizationGroup())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Create parish group" onPress={() => run(() => shell.createParishGroup())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

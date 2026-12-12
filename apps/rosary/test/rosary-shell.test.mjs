@@ -210,6 +210,11 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(organization.route, 'group');
     assert.equal(organization.selectedGroup.group_kind, 'ORGANIZATION');
     assert.equal(organization.hardware.available, false);
+    const parishGroup = await shell.createParishGroup();
+    assert.equal(parishGroup.selectedGroup.group_kind, 'PARISH');
+    assert.ok(parishGroup.groups.some((item) => item.group_kind === 'PARISH'));
+    assert.ok(parishGroup.openGroups.some((item) => item.group_id === parishGroup.selectedGroup.group_id));
+    assert.equal(parishGroup.hardware.available, false);
     const reminders = await shell.openReminders();
     assert.equal(reminders.reminders.channel, 'NONE');
     assert.equal(reminders.reminders.delivery_guaranteed, false);

@@ -94,6 +94,13 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Reload memorial contribution/);
   assert.match(app, /Submit on behalf of another person/);
   assert.match(app, /submitPastoralOnBehalf/);
+  assert.match(app, /Travel parishes/);
+  assert.match(app, /Save as travel parish/);
+  assert.match(app, /Record uncharged campaign pledge/);
+  assert.match(app, /Save PRIVATE preferences/);
+  assert.match(app, /Revoke home parish preference/);
+  assert.match(app, /submitCampaignGift/);
+  assert.match(app, /saveTravelParish/);
   assert.match(notice, /not listed, linked, or advertised on nyahsark.com/);
   assert.equal(/itunes\.apple\.com|play\.google\.com|eas submit/.test(app + json), false);
   const config = JSON.parse(json);
@@ -147,6 +154,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /openSettings/);
   assert.match(rosary, /Save delivery-off settings/);
   assert.match(rosary, /Reload account settings/);
+  assert.match(rosary, /Create parish group/);
+  assert.match(rosary, /createParishGroup/);
   assert.match(myworks, /openProfile/);
   assert.match(myworks, /Reload lay profile/);
   assert.match(myworks, /openPriestReview/);
@@ -215,6 +224,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Reload notification settings/);
   assert.equal(parish.includes('shell.openHome()'), false);
   assert.match(parish, /Propose appointment/);
+  assert.match(parish, /Reschedule appointment/);
+  assert.match(parish, /rescheduleAppointment/);
   assert.equal(/itunes\.apple\.com|play\.google\.com/.test(rosary + myworks + parish), false);
 });
 

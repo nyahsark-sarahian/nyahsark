@@ -353,6 +353,13 @@ export default function App() {
                 accessibilityHint="Confirm proposed appointment"
               />
             ) : null}
+            {view.appointment?.appointment_id && view.appointment?.assignment_id ? (
+              <PrimaryButton
+                label="Reschedule appointment"
+                onPress={() => run(() => shell.rescheduleAppointment())}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton
               label="Back to request"
               onPress={() => run(() => shell.openNotices(view.appointment?.request_id || view.selected?.request_id))}

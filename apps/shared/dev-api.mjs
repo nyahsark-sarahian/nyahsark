@@ -638,6 +638,8 @@ async function handleOffertory(DB, request, url) {
     const goalCents = Number(row.goal_cents);
     return json({
       campaign_id: row.id,
+      parish_id: row.parish_id,
+      fund_id: row.fund_id,
       public_code: row.public_code,
       title: row.title,
       goal_cents: goalCents,
@@ -1269,7 +1271,11 @@ async function handleRosary(DB, request, url) {
       creatorAccountId: account.account_id,
       publicSlug: body.public_slug,
       displayName: body.display_name,
-      groupKind: body.group_kind === 'ORGANIZATION' ? 'ORGANIZATION' : 'PRIVATE'
+      groupKind: body.group_kind === 'ORGANIZATION'
+        ? 'ORGANIZATION'
+        : body.group_kind === 'PARISH'
+          ? 'PARISH'
+          : 'PRIVATE'
     }, actor);
     return json({...created, hardware: false}, created.idempotent ? 200 : 201);
   }

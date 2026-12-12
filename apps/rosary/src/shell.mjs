@@ -493,6 +493,28 @@ export function createRosaryShell({session, client} = {}) {
         status = 'Organization group created. Hardware stays unavailable.';
       });
     },
+    async createParishGroup() {
+      return run(async () => {
+        const name = String(groupName || '').trim() || 'Local parish circle';
+        route = 'group';
+        const created = await client.createGroup({
+          requestId: newRequestId('ros'),
+          publicSlug: `${slugFromName(name)}-parish`,
+          displayName: `${name} parish`,
+          groupKind: 'PARISH'
+        });
+        if (created.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        const payload = await client.listGroups();
+        groups = Array.isArray(payload.items) ? payload.items : [];
+        const open = await client.listOpenGroups();
+        openGroups = Array.isArray(open.items) ? open.items : [];
+        selectedGroup = await client.getGroup(created.group_id);
+        if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        route = 'group';
+        phase = 'success';
+        status = 'Parish group created. Hardware stays unavailable.';
+      });
+    },
     async openGroup(groupId) {
       return run(async () => {
         route = 'group';

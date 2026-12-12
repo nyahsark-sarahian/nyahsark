@@ -10087,6 +10087,267 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       evidence_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  const vacantRightsHttp = await call(env, '/api/app/archive-rights/works', {token: buyer.token});
+  assert.equal(vacantRightsHttp.response.status, 200);
+  assert.equal(vacantRightsHttp.payload.state, 'empty');
+  assert.equal(vacantRightsHttp.payload.legal_ownership_claimed, false);
+  assert.equal((await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-rgt-wrk-000000002',
+      public_slug: 'demo-manuscript-http',
+      title: 'HTTP manuscript',
+      work_type: 'manuscript',
+      creator_label: 'Unknown scribe'
+    }
+  })).response.status, 403);
+  const rightsWorkHttp = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-wrk-000000001',
+      public_slug: 'demo-manuscript-http',
+      title: 'HTTP manuscript',
+      work_type: 'manuscript',
+      creator_label: 'Unknown scribe'
+    }
+  });
+  assert.equal(rightsWorkHttp.response.status, 201);
+  assert.equal(rightsWorkHttp.payload.legal_ownership_claimed, false);
+  const rightsWorkReplay = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-wrk-000000001',
+      public_slug: 'demo-manuscript-http',
+      title: 'HTTP manuscript',
+      work_type: 'manuscript',
+      creator_label: 'Unknown scribe'
+    }
+  });
+  assert.equal(rightsWorkReplay.response.status, 200);
+  assert.equal(rightsWorkReplay.payload.idempotent, true);
+  const rightsWorkGet = await call(
+    env,
+    `/api/app/archive-rights/work?work_id=${rightsWorkHttp.payload.work_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(rightsWorkGet.response.status, 200);
+  assert.equal(rightsWorkGet.payload.creator_label, 'Unknown scribe');
+  assert.equal('creator_label' in (await call(env, '/api/app/archive-rights/works', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await call(env, '/api/app/archive-rights/assertions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-own-000000002',
+      work_id: rightsWorkHttp.payload.work_id,
+      candidate_owner_label: 'Diocese demo',
+      right_type: 'reproduction',
+      basis_summary: 'Candidate chain of custody.',
+      legal_ownership_claimed: true
+    }
+  })).response.status, 400);
+  const rightsAssertionHttp = await call(env, '/api/app/archive-rights/assertions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-own-000000001',
+      work_id: rightsWorkHttp.payload.work_id,
+      candidate_owner_label: 'Diocese demo',
+      right_type: 'reproduction',
+      basis_summary: 'Candidate chain of custody.'
+    }
+  });
+  assert.equal(rightsAssertionHttp.response.status, 201);
+  const rightsAssertionGet = await call(
+    env,
+    `/api/app/archive-rights/assertion?assertion_id=${rightsAssertionHttp.payload.assertion_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(rightsAssertionGet.payload.basis_summary.includes('custody'), true);
+  const rightsEvidenceHttp = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-evd-000000001',
+      assertion_id: rightsAssertionHttp.payload.assertion_id,
+      evidence_summary: 'Catalog card cites diocesan holding.',
+      source_citation: 'Archive register folio 12.',
+      reliability_note: 'Secondary catalog note.'
+    }
+  });
+  assert.equal(rightsEvidenceHttp.response.status, 201);
+  const rightsEvidenceGet = await call(
+    env,
+    `/api/app/archive-rights/record?evidence_id=${rightsEvidenceHttp.payload.evidence_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(rightsEvidenceGet.payload.evidence_summary.includes('Catalog'), true);
+  const rightsReviewHttp = await call(env, '/api/app/archive-rights/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-rev-000000001',
+      assertion_id: rightsAssertionHttp.payload.assertion_id,
+      status: 'DISPUTED'
+    }
+  });
+  assert.equal(rightsReviewHttp.response.status, 201);
+  assert.equal(rightsReviewHttp.payload.status, 'DISPUTED');
+  const rightsPermissionHttp = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-prm-000000001',
+      work_id: rightsWorkHttp.payload.work_id,
+      intended_use_summary: 'Exhibit a facsimile in a parish hall.',
+      territory_label: 'US-NY',
+      term_label: 'one-time',
+      media_label: 'print',
+      audience_label: 'parish'
+    }
+  });
+  assert.equal(rightsPermissionHttp.response.status, 201);
+  assert.equal(rightsPermissionHttp.payload.live_email, false);
+  const rightsPermissionGet = await call(
+    env,
+    `/api/app/archive-rights/permission?permission_request_id=${rightsPermissionHttp.payload.permission_request_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(rightsPermissionGet.payload.intended_use_summary.includes('facsimile'), true);
+  const rightsMessageHttp = await call(env, '/api/app/archive-rights/messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-msg-000000001',
+      permission_request_id: rightsPermissionHttp.payload.permission_request_id,
+      message_summary: 'Please confirm the exhibit date.'
+    }
+  });
+  assert.equal(rightsMessageHttp.response.status, 201);
+  const rightsMessageGet = await call(
+    env,
+    `/api/app/archive-rights/message?message_id=${rightsMessageHttp.payload.message_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(rightsMessageGet.payload.message_summary.includes('exhibit'), true);
+  const rightsDecideHttp = await call(env, '/api/app/archive-rights/decide', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-dec-000000001',
+      permission_request_id: rightsPermissionHttp.payload.permission_request_id,
+      status: 'GRANTED'
+    }
+  });
+  assert.equal(rightsDecideHttp.response.status, 201);
+  assert.equal(rightsDecideHttp.payload.status, 'GRANTED');
+  const rightsLicenseHttp = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-lic-000000001',
+      work_id: rightsWorkHttp.payload.work_id,
+      title: 'Parish exhibit license',
+      party_label: 'Demo parish'
+    }
+  });
+  assert.equal(rightsLicenseHttp.response.status, 201);
+  const rightsLicenseGet = await call(
+    env,
+    `/api/app/archive-rights/license?license_id=${rightsLicenseHttp.payload.license_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(rightsLicenseGet.payload.party_label, 'Demo parish');
+  const rightsTermHttp = await call(env, '/api/app/archive-rights/terms', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-trm-000000001',
+      license_id: rightsLicenseHttp.payload.license_id,
+      term_summary: 'One-time parish exhibit of a facsimile.',
+      restriction_class: 'ALLOWED',
+      clause_citation: 'Clause 1.a'
+    }
+  });
+  assert.equal(rightsTermHttp.response.status, 201);
+  const rightsTermGet = await call(
+    env,
+    `/api/app/archive-rights/term?term_id=${rightsTermHttp.payload.term_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(rightsTermGet.payload.term_summary.includes('facsimile'), true);
+  assert.equal((await call(env, '/api/app/archive-rights/checks', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-chk-000000002',
+      license_id: rightsLicenseHttp.payload.license_id,
+      proposed_use_summary: 'Exhibit a facsimile once.',
+      legal_guarantee: true
+    }
+  })).response.status, 400);
+  const rightsCheckHttp = await call(env, '/api/app/archive-rights/checks', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-chk-000000001',
+      license_id: rightsLicenseHttp.payload.license_id,
+      proposed_use_summary: 'Exhibit a facsimile once.'
+    }
+  });
+  assert.equal(rightsCheckHttp.response.status, 201);
+  assert.equal(rightsCheckHttp.payload.legal_guarantee, false);
+  const rightsCheckGet = await call(
+    env,
+    `/api/app/archive-rights/check?use_check_id=${rightsCheckHttp.payload.use_check_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(rightsCheckGet.payload.proposed_use_summary.includes('facsimile'), true);
+  assert.equal((await call(
+    env,
+    `/api/app/archive-rights/work?work_id=${rightsWorkHttp.payload.work_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-wrk-000000008',
+      public_slug: 'photo-refused-work',
+      title: 'Photos are refused.',
+      work_type: 'manuscript',
+      creator_label: 'Unknown scribe',
+      photo: 'work.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/work', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/work?work_id=rgt-wrk-missing-work-000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/works?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-wrk-000000010',
+      public_slug: 'extra-query-work',
+      title: 'Extra query is refused.',
+      work_type: 'manuscript',
+      creator_label: 'Unknown scribe'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-rgt-prm-000000006',
+      work_id: rightsWorkHttp.payload.work_id,
+      intended_use_summary: 'Extra query is refused.',
+      territory_label: 'US-NY',
+      term_label: 'one-time',
+      media_label: 'print',
+      audience_label: 'parish'
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

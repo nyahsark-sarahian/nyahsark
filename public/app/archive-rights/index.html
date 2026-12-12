@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox religious archive rights workbench for Catholic ownership research, in-app permission requests, and license use checks. Assertions are never legal ownership. Use checks never provide a legal guarantee.">
+  <title>Religious archive rights | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-archive-rights">
+  <a class="skip" href="#workspace">Skip to archive rights</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/curial-drafting">Curial drafting</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 37 · Sandbox</p>
+    <h1>Religious archive rights</h1>
+    <p class="help">Record Catholic archive works, ownership research, in-app permission requests, and structured license terms. Ownership assertions are never legal ownership. Permission messages stay in-app. Use checks never provide a legal guarantee. This is not legal advice. No file is uploaded. This is not live email. This is not autonomous theology. Software has no teaching authority. Payments and royalties are not collected. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading archive rights…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading archive rights…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="work-form" class="panel" hidden>
+      <h2>Register a work</h2>
+      <p>Owner-only. Catholic institutional metadata only.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Work type
+        <input name="work_type" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Creator label
+        <input name="creator_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Register work</button>
+    </form>
+    <section id="work-list" class="panel" data-state="empty">
+      <h2>Works</h2>
+      <p id="work-list-copy" data-surface-copy>No archive rights works are listed. Assertions are never legal ownership.</p>
+    </section>
+    <section id="work-result" class="panel" data-state="empty">
+      <h2>Work</h2>
+      <p id="work-result-copy" data-surface-copy>No work is open.</p>
+    </section>
+    <form id="assertion-form" class="panel" hidden>
+      <h2>Assert ownership</h2>
+      <p>Owner-only. This is never a legal ownership claim.</p>
+      <label>Work id
+        <input name="work_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Candidate owner label
+        <input name="candidate_owner_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Right type
+        <input name="right_type" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Basis summary
+        <textarea name="basis_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Record assertion</button>
+    </form>
+    <section id="assertion-list" class="panel" data-state="empty">
+      <h2>Assertions</h2>
+      <p id="assertion-list-copy" data-surface-copy>No ownership assertions are listed.</p>
+    </section>
+    <section id="assertion-result" class="panel" data-state="empty">
+      <h2>Assertion</h2>
+      <p id="assertion-result-copy" data-surface-copy>No assertion is open.</p>
+    </section>
+    <form id="evidence-form" class="panel" hidden>
+      <h2>Add evidence</h2>
+      <p>Owner-only. Text citation only. No file is uploaded.</p>
+      <label>Assertion id
+        <input name="assertion_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Evidence summary
+        <textarea name="evidence_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Source citation
+        <input name="source_citation" type="text" required minlength="1" maxlength="240">
+      </label>
+      <label>Reliability note
+        <input name="reliability_note" type="text" required minlength="1" maxlength="240">
+      </label>
+      <button class="button" type="submit">Record evidence</button>
+    </form>
+    <form id="review-form" class="panel" hidden>
+      <h2>Review assertion</h2>
+      <p>Owner-only. A human must review each assertion.</p>
+      <label>Assertion id
+        <input name="assertion_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Status
+        <select name="status">
+          <option value="DISPUTED">DISPUTED</option>
+          <option value="REVIEW">REVIEW</option>
+          <option value="INSUFFICIENT_EVIDENCE">INSUFFICIENT_EVIDENCE</option>
+          <option value="UNKNOWN">UNKNOWN</option>
+          <option value="WITHDRAWN">WITHDRAWN</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Review assertion</button>
+    </form>
+    <form id="permission-form" class="panel" hidden>
+      <h2>Open a permission request</h2>
+      <p>Owner-only. Messages stay in-app. This is not live email.</p>
+      <label>Work id
+        <input name="work_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Intended use summary
+        <textarea name="intended_use_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Territory
+        <input name="territory_label" type="text" required minlength="1" maxlength="80" value="US-NY">
+      </label>
+      <label>Term
+        <input name="term_label" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Media
+        <input name="media_label" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Audience
+        <input name="audience_label" type="text" required minlength="1" maxlength="80">
+      </label>
+      <button class="button" type="submit">Open request</button>
+    </form>
+    <section id="permission-list" class="panel" data-state="empty">
+      <h2>Permission requests</h2>
+      <p id="permission-list-copy" data-surface-copy>No permission requests are listed. This is not live email.</p>
+    </section>
+    <section id="permission-result" class="panel" data-state="empty">
+      <h2>Permission request</h2>
+      <p id="permission-result-copy" data-surface-copy>No permission request is open.</p>
+    </section>
+    <form id="message-form" class="panel" hidden>
+      <h2>Add an in-app message</h2>
+      <p>Owner-only. Text only. This is not live email.</p>
+      <label>Permission request id
+        <input name="permission_request_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Message summary
+        <textarea name="message_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Record message</button>
+    </form>
+    <form id="decide-form" class="panel" hidden>
+      <h2>Decide a request</h2>
+      <p>Owner-only. A human must grant or deny.</p>
+      <label>Permission request id
+        <input name="permission_request_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Status
+        <select name="status">
+          <option value="GRANTED">GRANTED</option>
+          <option value="DENIED">DENIED</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Record decision</button>
+    </form>
+    <form id="license-form" class="panel" hidden>
+      <h2>Register a license</h2>
+      <p>Owner-only. Structured terms only. Not legal advice.</p>
+      <label>Work id
+        <input name="work_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Party label
+        <input name="party_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Register license</button>
+    </form>
+    <section id="license-list" class="panel" data-state="empty">
+      <h2>Licenses</h2>
+      <p id="license-list-copy" data-surface-copy>No licenses are listed. Use checks never provide a legal guarantee.</p>
+    </section>
+    <section id="license-result" class="panel" data-state="empty">
+      <h2>License</h2>
+      <p id="license-result-copy" data-surface-copy>No license is open.</p>
+    </section>
+    <form id="term-form" class="panel" hidden>
+      <h2>Add a license term</h2>
+      <p>Owner-only. Structured restriction metadata only.</p>
+      <label>License id
+        <input name="license_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Term summary
+        <textarea name="term_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <label>Restriction class
+        <select name="restriction_class">
+          <option value="ALLOWED">ALLOWED</option>
+          <option value="PROHIBITED">PROHIBITED</option>
+          <option value="CONDITIONAL">CONDITIONAL</option>
+        </select>
+      </label>
+      <label>Clause citation
+        <input name="clause_citation" type="text" required minlength="1" maxlength="240">
+      </label>
+      <button class="button" type="submit">Record term</button>
+    </form>
+    <form id="check-form" class="panel" hidden>
+      <h2>Run a use check</h2>
+      <p>Owner-only. Never a legal guarantee.</p>
+      <label>License id
+        <input name="license_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Proposed use summary
+        <textarea name="proposed_use_summary" required minlength="1" maxlength="800"></textarea>
+      </label>
+      <button class="button" type="submit">Run check</button>
+    </form>
+    <section id="check-list" class="panel" data-state="empty">
+      <h2>Use checks</h2>
+      <p id="check-list-copy" data-surface-copy>No use checks are listed. Use checks never provide a legal guarantee.</p>
+    </section>
+    <section id="check-result" class="panel" data-state="empty">
+      <h2>Use check</h2>
+      <p id="check-result-copy" data-surface-copy>No use check is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/archive-rights/archive-rights.js"></script>
+</body>
+</html>

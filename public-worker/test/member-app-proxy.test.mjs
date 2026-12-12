@@ -152,7 +152,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/heritage-preservation/heritage-preservation.js', import.meta.url), 'utf8');
   const curia = readFileSync(new URL('../../public/app/curial-drafting/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/curial-drafting/curial-drafting.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia;
+  const rights = readFileSync(new URL('../../public/app/archive-rights/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/archive-rights/archive-rights.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -741,6 +743,19 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(curia, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(curia, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(curia), false);
+  assert.match(rights, /\/api\/app\/archive-rights\/works/);
+  assert.match(rights, /\/api\/app\/archive-rights\/work/);
+  assert.match(rights, /\/api\/app\/archive-rights\/assertions/);
+  assert.match(rights, /\/api\/app\/archive-rights\/permissions/);
+  assert.match(rights, /\/api\/app\/archive-rights\/licenses/);
+  assert.match(rights, /\/api\/app\/archive-rights\/checks/);
+  assert.match(rights, /Ownership assertions are never legal ownership/);
+  assert.match(rights, /Use checks never provide a legal guarantee/);
+  assert.match(rights, /This is not live email/);
+  assert.match(rights, /This is not autonomous theology/);
+  assert.match(rights, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(rights, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(rights), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -2744,6 +2759,64 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewCuria.status, 200);
   assert.equal(new URL(observed.url).search, '?matter_id=cdw-mat-matter-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/matter?foo=1'), env)).status, 404);
+  const rightsWorksProxy = await proxyPublicRequest(request('/api/app/archive-rights/works'), env);
+  assert.equal(rightsWorksProxy.status, 200);
+  const rightsWorkRow = await proxyPublicRequest(
+    request('/api/app/archive-rights/work?work_id=rgt-wrk-work-00000000001'),
+    env
+  );
+  assert.equal(rightsWorkRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?work_id=rgt-wrk-work-00000000001');
+  const rightsAssertionRow = await proxyPublicRequest(
+    request('/api/app/archive-rights/assertion?assertion_id=rgt-own-own-000000000001'),
+    env
+  );
+  assert.equal(rightsAssertionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?assertion_id=rgt-own-own-000000000001');
+  const rightsEvidenceRow = await proxyPublicRequest(
+    request('/api/app/archive-rights/record?evidence_id=rgt-evd-evidence-0000001'),
+    env
+  );
+  assert.equal(rightsEvidenceRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?evidence_id=rgt-evd-evidence-0000001');
+  const rightsPermissionRow = await proxyPublicRequest(
+    request('/api/app/archive-rights/permission?permission_request_id=rgt-prm-perm-00000000001'),
+    env
+  );
+  assert.equal(rightsPermissionRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?permission_request_id=rgt-prm-perm-00000000001');
+  const rightsMessageRow = await proxyPublicRequest(
+    request('/api/app/archive-rights/message?message_id=rgt-msg-message-00000001'),
+    env
+  );
+  assert.equal(rightsMessageRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?message_id=rgt-msg-message-00000001');
+  const rightsLicenseRow = await proxyPublicRequest(
+    request('/api/app/archive-rights/license?license_id=rgt-lic-license-00000001'),
+    env
+  );
+  assert.equal(rightsLicenseRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?license_id=rgt-lic-license-00000001');
+  const rightsTermRow = await proxyPublicRequest(
+    request('/api/app/archive-rights/term?term_id=rgt-trm-term-00000000001'),
+    env
+  );
+  assert.equal(rightsTermRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?term_id=rgt-trm-term-00000000001');
+  const rightsCheckRow = await proxyPublicRequest(
+    request('/api/app/archive-rights/check?use_check_id=rgt-chk-check-0000000001'),
+    env
+  );
+  assert.equal(rightsCheckRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?use_check_id=rgt-chk-check-0000000001');
+  const hebrewRights = await proxyPublicRequest(
+    request('/api/app/archive-rights/work?work_id=rgt-wrk-work-00000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewRights.status, 200);
+  assert.equal(new URL(observed.url).search, '?work_id=rgt-wrk-work-00000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/work?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/works?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

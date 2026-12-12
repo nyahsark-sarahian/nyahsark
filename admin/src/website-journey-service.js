@@ -234,6 +234,18 @@ import {
   resolveCurialCheckFinding,
   searchCurialPrecedents
 } from './curial-drafting-workbench-service.js';
+import {
+  addArchiveLicenseTerm,
+  addArchiveOwnershipEvidence,
+  addArchivePermissionMessage,
+  assertArchiveOwnership,
+  decideArchivePermissionRequest,
+  openArchivePermissionRequest,
+  registerArchiveLicense,
+  registerArchiveRightsWork,
+  reviewArchiveOwnershipAssertion,
+  runArchiveUseCheck
+} from './religious-archive-rights-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5389,6 +5401,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/archive-verification', title: 'Ecclesiastical archive verification', permission: 'app:archive:read'});
   cards.push({href: '/app/heritage-preservation', title: 'Catholic heritage preservation', permission: 'app:heritage:read'});
   cards.push({href: '/app/curial-drafting', title: 'Curial drafting workbench', permission: 'app:curia:read'});
+  cards.push({href: '/app/archive-rights', title: 'Religious archive rights', permission: 'app:rights:read'});
   return cards;
 }
 
@@ -13926,4 +13939,491 @@ export async function addMemberHeritageEntry(database, principal, input) {
     state: 'ready',
     idempotent: Boolean(result.idempotent)
   };
+}
+
+const RIGHTS_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+
+function rightsFlags() {
+  return {
+    file_uploaded: false,
+    live_storage: false,
+    legal_ownership_claimed: false,
+    legal_guarantee: false,
+    autonomous_theology: false,
+    teaching_authority: false,
+    live_email: false,
+    email_sent: false,
+    live_payment: false,
+    kyc_live: false,
+    emergency_dispatch: false,
+    legal_copy: RIGHTS_LEGAL_PLACEHOLDER,
+    legal_copy_status: 'PLACEHOLDER'
+  };
+}
+
+function rejectRightsAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI may not decide archive ownership or licenses');
+  }
+  if (input?.legalOwnershipClaimed === true || input?.legal_ownership_claimed === true) {
+    fail(400, 'Ownership assertions are never represented as legal ownership');
+  }
+  if (input?.legalGuarantee === true || input?.legal_guarantee === true) {
+    fail(400, 'Use checks never provide a legal guarantee');
+  }
+}
+
+function rightsIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function mapRightsWork(row, {includeCreator = false} = {}) {
+  const mapped = {
+    work_id: row.work_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    work_type: row.work_type,
+    status: row.status,
+    ...rightsFlags()
+  };
+  if (includeCreator) mapped.creator_label = row.creator_label;
+  return mapped;
+}
+
+function mapRightsAssertion(row, {includeBasis = false} = {}) {
+  const mapped = {
+    assertion_id: row.assertion_id || row.id,
+    work_id: row.work_id,
+    candidate_owner_label: row.candidate_owner_label,
+    right_type: row.right_type,
+    status: row.status,
+    legal_ownership_claimed: false,
+    ...rightsFlags()
+  };
+  if (includeBasis) mapped.basis_summary = row.basis_summary;
+  return mapped;
+}
+
+function mapRightsEvidence(row, {includeSummary = false} = {}) {
+  const mapped = {
+    evidence_id: row.evidence_id || row.id,
+    assertion_id: row.assertion_id,
+    status: row.status || 'RECORDED',
+    ...rightsFlags()
+  };
+  if (includeSummary) {
+    mapped.evidence_summary = row.evidence_summary;
+    mapped.source_citation = row.source_citation;
+    mapped.reliability_note = row.reliability_note;
+  }
+  return mapped;
+}
+
+function mapRightsPermission(row, {includeUse = false} = {}) {
+  const mapped = {
+    permission_request_id: row.permission_request_id || row.id,
+    work_id: row.work_id,
+    territory_label: row.territory_label,
+    term_label: row.term_label,
+    media_label: row.media_label,
+    audience_label: row.audience_label,
+    status: row.status,
+    ...rightsFlags()
+  };
+  if (includeUse) mapped.intended_use_summary = row.intended_use_summary;
+  return mapped;
+}
+
+function mapRightsMessage(row, {includeSummary = false} = {}) {
+  const mapped = {
+    message_id: row.message_id || row.id,
+    permission_request_id: row.permission_request_id || row.request_id_ref,
+    status: row.status || 'RECORDED',
+    ...rightsFlags()
+  };
+  if (includeSummary) mapped.message_summary = row.message_summary;
+  return mapped;
+}
+
+function mapRightsLicense(row, {includeParty = false} = {}) {
+  const mapped = {
+    license_id: row.license_id || row.id,
+    work_id: row.work_id,
+    title: row.title,
+    status: row.status,
+    ...rightsFlags()
+  };
+  if (includeParty) mapped.party_label = row.party_label;
+  return mapped;
+}
+
+function mapRightsTerm(row, {includeSummary = false} = {}) {
+  const mapped = {
+    term_id: row.term_id || row.id,
+    license_id: row.license_id,
+    restriction_class: row.restriction_class,
+    status: row.status || 'RECORDED',
+    ...rightsFlags()
+  };
+  if (includeSummary) {
+    mapped.term_summary = row.term_summary;
+    mapped.clause_citation = row.clause_citation;
+  }
+  return mapped;
+}
+
+function mapRightsCheck(row, {includeSummaries = false} = {}) {
+  const mapped = {
+    use_check_id: row.use_check_id || row.id,
+    license_id: row.license_id,
+    result_status: row.result_status,
+    legal_guarantee: false,
+    status: row.status || 'RECORDED',
+    ...rightsFlags()
+  };
+  if (includeSummaries) {
+    mapped.proposed_use_summary = row.proposed_use_summary;
+    mapped.cited_terms_summary = row.cited_terms_summary;
+  }
+  return mapped;
+}
+
+async function rightsList(database, sql) {
+  const rows = await database.prepare(sql).all();
+  return rows.results || [];
+}
+
+export async function listMemberRightsWorks(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await rightsList(database,
+    `SELECT id,public_slug,title,work_type,status FROM archive_rights_works ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapRightsWork(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: rightsIsOwner(principal), ...rightsFlags(), items};
+}
+
+export async function getMemberRightsWork(database, principal, workId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,work_type,creator_label,status FROM archive_rights_works WHERE id=?`
+  ).bind(idValue(workId, 'Work')).first();
+  if (!row) fail(404, 'Archive rights work not found');
+  return {state: 'ready', ...mapRightsWork(row, {includeCreator: true})};
+}
+
+export async function registerMemberRightsWork(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectRightsAutonomy(input);
+  const result = await registerArchiveRightsWork(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    workType: input?.workType || input?.work_type,
+    creatorLabel: input?.creatorLabel || input?.creator_label
+  }, memberActor(principal));
+  return {...mapRightsWork(result, {includeCreator: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberRightsAssertions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await rightsList(database,
+    `SELECT id,work_id,candidate_owner_label,right_type,status FROM archive_rights_ownership_assertions ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapRightsAssertion(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: rightsIsOwner(principal), ...rightsFlags(), items};
+}
+
+export async function getMemberRightsAssertion(database, principal, assertionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,work_id,candidate_owner_label,right_type,basis_summary,status FROM archive_rights_ownership_assertions WHERE id=?`
+  ).bind(idValue(assertionId, 'Assertion')).first();
+  if (!row) fail(404, 'Ownership assertion not found');
+  return {state: 'ready', ...mapRightsAssertion(row, {includeBasis: true})};
+}
+
+export async function assertMemberRightsOwnership(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectRightsAutonomy(input);
+  const result = await assertArchiveOwnership(database, {
+    requestId: input?.requestId,
+    workId: input?.workId || input?.work_id,
+    candidateOwnerLabel: input?.candidateOwnerLabel || input?.candidate_owner_label,
+    rightType: input?.rightType || input?.right_type,
+    basisSummary: input?.basisSummary || input?.basis_summary,
+    legalOwnershipClaimed: input?.legalOwnershipClaimed ?? input?.legal_ownership_claimed
+  }, memberActor(principal));
+  return {...mapRightsAssertion(result, {includeBasis: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberRightsEvidence(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await rightsList(database,
+    `SELECT id,assertion_id,status FROM archive_rights_ownership_evidence ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapRightsEvidence(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: rightsIsOwner(principal), ...rightsFlags(), items};
+}
+
+export async function getMemberRightsEvidence(database, principal, evidenceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,assertion_id,evidence_summary,source_citation,reliability_note,status FROM archive_rights_ownership_evidence WHERE id=?`
+  ).bind(idValue(evidenceId, 'Evidence')).first();
+  if (!row) fail(404, 'Ownership evidence not found');
+  return {state: 'ready', ...mapRightsEvidence(row, {includeSummary: true})};
+}
+
+export async function addMemberRightsEvidence(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectRightsAutonomy(input);
+  const result = await addArchiveOwnershipEvidence(database, {
+    requestId: input?.requestId,
+    assertionId: input?.assertionId || input?.assertion_id,
+    evidenceSummary: input?.evidenceSummary || input?.evidence_summary,
+    sourceCitation: input?.sourceCitation || input?.source_citation,
+    reliabilityNote: input?.reliabilityNote || input?.reliability_note
+  }, memberActor(principal));
+  return {...mapRightsEvidence(result, {includeSummary: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function reviewMemberRightsAssertion(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectRightsAutonomy(input);
+  const result = await reviewArchiveOwnershipAssertion(database, {
+    requestId: input?.requestId,
+    assertionId: input?.assertionId || input?.assertion_id,
+    status: input?.status,
+    legalOwnershipClaimed: input?.legalOwnershipClaimed ?? input?.legal_ownership_claimed
+  }, memberActor(principal));
+  return {...mapRightsAssertion(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberRightsPermissions(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await rightsList(database,
+    `SELECT id,work_id,territory_label,term_label,media_label,audience_label,status FROM archive_rights_permission_requests ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapRightsPermission(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: rightsIsOwner(principal), ...rightsFlags(), items};
+}
+
+export async function getMemberRightsPermission(database, principal, permissionId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,work_id,intended_use_summary,territory_label,term_label,media_label,audience_label,status FROM archive_rights_permission_requests WHERE id=?`
+  ).bind(idValue(permissionId, 'Permission')).first();
+  if (!row) fail(404, 'Permission request not found');
+  return {state: 'ready', ...mapRightsPermission(row, {includeUse: true})};
+}
+
+export async function openMemberRightsPermission(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectRightsAutonomy(input);
+  const result = await openArchivePermissionRequest(database, {
+    requestId: input?.requestId,
+    workId: input?.workId || input?.work_id,
+    intendedUseSummary: input?.intendedUseSummary || input?.intended_use_summary,
+    territoryLabel: input?.territoryLabel || input?.territory_label,
+    termLabel: input?.termLabel || input?.term_label,
+    mediaLabel: input?.mediaLabel || input?.media_label,
+    audienceLabel: input?.audienceLabel || input?.audience_label
+  }, memberActor(principal));
+  return {...mapRightsPermission(result, {includeUse: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberRightsMessages(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await rightsList(database,
+    `SELECT id,request_id_ref,status FROM archive_rights_request_messages ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapRightsMessage(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: rightsIsOwner(principal), ...rightsFlags(), items};
+}
+
+export async function getMemberRightsMessage(database, principal, messageId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,request_id_ref,message_summary,status FROM archive_rights_request_messages WHERE id=?`
+  ).bind(idValue(messageId, 'Message')).first();
+  if (!row) fail(404, 'Permission message not found');
+  return {state: 'ready', ...mapRightsMessage(row, {includeSummary: true})};
+}
+
+export async function addMemberRightsMessage(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectRightsAutonomy(input);
+  const result = await addArchivePermissionMessage(database, {
+    requestId: input?.requestId,
+    permissionRequestId: input?.permissionRequestId || input?.permission_request_id,
+    messageSummary: input?.messageSummary || input?.message_summary
+  }, memberActor(principal));
+  return {...mapRightsMessage(result, {includeSummary: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function decideMemberRightsPermission(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectRightsAutonomy(input);
+  const result = await decideArchivePermissionRequest(database, {
+    requestId: input?.requestId,
+    permissionRequestId: input?.permissionRequestId || input?.permission_request_id,
+    status: input?.status
+  }, memberActor(principal));
+  return {...mapRightsPermission(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberRightsLicenses(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await rightsList(database,
+    `SELECT id,work_id,title,status FROM archive_rights_licenses ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapRightsLicense(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: rightsIsOwner(principal), ...rightsFlags(), items};
+}
+
+export async function getMemberRightsLicense(database, principal, licenseId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,work_id,title,party_label,status FROM archive_rights_licenses WHERE id=?`
+  ).bind(idValue(licenseId, 'License')).first();
+  if (!row) fail(404, 'Archive license not found');
+  return {state: 'ready', ...mapRightsLicense(row, {includeParty: true})};
+}
+
+export async function registerMemberRightsLicense(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectRightsAutonomy(input);
+  const result = await registerArchiveLicense(database, {
+    requestId: input?.requestId,
+    workId: input?.workId || input?.work_id,
+    title: input?.title,
+    partyLabel: input?.partyLabel || input?.party_label,
+    status: input?.status
+  }, memberActor(principal));
+  return {...mapRightsLicense(result, {includeParty: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberRightsTerms(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await rightsList(database,
+    `SELECT id,license_id,restriction_class,status FROM archive_rights_license_terms ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapRightsTerm(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: rightsIsOwner(principal), ...rightsFlags(), items};
+}
+
+export async function getMemberRightsTerm(database, principal, termId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,license_id,term_summary,restriction_class,clause_citation,status FROM archive_rights_license_terms WHERE id=?`
+  ).bind(idValue(termId, 'Term')).first();
+  if (!row) fail(404, 'License term not found');
+  return {state: 'ready', ...mapRightsTerm(row, {includeSummary: true})};
+}
+
+export async function addMemberRightsTerm(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectRightsAutonomy(input);
+  const result = await addArchiveLicenseTerm(database, {
+    requestId: input?.requestId,
+    licenseId: input?.licenseId || input?.license_id,
+    termSummary: input?.termSummary || input?.term_summary,
+    restrictionClass: input?.restrictionClass || input?.restriction_class,
+    clauseCitation: input?.clauseCitation || input?.clause_citation
+  }, memberActor(principal));
+  return {...mapRightsTerm(result, {includeSummary: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberRightsChecks(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await rightsList(database,
+    `SELECT id,license_id,result_status,status FROM archive_rights_use_checks ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapRightsCheck(row));
+  return {state: items.length ? 'ready' : 'empty', can_review: rightsIsOwner(principal), ...rightsFlags(), items};
+}
+
+export async function getMemberRightsCheck(database, principal, checkId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,license_id,proposed_use_summary,result_status,cited_terms_summary,status FROM archive_rights_use_checks WHERE id=?`
+  ).bind(idValue(checkId, 'Check')).first();
+  if (!row) fail(404, 'Use check not found');
+  return {state: 'ready', ...mapRightsCheck(row, {includeSummaries: true})};
+}
+
+export async function runMemberRightsCheck(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:rights:review');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectRightsAutonomy(input);
+  const result = await runArchiveUseCheck(database, {
+    requestId: input?.requestId,
+    licenseId: input?.licenseId || input?.license_id,
+    proposedUseSummary: input?.proposedUseSummary || input?.proposed_use_summary,
+    legalGuarantee: input?.legalGuarantee ?? input?.legal_guarantee
+  }, memberActor(principal));
+  return {...mapRightsCheck(result, {includeSummaries: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

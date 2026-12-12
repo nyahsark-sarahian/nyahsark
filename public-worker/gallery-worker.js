@@ -445,6 +445,24 @@ function publicRoute(pathname, method) {
       '/api/app/curial-drafting/findings': ['GET', 'POST'],
       '/api/app/curial-drafting/finding': ['GET'],
       '/api/app/curial-drafting/resolve': ['POST'],
+      '/api/app/archive-rights/works': ['GET', 'POST'],
+      '/api/app/archive-rights/work': ['GET'],
+      '/api/app/archive-rights/assertions': ['GET', 'POST'],
+      '/api/app/archive-rights/assertion': ['GET'],
+      '/api/app/archive-rights/evidence': ['GET', 'POST'],
+      '/api/app/archive-rights/record': ['GET'],
+      '/api/app/archive-rights/review': ['POST'],
+      '/api/app/archive-rights/permissions': ['GET', 'POST'],
+      '/api/app/archive-rights/permission': ['GET'],
+      '/api/app/archive-rights/messages': ['GET', 'POST'],
+      '/api/app/archive-rights/message': ['GET'],
+      '/api/app/archive-rights/decide': ['POST'],
+      '/api/app/archive-rights/licenses': ['GET', 'POST'],
+      '/api/app/archive-rights/license': ['GET'],
+      '/api/app/archive-rights/terms': ['GET', 'POST'],
+      '/api/app/archive-rights/term': ['GET'],
+      '/api/app/archive-rights/checks': ['GET', 'POST'],
+      '/api/app/archive-rights/check': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1011,7 +1029,15 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/curial-drafting/revision',
       '/api/app/curial-drafting/precedents',
       '/api/app/curial-drafting/precedent',
-      '/api/app/curial-drafting/finding'
+      '/api/app/curial-drafting/finding',
+      '/api/app/archive-rights/work',
+      '/api/app/archive-rights/assertion',
+      '/api/app/archive-rights/record',
+      '/api/app/archive-rights/permission',
+      '/api/app/archive-rights/message',
+      '/api/app/archive-rights/license',
+      '/api/app/archive-rights/term',
+      '/api/app/archive-rights/check'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3121,6 +3147,29 @@ function sanitizedMemberAppSearch(url) {
       return `?finding_id=${encodeURIComponent(findingId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?finding_id=${encodeURIComponent(findingId)}`;
+  }
+  const rightsIdKey = {
+    '/api/app/archive-rights/work': 'work_id',
+    '/api/app/archive-rights/assertion': 'assertion_id',
+    '/api/app/archive-rights/record': 'evidence_id',
+    '/api/app/archive-rights/permission': 'permission_request_id',
+    '/api/app/archive-rights/message': 'message_id',
+    '/api/app/archive-rights/license': 'license_id',
+    '/api/app/archive-rights/term': 'term_id',
+    '/api/app/archive-rights/check': 'use_check_id'
+  }[url.pathname];
+  if (rightsIdKey) {
+    const rightsId = params.get(rightsIdKey);
+    if (!rightsId || params.getAll(rightsIdKey).length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(rightsId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?${rightsIdKey}=${encodeURIComponent(rightsId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?${rightsIdKey}=${encodeURIComponent(rightsId)}`;
   }
   if (url.pathname === '/api/app/accessibility/request') {
     const accommodationId = params.get('accommodation_id');

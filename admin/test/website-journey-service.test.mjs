@@ -484,6 +484,32 @@ import {
   openMemberCurialMatter,
   publishMemberCurialPrecedent,
   resolveMemberCurialFinding,
+  addMemberRightsEvidence,
+  addMemberRightsMessage,
+  addMemberRightsTerm,
+  assertMemberRightsOwnership,
+  decideMemberRightsPermission,
+  getMemberRightsAssertion,
+  getMemberRightsCheck,
+  getMemberRightsEvidence,
+  getMemberRightsLicense,
+  getMemberRightsMessage,
+  getMemberRightsPermission,
+  getMemberRightsTerm,
+  getMemberRightsWork,
+  listMemberRightsAssertions,
+  listMemberRightsChecks,
+  listMemberRightsEvidence,
+  listMemberRightsLicenses,
+  listMemberRightsMessages,
+  listMemberRightsPermissions,
+  listMemberRightsTerms,
+  listMemberRightsWorks,
+  openMemberRightsPermission,
+  registerMemberRightsLicense,
+  registerMemberRightsWork,
+  reviewMemberRightsAssertion,
+  runMemberRightsCheck,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -8654,6 +8680,222 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberCurialMatter(DB, buyer, 'cdw-mat-missing-matter-00002'),
+    (error) => error.status === 404
+  );
+  const vacantRightsWorks = await listMemberRightsWorks(DB, buyer);
+  assert.equal(vacantRightsWorks.state, 'empty');
+  assert.equal(vacantRightsWorks.legal_ownership_claimed, false);
+  assert.equal(vacantRightsWorks.legal_guarantee, false);
+  assert.equal(vacantRightsWorks.live_email, false);
+  assert.equal(vacantRightsWorks.autonomous_theology, false);
+  assert.equal(vacantRightsWorks.file_uploaded, false);
+  assert.equal(vacantRightsWorks.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => registerMemberRightsWork(DB, buyer, {
+      requestId: 'journey-rgt-wrk-0000002',
+      publicSlug: 'demo-manuscript-jrny',
+      title: 'Journey manuscript',
+      workType: 'manuscript',
+      creatorLabel: 'Unknown scribe'
+    }),
+    (error) => error.status === 403
+  );
+  const rightsWork = await registerMemberRightsWork(DB, ownerReady, {
+    requestId: 'journey-rgt-wrk-0000001',
+    publicSlug: 'demo-manuscript-jrny',
+    title: 'Journey manuscript',
+    workType: 'manuscript',
+    creatorLabel: 'Unknown scribe'
+  });
+  assert.equal(rightsWork.legal_ownership_claimed, false);
+  assert.match(rightsWork.work_id, /^rgt-wrk-/);
+  const replayedRightsWork = await registerMemberRightsWork(DB, ownerReady, {
+    requestId: 'journey-rgt-wrk-0000001',
+    publicSlug: 'demo-manuscript-jrny',
+    title: 'Journey manuscript',
+    workType: 'manuscript',
+    creatorLabel: 'Unknown scribe'
+  });
+  assert.equal(replayedRightsWork.idempotent, true);
+  const rightsWorkDetail = await getMemberRightsWork(DB, buyer, rightsWork.work_id);
+  assert.equal(rightsWorkDetail.creator_label, 'Unknown scribe');
+  assert.equal('creator_label' in (await listMemberRightsWorks(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => assertMemberRightsOwnership(DB, ownerReady, {
+      requestId: 'journey-rgt-own-0000002',
+      workId: rightsWork.work_id,
+      candidateOwnerLabel: 'Diocese demo',
+      rightType: 'reproduction',
+      basisSummary: 'Candidate chain of custody.',
+      legalOwnershipClaimed: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => assertMemberRightsOwnership(DB, buyer, {
+      requestId: 'journey-rgt-own-0000003',
+      workId: rightsWork.work_id,
+      candidateOwnerLabel: 'Diocese demo',
+      rightType: 'reproduction',
+      basisSummary: 'Candidate chain of custody.'
+    }),
+    (error) => error.status === 403
+  );
+  const rightsAssertion = await assertMemberRightsOwnership(DB, ownerReady, {
+    requestId: 'journey-rgt-own-0000001',
+    workId: rightsWork.work_id,
+    candidateOwnerLabel: 'Diocese demo',
+    rightType: 'reproduction',
+    basisSummary: 'Candidate chain of custody.'
+  });
+  assert.equal(rightsAssertion.legal_ownership_claimed, false);
+  const rightsAssertionDetail = await getMemberRightsAssertion(DB, buyer, rightsAssertion.assertion_id);
+  assert.equal(rightsAssertionDetail.basis_summary.includes('custody'), true);
+  assert.equal('basis_summary' in (await listMemberRightsAssertions(DB, buyer)).items[0], false);
+  const rightsEvidence = await addMemberRightsEvidence(DB, ownerReady, {
+    requestId: 'journey-rgt-evd-0000001',
+    assertionId: rightsAssertion.assertion_id,
+    evidenceSummary: 'Catalog card cites diocesan holding.',
+    sourceCitation: 'Archive register folio 12.',
+    reliabilityNote: 'Secondary catalog note.'
+  });
+  const rightsEvidenceDetail = await getMemberRightsEvidence(DB, buyer, rightsEvidence.evidence_id);
+  assert.equal(rightsEvidenceDetail.evidence_summary.includes('Catalog'), true);
+  assert.equal('evidence_summary' in (await listMemberRightsEvidence(DB, buyer)).items[0], false);
+  const rightsReviewed = await reviewMemberRightsAssertion(DB, ownerReady, {
+    requestId: 'journey-rgt-rev-0000001',
+    assertionId: rightsAssertion.assertion_id,
+    status: 'DISPUTED'
+  });
+  assert.equal(rightsReviewed.status, 'DISPUTED');
+  await assert.rejects(
+    () => openMemberRightsPermission(DB, buyer, {
+      requestId: 'journey-rgt-prm-0000002',
+      workId: rightsWork.work_id,
+      intendedUseSummary: 'Exhibit a facsimile in a parish hall.',
+      territoryLabel: 'US-NY',
+      termLabel: 'one-time',
+      mediaLabel: 'print',
+      audienceLabel: 'parish'
+    }),
+    (error) => error.status === 403
+  );
+  const rightsPermission = await openMemberRightsPermission(DB, ownerReady, {
+    requestId: 'journey-rgt-prm-0000001',
+    workId: rightsWork.work_id,
+    intendedUseSummary: 'Exhibit a facsimile in a parish hall.',
+    territoryLabel: 'US-NY',
+    termLabel: 'one-time',
+    mediaLabel: 'print',
+    audienceLabel: 'parish'
+  });
+  assert.equal(rightsPermission.status, 'SUBMITTED');
+  assert.equal(rightsPermission.live_email, false);
+  const rightsPermissionDetail = await getMemberRightsPermission(DB, buyer, rightsPermission.permission_request_id);
+  assert.equal(rightsPermissionDetail.intended_use_summary.includes('facsimile'), true);
+  assert.equal('intended_use_summary' in (await listMemberRightsPermissions(DB, buyer)).items[0], false);
+  const rightsMessage = await addMemberRightsMessage(DB, ownerReady, {
+    requestId: 'journey-rgt-msg-0000001',
+    permissionRequestId: rightsPermission.permission_request_id,
+    messageSummary: 'Please confirm the exhibit date.'
+  });
+  const rightsMessageDetail = await getMemberRightsMessage(DB, buyer, rightsMessage.message_id);
+  assert.equal(rightsMessageDetail.message_summary.includes('exhibit'), true);
+  assert.equal('message_summary' in (await listMemberRightsMessages(DB, buyer)).items[0], false);
+  const rightsDecided = await decideMemberRightsPermission(DB, ownerReady, {
+    requestId: 'journey-rgt-dec-0000001',
+    permissionRequestId: rightsPermission.permission_request_id,
+    status: 'GRANTED'
+  });
+  assert.equal(rightsDecided.status, 'GRANTED');
+  const rightsLicense = await registerMemberRightsLicense(DB, ownerReady, {
+    requestId: 'journey-rgt-lic-0000001',
+    workId: rightsWork.work_id,
+    title: 'Parish exhibit license',
+    partyLabel: 'Demo parish'
+  });
+  assert.equal(rightsLicense.status, 'ACTIVE');
+  const rightsLicenseDetail = await getMemberRightsLicense(DB, buyer, rightsLicense.license_id);
+  assert.equal(rightsLicenseDetail.party_label, 'Demo parish');
+  assert.equal('party_label' in (await listMemberRightsLicenses(DB, buyer)).items[0], false);
+  const rightsTerm = await addMemberRightsTerm(DB, ownerReady, {
+    requestId: 'journey-rgt-trm-0000001',
+    licenseId: rightsLicense.license_id,
+    termSummary: 'One-time parish exhibit of a facsimile.',
+    restrictionClass: 'ALLOWED',
+    clauseCitation: 'Clause 1.a'
+  });
+  const rightsTermDetail = await getMemberRightsTerm(DB, buyer, rightsTerm.term_id);
+  assert.equal(rightsTermDetail.term_summary.includes('facsimile'), true);
+  assert.equal('term_summary' in (await listMemberRightsTerms(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => runMemberRightsCheck(DB, ownerReady, {
+      requestId: 'journey-rgt-chk-0000002',
+      licenseId: rightsLicense.license_id,
+      proposedUseSummary: 'Exhibit a facsimile once.',
+      legalGuarantee: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => runMemberRightsCheck(DB, buyer, {
+      requestId: 'journey-rgt-chk-0000003',
+      licenseId: rightsLicense.license_id,
+      proposedUseSummary: 'Exhibit a facsimile once.'
+    }),
+    (error) => error.status === 403
+  );
+  const rightsCheck = await runMemberRightsCheck(DB, ownerReady, {
+    requestId: 'journey-rgt-chk-0000001',
+    licenseId: rightsLicense.license_id,
+    proposedUseSummary: 'Exhibit a facsimile once.'
+  });
+  assert.equal(rightsCheck.legal_guarantee, false);
+  assert.equal(rightsCheck.result_status, 'ALLOWED');
+  const replayedRightsCheck = await runMemberRightsCheck(DB, ownerReady, {
+    requestId: 'journey-rgt-chk-0000001',
+    licenseId: rightsLicense.license_id,
+    proposedUseSummary: 'Exhibit a facsimile once.'
+  });
+  assert.equal(replayedRightsCheck.idempotent, true);
+  const rightsCheckDetail = await getMemberRightsCheck(DB, buyer, rightsCheck.use_check_id);
+  assert.equal(rightsCheckDetail.proposed_use_summary.includes('facsimile'), true);
+  assert.equal('proposed_use_summary' in (await listMemberRightsChecks(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => registerMemberRightsWork(DB, ownerReady, {
+      requestId: 'journey-rgt-wrk-0000008',
+      publicSlug: 'photo-refused-work',
+      title: 'Photos are refused.',
+      workType: 'manuscript',
+      creatorLabel: 'Unknown scribe',
+      photo: 'work.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => registerMemberRightsWork(DB, ownerReady, {
+      requestId: 'journey-rgt-wrk-0000009',
+      publicSlug: 'hebrew-refused-work',
+      title: 'Hebrew storefront is refused.',
+      workType: 'manuscript',
+      creatorLabel: 'Unknown scribe',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => registerMemberRightsWork(DB, ownerReady, {
+      requestId: 'journey-rgt-wrk-0000010',
+      publicSlug: 'autonomy-refused-work',
+      title: 'Autonomous theology is refused.',
+      workType: 'manuscript',
+      creatorLabel: 'Unknown scribe',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberRightsWork(DB, buyer, 'rgt-wrk-missing-work-000002'),
     (error) => error.status === 404
   );
 });

@@ -480,6 +480,32 @@ import {
   openMemberCurialMatter,
   publishMemberCurialPrecedent,
   resolveMemberCurialFinding,
+  addMemberRightsEvidence,
+  addMemberRightsMessage,
+  addMemberRightsTerm,
+  assertMemberRightsOwnership,
+  decideMemberRightsPermission,
+  getMemberRightsAssertion,
+  getMemberRightsCheck,
+  getMemberRightsEvidence,
+  getMemberRightsLicense,
+  getMemberRightsMessage,
+  getMemberRightsPermission,
+  getMemberRightsTerm,
+  getMemberRightsWork,
+  listMemberRightsAssertions,
+  listMemberRightsChecks,
+  listMemberRightsEvidence,
+  listMemberRightsLicenses,
+  listMemberRightsMessages,
+  listMemberRightsPermissions,
+  listMemberRightsTerms,
+  listMemberRightsWorks,
+  openMemberRightsPermission,
+  registerMemberRightsLicense,
+  registerMemberRightsWork,
+  reviewMemberRightsAssertion,
+  runMemberRightsCheck,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -862,7 +888,25 @@ const MEMBER_PATHS = new Set([
   '/api/app/curial-drafting/precedent',
   '/api/app/curial-drafting/findings',
   '/api/app/curial-drafting/finding',
-  '/api/app/curial-drafting/resolve'
+  '/api/app/curial-drafting/resolve',
+  '/api/app/archive-rights/works',
+  '/api/app/archive-rights/work',
+  '/api/app/archive-rights/assertions',
+  '/api/app/archive-rights/assertion',
+  '/api/app/archive-rights/evidence',
+  '/api/app/archive-rights/record',
+  '/api/app/archive-rights/review',
+  '/api/app/archive-rights/permissions',
+  '/api/app/archive-rights/permission',
+  '/api/app/archive-rights/messages',
+  '/api/app/archive-rights/message',
+  '/api/app/archive-rights/decide',
+  '/api/app/archive-rights/licenses',
+  '/api/app/archive-rights/license',
+  '/api/app/archive-rights/terms',
+  '/api/app/archive-rights/term',
+  '/api/app/archive-rights/checks',
+  '/api/app/archive-rights/check'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1082,7 +1126,15 @@ const SEARCH_PATHS = new Set([
   '/api/app/curial-drafting/revision',
   '/api/app/curial-drafting/precedents',
   '/api/app/curial-drafting/precedent',
-  '/api/app/curial-drafting/finding'
+  '/api/app/curial-drafting/finding',
+  '/api/app/archive-rights/work',
+  '/api/app/archive-rights/assertion',
+  '/api/app/archive-rights/record',
+  '/api/app/archive-rights/permission',
+  '/api/app/archive-rights/message',
+  '/api/app/archive-rights/license',
+  '/api/app/archive-rights/term',
+  '/api/app/archive-rights/check'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1239,7 +1291,15 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/curial-drafting/revision',
   '/api/app/curial-drafting/precedents',
   '/api/app/curial-drafting/precedent',
-  '/api/app/curial-drafting/finding'
+  '/api/app/curial-drafting/finding',
+  '/api/app/archive-rights/work',
+  '/api/app/archive-rights/assertion',
+  '/api/app/archive-rights/record',
+  '/api/app/archive-rights/permission',
+  '/api/app/archive-rights/message',
+  '/api/app/archive-rights/license',
+  '/api/app/archive-rights/term',
+  '/api/app/archive-rights/check'
 ]);
 
 function equalSecret(provided, expected) {
@@ -6788,6 +6848,221 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id, findingId: body.finding_id, status: body.status,
       autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/works') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberRightsWorks(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/work') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberRightsWork(
+      env.DB, principal, url.searchParams.get('work_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-rights/works') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberRightsWork(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      workType: body.work_type, creatorLabel: body.creator_label, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/assertions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberRightsAssertions(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/assertion') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberRightsAssertion(
+      env.DB, principal, url.searchParams.get('assertion_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-rights/assertions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await assertMemberRightsOwnership(env.DB, principal, {
+      requestId: body.request_id, workId: body.work_id, candidateOwnerLabel: body.candidate_owner_label,
+      rightType: body.right_type, basisSummary: body.basis_summary,
+      legalOwnershipClaimed: body.legal_ownership_claimed, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/evidence') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberRightsEvidence(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/record') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberRightsEvidence(
+      env.DB, principal, url.searchParams.get('evidence_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-rights/evidence') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberRightsEvidence(env.DB, principal, {
+      requestId: body.request_id, assertionId: body.assertion_id, evidenceSummary: body.evidence_summary,
+      sourceCitation: body.source_citation, reliabilityNote: body.reliability_note,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-rights/review') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reviewMemberRightsAssertion(env.DB, principal, {
+      requestId: body.request_id, assertionId: body.assertion_id, status: body.status,
+      legalOwnershipClaimed: body.legal_ownership_claimed, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/permissions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberRightsPermissions(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/permission') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberRightsPermission(
+      env.DB, principal, url.searchParams.get('permission_request_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-rights/permissions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberRightsPermission(env.DB, principal, {
+      requestId: body.request_id, workId: body.work_id, intendedUseSummary: body.intended_use_summary,
+      territoryLabel: body.territory_label, termLabel: body.term_label, mediaLabel: body.media_label,
+      audienceLabel: body.audience_label, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/messages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberRightsMessages(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/message') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberRightsMessage(
+      env.DB, principal, url.searchParams.get('message_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-rights/messages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberRightsMessage(env.DB, principal, {
+      requestId: body.request_id, permissionRequestId: body.permission_request_id,
+      messageSummary: body.message_summary, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-rights/decide') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await decideMemberRightsPermission(env.DB, principal, {
+      requestId: body.request_id, permissionRequestId: body.permission_request_id,
+      status: body.status, autonomous: body.autonomous, photo: body.photo, image: body.image,
+      file: body.file, object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/licenses') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberRightsLicenses(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/license') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberRightsLicense(
+      env.DB, principal, url.searchParams.get('license_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-rights/licenses') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await registerMemberRightsLicense(env.DB, principal, {
+      requestId: body.request_id, workId: body.work_id, title: body.title,
+      partyLabel: body.party_label, status: body.status, autonomous: body.autonomous,
+      photo: body.photo, image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/terms') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberRightsTerms(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/term') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberRightsTerm(
+      env.DB, principal, url.searchParams.get('term_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-rights/terms') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberRightsTerm(env.DB, principal, {
+      requestId: body.request_id, licenseId: body.license_id, termSummary: body.term_summary,
+      restrictionClass: body.restriction_class, clauseCitation: body.clause_citation,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/checks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberRightsChecks(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/check') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberRightsCheck(
+      env.DB, principal, url.searchParams.get('use_check_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/archive-rights/checks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await runMemberRightsCheck(env.DB, principal, {
+      requestId: body.request_id, licenseId: body.license_id, proposedUseSummary: body.proposed_use_summary,
+      legalGuarantee: body.legal_guarantee, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

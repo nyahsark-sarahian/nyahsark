@@ -252,16 +252,6 @@ export async function verifyVaultBackupManifest(database, input, actor) {
   ).bind(input.backupId).first();
   if (!backup) throw new HttpError(404, 'Vault backup not found');
   if (actor.subject !== actor.ownerSubject) await requireProjectMember(database, backup.project_id, actorSubject);
-  if (backup.verification_state === 'VERIFIED') {
-    return {
-      backup_id: backup.id,
-      project_id: backup.project_id,
-      manifest_ref: backup.manifest_ref,
-      object_count: Number(backup.object_count),
-      verification_state: 'VERIFIED',
-      idempotent: false
-    };
-  }
   const contentHash = await sha256Hex(JSON.stringify({
     format: 'nyahsark.vault-backup-verify.v1',
     backup_id: backup.id,
@@ -278,6 +268,7 @@ export async function verifyVaultBackupManifest(database, input, actor) {
   }));
   const replay = await priorCommand(database, input.requestId, requestHash);
   if (replay) return replay;
+  if (backup.verification_state !== 'RECORDED') throw new HttpError(409, 'Vault backup is not recorded');
   const commandId = `vault-archcmd-${(await sha256Hex(`${input.requestId}\nverify`)).slice(0, 32)}`;
   const result = {
     backup_id: backup.id,

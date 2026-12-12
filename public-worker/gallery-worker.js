@@ -211,8 +211,16 @@ function publicRoute(pathname, method) {
       '/api/app/vault/archive': ['GET'],
       '/api/app/vault/backups': ['GET', 'POST'],
       '/api/app/vault/backup': ['GET'],
+      '/api/app/vault/backups/verify': ['POST'],
       '/api/app/vault/approvals': ['GET', 'POST'],
       '/api/app/vault/approval': ['GET'],
+      '/api/app/vault/approvals/decide': ['POST'],
+      '/api/app/vault/search': ['GET'],
+      '/api/app/vault/search/index': ['POST'],
+      '/api/app/vault/search/hit': ['GET'],
+      '/api/app/vault/ip': ['GET'],
+      '/api/app/vault/ip/records': ['POST'],
+      '/api/app/vault/ip/record': ['GET'],
       '/api/app/vault/project': ['GET']
     };
     return memberMethods[pathname]?.includes(method) ? {kind: 'member-app'} : null;
@@ -806,6 +814,34 @@ function sanitizedMemberAppSearch(url) {
     if (!runId || params.getAll('run_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(runId)) return null;
     return `?run_id=${encodeURIComponent(runId)}`;
+  }
+  if (url.pathname === '/api/app/vault/search') {
+    const projectId = params.get('project_id');
+    const query = params.get('q');
+    if (!projectId || params.getAll('project_id').length !== 1) return null;
+    if (!query || params.getAll('q').length !== 1) return null;
+    if ([...params.keys()].length !== 2) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(projectId)) return null;
+    if (query.length < 1 || query.length > 80) return null;
+    return `?project_id=${encodeURIComponent(projectId)}&q=${encodeURIComponent(query)}`;
+  }
+  if (url.pathname === '/api/app/vault/search/hit') {
+    const searchId = params.get('search_id');
+    if (!searchId || params.getAll('search_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(searchId)) return null;
+    return `?search_id=${encodeURIComponent(searchId)}`;
+  }
+  if (url.pathname === '/api/app/vault/ip') {
+    const projectId = params.get('project_id');
+    if (!projectId || params.getAll('project_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(projectId)) return null;
+    return `?project_id=${encodeURIComponent(projectId)}`;
+  }
+  if (url.pathname === '/api/app/vault/ip/record') {
+    const recordId = params.get('record_id');
+    if (!recordId || params.getAll('record_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(recordId)) return null;
+    return `?record_id=${encodeURIComponent(recordId)}`;
   }
   if (url.pathname === '/api/app/family/rsvp' || url.pathname === '/api/app/family/reunions/rsvp') {
     const rsvpId = params.get('rsvp_id');

@@ -31,8 +31,10 @@ import {createArtisanParticipantProfile} from './artisan-participant-service.js'
 import {listVaultProjectsForSubject} from './vault-project-service.js';
 import {createVaultFolder, listVaultFolders} from './vault-folder-service.js';
 import {createVaultDocument, submitVaultDocumentVersion} from './vault-document-service.js';
-import {archiveVaultDocument, recordVaultBackupManifest, restoreVaultDocument} from './vault-archive-service.js';
-import {openVaultApprovalRun} from './vault-approval-service.js';
+import {archiveVaultDocument, recordVaultBackupManifest, restoreVaultDocument, verifyVaultBackupManifest} from './vault-archive-service.js';
+import {decideVaultApprovalRun, openVaultApprovalRun} from './vault-approval-service.js';
+import {indexVaultDocumentForSearch, searchVaultDocuments} from './vault-search-service.js';
+import {createVaultIpRecord} from './vault-ip-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -3069,6 +3071,11 @@ function mapMemberVaultApproval(item) {
     document_id: item.document_id,
     project_id: item.project_id,
     state: item.state,
+    ...(item.decision ? {
+      decision: item.decision,
+      reason: item.reason,
+      decision_id: item.decision_id
+    } : {}),
     self: true,
     faith_inferred: false,
     file_uploaded: false,
@@ -3128,6 +3135,198 @@ export async function openMemberVaultApproval(database, principal, input) {
   }, memberActor(principal));
   return {
     ...mapMemberVaultApproval(result),
+    idempotent: result.idempotent
+  };
+}
+
+export async function verifyMemberVaultBackup(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const backup = await getMemberVaultBackup(database, principal, input?.backupId);
+  const result = await verifyVaultBackupManifest(database, {
+    requestId: requestId(input?.requestId),
+    backupId: backup.backup_id
+  }, memberActor(principal));
+  return {
+    ...mapMemberVaultBackup(result),
+    idempotent: result.idempotent
+  };
+}
+
+export async function decideMemberVaultApproval(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const run = await getMemberVaultApproval(database, principal, input?.runId);
+  const result = await decideVaultApprovalRun(database, {
+    requestId: requestId(input?.requestId),
+    runId: run.run_id,
+    decision: input?.decision,
+    reason: input?.reason
+  }, memberActor(principal));
+  return {
+    ...mapMemberVaultApproval(result),
+    idempotent: result.idempotent
+  };
+}
+
+function mapMemberVaultSearch(item) {
+  return {
+    search_id: item.search_id,
+    document_id: item.document_id,
+    project_id: item.project_id,
+    title_norm: item.title_norm,
+    index_ref: item.index_ref,
+    self: true,
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false
+  };
+}
+
+export async function listMemberVaultSearch(database, principal, projectId, query) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const wanted = idValue(projectId, 'Project');
+  const listed = await listMemberVault(database, principal);
+  const project = (listed.items || []).find((item) => item.project_id === wanted);
+  if (!project) fail(404, 'Vault project not found');
+  const found = await searchVaultDocuments(database, wanted, query, memberActor(principal));
+  const items = (found.items || []).map((item) => mapMemberVaultSearch({
+    ...item,
+    project_id: wanted
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    project_id: wanted,
+    query: found.query,
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    items
+  };
+}
+
+export async function getMemberVaultSearchHit(database, principal, searchId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const wanted = idValue(searchId, 'Search');
+  const listed = await listMemberVault(database, principal);
+  for (const project of (listed.items || []).slice(0, 20)) {
+    const row = await database.prepare(
+      `SELECT id,project_id,document_id,title_norm,index_ref
+       FROM vault_search_documents WHERE id=? AND project_id=? AND status='ACTIVE'`
+    ).bind(wanted, project.project_id).first();
+    if (row) {
+      return {
+        state: 'ready',
+        ...mapMemberVaultSearch({
+          search_id: row.id,
+          project_id: row.project_id,
+          document_id: row.document_id,
+          title_norm: row.title_norm,
+          index_ref: row.index_ref
+        })
+      };
+    }
+  }
+  fail(404, 'Vault search hit not found');
+}
+
+export async function indexMemberVaultSearch(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const document = await getMemberVaultDocument(database, principal, input?.documentId);
+  const result = await indexVaultDocumentForSearch(database, {
+    requestId: requestId(input?.requestId),
+    documentId: document.document_id
+  }, memberActor(principal));
+  return {
+    ...mapMemberVaultSearch(result),
+    idempotent: result.idempotent
+  };
+}
+
+function mapMemberVaultIp(item) {
+  return {
+    record_id: item.record_id,
+    document_id: item.document_id,
+    project_id: item.project_id,
+    ip_type: item.ip_type,
+    jurisdiction: item.jurisdiction,
+    evidence_ref: item.evidence_ref,
+    status: item.status,
+    self: true,
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false
+  };
+}
+
+export async function listMemberVaultIpRecords(database, principal, projectId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const wanted = idValue(projectId, 'Project');
+  const listed = await listMemberVault(database, principal);
+  const project = (listed.items || []).find((item) => item.project_id === wanted);
+  if (!project) fail(404, 'Vault project not found');
+  const rows = await database.prepare(
+    `SELECT id,project_id,document_id,ip_type,jurisdiction,status,evidence_ref
+     FROM vault_ip_records WHERE project_id=? AND status IN ('ACTIVE','RESTRICTED')
+     ORDER BY created_at DESC,id ASC LIMIT 20`
+  ).bind(wanted).all();
+  const items = [];
+  for (const row of rows?.results ?? rows ?? []) {
+    items.push(mapMemberVaultIp({
+      record_id: row.id,
+      project_id: row.project_id,
+      document_id: row.document_id,
+      ip_type: row.ip_type,
+      jurisdiction: row.jurisdiction,
+      status: row.status,
+      evidence_ref: row.evidence_ref
+    }));
+  }
+  return {
+    state: items.length ? 'ready' : 'empty',
+    project_id: wanted,
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    items
+  };
+}
+
+export async function getMemberVaultIpRecord(database, principal, recordId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const wanted = idValue(recordId, 'IP record');
+  const listed = await listMemberVault(database, principal);
+  for (const project of (listed.items || []).slice(0, 20)) {
+    const listedIp = await listMemberVaultIpRecords(database, principal, project.project_id);
+    const found = (listedIp.items || []).find((item) => item.record_id === wanted);
+    if (found) {
+      return {
+        state: 'ready',
+        ...found
+      };
+    }
+  }
+  fail(404, 'Vault IP record not found');
+}
+
+export async function createMemberVaultIpRecord(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:vault:read');
+  const document = await getMemberVaultDocument(database, principal, input?.documentId);
+  const result = await createVaultIpRecord(database, {
+    requestId: requestId(input?.requestId),
+    documentId: document.document_id,
+    ipType: input?.ipType,
+    evidenceRef: input?.evidenceRef,
+    jurisdiction: input?.jurisdiction
+  }, memberActor(principal));
+  return {
+    ...mapMemberVaultIp(result),
     idempotent: result.idempotent
   };
 }

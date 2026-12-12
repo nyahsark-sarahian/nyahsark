@@ -39,11 +39,19 @@ import {
   createMemberVaultDocument,
   getMemberVaultApproval,
   getMemberVaultBackup,
+  getMemberVaultIpRecord,
+  getMemberVaultSearchHit,
+  indexMemberVaultSearch,
   listMemberVaultApprovals,
   listMemberVaultBackups,
+  listMemberVaultIpRecords,
+  listMemberVaultSearch,
   openMemberVaultApproval,
   recordMemberVaultBackup,
   restoreMemberVaultDocument,
+  createMemberVaultIpRecord,
+  decideMemberVaultApproval,
+  verifyMemberVaultBackup,
   createMemberVaultFolder,
   submitMemberArtisanAssessment,
   submitMemberVaultDocumentVersion,
@@ -2004,6 +2012,54 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
     (error) => error.status === 404
   );
   await assert.rejects(
+    () => decideMemberVaultApproval(DB, contributor, {
+      requestId: 'journey-vault-decide-0003',
+      runId: openedApproval.run_id,
+      decision: 'MAYBE',
+      reason: 'Sandbox decision'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => decideMemberVaultApproval(DB, contributor, {
+      requestId: 'journey-vault-decide-0004',
+      runId: openedApproval.run_id,
+      decision: 'APPROVED',
+      reason: ''
+    }),
+    (error) => error.status === 400
+  );
+  const decided = await decideMemberVaultApproval(DB, contributor, {
+    requestId: 'journey-vault-decide-0001',
+    runId: openedApproval.run_id,
+    decision: 'APPROVED',
+    reason: 'Sandbox decision'
+  });
+  assert.equal(decided.state, 'DECIDED');
+  assert.equal(decided.decision, 'APPROVED');
+  assert.equal(decided.file_uploaded, false);
+  assert.equal(decided.live_storage, false);
+  assert.equal(decided.self, true);
+  assert.equal('decided_by_subject' in decided, false);
+  const decidedDetail = await getMemberVaultApproval(DB, contributor, decided.run_id);
+  assert.equal(decidedDetail.state, 'DECIDED');
+  const replayedDecide = await decideMemberVaultApproval(DB, contributor, {
+    requestId: 'journey-vault-decide-0001',
+    runId: openedApproval.run_id,
+    decision: 'APPROVED',
+    reason: 'Sandbox decision'
+  });
+  assert.equal(replayedDecide.idempotent, true);
+  await assert.rejects(
+    () => decideMemberVaultApproval(DB, contributor, {
+      requestId: 'journey-vault-decide-0002',
+      runId: openedApproval.run_id,
+      decision: 'REJECTED',
+      reason: 'Second decision'
+    }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
     () => archiveMemberVaultDocument(DB, contributor, {
       requestId: 'journey-vault-archive-0003',
       documentId: document.document_id,
@@ -2106,6 +2162,104 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberVaultBackup(DB, contributor, 'vault-bak-missing-backup-0001'),
+    (error) => error.status === 404
+  );
+  const verified = await verifyMemberVaultBackup(DB, contributor, {
+    requestId: 'journey-vault-verify-0001',
+    backupId: backup.backup_id
+  });
+  assert.equal(verified.verification_state, 'VERIFIED');
+  assert.equal(verified.file_uploaded, false);
+  assert.equal(verified.live_storage, false);
+  const verifiedDetail = await getMemberVaultBackup(DB, contributor, verified.backup_id);
+  assert.equal(verifiedDetail.verification_state, 'VERIFIED');
+  const replayedVerify = await verifyMemberVaultBackup(DB, contributor, {
+    requestId: 'journey-vault-verify-0001',
+    backupId: backup.backup_id
+  });
+  assert.equal(replayedVerify.idempotent, true);
+  await assert.rejects(
+    () => verifyMemberVaultBackup(DB, contributor, {
+      requestId: 'journey-vault-verify-0002',
+      backupId: backup.backup_id
+    }),
+    (error) => error.status === 409
+  );
+  const vacantSearch = await listMemberVaultSearch(DB, contributor, projectId, 'private');
+  assert.equal(vacantSearch.state, 'empty');
+  const indexed = await indexMemberVaultSearch(DB, contributor, {
+    requestId: 'journey-vault-index-0001',
+    documentId: document.document_id
+  });
+  assert.equal(indexed.title_norm, 'private notes');
+  assert.equal(indexed.file_uploaded, false);
+  assert.equal(indexed.live_storage, false);
+  assert.equal('content_hash' in indexed, false);
+  const searchHit = await getMemberVaultSearchHit(DB, contributor, indexed.search_id);
+  assert.equal(searchHit.title_norm, 'private notes');
+  const foundSearch = await listMemberVaultSearch(DB, contributor, projectId, 'private');
+  assert.equal(foundSearch.state, 'ready');
+  assert.equal(foundSearch.items[0].search_id, indexed.search_id);
+  const replayedIndex = await indexMemberVaultSearch(DB, contributor, {
+    requestId: 'journey-vault-index-0001',
+    documentId: document.document_id
+  });
+  assert.equal(replayedIndex.idempotent, true);
+  await assert.rejects(
+    () => listMemberVaultSearch(DB, contributor, projectId, ''),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberVaultSearchHit(DB, contributor, 'vault-search-missing-hit-0001'),
+    (error) => error.status === 404
+  );
+  const vacantIp = await listMemberVaultIpRecords(DB, contributor, projectId);
+  assert.equal(vacantIp.state, 'empty');
+  await assert.rejects(
+    () => createMemberVaultIpRecord(DB, contributor, {
+      requestId: 'journey-vault-ip-0003',
+      documentId: document.document_id,
+      ipType: 'NOT_A_TYPE',
+      evidenceRef: 'sandbox-ip-ref-0001'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => createMemberVaultIpRecord(DB, contributor, {
+      requestId: 'journey-vault-ip-0004',
+      documentId: document.document_id,
+      ipType: 'TECHNICAL_DOC',
+      evidenceRef: 'short'
+    }),
+    (error) => error.status === 400
+  );
+  const ipRecord = await createMemberVaultIpRecord(DB, contributor, {
+    requestId: 'journey-vault-ip-0001',
+    documentId: document.document_id,
+    ipType: 'TECHNICAL_DOC',
+    evidenceRef: 'sandbox-ip-ref-0001'
+  });
+  assert.equal(ipRecord.status, 'RESTRICTED');
+  assert.equal(ipRecord.evidence_ref, 'sandbox-ip-ref-0001');
+  assert.equal(ipRecord.file_uploaded, false);
+  assert.equal(ipRecord.live_storage, false);
+  assert.equal(ipRecord.self, true);
+  assert.equal('custodian_subject' in ipRecord, false);
+  assert.equal('content_hash' in ipRecord, false);
+  const ipDetail = await getMemberVaultIpRecord(DB, contributor, ipRecord.record_id);
+  assert.equal(ipDetail.evidence_ref, 'sandbox-ip-ref-0001');
+  const listedIp = await listMemberVaultIpRecords(DB, contributor, projectId);
+  assert.equal(listedIp.state, 'ready');
+  assert.equal(listedIp.items[0].record_id, ipRecord.record_id);
+  const replayedIp = await createMemberVaultIpRecord(DB, contributor, {
+    requestId: 'journey-vault-ip-0001',
+    documentId: document.document_id,
+    ipType: 'TECHNICAL_DOC',
+    evidenceRef: 'sandbox-ip-ref-0001'
+  });
+  assert.equal(replayedIp.idempotent, true);
+  await assert.rejects(
+    () => getMemberVaultIpRecord(DB, contributor, 'vault-ip-missing-record-00001'),
     (error) => error.status === 404
   );
   await assert.rejects(() => listMemberVault(DB, buyer), (error) => error.status === 403);

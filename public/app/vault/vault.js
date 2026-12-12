@@ -31,9 +31,20 @@ function bindProjects(items) {
   if (restoreForm && !visible) restoreForm.hidden = true;
   const backupForm = document.getElementById('backup-form');
   if (backupForm) backupForm.hidden = !visible;
+  const searchForm = document.getElementById('search-form');
+  if (searchForm) searchForm.hidden = !visible;
+  const indexForm = document.getElementById('index-form');
+  if (indexForm && !visible) indexForm.hidden = true;
+  const ipForm = document.getElementById('ip-form');
+  if (ipForm && !visible) ipForm.hidden = true;
+  const verifyForm = document.getElementById('verify-form');
+  if (verifyForm && !visible) verifyForm.hidden = true;
+  const decideForm = document.getElementById('decide-form');
+  if (decideForm && !visible) decideForm.hidden = true;
   fillSelect(folderForm?.elements.project_id, projects, 'project_id', 'display_name');
   fillSelect(documentForm?.elements.project_id, projects, 'project_id', 'display_name');
   fillSelect(backupForm?.elements.project_id, projects, 'project_id', 'display_name');
+  fillSelect(searchForm?.elements.project_id, projects, 'project_id', 'display_name');
   const folders = projects.flatMap((project) => (project.folders || []).map((folder) => ({
     folder_id: folder.folder_id,
     display_name: `${project.display_name}: ${folder.display_name}`
@@ -105,6 +116,8 @@ async function openDocument(documentId) {
   bindSubmit(detail.payload);
   bindArchive(detail.payload);
   bindApprove(detail.payload);
+  bindIndex(detail.payload);
+  bindIp(detail.payload);
   await openVersions(documentId);
 }
 
@@ -282,6 +295,7 @@ async function openApproval(runId) {
     'ready',
     `${detail.payload.state}. No file is uploaded. Live storage is off.`
   );
+  bindDecide(detail.payload);
 }
 
 async function loadBackupList() {
@@ -319,6 +333,119 @@ async function openBackup(backupId) {
     panel,
     'ready',
     `${detail.payload.verification_state}: ${detail.payload.manifest_ref} (${detail.payload.object_count}). No file is uploaded. Live storage is off.`
+  );
+  bindVerify(detail.payload);
+}
+
+function bindDecide(approval) {
+  const form = document.getElementById('decide-form');
+  if (!form) return;
+  form.hidden = approval?.state !== 'OPEN';
+  const field = form.elements.namedItem('run_id');
+  if (field && approval?.run_id) field.value = approval.run_id;
+}
+
+function bindVerify(backup) {
+  const form = document.getElementById('verify-form');
+  if (!form) return;
+  form.hidden = backup?.verification_state !== 'RECORDED';
+  const field = form.elements.namedItem('backup_id');
+  if (field && backup?.backup_id) field.value = backup.backup_id;
+}
+
+function bindIndex(document) {
+  const form = document.getElementById('index-form');
+  if (!form) return;
+  form.hidden = !document?.document_id;
+  const field = form.elements.namedItem('document_id');
+  if (field) field.value = document.document_id;
+}
+
+function bindIp(document) {
+  const form = document.getElementById('ip-form');
+  if (!form) return;
+  form.hidden = !document?.document_id;
+  const field = form.elements.namedItem('document_id');
+  if (field) field.value = document.document_id;
+}
+
+async function runSearch(projectId, query) {
+  const panel = document.getElementById('search-result');
+  paintSurface(panel, 'loading', 'Searching vault titles…');
+  const listed = await authorizedJson(
+    `/api/app/vault/search?project_id=${encodeURIComponent(projectId)}&q=${encodeURIComponent(query)}`
+  );
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Vault search could not run.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  const notes = (listed.payload.items || []).map((item) => item.title_norm).join(', ');
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No vault search hits. No file is uploaded. Live storage is off.'
+      : `${notes}. No file is uploaded. Live storage is off.`
+  );
+}
+
+async function openSearchHit(searchId) {
+  const panel = document.getElementById('search-result');
+  paintSurface(panel, 'loading', 'Loading vault search hit…');
+  const detail = await authorizedJson(
+    `/api/app/vault/search/hit?search_id=${encodeURIComponent(searchId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Vault search hit could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title_norm}. No file is uploaded. Live storage is off.`
+  );
+}
+
+async function loadIpList(projectId) {
+  const panel = document.getElementById('ip-list');
+  paintSurface(panel, 'loading', 'Loading vault IP records…');
+  const listed = await authorizedJson(
+    `/api/app/vault/ip?project_id=${encodeURIComponent(projectId)}`
+  );
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Vault IP records could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  const notes = (listed.payload.items || []).map((item) => `${item.ip_type}: ${item.evidence_ref}`).join(', ');
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No vault IP records yet. No file is uploaded. Live storage is off.'
+      : `${notes}. No file is uploaded. Live storage is off.`
+  );
+}
+
+async function openIpRecord(recordId) {
+  const panel = document.getElementById('ip-result');
+  paintSurface(panel, 'loading', 'Loading vault IP record…');
+  const detail = await authorizedJson(
+    `/api/app/vault/ip/record?record_id=${encodeURIComponent(recordId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Vault IP record could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.ip_type}: ${detail.payload.evidence_ref}. No file is uploaded. Live storage is off.`
   );
 }
 
@@ -484,6 +611,7 @@ async function loadVault() {
   if (firstProject) {
     await loadFolderList(firstProject);
     await loadDocumentList(firstProject);
+    await loadIpList(firstProject);
   }
   await loadArchiveList();
   await loadApprovalList();
@@ -493,6 +621,8 @@ async function loadVault() {
     await openProject(params.get('project_id'));
     await loadFolderList(params.get('project_id'));
     await loadDocumentList(params.get('project_id'));
+    await loadIpList(params.get('project_id'));
+    if (params.get('q')) await runSearch(params.get('project_id'), params.get('q'));
   }
   if (params.get('folder_id')) await openFolder(params.get('folder_id'));
   if (params.get('document_id')) await openDocument(params.get('document_id'));
@@ -500,6 +630,8 @@ async function loadVault() {
   if (params.get('archive_id')) await openArchive(params.get('archive_id'));
   if (params.get('run_id')) await openApproval(params.get('run_id'));
   if (params.get('backup_id')) await openBackup(params.get('backup_id'));
+  if (params.get('search_id')) await openSearchHit(params.get('search_id'));
+  if (params.get('record_id')) await openIpRecord(params.get('record_id'));
 }
 
 documentForm?.addEventListener('submit', async (event) => {
@@ -603,6 +735,121 @@ document.getElementById('backup-form')?.addEventListener('submit', async (event)
     }
     await loadBackupList();
     if (payload.backup_id) await openBackup(payload.backup_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('verify-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/vault/backups/verify', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('vault-verify'),
+        backup_id: form.elements.namedItem('backup_id').value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('backup-result'), 'error', payload?.error || 'The backup could not be verified.');
+      return;
+    }
+    await loadBackupList();
+    if (payload.backup_id) await openBackup(payload.backup_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('decide-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/vault/approvals/decide', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('vault-decide'),
+        run_id: form.elements.namedItem('run_id').value,
+        decision: form.elements.namedItem('decision').value,
+        reason: form.elements.namedItem('reason').value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('approval-result'), 'error', payload?.error || 'The approval decision could not be saved.');
+      return;
+    }
+    await loadApprovalList();
+    if (payload.run_id) await openApproval(payload.run_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('search-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await runSearch(form.elements.namedItem('project_id').value, form.elements.namedItem('q').value);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('index-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/vault/search/index', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('vault-index'),
+        document_id: form.elements.namedItem('document_id').value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('search-result'), 'error', payload?.error || 'The title could not be indexed.');
+      return;
+    }
+    if (payload.search_id) await openSearchHit(payload.search_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('ip-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/vault/ip/records', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('vault-ip'),
+        document_id: form.elements.namedItem('document_id').value,
+        ip_type: form.elements.namedItem('ip_type').value,
+        evidence_ref: form.elements.namedItem('evidence_ref').value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('ip-result'), 'error', payload?.error || 'The IP metadata could not be saved.');
+      return;
+    }
+    if (payload.project_id) await loadIpList(payload.project_id);
+    if (payload.record_id) await openIpRecord(payload.record_id);
   } finally {
     button.disabled = false;
   }

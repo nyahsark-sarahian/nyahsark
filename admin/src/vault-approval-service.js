@@ -130,7 +130,6 @@ export async function decideVaultApprovalRun(database, input, actor) {
      FROM vault_approval_runs WHERE id=?`
   ).bind(input.runId).first();
   if (!run) throw new HttpError(404, 'Vault approval run not found');
-  if (run.state !== 'OPEN') throw new HttpError(409, 'Approval run is not open');
   if (actor.subject !== actor.ownerSubject) {
     if (decider !== run.assigned_reviewer_subject) throw new HttpError(403, 'Assigned reviewer authorization required');
     await requireProjectMember(database, run.project_id, decider);
@@ -156,6 +155,7 @@ export async function decideVaultApprovalRun(database, input, actor) {
     if (prior.request_hash !== requestHash) throw new HttpError(409, 'Vault approval decide retry conflicts with the original request');
     return {...JSON.parse(prior.result_json), idempotent: true};
   }
+  if (run.state !== 'OPEN') throw new HttpError(409, 'Approval run is not open');
   const decisionId = `vault-apd-${(await sha256Hex(input.requestId)).slice(0, 32)}`;
   const commandId = `vault-aprcmd-${(await sha256Hex(`${input.requestId}\ndecide`)).slice(0, 32)}`;
   const versionState = input.decision === 'APPROVED' ? 'APPROVED' : 'REJECTED';

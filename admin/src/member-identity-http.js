@@ -14,13 +14,21 @@ import {
   acceptMemberFamilyInvitation,
   addMemberCatholicCartLine,
   archiveMemberVaultDocument,
+  createMemberVaultIpRecord,
+  decideMemberVaultApproval,
   getMemberVaultApproval,
   getMemberVaultBackup,
+  getMemberVaultIpRecord,
+  getMemberVaultSearchHit,
+  indexMemberVaultSearch,
   listMemberVaultApprovals,
   listMemberVaultBackups,
+  listMemberVaultIpRecords,
+  listMemberVaultSearch,
   openMemberVaultApproval,
   recordMemberVaultBackup,
   restoreMemberVaultDocument,
+  verifyMemberVaultBackup,
   createMemberArtisanAssessment,
   createMemberArtisanHelpRequest,
   createMemberArtisanInstructionPack,
@@ -224,8 +232,16 @@ const MEMBER_PATHS = new Set([
   '/api/app/vault/archive',
   '/api/app/vault/backups',
   '/api/app/vault/backup',
+  '/api/app/vault/backups/verify',
   '/api/app/vault/approvals',
   '/api/app/vault/approval',
+  '/api/app/vault/approvals/decide',
+  '/api/app/vault/search',
+  '/api/app/vault/search/index',
+  '/api/app/vault/search/hit',
+  '/api/app/vault/ip',
+  '/api/app/vault/ip/records',
+  '/api/app/vault/ip/record',
   '/api/app/vault/project'
 ]);
 const SEARCH_PATHS = new Set([
@@ -290,6 +306,10 @@ const SEARCH_PATHS = new Set([
   '/api/app/vault/archive',
   '/api/app/vault/backup',
   '/api/app/vault/approval',
+  '/api/app/vault/search',
+  '/api/app/vault/search/hit',
+  '/api/app/vault/ip',
+  '/api/app/vault/ip/record',
   '/api/app/vault/project'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
@@ -1255,6 +1275,68 @@ async function dispatchMember(request, env, url) {
     const result = await openMemberVaultApproval(env.DB, principal, {
       requestId: body.request_id,
       documentId: body.document_id
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vault/backups/verify') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await verifyMemberVaultBackup(env.DB, principal, {
+      requestId: body.request_id,
+      backupId: body.backup_id
+    });
+    return publicJson(result, 200);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vault/approvals/decide') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await decideMemberVaultApproval(env.DB, principal, {
+      requestId: body.request_id,
+      runId: body.run_id,
+      decision: body.decision,
+      reason: body.reason
+    });
+    return publicJson(result, 200);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/search') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVaultSearch(
+      env.DB,
+      principal,
+      url.searchParams.get('project_id'),
+      url.searchParams.get('q')
+    ));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/search/hit') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVaultSearchHit(env.DB, principal, url.searchParams.get('search_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vault/search/index') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await indexMemberVaultSearch(env.DB, principal, {
+      requestId: body.request_id,
+      documentId: body.document_id
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/ip') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberVaultIpRecords(env.DB, principal, url.searchParams.get('project_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/ip/record') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberVaultIpRecord(env.DB, principal, url.searchParams.get('record_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/vault/ip/records') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberVaultIpRecord(env.DB, principal, {
+      requestId: body.request_id,
+      documentId: body.document_id,
+      ipType: body.ip_type,
+      evidenceRef: body.evidence_ref,
+      jurisdiction: body.jurisdiction
     });
     return publicJson(result, result.idempotent ? 200 : 201);
   }

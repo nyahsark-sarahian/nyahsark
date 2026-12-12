@@ -2141,6 +2141,82 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       document_id: document.payload.document_id
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-decide-0003',
+      run_id: openedApproval.payload.run_id,
+      decision: 'MAYBE',
+      reason: 'Sandbox decision'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-decide-0004',
+      run_id: openedApproval.payload.run_id,
+      decision: 'APPROVED',
+      reason: ''
+    }
+  })).response.status, 400);
+  const vaultDecided = await call(env, '/api/app/vault/approvals/decide', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-decide-0001',
+      run_id: openedApproval.payload.run_id,
+      decision: 'APPROVED',
+      reason: 'Sandbox decision'
+    }
+  });
+  assert.equal(vaultDecided.response.status, 200);
+  assert.equal(vaultDecided.payload.state, 'DECIDED');
+  assert.equal(vaultDecided.payload.decision, 'APPROVED');
+  assert.equal(vaultDecided.payload.file_uploaded, false);
+  assert.equal(vaultDecided.payload.live_storage, false);
+  assert.equal(vaultDecided.payload.self, true);
+  assert.equal('decided_by_subject' in vaultDecided.payload, false);
+  const vaultDecidedDetail = await call(
+    env,
+    `/api/app/vault/approval?run_id=${vaultDecided.payload.run_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(vaultDecidedDetail.response.status, 200);
+  assert.equal(vaultDecidedDetail.payload.state, 'DECIDED');
+  const replayedDecide = await call(env, '/api/app/vault/approvals/decide', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-decide-0001',
+      run_id: openedApproval.payload.run_id,
+      decision: 'APPROVED',
+      reason: 'Sandbox decision'
+    }
+  });
+  assert.equal(replayedDecide.response.status, 200);
+  assert.equal(replayedDecide.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-decide-0002',
+      run_id: openedApproval.payload.run_id,
+      decision: 'REJECTED',
+      reason: 'Second decision'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-decide-0005',
+      run_id: openedApproval.payload.run_id,
+      decision: 'APPROVED',
+      reason: 'Query decide'
+    }
+  })).response.status, 404);
   assert.equal((await call(env, '/api/app/vault/document/archive', {
     method: 'POST',
     token: contributor.token,
@@ -2316,6 +2392,189 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       project_id: vault.payload.items[0].project_id,
       manifest_ref: 'sandbox-manifest-0002',
       object_count: 0
+    }
+  })).response.status, 404);
+  const vaultVerified = await call(env, '/api/app/vault/backups/verify', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-verify-0001',
+      backup_id: backup.payload.backup_id
+    }
+  });
+  assert.equal(vaultVerified.response.status, 200);
+  assert.equal(vaultVerified.payload.verification_state, 'VERIFIED');
+  assert.equal(vaultVerified.payload.file_uploaded, false);
+  assert.equal(vaultVerified.payload.live_storage, false);
+  const vaultVerifiedDetail = await call(
+    env,
+    `/api/app/vault/backup?backup_id=${vaultVerified.payload.backup_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(vaultVerifiedDetail.response.status, 200);
+  assert.equal(vaultVerifiedDetail.payload.verification_state, 'VERIFIED');
+  const replayedVerify = await call(env, '/api/app/vault/backups/verify', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-verify-0001',
+      backup_id: backup.payload.backup_id
+    }
+  });
+  assert.equal(replayedVerify.response.status, 200);
+  assert.equal(replayedVerify.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/vault/backups/verify', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-verify-0002',
+      backup_id: backup.payload.backup_id
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-verify-0003',
+      backup_id: backup.payload.backup_id
+    }
+  })).response.status, 404);
+  const vacantSearch = await call(
+    env,
+    `/api/app/vault/search?project_id=${vault.payload.items[0].project_id}&q=notes`,
+    {token: contributor.token}
+  );
+  assert.equal(vacantSearch.response.status, 200);
+  assert.equal(vacantSearch.payload.state, 'empty');
+  const vaultIndexed = await call(env, '/api/app/vault/search/index', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-index-0001',
+      document_id: document.payload.document_id
+    }
+  });
+  assert.equal(vaultIndexed.response.status, 201);
+  assert.equal(vaultIndexed.payload.title_norm, 'http notes');
+  assert.equal(vaultIndexed.payload.file_uploaded, false);
+  assert.equal(vaultIndexed.payload.live_storage, false);
+  assert.equal('content_hash' in vaultIndexed.payload, false);
+  const vaultSearchHit = await call(
+    env,
+    `/api/app/vault/search/hit?search_id=${vaultIndexed.payload.search_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(vaultSearchHit.response.status, 200);
+  assert.equal(vaultSearchHit.payload.title_norm, 'http notes');
+  const foundSearch = await call(
+    env,
+    `/api/app/vault/search?project_id=${vault.payload.items[0].project_id}&q=notes`,
+    {token: contributor.token}
+  );
+  assert.equal(foundSearch.response.status, 200);
+  assert.equal(foundSearch.payload.state, 'ready');
+  const replayedIndex = await call(env, '/api/app/vault/search/index', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-index-0001',
+      document_id: document.payload.document_id
+    }
+  });
+  assert.equal(replayedIndex.response.status, 200);
+  assert.equal(replayedIndex.payload.idempotent, true);
+  assert.equal((await call(env, `/api/app/vault/search?project_id=${vault.payload.items[0].project_id}` , {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/search/hit', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/search/hit?search_id=vault-search-missing-hit-0001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/search/index?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-index-0002',
+      document_id: document.payload.document_id
+    }
+  })).response.status, 404);
+  const vacantIp = await call(
+    env,
+    `/api/app/vault/ip?project_id=${vault.payload.items[0].project_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(vacantIp.response.status, 200);
+  assert.equal(vacantIp.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-ip-0003',
+      document_id: document.payload.document_id,
+      ip_type: 'NOT_A_TYPE',
+      evidence_ref: 'sandbox-ip-ref-0001'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-ip-0004',
+      document_id: document.payload.document_id,
+      ip_type: 'TECHNICAL_DOC',
+      evidence_ref: 'short'
+    }
+  })).response.status, 400);
+  const vaultIpCreated = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-ip-0001',
+      document_id: document.payload.document_id,
+      ip_type: 'TECHNICAL_DOC',
+      evidence_ref: 'sandbox-ip-ref-0001'
+    }
+  });
+  assert.equal(vaultIpCreated.response.status, 201);
+  assert.equal(vaultIpCreated.payload.status, 'RESTRICTED');
+  assert.equal(vaultIpCreated.payload.evidence_ref, 'sandbox-ip-ref-0001');
+  assert.equal(vaultIpCreated.payload.file_uploaded, false);
+  assert.equal(vaultIpCreated.payload.live_storage, false);
+  assert.equal(vaultIpCreated.payload.self, true);
+  assert.equal('custodian_subject' in vaultIpCreated.payload, false);
+  const vaultIpDetail = await call(
+    env,
+    `/api/app/vault/ip/record?record_id=${vaultIpCreated.payload.record_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(vaultIpDetail.response.status, 200);
+  assert.equal(vaultIpDetail.payload.evidence_ref, 'sandbox-ip-ref-0001');
+  const listedIp = await call(
+    env,
+    `/api/app/vault/ip?project_id=${vault.payload.items[0].project_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(listedIp.response.status, 200);
+  assert.equal(listedIp.payload.state, 'ready');
+  const replayedIp = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-ip-0001',
+      document_id: document.payload.document_id,
+      ip_type: 'TECHNICAL_DOC',
+      evidence_ref: 'sandbox-ip-ref-0001'
+    }
+  });
+  assert.equal(replayedIp.response.status, 200);
+  assert.equal(replayedIp.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/vault/ip', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/ip/record', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/ip/record?record_id=vault-ip-missing-record-00001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/ip/records?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-vault-ip-0002',
+      document_id: document.payload.document_id,
+      ip_type: 'FIRMWARE',
+      evidence_ref: 'sandbox-ip-ref-0002'
     }
   })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');

@@ -88,6 +88,18 @@
       <h2>Backup</h2>
       <p id="backup-result-copy" data-surface-copy>No vault backup manifest is open. No file is uploaded. Live storage is off.</p>
     </section>
+    <section id="search-result" class="panel" data-state="empty">
+      <h2>Search</h2>
+      <p id="search-result-copy" data-surface-copy>No vault search hits. No file is uploaded. Live storage is off.</p>
+    </section>
+    <section id="ip-list" class="panel" data-state="empty">
+      <h2>IP records</h2>
+      <p id="ip-list-copy" data-surface-copy>No vault IP records are listed. No file is uploaded. Live storage is off.</p>
+    </section>
+    <section id="ip-result" class="panel" data-state="empty">
+      <h2>IP record</h2>
+      <p id="ip-result-copy" data-surface-copy>No vault IP record is open. No file is uploaded. Live storage is off.</p>
+    </section>
     <form id="archive-form" class="panel" hidden>
       <h2>Archive document metadata</h2>
       <p>Sandbox archive only. No file is uploaded. Live storage is off.</p>
@@ -117,6 +129,59 @@
         <input name="object_count" type="number" required min="0" max="1000000" step="1" value="0">
       </label>
       <button class="button" type="submit">Record manifest</button>
+    </form>
+    <form id="verify-form" class="panel" hidden>
+      <h2>Verify backup manifest</h2>
+      <p>Sandbox verification only. No file is uploaded. Live storage is off.</p>
+      <input name="backup_id" type="hidden">
+      <button class="button" type="submit">Verify manifest</button>
+    </form>
+    <form id="decide-form" class="panel" hidden>
+      <h2>Decide approval run</h2>
+      <p>Sandbox decision only. No file is uploaded. Live storage is off.</p>
+      <input name="run_id" type="hidden">
+      <label>Decision
+        <select name="decision" required>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+      </label>
+      <label>Reason
+        <input name="reason" type="text" required minlength="1" maxlength="400">
+      </label>
+      <button class="button" type="submit">Record decision</button>
+    </form>
+    <form id="search-form" class="panel" hidden>
+      <h2>Search indexed titles</h2>
+      <p>Title metadata only. No file is uploaded. Live storage is off.</p>
+      <label>Project<select name="project_id" required></select></label>
+      <label>Query
+        <input name="q" type="search" required minlength="1" maxlength="80">
+      </label>
+      <button class="button" type="submit">Search titles</button>
+    </form>
+    <form id="index-form" class="panel" hidden>
+      <h2>Index document title</h2>
+      <p>Sandbox title index only. No file is uploaded. Live storage is off.</p>
+      <input name="document_id" type="hidden">
+      <button class="button" type="submit">Index title</button>
+    </form>
+    <form id="ip-form" class="panel" hidden>
+      <h2>Record IP metadata</h2>
+      <p>Evidence reference text only. No file is uploaded. Live storage is off.</p>
+      <input name="document_id" type="hidden">
+      <label>Type
+        <select name="ip_type" required>
+          <option value="TECHNICAL_DOC">Technical documentation</option>
+          <option value="ENGINEERING_DESIGN">Engineering design</option>
+          <option value="FIRMWARE">Firmware</option>
+          <option value="OTHER_IP">Other IP</option>
+        </select>
+      </label>
+      <label>Evidence ref
+        <input name="evidence_ref" type="text" required minlength="8" maxlength="160">
+      </label>
+      <button class="button" type="submit">Save IP metadata</button>
     </form>
     <form id="document-form" class="panel" hidden>
       <h2>Add private document metadata</h2>

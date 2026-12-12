@@ -326,6 +326,23 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /Open approval run/);
   assert.match(vault, /\/api\/app\/vault\/approvals/);
   assert.match(vault, /\/api\/app\/vault\/approval/);
+  assert.match(vault, /verify-form/);
+  assert.match(vault, /Verify manifest/);
+  assert.match(vault, /\/api\/app\/vault\/backups\/verify/);
+  assert.match(vault, /decide-form/);
+  assert.match(vault, /Record decision/);
+  assert.match(vault, /\/api\/app\/vault\/approvals\/decide/);
+  assert.match(vault, /search-form/);
+  assert.match(vault, /Search titles/);
+  assert.match(vault, /\/api\/app\/vault\/search\/index/);
+  assert.match(vault, /\/api\/app\/vault\/search\/hit/);
+  assert.match(vault, /\/api\/app\/vault\/search/);
+  assert.match(vault, /index-form/);
+  assert.match(vault, /Index title/);
+  assert.match(vault, /ip-form/);
+  assert.match(vault, /Save IP metadata/);
+  assert.match(vault, /\/api\/app\/vault\/ip\/records/);
+  assert.match(vault, /\/api\/app\/vault\/ip\/record/);
   assert.match(vault, /Live storage is off/);
   assert.equal(/role['"]?\s*:/.test(js), false);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(site), false);
@@ -822,4 +839,74 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(vaultApprovalPost.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/backups/verify?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const vaultVerifyPost = await proxyPublicRequest(request('/api/app/vault/backups/verify', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(vaultVerifyPost.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/approvals/decide?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const vaultDecidePost = await proxyPublicRequest(request('/api/app/vault/approvals/decide', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(vaultDecidePost.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/search?foo=1'), env)).status, 404);
+  const vaultSearch = await proxyPublicRequest(
+    request('/api/app/vault/search?project_id=vault-prj-project-00000001&q=notes'),
+    env
+  );
+  assert.equal(vaultSearch.status, 200);
+  assert.equal(new URL(observed.url).search, '?project_id=vault-prj-project-00000001&q=notes');
+  const vaultSearchHit = await proxyPublicRequest(
+    request('/api/app/vault/search/hit?search_id=vault-search-hit-000000001'),
+    env
+  );
+  assert.equal(vaultSearchHit.status, 200);
+  assert.equal(new URL(observed.url).search, '?search_id=vault-search-hit-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/search/index?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const vaultIndexPost = await proxyPublicRequest(request('/api/app/vault/search/index', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(vaultIndexPost.status, 200);
+  const vaultIp = await proxyPublicRequest(
+    request('/api/app/vault/ip?project_id=vault-prj-project-00000001'),
+    env
+  );
+  assert.equal(vaultIp.status, 200);
+  assert.equal(new URL(observed.url).search, '?project_id=vault-prj-project-00000001');
+  const vaultIpRecord = await proxyPublicRequest(
+    request('/api/app/vault/ip/record?record_id=vault-ip-record-0000000001'),
+    env
+  );
+  assert.equal(vaultIpRecord.status, 200);
+  assert.equal(new URL(observed.url).search, '?record_id=vault-ip-record-0000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/ip/record?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/ip/records?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const vaultIpPost = await proxyPublicRequest(request('/api/app/vault/ip/records', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(vaultIpPost.status, 200);
 });

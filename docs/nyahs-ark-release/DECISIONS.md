@@ -331,6 +331,22 @@ Local sandbox only. `/app/cart` shows a dedicated sandbox receipt and checkout h
 
 Local sandbox only. Mixed catalog stays later because it would invent Hebrew/Jewish goods. FamilyTies now opens person, event, post, and invitation records for the signed-in member without returning invitation tokens. Artisan workspace opens assignment and time-entry records with IDV still disabled. Vault lists document version metadata only and still does not upload a file. Marketplace opens the signed-in member's TEST_ONLY interest; Hebrew `storefront_key` remains `STOREFRONT_COMMERCE_UNAVAILABLE`. Unknown ids are 404. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
 
+## DEC-070 — Project Vault IP records on `/app/vault`
+
+Local sandbox only. This slice adds unused vault metadata on existing `vault_ip_records` tables: record restricted IP metadata with an `evidence_ref` text reference, list records, and open a record by id. GET-after-POST opens the created record. No file bytes are stored. `file_uploaded` and `live_storage` stay false. `custodian_subject` and `content_hash` are omitted; the payload uses `self`. Invalid IP type or short `evidence_ref` is 400. Extra query on the IP POST is 404. Unknown record is 404. Vault file bytes and live storage stay later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-069 — Project Vault title search on `/app/vault`
+
+Local sandbox only. This slice adds unused vault metadata on existing `vault_search_documents` tables: index a document title, search indexed titles, and open a search hit by id. GET-after-POST opens the created search hit. No file bytes are stored. `file_uploaded` and `live_storage` stay false. `content_hash` is omitted. Empty query is 400. Extra query on the index POST is 404. Unknown search hit is 404. Vault file bytes and live storage stay later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-068 — Project Vault approval decision on `/app/vault`
+
+Local sandbox only. This slice adds unused vault metadata on existing `vault_approval_runs` tables: decide an OPEN run APPROVED or REJECTED with a reason, then GET the DECIDED run. GET-after-POST opens the decided run. `file_uploaded` and `live_storage` stay false. `decided_by_subject` is omitted; the payload uses `self`. Replay is 200. A second decide is 409. Empty reason or invalid decision is 400. Extra query on the decide POST is 404. Vault file bytes and live storage stay later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
+## DEC-067 — Project Vault backup verification on `/app/vault`
+
+Local sandbox only. This slice adds unused vault metadata on existing `vault_backup_manifests` tables: verify a RECORDED sandbox backup manifest, then GET the VERIFIED manifest. GET-after-POST opens the verified backup. No file bytes are stored. `file_uploaded` and `live_storage` stay false. Replay is 200. A second verify is 409. Extra query on the verify POST is 404. Vault file bytes and live storage stay later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.
+
 ## DEC-066 — Project Vault approval run metadata on `/app/vault`
 
 Local sandbox only. This slice adds unused vault metadata on existing `vault_approval_runs` tables: open a sandbox approval run for a SUBMITTED or DRAFT document, list runs, and open a run by id. GET-after-POST opens the created run. The signed-in member is the assigned reviewer. `assigned_reviewer_subject` is omitted; the payload uses `self`. `file_uploaded` and `live_storage` stay false. Extra query on the approval POST is 404. Unknown run is 404. Decision, backup verification, vault file bytes, and live storage stay later. Mixed catalog stays later because it would invent Hebrew/Jewish goods. Concepts 01/02/03/08 stay off nyahsark.com. `apps/` was not changed. Not deployed.

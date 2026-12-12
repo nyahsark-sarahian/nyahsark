@@ -164,7 +164,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/homily-research/homily-research.js', import.meta.url), 'utf8');
   const liturgyPages = readFileSync(new URL('../../public/app/liturgical-rubrics/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/liturgical-rubrics/liturgical-rubrics.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages;
+  const musicPages = readFileSync(new URL('../../public/app/sacred-music/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/sacred-music/sacred-music.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
@@ -826,6 +828,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(liturgyPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(liturgyPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(liturgyPages), false);
+  assert.match(musicPages, /\/api\/app\/sacred-music\/works/);
+  assert.match(musicPages, /\/api\/app\/sacred-music\/work/);
+  assert.match(musicPages, /\/api\/app\/sacred-music\/plans/);
+  assert.match(musicPages, /\/api\/app\/sacred-music\/resources/);
+  assert.match(musicPages, /\/api\/app\/sacred-music\/ensembles/);
+  assert.match(musicPages, /Choir rosters are never public/);
+  assert.match(musicPages, /Preparation is never scored/);
+  assert.match(musicPages, /This is not live email/);
+  assert.match(musicPages, /This is not autonomous theology/);
+  assert.match(musicPages, /This is website remaining PRD, not the Parish assistance mobile app/);
+  assert.match(musicPages, /data-app-state="empty"/);
+  assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(musicPages), false);
   assert.match(vault, /Private objects/);
   assert.match(vault, /\/api\/app\/vault\/folders/);
   assert.match(vault, /\/api\/app\/vault\/documents/);
@@ -3137,6 +3151,46 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?norm_id=lit-nrm-norm-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norm?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms?foo=1', {method: 'POST'}), env)).status, 404);
+  const musicListProxy = await proxyPublicRequest(request('/api/app/sacred-music/works'), env);
+  assert.equal(musicListProxy.status, 200);
+  const musicWorkRow = await proxyPublicRequest(
+    request('/api/app/sacred-music/work?work_id=mus-wrk-work-00000000001'),
+    env
+  );
+  assert.equal(musicWorkRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?work_id=mus-wrk-work-00000000001');
+  const musicPlanRow = await proxyPublicRequest(
+    request('/api/app/sacred-music/plan?plan_id=mus-pln-plan-0000000001'),
+    env
+  );
+  assert.equal(musicPlanRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?plan_id=mus-pln-plan-0000000001');
+  const musicResourceRow = await proxyPublicRequest(
+    request('/api/app/sacred-music/resource?resource_id=mus-res-resource-000001'),
+    env
+  );
+  assert.equal(musicResourceRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=mus-res-resource-000001');
+  const musicEnsembleRow = await proxyPublicRequest(
+    request('/api/app/sacred-music/ensemble?ensemble_id=mus-ens-ensemble-000001'),
+    env
+  );
+  assert.equal(musicEnsembleRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?ensemble_id=mus-ens-ensemble-000001');
+  const musicRehearsalRow = await proxyPublicRequest(
+    request('/api/app/sacred-music/rehearsal?rehearsal_id=mus-reh-rehearsal-00001'),
+    env
+  );
+  assert.equal(musicRehearsalRow.status, 200);
+  assert.equal(new URL(observed.url).search, '?rehearsal_id=mus-reh-rehearsal-00001');
+  const hebrewMusic = await proxyPublicRequest(
+    request('/api/app/sacred-music/work?work_id=mus-wrk-work-00000000001&storefront_key=HEBREW_JEWISH'),
+    env
+  );
+  assert.equal(hebrewMusic.status, 200);
+  assert.equal(new URL(observed.url).search, '?work_id=mus-wrk-work-00000000001&storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/work?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/works?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
   const listings = await proxyPublicRequest(

@@ -532,6 +532,16 @@ function publicRoute(pathname, method) {
       '/api/app/liturgical-rubrics/items': ['GET', 'POST'],
       '/api/app/liturgical-rubrics/item': ['GET'],
       '/api/app/liturgical-rubrics/approve': ['POST'],
+      '/api/app/sacred-music/works': ['GET', 'POST'],
+      '/api/app/sacred-music/work': ['GET'],
+      '/api/app/sacred-music/plans': ['GET', 'POST'],
+      '/api/app/sacred-music/plan': ['GET'],
+      '/api/app/sacred-music/resources': ['GET', 'POST'],
+      '/api/app/sacred-music/resource': ['GET'],
+      '/api/app/sacred-music/ensembles': ['GET', 'POST'],
+      '/api/app/sacred-music/ensemble': ['GET'],
+      '/api/app/sacred-music/rehearsals': ['GET', 'POST'],
+      '/api/app/sacred-music/rehearsal': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
@@ -1139,7 +1149,12 @@ function sanitizedMemberAppSearch(url) {
       '/api/app/liturgical-rubrics/search',
       '/api/app/liturgical-rubrics/run',
       '/api/app/liturgical-rubrics/plan',
-      '/api/app/liturgical-rubrics/item'
+      '/api/app/liturgical-rubrics/item',
+      '/api/app/sacred-music/work',
+      '/api/app/sacred-music/plan',
+      '/api/app/sacred-music/resource',
+      '/api/app/sacred-music/ensemble',
+      '/api/app/sacred-music/rehearsal'
     ].includes(url.pathname)) {
     return null;
   }
@@ -3332,7 +3347,12 @@ function sanitizedMemberAppSearch(url) {
     '/api/app/liturgical-rubrics/passage': 'passage_id',
     '/api/app/liturgical-rubrics/run': 'applicability_run_id',
     '/api/app/liturgical-rubrics/plan': 'plan_id',
-    '/api/app/liturgical-rubrics/item': 'item_id'
+    '/api/app/liturgical-rubrics/item': 'item_id',
+    '/api/app/sacred-music/work': 'work_id',
+    '/api/app/sacred-music/plan': 'plan_id',
+    '/api/app/sacred-music/resource': 'resource_id',
+    '/api/app/sacred-music/ensemble': 'ensemble_id',
+    '/api/app/sacred-music/rehearsal': 'rehearsal_id'
   }[url.pathname];
   if (rightsIdKey) {
     const rightsId = params.get(rightsIdKey);

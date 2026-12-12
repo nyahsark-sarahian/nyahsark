@@ -1,0 +1,232 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+function setOwnerForms(canDirect) {
+  for (const id of ['work-form', 'plan-form', 'resource-form', 'ensemble-form', 'rehearsal-form']) {
+    const form = document.getElementById(id);
+    if (form) form.hidden = !canDirect;
+  }
+}
+
+async function showWork(workId) {
+  const panel = document.getElementById('work-result');
+  paintSurface(panel, 'loading', 'Loading work…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/sacred-music/work?work_id=${encodeURIComponent(workId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That work could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Choir rosters are never public.`);
+}
+
+async function showPlan(planId) {
+  const panel = document.getElementById('plan-result');
+  paintSurface(panel, 'loading', 'Loading plan…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/sacred-music/plan?plan_id=${encodeURIComponent(planId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That plan could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Audio files are not stored.`);
+}
+
+async function showResource(resourceId) {
+  const panel = document.getElementById('resource-result');
+  paintSurface(panel, 'loading', 'Loading resource…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/sacred-music/resource?resource_id=${encodeURIComponent(resourceId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That resource could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Audio files are not stored.`);
+}
+
+async function showEnsemble(ensembleId) {
+  const panel = document.getElementById('ensemble-result');
+  paintSurface(panel, 'loading', 'Loading ensemble…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/sacred-music/ensemble?ensemble_id=${encodeURIComponent(ensembleId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That ensemble could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Choir rosters are never public.`);
+}
+
+async function showRehearsal(rehearsalId) {
+  const panel = document.getElementById('rehearsal-result');
+  paintSurface(panel, 'loading', 'Loading rehearsal…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/sacred-music/rehearsal?rehearsal_id=${encodeURIComponent(rehearsalId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'That rehearsal could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${payload.status}. Preparation is never scored.`);
+}
+
+async function loadList(path, panelId, emptyCopy, readyCopy, firstId, show) {
+  const panel = document.getElementById(panelId);
+  paintSurface(panel, 'loading', 'Loading…');
+  const listed = await authorizedJson(path);
+  if (!requireSession(listed.response, listed.payload)) return listed;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'The list could not be loaded.');
+    return listed;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', emptyCopy);
+    return listed;
+  }
+  paintSurface(panel, 'ready', readyCopy(items));
+  if (items[0]?.[firstId] && show) await show(items[0][firstId]);
+  return listed;
+}
+
+async function loadSacredMusic() {
+  const home = await authorizedJson('/api/app/home');
+  if (!requireSession(home.response, home.payload)) return;
+  renderJourneyState(home.response, home.payload, {
+    loading: 'Loading sacred music…',
+    empty: 'Sign in to catalog licensed sacred music. Choir rosters are never public.',
+    error: home.payload?.error || 'Sacred music could not be loaded.'
+  });
+  if (!home.response.ok) return;
+  const works = await loadList(
+    '/api/app/sacred-music/works',
+    'work-list',
+    'No cataloged sacred music works are listed.',
+    (items) => items.map((item) => item.title).join('; ') + '. Choir rosters are never public.',
+    'work_id',
+    showWork
+  );
+  if (works?.payload) setOwnerForms(Boolean(works.payload.can_direct));
+  await loadList(
+    '/api/app/sacred-music/plans',
+    'plan-list',
+    'No music plans are listed.',
+    (items) => items.map((item) => item.title).join('; ') + '. Audio files are not stored.',
+    'plan_id',
+    showPlan
+  );
+  await loadList(
+    '/api/app/sacred-music/resources',
+    'resource-list',
+    'No rehearsal resources are listed. Audio files are not stored.',
+    (items) => items.map((item) => item.resource_type).join('; ') + '. Audio files are not stored.',
+    'resource_id',
+    showResource
+  );
+  await loadList(
+    '/api/app/sacred-music/ensembles',
+    'ensemble-list',
+    'No ensembles are listed. Choir rosters are never public.',
+    (items) => items.map((item) => item.title).join('; ') + '. Choir rosters are never public.',
+    'ensemble_id',
+    showEnsemble
+  );
+  await loadList(
+    '/api/app/sacred-music/rehearsals',
+    'rehearsal-list',
+    'No rehearsals are listed. Preparation is never scored.',
+    (items) => items.map((item) => item.schedule_label).join('; ') + '. Preparation is never scored.',
+    'rehearsal_id',
+    showRehearsal
+  );
+}
+
+async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show, idKey) {
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById(resultId);
+  button.disabled = true;
+  paintSurface(panel, 'loading', loadingCopy);
+  try {
+    const {response, payload} = await authorizedJson(path, {method: 'POST', body: JSON.stringify(body)});
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || errorCopy);
+      return;
+    }
+    await loadSacredMusic();
+    if (payload[idKey] && show) await show(payload[idKey]);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById('work-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/sacred-music/works', {
+    request_id: requestId('mus-wrk'),
+    public_slug: form.elements.public_slug.value,
+    title: form.elements.title.value,
+    composer_label: form.elements.composer_label.value,
+    edition_label: form.elements.edition_label.value,
+    rights_status: form.elements.rights_status.value,
+    liturgical_approval: form.elements.liturgical_approval.value
+  }, 'work-result', 'Cataloging work…', 'The work could not be cataloged.', showWork, 'work_id');
+});
+
+document.getElementById('plan-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/sacred-music/plans', {
+    request_id: requestId('mus-pln'),
+    public_slug: form.elements.public_slug.value,
+    title: form.elements.title.value,
+    celebration_label: form.elements.celebration_label.value,
+    work_id: form.elements.work_id.value
+  }, 'plan-result', 'Creating plan…', 'The plan could not be created.', showPlan, 'plan_id');
+});
+
+document.getElementById('resource-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/sacred-music/resources', {
+    request_id: requestId('mus-res'),
+    plan_id: form.elements.plan_id.value,
+    resource_type: form.elements.resource_type.value,
+    rights_authorized: true,
+    accessible_alternative: form.elements.accessible_alternative.value,
+    watermark_or_expiry_note: form.elements.watermark_or_expiry_note.value,
+    human_reviewed: true
+  }, 'resource-result', 'Creating resource…', 'The resource could not be created.', showResource, 'resource_id');
+});
+
+document.getElementById('ensemble-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/sacred-music/ensembles', {
+    request_id: requestId('mus-ens'),
+    public_slug: form.elements.public_slug.value,
+    title: form.elements.title.value
+  }, 'ensemble-result', 'Opening ensemble…', 'The ensemble could not be opened.', showEnsemble, 'ensemble_id');
+});
+
+document.getElementById('rehearsal-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  await postForm(form, '/api/app/sacred-music/rehearsals', {
+    request_id: requestId('mus-reh'),
+    ensemble_id: form.elements.ensemble_id.value,
+    plan_id: form.elements.plan_id.value,
+    schedule_label: form.elements.schedule_label.value,
+    assigned_part_label: form.elements.assigned_part_label.value
+  }, 'rehearsal-result', 'Scheduling rehearsal…', 'The rehearsal could not be scheduled.', showRehearsal, 'rehearsal_id');
+});
+
+loadSacredMusic();

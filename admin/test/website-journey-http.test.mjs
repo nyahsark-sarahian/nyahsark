@@ -11516,6 +11516,217 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       date_label: '2026-12-06'
     }
   })).response.status, 404);
+  const vacantMusicHttp = await call(env, '/api/app/sacred-music/works', {token: buyer.token});
+  assert.equal(vacantMusicHttp.response.status, 200);
+  assert.equal(vacantMusicHttp.payload.state, 'empty');
+  assert.equal(vacantMusicHttp.payload.public_roster, false);
+  assert.equal((await call(env, '/api/app/sacred-music/works', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-mus-wrk-000000002',
+      public_slug: 'ave-maria-http',
+      title: 'Ave Maria HTTP',
+      composer_label: 'Schubert',
+      edition_label: 'Demo edition',
+      rights_status: 'LICENSED',
+      liturgical_approval: 'APPROVED'
+    }
+  })).response.status, 403);
+  const musicWorkHttp = await call(env, '/api/app/sacred-music/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-wrk-000000001',
+      public_slug: 'ave-maria-http',
+      title: 'Ave Maria HTTP',
+      composer_label: 'Schubert',
+      edition_label: 'Demo edition',
+      rights_status: 'LICENSED',
+      liturgical_approval: 'APPROVED'
+    }
+  });
+  assert.equal(musicWorkHttp.response.status, 201);
+  assert.equal(musicWorkHttp.payload.public_roster, false);
+  const musicWorkReplay = await call(env, '/api/app/sacred-music/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-wrk-000000001',
+      public_slug: 'ave-maria-http',
+      title: 'Ave Maria HTTP',
+      composer_label: 'Schubert',
+      edition_label: 'Demo edition',
+      rights_status: 'LICENSED',
+      liturgical_approval: 'APPROVED'
+    }
+  });
+  assert.equal(musicWorkReplay.response.status, 200);
+  assert.equal(musicWorkReplay.payload.idempotent, true);
+  const musicWorkGet = await call(
+    env,
+    `/api/app/sacred-music/work?work_id=${musicWorkHttp.payload.work_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(musicWorkGet.payload.edition_label, 'Demo edition');
+  assert.equal('edition_label' in (await call(env, '/api/app/sacred-music/works', {token: buyer.token})).payload.items[0], false);
+  const musicPlanHttp = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-pln-000000001',
+      public_slug: 'sunday-music-http',
+      title: 'Sunday music plan HTTP',
+      celebration_label: 'Sunday Mass',
+      work_id: musicWorkHttp.payload.work_id
+    }
+  });
+  assert.equal(musicPlanHttp.response.status, 201);
+  assert.equal(musicPlanHttp.payload.status, 'APPROVED');
+  const musicPlanGet = await call(
+    env,
+    `/api/app/sacred-music/plan?plan_id=${musicPlanHttp.payload.plan_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(musicPlanGet.payload.celebration_label, 'Sunday Mass');
+  assert.equal((await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-res-000000002',
+      plan_id: musicPlanHttp.payload.plan_id,
+      resource_type: 'PART_PACKET',
+      rights_authorized: false,
+      accessible_alternative: 'Large-print part packet.',
+      watermark_or_expiry_note: 'Expires after the season.',
+      human_reviewed: true
+    }
+  })).response.status, 400);
+  const musicResourceHttp = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-res-000000001',
+      plan_id: musicPlanHttp.payload.plan_id,
+      resource_type: 'PART_PACKET',
+      rights_authorized: true,
+      accessible_alternative: 'Large-print part packet.',
+      watermark_or_expiry_note: 'Expires after the season.',
+      human_reviewed: true
+    }
+  });
+  assert.equal(musicResourceHttp.response.status, 201);
+  const musicResourceGet = await call(
+    env,
+    `/api/app/sacred-music/resource?resource_id=${musicResourceHttp.payload.resource_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(musicResourceGet.payload.accessible_alternative.includes('Large-print'), true);
+  assert.equal((await call(env, '/api/app/sacred-music/ensembles', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-ens-000000002',
+      public_slug: 'public-roster-http',
+      title: 'Public roster is refused',
+      public_roster: true
+    }
+  })).response.status, 400);
+  const musicEnsembleHttp = await call(env, '/api/app/sacred-music/ensembles', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-ens-000000001',
+      public_slug: 'parish-choir-http',
+      title: 'Parish choir HTTP'
+    }
+  });
+  assert.equal(musicEnsembleHttp.response.status, 201);
+  assert.equal(musicEnsembleHttp.payload.public_roster, false);
+  const musicEnsembleGet = await call(
+    env,
+    `/api/app/sacred-music/ensemble?ensemble_id=${musicEnsembleHttp.payload.ensemble_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(musicEnsembleGet.payload.title, 'Parish choir HTTP');
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-reh-000000002',
+      ensemble_id: musicEnsembleHttp.payload.ensemble_id,
+      plan_id: musicPlanHttp.payload.plan_id,
+      schedule_label: 'Thursday 7pm',
+      assigned_part_label: 'Soprano',
+      performance_scored: true
+    }
+  })).response.status, 400);
+  const musicRehearsalHttp = await call(env, '/api/app/sacred-music/rehearsals', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-reh-000000001',
+      ensemble_id: musicEnsembleHttp.payload.ensemble_id,
+      plan_id: musicPlanHttp.payload.plan_id,
+      schedule_label: 'Thursday 7pm',
+      assigned_part_label: 'Soprano'
+    }
+  });
+  assert.equal(musicRehearsalHttp.response.status, 201);
+  assert.equal(musicRehearsalHttp.payload.performance_scored, false);
+  const musicRehearsalGet = await call(
+    env,
+    `/api/app/sacred-music/rehearsal?rehearsal_id=${musicRehearsalHttp.payload.rehearsal_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(musicRehearsalGet.payload.assigned_part_label, 'Soprano');
+  assert.equal((await call(
+    env,
+    `/api/app/sacred-music/work?work_id=${musicWorkHttp.payload.work_id}&storefront_key=HEBREW_JEWISH`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacred-music/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-wrk-000000008',
+      public_slug: 'photo-refused-mus',
+      title: 'Photos are refused.',
+      composer_label: 'Schubert',
+      edition_label: 'Demo edition',
+      rights_status: 'LICENSED',
+      liturgical_approval: 'APPROVED',
+      photo: 'score.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/work', {token: buyer.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/work?work_id=mus-wrk-missing-work-0000002', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/works?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-wrk-000000010',
+      public_slug: 'extra-query-music',
+      title: 'Extra query is refused.',
+      composer_label: 'Schubert',
+      edition_label: 'Demo edition',
+      rights_status: 'LICENSED',
+      liturgical_approval: 'APPROVED'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/resources?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-res-000000006',
+      plan_id: musicPlanHttp.payload.plan_id,
+      resource_type: 'PART_PACKET',
+      rights_authorized: true,
+      accessible_alternative: 'Extra query is refused.',
+      watermark_or_expiry_note: 'Extra query is refused.',
+      human_reviewed: true
+    }
+  })).response.status, 404);
   assert.equal(ownerSession.payload.handle, 'sandbox-owner');
   assert.equal(typeof ownerSession.payload.account_subject, 'string');
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);

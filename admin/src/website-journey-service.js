@@ -295,6 +295,13 @@ import {
   runLiturgyApplicability,
   searchLiturgyNorms
 } from './liturgical-rubrics-service.js';
+import {
+  catalogSacredMusicWork,
+  createSacredMusicPlan,
+  createSacredMusicRehearsalResource,
+  openSacredMusicEnsemble,
+  scheduleSacredMusicRehearsal
+} from './sacred-music-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -5456,6 +5463,7 @@ export function memberJourneyCards(principal) {
   cards.push({href: '/app/canon-law', title: 'Canon law research', permission: 'app:canon:read'});
   cards.push({href: '/app/homily-research', title: 'Homily research', permission: 'app:homily:read'});
   cards.push({href: '/app/liturgical-rubrics', title: 'Liturgical rubrics', permission: 'app:liturgy:read'});
+  cards.push({href: '/app/sacred-music', title: 'Sacred music', permission: 'app:music:read'});
   return cards;
 }
 
@@ -16482,4 +16490,313 @@ export async function approveMemberLiturgyPlan(database, principal, input) {
     validityGuaranteed: input?.validityGuaranteed ?? input?.validity_guaranteed
   }, memberActor(principal));
   return {...mapLiturgyPlan(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+const MUSIC_FORBIDDEN = /\bconfession\b|\bspiritual[ -]?direction\b|\binternal[ -]?forum\b/i;
+
+function musicIsOwner(principal) {
+  return (principal.roles || []).includes('OWNER_SUPERADMIN');
+}
+
+function musicFlags() {
+  return {
+    public_roster: false,
+    performance_scored: false,
+    voice_biometrics: false,
+    live_email: false,
+    autonomous_theology: false,
+    live_payment: false,
+    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+  };
+}
+
+function rejectMusicAutonomy(input) {
+  if (input?.autonomous === true || input?.autonomous_theology === true) {
+    fail(400, 'AI cannot select or approve liturgical music');
+  }
+  if (input?.publicRoster === true || input?.public_roster === true) {
+    fail(400, 'Choir rosters are never public');
+  }
+  if (input?.performanceScored === true || input?.performance_scored === true) {
+    fail(400, 'Choir preparation never uses performance scoring');
+  }
+  const texts = [
+    input?.title, input?.composerLabel, input?.composer_label, input?.accessibleAlternative,
+    input?.accessible_alternative, input?.scheduleLabel, input?.schedule_label
+  ];
+  if (texts.some((value) => typeof value === 'string' && MUSIC_FORBIDDEN.test(value))) {
+    fail(400, 'Confession and internal-forum content is not collected');
+  }
+}
+
+function mapMusicWork(row, {includeEdition = false} = {}) {
+  const mapped = {
+    work_id: row.work_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    composer_label: row.composer_label,
+    rights_status: row.rights_status,
+    liturgical_approval: row.liturgical_approval,
+    status: row.status || 'CATALOGED',
+    ...musicFlags()
+  };
+  if (includeEdition) mapped.edition_label = row.edition_label;
+  return mapped;
+}
+
+function mapMusicPlan(row, {includeCelebration = false} = {}) {
+  const mapped = {
+    plan_id: row.plan_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    work_id: row.work_id,
+    status: row.status,
+    ...musicFlags()
+  };
+  if (includeCelebration) mapped.celebration_label = row.celebration_label;
+  return mapped;
+}
+
+function mapMusicResource(row, {includeAlternative = false} = {}) {
+  const mapped = {
+    resource_id: row.resource_id || row.id,
+    plan_id: row.plan_id,
+    resource_type: row.resource_type,
+    rights_authorized: true,
+    human_reviewed: Boolean(row.human_reviewed),
+    status: row.status,
+    ...musicFlags()
+  };
+  if (includeAlternative) {
+    mapped.accessible_alternative = row.accessible_alternative;
+    mapped.watermark_or_expiry_note = row.watermark_or_expiry_note;
+  }
+  return mapped;
+}
+
+function mapMusicEnsemble(row) {
+  return {
+    ensemble_id: row.ensemble_id || row.id,
+    public_slug: row.public_slug,
+    title: row.title,
+    public_roster: false,
+    status: row.status,
+    ...musicFlags()
+  };
+}
+
+function mapMusicRehearsal(row, {includePart = false} = {}) {
+  const mapped = {
+    rehearsal_id: row.rehearsal_id || row.id,
+    ensemble_id: row.ensemble_id,
+    plan_id: row.plan_id,
+    schedule_label: row.schedule_label,
+    readiness_status: row.readiness_status,
+    performance_scored: false,
+    public_roster: false,
+    status: row.status,
+    ...musicFlags()
+  };
+  if (includePart) mapped.assigned_part_label = row.assigned_part_label;
+  return mapped;
+}
+
+async function musicList(database, sql, binds = []) {
+  const statement = database.prepare(sql);
+  const rows = binds.length ? await statement.bind(...binds).all() : await statement.all();
+  return rows.results || [];
+}
+
+export async function listMemberSacredMusicWorks(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await musicList(database,
+    `SELECT id,public_slug,title,composer_label,rights_status,liturgical_approval,status FROM sacred_music_works WHERE status='CATALOGED' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapMusicWork(row));
+  return {state: items.length ? 'ready' : 'empty', can_direct: musicIsOwner(principal), ...musicFlags(), items};
+}
+
+export async function getMemberSacredMusicWork(database, principal, workId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,composer_label,edition_label,rights_status,liturgical_approval,status FROM sacred_music_works WHERE id=?`
+  ).bind(idValue(workId, 'Work')).first();
+  if (!row || row.status !== 'CATALOGED') fail(404, 'Cataloged music work not found');
+  return {state: 'ready', ...mapMusicWork(row, {includeEdition: true})};
+}
+
+export async function catalogMemberSacredMusicWork(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:direct');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectMusicAutonomy(input);
+  const result = await catalogSacredMusicWork(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    composerLabel: input?.composerLabel || input?.composer_label,
+    editionLabel: input?.editionLabel || input?.edition_label,
+    rightsStatus: input?.rightsStatus || input?.rights_status,
+    liturgicalApproval: input?.liturgicalApproval || input?.liturgical_approval
+  }, memberActor(principal));
+  return {...mapMusicWork(result, {includeEdition: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberSacredMusicPlans(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await musicList(database,
+    `SELECT id,public_slug,title,work_id,status FROM sacred_music_plans ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapMusicPlan(row));
+  return {state: items.length ? 'ready' : 'empty', can_direct: musicIsOwner(principal), ...musicFlags(), items};
+}
+
+export async function getMemberSacredMusicPlan(database, principal, planId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,celebration_label,work_id,status FROM sacred_music_plans WHERE id=?`
+  ).bind(idValue(planId, 'Plan')).first();
+  if (!row) fail(404, 'Music plan not found');
+  return {state: 'ready', ...mapMusicPlan(row, {includeCelebration: true})};
+}
+
+export async function createMemberSacredMusicPlan(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:direct');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectMusicAutonomy(input);
+  const result = await createSacredMusicPlan(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    celebrationLabel: input?.celebrationLabel || input?.celebration_label,
+    workId: input?.workId || input?.work_id
+  }, memberActor(principal));
+  return {...mapMusicPlan(result, {includeCelebration: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberSacredMusicResources(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await musicList(database,
+    `SELECT id,plan_id,resource_type,human_reviewed,status FROM sacred_music_rehearsal_resources ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapMusicResource(row));
+  return {state: items.length ? 'ready' : 'empty', can_direct: musicIsOwner(principal), ...musicFlags(), items};
+}
+
+export async function getMemberSacredMusicResource(database, principal, resourceId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,plan_id,resource_type,accessible_alternative,watermark_or_expiry_note,human_reviewed,status FROM sacred_music_rehearsal_resources WHERE id=?`
+  ).bind(idValue(resourceId, 'Resource')).first();
+  if (!row) fail(404, 'Rehearsal resource not found');
+  return {state: 'ready', ...mapMusicResource(row, {includeAlternative: true})};
+}
+
+export async function createMemberSacredMusicResource(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:direct');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectMusicAutonomy(input);
+  const result = await createSacredMusicRehearsalResource(database, {
+    requestId: input?.requestId,
+    planId: input?.planId || input?.plan_id,
+    resourceType: input?.resourceType || input?.resource_type,
+    rightsAuthorized: input?.rightsAuthorized ?? input?.rights_authorized,
+    accessibleAlternative: input?.accessibleAlternative || input?.accessible_alternative,
+    watermarkOrExpiryNote: input?.watermarkOrExpiryNote || input?.watermark_or_expiry_note,
+    humanReviewed: input?.humanReviewed ?? input?.human_reviewed
+  }, memberActor(principal));
+  return {...mapMusicResource(result, {includeAlternative: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberSacredMusicEnsembles(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await musicList(database,
+    `SELECT id,public_slug,title,status FROM sacred_music_ensembles WHERE status='ACTIVE' ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapMusicEnsemble(row));
+  return {state: items.length ? 'ready' : 'empty', can_direct: musicIsOwner(principal), ...musicFlags(), items};
+}
+
+export async function getMemberSacredMusicEnsemble(database, principal, ensembleId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,public_slug,title,status FROM sacred_music_ensembles WHERE id=?`
+  ).bind(idValue(ensembleId, 'Ensemble')).first();
+  if (!row || row.status !== 'ACTIVE') fail(404, 'Sacred music ensemble not found');
+  return {state: 'ready', ...mapMusicEnsemble(row)};
+}
+
+export async function openMemberSacredMusicEnsemble(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:direct');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectMusicAutonomy(input);
+  const result = await openSacredMusicEnsemble(database, {
+    requestId: input?.requestId,
+    publicSlug: input?.publicSlug || input?.public_slug,
+    title: input?.title,
+    publicRoster: input?.publicRoster ?? input?.public_roster
+  }, memberActor(principal));
+  return {...mapMusicEnsemble(result), state: 'ready', idempotent: Boolean(result.idempotent)};
+}
+
+export async function listMemberSacredMusicRehearsals(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await musicList(database,
+    `SELECT id,ensemble_id,plan_id,schedule_label,readiness_status,status FROM sacred_music_rehearsals ORDER BY created_at DESC,id ASC LIMIT 20`
+  )).map((row) => mapMusicRehearsal(row));
+  return {state: items.length ? 'ready' : 'empty', can_direct: musicIsOwner(principal), ...musicFlags(), items};
+}
+
+export async function getMemberSacredMusicRehearsal(database, principal, rehearsalId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:read');
+  rejectHebrewStorefront(storefrontKey);
+  const row = await database.prepare(
+    `SELECT id,ensemble_id,plan_id,schedule_label,assigned_part_label,readiness_status,status FROM sacred_music_rehearsals WHERE id=?`
+  ).bind(idValue(rehearsalId, 'Rehearsal')).first();
+  if (!row) fail(404, 'Rehearsal not found');
+  return {state: 'ready', ...mapMusicRehearsal(row, {includePart: true})};
+}
+
+export async function scheduleMemberSacredMusicRehearsal(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:music:direct');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefront);
+  rejectPhotoOrPrice(input);
+  rejectLiveEmailContact(input);
+  rejectMusicAutonomy(input);
+  const result = await scheduleSacredMusicRehearsal(database, {
+    requestId: input?.requestId,
+    ensembleId: input?.ensembleId || input?.ensemble_id,
+    planId: input?.planId || input?.plan_id,
+    scheduleLabel: input?.scheduleLabel || input?.schedule_label,
+    assignedPartLabel: input?.assignedPartLabel || input?.assigned_part_label,
+    performanceScored: input?.performanceScored ?? input?.performance_scored
+  }, memberActor(principal));
+  return {...mapMusicRehearsal(result, {includePart: true}), state: 'ready', idempotent: Boolean(result.idempotent)};
 }

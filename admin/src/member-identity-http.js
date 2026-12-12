@@ -605,6 +605,21 @@ import {
   publishMemberLiturgyNorm,
   runMemberLiturgyApplicability,
   searchMemberLiturgyNorms,
+  catalogMemberSacredMusicWork,
+  createMemberSacredMusicPlan,
+  createMemberSacredMusicResource,
+  getMemberSacredMusicEnsemble,
+  getMemberSacredMusicPlan,
+  getMemberSacredMusicRehearsal,
+  getMemberSacredMusicResource,
+  getMemberSacredMusicWork,
+  listMemberSacredMusicEnsembles,
+  listMemberSacredMusicPlans,
+  listMemberSacredMusicRehearsals,
+  listMemberSacredMusicResources,
+  listMemberSacredMusicWorks,
+  openMemberSacredMusicEnsemble,
+  scheduleMemberSacredMusicRehearsal,
   createMemberContractorAvailability,
   createMemberContractorCustomization,
   createMemberContractorListing,
@@ -1074,7 +1089,17 @@ const MEMBER_PATHS = new Set([
   '/api/app/liturgical-rubrics/plan',
   '/api/app/liturgical-rubrics/items',
   '/api/app/liturgical-rubrics/item',
-  '/api/app/liturgical-rubrics/approve'
+  '/api/app/liturgical-rubrics/approve',
+  '/api/app/sacred-music/works',
+  '/api/app/sacred-music/work',
+  '/api/app/sacred-music/plans',
+  '/api/app/sacred-music/plan',
+  '/api/app/sacred-music/resources',
+  '/api/app/sacred-music/resource',
+  '/api/app/sacred-music/ensembles',
+  '/api/app/sacred-music/ensemble',
+  '/api/app/sacred-music/rehearsals',
+  '/api/app/sacred-music/rehearsal'
 ]);
 const SEARCH_PATHS = new Set([
   '/api/app/home',
@@ -1335,7 +1360,12 @@ const SEARCH_PATHS = new Set([
   '/api/app/liturgical-rubrics/search',
   '/api/app/liturgical-rubrics/run',
   '/api/app/liturgical-rubrics/plan',
-  '/api/app/liturgical-rubrics/item'
+  '/api/app/liturgical-rubrics/item',
+  '/api/app/sacred-music/work',
+  '/api/app/sacred-music/plan',
+  '/api/app/sacred-music/resource',
+  '/api/app/sacred-music/ensemble',
+  '/api/app/sacred-music/rehearsal'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/marketplace/listing',
@@ -1533,7 +1563,12 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/liturgical-rubrics/search',
   '/api/app/liturgical-rubrics/run',
   '/api/app/liturgical-rubrics/plan',
-  '/api/app/liturgical-rubrics/item'
+  '/api/app/liturgical-rubrics/item',
+  '/api/app/sacred-music/work',
+  '/api/app/sacred-music/plan',
+  '/api/app/sacred-music/resource',
+  '/api/app/sacred-music/ensemble',
+  '/api/app/sacred-music/rehearsal'
 ]);
 
 function equalSecret(provided, expected) {
@@ -8121,6 +8156,129 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id, planId: body.plan_id, validityGuaranteed: body.validity_guaranteed,
       autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/works') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSacredMusicWorks(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/work') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSacredMusicWork(
+      env.DB, principal, url.searchParams.get('work_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacred-music/works') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await catalogMemberSacredMusicWork(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      composerLabel: body.composer_label, editionLabel: body.edition_label,
+      rightsStatus: body.rights_status, liturgicalApproval: body.liturgical_approval,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/plans') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSacredMusicPlans(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/plan') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSacredMusicPlan(
+      env.DB, principal, url.searchParams.get('plan_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacred-music/plans') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberSacredMusicPlan(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      celebrationLabel: body.celebration_label, workId: body.work_id,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSacredMusicResources(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/resource') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSacredMusicResource(
+      env.DB, principal, url.searchParams.get('resource_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacred-music/resources') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberSacredMusicResource(env.DB, principal, {
+      requestId: body.request_id, planId: body.plan_id, resourceType: body.resource_type,
+      rightsAuthorized: body.rights_authorized, accessibleAlternative: body.accessible_alternative,
+      watermarkOrExpiryNote: body.watermark_or_expiry_note, humanReviewed: body.human_reviewed,
+      autonomous: body.autonomous, photo: body.photo, image: body.image, file: body.file,
+      object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/ensembles') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSacredMusicEnsembles(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/ensemble') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSacredMusicEnsemble(
+      env.DB, principal, url.searchParams.get('ensemble_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacred-music/ensembles') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await openMemberSacredMusicEnsemble(env.DB, principal, {
+      requestId: body.request_id, publicSlug: body.public_slug, title: body.title,
+      publicRoster: body.public_roster, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/rehearsals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSacredMusicRehearsals(
+      env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/rehearsal') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberSacredMusicRehearsal(
+      env.DB, principal, url.searchParams.get('rehearsal_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/sacred-music/rehearsals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await scheduleMemberSacredMusicRehearsal(env.DB, principal, {
+      requestId: body.request_id, ensembleId: body.ensemble_id, planId: body.plan_id,
+      scheduleLabel: body.schedule_label, assignedPartLabel: body.assigned_part_label,
+      performanceScored: body.performance_scored, autonomous: body.autonomous, photo: body.photo,
+      image: body.image, file: body.file, object_key: body.object_key,
+      storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Sandbox sacred music for licensed Catholic works, rights-authorized rehearsal notes, and private choir preparation. Rosters are never public. Preparation is never scored.">
+  <title>Sacred music | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/app/app.css?v=20261208-member-shell">
+</head>
+<body data-page="member-sacred-music">
+  <a class="skip" href="#workspace">Skip to sacred music</a>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Member workspace">
+      <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
+      <div class="navlinks">
+        <a href="/app">Workspace</a>
+        <a href="/app/liturgical-rubrics">Liturgical rubrics</a>
+      </div>
+    </nav>
+  </header>
+  <main id="workspace" class="wrap app-shell">
+    <p class="eyebrow">Concept 43 · Sandbox</p>
+    <h1>Sacred music</h1>
+    <p class="help">Catalog licensed Catholic works, record rights-authorized rehearsal notes, and coordinate choir preparation. Choir rosters are never public. Preparation is never scored. Audio and score files are not stored. Confession content is not collected. This is not live email. This is not autonomous theology. Software has no teaching authority. This is website remaining PRD, not the Parish assistance mobile app.</p>
+    <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading sacred music…</p>
+    <div id="app-loading" class="state-panel" data-app-state="loading">Loading sacred music…</div>
+    <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
+    <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
+    <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="work-form" class="panel" hidden>
+      <h2>Catalog a work</h2>
+      <p>Owner-only. Licensed or public-domain text metadata. No score files.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Composer
+        <input name="composer_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Edition
+        <input name="edition_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Rights status
+        <select name="rights_status">
+          <option value="LICENSED">Licensed</option>
+          <option value="PUBLIC_DOMAIN">Public domain</option>
+        </select>
+      </label>
+      <label>Liturgical approval
+        <select name="liturgical_approval">
+          <option value="APPROVED">Approved</option>
+          <option value="NOT_REQUIRED">Not required</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Catalog work</button>
+    </form>
+    <section id="work-list" class="panel" data-state="empty">
+      <h2>Works</h2>
+      <p id="work-list-copy" data-surface-copy>No cataloged sacred music works are listed.</p>
+    </section>
+    <section id="work-result" class="panel" data-state="empty">
+      <h2>Work</h2>
+      <p id="work-result-copy" data-surface-copy>No work is open.</p>
+    </section>
+    <form id="plan-form" class="panel" hidden>
+      <h2>Create a music plan</h2>
+      <p>Owner-only. Restricted and pending-approval works are refused.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Celebration
+        <input name="celebration_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Work id
+        <input name="work_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <button class="button" type="submit">Create plan</button>
+    </form>
+    <section id="plan-list" class="panel" data-state="empty">
+      <h2>Plans</h2>
+      <p id="plan-list-copy" data-surface-copy>No music plans are listed.</p>
+    </section>
+    <section id="plan-result" class="panel" data-state="empty">
+      <h2>Plan</h2>
+      <p id="plan-result-copy" data-surface-copy>No plan is open.</p>
+    </section>
+    <form id="resource-form" class="panel" hidden>
+      <h2>Create a rehearsal resource</h2>
+      <p>Owner-only. Text notes only. Rights authorization and human review are required. Audio files are not stored.</p>
+      <label>Plan id
+        <input name="plan_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Resource type
+        <select name="resource_type">
+          <option value="PART_PACKET">Part packet</option>
+          <option value="SCHEDULE">Schedule</option>
+        </select>
+      </label>
+      <label>Accessible alternative
+        <textarea name="accessible_alternative" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <label>Watermark or expiry note
+        <textarea name="watermark_or_expiry_note" required minlength="1" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Create resource</button>
+    </form>
+    <section id="resource-list" class="panel" data-state="empty">
+      <h2>Rehearsal resources</h2>
+      <p id="resource-list-copy" data-surface-copy>No rehearsal resources are listed. Audio files are not stored.</p>
+    </section>
+    <section id="resource-result" class="panel" data-state="empty">
+      <h2>Resource</h2>
+      <p id="resource-result-copy" data-surface-copy>No resource is open.</p>
+    </section>
+    <form id="ensemble-form" class="panel" hidden>
+      <h2>Open an ensemble</h2>
+      <p>Owner-only. Choir rosters are never public.</p>
+      <label>Public slug
+        <input name="public_slug" type="text" required minlength="3" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+){0,20}">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Open ensemble</button>
+    </form>
+    <form id="rehearsal-form" class="panel" hidden>
+      <h2>Schedule a rehearsal</h2>
+      <p>Owner-only. Preparation is never scored. Live email is not sent.</p>
+      <label>Ensemble id
+        <input name="ensemble_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Plan id
+        <input name="plan_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Schedule
+        <input name="schedule_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <label>Assigned part
+        <input name="assigned_part_label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Schedule rehearsal</button>
+    </form>
+    <section id="ensemble-list" class="panel" data-state="empty">
+      <h2>Ensembles</h2>
+      <p id="ensemble-list-copy" data-surface-copy>No ensembles are listed. Choir rosters are never public.</p>
+    </section>
+    <section id="ensemble-result" class="panel" data-state="empty">
+      <h2>Ensemble</h2>
+      <p id="ensemble-result-copy" data-surface-copy>No ensemble is open.</p>
+    </section>
+    <section id="rehearsal-list" class="panel" data-state="empty">
+      <h2>Rehearsals</h2>
+      <p id="rehearsal-list-copy" data-surface-copy>No rehearsals are listed. Preparation is never scored.</p>
+    </section>
+    <section id="rehearsal-result" class="panel" data-state="empty">
+      <h2>Rehearsal</h2>
+      <p id="rehearsal-result-copy" data-surface-copy>No rehearsal is open.</p>
+    </section>
+  </main>
+  <script type="module" src="/app/sacred-music/sacred-music.js"></script>
+</body>
+</html>

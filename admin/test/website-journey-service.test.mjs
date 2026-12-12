@@ -609,6 +609,21 @@ import {
   publishMemberLiturgyNorm,
   runMemberLiturgyApplicability,
   searchMemberLiturgyNorms,
+  catalogMemberSacredMusicWork,
+  createMemberSacredMusicPlan,
+  createMemberSacredMusicResource,
+  getMemberSacredMusicEnsemble,
+  getMemberSacredMusicPlan,
+  getMemberSacredMusicRehearsal,
+  getMemberSacredMusicResource,
+  getMemberSacredMusicWork,
+  listMemberSacredMusicEnsembles,
+  listMemberSacredMusicPlans,
+  listMemberSacredMusicRehearsals,
+  listMemberSacredMusicResources,
+  listMemberSacredMusicWorks,
+  openMemberSacredMusicEnsemble,
+  scheduleMemberSacredMusicRehearsal,
   searchMemberContractorArtists,
   listMemberMarketplaceListings,
   listMemberVaultArchives,
@@ -9880,6 +9895,210 @@ test('marketplace stays Catholic test-mode and vault lists only the member priva
   );
   await assert.rejects(
     () => getMemberLiturgyNorm(DB, buyer, 'lit-nrm-missing-norm-0000002'),
+    (error) => error.status === 404
+  );
+  const vacantMusicWorks = await listMemberSacredMusicWorks(DB, buyer);
+  assert.equal(vacantMusicWorks.state, 'empty');
+  assert.equal(vacantMusicWorks.public_roster, false);
+  assert.equal(vacantMusicWorks.performance_scored, false);
+  assert.equal(vacantMusicWorks.live_email, false);
+  assert.equal(vacantMusicWorks.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  await assert.rejects(
+    () => catalogMemberSacredMusicWork(DB, buyer, {
+      requestId: 'journey-mus-wrk-0000002',
+      publicSlug: 'ave-maria-jrny',
+      title: 'Ave Maria journey',
+      composerLabel: 'Schubert',
+      editionLabel: 'Demo edition',
+      rightsStatus: 'LICENSED',
+      liturgicalApproval: 'APPROVED'
+    }),
+    (error) => error.status === 403
+  );
+  const musicWorkJrny = await catalogMemberSacredMusicWork(DB, ownerReady, {
+    requestId: 'journey-mus-wrk-0000001',
+    publicSlug: 'ave-maria-jrny',
+    title: 'Ave Maria journey',
+    composerLabel: 'Schubert',
+    editionLabel: 'Demo edition',
+    rightsStatus: 'LICENSED',
+    liturgicalApproval: 'APPROVED'
+  });
+  assert.equal(musicWorkJrny.public_roster, false);
+  assert.match(musicWorkJrny.work_id, /^mus-wrk-/);
+  const replayedMusicWork = await catalogMemberSacredMusicWork(DB, ownerReady, {
+    requestId: 'journey-mus-wrk-0000001',
+    publicSlug: 'ave-maria-jrny',
+    title: 'Ave Maria journey',
+    composerLabel: 'Schubert',
+    editionLabel: 'Demo edition',
+    rightsStatus: 'LICENSED',
+    liturgicalApproval: 'APPROVED'
+  });
+  assert.equal(replayedMusicWork.idempotent, true);
+  const musicWorkDetail = await getMemberSacredMusicWork(DB, buyer, musicWorkJrny.work_id);
+  assert.equal(musicWorkDetail.edition_label, 'Demo edition');
+  assert.equal('edition_label' in (await listMemberSacredMusicWorks(DB, buyer)).items[0], false);
+  const musicPlanJrny = await createMemberSacredMusicPlan(DB, ownerReady, {
+    requestId: 'journey-mus-pln-0000001',
+    publicSlug: 'sunday-music-jrny',
+    title: 'Sunday music plan journey',
+    celebrationLabel: 'Sunday Mass',
+    workId: musicWorkJrny.work_id
+  });
+  assert.equal(musicPlanJrny.status, 'APPROVED');
+  const replayedMusicPlan = await createMemberSacredMusicPlan(DB, ownerReady, {
+    requestId: 'journey-mus-pln-0000001',
+    publicSlug: 'sunday-music-jrny',
+    title: 'Sunday music plan journey',
+    celebrationLabel: 'Sunday Mass',
+    workId: musicWorkJrny.work_id
+  });
+  assert.equal(replayedMusicPlan.idempotent, true);
+  const musicPlanDetail = await getMemberSacredMusicPlan(DB, buyer, musicPlanJrny.plan_id);
+  assert.equal(musicPlanDetail.celebration_label, 'Sunday Mass');
+  assert.equal('celebration_label' in (await listMemberSacredMusicPlans(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => createMemberSacredMusicResource(DB, ownerReady, {
+      requestId: 'journey-mus-res-0000002',
+      planId: musicPlanJrny.plan_id,
+      resourceType: 'PART_PACKET',
+      rightsAuthorized: false,
+      accessibleAlternative: 'Large-print part packet.',
+      watermarkOrExpiryNote: 'Expires after the season.',
+      humanReviewed: true
+    }),
+    (error) => error.status === 400
+  );
+  const musicResourceJrny = await createMemberSacredMusicResource(DB, ownerReady, {
+    requestId: 'journey-mus-res-0000001',
+    planId: musicPlanJrny.plan_id,
+    resourceType: 'PART_PACKET',
+    rightsAuthorized: true,
+    accessibleAlternative: 'Large-print part packet.',
+    watermarkOrExpiryNote: 'Expires after the season.',
+    humanReviewed: true
+  });
+  assert.equal(musicResourceJrny.rights_authorized, true);
+  const replayedMusicResource = await createMemberSacredMusicResource(DB, ownerReady, {
+    requestId: 'journey-mus-res-0000001',
+    planId: musicPlanJrny.plan_id,
+    resourceType: 'PART_PACKET',
+    rightsAuthorized: true,
+    accessibleAlternative: 'Large-print part packet.',
+    watermarkOrExpiryNote: 'Expires after the season.',
+    humanReviewed: true
+  });
+  assert.equal(replayedMusicResource.idempotent, true);
+  const musicResourceDetail = await getMemberSacredMusicResource(DB, buyer, musicResourceJrny.resource_id);
+  assert.equal(musicResourceDetail.accessible_alternative.includes('Large-print'), true);
+  assert.equal('accessible_alternative' in (await listMemberSacredMusicResources(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => openMemberSacredMusicEnsemble(DB, ownerReady, {
+      requestId: 'journey-mus-ens-0000002',
+      publicSlug: 'public-roster-jrny',
+      title: 'Public roster is refused',
+      publicRoster: true
+    }),
+    (error) => error.status === 400
+  );
+  const musicEnsembleJrny = await openMemberSacredMusicEnsemble(DB, ownerReady, {
+    requestId: 'journey-mus-ens-0000001',
+    publicSlug: 'parish-choir-jrny',
+    title: 'Parish choir journey'
+  });
+  assert.equal(musicEnsembleJrny.public_roster, false);
+  const replayedMusicEnsemble = await openMemberSacredMusicEnsemble(DB, ownerReady, {
+    requestId: 'journey-mus-ens-0000001',
+    publicSlug: 'parish-choir-jrny',
+    title: 'Parish choir journey'
+  });
+  assert.equal(replayedMusicEnsemble.idempotent, true);
+  const musicEnsembleDetail = await getMemberSacredMusicEnsemble(DB, buyer, musicEnsembleJrny.ensemble_id);
+  assert.equal(musicEnsembleDetail.title, 'Parish choir journey');
+  await assert.rejects(
+    () => scheduleMemberSacredMusicRehearsal(DB, ownerReady, {
+      requestId: 'journey-mus-reh-0000002',
+      ensembleId: musicEnsembleJrny.ensemble_id,
+      planId: musicPlanJrny.plan_id,
+      scheduleLabel: 'Thursday 7pm',
+      assignedPartLabel: 'Soprano',
+      performanceScored: true
+    }),
+    (error) => error.status === 400
+  );
+  const musicRehearsalJrny = await scheduleMemberSacredMusicRehearsal(DB, ownerReady, {
+    requestId: 'journey-mus-reh-0000001',
+    ensembleId: musicEnsembleJrny.ensemble_id,
+    planId: musicPlanJrny.plan_id,
+    scheduleLabel: 'Thursday 7pm',
+    assignedPartLabel: 'Soprano'
+  });
+  assert.equal(musicRehearsalJrny.performance_scored, false);
+  const replayedMusicRehearsal = await scheduleMemberSacredMusicRehearsal(DB, ownerReady, {
+    requestId: 'journey-mus-reh-0000001',
+    ensembleId: musicEnsembleJrny.ensemble_id,
+    planId: musicPlanJrny.plan_id,
+    scheduleLabel: 'Thursday 7pm',
+    assignedPartLabel: 'Soprano'
+  });
+  assert.equal(replayedMusicRehearsal.idempotent, true);
+  const musicRehearsalDetail = await getMemberSacredMusicRehearsal(DB, buyer, musicRehearsalJrny.rehearsal_id);
+  assert.equal(musicRehearsalDetail.assigned_part_label, 'Soprano');
+  assert.equal('assigned_part_label' in (await listMemberSacredMusicRehearsals(DB, buyer)).items[0], false);
+  await assert.rejects(
+    () => catalogMemberSacredMusicWork(DB, ownerReady, {
+      requestId: 'journey-mus-wrk-0000008',
+      publicSlug: 'photo-refused-mus',
+      title: 'Photos are refused.',
+      composerLabel: 'Schubert',
+      editionLabel: 'Demo edition',
+      rightsStatus: 'LICENSED',
+      liturgicalApproval: 'APPROVED',
+      photo: 'score.png'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => catalogMemberSacredMusicWork(DB, ownerReady, {
+      requestId: 'journey-mus-wrk-0000009',
+      publicSlug: 'hebrew-refused-mus',
+      title: 'Hebrew storefront is refused.',
+      composerLabel: 'Schubert',
+      editionLabel: 'Demo edition',
+      rightsStatus: 'LICENSED',
+      liturgicalApproval: 'APPROVED',
+      storefrontKey: 'HEBREW_JEWISH'
+    }),
+    (error) => error.status === 403
+  );
+  await assert.rejects(
+    () => catalogMemberSacredMusicWork(DB, ownerReady, {
+      requestId: 'journey-mus-wrk-0000010',
+      publicSlug: 'confess-refused-mu',
+      title: 'This records a confession of a living person.',
+      composerLabel: 'Schubert',
+      editionLabel: 'Demo edition',
+      rightsStatus: 'LICENSED',
+      liturgicalApproval: 'APPROVED'
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => catalogMemberSacredMusicWork(DB, ownerReady, {
+      requestId: 'journey-mus-wrk-0000011',
+      publicSlug: 'auto-refused-music',
+      title: 'Autonomous theology is refused.',
+      composerLabel: 'Schubert',
+      editionLabel: 'Demo edition',
+      rightsStatus: 'LICENSED',
+      liturgicalApproval: 'APPROVED',
+      autonomous: true
+    }),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberSacredMusicWork(DB, buyer, 'mus-wrk-missing-work-0000002'),
     (error) => error.status === 404
   );
 });

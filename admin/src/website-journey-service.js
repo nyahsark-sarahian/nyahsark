@@ -8,6 +8,12 @@ import {acceptFamilyInvitation, createFamilyInvitation, listFamilySpacesForSubje
 import {createFamilyPerson, createFamilyRelationship, getFamilyTree} from './family-people-service.js';
 import {createFamilyCalendarEvent, createFamilyEventRsvp, listFamilyCalendarEvents} from './family-calendar-service.js';
 import {createFamilyPost, createFamilyPostComment, listFamilyPosts} from './family-forum-service.js';
+import {
+  createFamilyReunion,
+  proposeFamilyReunionLocation,
+  rsvpFamilyReunion,
+  voteFamilyReunionLocation
+} from './family-reunion-service.js';
 import {listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
 import {listVaultProjectsForSubject} from './vault-project-service.js';
@@ -858,6 +864,216 @@ export async function createMemberFamilyRelationship(database, principal, input)
     personBId: idValue(input?.personBId, 'Person B'),
     relationshipType: input?.relationshipType
   }, memberActor(principal));
+}
+
+async function reunionRecord(database, space, reunionId) {
+  const reunion = await database.prepare(
+    `SELECT id,title,status,created_at FROM family_reunions WHERE id=? AND family_id=?`
+  ).bind(reunionId, space.family_id).first();
+  if (!reunion) return null;
+  const proposals = await database.prepare(
+    `SELECT id,location_label,status,created_at FROM family_reunion_location_proposals
+     WHERE reunion_id=? ORDER BY created_at`
+  ).bind(reunion.id).all();
+  const votes = await database.prepare(
+    `SELECT id,proposal_id,vote_value,created_at FROM family_reunion_votes
+     WHERE reunion_id=? ORDER BY created_at`
+  ).bind(reunion.id).all();
+  const rsvps = await database.prepare(
+    `SELECT id,response,guest_count,created_at FROM family_reunion_rsvps
+     WHERE reunion_id=? ORDER BY created_at`
+  ).bind(reunion.id).all();
+  const voteItems = (votes.results || []).map((row) => ({
+    vote_id: row.id,
+    proposal_id: row.proposal_id,
+    vote_value: row.vote_value,
+    recorded_at: Number(row.created_at),
+    faith_inferred: false
+  }));
+  return {
+    state: 'ready',
+    faith_inferred: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    reunion_id: reunion.id,
+    title: reunion.title,
+    status: reunion.status,
+    recorded_at: Number(reunion.created_at),
+    proposals: (proposals.results || []).map((row) => ({
+      proposal_id: row.id,
+      location_label: row.location_label,
+      status: row.status,
+      recorded_at: Number(row.created_at),
+      votes: voteItems.filter((item) => item.proposal_id === row.id),
+      faith_inferred: false
+    })),
+    rsvps: (rsvps.results || []).map((row) => ({
+      rsvp_id: row.id,
+      response: row.response,
+      guest_count: Number(row.guest_count),
+      recorded_at: Number(row.created_at),
+      faith_inferred: false
+    }))
+  };
+}
+
+export async function listMemberFamilyReunions(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const space = await getMemberFamilySpace(database, principal, familyId);
+  const rows = await database.prepare(
+    `SELECT id,title,status,created_at FROM family_reunions WHERE family_id=? ORDER BY created_at`
+  ).bind(space.family_id).all();
+  const items = [];
+  for (const row of rows.results || []) {
+    items.push(await reunionRecord(database, space, row.id));
+  }
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    items
+  };
+}
+
+export async function getMemberFamilyReunion(database, principal, reunionId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(reunionId, 'Reunion');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const found = await reunionRecord(database, space, wanted);
+    if (found) return found;
+  }
+  fail(404, 'Family reunion not found');
+}
+
+export async function createMemberFamilyReunion(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const created = await createFamilyReunion(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    title: titleValue(input?.title)
+  }, memberActor(principal));
+  const detail = await getMemberFamilyReunion(database, principal, created.reunion_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+export async function getMemberFamilyReunionProposal(database, principal, proposalId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(proposalId, 'Proposal');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const reunions = await listMemberFamilyReunions(database, principal, space.family_id);
+    for (const reunion of reunions.items || []) {
+      const found = (reunion.proposals || []).find((item) => item.proposal_id === wanted);
+      if (!found) continue;
+      return {
+        state: 'ready',
+        faith_inferred: false,
+        family_id: space.family_id,
+        family_name: space.display_name,
+        reunion_id: reunion.reunion_id,
+        reunion_title: reunion.title,
+        ...found
+      };
+    }
+  }
+  fail(404, 'Location proposal not found');
+}
+
+export async function proposeMemberFamilyReunionLocation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const created = await proposeFamilyReunionLocation(database, {
+    requestId: requestId(input?.requestId),
+    reunionId: idValue(input?.reunionId, 'Reunion'),
+    locationLabel: titleValue(input?.locationLabel, 'Location label')
+  }, memberActor(principal));
+  const detail = await getMemberFamilyReunionProposal(database, principal, created.proposal_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+export async function getMemberFamilyReunionVote(database, principal, voteId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(voteId, 'Vote');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const reunions = await listMemberFamilyReunions(database, principal, space.family_id);
+    for (const reunion of reunions.items || []) {
+      for (const proposal of reunion.proposals || []) {
+        const found = (proposal.votes || []).find((item) => item.vote_id === wanted);
+        if (!found) continue;
+        return {
+          state: 'ready',
+          faith_inferred: false,
+          family_id: space.family_id,
+          family_name: space.display_name,
+          reunion_id: reunion.reunion_id,
+          reunion_title: reunion.title,
+          location_label: proposal.location_label,
+          ...found
+        };
+      }
+    }
+  }
+  fail(404, 'Reunion vote not found');
+}
+
+export async function voteMemberFamilyReunionLocation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  if (!['FOR', 'AGAINST', 'ABSTAIN'].includes(input?.voteValue)) fail(400, 'Vote is invalid');
+  const created = await voteFamilyReunionLocation(database, {
+    requestId: requestId(input?.requestId),
+    proposalId: idValue(input?.proposalId, 'Proposal'),
+    voteValue: input.voteValue
+  }, memberActor(principal));
+  const detail = await getMemberFamilyReunionVote(database, principal, created.vote_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+export async function getMemberFamilyReunionRsvp(database, principal, rsvpId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(rsvpId, 'RSVP');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const reunions = await listMemberFamilyReunions(database, principal, space.family_id);
+    for (const reunion of reunions.items || []) {
+      const found = (reunion.rsvps || []).find((item) => item.rsvp_id === wanted);
+      if (!found) continue;
+      return {
+        state: 'ready',
+        faith_inferred: false,
+        family_id: space.family_id,
+        family_name: space.display_name,
+        reunion_id: reunion.reunion_id,
+        reunion_title: reunion.title,
+        ...found
+      };
+    }
+  }
+  fail(404, 'Reunion RSVP not found');
+}
+
+export async function rsvpMemberFamilyReunion(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  if (!['YES', 'NO', 'MAYBE'].includes(input?.response)) fail(400, 'RSVP response is invalid');
+  const created = await rsvpFamilyReunion(database, {
+    requestId: requestId(input?.requestId),
+    reunionId: idValue(input?.reunionId, 'Reunion'),
+    response: input.response,
+    guestCount: input?.guestCount ?? 1,
+    accountSubject: principal.subject
+  }, memberActor(principal));
+  const detail = await getMemberFamilyReunionRsvp(database, principal, created.rsvp_id);
+  return {...detail, idempotent: created.idempotent};
 }
 
 export async function listMemberFamilyInvitations(database, principal) {

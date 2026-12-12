@@ -20,6 +20,7 @@ import {
   createMemberFamilyPerson,
   createMemberFamilyPost,
   createMemberFamilyRelationship,
+  createMemberFamilyReunion,
   createMemberFamilyRsvp,
   createMemberMarketplaceInterest,
   createMemberMarketplaceListing,
@@ -42,6 +43,10 @@ import {
   getMemberFamilyPerson,
   getMemberFamilyPost,
   getMemberFamilyRelationship,
+  getMemberFamilyReunion,
+  getMemberFamilyReunionProposal,
+  getMemberFamilyReunionRsvp,
+  getMemberFamilyReunionVote,
   getMemberFamilyRsvp,
   getMemberFamilySpace,
   getMemberFamilyTree,
@@ -57,6 +62,7 @@ import {
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
   listMemberFamilyInvitations,
+  listMemberFamilyReunions,
   listMemberMarketplaceListings,
   listMemberVaultDocumentVersions,
   listMemberVaultDocuments,
@@ -66,12 +72,15 @@ import {
   listMemberSandboxCheckouts,
   listMemberVault,
   memberJourneyCards,
+  proposeMemberFamilyReunionLocation,
   quoteMemberCatholicCart,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
+  rsvpMemberFamilyReunion,
   sandboxMemberCheckout,
   setMemberCatholicCartLineQuantity,
-  submitMemberVaultDocumentVersion
+  submitMemberVaultDocumentVersion,
+  voteMemberFamilyReunionLocation
 } from './website-journey-service.js';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -109,6 +118,13 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/forum',
   '/api/app/family/comments',
   '/api/app/family/rsvp',
+  '/api/app/family/reunions',
+  '/api/app/family/reunion',
+  '/api/app/family/reunions/locations',
+  '/api/app/family/reunions/location',
+  '/api/app/family/reunions/votes',
+  '/api/app/family/reunions/vote',
+  '/api/app/family/reunions/rsvp',
   '/api/app/artisan/workspace',
   '/api/app/artisan/assignments',
   '/api/app/artisan/assignments/respond',
@@ -145,6 +161,11 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/rsvp',
+  '/api/app/family/reunions',
+  '/api/app/family/reunion',
+  '/api/app/family/reunions/location',
+  '/api/app/family/reunions/vote',
+  '/api/app/family/reunions/rsvp',
   '/api/app/family/invitations',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
@@ -566,6 +587,67 @@ async function dispatchMember(request, env, url) {
       familyId: body.family_id,
       eventId: body.event_id,
       response: body.response
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/reunions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyReunions(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/reunion') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyReunion(env.DB, principal, url.searchParams.get('reunion_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/reunions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyReunion(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      title: body.title
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/reunions/location') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyReunionProposal(env.DB, principal, url.searchParams.get('proposal_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/reunions/locations') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await proposeMemberFamilyReunionLocation(env.DB, principal, {
+      requestId: body.request_id,
+      reunionId: body.reunion_id,
+      locationLabel: body.location_label
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/reunions/vote') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyReunionVote(env.DB, principal, url.searchParams.get('vote_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/reunions/votes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await voteMemberFamilyReunionLocation(env.DB, principal, {
+      requestId: body.request_id,
+      proposalId: body.proposal_id,
+      voteValue: body.vote_value
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/reunions/rsvp') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyReunionRsvp(env.DB, principal, url.searchParams.get('rsvp_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/reunions/rsvp') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await rsvpMemberFamilyReunion(env.DB, principal, {
+      requestId: body.request_id,
+      reunionId: body.reunion_id,
+      response: body.response,
+      guestCount: body.guest_count
     });
     return publicJson(result, result.idempotent ? 200 : 201);
   }

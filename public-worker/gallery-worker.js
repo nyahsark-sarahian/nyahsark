@@ -152,6 +152,13 @@ function publicRoute(pathname, method) {
       '/api/app/family/forum': ['GET', 'POST'],
       '/api/app/family/comments': ['POST'],
       '/api/app/family/rsvp': ['GET', 'POST'],
+      '/api/app/family/reunions': ['GET', 'POST'],
+      '/api/app/family/reunion': ['GET'],
+      '/api/app/family/reunions/locations': ['POST'],
+      '/api/app/family/reunions/location': ['GET'],
+      '/api/app/family/reunions/votes': ['POST'],
+      '/api/app/family/reunions/vote': ['GET'],
+      '/api/app/family/reunions/rsvp': ['GET', 'POST'],
       '/api/app/artisan/workspace': ['GET'],
       '/api/app/artisan/assignments': ['GET'],
       '/api/app/artisan/assignments/respond': ['POST'],
@@ -568,7 +575,7 @@ function sanitizedMemberAppSearch(url) {
     ].includes(url.pathname)) {
     return null;
   }
-  if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum'].includes(url.pathname)) {
+  if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum', '/api/app/family/reunions'].includes(url.pathname)) {
     const familyId = params.get('family_id');
     if (!familyId || params.getAll('family_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
@@ -724,11 +731,29 @@ function sanitizedMemberAppSearch(url) {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(versionId)) return null;
     return `?version_id=${encodeURIComponent(versionId)}`;
   }
-  if (url.pathname === '/api/app/family/rsvp') {
+  if (url.pathname === '/api/app/family/rsvp' || url.pathname === '/api/app/family/reunions/rsvp') {
     const rsvpId = params.get('rsvp_id');
     if (!rsvpId || params.getAll('rsvp_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(rsvpId)) return null;
     return `?rsvp_id=${encodeURIComponent(rsvpId)}`;
+  }
+  if (url.pathname === '/api/app/family/reunion') {
+    const reunionId = params.get('reunion_id');
+    if (!reunionId || params.getAll('reunion_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reunionId)) return null;
+    return `?reunion_id=${encodeURIComponent(reunionId)}`;
+  }
+  if (url.pathname === '/api/app/family/reunions/location') {
+    const proposalId = params.get('proposal_id');
+    if (!proposalId || params.getAll('proposal_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(proposalId)) return null;
+    return `?proposal_id=${encodeURIComponent(proposalId)}`;
+  }
+  if (url.pathname === '/api/app/family/reunions/vote') {
+    const voteId = params.get('vote_id');
+    if (!voteId || params.getAll('vote_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(voteId)) return null;
+    return `?vote_id=${encodeURIComponent(voteId)}`;
   }
   if ([
     '/api/app/cart',

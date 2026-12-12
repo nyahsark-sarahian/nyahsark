@@ -162,6 +162,18 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /payload.relationship_id/);
   assert.match(family, /payload.comment_id/);
   assert.match(family, /payload.family_id/);
+  assert.match(family, /reunion-result/);
+  assert.match(family, /location-result/);
+  assert.match(family, /vote-result/);
+  assert.match(family, /reunion-rsvp-result/);
+  assert.match(family, /\/api\/app\/family\/reunions/);
+  assert.match(family, /\/api\/app\/family\/reunion/);
+  assert.match(family, /payload.reunion_id/);
+  assert.match(family, /payload.proposal_id/);
+  assert.match(family, /payload.vote_id/);
+  assert.match(family, /Save reunion/);
+  assert.match(family, /Save location proposal/);
+  assert.match(family, /Save reunion RSVP/);
   assert.match(artisan, /Identity verification stays disabled/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments\/respond/);
   assert.match(artisan, /\/api\/app\/artisan\/submissions/);
@@ -334,6 +346,23 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(listings.status, 200);
   assert.equal(new URL(observed.url).search, '?storefront_key=HEBREW_JEWISH');
+  const reunion = await proxyPublicRequest(
+    request('/api/app/family/reunion?reunion_id=fam-reu-reunion-0000000001'),
+    env
+  );
+  assert.equal(reunion.status, 200);
+  assert.equal(new URL(observed.url).search, '?reunion_id=fam-reu-reunion-0000000001');
+  const reunions = await proxyPublicRequest(
+    request('/api/app/family/reunions?family_id=family-space-000000000001'),
+    env
+  );
+  assert.equal(reunions.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/reunions?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/locations?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/folder?folder_id=bad'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/document/submit?foo=1', {method: 'POST'}), env)).status, 404);
   const submit = await proxyPublicRequest(request('/api/app/vault/document/submit', {

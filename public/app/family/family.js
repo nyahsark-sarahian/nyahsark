@@ -6,6 +6,9 @@ const forumForm = document.getElementById('forum-form');
 const commentForm = document.getElementById('comment-form');
 const relationshipForm = document.getElementById('relationship-form');
 const inviteForm = document.getElementById('invite-form');
+const reunionForm = document.getElementById('reunion-form');
+const locationForm = document.getElementById('location-form');
+const reunionRsvpForm = document.getElementById('reunion-rsvp-form');
 const familyPicker = document.getElementById('family-picker');
 let selectedFamilyId = '';
 let accountSubject = '';
@@ -23,7 +26,7 @@ function fillSelect(select, items, valueKey, labelKey) {
 
 function setFamilyId(familyId) {
   selectedFamilyId = familyId || '';
-  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm]) {
+  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm]) {
     if (!form) continue;
     form.hidden = !familyId;
     if (form.elements.family_id) form.elements.family_id.value = familyId || '';
@@ -85,7 +88,11 @@ async function openFamilyRecord(kind, id) {
     space: document.getElementById('space-result'),
     relationship: document.getElementById('relationship-result'),
     comment: document.getElementById('comment-result'),
-    rsvp: document.getElementById('rsvp-result')
+    rsvp: document.getElementById('rsvp-result'),
+    reunion: document.getElementById('reunion-result'),
+    location: document.getElementById('location-result'),
+    vote: document.getElementById('vote-result'),
+    reunionRsvp: document.getElementById('reunion-rsvp-result')
   };
   const panel = panels[kind];
   if (!panel) return;
@@ -97,7 +104,11 @@ async function openFamilyRecord(kind, id) {
     space: `/api/app/family/space?family_id=${encodeURIComponent(id)}`,
     relationship: `/api/app/family/relationship?relationship_id=${encodeURIComponent(id)}`,
     comment: `/api/app/family/comment?comment_id=${encodeURIComponent(id)}`,
-    rsvp: `/api/app/family/rsvp?rsvp_id=${encodeURIComponent(id)}`
+    rsvp: `/api/app/family/rsvp?rsvp_id=${encodeURIComponent(id)}`,
+    reunion: `/api/app/family/reunion?reunion_id=${encodeURIComponent(id)}`,
+    location: `/api/app/family/reunions/location?proposal_id=${encodeURIComponent(id)}`,
+    vote: `/api/app/family/reunions/vote?vote_id=${encodeURIComponent(id)}`,
+    reunionRsvp: `/api/app/family/reunions/rsvp?rsvp_id=${encodeURIComponent(id)}`
   };
   paintSurface(panel, 'loading', `Loading family ${kind}…`);
   const detail = await authorizedJson(paths[kind]);
@@ -160,6 +171,39 @@ async function openFamilyRecord(kind, id) {
     );
     return;
   }
+  if (kind === 'reunion') {
+    const locations = (detail.payload.proposals || []).map((item) => item.location_label).filter(Boolean).join(', ') || 'no locations';
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.title} · ${detail.payload.status} · ${locations}. Faith is never inferred. No payment runs.`
+    );
+    return;
+  }
+  if (kind === 'location') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.location_label} for ${detail.payload.reunion_title} (${detail.payload.status}). Faith is never inferred.`
+    );
+    return;
+  }
+  if (kind === 'vote') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.vote_value} on ${detail.payload.location_label} for ${detail.payload.reunion_title}. Faith is never inferred.`
+    );
+    return;
+  }
+  if (kind === 'reunionRsvp') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.response} for ${detail.payload.reunion_title}. Guests ${detail.payload.guest_count}. Faith is never inferred. No payment runs.`
+    );
+    return;
+  }
   const comments = (detail.payload.comments || []).map((item) => item.body_text).filter(Boolean).join(' / ');
   paintSurface(
     panel,
@@ -173,11 +217,29 @@ async function renderMemberSurfaces(familyId, node) {
   const tree = await authorizedJson(`/api/app/family/tree?family_id=${encodeURIComponent(familyId)}`);
   const calendar = await authorizedJson(`/api/app/family/calendar?family_id=${encodeURIComponent(familyId)}`);
   const forum = await authorizedJson(`/api/app/family/forum?family_id=${encodeURIComponent(familyId)}`);
+  const reunions = await authorizedJson(`/api/app/family/reunions?family_id=${encodeURIComponent(familyId)}`);
   fillSelect(relationshipForm?.elements.person_a_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(relationshipForm?.elements.person_b_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(commentForm?.elements.post_id, forum.payload?.items || [], 'post_id', 'title');
+  fillSelect(locationForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
+  fillSelect(reunionRsvpForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   if (relationshipForm) relationshipForm.hidden = !(tree.payload?.people || []).length;
   if (commentForm) commentForm.hidden = !(forum.payload?.items || []).length;
+  if (locationForm) locationForm.hidden = !(reunions.payload?.items || []).length;
+  if (reunionRsvpForm) reunionRsvpForm.hidden = !(reunions.payload?.items || []).length;
+  const reunionList = document.getElementById('reunion-list');
+  if (reunionList) {
+    const kind = reunions.payload?.state === 'empty' || !reunions.response.ok ? (reunions.response.ok ? 'empty' : 'error') : 'ready';
+    paintSurface(
+      reunionList,
+      kind,
+      kind === 'ready'
+        ? `${(reunions.payload.items || []).map((item) => item.title).join(', ')}. Faith is never inferred. No payment runs.`
+        : kind === 'error'
+          ? (reunions.payload?.error || 'Family reunions could not be loaded.')
+          : 'No family reunion is listed. Faith is never inferred. No payment runs.'
+    );
+  }
 
   const peopleHeading = document.createElement('h3');
   peopleHeading.textContent = 'People';
@@ -281,7 +343,83 @@ async function renderMemberSurfaces(familyId, node) {
     row.textContent = 'No family posts yet.';
     posts.append(row);
   }
-  node.append(peopleHeading, people, relationshipHeading, relationships, calendarHeading, events, forumHeading, posts);
+  const reunionHeading = document.createElement('h3');
+  reunionHeading.textContent = 'Reunions';
+  const reunionItems = document.createElement('ul');
+  for (const item of reunions.payload?.items || []) {
+    const row = document.createElement('li');
+    const title = document.createElement('p');
+    title.textContent = `${item.title} · ${item.status}`;
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'button light';
+    open.textContent = 'Open reunion';
+    open.addEventListener('click', () => openFamilyRecord('reunion', item.reunion_id));
+    row.append(title, open);
+    for (const proposal of item.proposals || []) {
+      const proposalRow = document.createElement('div');
+      proposalRow.className = 'action-row';
+      const proposalOpen = document.createElement('button');
+      proposalOpen.type = 'button';
+      proposalOpen.className = 'button light';
+      proposalOpen.textContent = `Open ${proposal.location_label}`;
+      proposalOpen.addEventListener('click', () => openFamilyRecord('location', proposal.proposal_id));
+      proposalRow.append(proposalOpen);
+      for (const vote of ['FOR', 'AGAINST', 'ABSTAIN']) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button light';
+        button.textContent = `Vote ${vote}`;
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          try {
+            const {response, payload} = await authorizedJson('/api/app/family/reunions/votes', {
+              method: 'POST',
+              body: JSON.stringify({
+                request_id: requestId('family-reu-vote'),
+                proposal_id: proposal.proposal_id,
+                vote_value: vote
+              })
+            });
+            if (!requireSession(response, payload)) return;
+            if (!response.ok) {
+              paintSurface(document.getElementById('vote-result'), 'error', payload?.error || 'The reunion vote could not be saved.');
+              return;
+            }
+            await loadFamily();
+            if (payload.vote_id) await openFamilyRecord('vote', payload.vote_id);
+          } finally {
+            button.disabled = false;
+          }
+        });
+        proposalRow.append(button);
+      }
+      for (const vote of proposal.votes || []) {
+        const voteOpen = document.createElement('button');
+        voteOpen.type = 'button';
+        voteOpen.className = 'button light';
+        voteOpen.textContent = `Open vote ${vote.vote_value}`;
+        voteOpen.addEventListener('click', () => openFamilyRecord('vote', vote.vote_id));
+        proposalRow.append(voteOpen);
+      }
+      row.append(proposalRow);
+    }
+    for (const entry of item.rsvps || []) {
+      const rsvpOpen = document.createElement('button');
+      rsvpOpen.type = 'button';
+      rsvpOpen.className = 'button light';
+      rsvpOpen.textContent = `Open reunion RSVP ${entry.response}`;
+      rsvpOpen.addEventListener('click', () => openFamilyRecord('reunionRsvp', entry.rsvp_id));
+      row.append(rsvpOpen);
+    }
+    reunionItems.append(row);
+  }
+  if (!reunionItems.children.length) {
+    const row = document.createElement('li');
+    row.textContent = 'No reunions yet.';
+    reunionItems.append(row);
+  }
+  node.append(peopleHeading, people, relationshipHeading, relationships, calendarHeading, events, forumHeading, posts, reunionHeading, reunionItems);
 }
 
 function renderSpaces(payload, kind) {
@@ -442,6 +580,10 @@ async function loadFamily() {
   if (params.get('relationship_id')) await openFamilyRecord('relationship', params.get('relationship_id'));
   if (params.get('comment_id')) await openFamilyRecord('comment', params.get('comment_id'));
   if (params.get('rsvp_id')) await openFamilyRecord('rsvp', params.get('rsvp_id'));
+  if (params.get('reunion_id')) await openFamilyRecord('reunion', params.get('reunion_id'));
+  if (params.get('proposal_id')) await openFamilyRecord('location', params.get('proposal_id'));
+  if (params.get('vote_id')) await openFamilyRecord('vote', params.get('vote_id'));
+  if (params.get('reunion_rsvp_id')) await openFamilyRecord('reunionRsvp', params.get('reunion_rsvp_id'));
 }
 
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
@@ -604,6 +746,83 @@ forumForm?.addEventListener('submit', async (event) => {
     forumForm.elements.body_text.value = '';
     await loadFamily();
     if (payload.post_id) await openFamilyRecord('post', payload.post_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+reunionForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = reunionForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/reunions', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-reunion'),
+        family_id: reunionForm.elements.family_id.value,
+        title: reunionForm.elements.title.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('reunion-result'), 'error', payload?.error || 'The reunion could not be saved.');
+      return;
+    }
+    reunionForm.elements.title.value = '';
+    await loadFamily();
+    if (payload.reunion_id) await openFamilyRecord('reunion', payload.reunion_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+locationForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = locationForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/reunions/locations', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-reu-loc'),
+        reunion_id: locationForm.elements.reunion_id.value,
+        location_label: locationForm.elements.location_label.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('location-result'), 'error', payload?.error || 'The location proposal could not be saved.');
+      return;
+    }
+    locationForm.elements.location_label.value = '';
+    await loadFamily();
+    if (payload.proposal_id) await openFamilyRecord('location', payload.proposal_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+reunionRsvpForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = reunionRsvpForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/reunions/rsvp', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-reu-rsvp'),
+        reunion_id: reunionRsvpForm.elements.reunion_id.value,
+        response: reunionRsvpForm.elements.response.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('reunion-rsvp-result'), 'error', payload?.error || 'The reunion RSVP could not be saved.');
+      return;
+    }
+    await loadFamily();
+    if (payload.rsvp_id) await openFamilyRecord('reunionRsvp', payload.rsvp_id);
   } finally {
     button.disabled = false;
   }

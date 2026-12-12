@@ -83,6 +83,26 @@
       <h2>Comment</h2>
       <p id="comment-result-copy" data-surface-copy>No family comment is open. Faith is never inferred.</p>
     </section>
+    <section id="reunion-list" class="panel" data-state="empty">
+      <h2>Reunions</h2>
+      <p id="reunion-list-copy" data-surface-copy>No family reunion is listed. Faith is never inferred. No payment runs.</p>
+    </section>
+    <section id="reunion-result" class="panel" data-state="empty">
+      <h2>Reunion</h2>
+      <p id="reunion-result-copy" data-surface-copy>No family reunion is open. Faith is never inferred. No payment runs.</p>
+    </section>
+    <section id="location-result" class="panel" data-state="empty">
+      <h2>Reunion location</h2>
+      <p id="location-result-copy" data-surface-copy>No reunion location is open. Faith is never inferred.</p>
+    </section>
+    <section id="vote-result" class="panel" data-state="empty">
+      <h2>Reunion vote</h2>
+      <p id="vote-result-copy" data-surface-copy>No reunion vote is open. Faith is never inferred.</p>
+    </section>
+    <section id="reunion-rsvp-result" class="panel" data-state="empty">
+      <h2>Reunion RSVP</h2>
+      <p id="reunion-rsvp-result-copy" data-surface-copy>No reunion RSVP is open. Faith is never inferred. No payment runs.</p>
+    </section>
     <form id="person-form" class="panel" hidden>
       <h2>Add a family person</h2>
       <input type="hidden" name="family_id">
@@ -125,6 +145,34 @@
       <label>Post<select name="post_id" required></select></label>
       <label>Comment<textarea name="body_text" required minlength="1" maxlength="1000" rows="3"></textarea></label>
       <button class="button" type="submit">Save comment</button>
+    </form>
+    <form id="reunion-form" class="panel" hidden>
+      <h2>Organize a reunion</h2>
+      <p>Sandbox planning only. Faith is never inferred. No payment runs.</p>
+      <input type="hidden" name="family_id">
+      <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <button class="button" type="submit">Save reunion</button>
+    </form>
+    <form id="location-form" class="panel" hidden>
+      <h2>Propose a reunion location</h2>
+      <input type="hidden" name="family_id">
+      <label>Reunion<select name="reunion_id" required></select></label>
+      <label>Location<input name="location_label" type="text" required minlength="1" maxlength="160"></label>
+      <button class="button" type="submit">Save location proposal</button>
+    </form>
+    <form id="reunion-rsvp-form" class="panel" hidden>
+      <h2>RSVP to a reunion</h2>
+      <p>No payment is taken. Guest count stays on this family space.</p>
+      <input type="hidden" name="family_id">
+      <label>Reunion<select name="reunion_id" required></select></label>
+      <label>Response
+        <select name="response" required>
+          <option value="YES">Yes</option>
+          <option value="NO">No</option>
+          <option value="MAYBE">Maybe</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Save reunion RSVP</button>
     </form>
   </main>
   <script type="module" src="/app/family/family.js"></script>

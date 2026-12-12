@@ -23,6 +23,7 @@ import {
   createMemberFamilyPerson,
   createMemberFamilyPost,
   createMemberFamilyRelationship,
+  createMemberFamilyReunion,
   createMemberFamilyRsvp,
   createMemberMarketplaceInterest,
   createMemberMarketplaceListing,
@@ -46,6 +47,10 @@ import {
   getMemberFamilyPerson,
   getMemberFamilyPost,
   getMemberFamilyRelationship,
+  getMemberFamilyReunion,
+  getMemberFamilyReunionProposal,
+  getMemberFamilyReunionRsvp,
+  getMemberFamilyReunionVote,
   getMemberFamilyRsvp,
   getMemberFamilySpace,
   getMemberFamilyTree,
@@ -62,6 +67,7 @@ import {
   listMemberArtisanTimeEntries,
   listMemberCatholicCatalog,
   listMemberFamilyInvitations,
+  listMemberFamilyReunions,
   listMemberMarketplaceListings,
   listMemberVaultDocumentVersions,
   listMemberVaultDocuments,
@@ -69,11 +75,14 @@ import {
   listMemberFamily,
   listMemberSandboxCheckouts,
   listMemberVault,
+  proposeMemberFamilyReunionLocation,
   quoteMemberCatholicCart,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
+  rsvpMemberFamilyReunion,
   sandboxMemberCheckout,
-  setMemberCatholicCartLineQuantity
+  setMemberCatholicCartLineQuantity,
+  voteMemberFamilyReunionLocation
 } from '../src/website-journey-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
 import {createArtisanTimeEntry} from '../src/artisan-time-service.js';
@@ -667,6 +676,69 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(rsvpMaybe.response, 'MAYBE');
   const rsvpMaybeDetail = await getMemberFamilyRsvp(DB, contributor, rsvpMaybe.rsvp_id);
   assert.equal(rsvpMaybeDetail.response, 'MAYBE');
+  const emptyReunions = await listMemberFamilyReunions(DB, contributor, family.family_id);
+  assert.equal(emptyReunions.state, 'empty');
+  assert.equal(emptyReunions.faith_inferred, false);
+  const reunion = await createMemberFamilyReunion(DB, contributor, {
+    requestId: 'journey-family-reunion-01',
+    familyId: family.family_id,
+    title: 'Summer reunion'
+  });
+  assert.equal(reunion.title, 'Summer reunion');
+  assert.equal(reunion.status, 'PLANNING');
+  assert.equal(reunion.faith_inferred, false);
+  const reunionDetail = await getMemberFamilyReunion(DB, contributor, reunion.reunion_id);
+  assert.equal(reunionDetail.title, 'Summer reunion');
+  await assert.rejects(
+    () => getMemberFamilyReunion(DB, contributor, 'fam-reu-missing-reunion-00001'),
+    (error) => error.status === 404
+  );
+  const listedReunions = await listMemberFamilyReunions(DB, contributor, family.family_id);
+  assert.equal(listedReunions.state, 'ready');
+  const proposal = await proposeMemberFamilyReunionLocation(DB, contributor, {
+    requestId: 'journey-family-reu-loc-01',
+    reunionId: reunion.reunion_id,
+    locationLabel: 'Lakeside pavilion'
+  });
+  assert.equal(proposal.location_label, 'Lakeside pavilion');
+  assert.equal(proposal.faith_inferred, false);
+  const proposalDetail = await getMemberFamilyReunionProposal(DB, contributor, proposal.proposal_id);
+  assert.equal(proposalDetail.reunion_title, 'Summer reunion');
+  await assert.rejects(
+    () => getMemberFamilyReunionProposal(DB, contributor, 'fam-loc-missing-proposal-0001'),
+    (error) => error.status === 404
+  );
+  const vote = await voteMemberFamilyReunionLocation(DB, contributor, {
+    requestId: 'journey-family-reu-vote-01',
+    proposalId: proposal.proposal_id,
+    voteValue: 'FOR'
+  });
+  assert.equal(vote.vote_value, 'FOR');
+  const voteDetail = await getMemberFamilyReunionVote(DB, contributor, vote.vote_id);
+  assert.equal(voteDetail.location_label, 'Lakeside pavilion');
+  await assert.rejects(
+    () => voteMemberFamilyReunionLocation(DB, contributor, {
+      requestId: 'journey-family-reu-vote-02',
+      proposalId: proposal.proposal_id
+    }),
+    (error) => error.status === 400
+  );
+  const reunionRsvp = await rsvpMemberFamilyReunion(DB, contributor, {
+    requestId: 'journey-family-reu-rsvp-01',
+    reunionId: reunion.reunion_id,
+    response: 'YES'
+  });
+  assert.equal(reunionRsvp.response, 'YES');
+  assert.equal(reunionRsvp.guest_count, 1);
+  const reunionRsvpDetail = await getMemberFamilyReunionRsvp(DB, contributor, reunionRsvp.rsvp_id);
+  assert.equal(reunionRsvpDetail.reunion_title, 'Summer reunion');
+  await assert.rejects(
+    () => rsvpMemberFamilyReunion(DB, contributor, {
+      requestId: 'journey-family-reu-rsvp-02',
+      reunionId: reunion.reunion_id
+    }),
+    (error) => error.status === 400
+  );
   const thirdPerson = await createMemberFamilyPerson(DB, contributor, {
     requestId: 'journey-family-person-003',
     familyId: family.family_id,

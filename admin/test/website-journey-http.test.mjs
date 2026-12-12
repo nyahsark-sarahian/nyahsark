@@ -681,6 +681,93 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(commentDetail.payload.body_text, 'HTTP family reply');
   assert.equal((await call(env, '/api/app/family/relationship?relationship_id=family-rel-missing-00000001', {token: contributor.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/family/comment?comment_id=family-cmt-missing-00000001', {token: contributor.token})).response.status, 404);
+  const emptyReunions = await call(env, `/api/app/family/reunions?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(emptyReunions.response.status, 200);
+  assert.equal(emptyReunions.payload.state, 'empty');
+  const reunion = await call(env, '/api/app/family/reunions', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-reunion-0001',
+      family_id: family.family_id,
+      title: 'HTTP summer reunion'
+    }
+  });
+  assert.equal(reunion.response.status, 201);
+  assert.equal(reunion.payload.title, 'HTTP summer reunion');
+  assert.equal(reunion.payload.faith_inferred, false);
+  const reunionDetail = await call(env, `/api/app/family/reunion?reunion_id=${reunion.payload.reunion_id}`, {
+    token: contributor.token
+  });
+  assert.equal(reunionDetail.response.status, 200);
+  assert.equal(reunionDetail.payload.status, 'PLANNING');
+  const listedReunions = await call(env, `/api/app/family/reunions?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(listedReunions.payload.state, 'ready');
+  const proposal = await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-reu-loc-0001',
+      reunion_id: reunion.payload.reunion_id,
+      location_label: 'HTTP lakeside'
+    }
+  });
+  assert.equal(proposal.response.status, 201);
+  assert.equal(proposal.payload.location_label, 'HTTP lakeside');
+  const proposalDetail = await call(
+    env,
+    `/api/app/family/reunions/location?proposal_id=${proposal.payload.proposal_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(proposalDetail.response.status, 200);
+  const vote = await call(env, '/api/app/family/reunions/votes', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-reu-vote-0001',
+      proposal_id: proposal.payload.proposal_id,
+      vote_value: 'FOR'
+    }
+  });
+  assert.equal(vote.response.status, 201);
+  assert.equal(vote.payload.vote_value, 'FOR');
+  const voteDetail = await call(env, `/api/app/family/reunions/vote?vote_id=${vote.payload.vote_id}`, {
+    token: contributor.token
+  });
+  assert.equal(voteDetail.response.status, 200);
+  const reunionRsvp = await call(env, '/api/app/family/reunions/rsvp', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-reu-rsvp-0001',
+      reunion_id: reunion.payload.reunion_id,
+      response: 'YES'
+    }
+  });
+  assert.equal(reunionRsvp.response.status, 201);
+  assert.equal(reunionRsvp.payload.response, 'YES');
+  const reunionRsvpDetail = await call(
+    env,
+    `/api/app/family/reunions/rsvp?rsvp_id=${reunionRsvp.payload.rsvp_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(reunionRsvpDetail.response.status, 200);
+  assert.equal((await call(env, '/api/app/family/reunion', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunion?reunion_id=fam-reu-missing-reunion-00001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/locations?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-reu-loc-0002',
+      reunion_id: reunion.payload.reunion_id,
+      location_label: 'HTTP extra'
+    }
+  })).response.status, 404);
 
   const workspace = await call(env, '/api/app/artisan/workspace', {token: contributor.token});
   assert.equal(workspace.response.status, 403);

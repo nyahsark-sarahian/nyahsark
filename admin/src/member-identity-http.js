@@ -43,6 +43,7 @@ import {
   getMemberFamilyEvent,
   getMemberFamilyForum,
   getMemberFamilyInvitation,
+  getMemberFamilyMemorial,
   getMemberFamilyPerson,
   getMemberFamilyPost,
   getMemberFamilyProposal,
@@ -68,6 +69,7 @@ import {
   listMemberArtisanTimeEntries,
   listMemberFamilyArchiveRecords,
   listMemberFamilyInvitations,
+  listMemberFamilyMemorials,
   listMemberFamilyProposals,
   listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
@@ -142,6 +144,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/proposal',
   '/api/app/family/archive',
   '/api/app/family/archive/record',
+  '/api/app/family/memorials',
+  '/api/app/family/memorial',
   '/api/app/artisan/workspace',
   '/api/app/artisan/assignments',
   '/api/app/artisan/assignments/respond',
@@ -189,6 +193,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/proposal',
   '/api/app/family/archive',
   '/api/app/family/archive/record',
+  '/api/app/family/memorials',
+  '/api/app/family/memorial',
   '/api/app/family/invitations',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
@@ -742,6 +748,14 @@ async function dispatchMember(request, env, url) {
       note: body.note
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/memorials') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyMemorials(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/memorial') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyMemorial(env.DB, principal, url.searchParams.get('person_id')));
   }
   if (request.method === 'GET' && url.pathname === '/api/app/cart/switch') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

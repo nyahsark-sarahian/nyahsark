@@ -46,6 +46,7 @@ import {
   getMemberFamilyEvent,
   getMemberFamilyForum,
   getMemberFamilyInvitation,
+  getMemberFamilyMemorial,
   getMemberFamilyPerson,
   getMemberFamilyPost,
   getMemberFamilyProposal,
@@ -72,6 +73,7 @@ import {
   listMemberCatholicCatalog,
   listMemberFamilyArchiveRecords,
   listMemberFamilyInvitations,
+  listMemberFamilyMemorials,
   listMemberFamilyProposals,
   listMemberFamilyReunionExpenses,
   listMemberFamilyReunions,
@@ -937,6 +939,56 @@ test('FamilyTies member accept is invitation-addressed and artisan IDV stays dis
   assert.equal(listedArchive.state, 'ready');
   assert.equal(listedArchive.items.some((item) => item.record_id === archiveRecord.record_id), true);
   assert.equal(listedArchive.items.some((item) => item.record_id === diploma.record_id), true);
+  const emptyMemorials = await listMemberFamilyMemorials(DB, contributor, family.family_id);
+  assert.equal(emptyMemorials.state, 'empty');
+  assert.equal(emptyMemorials.memorial, true);
+  assert.equal(emptyMemorials.file_uploaded, false);
+  assert.equal(emptyMemorials.live_storage, false);
+  await assert.rejects(
+    () => listMemberFamilyMemorials(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyMemorial(DB, contributor, null),
+    (error) => error.status === 400
+  );
+  await assert.rejects(
+    () => getMemberFamilyMemorial(DB, contributor, 'family-person-missing-000001'),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => getMemberFamilyMemorial(DB, contributor, person.person_id),
+    (error) => error.status === 404
+  );
+  await assert.rejects(
+    () => createMemberFamilyPerson(DB, contributor, {
+      requestId: 'journey-family-person-invalid',
+      familyId: family.family_id,
+      displayName: 'Invalid living status',
+      livingStatus: 'PHOTO'
+    }),
+    (error) => error.status === 400
+  );
+  const memorialPerson = await createMemberFamilyPerson(DB, contributor, {
+    requestId: 'journey-family-person-deceased',
+    familyId: family.family_id,
+    displayName: 'Remembered relative',
+    livingStatus: 'DECEASED'
+  });
+  assert.equal(memorialPerson.living_status, 'DECEASED');
+  assert.equal(memorialPerson.faith_inferred, false);
+  const memorialDetail = await getMemberFamilyMemorial(DB, contributor, memorialPerson.person_id);
+  assert.equal(memorialDetail.display_name, 'Remembered relative');
+  assert.equal(memorialDetail.living_status, 'DECEASED');
+  assert.equal(memorialDetail.memorial, true);
+  assert.equal(memorialDetail.file_uploaded, false);
+  assert.equal(memorialDetail.live_storage, false);
+  assert.equal(memorialDetail.self, false);
+  assert.equal('linked_account_subject' in memorialDetail, false);
+  const listedMemorials = await listMemberFamilyMemorials(DB, contributor, family.family_id);
+  assert.equal(listedMemorials.state, 'ready');
+  assert.equal(listedMemorials.items.some((item) => item.person_id === memorialPerson.person_id), true);
+  assert.equal(listedMemorials.items.some((item) => item.person_id === person.person_id), false);
   const thirdPerson = await createMemberFamilyPerson(DB, contributor, {
     requestId: 'journey-family-person-003',
     familyId: family.family_id,

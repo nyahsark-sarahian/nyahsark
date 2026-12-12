@@ -30,6 +30,7 @@ const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
 const HANDLE_PATTERN = /^[a-z][a-z0-9-]{2,47}$/;
 const TITLE_UNSAFE = /[\p{Cc}\p{Cs}]|[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/u;
+const LIVING_STATUSES = new Set(['LIVING', 'DECEASED', 'UNKNOWN']);
 
 function fail(status, message, details) {
   throw new HttpError(status, message, details);
@@ -774,11 +775,13 @@ export async function getMemberFamilyCalendar(database, principal, familyId) {
 export async function createMemberFamilyPerson(database, principal, input) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:family:accept');
+  const livingStatus = input?.livingStatus || 'UNKNOWN';
+  if (!LIVING_STATUSES.has(livingStatus)) fail(400, 'Living status is invalid');
   return createFamilyPerson(database, {
     requestId: requestId(input?.requestId),
     familyId: familyIdValue(input?.familyId),
     displayName: titleValue(input?.displayName, 'Display name'),
-    livingStatus: input?.livingStatus || 'UNKNOWN',
+    livingStatus,
     privacyLevel: input?.privacyLevel || 'FAMILY_ONLY'
   }, memberActor(principal));
 }
@@ -1285,6 +1288,57 @@ function familyArchivePayload(row, space, principalSubject) {
     recorded_at: Number(row.created_at),
     self: row.uploaded_by_subject === principalSubject
   };
+}
+
+function familyMemorialPayload(person, space, principalSubject) {
+  return {
+    person_id: person.person_id,
+    display_name: person.display_name,
+    living_status: 'DECEASED',
+    privacy_level: person.privacy_level,
+    notes: person.notes || null,
+    memorial: true,
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    self: person.linked_account_subject === principalSubject
+  };
+}
+
+export async function listMemberFamilyMemorials(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const space = await getMemberFamilySpace(database, principal, familyId);
+  const tree = await getMemberFamilyTree(database, principal, space.family_id);
+  const items = (tree.people || [])
+    .filter((person) => person.living_status === 'DECEASED')
+    .map((person) => familyMemorialPayload(person, space, principal.subject));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    live_storage: false,
+    memorial: true,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    items
+  };
+}
+
+export async function getMemberFamilyMemorial(database, principal, personId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(personId, 'Memorial');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const memorials = await listMemberFamilyMemorials(database, principal, space.family_id);
+    const found = (memorials.items || []).find((item) => item.person_id === wanted);
+    if (!found) continue;
+    return found;
+  }
+  fail(404, 'Family memorial not found');
 }
 
 export async function listMemberFamilyArchiveRecords(database, principal, familyId) {

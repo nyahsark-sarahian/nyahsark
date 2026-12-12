@@ -63,6 +63,14 @@
       <h2>Person</h2>
       <p id="person-result-copy" data-surface-copy>No family person is open. Faith is never inferred.</p>
     </section>
+    <section id="memorial-list" class="panel" data-state="empty">
+      <h2>Memorial profiles</h2>
+      <p id="memorial-list-copy" data-surface-copy>No deceased family member is listed. Metadata only. No file is uploaded.</p>
+    </section>
+    <section id="memorial-result" class="panel" data-state="empty">
+      <h2>Memorial profile</h2>
+      <p id="memorial-result-copy" data-surface-copy>No memorial profile is open. Metadata only. No file is uploaded.</p>
+    </section>
     <section id="rsvp-result" class="panel" data-state="empty">
       <h2>RSVP</h2>
       <p id="rsvp-result-copy" data-surface-copy>No family RSVP is open. Faith is never inferred.</p>
@@ -129,8 +137,16 @@
     </section>
     <form id="person-form" class="panel" hidden>
       <h2>Add a family person</h2>
+      <p>Living, deceased, or unknown. Deceased people have a memorial profile. Metadata only. No file is uploaded. Faith is never inferred.</p>
       <input type="hidden" name="family_id">
       <label>Display name<input name="display_name" type="text" required minlength="1" maxlength="160"></label>
+      <label>Living status
+        <select name="living_status" required>
+          <option value="UNKNOWN">Unknown</option>
+          <option value="LIVING">Living</option>
+          <option value="DECEASED">Deceased</option>
+        </select>
+      </label>
       <button class="button" type="submit">Save person</button>
     </form>
     <form id="calendar-form" class="panel" hidden>

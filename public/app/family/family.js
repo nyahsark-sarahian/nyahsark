@@ -98,7 +98,8 @@ async function openFamilyRecord(kind, id) {
     reunionRsvp: document.getElementById('reunion-rsvp-result'),
     expense: document.getElementById('expense-result'),
     familyProposal: document.getElementById('proposal-result'),
-    archive: document.getElementById('archive-result')
+    archive: document.getElementById('archive-result'),
+    memorial: document.getElementById('memorial-result')
   };
   const panel = panels[kind];
   if (!panel) return;
@@ -117,7 +118,8 @@ async function openFamilyRecord(kind, id) {
     reunionRsvp: `/api/app/family/reunions/rsvp?rsvp_id=${encodeURIComponent(id)}`,
     expense: `/api/app/family/reunions/expense?expense_id=${encodeURIComponent(id)}`,
     familyProposal: `/api/app/family/proposal?proposal_id=${encodeURIComponent(id)}`,
-    archive: `/api/app/family/archive/record?record_id=${encodeURIComponent(id)}`
+    archive: `/api/app/family/archive/record?record_id=${encodeURIComponent(id)}`,
+    memorial: `/api/app/family/memorial?person_id=${encodeURIComponent(id)}`
   };
   paintSurface(panel, 'loading', `Loading family ${kind}…`);
   const detail = await authorizedJson(paths[kind]);
@@ -239,6 +241,14 @@ async function openFamilyRecord(kind, id) {
     );
     return;
   }
+  if (kind === 'memorial') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.display_name} · memorial · ${detail.payload.living_status}. Metadata only. No file is uploaded. Faith is never inferred.`
+    );
+    return;
+  }
   const comments = (detail.payload.comments || []).map((item) => item.body_text).filter(Boolean).join(' / ');
   paintSurface(
     panel,
@@ -255,6 +265,7 @@ async function renderMemberSurfaces(familyId, node) {
   const reunions = await authorizedJson(`/api/app/family/reunions?family_id=${encodeURIComponent(familyId)}`);
   const proposals = await authorizedJson(`/api/app/family/proposals?family_id=${encodeURIComponent(familyId)}`);
   const archive = await authorizedJson(`/api/app/family/archive?family_id=${encodeURIComponent(familyId)}`);
+  const memorials = await authorizedJson(`/api/app/family/memorials?family_id=${encodeURIComponent(familyId)}`);
   fillSelect(relationshipForm?.elements.person_a_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(relationshipForm?.elements.person_b_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(commentForm?.elements.post_id, forum.payload?.items || [], 'post_id', 'title');
@@ -325,6 +336,19 @@ async function renderMemberSurfaces(familyId, node) {
         : kind === 'error'
           ? (archive.payload?.error || 'Family records could not be loaded.')
           : 'No family record is listed. Metadata only. No file is uploaded.'
+    );
+  }
+  const memorialList = document.getElementById('memorial-list');
+  if (memorialList) {
+    const kind = memorials.payload?.state === 'empty' || !memorials.response.ok ? (memorials.response.ok ? 'empty' : 'error') : 'ready';
+    paintSurface(
+      memorialList,
+      kind,
+      kind === 'ready'
+        ? `${(memorials.payload.items || []).map((item) => item.display_name).join(', ')}. Metadata only. No file is uploaded.`
+        : kind === 'error'
+          ? (memorials.payload?.error || 'Memorial profiles could not be loaded.')
+          : 'No deceased family member is listed. Metadata only. No file is uploaded.'
     );
   }
 
@@ -753,6 +777,7 @@ async function loadFamily() {
   if (params.get('expense_id')) await openFamilyRecord('expense', params.get('expense_id'));
   if (params.get('family_proposal_id')) await openFamilyRecord('familyProposal', params.get('family_proposal_id'));
   if (params.get('record_id')) await openFamilyRecord('archive', params.get('record_id'));
+  if (params.get('memorial_id')) await openFamilyRecord('memorial', params.get('memorial_id'));
 }
 
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
@@ -821,7 +846,8 @@ personForm?.addEventListener('submit', async (event) => {
       body: JSON.stringify({
         request_id: requestId('family-person'),
         family_id: personForm.elements.family_id.value,
-        display_name: personForm.elements.display_name.value
+        display_name: personForm.elements.display_name.value,
+        living_status: personForm.elements.living_status.value
       })
     });
     if (!requireSession(response, payload)) return;
@@ -830,8 +856,12 @@ personForm?.addEventListener('submit', async (event) => {
       return;
     }
     personForm.elements.display_name.value = '';
+    personForm.elements.living_status.value = 'UNKNOWN';
     await loadFamily();
     if (payload.person_id) await openFamilyRecord('person', payload.person_id);
+    if (payload.person_id && payload.living_status === 'DECEASED') {
+      await openFamilyRecord('memorial', payload.person_id);
+    }
   } finally {
     button.disabled = false;
   }

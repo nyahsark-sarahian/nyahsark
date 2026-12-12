@@ -169,6 +169,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /expense-result/);
   assert.match(family, /proposal-result/);
   assert.match(family, /archive-result/);
+  assert.match(family, /memorial-result/);
+  assert.match(family, /memorial-list/);
+  assert.match(family, /value="DECEASED"/);
+  assert.match(family, /\/api\/app\/family\/memorials/);
+  assert.match(family, /\/api\/app\/family\/memorial/);
+  assert.match(family, /memorial_id/);
   assert.match(family, /\/api\/app\/family\/reunions/);
   assert.match(family, /\/api\/app\/family\/reunion/);
   assert.match(family, /\/api\/app\/family\/reunions\/expenses/);
@@ -459,6 +465,20 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(archivePost.status, 200);
+  const memorialList = await proxyPublicRequest(
+    request('/api/app/family/memorials?family_id=family-space-000000000001'),
+    env
+  );
+  assert.equal(memorialList.status, 200);
+  assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const memorial = await proxyPublicRequest(
+    request('/api/app/family/memorial?person_id=family-person-0000000001'),
+    env
+  );
+  assert.equal(memorial.status, 200);
+  assert.equal(new URL(observed.url).search, '?person_id=family-person-0000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/memorials?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/memorial?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/folder?folder_id=bad'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vault/document/submit?foo=1', {method: 'POST'}), env)).status, 404);
   const submit = await proxyPublicRequest(request('/api/app/vault/document/submit', {

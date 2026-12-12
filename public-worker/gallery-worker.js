@@ -166,6 +166,8 @@ function publicRoute(pathname, method) {
       '/api/app/family/proposal': ['GET'],
       '/api/app/family/archive': ['GET', 'POST'],
       '/api/app/family/archive/record': ['GET'],
+      '/api/app/family/memorials': ['GET'],
+      '/api/app/family/memorial': ['GET'],
       '/api/app/artisan/workspace': ['GET'],
       '/api/app/artisan/assignments': ['GET'],
       '/api/app/artisan/assignments/respond': ['POST'],
@@ -582,7 +584,7 @@ function sanitizedMemberAppSearch(url) {
     ].includes(url.pathname)) {
     return null;
   }
-  if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum', '/api/app/family/reunions', '/api/app/family/proposals', '/api/app/family/archive'].includes(url.pathname)) {
+  if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum', '/api/app/family/reunions', '/api/app/family/proposals', '/api/app/family/archive', '/api/app/family/memorials'].includes(url.pathname)) {
     const familyId = params.get('family_id');
     if (!familyId || params.getAll('family_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
@@ -669,7 +671,7 @@ function sanitizedMemberAppSearch(url) {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(invitationId)) return null;
     return `?invitation_id=${encodeURIComponent(invitationId)}`;
   }
-  if (url.pathname === '/api/app/family/person') {
+  if (url.pathname === '/api/app/family/person' || url.pathname === '/api/app/family/memorial') {
     const personId = params.get('person_id');
     if (!personId || params.getAll('person_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(personId)) return null;

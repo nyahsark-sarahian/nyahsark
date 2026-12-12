@@ -988,6 +988,58 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       note: 'Would require file bytes.'
     }
   })).response.status, 400);
+  const emptyMemorials = await call(env, `/api/app/family/memorials?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(emptyMemorials.response.status, 200);
+  assert.equal(emptyMemorials.payload.state, 'empty');
+  assert.equal(emptyMemorials.payload.memorial, true);
+  assert.equal(emptyMemorials.payload.file_uploaded, false);
+  assert.equal((await call(env, '/api/app/family/memorials', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/memorial', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/memorial?person_id=family-person-missing-000001', {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, `/api/app/family/memorial?person_id=${person.payload.person_id}`, {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/people', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-person-invalid',
+      family_id: family.family_id,
+      display_name: 'HTTP invalid living status',
+      living_status: 'PHOTO'
+    }
+  })).response.status, 400);
+  const memorialPerson = await call(env, '/api/app/family/people', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-person-deceased',
+      family_id: family.family_id,
+      display_name: 'HTTP remembered relative',
+      living_status: 'DECEASED'
+    }
+  });
+  assert.equal(memorialPerson.response.status, 201);
+  assert.equal(memorialPerson.payload.living_status, 'DECEASED');
+  assert.equal(memorialPerson.payload.faith_inferred, false);
+  const memorialDetail = await call(
+    env,
+    `/api/app/family/memorial?person_id=${memorialPerson.payload.person_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(memorialDetail.response.status, 200);
+  assert.equal(memorialDetail.payload.display_name, 'HTTP remembered relative');
+  assert.equal(memorialDetail.payload.living_status, 'DECEASED');
+  assert.equal(memorialDetail.payload.memorial, true);
+  assert.equal(memorialDetail.payload.file_uploaded, false);
+  assert.equal(memorialDetail.payload.live_storage, false);
+  assert.equal('linked_account_subject' in memorialDetail.payload, false);
+  const listedMemorials = await call(env, `/api/app/family/memorials?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(listedMemorials.payload.state, 'ready');
+  assert.equal(listedMemorials.payload.items.some((item) => item.person_id === memorialPerson.payload.person_id), true);
+  assert.equal(listedMemorials.payload.items.some((item) => item.person_id === person.payload.person_id), false);
 
   const workspace = await call(env, '/api/app/artisan/workspace', {token: contributor.token});
   assert.equal(workspace.response.status, 403);

@@ -4,7 +4,14 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
-import {createArtisanAgreement, createArtisanEarningsEntry, listArtisanEarnings} from '../src/artisan-earnings-service.js';
+import {
+  approveArtisanEarningsEntry,
+  createArtisanAgreement,
+  createArtisanEarningsEntry,
+  listArtisanEarnings,
+  markArtisanEarningsPaid,
+  reviewArtisanEarnings
+} from '../src/artisan-earnings-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -101,4 +108,65 @@ test('artisan earnings keep pending separate from verified paid and replay safel
     sourceId: 'artisan-time-source-0001',
     amountCents: 5000
   }, actor), (error) => error.status === 409 && error.details?.code === 'ARTISAN_EARNINGS_DUPLICATE');
+
+  // SRC-06-F015: period review never marks unconfirmed amounts paid; evidence required.
+  const pendingReview = await reviewArtisanEarnings(DB, {
+    participantId: person.participant_id
+  }, actor);
+  assert.equal(pendingReview.estimated_minor, 5000);
+  assert.equal(pendingReview.approved_gross_minor, 0);
+  assert.equal(pendingReview.verified_paid_minor, 0);
+  assert.equal(pendingReview.unconfirmed_never_marked_paid, true);
+  assert.equal(pendingReview.live_payroll_executed, false);
+  assert.equal(pendingReview.status, 'ESTIMATED_PENDING');
+
+  await assert.rejects(() => markArtisanEarningsPaid(DB, {
+    requestId: 'artisan-earnings-paid-too-soon-0001',
+    earningsId: pending.earnings_id,
+    paymentEvidenceDate: 1_900_000_100
+  }, actor), (error) => error.status === 409);
+
+  const approved = await approveArtisanEarningsEntry(DB, {
+    requestId: 'artisan-earnings-approve-0001',
+    earningsId: pending.earnings_id
+  }, actor);
+  assert.equal(approved.status, 'APPROVED');
+  assert.equal(approved.verified_paid, false);
+  assert.equal(approved.live_payroll_executed, false);
+
+  const approvedReview = await reviewArtisanEarnings(DB, {
+    participantId: person.participant_id
+  }, actor);
+  assert.equal(approvedReview.estimated_minor, 0);
+  assert.equal(approvedReview.approved_gross_minor, 5000);
+  assert.equal(approvedReview.verified_paid_minor, 0);
+  assert.equal(approvedReview.status, 'APPROVED_PENDING_PAYMENT');
+
+  await assert.rejects(() => markArtisanEarningsPaid(DB, {
+    requestId: 'artisan-earnings-paid-no-date-0001',
+    earningsId: pending.earnings_id
+  }, actor), (error) => error.status === 400);
+
+  const paid = await markArtisanEarningsPaid(DB, {
+    requestId: 'artisan-earnings-paid-0001',
+    earningsId: pending.earnings_id,
+    paymentEvidenceDate: 1_900_000_100
+  }, actor);
+  assert.equal(paid.status, 'PAID');
+  assert.equal(paid.verified_paid, true);
+  assert.equal(paid.live_payroll_executed, false);
+  assert.equal(paid.payment_evidence_date, 1_900_000_100);
+
+  const paidReview = await reviewArtisanEarnings(DB, {
+    participantId: person.participant_id
+  }, actor);
+  assert.equal(paidReview.estimated_minor, 0);
+  assert.equal(paidReview.approved_gross_minor, 0);
+  assert.equal(paidReview.verified_paid_minor, 5000);
+  assert.equal(paidReview.status, 'VERIFIED_PAID');
+  assert.equal(paidReview.items[0].verified_paid, true);
+
+  await assert.rejects(() => reviewArtisanEarnings(DB, {
+    participantId: person.participant_id
+  }, {subject: 'other-subject-0001', ownerSubject: 'owner-subject-9999'}), (error) => error.status === 403);
 });

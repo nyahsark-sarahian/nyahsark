@@ -1,0 +1,47 @@
+# v5 backend ownership map — Cursor / Grok Build
+
+**Issued:** 2026-12-14 America/New_York  
+**Package:** `Nyahs_Ark_Cursor_Backend_8_PRDs_v5`  
+**Governing:** START_CURSOR.md, ENGINEERING_CONTRACT.md, SAFETY_POLICY.md, FIGMA_REGISTER.md
+
+## Repositories and worktrees in use
+
+| Workstream | Authoritative code | Current Cursor worktree / branch | Notes |
+|---|---|---|---|
+| 07 Website + 08 TheArkAdmin + shared Offertory/Rosary/MyWorks/Parish/FamilyTies API surfaces hosted in Worker | `nyahsark-github` | `…/nyahsark-github` on `cursor/com-05-sale-ready-0008-11cf` | Preserve dirty local backend; do not reset. Codex owns `public/` UI and `admin/ui` client only. |
+| Native mobile shells (02/03/04/05 clients) | `nyahsark-native-apps` | `…/nyahsark-native-apps` on `cursor/native-mobile-apps-bffe` | Cursor does not edit Codex client trees. Backend remains Worker/D1 in nyahsark-github. |
+| Offertory dedicated RN repo | `https://github.com/markgrishaj/Offertory` | **Not present locally** | Scaffold adapters/fixtures in nyahsark-github Offertory API until clone is available. Do not invent a second authoritative Offertory DB. |
+| Rosary hardware | `Sarahian_Rosary_Engineering_Lab` | present under work/ | Read-only for firmware; fake controller adapters only. |
+
+## File ownership (single writer)
+
+| Path pattern | Writer |
+|---|---|
+| `admin/migrations/**`, `admin/src/**` (except UI), `admin/test/**`, Worker bindings, D1 schema | Cursor |
+| `docs/nyahs-ark-release/**` release ledger/evidence/contracts | Cursor (backend evidence) |
+| `public/**`, `admin/ui/**`, native app UI under native-apps | Codex |
+| Shared OpenAPI/fixtures under `docs/nyahs-ark-release/contracts/**` | Cursor publishes; Codex generates clients |
+
+## Commerce preference (not a gate)
+
+Preferred scheduling remains website/admin commerce depth, then artisan, then Offertory. Independent streams 02–06 continue in parallel.
+
+## Safety activations still disabled
+
+Real payments/refunds/payroll, live email/push providers, emergency dispatch, physical rosary actuation, live DNS/deploy, and production role/credential changes stay off until independently authorized. Local fixtures and `live_*=false` flags continue.
+
+## Local v5 slices shipped this session (America/New_York 2026-12-14)
+
+| Migration | Slice | Tests |
+|---|---|---|
+| 0149 | Rosary reminder delivery queue | `rosary-reminder-delivery` 1/1 |
+| 0150 | FamilyTies TV pairing | `familyties-tv-pairing` 1/1 |
+| 0151 | Parish synthetic taxonomy | `parish-assistance-taxonomy` 1/1 |
+| 0152 | FamilyTies TV rooms (16 cap) | `familyties-tv-rooms` 1/1 |
+| 0153 | Parish taxonomy intake + delegation | `parish-assistance-taxonomy-intake` 1/1 |
+| 0154 | MyWorks volunteer review + gift preview | `myworks-volunteer-review` 1/1 |
+| 0155 | Rosary memorial donation sandbox | `rosary-memorial-donation` 1/1 |
+| 0156 | FamilyTies TV synthetic media grants | `familyties-tv-media` 1/1 |
+| 0157 | Parish responder credentials + disposition | `parish-assistance-responder` 1/1 |
+
+Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Not committed/deployed unless requested.

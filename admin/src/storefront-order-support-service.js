@@ -316,3 +316,198 @@ export async function createOrderShipment(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+// Customer tracking lookup: both order_ref and tracking_reference are required (no open enumeration).
+// This returns Nyah's Ark shipment status only. No carrier API is called.
+export async function getCatholicOrderShipmentStatus(database, {orderRef, trackingReference} = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Shipments are temporarily unavailable');
+  if (typeof orderRef !== 'string' || !ORDER_REF.test(orderRef)) invalid('Order reference is invalid');
+  const tracking = textField(trackingReference, 'Tracking reference', {min: 4, max: 80});
+  const row = await database.prepare(
+    `SELECT id,order_ref,storefront_id,carrier_code,tracking_reference,status,created_at
+     FROM commerce_order_shipments
+     WHERE order_ref=? AND tracking_reference=? AND storefront_id=?`
+  ).bind(orderRef, tracking, CATHOLIC_STOREFRONT_ID).first();
+  if (!row) throw new HttpError(404, 'Shipment not found');
+  return {
+    shipment_id: row.id,
+    order_ref: row.order_ref,
+    carrier_code: row.carrier_code,
+    tracking_reference: row.tracking_reference,
+    status: row.status,
+    created_at: Number(row.created_at),
+    faith_scope: 'CATHOLIC',
+    carrier_api_called: false,
+    live_carrier_tracking: false,
+    notice: 'This is the Catholic storefront shipment record only. Live carrier tracking is not called from this page.'
+  };
+}
+
+export async function listCatholicOrderShipments(database, orderRef, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Shipments are temporarily unavailable');
+  requireOwner(actor);
+  if (typeof orderRef !== 'string' || !ORDER_REF.test(orderRef)) invalid('Order reference is invalid');
+  const rows = await database.prepare(
+    `SELECT id,order_ref,carrier_code,tracking_reference,status,created_at
+     FROM commerce_order_shipments
+     WHERE order_ref=? AND storefront_id=?
+     ORDER BY created_at DESC,id ASC`
+  ).bind(orderRef, CATHOLIC_STOREFRONT_ID).all();
+  return {
+    order_ref: orderRef,
+    faith_scope: 'CATHOLIC',
+    carrier_api_called: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      shipment_id: row.id,
+      carrier_code: row.carrier_code,
+      tracking_reference: row.tracking_reference,
+      status: row.status,
+      created_at: Number(row.created_at)
+    }))
+  };
+}
+
+async function requireShipmentProof(database, {orderRef, trackingReference}) {
+  if (typeof orderRef !== 'string' || !ORDER_REF.test(orderRef)) invalid('Order reference is invalid');
+  const tracking = textField(trackingReference, 'Tracking reference', {min: 4, max: 80});
+  const shipment = await database.prepare(
+    `SELECT id,order_ref,tracking_reference
+     FROM commerce_order_shipments
+     WHERE order_ref=? AND tracking_reference=? AND storefront_id=?`
+  ).bind(orderRef, tracking, CATHOLIC_STOREFRONT_ID).first();
+  if (!shipment) throw new HttpError(404, 'Shipment not found');
+  return {orderRef: shipment.order_ref, trackingReference: shipment.tracking_reference};
+}
+
+// Public customer service: open a case only when order_ref + tracking_reference both match.
+export async function openPublicSupportCase(database, input = {}) {
+  if (!database?.prepare || typeof database.batch !== 'function') {
+    throw new HttpError(503, 'Support cases are temporarily unavailable');
+  }
+  if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
+  const proof = await requireShipmentProof(database, input);
+  const subject = textField(input.subjectSummary, 'Subject summary', {min: 4, max: 160});
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.public-support-case.v1',
+    order_ref: proof.orderRef,
+    tracking_reference: proof.trackingReference,
+    status: 'OPEN',
+    subject_summary: subject,
+    faith_scope: 'CATHOLIC'
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.public-support-case-open.v1',
+    request_id: input.requestId,
+    content_hash: contentHash
+  }));
+  const replay = await priorCommand(database, input.requestId, requestHash);
+  if (replay) return replay;
+  const caseId = `csup-${(await sha256Hex(input.requestId)).slice(0, 32)}`;
+  const commandId = `osupcmd-${(await sha256Hex(`${input.requestId}\npublic-case`)).slice(0, 32)}`;
+  const result = {
+    case_id: caseId,
+    order_ref: proof.orderRef,
+    status: 'OPEN',
+    subject_summary: subject,
+    faith_scope: 'CATHOLIC',
+    live_email_sent: false,
+    notice: 'Catholic storefront customer service case opened. Staff follow-up stays in-app until live email is authorized.',
+    content_hash: contentHash
+  };
+  await database.batch([
+    database.prepare(
+      `INSERT INTO commerce_support_cases(
+        id,order_ref,storefront_id,status,subject_summary,content_hash
+      ) VALUES(?,?,?,'OPEN',?,?)`
+    ).bind(caseId, proof.orderRef, CATHOLIC_STOREFRONT_ID, subject, contentHash),
+    database.prepare(
+      `INSERT INTO commerce_order_support_commands(id,request_id,request_hash,action,result_json)
+       VALUES(?,?,?,'OPEN_PUBLIC_SUPPORT_CASE',?)`
+    ).bind(commandId, input.requestId, requestHash, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}
+
+export async function getPublicSupportCase(database, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Support cases are temporarily unavailable');
+  const proof = await requireShipmentProof(database, input);
+  if (typeof input?.caseId !== 'string' || !ID_PATTERN.test(input.caseId)) invalid('Case is invalid');
+  const supportCase = await database.prepare(
+    `SELECT id,order_ref,status,subject_summary,created_at
+     FROM commerce_support_cases
+     WHERE id=? AND order_ref=? AND storefront_id=?`
+  ).bind(input.caseId, proof.orderRef, CATHOLIC_STOREFRONT_ID).first();
+  if (!supportCase) throw new HttpError(404, 'Support case not found');
+  const messages = await database.prepare(
+    `SELECT id,author_role,body_summary,created_at
+     FROM commerce_support_case_messages
+     WHERE case_id=?
+     ORDER BY created_at ASC,id ASC`
+  ).bind(supportCase.id).all();
+  return {
+    case_id: supportCase.id,
+    order_ref: supportCase.order_ref,
+    status: supportCase.status,
+    subject_summary: supportCase.subject_summary,
+    created_at: Number(supportCase.created_at),
+    faith_scope: 'CATHOLIC',
+    live_email_sent: false,
+    messages: (messages?.results ?? messages ?? []).map((row) => ({
+      message_id: row.id,
+      author_role: row.author_role,
+      body_summary: row.body_summary,
+      created_at: Number(row.created_at)
+    }))
+  };
+}
+
+export async function addPublicSupportCaseMessage(database, input = {}) {
+  if (!database?.prepare || typeof database.batch !== 'function') {
+    throw new HttpError(503, 'Support cases are temporarily unavailable');
+  }
+  if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
+  const proof = await requireShipmentProof(database, input);
+  if (typeof input?.caseId !== 'string' || !ID_PATTERN.test(input.caseId)) invalid('Case is invalid');
+  const body = textField(input.bodySummary, 'Body summary', {min: 1, max: 400});
+  const supportCase = await database.prepare(
+    `SELECT id,status FROM commerce_support_cases
+     WHERE id=? AND order_ref=? AND storefront_id=?`
+  ).bind(input.caseId, proof.orderRef, CATHOLIC_STOREFRONT_ID).first();
+  if (!supportCase) throw new HttpError(404, 'Support case not found');
+  if (supportCase.status === 'CLOSED') throw new HttpError(409, 'Closed cases cannot accept messages');
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.public-support-case-message.v1',
+    case_id: supportCase.id,
+    author_role: 'CUSTOMER',
+    body_summary: body,
+    order_ref: proof.orderRef
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.public-support-case-message-add.v1',
+    request_id: input.requestId,
+    content_hash: contentHash
+  }));
+  const replay = await priorCommand(database, input.requestId, requestHash);
+  if (replay) return replay;
+  const messageId = `csupmsg-${(await sha256Hex(input.requestId)).slice(0, 28)}`;
+  const commandId = `osupcmd-${(await sha256Hex(`${input.requestId}\npublic-msg`)).slice(0, 32)}`;
+  const result = {
+    message_id: messageId,
+    case_id: supportCase.id,
+    author_role: 'CUSTOMER',
+    body_summary: body,
+    live_email_sent: false,
+    content_hash: contentHash
+  };
+  await database.batch([
+    database.prepare(
+      `INSERT INTO commerce_support_case_messages(id,case_id,author_role,body_summary)
+       VALUES(?,?,?,?)`
+    ).bind(messageId, supportCase.id, 'CUSTOMER', body),
+    database.prepare(
+      `INSERT INTO commerce_order_support_commands(id,request_id,request_hash,action,result_json)
+       VALUES(?,?,?,'ADD_PUBLIC_SUPPORT_MESSAGE',?)`
+    ).bind(commandId, input.requestId, requestHash, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}

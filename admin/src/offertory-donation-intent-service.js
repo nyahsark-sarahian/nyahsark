@@ -208,3 +208,155 @@ export async function listOffertoryDonationIntents(database, donorSubject) {
     }))
   };
 }
+
+async function priorDonationCommand(database, requestId, requestHash, conflictMessage) {
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM offertory_donation_commands WHERE request_id=?'
+  ).bind(requestId).first();
+  if (!prior) return null;
+  if (prior.request_hash !== requestHash) throw new HttpError(409, conflictMessage);
+  return {...JSON.parse(prior.result_json), idempotent: true};
+}
+
+// OFF-34: closed/retired funds refuse new intents; audited close command.
+export async function closeOffertoryFund(database, input, actor) {
+  if (!database?.prepare || typeof database.batch !== 'function') {
+    throw new HttpError(503, 'Offertory giving is temporarily unavailable');
+  }
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) throw new HttpError(403, 'Owner authorization required');
+  if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
+  if (typeof input?.fundId !== 'string' || !ID_PATTERN.test(input.fundId)) invalid('Fund is invalid');
+  const fund = await database.prepare(
+    'SELECT id,parish_id,public_code,display_name,status FROM offertory_funds WHERE id=?'
+  ).bind(input.fundId).first();
+  if (!fund) throw new HttpError(404, 'Fund not found');
+  if (fund.status === 'RETIRED') throw new HttpError(409, 'Fund is already closed');
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.offertory-fund-close.v1',
+    fund_id: fund.id,
+    parish_id: fund.parish_id,
+    status: 'RETIRED',
+    faith_scope: 'CATHOLIC'
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.offertory-fund-close-cmd.v1',
+    request_id: input.requestId,
+    content_hash: contentHash,
+    actor: actor.subject
+  }));
+  const replay = await priorDonationCommand(
+    database, input.requestId, requestHash, 'Fund close retry conflicts with the original request'
+  );
+  if (replay) return replay;
+  const commandId = `offertory-dcmd-${(await sha256Hex(`${input.requestId}\nclose-fund`)).slice(0, 32)}`;
+  const result = {
+    fund_id: fund.id,
+    parish_id: fund.parish_id,
+    public_code: fund.public_code,
+    display_name: fund.display_name,
+    status: 'RETIRED',
+    closed: true,
+    new_intents_blocked: true,
+    faith_scope: 'CATHOLIC',
+    notice: 'Fund closed. New donation intents are blocked. Existing intents are retained.',
+    content_hash: contentHash
+  };
+  await database.batch([
+    database.prepare(
+      `UPDATE offertory_funds SET status='RETIRED',content_hash=? WHERE id=? AND status<>'RETIRED'`
+    ).bind(contentHash, fund.id),
+    database.prepare(
+      `INSERT INTO offertory_donation_commands(id,intent_id,fund_id,request_id,request_hash,action,result_json)
+       VALUES(?,NULL,?,?,?,'CLOSE_FUND',?)`
+    ).bind(commandId, fund.id, input.requestId, requestHash, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}
+
+// OFF-34: scoped pledge/received report — anonymized aggregates only; received stays 0.
+export async function getOffertoryParishFinanceReport(database, input, actor) {
+  if (!database?.prepare || typeof database.batch !== 'function') {
+    throw new HttpError(503, 'Offertory giving is temporarily unavailable');
+  }
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) throw new HttpError(403, 'Owner authorization required');
+  if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
+  if (typeof input?.parishId !== 'string' || !ID_PATTERN.test(input.parishId)) invalid('Parish is invalid');
+  if (input.includeDonorSubjects === true) {
+    throw new HttpError(409, 'Parish finance reports must remain anonymized');
+  }
+  const parish = await database.prepare(
+    'SELECT id,display_name,directory_status FROM offertory_parishes WHERE id=?'
+  ).bind(input.parishId).first();
+  if (!parish) throw new HttpError(404, 'Parish not found');
+  const funds = await database.prepare(
+    `SELECT id,public_code,display_name,status FROM offertory_funds WHERE parish_id=? ORDER BY public_code ASC`
+  ).bind(input.parishId).all();
+  const fundRows = funds?.results ?? funds ?? [];
+  const items = [];
+  let pledgedTotal = 0;
+  let intentTotal = 0;
+  for (const fund of fundRows) {
+    const totals = await database.prepare(
+      `SELECT COALESCE(SUM(amount_cents),0) AS pledged_cents,COUNT(*) AS intent_count
+       FROM offertory_donation_intents
+       WHERE fund_id=? AND parish_id=? AND status='INTENT_RECORDED'`
+    ).bind(fund.id, input.parishId).first();
+    const pledged = Number(totals?.pledged_cents ?? 0);
+    const intents = Number(totals?.intent_count ?? 0);
+    pledgedTotal += pledged;
+    intentTotal += intents;
+    items.push({
+      fund_id: fund.id,
+      public_code: fund.public_code,
+      display_name: fund.display_name,
+      status: fund.status,
+      pledged_cents: pledged,
+      intent_count: intents,
+      received_cents: 0,
+      received_basis: 'NO_PAYMENTS_PROCESSED',
+      closed: fund.status === 'RETIRED' || fund.status === 'SUSPENDED'
+    });
+  }
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.offertory-parish-finance-report.v1',
+    parish_id: parish.id,
+    pledged_cents: pledgedTotal,
+    intent_count: intentTotal,
+    received_cents: 0,
+    anonymized: true,
+    faith_scope: 'CATHOLIC'
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.offertory-parish-finance-report-cmd.v1',
+    request_id: input.requestId,
+    content_hash: contentHash,
+    actor: actor.subject
+  }));
+  const replay = await priorDonationCommand(
+    database, input.requestId, requestHash, 'Finance report retry conflicts with the original request'
+  );
+  if (replay) return replay;
+  const commandId = `offertory-dcmd-${(await sha256Hex(`${input.requestId}\nfinance-report`)).slice(0, 32)}`;
+  const result = {
+    parish_id: parish.id,
+    parish_name: parish.display_name,
+    directory_status: parish.directory_status,
+    pledged_cents: pledgedTotal,
+    intent_count: intentTotal,
+    received_cents: 0,
+    received_basis: 'NO_PAYMENTS_PROCESSED',
+    anonymized: true,
+    donor_subjects_included: false,
+    faith_scope: 'CATHOLIC',
+    funds: items,
+    notice: 'Scoped anonymized pledge report. Received stays 0 until payments are authorized.',
+    content_hash: contentHash
+  };
+  await database.batch([
+    database.prepare(
+      `INSERT INTO offertory_donation_commands(id,intent_id,fund_id,request_id,request_hash,action,result_json)
+       VALUES(?,NULL,NULL,?,?,'PARISH_FINANCE_REPORT',?)`
+    ).bind(commandId, input.requestId, requestHash, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}

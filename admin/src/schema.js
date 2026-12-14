@@ -2174,6 +2174,393 @@ const websiteJourneyObjects = {
   ]
 };
 
+const offertoryTravelObjects = {
+  table: [
+    'offertory_travel_visits',
+    'offertory_travel_visit_events'
+  ],
+  trigger: [
+    'offertory_travel_visit_event_immutable_update',
+    'offertory_travel_visit_event_immutable_delete',
+    'offertory_travel_visit_no_delete',
+    'offertory_travel_visit_update_guard'
+  ],
+  index: [
+    'offertory_travel_visit_visitor',
+    'offertory_travel_visit_schema_v1'
+  ]
+};
+
+const storefrontPublicSupportObjects = {
+  table: [
+    'commerce_order_support_commands'
+  ],
+  trigger: [
+    'commerce_order_support_command_immutable_update',
+    'commerce_order_support_command_immutable_delete'
+  ],
+  index: [
+    'commerce_order_support_public_case_schema_v1'
+  ]
+};
+
+const artisanCatalogPublishObjects = {
+  table: [
+    'artisan_catalog_sandbox_orders',
+    'artisan_catalog_bridge_commands'
+  ],
+  trigger: [
+    'artisan_catalog_bridge_command_immutable_update',
+    'artisan_catalog_bridge_command_immutable_delete'
+  ],
+  index: [
+    'artisan_catalog_sandbox_order_publication',
+    'artisan_catalog_publish_schema_v1'
+  ]
+};
+
+const offertoryPrivacyPreferenceObjects = {
+  table: [
+    'offertory_privacy_preferences',
+    'offertory_privacy_preference_commands'
+  ],
+  trigger: [
+    'offertory_privacy_preference_command_immutable_update',
+    'offertory_privacy_preference_command_immutable_delete'
+  ],
+  index: [
+    'offertory_privacy_preference_updated',
+    'offertory_privacy_preference_schema_v1'
+  ]
+};
+
+const offertoryDonorSupportObjects = {
+  table: [
+    'offertory_donor_support_cases',
+    'offertory_donor_support_messages',
+    'offertory_donor_support_commands'
+  ],
+  trigger: [
+    'offertory_donor_support_command_immutable_update',
+    'offertory_donor_support_command_immutable_delete'
+  ],
+  index: [
+    'offertory_donor_support_case_subject',
+    'offertory_donor_support_message_case',
+    'offertory_donor_support_schema_v1'
+  ]
+};
+
+const artisanBenefitsObjects = {
+  table: [
+    'artisan_benefits_referrals',
+    'artisan_benefits_referral_commands'
+  ],
+  trigger: [
+    'artisan_benefits_referral_command_immutable_update',
+    'artisan_benefits_referral_command_immutable_delete'
+  ],
+  index: [
+    'artisan_benefits_referral_participant',
+    'artisan_benefits_referral_schema_v1'
+  ]
+};
+
+const offertoryParishBeneficiaryObjects = {
+  table: [
+    'offertory_parish_beneficiaries',
+    'offertory_parish_beneficiary_commands'
+  ],
+  trigger: [
+    'offertory_parish_beneficiary_command_immutable_update',
+    'offertory_parish_beneficiary_command_immutable_delete'
+  ],
+  index: [
+    'offertory_parish_beneficiary_parish',
+    'offertory_parish_beneficiary_schema_v1'
+  ]
+};
+
+const offertoryParishFinanceAdminObjects = {
+  table: [
+    'offertory_donation_commands'
+  ],
+  trigger: [
+    'offertory_donation_command_immutable_update',
+    'offertory_donation_command_immutable_delete'
+  ],
+  index: [
+    'offertory_parish_finance_admin_schema_v1'
+  ]
+};
+
+const offertoryTransactionIntegrityObjects = {
+  table: [
+    'offertory_provider_events',
+    'offertory_settlement_runs',
+    'offertory_donation_refunds',
+    'offertory_transaction_commands'
+  ],
+  trigger: [
+    'offertory_transaction_command_immutable_update',
+    'offertory_transaction_command_immutable_delete'
+  ],
+  index: [
+    'offertory_provider_event_parish',
+    'offertory_settlement_run_parish',
+    'offertory_donation_refund_intent',
+    'offertory_transaction_integrity_schema_v1'
+  ]
+};
+
+const offertoryPastoralWorkflowObjects = {
+  table: [
+    'offertory_pastoral_role_grants',
+    'offertory_pastoral_assignments',
+    'offertory_pastoral_escalations',
+    'offertory_pastoral_messages',
+    'offertory_pastoral_workflow_commands'
+  ],
+  trigger: [
+    'offertory_pastoral_workflow_command_immutable_update',
+    'offertory_pastoral_workflow_command_immutable_delete'
+  ],
+  index: [
+    'offertory_pastoral_role_grant_subject',
+    'offertory_pastoral_assignment_request',
+    'offertory_pastoral_escalation_request',
+    'offertory_pastoral_message_request',
+    'offertory_pastoral_workflow_schema_v1'
+  ]
+};
+
+const offertoryParishContentModerationObjects = {
+  table: [
+    'offertory_parish_publisher_grants',
+    'offertory_parish_content_sources',
+    'offertory_parish_safe_notices',
+    'offertory_parish_moderation_commands'
+  ],
+  trigger: [
+    'offertory_parish_moderation_command_immutable_update',
+    'offertory_parish_moderation_command_immutable_delete'
+  ],
+  index: [
+    'offertory_parish_publisher_grant_parish',
+    'offertory_parish_content_source_parish',
+    'offertory_parish_safe_notice_parish',
+    'offertory_parish_content_moderation_schema_v1'
+  ]
+};
+
+const offertoryPolicyOversightObjects = {
+  table: [
+    'offertory_policy_records',
+    'offertory_policy_commands'
+  ],
+  trigger: [
+    'offertory_policy_command_immutable_update',
+    'offertory_policy_command_immutable_delete',
+    'offertory_policy_record_no_delete',
+    'offertory_policy_record_update_guard'
+  ],
+  index: [
+    'offertory_policy_record_kind',
+    'offertory_policy_oversight_schema_v1'
+  ]
+};
+
+const storefrontCartRetentionObjects = {
+  table: [
+    'commerce_cart_retention_runs',
+    'commerce_cart_retention_marks',
+    'commerce_cart_retention_commands'
+  ],
+  trigger: [
+    'commerce_cart_retention_command_immutable_update',
+    'commerce_cart_retention_command_immutable_delete'
+  ],
+  index: [
+    'commerce_cart_retention_run_storefront',
+    'commerce_cart_retention_mark_storefront',
+    'commerce_cart_retention_schema_v1'
+  ]
+};
+
+const rosaryReminderDeliveryObjects = {
+  table: [
+    'rosary_reminder_delivery_jobs',
+    'rosary_reminder_delivery_commands'
+  ],
+  trigger: [
+    'rosary_reminder_delivery_command_immutable_update',
+    'rosary_reminder_delivery_command_immutable_delete'
+  ],
+  index: [
+    'rosary_reminder_delivery_job_schedule',
+    'rosary_reminder_delivery_schema_v1'
+  ]
+};
+
+const familytiesTvPairingObjects = {
+  table: [
+    'family_tv_devices',
+    'family_tv_pair_challenges',
+    'family_tv_receiver_grants',
+    'family_tv_pairing_commands'
+  ],
+  trigger: [
+    'family_tv_pairing_command_immutable_update',
+    'family_tv_pairing_command_immutable_delete'
+  ],
+  index: [
+    'family_tv_device_family',
+    'family_tv_pair_challenge_family',
+    'family_tv_pairing_schema_v1'
+  ]
+};
+
+const parishAssistanceTaxonomyObjects = {
+  table: [
+    'parish_service_taxonomy_versions',
+    'parish_service_taxonomy_categories',
+    'parish_taxonomy_commands'
+  ],
+  trigger: [
+    'parish_taxonomy_command_immutable_update',
+    'parish_taxonomy_command_immutable_delete'
+  ],
+  index: [
+    'parish_taxonomy_version_status',
+    'parish_taxonomy_category_version',
+    'parish_assistance_taxonomy_schema_v1'
+  ]
+};
+
+const familytiesTvRoomObjects = {
+  table: [
+    'family_tv_rooms',
+    'family_tv_room_memberships',
+    'family_tv_room_commands'
+  ],
+  trigger: [
+    'family_tv_room_command_immutable_update',
+    'family_tv_room_command_immutable_delete'
+  ],
+  index: [
+    'family_tv_room_host_status',
+    'family_tv_room_membership_room',
+    'family_tv_rooms_schema_v1'
+  ]
+};
+
+const parishTaxonomyIntakeObjects = {
+  table: [
+    'parish_assistance_delegations',
+    'parish_taxonomy_intake_requests',
+    'parish_taxonomy_intake_commands'
+  ],
+  trigger: [
+    'parish_taxonomy_intake_command_immutable_update',
+    'parish_taxonomy_intake_command_immutable_delete'
+  ],
+  index: [
+    'parish_assistance_delegation_delegate',
+    'parish_taxonomy_intake_requester',
+    'parish_taxonomy_intake_schema_v1'
+  ]
+};
+
+const myworksVolunteerReviewObjects = {
+  table: [
+    'myworks_volunteer_reviews',
+    'myworks_charity_gift_previews',
+    'myworks_volunteer_review_commands'
+  ],
+  trigger: [
+    'myworks_volunteer_review_command_immutable_update',
+    'myworks_volunteer_review_command_immutable_delete'
+  ],
+  index: [
+    'myworks_volunteer_review_signup',
+    'myworks_charity_gift_preview_opportunity',
+    'myworks_volunteer_review_schema_v1'
+  ]
+};
+
+const rosaryMemorialDonationObjects = {
+  table: [
+    'rosary_memorial_campaigns',
+    'rosary_memorial_donations',
+    'rosary_memorial_commands'
+  ],
+  trigger: [
+    'rosary_memorial_command_immutable_update',
+    'rosary_memorial_command_immutable_delete'
+  ],
+  index: [
+    'rosary_memorial_campaign_org',
+    'rosary_memorial_donation_campaign',
+    'rosary_memorial_schema_v1'
+  ]
+};
+
+const familytiesTvMediaObjects = {
+  table: [
+    'family_tv_media_grants',
+    'family_tv_media_commands'
+  ],
+  trigger: [
+    'family_tv_media_command_immutable_update',
+    'family_tv_media_command_immutable_delete'
+  ],
+  index: [
+    'family_tv_media_grant_room',
+    'family_tv_media_schema_v1'
+  ]
+};
+
+const parishResponderObjects = {
+  table: [
+    'parish_responder_credentials',
+    'parish_responder_dispositions',
+    'parish_responder_commands'
+  ],
+  trigger: [
+    'parish_responder_command_immutable_update',
+    'parish_responder_command_immutable_delete'
+  ],
+  index: [
+    'parish_responder_credential_subject',
+    'parish_responder_disposition_intake',
+    'parish_responder_schema_v1'
+  ]
+};
+
+const offertoryPastoralObjects = {
+  table: [
+    'offertory_pastoral_resources',
+    'offertory_pastoral_requests',
+    'offertory_memorial_gift_intents',
+    'offertory_pastoral_resource_events'
+  ],
+  trigger: [
+    'offertory_pastoral_resource_event_immutable_update',
+    'offertory_pastoral_resource_event_immutable_delete',
+    'offertory_pastoral_resource_no_delete',
+    'offertory_pastoral_resource_update_guard',
+    'offertory_pastoral_request_no_delete',
+    'offertory_pastoral_request_update_guard',
+    'offertory_memorial_gift_intent_no_delete',
+    'offertory_memorial_gift_intent_no_update'
+  ],
+  index: [
+    'offertory_pastoral_resource_category',
+    'offertory_pastoral_request_requester',
+    'offertory_pastoral_resource_schema_v1'
+  ]
+};
+
 const engravingConstraintObjects = {
   table: [
     'commerce_engraving_constraint_profiles',
@@ -2188,8 +2575,8 @@ const engravingConstraintObjects = {
     'commerce_engraving_constraint_schema_v1'
   ]
 };
-export function ensureSchema(database, revisionedSchema, commandSchema = '', complianceSchema = '', governanceSchema = '', storefrontSchema = '', workflowSchema = '', authoringSchema = '', lifecycleSchema = '', orderingSchema = '', seoSchema = '', republishSchema = '', commerceOriginSchema = '', serverCartSchema = '', cartQuoteOrderIntentSchema = '', subjectTagSchema = '', artisanApplicationSchema = '', artisanParticipantSchema = '', artisanAssignmentSchema = '', artisanTimeSchema = '', artisanEarningsSchema = '', artisanSubmissionSchema = '', artisanCoachingSchema = '', offertoryParishSchema = '', offertoryHomeParishSchema = '', artisanScheduleSchema = '', artisanCatalogBridgeSchema = '', artisanSkillAssessmentSchema = '', offertoryDonationIntentSchema = '', artisanAssignmentAbilitySchema = '', rosaryAccountSchema = '', artisanInstructionSchema = '', rosaryDeviceSchema = '', rosaryPrayerSchema = '', myworksProfileSchema = '', rosaryReminderSchema = '', myworksPastoralRequestSchema = '', myworksChurchSchema = '', familyInvitationSchema = '', familyPeopleSchema = '', myworksPrayerIntentionSchema = '', familyCalendarSchema = '', myworksMercySchema = '', familyForumSchema = '', rosaryGroupSchema = '', rosaryCoordinatedSchema = '', parishAssistanceCategorySchema = '', parishAssistanceRequestSchema = '', vaultProjectSchema = '', vaultFolderSchema = '', vaultDocumentSchema = '', vaultSearchSchema = '', vaultIpSchema = '', vaultApprovalSchema = '', vaultArchiveSchema = '', parishAssignmentSchema = '', parishAppointmentSchema = '', parishNotificationSchema = '', parishStatusSchema = '', verifiedCommsSchema = '', familyArchiveSchema = '', familyReunionSchema = '', myworksLearnSchema = '', familyExpenseSchema = '', parishAccessibilitySchema = '', familyGovernanceSchema = '', safeguardingSchema = '', sacramentalRecordsSchema = '', charityNavigatorSchema = '', cyberCoachSchema = '', supportToolkitSchema = '', volunteerComplianceSchema = '', factCheckerSchema = '', ethicsResearchSchema = '', sacramentalSchedulingSchema = '', tribunalTrackerSchema = '', translationSchema = '', healthcareEthicsSchema = '', seekerOciaSchema = '', assistanceTriageSchema = '', disabilityAccommodationSchema = '', financialIntegritySchema = '', ecumenicalResearchSchema = '', catholicAiLiteracySchema = '', religiousInstituteKnowledgeSchema = '', churchCrisisSchema = '', clergyAdminSchema = '', seminaryFormationSchema = '', ecclesiasticalArchiveVerificationSchema = '', catholicHeritageSchema = '', curialDraftingSchema = '', archiveRightsSchema = '', appointmentDossierSchema = '', synodalConsultationSchema = '', canonLawSchema = '', homilyResearchSchema = '', liturgicalRubricsSchema = '', sacredMusicSchema = '', spiritualFormationJournalSchema = '', catholicEvangelizationSchema = '', catholicVocationResourcesSchema = '', eucharisticAdorationSchema = '', churchFacilitiesSchema = '', historicalManuscriptSchema = '', catholicLanguagePreservationSchema = '', artisanVideoProgressSchema = '', artisanSkillsProgramSchema = '', artisanSupportSurfaceSchema = '', artisanEnablingControlSchema = '', catalogProductKindSchema = '', storefrontQuoteProofSchema = '', storefrontStockMtoSchema = '', storefrontOrderSupportSchema = '', storefrontModuleBoundarySchema = '', storefrontCheckoutContextSchema = '', quoteProofCheckoutBindSchema = '', catalogProductKindVariantSchema = '', apparelOptionSchema = '', engravingConstraintSchema = '', mtoDelaySchema = '', mtoDelayAckSchema = '', offertoryRecurringSchema = '', offertoryCampaignSchema = '', offertoryParishContentSchema = '', offertoryGivingBudgetSchema = '', offertoryAnonymousGivingSchema = '', memberIdentitySchema = '', websiteJourneySchema = '') {
-  const requestedLevel = websiteJourneySchema.trim() ? 127 : memberIdentitySchema.trim() ? 126 : offertoryAnonymousGivingSchema.trim() ? 125 : offertoryGivingBudgetSchema.trim() ? 124 : offertoryParishContentSchema.trim() ? 123 : offertoryCampaignSchema.trim() ? 122 : offertoryRecurringSchema.trim() ? 121 : mtoDelayAckSchema.trim() ? 120 : mtoDelaySchema.trim() ? 119 : engravingConstraintSchema.trim() ? 118 : apparelOptionSchema.trim() ? 117 : catalogProductKindVariantSchema.trim() ? 116 : quoteProofCheckoutBindSchema.trim() ? 115 : storefrontCheckoutContextSchema.trim() ? 114 : storefrontModuleBoundarySchema.trim() ? 113 : storefrontOrderSupportSchema.trim() ? 112 : storefrontStockMtoSchema.trim() ? 111 : storefrontQuoteProofSchema.trim() ? 110 : catalogProductKindSchema.trim() ? 109 : artisanEnablingControlSchema.trim() ? 108 : artisanSupportSurfaceSchema.trim() ? 107 : artisanSkillsProgramSchema.trim() ? 106 : artisanVideoProgressSchema.trim() ? 105 : catholicLanguagePreservationSchema.trim() ? 104 : historicalManuscriptSchema.trim() ? 103 : churchFacilitiesSchema.trim() ? 102 : eucharisticAdorationSchema.trim() ? 101 : catholicVocationResourcesSchema.trim() ? 100 : catholicEvangelizationSchema.trim() ? 99 : spiritualFormationJournalSchema.trim() ? 98 : sacredMusicSchema.trim() ? 97 : liturgicalRubricsSchema.trim() ? 96 : homilyResearchSchema.trim() ? 95 : canonLawSchema.trim() ? 94 : synodalConsultationSchema.trim() ? 93 : appointmentDossierSchema.trim() ? 92 : archiveRightsSchema.trim() ? 91 : curialDraftingSchema.trim() ? 90 : catholicHeritageSchema.trim() ? 89 : ecclesiasticalArchiveVerificationSchema.trim() ? 88 : seminaryFormationSchema.trim() ? 87 : clergyAdminSchema.trim() ? 86 : churchCrisisSchema.trim() ? 85 : religiousInstituteKnowledgeSchema.trim() ? 84 : catholicAiLiteracySchema.trim() ? 83 : ecumenicalResearchSchema.trim() ? 82 : financialIntegritySchema.trim() ? 81 : disabilityAccommodationSchema.trim() ? 80 : assistanceTriageSchema.trim() ? 79 : seekerOciaSchema.trim() ? 78 : healthcareEthicsSchema.trim() ? 77 : translationSchema.trim() ? 76 : tribunalTrackerSchema.trim() ? 75 : sacramentalSchedulingSchema.trim() ? 74 : ethicsResearchSchema.trim() ? 73 : factCheckerSchema.trim() ? 72 : volunteerComplianceSchema.trim() ? 71 : supportToolkitSchema.trim() ? 70 : cyberCoachSchema.trim() ? 69 : charityNavigatorSchema.trim() ? 68 : sacramentalRecordsSchema.trim() ? 67 : safeguardingSchema.trim() ? 66 : familyGovernanceSchema.trim() ? 65 : parishAccessibilitySchema.trim() ? 64 : familyExpenseSchema.trim() ? 63 : myworksLearnSchema.trim() ? 62 : familyReunionSchema.trim() ? 61 : familyArchiveSchema.trim() ? 60 : verifiedCommsSchema.trim() ? 59 : parishStatusSchema.trim() ? 58 : parishNotificationSchema.trim() ? 57 : parishAppointmentSchema.trim() ? 56 : parishAssignmentSchema.trim() ? 55 : vaultArchiveSchema.trim() ? 54 : vaultApprovalSchema.trim() ? 53 : vaultIpSchema.trim() ? 52 : vaultSearchSchema.trim() ? 51 : vaultDocumentSchema.trim() ? 50 : vaultFolderSchema.trim() ? 49 : vaultProjectSchema.trim() ? 48 : parishAssistanceRequestSchema.trim() ? 47 : parishAssistanceCategorySchema.trim() ? 46 : rosaryCoordinatedSchema.trim() ? 45 : rosaryGroupSchema.trim() ? 44 : familyForumSchema.trim() ? 43 : myworksMercySchema.trim() ? 42 : familyCalendarSchema.trim() ? 41 : myworksPrayerIntentionSchema.trim() ? 40 : familyPeopleSchema.trim() ? 39 : familyInvitationSchema.trim() ? 38 : myworksChurchSchema.trim() ? 37 : myworksPastoralRequestSchema.trim() ? 36 : rosaryReminderSchema.trim() ? 35 : myworksProfileSchema.trim() ? 34 : rosaryPrayerSchema.trim() ? 33 : rosaryDeviceSchema.trim() ? 32 : artisanInstructionSchema.trim() ? 31 : rosaryAccountSchema.trim() ? 30 : artisanAssignmentAbilitySchema.trim() ? 29 : offertoryDonationIntentSchema.trim() ? 28 : artisanSkillAssessmentSchema.trim() ? 27 : artisanCatalogBridgeSchema.trim() ? 26 : artisanScheduleSchema.trim() ? 25 : offertoryHomeParishSchema.trim() ? 24 : offertoryParishSchema.trim() ? 23 : artisanCoachingSchema.trim() ? 22 : artisanSubmissionSchema.trim() ? 21 : artisanEarningsSchema.trim() ? 20 : artisanTimeSchema.trim() ? 19 : artisanAssignmentSchema.trim() ? 18 : artisanParticipantSchema.trim() ? 17 : artisanApplicationSchema.trim() ? 16 : subjectTagSchema.trim() ? 15 : cartQuoteOrderIntentSchema.trim() ? 14 : serverCartSchema.trim() ? 13 : commerceOriginSchema.trim() ? 12 : republishSchema.trim() ? 11 : seoSchema.trim() ? 10 : orderingSchema.trim() ? 9 : lifecycleSchema.trim() ? 8 : authoringSchema.trim() ? 7 : workflowSchema.trim() ? 6 : storefrontSchema.trim() ? 5 : governanceSchema.trim() ? 4 : complianceSchema.trim() ? 3 : commandSchema.trim() ? 2 : 1;
+export function ensureSchema(database, revisionedSchema, commandSchema = '', complianceSchema = '', governanceSchema = '', storefrontSchema = '', workflowSchema = '', authoringSchema = '', lifecycleSchema = '', orderingSchema = '', seoSchema = '', republishSchema = '', commerceOriginSchema = '', serverCartSchema = '', cartQuoteOrderIntentSchema = '', subjectTagSchema = '', artisanApplicationSchema = '', artisanParticipantSchema = '', artisanAssignmentSchema = '', artisanTimeSchema = '', artisanEarningsSchema = '', artisanSubmissionSchema = '', artisanCoachingSchema = '', offertoryParishSchema = '', offertoryHomeParishSchema = '', artisanScheduleSchema = '', artisanCatalogBridgeSchema = '', artisanSkillAssessmentSchema = '', offertoryDonationIntentSchema = '', artisanAssignmentAbilitySchema = '', rosaryAccountSchema = '', artisanInstructionSchema = '', rosaryDeviceSchema = '', rosaryPrayerSchema = '', myworksProfileSchema = '', rosaryReminderSchema = '', myworksPastoralRequestSchema = '', myworksChurchSchema = '', familyInvitationSchema = '', familyPeopleSchema = '', myworksPrayerIntentionSchema = '', familyCalendarSchema = '', myworksMercySchema = '', familyForumSchema = '', rosaryGroupSchema = '', rosaryCoordinatedSchema = '', parishAssistanceCategorySchema = '', parishAssistanceRequestSchema = '', vaultProjectSchema = '', vaultFolderSchema = '', vaultDocumentSchema = '', vaultSearchSchema = '', vaultIpSchema = '', vaultApprovalSchema = '', vaultArchiveSchema = '', parishAssignmentSchema = '', parishAppointmentSchema = '', parishNotificationSchema = '', parishStatusSchema = '', verifiedCommsSchema = '', familyArchiveSchema = '', familyReunionSchema = '', myworksLearnSchema = '', familyExpenseSchema = '', parishAccessibilitySchema = '', familyGovernanceSchema = '', safeguardingSchema = '', sacramentalRecordsSchema = '', charityNavigatorSchema = '', cyberCoachSchema = '', supportToolkitSchema = '', volunteerComplianceSchema = '', factCheckerSchema = '', ethicsResearchSchema = '', sacramentalSchedulingSchema = '', tribunalTrackerSchema = '', translationSchema = '', healthcareEthicsSchema = '', seekerOciaSchema = '', assistanceTriageSchema = '', disabilityAccommodationSchema = '', financialIntegritySchema = '', ecumenicalResearchSchema = '', catholicAiLiteracySchema = '', religiousInstituteKnowledgeSchema = '', churchCrisisSchema = '', clergyAdminSchema = '', seminaryFormationSchema = '', ecclesiasticalArchiveVerificationSchema = '', catholicHeritageSchema = '', curialDraftingSchema = '', archiveRightsSchema = '', appointmentDossierSchema = '', synodalConsultationSchema = '', canonLawSchema = '', homilyResearchSchema = '', liturgicalRubricsSchema = '', sacredMusicSchema = '', spiritualFormationJournalSchema = '', catholicEvangelizationSchema = '', catholicVocationResourcesSchema = '', eucharisticAdorationSchema = '', churchFacilitiesSchema = '', historicalManuscriptSchema = '', catholicLanguagePreservationSchema = '', artisanVideoProgressSchema = '', artisanSkillsProgramSchema = '', artisanSupportSurfaceSchema = '', artisanEnablingControlSchema = '', catalogProductKindSchema = '', storefrontQuoteProofSchema = '', storefrontStockMtoSchema = '', storefrontOrderSupportSchema = '', storefrontModuleBoundarySchema = '', storefrontCheckoutContextSchema = '', quoteProofCheckoutBindSchema = '', catalogProductKindVariantSchema = '', apparelOptionSchema = '', engravingConstraintSchema = '', mtoDelaySchema = '', mtoDelayAckSchema = '', offertoryRecurringSchema = '', offertoryCampaignSchema = '', offertoryParishContentSchema = '', offertoryGivingBudgetSchema = '', offertoryAnonymousGivingSchema = '', memberIdentitySchema = '', websiteJourneySchema = '', offertoryTravelSchema = '', offertoryPastoralSchema = '', storefrontPublicSupportSchema = '', artisanCatalogPublishSchema = '', offertoryPrivacyPreferenceSchema = '', offertoryDonorSupportSchema = '', artisanBenefitsSchema = '', offertoryParishBeneficiarySchema = '', offertoryParishFinanceAdminSchema = '', offertoryTransactionIntegritySchema = '', offertoryPastoralWorkflowSchema = '', offertoryParishContentModerationSchema = '', offertoryPolicyOversightSchema = '', storefrontCartRetentionSchema = '', rosaryReminderDeliverySchema = '', familytiesTvPairingSchema = '', parishAssistanceTaxonomySchema = '', familytiesTvRoomSchema = '', parishTaxonomyIntakeSchema = '', myworksVolunteerReviewSchema = '', rosaryMemorialDonationSchema = '', familytiesTvMediaSchema = '', parishResponderSchema = '') {
+  const requestedLevel = parishResponderSchema.trim() ? 150 : familytiesTvMediaSchema.trim() ? 149 : rosaryMemorialDonationSchema.trim() ? 148 : myworksVolunteerReviewSchema.trim() ? 147 : parishTaxonomyIntakeSchema.trim() ? 146 : familytiesTvRoomSchema.trim() ? 145 : parishAssistanceTaxonomySchema.trim() ? 144 : familytiesTvPairingSchema.trim() ? 143 : rosaryReminderDeliverySchema.trim() ? 142 : storefrontCartRetentionSchema.trim() ? 141 : offertoryPolicyOversightSchema.trim() ? 140 : offertoryParishContentModerationSchema.trim() ? 139 : offertoryPastoralWorkflowSchema.trim() ? 138 : offertoryTransactionIntegritySchema.trim() ? 137 : offertoryParishFinanceAdminSchema.trim() ? 136 : offertoryParishBeneficiarySchema.trim() ? 135 : artisanBenefitsSchema.trim() ? 134 : offertoryDonorSupportSchema.trim() ? 133 : offertoryPrivacyPreferenceSchema.trim() ? 132 : artisanCatalogPublishSchema.trim() ? 131 : storefrontPublicSupportSchema.trim() ? 130 : offertoryPastoralSchema.trim() ? 129 : offertoryTravelSchema.trim() ? 128 : websiteJourneySchema.trim() ? 127 : memberIdentitySchema.trim() ? 126 : offertoryAnonymousGivingSchema.trim() ? 125 : offertoryGivingBudgetSchema.trim() ? 124 : offertoryParishContentSchema.trim() ? 123 : offertoryCampaignSchema.trim() ? 122 : offertoryRecurringSchema.trim() ? 121 : mtoDelayAckSchema.trim() ? 120 : mtoDelaySchema.trim() ? 119 : engravingConstraintSchema.trim() ? 118 : apparelOptionSchema.trim() ? 117 : catalogProductKindVariantSchema.trim() ? 116 : quoteProofCheckoutBindSchema.trim() ? 115 : storefrontCheckoutContextSchema.trim() ? 114 : storefrontModuleBoundarySchema.trim() ? 113 : storefrontOrderSupportSchema.trim() ? 112 : storefrontStockMtoSchema.trim() ? 111 : storefrontQuoteProofSchema.trim() ? 110 : catalogProductKindSchema.trim() ? 109 : artisanEnablingControlSchema.trim() ? 108 : artisanSupportSurfaceSchema.trim() ? 107 : artisanSkillsProgramSchema.trim() ? 106 : artisanVideoProgressSchema.trim() ? 105 : catholicLanguagePreservationSchema.trim() ? 104 : historicalManuscriptSchema.trim() ? 103 : churchFacilitiesSchema.trim() ? 102 : eucharisticAdorationSchema.trim() ? 101 : catholicVocationResourcesSchema.trim() ? 100 : catholicEvangelizationSchema.trim() ? 99 : spiritualFormationJournalSchema.trim() ? 98 : sacredMusicSchema.trim() ? 97 : liturgicalRubricsSchema.trim() ? 96 : homilyResearchSchema.trim() ? 95 : canonLawSchema.trim() ? 94 : synodalConsultationSchema.trim() ? 93 : appointmentDossierSchema.trim() ? 92 : archiveRightsSchema.trim() ? 91 : curialDraftingSchema.trim() ? 90 : catholicHeritageSchema.trim() ? 89 : ecclesiasticalArchiveVerificationSchema.trim() ? 88 : seminaryFormationSchema.trim() ? 87 : clergyAdminSchema.trim() ? 86 : churchCrisisSchema.trim() ? 85 : religiousInstituteKnowledgeSchema.trim() ? 84 : catholicAiLiteracySchema.trim() ? 83 : ecumenicalResearchSchema.trim() ? 82 : financialIntegritySchema.trim() ? 81 : disabilityAccommodationSchema.trim() ? 80 : assistanceTriageSchema.trim() ? 79 : seekerOciaSchema.trim() ? 78 : healthcareEthicsSchema.trim() ? 77 : translationSchema.trim() ? 76 : tribunalTrackerSchema.trim() ? 75 : sacramentalSchedulingSchema.trim() ? 74 : ethicsResearchSchema.trim() ? 73 : factCheckerSchema.trim() ? 72 : volunteerComplianceSchema.trim() ? 71 : supportToolkitSchema.trim() ? 70 : cyberCoachSchema.trim() ? 69 : charityNavigatorSchema.trim() ? 68 : sacramentalRecordsSchema.trim() ? 67 : safeguardingSchema.trim() ? 66 : familyGovernanceSchema.trim() ? 65 : parishAccessibilitySchema.trim() ? 64 : familyExpenseSchema.trim() ? 63 : myworksLearnSchema.trim() ? 62 : familyReunionSchema.trim() ? 61 : familyArchiveSchema.trim() ? 60 : verifiedCommsSchema.trim() ? 59 : parishStatusSchema.trim() ? 58 : parishNotificationSchema.trim() ? 57 : parishAppointmentSchema.trim() ? 56 : parishAssignmentSchema.trim() ? 55 : vaultArchiveSchema.trim() ? 54 : vaultApprovalSchema.trim() ? 53 : vaultIpSchema.trim() ? 52 : vaultSearchSchema.trim() ? 51 : vaultDocumentSchema.trim() ? 50 : vaultFolderSchema.trim() ? 49 : vaultProjectSchema.trim() ? 48 : parishAssistanceRequestSchema.trim() ? 47 : parishAssistanceCategorySchema.trim() ? 46 : rosaryCoordinatedSchema.trim() ? 45 : rosaryGroupSchema.trim() ? 44 : familyForumSchema.trim() ? 43 : myworksMercySchema.trim() ? 42 : familyCalendarSchema.trim() ? 41 : myworksPrayerIntentionSchema.trim() ? 40 : familyPeopleSchema.trim() ? 39 : familyInvitationSchema.trim() ? 38 : myworksChurchSchema.trim() ? 37 : myworksPastoralRequestSchema.trim() ? 36 : rosaryReminderSchema.trim() ? 35 : myworksProfileSchema.trim() ? 34 : rosaryPrayerSchema.trim() ? 33 : rosaryDeviceSchema.trim() ? 32 : artisanInstructionSchema.trim() ? 31 : rosaryAccountSchema.trim() ? 30 : artisanAssignmentAbilitySchema.trim() ? 29 : offertoryDonationIntentSchema.trim() ? 28 : artisanSkillAssessmentSchema.trim() ? 27 : artisanCatalogBridgeSchema.trim() ? 26 : artisanScheduleSchema.trim() ? 25 : offertoryHomeParishSchema.trim() ? 24 : offertoryParishSchema.trim() ? 23 : artisanCoachingSchema.trim() ? 22 : artisanSubmissionSchema.trim() ? 21 : artisanEarningsSchema.trim() ? 20 : artisanTimeSchema.trim() ? 19 : artisanAssignmentSchema.trim() ? 18 : artisanParticipantSchema.trim() ? 17 : artisanApplicationSchema.trim() ? 16 : subjectTagSchema.trim() ? 15 : cartQuoteOrderIntentSchema.trim() ? 14 : serverCartSchema.trim() ? 13 : commerceOriginSchema.trim() ? 12 : republishSchema.trim() ? 11 : seoSchema.trim() ? 10 : orderingSchema.trim() ? 9 : lifecycleSchema.trim() ? 8 : authoringSchema.trim() ? 7 : workflowSchema.trim() ? 6 : storefrontSchema.trim() ? 5 : governanceSchema.trim() ? 4 : complianceSchema.trim() ? 3 : commandSchema.trim() ? 2 : 1;
   if (!readiness || readinessLevel < requestedLevel) {
     readinessLevel = requestedLevel;
     readiness = (async () => {
@@ -3265,6 +3652,280 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
           await database.exec('DROP INDEX IF EXISTS website_persona_journey_schema_v1;');
         }
         await applyIfMissing(database, websiteJourneyObjects, websiteJourneySchema, !websiteJourneyReady);
+      }
+      if (offertoryTravelSchema.trim()) {
+        const offertoryTravelReady = await schemaReady(database, offertoryTravelObjects);
+        if (!offertoryTravelReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS offertory_travel_visit_schema_v1;');
+        }
+        await applyIfMissing(database, offertoryTravelObjects, offertoryTravelSchema, !offertoryTravelReady);
+      }
+      if (offertoryPastoralSchema.trim()) {
+        const offertoryPastoralReady = await schemaReady(database, offertoryPastoralObjects);
+        if (!offertoryPastoralReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS offertory_pastoral_resource_schema_v1;');
+        }
+        await applyIfMissing(database, offertoryPastoralObjects, offertoryPastoralSchema, !offertoryPastoralReady);
+      }
+      if (storefrontPublicSupportSchema.trim()) {
+        const storefrontPublicSupportReady = await schemaReady(database, storefrontPublicSupportObjects);
+        if (!storefrontPublicSupportReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS commerce_order_support_public_case_schema_v1;');
+        }
+        await applyIfMissing(database, storefrontPublicSupportObjects, storefrontPublicSupportSchema, !storefrontPublicSupportReady);
+      }
+      if (artisanCatalogPublishSchema.trim()) {
+        const artisanCatalogPublishReady = await schemaReady(database, artisanCatalogPublishObjects);
+        if (!artisanCatalogPublishReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS artisan_catalog_publish_schema_v1;');
+        }
+        await applyIfMissing(database, artisanCatalogPublishObjects, artisanCatalogPublishSchema, !artisanCatalogPublishReady);
+      }
+      if (offertoryPrivacyPreferenceSchema.trim()) {
+        const offertoryPrivacyPreferenceReady = await schemaReady(database, offertoryPrivacyPreferenceObjects);
+        if (!offertoryPrivacyPreferenceReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS offertory_privacy_preference_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          offertoryPrivacyPreferenceObjects,
+          offertoryPrivacyPreferenceSchema,
+          !offertoryPrivacyPreferenceReady
+        );
+      }
+      if (offertoryDonorSupportSchema.trim()) {
+        const offertoryDonorSupportReady = await schemaReady(database, offertoryDonorSupportObjects);
+        if (!offertoryDonorSupportReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS offertory_donor_support_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          offertoryDonorSupportObjects,
+          offertoryDonorSupportSchema,
+          !offertoryDonorSupportReady
+        );
+      }
+      if (artisanBenefitsSchema.trim()) {
+        const artisanBenefitsReady = await schemaReady(database, artisanBenefitsObjects);
+        if (!artisanBenefitsReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS artisan_benefits_referral_schema_v1;');
+        }
+        await applyIfMissing(database, artisanBenefitsObjects, artisanBenefitsSchema, !artisanBenefitsReady);
+      }
+      if (offertoryParishBeneficiarySchema.trim()) {
+        const offertoryParishBeneficiaryReady = await schemaReady(database, offertoryParishBeneficiaryObjects);
+        if (!offertoryParishBeneficiaryReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS offertory_parish_beneficiary_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          offertoryParishBeneficiaryObjects,
+          offertoryParishBeneficiarySchema,
+          !offertoryParishBeneficiaryReady
+        );
+      }
+      if (offertoryParishFinanceAdminSchema.trim()) {
+        const offertoryParishFinanceAdminReady = await schemaReady(database, offertoryParishFinanceAdminObjects);
+        if (!offertoryParishFinanceAdminReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS offertory_parish_finance_admin_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          offertoryParishFinanceAdminObjects,
+          offertoryParishFinanceAdminSchema,
+          !offertoryParishFinanceAdminReady
+        );
+      }
+      if (offertoryTransactionIntegritySchema.trim()) {
+        const offertoryTransactionIntegrityReady = await schemaReady(database, offertoryTransactionIntegrityObjects);
+        if (!offertoryTransactionIntegrityReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS offertory_transaction_integrity_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          offertoryTransactionIntegrityObjects,
+          offertoryTransactionIntegritySchema,
+          !offertoryTransactionIntegrityReady
+        );
+      }
+      if (offertoryPastoralWorkflowSchema.trim()) {
+        const offertoryPastoralWorkflowReady = await schemaReady(database, offertoryPastoralWorkflowObjects);
+        if (!offertoryPastoralWorkflowReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS offertory_pastoral_workflow_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          offertoryPastoralWorkflowObjects,
+          offertoryPastoralWorkflowSchema,
+          !offertoryPastoralWorkflowReady
+        );
+      }
+      if (offertoryParishContentModerationSchema.trim()) {
+        const offertoryParishContentModerationReady = await schemaReady(database, offertoryParishContentModerationObjects);
+        if (!offertoryParishContentModerationReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS offertory_parish_content_moderation_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          offertoryParishContentModerationObjects,
+          offertoryParishContentModerationSchema,
+          !offertoryParishContentModerationReady
+        );
+      }
+      if (offertoryPolicyOversightSchema.trim()) {
+        const offertoryPolicyOversightReady = await schemaReady(database, offertoryPolicyOversightObjects);
+        if (!offertoryPolicyOversightReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS offertory_policy_oversight_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          offertoryPolicyOversightObjects,
+          offertoryPolicyOversightSchema,
+          !offertoryPolicyOversightReady
+        );
+      }
+      if (storefrontCartRetentionSchema.trim()) {
+        const storefrontCartRetentionReady = await schemaReady(database, storefrontCartRetentionObjects);
+        if (!storefrontCartRetentionReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS commerce_cart_retention_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          storefrontCartRetentionObjects,
+          storefrontCartRetentionSchema,
+          !storefrontCartRetentionReady
+        );
+      }
+      if (rosaryReminderDeliverySchema.trim()) {
+        const rosaryReminderDeliveryReady = await schemaReady(database, rosaryReminderDeliveryObjects);
+        if (!rosaryReminderDeliveryReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS rosary_reminder_delivery_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          rosaryReminderDeliveryObjects,
+          rosaryReminderDeliverySchema,
+          !rosaryReminderDeliveryReady
+        );
+      }
+      if (familytiesTvPairingSchema.trim()) {
+        const familytiesTvPairingReady = await schemaReady(database, familytiesTvPairingObjects);
+        if (!familytiesTvPairingReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS family_tv_pairing_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          familytiesTvPairingObjects,
+          familytiesTvPairingSchema,
+          !familytiesTvPairingReady
+        );
+      }
+      if (parishAssistanceTaxonomySchema.trim()) {
+        const parishAssistanceTaxonomyReady = await schemaReady(database, parishAssistanceTaxonomyObjects);
+        if (!parishAssistanceTaxonomyReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS parish_assistance_taxonomy_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          parishAssistanceTaxonomyObjects,
+          parishAssistanceTaxonomySchema,
+          !parishAssistanceTaxonomyReady
+        );
+      }
+      if (familytiesTvRoomSchema.trim()) {
+        const familytiesTvRoomReady = await schemaReady(database, familytiesTvRoomObjects);
+        if (!familytiesTvRoomReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS family_tv_rooms_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          familytiesTvRoomObjects,
+          familytiesTvRoomSchema,
+          !familytiesTvRoomReady
+        );
+      }
+      if (parishTaxonomyIntakeSchema.trim()) {
+        const parishTaxonomyIntakeReady = await schemaReady(database, parishTaxonomyIntakeObjects);
+        if (!parishTaxonomyIntakeReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS parish_taxonomy_intake_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          parishTaxonomyIntakeObjects,
+          parishTaxonomyIntakeSchema,
+          !parishTaxonomyIntakeReady
+        );
+      }
+      if (myworksVolunteerReviewSchema.trim()) {
+        const myworksVolunteerReviewReady = await schemaReady(database, myworksVolunteerReviewObjects);
+        if (!myworksVolunteerReviewReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS myworks_volunteer_review_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          myworksVolunteerReviewObjects,
+          myworksVolunteerReviewSchema,
+          !myworksVolunteerReviewReady
+        );
+      }
+      if (rosaryMemorialDonationSchema.trim()) {
+        const rosaryMemorialDonationReady = await schemaReady(database, rosaryMemorialDonationObjects);
+        if (!rosaryMemorialDonationReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS rosary_memorial_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          rosaryMemorialDonationObjects,
+          rosaryMemorialDonationSchema,
+          !rosaryMemorialDonationReady
+        );
+      }
+      if (familytiesTvMediaSchema.trim()) {
+        const familytiesTvMediaReady = await schemaReady(database, familytiesTvMediaObjects);
+        if (!familytiesTvMediaReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS family_tv_media_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          familytiesTvMediaObjects,
+          familytiesTvMediaSchema,
+          !familytiesTvMediaReady
+        );
+      }
+      if (parishResponderSchema.trim()) {
+        const parishResponderReady = await schemaReady(database, parishResponderObjects);
+        if (!parishResponderReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await database.exec('DROP INDEX IF EXISTS parish_responder_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          parishResponderObjects,
+          parishResponderSchema,
+          !parishResponderReady
+        );
       }
     })().catch((error) => {
       readiness = undefined;

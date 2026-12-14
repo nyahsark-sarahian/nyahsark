@@ -125,7 +125,135 @@ import offertoryGivingBudgetSchema from '../migrations/0126_offertory_giving_bud
 import offertoryAnonymousGivingSchema from '../migrations/0127_offertory_anonymous_confirmations.sql';
 import memberIdentitySchema from '../migrations/0128_member_identity.sql';
 import websiteJourneySchema from '../migrations/0129_website_persona_journeys.sql';
+import offertoryTravelSchema from '../migrations/0130_offertory_travel_visits.sql';
+import offertoryPastoralSchema from '../migrations/0136_offertory_pastoral_resources.sql';
+import storefrontPublicSupportSchema from '../migrations/0137_storefront_public_support_case_commands.sql';
+import artisanCatalogPublishSchema from '../migrations/0138_artisan_catalog_publish_sandbox.sql';
+import offertoryPrivacyPreferenceSchema from '../migrations/0139_offertory_privacy_preferences.sql';
+import offertoryDonorSupportSchema from '../migrations/0140_offertory_donor_support_cases.sql';
+import artisanBenefitsSchema from '../migrations/0141_artisan_benefits_resources.sql';
+import offertoryParishBeneficiarySchema from '../migrations/0142_offertory_parish_beneficiary_verification.sql';
+import offertoryParishFinanceAdminSchema from '../migrations/0143_offertory_parish_finance_admin.sql';
+import offertoryTransactionIntegritySchema from '../migrations/0144_offertory_transaction_integrity.sql';
+import offertoryPastoralWorkflowSchema from '../migrations/0145_offertory_pastoral_workflow.sql';
+import offertoryParishContentModerationSchema from '../migrations/0146_offertory_parish_content_moderation.sql';
+import offertoryPolicyOversightSchema from '../migrations/0147_offertory_policy_oversight.sql';
+import storefrontCartRetentionSchema from '../migrations/0148_storefront_cart_retention.sql';
+import rosaryReminderDeliverySchema from '../migrations/0149_rosary_reminder_delivery_queue.sql';
+import familytiesTvPairingSchema from '../migrations/0150_familyties_tv_device_pairing.sql';
+import parishAssistanceTaxonomySchema from '../migrations/0151_parish_assistance_taxonomy_v2.sql';
+import familytiesTvRoomSchema from '../migrations/0152_familyties_tv_rooms.sql';
+import parishTaxonomyIntakeSchema from '../migrations/0153_parish_assistance_taxonomy_intake.sql';
+import myworksVolunteerReviewSchema from '../migrations/0154_myworks_volunteer_review.sql';
+import rosaryMemorialDonationSchema from '../migrations/0155_rosary_memorial_donation_sandbox.sql';
+import familytiesTvMediaSchema from '../migrations/0156_familyties_tv_media_grants.sql';
+import parishResponderSchema from '../migrations/0157_parish_assistance_responder_credentials.sql';
 import {handleMemberAppRequest} from './member-identity-http.js';
+import {expireAbandonedStorefrontCarts} from './storefront-cart-retention-service.js';
+import {
+  enqueueRosaryReminderDelivery,
+  runRosaryReminderDelivery
+} from './rosary-reminder-delivery-service.js';
+import {
+  approveFamilyTvPairChallenge,
+  createFamilyTvPairChallenge,
+  getFamilyTvPairChallengeStatus,
+  revokeFamilyTvReceiverGrant
+} from './familyties-tv-pairing-service.js';
+import {
+  admitFamilyTvRoomHousehold,
+  closeFamilyTvRoom,
+  createFamilyTvRoom,
+  getFamilyTvRoomSnapshot,
+  inviteFamilyTvRoomHousehold,
+  lockFamilyTvRoom,
+  removeFamilyTvRoomHousehold,
+  requestFamilyTvRoomJoin
+} from './familyties-tv-room-service.js';
+import {
+  issueFamilyTvMediaGrant,
+  revokeFamilyTvMediaGrant,
+  setFamilyTvMediaAudioRoute
+} from './familyties-tv-media-service.js';
+import {
+  getPublishedParishAssistanceTaxonomy,
+  publishParishAssistanceTaxonomy
+} from './parish-assistance-taxonomy-service.js';
+import {
+  createParishAssistanceDelegation,
+  createParishTaxonomyIntakeDraft,
+  getParishTaxonomyIntake,
+  revokeParishAssistanceDelegation,
+  submitParishTaxonomyIntake
+} from './parish-assistance-taxonomy-intake-service.js';
+import {
+  assignMyWorksVolunteer,
+  previewMyWorksCharityGift,
+  reviewMyWorksVolunteerEligibility,
+  withdrawMyWorksVolunteerInterest
+} from './myworks-volunteer-review-service.js';
+import {
+  confirmRosaryMemorialSandboxDonation,
+  createRosaryMemorialCampaign,
+  getRosaryMemorialDonationStatus,
+  publishRosaryMemorialCampaign,
+  requestRosaryMemorialRefundReview,
+  startRosaryMemorialSandboxCheckout
+} from './rosary-memorial-donation-service.js';
+import {
+  recordParishResponderDisposition,
+  revokeParishResponderCredential,
+  verifyParishResponderCredential
+} from './parish-assistance-responder-service.js';
+import {
+  attachOffertoryParishContentSource,
+  grantOffertoryParishPublisher,
+  publishOffertoryParishPostAsPublisher,
+  queueOffertoryParishSafeNotice,
+  withdrawOffertoryParishPostAsPublisher
+} from './offertory-parish-content-moderation-service.js';
+import {
+  approveOffertoryPolicyRecord,
+  createOffertoryPolicyRecord,
+  listOffertoryPolicyRecords,
+  retireOffertoryPolicyRecord
+} from './offertory-policy-oversight-service.js';
+import {
+  approveOffertoryDonationRefund,
+  ingestOffertoryProviderEvent,
+  reconcileOffertorySettlement,
+  requestOffertoryDonationRefund
+} from './offertory-transaction-integrity-service.js';
+import {
+  acknowledgeOffertoryPastoralAssignment,
+  assignOffertoryPastoralRequest,
+  closeOffertoryPastoralRequest,
+  escalateOffertoryPastoralRequest,
+  grantOffertoryPastoralRole,
+  postOffertoryPastoralMessage,
+  triageOffertoryPastoralRequest
+} from './offertory-pastoral-workflow-service.js';
+import {
+  createArtisanBenefitsReferral,
+  createArtisanBenefitsResource,
+  listArtisanBenefitsResources
+} from './artisan-benefits-service.js';
+import {
+  approveOffertoryParishBeneficiary,
+  createOffertoryParishBeneficiary,
+  markOffertoryParishGivingEligible
+} from './offertory-parish-beneficiary-service.js';
+import {
+  getOffertoryPrivacyPreferences,
+  revokeOffertoryPrivacyConsents,
+  updateOffertoryPrivacyPreferences
+} from './offertory-privacy-preferences-service.js';
+import {
+  addOffertoryDonorSupportMessage,
+  getOffertoryDonorSupportCase,
+  openOffertoryDonorSupportCase,
+  resolveOffertoryDonorSupportCase
+} from './offertory-donor-support-service.js';
 import {makeVerifier} from './verifier.js';
 import {ensureSchema} from './schema.js';
 import {
@@ -153,7 +281,14 @@ import {
   respondToArtisanAssignment
 } from './artisan-assignment-service.js';
 import {createArtisanTimeEntry} from './artisan-time-service.js';
-import {createArtisanAgreement, createArtisanEarningsEntry, listArtisanEarnings} from './artisan-earnings-service.js';
+import {
+  approveArtisanEarningsEntry,
+  createArtisanAgreement,
+  createArtisanEarningsEntry,
+  listArtisanEarnings,
+  markArtisanEarningsPaid,
+  reviewArtisanEarnings
+} from './artisan-earnings-service.js';
 import {createArtisanSubmission, listArtisanSubmissions, reviewArtisanSubmission} from './artisan-submission-service.js';
 import {acknowledgeArtisanHelpRequest, createArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createOffertoryParish, getPublicOffertoryParish, listPublicOffertoryParishes} from './offertory-parish-service.js';
@@ -166,15 +301,24 @@ import {
   setOffertoryHomeParish
 } from './offertory-home-parish-service.js';
 import {createArtisanScheduleEntry, listArtisanSchedules, requestArtisanScheduleChange} from './artisan-schedule-service.js';
-import {createArtisanArtifact, createArtisanCatalogPublication} from './artisan-catalog-bridge-service.js';
+import {
+  advanceArtisanCatalogPublication,
+  clearArtisanArtifactRights,
+  createArtisanArtifact,
+  createArtisanCatalogPublication,
+  createArtisanSandboxOrder,
+  listPublishedArtisanCatalogProducts
+} from './artisan-catalog-bridge-service.js';
 import {
   createArtisanSkillAssessment,
   listArtisanSkillAssessments,
   submitArtisanSkillAssessment
 } from './artisan-skill-assessment-service.js';
 import {
+  closeOffertoryFund,
   createOffertoryDonationIntent,
   createOffertoryFund,
+  getOffertoryParishFinanceReport,
   listOffertoryDonationIntents
 } from './offertory-donation-intent-service.js';
 import {
@@ -204,6 +348,21 @@ import {
   listParishContent
 } from './offertory-parish-content-service.js';
 import {getOffertoryGivingBudget, setOffertoryGivingBudget} from './offertory-giving-budget-service.js';
+import {
+  listTravelVisits,
+  recordTravelVisit,
+  removeTravelVisit,
+  searchTravelParishes
+} from './offertory-travel-service.js';
+import {
+  createPastoralResource,
+  getPublicPastoralResource,
+  listPastoralRequests,
+  listPublicPastoralResources,
+  publishPastoralResource,
+  queueUnchargedMemorialGift,
+  submitPastoralRequest
+} from './offertory-pastoral-resource-service.js';
 import {createRosaryAccount, getRosaryAccount} from './rosary-account-service.js';
 import {
   createArtisanInstructionPack,
@@ -281,6 +440,11 @@ import {
   addSupportCaseMessage,
   approveOrderRefund,
   createOrderShipment,
+  addPublicSupportCaseMessage,
+  getCatholicOrderShipmentStatus,
+  getPublicSupportCase,
+  openPublicSupportCase,
+  listCatholicOrderShipments,
   openSupportCase,
   queueOrderConfirmation,
   requestOrderRefund
@@ -1101,7 +1265,30 @@ async function ready(env) {
         offertoryGivingBudgetSchema,
         offertoryAnonymousGivingSchema,
         memberIdentitySchema,
-        websiteJourneySchema
+        websiteJourneySchema,
+        offertoryTravelSchema,
+        offertoryPastoralSchema,
+        storefrontPublicSupportSchema,
+        artisanCatalogPublishSchema,
+        offertoryPrivacyPreferenceSchema,
+        offertoryDonorSupportSchema,
+        artisanBenefitsSchema,
+        offertoryParishBeneficiarySchema,
+        offertoryParishFinanceAdminSchema,
+        offertoryTransactionIntegritySchema,
+        offertoryPastoralWorkflowSchema,
+        offertoryParishContentModerationSchema,
+        offertoryPolicyOversightSchema,
+        storefrontCartRetentionSchema,
+        rosaryReminderDeliverySchema,
+        familytiesTvPairingSchema,
+        parishAssistanceTaxonomySchema,
+        familytiesTvRoomSchema,
+        parishTaxonomyIntakeSchema,
+        myworksVolunteerReviewSchema,
+        rosaryMemorialDonationSchema,
+        familytiesTvMediaSchema,
+        parishResponderSchema
       );
       if (calibrationMode(env)) {
         await verifyCalibrationPublicationGuards(env.DB);
@@ -1857,6 +2044,105 @@ async function publicApi(request, env, url) {
     try { slug = decodeURIComponent(offertoryFunds[1]); } catch { throw new HttpError(404, 'Parish not found'); }
     return publicJson(await listPublicOffertoryFunds(env.DB, slug), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/travel') {
+    const allowed = new Set(['country', 'q']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
+    return publicJson(await searchTravelParishes(env.DB, {
+      countryCode: url.searchParams.get('country') || '',
+      query: url.searchParams.get('q') || ''
+    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/travel-visits') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Travel visit body must be a JSON object');
+    const allowed = new Set(['request_id', 'parish_id', 'donor_reference', 'visited_on', 'visit_country_code', 'note']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Travel visit field is not allowed');
+    const result = await recordTravelVisit(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      donorReference: body.donor_reference,
+      visitedOn: body.visited_on,
+      visitCountryCode: body.visit_country_code,
+      note: body.note
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/travel-visits') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'donor_reference')) throw new HttpError(404, 'Not found');
+    return publicJson(await listTravelVisits(env.DB, {
+      donorReference: url.searchParams.get('donor_reference') || ''
+    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/travel-visits/remove') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Travel visit remove body must be a JSON object');
+    const allowed = new Set(['request_id', 'visit_id', 'expected_version', 'donor_reference']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Travel visit remove field is not allowed');
+    const result = await removeTravelVisit(env.DB, {
+      requestId: body.request_id,
+      visitId: body.visit_id,
+      expectedVersion: body.expected_version,
+      donorReference: body.donor_reference
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/resources') {
+    const allowed = new Set(['category']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
+    return publicJson(await listPublicPastoralResources(env.DB, {
+      category: url.searchParams.get('category') || ''
+    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const offertoryResource = /^\/api\/offertory\/resources\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && offertoryResource) {
+    if (url.search) throw new HttpError(404, 'Not found');
+    let slug;
+    try { slug = decodeURIComponent(offertoryResource[1]); } catch { throw new HttpError(404, 'Resource not found'); }
+    return publicJson(await getPublicPastoralResource(env.DB, slug), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/pastoral-requests') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Pastoral request body must be a JSON object');
+    const allowed = new Set(['request_id', 'parish_id', 'request_kind', 'summary', 'preferred_contact', 'donor_reference', 'anonymous_token']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Pastoral request field is not allowed');
+    const result = await submitPastoralRequest(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      requestKind: body.request_kind,
+      summary: body.summary,
+      preferredContact: body.preferred_contact,
+      donorReference: body.donor_reference,
+      anonymousToken: body.anonymous_token
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/pastoral-requests') {
+    const allowed = new Set(['donor_reference', 'anonymous_token']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
+    return publicJson(await listPastoralRequests(env.DB, {
+      donorReference: url.searchParams.get('donor_reference') || undefined,
+      anonymousToken: url.searchParams.get('anonymous_token') || undefined
+    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/memorial-gifts') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Memorial gift body must be a JSON object');
+    const allowed = new Set(['request_id', 'parish_id', 'resource_id', 'memorial_name', 'amount_cents', 'donor_reference']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Memorial gift field is not allowed');
+    const result = await queueUnchargedMemorialGift(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      resourceId: body.resource_id,
+      memorialName: body.memorial_name,
+      amountCents: body.amount_cents,
+      donorReference: body.donor_reference
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   if (request.method === 'POST' && url.pathname === '/api/offertory/donation-intents') {
     if (url.search) throw new HttpError(404, 'Not found');
     const body = await readJson(request, 8 * 1024);
@@ -1883,6 +2169,172 @@ async function publicApi(request, env, url) {
     let reference;
     try { reference = decodeURIComponent(offertoryStatement[1]); } catch { throw new HttpError(404, 'Statement not found'); }
     return publicJson(await getAnnualContributionStatement(env.DB, reference, url.searchParams.get('year') || ''), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/orders/tracking') {
+    const allowed = new Set(['order_ref', 'tracking_reference']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
+    return publicJson(await getCatholicOrderShipmentStatus(env.DB, {
+      orderRef: url.searchParams.get('order_ref') || '',
+      trackingReference: url.searchParams.get('tracking_reference') || ''
+    }), 200, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/orders/support-cases') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support case body must be a JSON object');
+    const allowed = new Set(['request_id', 'order_ref', 'tracking_reference', 'subject_summary']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support case field is not allowed');
+    const result = await openPublicSupportCase(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      trackingReference: body.tracking_reference,
+      subjectSummary: body.subject_summary
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/orders/support-cases') {
+    const allowed = new Set(['case_id', 'order_ref', 'tracking_reference']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
+    return publicJson(await getPublicSupportCase(env.DB, {
+      caseId: url.searchParams.get('case_id') || '',
+      orderRef: url.searchParams.get('order_ref') || '',
+      trackingReference: url.searchParams.get('tracking_reference') || ''
+    }), 200, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/catholic/artisan-products') {
+    if ([...url.searchParams.keys()].length) throw new HttpError(404, 'Not found');
+    return publicJson(
+      await listPublishedArtisanCatalogProducts(env.DB, 'CATHOLIC_CHRISTIAN'),
+      200,
+      {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE}
+    );
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/me/preferences') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'account_subject')) throw new HttpError(404, 'Not found');
+    const accountSubject = url.searchParams.get('account_subject') || '';
+    return publicJson(await getOffertoryPrivacyPreferences(env.DB, accountSubject, {
+      subject: accountSubject,
+      ownerSubject: accountSubject
+    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'PUT' && url.pathname === '/api/offertory/me/preferences') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Preferences body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'account_subject', 'privacy_visibility', 'channel_preference',
+      'directory_display', 'marketing_opt_in', 'export_consent', 'consent_version',
+      'expected_version', 'storefront_key', 'faith_scope'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Preferences field is not allowed');
+    const accountSubject = body.account_subject || '';
+    const result = await updateOffertoryPrivacyPreferences(env.DB, {
+      requestId: body.request_id,
+      accountSubject,
+      privacyVisibility: body.privacy_visibility,
+      channelPreference: body.channel_preference,
+      directoryDisplay: body.directory_display,
+      marketingOptIn: body.marketing_opt_in,
+      exportConsent: body.export_consent,
+      consentVersion: body.consent_version,
+      expectedVersion: body.expected_version,
+      storefrontKey: body.storefront_key,
+      faithScope: body.faith_scope
+    }, {
+      subject: accountSubject,
+      ownerSubject: accountSubject
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/me/preferences/revoke') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Revoke body must be a JSON object');
+    const allowed = new Set(['request_id', 'account_subject', 'storefront_key', 'faith_scope']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Revoke field is not allowed');
+    const accountSubject = body.account_subject || '';
+    const result = await revokeOffertoryPrivacyConsents(env.DB, {
+      requestId: body.request_id,
+      accountSubject,
+      storefrontKey: body.storefront_key,
+      faithScope: body.faith_scope
+    }, {
+      subject: accountSubject,
+      ownerSubject: accountSubject
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/support/cases') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support case body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'account_subject', 'category', 'subject_summary', 'details_summary',
+      'donation_reference', 'receipt_version', 'erase_financial_record', 'storefront_key'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support case field is not allowed');
+    const accountSubject = body.account_subject || '';
+    const result = await openOffertoryDonorSupportCase(env.DB, {
+      requestId: body.request_id,
+      accountSubject,
+      category: body.category,
+      subjectSummary: body.subject_summary,
+      detailsSummary: body.details_summary,
+      donationReference: body.donation_reference,
+      receiptVersion: body.receipt_version,
+      eraseFinancialRecord: body.erase_financial_record,
+      storefrontKey: body.storefront_key
+    }, {
+      subject: accountSubject,
+      ownerSubject: accountSubject
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/support/cases') {
+    const allowed = new Set(['case_id', 'account_subject']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
+    const accountSubject = url.searchParams.get('account_subject') || '';
+    return publicJson(await getOffertoryDonorSupportCase(env.DB, {
+      caseId: url.searchParams.get('case_id') || '',
+      accountSubject
+    }, {
+      subject: accountSubject,
+      ownerSubject: accountSubject
+    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/support/cases/messages') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support message body must be a JSON object');
+    const allowed = new Set(['request_id', 'case_id', 'account_subject', 'body_summary', 'storefront_key']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support message field is not allowed');
+    const accountSubject = body.account_subject || '';
+    const result = await addOffertoryDonorSupportMessage(env.DB, {
+      requestId: body.request_id,
+      caseId: body.case_id,
+      accountSubject,
+      bodySummary: body.body_summary,
+      storefrontKey: body.storefront_key
+    }, {
+      subject: accountSubject,
+      ownerSubject: accountSubject
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/orders/support-cases/messages') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support message body must be a JSON object');
+    const allowed = new Set(['request_id', 'case_id', 'order_ref', 'tracking_reference', 'body_summary']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support message field is not allowed');
+    const result = await addPublicSupportCaseMessage(env.DB, {
+      requestId: body.request_id,
+      caseId: body.case_id,
+      orderRef: body.order_ref,
+      trackingReference: body.tracking_reference,
+      bodySummary: body.body_summary
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
   }
   if (request.method === 'POST' && url.pathname === '/api/cart/quote') {
     return publicJson(await createStorefrontQuote(env.DB, CATHOLIC_PUBLIC_SCOPE, await readJson(request, 64 * 1024), env));
@@ -2466,6 +2918,104 @@ async function adminApi(request, env, url) {
     if (!PUBLICATION_ID.test(participantId)) throw new HttpError(404, 'Not found');
     return json(await listArtisanEarnings(env.DB, participantId));
   }
+  if (request.method === 'POST' && url.pathname === '/api/admin/artisans/earnings/approve') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Earnings approve body must be a JSON object');
+    const allowed = new Set(['request_id', 'earnings_id', 'plain_status']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Earnings approve field is not allowed');
+    const result = await approveArtisanEarningsEntry(env.DB, {
+      requestId: body.request_id,
+      earningsId: body.earnings_id,
+      plainStatus: body.plain_status
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/artisans/earnings/mark-paid') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Earnings paid body must be a JSON object');
+    const allowed = new Set(['request_id', 'earnings_id', 'payment_evidence_date', 'plain_status']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Earnings paid field is not allowed');
+    const result = await markArtisanEarningsPaid(env.DB, {
+      requestId: body.request_id,
+      earningsId: body.earnings_id,
+      paymentEvidenceDate: body.payment_evidence_date,
+      plainStatus: body.plain_status
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/artisans/earnings') {
+    const allowed = new Set(['participant_id', 'period_start', 'period_end']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
+    const periodStartRaw = url.searchParams.get('period_start');
+    const periodEndRaw = url.searchParams.get('period_end');
+    return publicJson(await reviewArtisanEarnings(env.DB, {
+      participantId: url.searchParams.get('participant_id') || '',
+      periodStart: periodStartRaw == null || periodStartRaw === '' ? undefined : Number(periodStartRaw),
+      periodEnd: periodEndRaw == null || periodEndRaw === '' ? undefined : Number(periodEndRaw)
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }), 200);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/artisans/benefits/resources') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'jurisdiction')) throw new HttpError(404, 'Not found');
+    return publicJson(await listArtisanBenefitsResources(env.DB, url.searchParams.get('jurisdiction') || ''), 200);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/artisans/benefits/referrals') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Benefits referral body must be a JSON object');
+    const allowed = new Set(['request_id', 'participant_id', 'resource_id', 'counselor_label', 'eligibility_decided']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Benefits referral field is not allowed');
+    const result = await createArtisanBenefitsReferral(env.DB, {
+      requestId: body.request_id,
+      participantId: body.participant_id,
+      resourceId: body.resource_id,
+      counselorLabel: body.counselor_label,
+      eligibilityDecided: body.eligibility_decided
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/artisans/benefits/resources') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Benefits resource body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'jurisdiction_label', 'jurisdiction_code', 'title', 'summary', 'source_label',
+      'source_date_utc', 'counselor_referral_label', 'counselor_label', 'eligibility_certainty', 'certainty_claim'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Benefits resource field is not allowed');
+    const result = await createArtisanBenefitsResource(env.DB, {
+      requestId: body.request_id,
+      jurisdictionLabel: body.jurisdiction_label || body.jurisdiction_code,
+      title: body.title,
+      summary: body.summary,
+      sourceLabel: body.source_label,
+      sourceDateUtc: body.source_date_utc,
+      counselorReferralLabel: body.counselor_referral_label || body.counselor_label,
+      eligibilityCertainty: body.eligibility_certainty,
+      certaintyClaim: body.certainty_claim
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
   if (request.method === 'POST' && url.pathname === '/api/admin/artisans/submissions') {
     if (url.search) throw new HttpError(404, 'Not found');
     requirePublicationJson(request);
@@ -2629,6 +3179,404 @@ async function adminApi(request, env, url) {
       parishId: body.parish_id,
       publicCode: body.public_code,
       displayName: body.display_name
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/funds/close') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Close fund body must be a JSON object');
+    const allowed = new Set(['request_id', 'fund_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Close fund field is not allowed');
+    const result = await closeOffertoryFund(env.DB, {
+      requestId: body.request_id,
+      fundId: body.fund_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/parish-finance-reports') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Finance report body must be a JSON object');
+    const allowed = new Set(['request_id', 'parish_id', 'include_donor_subjects']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Finance report field is not allowed');
+    const result = await getOffertoryParishFinanceReport(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      includeDonorSubjects: body.include_donor_subjects
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/provider-events') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Provider event body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'parish_id', 'provider_event_id', 'donation_intent_id', 'event_type',
+      'amount_cents', 'currency_code', 'provider_account_ref', 'occurred_at'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Provider event field is not allowed');
+    const result = await ingestOffertoryProviderEvent(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      providerEventId: body.provider_event_id,
+      donationIntentId: body.donation_intent_id,
+      eventType: body.event_type,
+      amountCents: body.amount_cents,
+      currencyCode: body.currency_code,
+      providerAccountRef: body.provider_account_ref,
+      occurredAt: body.occurred_at
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/settlements/reconcile') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Settlement body must be a JSON object');
+    const allowed = new Set(['request_id', 'parish_id', 'provider_account_ref', 'expected_net_cents', 'actual_net_cents']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Settlement field is not allowed');
+    const result = await reconcileOffertorySettlement(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      providerAccountRef: body.provider_account_ref,
+      expectedNetCents: body.expected_net_cents,
+      actualNetCents: body.actual_net_cents
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/refunds') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Refund body must be a JSON object');
+    const allowed = new Set(['request_id', 'donation_intent_id', 'requested_cents', 'reason_summary']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Refund field is not allowed');
+    const result = await requestOffertoryDonationRefund(env.DB, {
+      requestId: body.request_id,
+      donationIntentId: body.donation_intent_id,
+      requestedCents: body.requested_cents,
+      reasonSummary: body.reason_summary
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/refunds/approve') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Refund approve body must be a JSON object');
+    const allowed = new Set(['request_id', 'refund_id', 'approved_cents']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Refund approve field is not allowed');
+    const result = await approveOffertoryDonationRefund(env.DB, {
+      requestId: body.request_id,
+      refundId: body.refund_id,
+      approvedCents: body.approved_cents
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/pastoral/roles') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Pastoral role body must be a JSON object');
+    const allowed = new Set(['request_id', 'subject', 'role', 'parish_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Pastoral role field is not allowed');
+    const result = await grantOffertoryPastoralRole(env.DB, {
+      requestId: body.request_id,
+      subject: body.subject,
+      role: body.role,
+      parishId: body.parish_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/pastoral/triage') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Pastoral triage body must be a JSON object');
+    const allowed = new Set(['request_id', 'pastoral_request_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Pastoral triage field is not allowed');
+    const result = await triageOffertoryPastoralRequest(env.DB, {
+      requestId: body.request_id,
+      pastoralRequestId: body.pastoral_request_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/pastoral/assign') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Pastoral assign body must be a JSON object');
+    const allowed = new Set(['request_id', 'pastoral_request_id', 'assignee_subject']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Pastoral assign field is not allowed');
+    const result = await assignOffertoryPastoralRequest(env.DB, {
+      requestId: body.request_id,
+      pastoralRequestId: body.pastoral_request_id,
+      assigneeSubject: body.assignee_subject
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/pastoral/acknowledge') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Pastoral acknowledge body must be a JSON object');
+    const allowed = new Set(['request_id', 'assignment_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Pastoral acknowledge field is not allowed');
+    const result = await acknowledgeOffertoryPastoralAssignment(env.DB, {
+      requestId: body.request_id,
+      assignmentId: body.assignment_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/pastoral/escalate') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Pastoral escalate body must be a JSON object');
+    const allowed = new Set(['request_id', 'pastoral_request_id', 'route_label', 'urgency']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Pastoral escalate field is not allowed');
+    const result = await escalateOffertoryPastoralRequest(env.DB, {
+      requestId: body.request_id,
+      pastoralRequestId: body.pastoral_request_id,
+      routeLabel: body.route_label,
+      urgency: body.urgency
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/pastoral/messages') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Pastoral message body must be a JSON object');
+    const allowed = new Set(['request_id', 'pastoral_request_id', 'body']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Pastoral message field is not allowed');
+    const result = await postOffertoryPastoralMessage(env.DB, {
+      requestId: body.request_id,
+      pastoralRequestId: body.pastoral_request_id,
+      body: body.body
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/pastoral/close') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Pastoral close body must be a JSON object');
+    const allowed = new Set(['request_id', 'pastoral_request_id', 'closure_status']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Pastoral close field is not allowed');
+    const result = await closeOffertoryPastoralRequest(env.DB, {
+      requestId: body.request_id,
+      pastoralRequestId: body.pastoral_request_id,
+      closureStatus: body.closure_status
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/content/publishers') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Publisher body must be a JSON object');
+    const allowed = new Set(['request_id', 'parish_id', 'subject']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Publisher field is not allowed');
+    const result = await grantOffertoryParishPublisher(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      subject: body.subject
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/content/sources') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Content source body must be a JSON object');
+    const allowed = new Set(['request_id', 'parish_id', 'entity_type', 'entity_id', 'source_label', 'source_as_of', 'next_review_at']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Content source field is not allowed');
+    const result = await attachOffertoryParishContentSource(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      entityType: body.entity_type,
+      entityId: body.entity_id,
+      sourceLabel: body.source_label,
+      sourceAsOf: body.source_as_of,
+      nextReviewAt: body.next_review_at
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/content/posts/publish') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Publish body must be a JSON object');
+    const allowed = new Set(['request_id', 'post_id', 'expected_version']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Publish field is not allowed');
+    const result = await publishOffertoryParishPostAsPublisher(env.DB, {
+      requestId: body.request_id,
+      postId: body.post_id,
+      expectedVersion: body.expected_version
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/content/posts/withdraw') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Withdraw body must be a JSON object');
+    const allowed = new Set(['request_id', 'post_id', 'expected_version']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Withdraw field is not allowed');
+    const result = await withdrawOffertoryParishPostAsPublisher(env.DB, {
+      requestId: body.request_id,
+      postId: body.post_id,
+      expectedVersion: body.expected_version
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/content/safe-notices') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Safe notice body must be a JSON object');
+    const allowed = new Set(['request_id', 'parish_id', 'topic', 'title', 'body']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Safe notice field is not allowed');
+    const result = await queueOffertoryParishSafeNotice(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      topic: body.topic,
+      title: body.title,
+      body: body.body
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/policies') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Policy body must be a JSON object');
+    const allowed = new Set(['request_id', 'policy_kind', 'public_code', 'title', 'summary', 'jurisdiction_code']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Policy field is not allowed');
+    const result = await createOffertoryPolicyRecord(env.DB, {
+      requestId: body.request_id,
+      policyKind: body.policy_kind,
+      publicCode: body.public_code,
+      title: body.title,
+      summary: body.summary,
+      jurisdictionCode: body.jurisdiction_code
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/admin/offertory/policies') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'policy_kind')) throw new HttpError(404, 'Not found');
+    return json(await listOffertoryPolicyRecords(env.DB, {
+      policyKind: url.searchParams.get('policy_kind') || ''
+    }));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/policies/approve') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Policy approve body must be a JSON object');
+    const allowed = new Set(['request_id', 'policy_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Policy approve field is not allowed');
+    const result = await approveOffertoryPolicyRecord(env.DB, {
+      requestId: body.request_id,
+      policyId: body.policy_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/policies/retire') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Policy retire body must be a JSON object');
+    const allowed = new Set(['request_id', 'policy_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Policy retire field is not allowed');
+    const result = await retireOffertoryPolicyRecord(env.DB, {
+      requestId: body.request_id,
+      policyId: body.policy_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/commerce/carts/expire-abandoned') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Cart retention body must be a JSON object');
+    const allowed = new Set(['request_id', 'storefront_key', 'as_of']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Cart retention field is not allowed');
+    const result = await expireAbandonedStorefrontCarts(env.DB, {
+      requestId: body.request_id,
+      storefrontKey: body.storefront_key,
+      asOf: body.as_of
     }, {
       subject: identity.subject,
       ownerSubject: env.SARAH_AUTH_SUB
@@ -2828,6 +3776,151 @@ async function adminApi(request, env, url) {
       env.DB, url.searchParams.get('donor_subject') || identity.subject, year,
       {subject: identity.subject, ownerSubject: env.SARAH_AUTH_SUB}
     ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/travel-visits') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Travel visit body must be a JSON object');
+    const allowed = new Set(['request_id', 'parish_id', 'account_subject', 'visited_on', 'visit_country_code', 'note']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Travel visit field is not allowed');
+    const result = await recordTravelVisit(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      accountSubject: body.account_subject,
+      visitedOn: body.visited_on,
+      visitCountryCode: body.visit_country_code,
+      note: body.note
+    }, {subject: identity.subject, ownerSubject: env.SARAH_AUTH_SUB});
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/admin/offertory/travel-visits') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'account_subject')) throw new HttpError(404, 'Not found');
+    return json(await listTravelVisits(env.DB, {
+      accountSubject: url.searchParams.get('account_subject') || identity.subject
+    }, {subject: identity.subject, ownerSubject: env.SARAH_AUTH_SUB}));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/travel-visits/remove') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Travel visit remove body must be a JSON object');
+    const allowed = new Set(['request_id', 'visit_id', 'expected_version', 'account_subject']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Travel visit remove field is not allowed');
+    const result = await removeTravelVisit(env.DB, {
+      requestId: body.request_id,
+      visitId: body.visit_id,
+      expectedVersion: body.expected_version,
+      accountSubject: body.account_subject
+    }, {subject: identity.subject, ownerSubject: env.SARAH_AUTH_SUB});
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/parish-beneficiaries') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Beneficiary body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'parish_id', 'legal_name', 'country_code', 'currency_code',
+      'provider_account_ref', 'storefront_key'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Beneficiary field is not allowed');
+    const result = await createOffertoryParishBeneficiary(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      legalName: body.legal_name,
+      countryCode: body.country_code,
+      currencyCode: body.currency_code,
+      providerAccountRef: body.provider_account_ref,
+      storefrontKey: body.storefront_key
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/parish-beneficiaries/approve') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Approve body must be a JSON object');
+    const allowed = new Set(['request_id', 'beneficiary_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Approve field is not allowed');
+    const result = await approveOffertoryParishBeneficiary(env.DB, {
+      requestId: body.request_id,
+      beneficiaryId: body.beneficiary_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/parish-beneficiaries/mark-giving-eligible') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Giving-eligible body must be a JSON object');
+    const allowed = new Set(['request_id', 'parish_id', 'live_provider_onboarded']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Giving-eligible field is not allowed');
+    const result = await markOffertoryParishGivingEligible(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      liveProviderOnboarded: body.live_provider_onboarded
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/support/cases/resolve') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Resolve body must be a JSON object');
+    const allowed = new Set(['request_id', 'case_id', 'resolution_summary', 'corrected_receipt_version', 'erase_financial_record']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Resolve field is not allowed');
+    const result = await resolveOffertoryDonorSupportCase(env.DB, {
+      requestId: body.request_id,
+      caseId: body.case_id,
+      resolutionSummary: body.resolution_summary,
+      correctedReceiptVersion: body.corrected_receipt_version,
+      eraseFinancialRecord: body.erase_financial_record
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/resources') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 16 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Pastoral resource body must be a JSON object');
+    const allowed = new Set(['request_id', 'category', 'public_slug', 'title', 'summary', 'body']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Pastoral resource field is not allowed');
+    const result = await createPastoralResource(env.DB, {
+      requestId: body.request_id,
+      category: body.category,
+      publicSlug: body.public_slug,
+      title: body.title,
+      summary: body.summary,
+      body: body.body
+    }, {subject: identity.subject, ownerSubject: env.SARAH_AUTH_SUB});
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/offertory/resources/publish') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Pastoral resource publish body must be a JSON object');
+    const allowed = new Set(['request_id', 'resource_id', 'expected_version']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Pastoral resource publish field is not allowed');
+    const result = await publishPastoralResource(env.DB, {
+      requestId: body.request_id,
+      resourceId: body.resource_id,
+      expectedVersion: body.expected_version
+    }, {subject: identity.subject, ownerSubject: env.SARAH_AUTH_SUB});
+    return json(result, result.idempotent ? 200 : 201);
   }
   if (request.method === 'POST' && url.pathname === '/api/admin/rosary/accounts') {
     if (url.search) throw new HttpError(404, 'Not found');
@@ -3647,6 +4740,13 @@ async function adminApi(request, env, url) {
       ownerSubject: env.SARAH_AUTH_SUB
     });
     return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/admin/commerce/shipments') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'order_ref')) throw new HttpError(404, 'Not found');
+    return json(await listCatholicOrderShipments(env.DB, url.searchParams.get('order_ref') || '', {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
   }
   if (request.method === 'GET' && url.pathname === '/api/admin/commerce/module-boundaries') {
     if (url.search) throw new HttpError(404, 'Not found');
@@ -9992,6 +11092,612 @@ async function adminApi(request, env, url) {
     if (!accountId || !PUBLICATION_ID.test(accountId)) throw new HttpError(404, 'Not found');
     return json(await getRosaryReminderPreferences(env.DB, accountId));
   }
+  if (request.method === 'POST' && url.pathname === '/api/admin/rosary/reminders/enqueue') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Reminder enqueue body must be a JSON object');
+    const allowed = new Set(['request_id', 'preference_id', 'scheduled_for', 'local_hour']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Reminder enqueue field is not allowed');
+    const result = await enqueueRosaryReminderDelivery(env.DB, {
+      requestId: body.request_id,
+      preferenceId: body.preference_id,
+      scheduledFor: body.scheduled_for,
+      localHour: body.local_hour
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/rosary/reminders/delivery-runs') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Reminder delivery body must be a JSON object');
+    const allowed = new Set(['request_id', 'job_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Reminder delivery field is not allowed');
+    const result = await runRosaryReminderDelivery(env.DB, {
+      requestId: body.request_id,
+      jobId: body.job_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/challenges') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV challenge body must be a JSON object');
+    const allowed = new Set(['request_id', 'family_space_id', 'device_label', 'display_code', 'now']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV challenge field is not allowed');
+    const result = await createFamilyTvPairChallenge(env.DB, {
+      requestId: body.request_id,
+      familySpaceId: body.family_space_id,
+      deviceLabel: body.device_label,
+      displayCode: body.display_code,
+      now: body.now
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/challenges/approve') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV approve body must be a JSON object');
+    const allowed = new Set(['request_id', 'display_code', 'now']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV approve field is not allowed');
+    const result = await approveFamilyTvPairChallenge(env.DB, {
+      requestId: body.request_id,
+      displayCode: body.display_code,
+      now: body.now
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/family/tv/challenges/status') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'challenge_id')) throw new HttpError(404, 'Not found');
+    const challengeId = url.searchParams.get('challenge_id');
+    if (!challengeId || !PUBLICATION_ID.test(challengeId)) throw new HttpError(404, 'Not found');
+    return json(await getFamilyTvPairChallengeStatus(env.DB, challengeId));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/grants/revoke') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV revoke body must be a JSON object');
+    const allowed = new Set(['request_id', 'grant_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV revoke field is not allowed');
+    const result = await revokeFamilyTvReceiverGrant(env.DB, {
+      requestId: body.request_id,
+      grantId: body.grant_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/parish-assistance/taxonomy') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    return json(await getPublishedParishAssistanceTaxonomy(env.DB));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/parish-assistance/taxonomy/publish') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Taxonomy body must be a JSON object');
+    const allowed = new Set(['request_id', 'version_label']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Taxonomy field is not allowed');
+    const result = await publishParishAssistanceTaxonomy(env.DB, {
+      requestId: body.request_id,
+      versionLabel: body.version_label
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/rooms') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV room body must be a JSON object');
+    const allowed = new Set(['request_id', 'family_space_id', 'title', 'scheduled_for']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV room field is not allowed');
+    const result = await createFamilyTvRoom(env.DB, {
+      requestId: body.request_id,
+      familySpaceId: body.family_space_id,
+      title: body.title,
+      scheduledFor: body.scheduled_for
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/rooms/invite') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV invite body must be a JSON object');
+    const allowed = new Set(['request_id', 'room_id', 'household_family_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV invite field is not allowed');
+    const result = await inviteFamilyTvRoomHousehold(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      householdFamilyId: body.household_family_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/rooms/join') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV join body must be a JSON object');
+    const allowed = new Set(['request_id', 'room_id', 'household_family_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV join field is not allowed');
+    const result = await requestFamilyTvRoomJoin(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      householdFamilyId: body.household_family_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/rooms/admit') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV admit body must be a JSON object');
+    const allowed = new Set(['request_id', 'room_id', 'household_family_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV admit field is not allowed');
+    const result = await admitFamilyTvRoomHousehold(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      householdFamilyId: body.household_family_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/rooms/remove') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV remove body must be a JSON object');
+    const allowed = new Set(['request_id', 'room_id', 'household_family_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV remove field is not allowed');
+    const result = await removeFamilyTvRoomHousehold(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      householdFamilyId: body.household_family_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/rooms/lock') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV lock body must be a JSON object');
+    const allowed = new Set(['request_id', 'room_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV lock field is not allowed');
+    const result = await lockFamilyTvRoom(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/rooms/close') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV close body must be a JSON object');
+    const allowed = new Set(['request_id', 'room_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV close field is not allowed');
+    const result = await closeFamilyTvRoom(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/family/tv/rooms/snapshot') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'room_id')) throw new HttpError(404, 'Not found');
+    const roomId = url.searchParams.get('room_id');
+    if (!roomId || !PUBLICATION_ID.test(roomId)) throw new HttpError(404, 'Not found');
+    return json(await getFamilyTvRoomSnapshot(env.DB, roomId));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/delegations') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Delegation body must be a JSON object');
+    const allowed = new Set(['request_id', 'grantor_subject', 'delegate_subject', 'subject_label', 'expires_at', 'now']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Delegation field is not allowed');
+    const result = await createParishAssistanceDelegation(env.DB, {
+      requestId: body.request_id,
+      grantorSubject: body.grantor_subject,
+      delegateSubject: body.delegate_subject,
+      subjectLabel: body.subject_label,
+      expiresAt: body.expires_at,
+      now: body.now
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/delegations/revoke') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Delegation revoke body must be a JSON object');
+    const allowed = new Set(['request_id', 'delegation_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Delegation revoke field is not allowed');
+    const result = await revokeParishAssistanceDelegation(env.DB, {
+      requestId: body.request_id,
+      delegationId: body.delegation_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/intake/drafts') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Intake draft body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'taxonomy_category_id', 'requester_subject', 'subject_subject', 'for_self',
+      'delegation_id', 'summary', 'preferred_contact_window', 'client_eligibility_claimed', 'now'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Intake draft field is not allowed');
+    const result = await createParishTaxonomyIntakeDraft(env.DB, {
+      requestId: body.request_id,
+      taxonomyCategoryId: body.taxonomy_category_id,
+      requesterSubject: body.requester_subject,
+      subjectSubject: body.subject_subject,
+      forSelf: body.for_self,
+      delegationId: body.delegation_id,
+      summary: body.summary,
+      preferredContactWindow: body.preferred_contact_window,
+      clientEligibilityClaimed: body.client_eligibility_claimed,
+      now: body.now
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/intake/submit') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Intake submit body must be a JSON object');
+    const allowed = new Set(['request_id', 'intake_request_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Intake submit field is not allowed');
+    const result = await submitParishTaxonomyIntake(env.DB, {
+      requestId: body.request_id,
+      intakeRequestId: body.intake_request_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/parish-assistance/intake') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'intake_request_id')) throw new HttpError(404, 'Not found');
+    const intakeRequestId = url.searchParams.get('intake_request_id');
+    if (!intakeRequestId || !PUBLICATION_ID.test(intakeRequestId)) throw new HttpError(404, 'Not found');
+    return json(await getParishTaxonomyIntake(env.DB, intakeRequestId, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/myworks/volunteers/review') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Volunteer review body must be a JSON object');
+    const allowed = new Set(['request_id', 'signup_id', 'decision', 'note', 'ai_eligibility_determination']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Volunteer review field is not allowed');
+    const result = await reviewMyWorksVolunteerEligibility(env.DB, {
+      requestId: body.request_id,
+      signupId: body.signup_id,
+      decision: body.decision,
+      note: body.note,
+      aiEligibilityDetermination: body.ai_eligibility_determination
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/myworks/volunteers/assign') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Volunteer assign body must be a JSON object');
+    const allowed = new Set(['request_id', 'signup_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Volunteer assign field is not allowed');
+    const result = await assignMyWorksVolunteer(env.DB, {
+      requestId: body.request_id,
+      signupId: body.signup_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/myworks/volunteers/withdraw') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Volunteer withdraw body must be a JSON object');
+    const allowed = new Set(['request_id', 'signup_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Volunteer withdraw field is not allowed');
+    const result = await withdrawMyWorksVolunteerInterest(env.DB, {
+      requestId: body.request_id,
+      signupId: body.signup_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/myworks/charity-gifts/preview') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Charity gift body must be a JSON object');
+    const allowed = new Set(['request_id', 'opportunity_id', 'donor_subject', 'amount_minor', 'currency']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Charity gift field is not allowed');
+    const result = await previewMyWorksCharityGift(env.DB, {
+      requestId: body.request_id,
+      opportunityId: body.opportunity_id,
+      donorSubject: body.donor_subject,
+      amountMinor: body.amount_minor,
+      currency: body.currency
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/rosary/memorial/campaigns') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Memorial campaign body must be a JSON object');
+    const allowed = new Set(['request_id', 'organization_id', 'public_slug', 'title', 'beneficiary_label', 'purpose']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Memorial campaign field is not allowed');
+    const result = await createRosaryMemorialCampaign(env.DB, {
+      requestId: body.request_id,
+      organizationId: body.organization_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      beneficiaryLabel: body.beneficiary_label,
+      purpose: body.purpose
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/rosary/memorial/campaigns/publish') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Memorial publish body must be a JSON object');
+    const allowed = new Set(['request_id', 'campaign_id', 'organization_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Memorial publish field is not allowed');
+    const result = await publishRosaryMemorialCampaign(env.DB, {
+      requestId: body.request_id,
+      campaignId: body.campaign_id,
+      organizationId: body.organization_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/rosary/memorial/checkout') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Memorial checkout body must be a JSON object');
+    const allowed = new Set(['request_id', 'campaign_id', 'organization_id', 'donor_subject', 'amount_minor', 'currency', 'charge_for_prayer']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Memorial checkout field is not allowed');
+    const result = await startRosaryMemorialSandboxCheckout(env.DB, {
+      requestId: body.request_id,
+      campaignId: body.campaign_id,
+      organizationId: body.organization_id,
+      donorSubject: body.donor_subject,
+      amountMinor: body.amount_minor,
+      currency: body.currency,
+      chargeForPrayer: body.charge_for_prayer
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/rosary/memorial/confirm') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Memorial confirm body must be a JSON object');
+    const allowed = new Set(['request_id', 'donation_id', 'provider_ref']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Memorial confirm field is not allowed');
+    const result = await confirmRosaryMemorialSandboxDonation(env.DB, {
+      requestId: body.request_id,
+      donationId: body.donation_id,
+      providerRef: body.provider_ref
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/rosary/memorial/refund-review') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Memorial refund body must be a JSON object');
+    const allowed = new Set(['request_id', 'donation_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Memorial refund field is not allowed');
+    const result = await requestRosaryMemorialRefundReview(env.DB, {
+      requestId: body.request_id,
+      donationId: body.donation_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/rosary/memorial/donations/status') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'donation_id')) throw new HttpError(404, 'Not found');
+    const donationId = url.searchParams.get('donation_id');
+    if (!donationId || !PUBLICATION_ID.test(donationId)) throw new HttpError(404, 'Not found');
+    return json(await getRosaryMemorialDonationStatus(env.DB, donationId));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/media/grants') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV media grant body must be a JSON object');
+    const allowed = new Set(['request_id', 'room_id', 'membership_id', 'endpoint_role', 'audio_route', 'source_room_id', 'now']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV media grant field is not allowed');
+    const result = await issueFamilyTvMediaGrant(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      membershipId: body.membership_id,
+      endpointRole: body.endpoint_role,
+      audioRoute: body.audio_route,
+      sourceRoomId: body.source_room_id,
+      now: body.now
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/media/audio-route') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV audio route body must be a JSON object');
+    const allowed = new Set(['request_id', 'grant_id', 'audio_route']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV audio route field is not allowed');
+    const result = await setFamilyTvMediaAudioRoute(env.DB, {
+      requestId: body.request_id,
+      grantId: body.grant_id,
+      audioRoute: body.audio_route
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/media/revoke') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV media revoke body must be a JSON object');
+    const allowed = new Set(['request_id', 'grant_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV media revoke field is not allowed');
+    const result = await revokeFamilyTvMediaGrant(env.DB, {
+      requestId: body.request_id,
+      grantId: body.grant_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/parish-assistance/responders/verify') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Responder verify body must be a JSON object');
+    const allowed = new Set(['request_id', 'responder_subject', 'role_code', 'jurisdiction_label', 'expires_at', 'now']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Responder verify field is not allowed');
+    const result = await verifyParishResponderCredential(env.DB, {
+      requestId: body.request_id,
+      responderSubject: body.responder_subject,
+      roleCode: body.role_code,
+      jurisdictionLabel: body.jurisdiction_label,
+      expiresAt: body.expires_at,
+      now: body.now
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/parish-assistance/responders/revoke') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Responder revoke body must be a JSON object');
+    const allowed = new Set(['request_id', 'credential_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Responder revoke field is not allowed');
+    const result = await revokeParishResponderCredential(env.DB, {
+      requestId: body.request_id,
+      credentialId: body.credential_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/responders/disposition') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Responder disposition body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'intake_request_id', 'credential_id', 'disposition', 'note',
+      'automatic_assignment', 'confessional_content', 'now'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Responder disposition field is not allowed');
+    const result = await recordParishResponderDisposition(env.DB, {
+      requestId: body.request_id,
+      intakeRequestId: body.intake_request_id,
+      credentialId: body.credential_id,
+      disposition: body.disposition,
+      note: body.note,
+      automaticAssignment: body.automatic_assignment,
+      confessionalContent: body.confessional_content,
+      now: body.now
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
   if (request.method === 'POST' && url.pathname === '/api/admin/artisans/schedules') {
     if (url.search) throw new HttpError(404, 'Not found');
     requirePublicationJson(request);
@@ -10074,6 +11780,55 @@ async function adminApi(request, env, url) {
       storefrontKey: body.storefront_key,
       contentClassification: body.content_classification,
       publicTitle: body.public_title
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/artisans/artifacts/rights-clear') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Rights body must be a JSON object');
+    const allowed = new Set(['request_id', 'artifact_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Rights field is not allowed');
+    const result = await clearArtisanArtifactRights(env.DB, {
+      requestId: body.request_id,
+      artifactId: body.artifact_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/artisans/catalog-publications/advance') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Advance body must be a JSON object');
+    const allowed = new Set(['request_id', 'publication_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Advance field is not allowed');
+    const result = await advanceArtisanCatalogPublication(env.DB, {
+      requestId: body.request_id,
+      publicationId: body.publication_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/artisans/catalog-sandbox-orders') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Sandbox order body must be a JSON object');
+    const allowed = new Set(['request_id', 'publication_id', 'amount_cents']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Sandbox order field is not allowed');
+    const result = await createArtisanSandboxOrder(env.DB, {
+      requestId: body.request_id,
+      publicationId: body.publication_id,
+      amountCents: body.amount_cents
     }, {
       subject: identity.subject,
       ownerSubject: env.SARAH_AUTH_SUB

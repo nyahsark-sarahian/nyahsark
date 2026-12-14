@@ -164,3 +164,257 @@ export async function createArtisanCatalogPublication(database, input, actor) {
   }
   return {...result, idempotent: false};
 }
+
+async function priorBridgeCommand(database, requestId, requestHash, conflictMessage) {
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM artisan_catalog_bridge_commands WHERE request_id=?'
+  ).bind(requestId).first();
+  if (!prior) return null;
+  if (prior.request_hash !== requestHash) throw new HttpError(409, conflictMessage);
+  return {...JSON.parse(prior.result_json), idempotent: true};
+}
+
+function requireOwner(actor) {
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  return actor.subject;
+}
+
+const ADVANCE_TRANSITIONS = Object.freeze({
+  DRAFT: 'CONTENT_REVIEW',
+  CONTENT_REVIEW: 'APPROVED',
+  APPROVED: 'CATALOG_APPROVED',
+  CATALOG_APPROVED: 'PUBLISHED'
+});
+
+export async function clearArtisanArtifactRights(database, input, actor) {
+  if (!database?.prepare || typeof database.batch !== 'function') {
+    throw new HttpError(503, 'Artisan catalog bridge is temporarily unavailable');
+  }
+  requireOwner(actor);
+  if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
+  if (typeof input?.artifactId !== 'string' || !ID_PATTERN.test(input.artifactId)) invalid('Artifact is invalid');
+  const artifact = await database.prepare(
+    'SELECT id,rights_status,consent_status FROM artisan_artifacts WHERE id=?'
+  ).bind(input.artifactId).first();
+  if (!artifact) throw new HttpError(404, 'Artifact not found');
+  if (artifact.rights_status === 'BLOCKED') throw new HttpError(409, 'Artifact rights are blocked');
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-artifact-rights.v1',
+    artifact_id: input.artifactId,
+    rights_status: 'CLEARED',
+    consent_status: 'ITEM_SPECIFIC'
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-artifact-rights-clear.v1',
+    request_id: input.requestId,
+    content_hash: contentHash,
+    actor: actor.subject
+  }));
+  const replay = await priorBridgeCommand(
+    database, input.requestId, requestHash, 'Artisan rights retry conflicts with the original request'
+  );
+  if (replay) return replay;
+  const commandId = `artisan-cbcmd-${(await sha256Hex(`${input.requestId}\nrights`)).slice(0, 32)}`;
+  const result = {
+    artifact_id: input.artifactId,
+    rights_status: 'CLEARED',
+    consent_status: 'ITEM_SPECIFIC',
+    disability_exposed: false,
+    faith_inferred: false,
+    content_hash: contentHash
+  };
+  await database.batch([
+    database.prepare(
+      `UPDATE artisan_artifacts
+       SET rights_status='CLEARED',consent_status='ITEM_SPECIFIC',content_hash=?
+       WHERE id=?`
+    ).bind(contentHash, input.artifactId),
+    database.prepare(
+      `INSERT INTO artisan_catalog_bridge_commands(
+        id,artifact_id,publication_id,request_id,request_hash,action,result_json
+      ) VALUES(?,?,NULL,?,?,'CLEAR_RIGHTS',?)`
+    ).bind(commandId, input.artifactId, input.requestId, requestHash, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}
+
+export async function advanceArtisanCatalogPublication(database, input, actor) {
+  if (!database?.prepare || typeof database.batch !== 'function') {
+    throw new HttpError(503, 'Artisan catalog bridge is temporarily unavailable');
+  }
+  requireOwner(actor);
+  if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
+  if (typeof input?.publicationId !== 'string' || !ID_PATTERN.test(input.publicationId)) {
+    invalid('Publication is invalid');
+  }
+  const publication = await database.prepare(
+    `SELECT p.id,p.artifact_id,p.storefront_key,p.status,p.content_classification,p.public_title,
+            p.content_version,a.rights_status,a.consent_status
+     FROM artisan_catalog_publications p
+     JOIN artisan_artifacts a ON a.id=p.artifact_id
+     WHERE p.id=?`
+  ).bind(input.publicationId).first();
+  if (!publication) throw new HttpError(404, 'Publication not found');
+  const nextStatus = ADVANCE_TRANSITIONS[publication.status];
+  if (!nextStatus) throw new HttpError(409, `Publication cannot advance from ${publication.status}`);
+  if (publication.rights_status !== 'CLEARED' || publication.consent_status !== 'ITEM_SPECIFIC') {
+    throw new HttpError(409, 'Cleared rights and item-specific consent are required before advance');
+  }
+  if (nextStatus === 'PUBLISHED' && !publication.public_title) {
+    invalid('Published catalog products require a public title');
+  }
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-catalog-publication-advance.v1',
+    publication_id: publication.id,
+    from_status: publication.status,
+    to_status: nextStatus,
+    storefront_key: publication.storefront_key
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-catalog-publication-advance-cmd.v1',
+    request_id: input.requestId,
+    content_hash: contentHash,
+    actor: actor.subject
+  }));
+  const replay = await priorBridgeCommand(
+    database, input.requestId, requestHash, 'Artisan publication advance retry conflicts with the original request'
+  );
+  if (replay) return replay;
+  const commandId = `artisan-cbcmd-${(await sha256Hex(`${input.requestId}\nadvance`)).slice(0, 32)}`;
+  const result = {
+    publication_id: publication.id,
+    artifact_id: publication.artifact_id,
+    storefront_key: publication.storefront_key,
+    status: nextStatus,
+    published: nextStatus === 'PUBLISHED',
+    public_title: publication.public_title,
+    content_classification: publication.content_classification,
+    disability_exposed: false,
+    faith_inferred: false,
+    private_idd_included: false,
+    content_hash: contentHash
+  };
+  await database.batch([
+    database.prepare(
+      `UPDATE artisan_catalog_publications
+       SET status=?,content_hash=?
+       WHERE id=? AND status=?`
+    ).bind(nextStatus, contentHash, publication.id, publication.status),
+    database.prepare(
+      `INSERT INTO artisan_catalog_bridge_commands(
+        id,artifact_id,publication_id,request_id,request_hash,action,result_json
+      ) VALUES(?,?,?,?,?,'ADVANCE_PUBLICATION',?)`
+    ).bind(
+      commandId, publication.artifact_id, publication.id, input.requestId, requestHash, JSON.stringify(result)
+    )
+  ]);
+  return {...result, idempotent: false};
+}
+
+export async function createArtisanSandboxOrder(database, input, actor) {
+  if (!database?.prepare || typeof database.batch !== 'function') {
+    throw new HttpError(503, 'Artisan catalog bridge is temporarily unavailable');
+  }
+  requireOwner(actor);
+  if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
+  if (typeof input?.publicationId !== 'string' || !ID_PATTERN.test(input.publicationId)) {
+    invalid('Publication is invalid');
+  }
+  if (!Number.isInteger(input?.amountCents) || input.amountCents < 1 || input.amountCents > 100000000) {
+    invalid('Amount is invalid');
+  }
+  const publication = await database.prepare(
+    `SELECT id,artifact_id,storefront_key,status,public_title
+     FROM artisan_catalog_publications WHERE id=?`
+  ).bind(input.publicationId).first();
+  if (!publication) throw new HttpError(404, 'Publication not found');
+  if (publication.status !== 'PUBLISHED') {
+    throw new HttpError(409, 'Only published artisan catalog products can enter the sandbox order bridge');
+  }
+  if (publication.storefront_key !== 'CATHOLIC_CHRISTIAN') {
+    throw new HttpError(409, 'Sandbox artisan order bridge currently accepts Catholic-targeted publications only');
+  }
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-sandbox-order.v1',
+    publication_id: publication.id,
+    storefront_key: publication.storefront_key,
+    amount_cents: input.amountCents,
+    status: 'SANDBOX_PREPARED',
+    live_charge_executed: false,
+    disability_exposed: false,
+    faith_inferred: false
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-sandbox-order-create.v1',
+    request_id: input.requestId,
+    content_hash: contentHash,
+    actor: actor.subject
+  }));
+  const replay = await priorBridgeCommand(
+    database, input.requestId, requestHash, 'Artisan sandbox order retry conflicts with the original request'
+  );
+  if (replay) return replay;
+  const orderId = `artisan-sord-${(await sha256Hex(input.requestId)).slice(0, 28)}`;
+  const orderRef = `NYA-ART-${(await sha256Hex(`${input.requestId}\nref`)).slice(0, 12).toUpperCase()}`;
+  const commandId = `artisan-cbcmd-${(await sha256Hex(`${input.requestId}\nsandbox`)).slice(0, 32)}`;
+  const result = {
+    sandbox_order_id: orderId,
+    order_ref: orderRef,
+    publication_id: publication.id,
+    storefront_key: publication.storefront_key,
+    public_title: publication.public_title,
+    status: 'SANDBOX_PREPARED',
+    amount_cents: input.amountCents,
+    live_charge_executed: false,
+    disability_exposed: false,
+    faith_inferred: false,
+    private_idd_included: false,
+    notice: 'Sandbox artisan order bridge prepared. Live payment stays blocked until authorized.',
+    content_hash: contentHash
+  };
+  await database.batch([
+    database.prepare(
+      `INSERT INTO artisan_catalog_sandbox_orders(
+        id,publication_id,storefront_key,order_ref,status,amount_cents,
+        live_charge_executed,disability_exposed,faith_inferred,content_hash
+      ) VALUES(?,?,?,?,'SANDBOX_PREPARED',?,0,0,0,?)`
+    ).bind(
+      orderId, publication.id, publication.storefront_key, orderRef, input.amountCents, contentHash
+    ),
+    database.prepare(
+      `INSERT INTO artisan_catalog_bridge_commands(
+        id,artifact_id,publication_id,request_id,request_hash,action,result_json
+      ) VALUES(?,?,?,?,?,'CREATE_SANDBOX_ORDER',?)`
+    ).bind(
+      commandId, publication.artifact_id, publication.id, input.requestId, requestHash, JSON.stringify(result)
+    )
+  ]);
+  return {...result, idempotent: false};
+}
+
+export async function listPublishedArtisanCatalogProducts(database, storefrontKey) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan catalog bridge is temporarily unavailable');
+  if (!STOREFRONTS.has(storefrontKey)) invalid('Storefront target is invalid');
+  const rows = await database.prepare(
+    `SELECT id,storefront_key,public_title,content_classification,content_version,created_at
+     FROM artisan_catalog_publications
+     WHERE storefront_key=? AND status='PUBLISHED'
+     ORDER BY created_at DESC,id ASC`
+  ).bind(storefrontKey).all();
+  return {
+    storefront_key: storefrontKey,
+    disability_exposed: false,
+    faith_inferred: false,
+    private_idd_included: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      publication_id: row.id,
+      storefront_key: row.storefront_key,
+      public_title: row.public_title,
+      content_classification: row.content_classification,
+      content_version: Number(row.content_version),
+      created_at: Number(row.created_at)
+    }))
+  };
+}

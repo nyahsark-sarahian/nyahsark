@@ -190,3 +190,214 @@ export async function listArtisanEarnings(database, participantId) {
   }));
   return {items};
 }
+
+async function priorEarningsCommand(database, requestId, requestHash, conflictMessage) {
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM artisan_earnings_commands WHERE request_id=?'
+  ).bind(requestId).first();
+  if (!prior) return null;
+  if (prior.request_hash !== requestHash) throw new HttpError(409, conflictMessage);
+  return {...JSON.parse(prior.result_json), idempotent: true};
+}
+
+export async function approveArtisanEarningsEntry(database, input, actor) {
+  if (!database?.prepare || typeof database.batch !== 'function') {
+    throw new HttpError(503, 'Artisan earnings are temporarily unavailable');
+  }
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) throw new HttpError(403, 'Owner authorization required');
+  if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
+  if (typeof input?.earningsId !== 'string' || !ID_PATTERN.test(input.earningsId)) invalid('Earnings entry is invalid');
+  const entry = await database.prepare(
+    `SELECT id,participant_id,amount_cents,currency,status,plain_status,content_version
+     FROM artisan_earnings_entries WHERE id=?`
+  ).bind(input.earningsId).first();
+  if (!entry) throw new HttpError(404, 'Earnings entry not found');
+  if (entry.status !== 'PENDING') throw new HttpError(409, 'Only pending earnings can be approved');
+  const plainStatus = textField(
+    input.plainStatus || 'Approved gross amount. Not paid yet.',
+    'Plain status',
+    {min: 1, max: 200}
+  );
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-earnings-approve.v1',
+    earnings_id: entry.id,
+    status: 'APPROVED',
+    plain_status: plainStatus,
+    verified_paid: false
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-earnings-approve-cmd.v1',
+    request_id: input.requestId,
+    content_hash: contentHash,
+    actor: actor.subject
+  }));
+  const replay = await priorEarningsCommand(
+    database, input.requestId, requestHash, 'Artisan earnings approve retry conflicts with the original request'
+  );
+  if (replay) return replay;
+  const commandId = `artisan-ecmd-${(await sha256Hex(`${input.requestId}\napprove`)).slice(0, 32)}`;
+  const result = {
+    earnings_id: entry.id,
+    participant_id: entry.participant_id,
+    status: 'APPROVED',
+    amount_cents: Number(entry.amount_cents),
+    currency: entry.currency,
+    plain_status: plainStatus,
+    verified_paid: false,
+    live_payroll_executed: false,
+    content_version: Number(entry.content_version) + 1,
+    content_hash: contentHash
+  };
+  await database.batch([
+    database.prepare(
+      `UPDATE artisan_earnings_entries
+       SET status='APPROVED',plain_status=?,content_version=content_version+1,content_hash=?
+       WHERE id=? AND status='PENDING'`
+    ).bind(plainStatus, contentHash, entry.id),
+    database.prepare(
+      `INSERT INTO artisan_earnings_commands(id,earnings_id,request_id,request_hash,action,result_json)
+       VALUES(?,?,?,?,'APPROVE',?)`
+    ).bind(commandId, entry.id, input.requestId, requestHash, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}
+
+export async function markArtisanEarningsPaid(database, input, actor) {
+  if (!database?.prepare || typeof database.batch !== 'function') {
+    throw new HttpError(503, 'Artisan earnings are temporarily unavailable');
+  }
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) throw new HttpError(403, 'Owner authorization required');
+  if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
+  if (typeof input?.earningsId !== 'string' || !ID_PATTERN.test(input.earningsId)) invalid('Earnings entry is invalid');
+  if (!Number.isSafeInteger(input?.paymentEvidenceDate) || input.paymentEvidenceDate < 1) {
+    invalid('Payment evidence date is required');
+  }
+  const entry = await database.prepare(
+    `SELECT id,participant_id,amount_cents,currency,status,content_version
+     FROM artisan_earnings_entries WHERE id=?`
+  ).bind(input.earningsId).first();
+  if (!entry) throw new HttpError(404, 'Earnings entry not found');
+  if (entry.status !== 'APPROVED') {
+    throw new HttpError(409, 'Only approved earnings can be marked paid with payment evidence');
+  }
+  const plainStatus = textField(
+    input.plainStatus || `Verified paid with dated evidence ${input.paymentEvidenceDate}. Live payroll stays blocked.`,
+    'Plain status',
+    {min: 1, max: 200}
+  );
+  const contentHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-earnings-paid.v1',
+    earnings_id: entry.id,
+    status: 'PAID',
+    payment_evidence_date: input.paymentEvidenceDate,
+    verified_paid: true,
+    live_payroll_executed: false
+  }));
+  const requestHash = await sha256Hex(JSON.stringify({
+    format: 'nyahsark.artisan-earnings-paid-cmd.v1',
+    request_id: input.requestId,
+    content_hash: contentHash,
+    actor: actor.subject
+  }));
+  const replay = await priorEarningsCommand(
+    database, input.requestId, requestHash, 'Artisan earnings paid retry conflicts with the original request'
+  );
+  if (replay) return replay;
+  const commandId = `artisan-ecmd-${(await sha256Hex(`${input.requestId}\npaid`)).slice(0, 32)}`;
+  const result = {
+    earnings_id: entry.id,
+    participant_id: entry.participant_id,
+    status: 'PAID',
+    amount_cents: Number(entry.amount_cents),
+    currency: entry.currency,
+    plain_status: plainStatus,
+    payment_evidence_date: input.paymentEvidenceDate,
+    verified_paid: true,
+    live_payroll_executed: false,
+    content_version: Number(entry.content_version) + 1,
+    content_hash: contentHash
+  };
+  await database.batch([
+    database.prepare(
+      `UPDATE artisan_earnings_entries
+       SET status='PAID',plain_status=?,content_version=content_version+1,content_hash=?
+       WHERE id=? AND status='APPROVED'`
+    ).bind(plainStatus, contentHash, entry.id),
+    database.prepare(
+      `INSERT INTO artisan_earnings_commands(id,earnings_id,request_id,request_hash,action,result_json)
+       VALUES(?,?,?,?,'MARK_PAID',?)`
+    ).bind(commandId, entry.id, input.requestId, requestHash, JSON.stringify(result))
+  ]);
+  return {...result, idempotent: false};
+}
+
+export async function reviewArtisanEarnings(database, input = {}, actor = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan earnings are temporarily unavailable');
+  if (typeof input?.participantId !== 'string' || !ID_PATTERN.test(input.participantId)) {
+    invalid('Participant is invalid');
+  }
+  if (!actor?.subject) throw new HttpError(401, 'Authentication required');
+  const participant = await database.prepare(
+    'SELECT id,account_subject FROM artisan_participants WHERE id=?'
+  ).bind(input.participantId).first();
+  if (!participant) throw new HttpError(404, 'Participant not found');
+  const isOwner = actor.subject === actor.ownerSubject;
+  const isSelf = participant.account_subject && actor.subject === participant.account_subject;
+  if (!isOwner && !isSelf) throw new HttpError(403, 'Participant authorization required');
+  const periodStart = input.periodStart == null ? 0 : input.periodStart;
+  const periodEnd = input.periodEnd == null ? Number.MAX_SAFE_INTEGER : input.periodEnd;
+  if (!Number.isSafeInteger(periodStart) || periodStart < 0) invalid('Period start is invalid');
+  if (!Number.isSafeInteger(periodEnd) || periodEnd < periodStart) invalid('Period end is invalid');
+  const rows = await database.prepare(
+    `SELECT e.id,e.amount_cents,e.currency,e.status,e.plain_status,e.created_at,a.agreement_type
+     FROM artisan_earnings_entries e
+     JOIN artisan_agreements a ON a.id=e.agreement_id
+     WHERE e.participant_id=? AND e.status<>'VOID'
+       AND e.created_at>=? AND e.created_at<=?
+     ORDER BY e.created_at DESC,e.id DESC`
+  ).bind(input.participantId, periodStart, periodEnd).all();
+  const items = (rows?.results ?? rows ?? []).map((row) => ({
+    earnings_id: row.id,
+    agreement_type: row.agreement_type,
+    amount_cents: Number(row.amount_cents),
+    currency: row.currency,
+    status: row.status,
+    plain_status: row.plain_status,
+    verified_paid: row.status === 'PAID',
+    created_at: Number(row.created_at)
+  }));
+  const currency = items[0]?.currency || 'USD';
+  let estimated = 0;
+  let approved = 0;
+  let paid = 0;
+  for (const item of items) {
+    if (item.status === 'PENDING') estimated += item.amount_cents;
+    else if (item.status === 'APPROVED') approved += item.amount_cents;
+    else if (item.status === 'PAID') paid += item.amount_cents;
+  }
+  return {
+    participant_id: input.participantId,
+    period: {start: periodStart, end: periodEnd === Number.MAX_SAFE_INTEGER ? null : periodEnd},
+    currency,
+    estimated_minor: estimated,
+    approved_gross_minor: approved,
+    verified_paid_minor: paid,
+    unconfirmed_never_marked_paid: true,
+    live_payroll_executed: false,
+    status: paid > 0 && estimated === 0 && approved === 0
+      ? 'VERIFIED_PAID'
+      : approved > 0
+        ? 'APPROVED_PENDING_PAYMENT'
+        : estimated > 0
+          ? 'ESTIMATED_PENDING'
+          : 'EMPTY',
+    plain_status: paid > 0 && estimated === 0 && approved === 0
+      ? 'Verified paid amounts only. Live payroll stays blocked.'
+      : approved > 0
+        ? 'Approved gross amounts are not paid until dated payment evidence is recorded.'
+        : estimated > 0
+          ? 'Estimated amounts are pending review and are not paid.'
+          : 'No earnings in this period.',
+    items
+  };
+}

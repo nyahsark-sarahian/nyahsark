@@ -189,21 +189,30 @@ test('Offertory screens cover empty, loading, error, and success copy', () => {
     calendar: readFileSync(new URL('calendar/index.html', root), 'utf8'),
     schedules: readFileSync(new URL('schedules/index.html', root), 'utf8')
   };
+  // Loading copy lives in the HTML shell; empty/error/success lines are set by the page scripts.
+  const scripts = {
+    give: readFileSync(new URL('give/give.js', root), 'utf8'),
+    confirmation: readFileSync(new URL('confirmation/confirmation.js', root), 'utf8'),
+    statements: readFileSync(new URL('statements/statements.js', root), 'utf8'),
+    announcements: readFileSync(new URL('announcements/announcements.js', root), 'utf8'),
+    calendar: readFileSync(new URL('calendar/calendar.js', root), 'utf8'),
+    schedules: readFileSync(new URL('schedules/schedules.js', root), 'utf8')
+  };
   assert.match(pages.give, /Loading parish funds/);
-  assert.match(pages.give, /Choose a giving-eligible Catholic parish/);
-  assert.match(pages.give, /could not be recorded/);
+  assert.match(scripts.give, /Choose a giving-eligible Catholic parish/);
+  assert.match(scripts.give, /could not be recorded/);
   assert.match(pages.confirmation, /Loading confirmation/);
-  assert.match(pages.confirmation, /could not be loaded/);
+  assert.match(scripts.confirmation, /could not be loaded/);
   assert.match(pages.confirmation, /No email is sent/);
   assert.match(pages.statements, /not a payment receipt/);
   assert.match(pages.statements, /not tax substantiation/);
-  assert.match(pages.statements, /could not be loaded/);
+  assert.match(scripts.statements, /could not be loaded/);
   assert.match(pages.announcements, /Loading announcements/);
-  assert.match(pages.announcements, /No published announcements/);
+  assert.match(scripts.announcements, /No published announcements/);
   assert.match(pages.calendar, /Loading calendar/);
-  assert.match(pages.calendar, /No published calendar events/);
+  assert.match(scripts.calendar, /No published calendar events/);
   assert.match(pages.schedules, /Loading schedule/);
-  assert.match(pages.schedules, /No Mass or confession times/);
+  assert.match(scripts.schedules, /No Mass or confession times/);
   for (const html of Object.values(pages)) {
     assert.match(html, /Catholic only/);
     assert.equal(html.includes('hebrew-jewish'), false);

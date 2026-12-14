@@ -4,9 +4,14 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {
+  addPublicSupportCaseMessage,
   addSupportCaseMessage,
   approveOrderRefund,
   createOrderShipment,
+  getCatholicOrderShipmentStatus,
+  getPublicSupportCase,
+  listCatholicOrderShipments,
+  openPublicSupportCase,
   openSupportCase,
   queueOrderConfirmation,
   requestOrderRefund
@@ -111,4 +116,64 @@ test('Catholic confirmation, support, refund cap, and shipment foundation stay n
     trackingReference: '1Z999AA10123456784'
   }, OWNER);
   assert.equal(shipment.status, 'CREATED');
+
+  // F022: customer tracking requires both order_ref and tracking_reference; no carrier API.
+  const status = await getCatholicOrderShipmentStatus(DB, {
+    orderRef: 'NYA-SUPPORT-1',
+    trackingReference: '1Z999AA10123456784'
+  });
+  assert.equal(status.shipment_id, shipment.shipment_id);
+  assert.equal(status.carrier_api_called, false);
+  assert.equal(status.live_carrier_tracking, false);
+  assert.equal(status.faith_scope, 'CATHOLIC');
+  assert.match(status.notice, /Live carrier tracking is not called/);
+  await assert.rejects(() => getCatholicOrderShipmentStatus(DB, {
+    orderRef: 'NYA-SUPPORT-1',
+    trackingReference: 'WRONGTRACK'
+  }), (error) => error.status === 404);
+  await assert.rejects(() => getCatholicOrderShipmentStatus(DB, {
+    orderRef: 'NYA-OTHER-9',
+    trackingReference: '1Z999AA10123456784'
+  }), (error) => error.status === 404);
+  await assert.rejects(() => getCatholicOrderShipmentStatus(DB, {
+    orderRef: 'NYA-SUPPORT-1'
+  }), (error) => error.status === 400);
+  await assert.rejects(() => listCatholicOrderShipments(DB, 'NYA-SUPPORT-1', {
+    subject: 'not-owner-subject-0001', ownerSubject: OWNER.ownerSubject
+  }), (error) => error.status === 403);
+  const listed = await listCatholicOrderShipments(DB, 'NYA-SUPPORT-1', OWNER);
+  assert.equal(listed.items.length, 1);
+  assert.equal(listed.carrier_api_called, false);
+  assert.equal(listed.items[0].tracking_reference, '1Z999AA10123456784');
+
+  // F023: public customer service requires the same order_ref + tracking_reference proof.
+  await assert.rejects(() => openPublicSupportCase(DB, {
+    requestId: 'osup-public-case-bad-0001',
+    orderRef: 'NYA-SUPPORT-1',
+    trackingReference: 'WRONGTRACK',
+    subjectSummary: 'Need help with delivery'
+  }), (error) => error.status === 404);
+  const publicCase = await openPublicSupportCase(DB, {
+    requestId: 'osup-public-case-0001',
+    orderRef: 'NYA-SUPPORT-1',
+    trackingReference: '1Z999AA10123456784',
+    subjectSummary: 'Need help with delivery'
+  });
+  assert.equal(publicCase.status, 'OPEN');
+  assert.equal(publicCase.live_email_sent, false);
+  const customerMessage = await addPublicSupportCaseMessage(DB, {
+    requestId: 'osup-public-msg-0001',
+    caseId: publicCase.case_id,
+    orderRef: 'NYA-SUPPORT-1',
+    trackingReference: '1Z999AA10123456784',
+    bodySummary: 'Package still missing after three days'
+  });
+  assert.equal(customerMessage.author_role, 'CUSTOMER');
+  const opened = await getPublicSupportCase(DB, {
+    caseId: publicCase.case_id,
+    orderRef: 'NYA-SUPPORT-1',
+    trackingReference: '1Z999AA10123456784'
+  });
+  assert.equal(opened.messages.length, 1);
+  assert.equal(opened.messages[0].body_summary, 'Package still missing after three days');
 });

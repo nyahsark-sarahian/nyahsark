@@ -280,6 +280,7 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.match(blank.error, /display name/i);
     shell.setDisplayName('Maria');
     const home = await shell.signIn();
+    assert.equal(home.route, 'account');
     assert.equal(home.phase, 'success');
     assert.equal(home.account.storefront_inferred, false);
     assert.equal(home.hardware.available, false);
@@ -687,7 +688,7 @@ test('Rosary account screen shows loading then empty', async () => {
   session.signIn({displayName: 'Maria'});
   const pending = deferred();
   const client = {
-    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async createAccount() { return {display_name: 'Maria', storefront_inferred: false, hardware: false, illuminated: false}; },
     async getAccount() { return pending.promise; }
   };
   const shell = createRosaryShell({session, client});
@@ -711,7 +712,7 @@ test('Rosary expired session returns to sign-in', async () => {
   });
   session.signIn({displayName: 'Maria'});
   const client = {
-    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async createAccount() { return {display_name: 'Maria', storefront_inferred: false, hardware: false, illuminated: false}; },
     async getAccount() { throw new Error('Worker should not run after expiry'); }
   };
   const shell = createRosaryShell({session, client});
@@ -1539,7 +1540,7 @@ test('Rosary shipped screens show loading then error on live flags', async () =>
   for (const [open, arg, stub, payload, error] of cases) {
     const pending = deferred();
     const client = {
-      async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+      async createAccount() { return {display_name: 'Maria', storefront_inferred: false, hardware: false, illuminated: false}; },
       [stub]() { return pending.promise; }
     };
     const shell = createRosaryShell({session, client});

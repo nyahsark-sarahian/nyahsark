@@ -368,11 +368,23 @@ export function createRosaryShell({session, client} = {}) {
     async signIn() {
       return run(async () => {
         session.signIn({displayName});
-        account = await client.createAccount({
+        const created = await client.createAccount({
           requestId: newRequestId('ros'),
           displayName
         });
-        route = 'home';
+        if (created.storefront_inferred || created.hardware || created.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (created.account_id && typeof client.getAccount === 'function') {
+          account = await client.getAccount(created.account_id);
+          if (account.storefront_inferred || account.hardware || account.illuminated) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          route = account.account_id ? 'account' : 'home';
+        } else {
+          account = created;
+          route = 'home';
+        }
         phase = 'success';
         status = 'Member prayer account is local to this app. Hardware pairing is unavailable.';
       }, {allowUnsigned: true});

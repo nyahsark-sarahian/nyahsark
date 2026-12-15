@@ -15,6 +15,7 @@ import {
   PrimaryButton,
   Screen
 } from '../shared/NativeChrome.js';
+import {WebsiteSurfaceScreens} from '../shared/WebsiteSurfaceScreens.js';
 import {createMyWorksApi} from './src/client.mjs';
 import {createMyWorksShell} from './src/shell.mjs';
 import {
@@ -153,6 +154,9 @@ export default function App() {
             <PrimaryButton label="Charity programs" onPress={() => run(() => shell.openDonate())} />
             <PrimaryButton label="Account and workspaces" onPress={() => setView({...shell.openAccount()})} />
             <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
+            <PrimaryButton label="FamilyTies media overlay" onPress={() => run(() => shell.openFamilyMedia())} />
+            <PrimaryButton label="Artisan independent selling" onPress={() => run(() => shell.openArtisanSelling())} />
+            <PrimaryButton label="Catholic cart and stock" onPress={() => run(() => shell.openCartControls())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
             <HomeTabs
               onHome={() => run(() => shell.refreshHome())}
@@ -939,6 +943,14 @@ export default function App() {
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
+
+        <WebsiteSurfaceScreens
+          view={view}
+          run={run}
+          shell={shell}
+          backLabel="Home"
+          onBack={() => run(() => shell.refreshHome())}
+        />
       </Screen>
     </SafeAreaView>
   );

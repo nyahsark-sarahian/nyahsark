@@ -1,4 +1,5 @@
 import {createJsonClient} from '../../shared/http-client.mjs';
+import {attachWebsiteSurfaceAdapter} from '../../shared/website-surface-adapter.mjs';
 
 const ALLOWED_INTENT_FIELDS = ['request_id', 'fund_id', 'amount_cents'];
 
@@ -418,6 +419,7 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
           amount_cents: amountCents
         })
       });
-    }
+    },
+    ...attachWebsiteSurfaceAdapter(json)
   };
 }

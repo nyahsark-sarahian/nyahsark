@@ -561,3 +561,59 @@ test('Rosary phone preview and offline checkpoint stay local and hardware-off', 
     api.close();
   }
 });
+
+test('Rosary memorial screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getMemorial() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openMemorial('rosary-mem-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'memorial');
+  pending.resolve({memorial_id: '', charged: false, live_email: false, hardware: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /memorial handoff first/i);
+});
+
+test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async inspectFamilyMedia() { return pending.promise; },
+    async inspectArtisanSelling() {
+      return {items: [], classification: 'INDEPENDENT', employment_mixed: false, classification_changed: false, live_payment_executed: false};
+    },
+    async inspectCartControls() {
+      return {items: [], merge_performed: false, hebrew_goods_invented: false, live_payment_executed: false, reserved_units: 0};
+    },
+    async refuseFamilyMedia() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); },
+    async refuseCartReconcile() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openFamilyMedia();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], file_bytes_stored: 0, live_storage: false, live_email: false, live_push_sent: false, listing_status_public: false});
+  const family = await opened;
+  assert.equal(family.route, 'family-media');
+  assert.equal(family.phase, 'empty');
+  assert.match(family.emptyLabel, /FamilyTies media is not on this native app/);
+  const artisan = await shell.openArtisanSelling();
+  assert.equal(artisan.phase, 'empty');
+  const cart = await shell.openCartControls();
+  assert.equal(cart.phase, 'empty');
+  const refused = await shell.refuseFamilyMedia();
+  assert.equal(refused.phase, 'error');
+  assert.match(refused.error, /0158-0175/);
+  const reconcile = await shell.refuseCartReconcile();
+  assert.equal(reconcile.phase, 'error');
+  assert.match(reconcile.error, /0158-0175/);
+});

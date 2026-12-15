@@ -16,6 +16,7 @@ import {
   PrimaryButton,
   Screen
 } from '../shared/NativeChrome.js';
+import {WebsiteSurfaceScreens} from '../shared/WebsiteSurfaceScreens.js';
 import {createParishAssistanceApi} from './src/client.mjs';
 import {createParishAssistanceShell} from './src/shell.mjs';
 
@@ -82,6 +83,9 @@ export default function App() {
             <PrimaryButton label="Accessibility" onPress={() => run(() => shell.openAccessibility())} />
             <PrimaryButton label="Human triage" onPress={() => setView({...shell.openTriage()})} />
             <PrimaryButton label="Notification settings" onPress={() => run(() => shell.openSettings())} />
+            <PrimaryButton label="FamilyTies media overlay" onPress={() => run(() => shell.openFamilyMedia())} />
+            <PrimaryButton label="Artisan independent selling" onPress={() => run(() => shell.openArtisanSelling())} />
+            <PrimaryButton label="Catholic cart and stock" onPress={() => run(() => shell.openCartControls())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -650,6 +654,14 @@ export default function App() {
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
+
+        <WebsiteSurfaceScreens
+          view={view}
+          run={run}
+          shell={shell}
+          backLabel="Home"
+          onBack={() => run(() => shell.openMine())}
+        />
       </Screen>
     </SafeAreaView>
   );

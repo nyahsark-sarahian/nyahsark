@@ -16,6 +16,7 @@ import {
   PrimaryButton,
   Screen
 } from '../shared/NativeChrome.js';
+import {WebsiteSurfaceScreens} from '../shared/WebsiteSurfaceScreens.js';
 import {createOffertoryApi} from './src/client.mjs';
 import {createOffertoryShell} from './src/shell.mjs';
 
@@ -84,6 +85,9 @@ export default function App() {
             <PrimaryButton label="Refuse website cart" onPress={() => run(() => shell.refuseWebsiteCart())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse website checkout" onPress={() => run(() => shell.refuseWebsiteCheckout())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse website return review" onPress={() => run(() => shell.refuseWebsiteReturnReview())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="FamilyTies media overlay" onPress={() => run(() => shell.openFamilyMedia())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Artisan independent selling" onPress={() => run(() => shell.openArtisanSelling())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Catholic cart and stock" onPress={() => run(() => shell.openCartControls())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"
@@ -984,6 +988,14 @@ export default function App() {
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}
+
+        <WebsiteSurfaceScreens
+          view={view}
+          run={run}
+          shell={shell}
+          backLabel="Back to directory"
+          onBack={() => setView({...shell.backToDirectory()})}
+        />
       </Screen>
     </SafeAreaView>
   );

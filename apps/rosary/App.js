@@ -16,6 +16,7 @@ import {
   PrimaryButton,
   Screen
 } from '../shared/NativeChrome.js';
+import {WebsiteSurfaceScreens} from '../shared/WebsiteSurfaceScreens.js';
 import {createRosaryApi} from './src/client.mjs';
 import {createRosaryShell} from './src/shell.mjs';
 
@@ -92,6 +93,9 @@ export default function App() {
             <PrimaryButton label="Memorial handoff" onPress={() => run(() => shell.openMemorials())} />
             <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
             <PrimaryButton label="Phone light preview" onPress={() => setView({...shell.openPhonePreview()})} />
+            <PrimaryButton label="FamilyTies media overlay" onPress={() => run(() => shell.openFamilyMedia())} />
+            <PrimaryButton label="Artisan independent selling" onPress={() => run(() => shell.openArtisanSelling())} />
+            <PrimaryButton label="Catholic cart and stock" onPress={() => run(() => shell.openCartControls())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -592,6 +596,14 @@ export default function App() {
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
+
+        <WebsiteSurfaceScreens
+          view={view}
+          run={run}
+          shell={shell}
+          backLabel="Home"
+          onBack={() => setView({...shell.openHome()})}
+        />
       </Screen>
     </SafeAreaView>
   );

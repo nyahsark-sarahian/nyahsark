@@ -1,4 +1,5 @@
 import {createJsonClient} from '../../shared/http-client.mjs';
+import {attachWebsiteSurfaceAdapter} from '../../shared/website-surface-adapter.mjs';
 
 export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
   const inner = createJsonClient({baseUrl, fetchImpl});
@@ -251,6 +252,7 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
           hebrew_yiddish_approved: false
         })
       });
-    }
+    },
+    ...attachWebsiteSurfaceAdapter(json)
   };
 }

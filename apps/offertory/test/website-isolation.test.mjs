@@ -136,6 +136,22 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /refuseWebsiteCart/);
   assert.match(app, /Refuse website checkout/);
   assert.match(app, /refuseWebsiteReturnReview/);
+  assert.match(app, /FamilyTies media overlay/);
+  assert.match(app, /openFamilyMedia/);
+  assert.match(app, /Artisan independent selling/);
+  assert.match(app, /openArtisanSelling/);
+  assert.match(app, /Catholic cart and stock/);
+  assert.match(app, /openCartControls/);
+  const surfaces = readFileSync(new URL('../../shared/WebsiteSurfaceScreens.js', import.meta.url), 'utf8');
+  assert.match(surfaces, /Refuse FamilyTies media API/);
+  assert.match(surfaces, /refuseFamilyMedia/);
+  assert.match(surfaces, /Refuse artisan independent selling/);
+  assert.match(surfaces, /refuseArtisanIndependent/);
+  assert.match(surfaces, /Refuse website cart controls/);
+  assert.match(surfaces, /refuseCartControls/);
+  assert.match(surfaces, /refuseCartReserve/);
+  assert.match(surfaces, /refuseCartQuote/);
+  assert.match(surfaces, /refuseCartReconcile/);
   assert.match(app, /Save as travel parish/);
   assert.match(app, /Record uncharged campaign pledge/);
   assert.match(app, /Save PRIVATE preferences/);
@@ -220,6 +236,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Reload account settings/);
   assert.match(rosary, /Create parish group/);
   assert.match(rosary, /createParishGroup/);
+  assert.match(rosary, /FamilyTies media overlay/);
+  assert.match(rosary, /openFamilyMedia/);
+  assert.match(rosary, /openArtisanSelling/);
+  assert.match(rosary, /openCartControls/);
   assert.match(myworks, /openProfile/);
   assert.match(myworks, /Reload lay profile/);
   assert.match(myworks, /openPriestReview/);
@@ -273,6 +293,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /refuseClergyProfile/);
   assert.match(myworks, /Refuse website MyWorks opportunities/);
   assert.match(myworks, /refuseWebsiteOpportunities/);
+  assert.match(myworks, /FamilyTies media overlay/);
+  assert.match(myworks, /openFamilyMedia/);
+  assert.match(myworks, /openArtisanSelling/);
+  assert.match(myworks, /openCartControls/);
   assert.match(myworks, /Reload theological question/);
   assert.equal(myworks.includes('shell.openHome()'), false);
   assert.match(parish, /Decline first proposed assignment/);
@@ -320,6 +344,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /openRoutingQueue/);
   assert.match(parish, /Refuse admin routing API/);
   assert.match(parish, /refuseAdminRouting/);
+  assert.match(parish, /FamilyTies media overlay/);
+  assert.match(parish, /openFamilyMedia/);
+  assert.match(parish, /openArtisanSelling/);
+  assert.match(parish, /openCartControls/);
   assert.match(parish, /Reload notification settings/);
   assert.match(parish, /Refuse module-admin category policy/);
   assert.match(parish, /refuseAdminConfig/);
@@ -344,6 +372,8 @@ test('reported app paths exist on this machine', () => {
     'apps/parish-assistance',
     'apps/shared',
     'apps/shared/NativeChrome.js',
+    'apps/shared/WebsiteSurfaceScreens.js',
+    'apps/shared/website-surface-adapter.mjs',
     'apps/shared/test/native-chrome-a11y.test.mjs'
   ]) {
     assert.equal(existsSync(new URL(rel, repo)), true, `${root}${rel}`);

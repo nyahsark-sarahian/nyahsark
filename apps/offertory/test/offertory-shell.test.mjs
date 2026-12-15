@@ -71,6 +71,31 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     const websiteReturn = await shell.refuseWebsiteReturnReview();
     assert.equal(websiteReturn.phase, 'error');
     assert.match(websiteReturn.error, /0158-0175/);
+    const familyMedia = await shell.openFamilyMedia();
+    assert.equal(familyMedia.route, 'family-media');
+    assert.equal(familyMedia.phase, 'empty');
+    assert.equal(familyMedia.familyMedia.file_bytes_stored, 0);
+    assert.equal(familyMedia.familyMedia.live_storage, false);
+    const refuseFamily = await shell.refuseFamilyMedia();
+    assert.equal(refuseFamily.phase, 'error');
+    assert.match(refuseFamily.error, /0158-0175/);
+    const artisan = await shell.openArtisanSelling();
+    assert.equal(artisan.route, 'artisan-selling');
+    assert.equal(artisan.phase, 'empty');
+    assert.equal(artisan.artisanSelling.live_payment_executed, false);
+    const refuseArtisan = await shell.refuseArtisanIndependent();
+    assert.equal(refuseArtisan.phase, 'error');
+    assert.match(refuseArtisan.error, /0158-0175/);
+    const cart = await shell.openCartControls();
+    assert.equal(cart.route, 'cart-controls');
+    assert.equal(cart.phase, 'empty');
+    assert.equal(cart.cartControls.merge_performed, false);
+    const refuseCart = await shell.refuseCartControls();
+    assert.equal(refuseCart.phase, 'error');
+    assert.match(refuseCart.error, /0158-0175/);
+    const refuseReserve = await shell.refuseCartReserve();
+    assert.equal(refuseReserve.phase, 'error');
+    assert.match(refuseReserve.error, /0158-0175/);
     const listed = await shell.openParish('local-sandbox-listed');
     assert.equal(listed.route, 'parish');
     assert.equal(listed.selectedParish.giving_eligible, false);
@@ -801,6 +826,40 @@ test('Offertory preferences screen refuses public privacy', async () => {
   const refused = await shell.openPreferences();
   assert.equal(refused.phase, 'error');
   assert.match(refused.error, /public home-parish/i);
+});
+
+test('Offertory support-case screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getSupport() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openSupportCase('support-case-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'support-case');
+  pending.resolve({case_id: '', card_on_file: false, hosted_charge: false, live_email: false, human_handling: true});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /donor support case first/i);
+});
+
+test('Offertory FamilyTies media overlay shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async inspectFamilyMedia() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openFamilyMedia();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], file_bytes_stored: 0, live_storage: false, live_email: false, live_push_sent: false, listing_status_public: false});
+  const done = await opened;
+  assert.equal(done.route, 'family-media');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /FamilyTies media is not on this native app/);
 });
 
 test('Offertory home parish screen refuses public privacy', async () => {

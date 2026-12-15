@@ -508,6 +508,62 @@ test('MyWorks events list published parish activities', async () => {
   }
 });
 
+test('MyWorks opportunity screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getOpportunity() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openOpportunity('opportunity-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'opportunity');
+  pending.resolve({opportunity_id: '', dispatch: false, volunteer_subjects_exposed: false, live_payment_executed: false, ai_eligibility: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /mercy opportunity first/i);
+});
+
+test('MyWorks artisan overlay is empty and refuses 0174 paths', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async inspectArtisanSelling() { return pending.promise; },
+    async inspectFamilyMedia() {
+      return {items: [], file_bytes_stored: 0, live_storage: false, live_email: false, live_push_sent: false, listing_status_public: false};
+    },
+    async inspectCartControls() {
+      return {items: [], merge_performed: false, hebrew_goods_invented: false, live_payment_executed: false, reserved_units: 0};
+    },
+    async refuseArtisanIndependent() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); },
+    async refuseArtisanCatalog() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openArtisanSelling();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], classification: 'INDEPENDENT', employment_mixed: false, classification_changed: false, live_payment_executed: false});
+  const artisan = await opened;
+  assert.equal(artisan.route, 'artisan-selling');
+  assert.equal(artisan.phase, 'empty');
+  assert.match(artisan.emptyLabel, /Independent artisan selling is not on this native app/);
+  const family = await shell.openFamilyMedia();
+  assert.equal(family.phase, 'empty');
+  const cart = await shell.openCartControls();
+  assert.equal(cart.phase, 'empty');
+  const refused = await shell.refuseArtisanIndependent();
+  assert.equal(refused.phase, 'error');
+  assert.match(refused.error, /0158-0175/);
+  const catalog = await shell.refuseArtisanCatalog();
+  assert.equal(catalog.phase, 'error');
+  assert.match(catalog.error, /0158-0175/);
+});
+
 test('MyWorks intention screen refuses public privacy', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

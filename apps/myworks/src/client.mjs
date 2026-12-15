@@ -1,4 +1,5 @@
 import {createJsonClient} from '../../shared/http-client.mjs';
+import {attachWebsiteSurfaceAdapter} from '../../shared/website-surface-adapter.mjs';
 
 export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
   const inner = createJsonClient({baseUrl, fetchImpl});
@@ -245,6 +246,7 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
           live_email: false
         })
       });
-    }
+    },
+    ...attachWebsiteSurfaceAdapter(json)
   };
 }

@@ -2,6 +2,13 @@ import {APP_NOTICE} from '../../shared/theme.mjs';
 import {newRequestId} from '../../shared/ids.mjs';
 import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 import {
+  artisanSellingClosed,
+  attachWebsiteSurfaceShell,
+  cartControlsClosed,
+  familyMediaClosed,
+  WEBSITE_SURFACE_EMPTY
+} from '../../shared/website-surface-adapter.mjs';
+import {
   DELEGATION_AUTHORITY_BASES,
   DELEGATION_RELATIONSHIPS
 } from './delegation-policy.mjs';
@@ -34,6 +41,9 @@ export function createParishAssistanceShell({session, client} = {}) {
   let preferences = null;
   let delegationRelationship = 'FAMILY';
   let delegationAuthority = 'DIRECT_PERMISSION';
+  let familyMedia = familyMediaClosed();
+  let artisanSelling = artisanSellingClosed();
+  let cartControls = cartControlsClosed();
   let error = null;
   let status = APP_NOTICE;
 
@@ -65,6 +75,9 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'triage': return 'Submit a need for human triage. No aid promised.';
       case 'referral': return 'Create a human referral first.';
       case 'settings': return 'Sign in to load notification preferences. Email stays queued.';
+      case 'family-media': return WEBSITE_SURFACE_EMPTY['family-media'];
+      case 'artisan-selling': return WEBSITE_SURFACE_EMPTY['artisan-selling'];
+      case 'cart-controls': return WEBSITE_SURFACE_EMPTY['cart-controls'];
       default: return 'Nothing to show yet.';
     }
   }
@@ -94,6 +107,9 @@ export function createParishAssistanceShell({session, client} = {}) {
     preferences = null;
     delegationRelationship = 'FAMILY';
     delegationAuthority = 'DIRECT_PERMISSION';
+    familyMedia = familyMediaClosed();
+    artisanSelling = artisanSellingClosed();
+    cartControls = cartControlsClosed();
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -138,6 +154,9 @@ export function createParishAssistanceShell({session, client} = {}) {
       delegationAuthority,
       delegationRelationships: DELEGATION_RELATIONSHIPS,
       delegationAuthorityBases: DELEGATION_AUTHORITY_BASES,
+      familyMedia,
+      artisanSelling,
+      cartControls,
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -379,6 +398,20 @@ export function createParishAssistanceShell({session, client} = {}) {
         await client.refuseAdminRouting();
       });
     },
+    ...attachWebsiteSurfaceShell({
+      run,
+      client,
+      apply(opened) {
+        route = opened.route;
+        if (opened.payload) {
+          if (opened.route === 'family-media') familyMedia = opened.payload;
+          if (opened.route === 'artisan-selling') artisanSelling = opened.payload;
+          if (opened.route === 'cart-controls') cartControls = opened.payload;
+          phase = opened.empty ? 'empty' : 'success';
+          status = WEBSITE_SURFACE_EMPTY[opened.route];
+        }
+      }
+    }),
     async assignOpen(assistanceRequestId) {
       return run(async () => {
         await client.assign({

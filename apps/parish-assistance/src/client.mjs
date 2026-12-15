@@ -1,4 +1,5 @@
 import {createJsonClient} from '../../shared/http-client.mjs';
+import {attachWebsiteSurfaceAdapter} from '../../shared/website-surface-adapter.mjs';
 
 export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
   const inner = createJsonClient({baseUrl, fetchImpl});
@@ -232,6 +233,7 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
           note
         })
       });
-    }
+    },
+    ...attachWebsiteSurfaceAdapter(json)
   };
 }

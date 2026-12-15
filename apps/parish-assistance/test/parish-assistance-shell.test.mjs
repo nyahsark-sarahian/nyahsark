@@ -526,6 +526,62 @@ test('Parish assistance settings load queued notification preferences', async ()
   }
 });
 
+test('Parish assistance routing screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async routingQueue() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openRoutingQueue();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'routing');
+  pending.resolve({items: [], automatic_assignment: false, live_routing_enabled: false, sensitive_narrative_exposed: false, live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /fail-closed routing/i);
+});
+
+test('Parish assistance cart overlay is empty and refuses 0175 paths', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async inspectCartControls() { return pending.promise; },
+    async inspectFamilyMedia() {
+      return {items: [], file_bytes_stored: 0, live_storage: false, live_email: false, live_push_sent: false, listing_status_public: false};
+    },
+    async inspectArtisanSelling() {
+      return {items: [], classification: 'INDEPENDENT', employment_mixed: false, classification_changed: false, live_payment_executed: false};
+    },
+    async refuseCartControls() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); },
+    async refuseCartQuote() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openCartControls();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], merge_performed: false, hebrew_goods_invented: false, live_payment_executed: false, reserved_units: 0});
+  const cart = await opened;
+  assert.equal(cart.route, 'cart-controls');
+  assert.equal(cart.phase, 'empty');
+  assert.match(cart.emptyLabel, /Catholic cart and stock controls stay on the website Worker/);
+  const family = await shell.openFamilyMedia();
+  assert.equal(family.phase, 'empty');
+  const artisan = await shell.openArtisanSelling();
+  assert.equal(artisan.phase, 'empty');
+  const refused = await shell.refuseCartControls();
+  assert.equal(refused.phase, 'error');
+  assert.match(refused.error, /0158-0175/);
+  const quote = await shell.refuseCartQuote();
+  assert.equal(quote.phase, 'error');
+  assert.match(quote.error, /0158-0175/);
+});
+
 test('Parish assistance notices screen refuses live email', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

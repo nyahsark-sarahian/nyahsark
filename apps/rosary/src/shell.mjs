@@ -2,6 +2,13 @@ import {APP_NOTICE} from '../../shared/theme.mjs';
 import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 import {newRequestId} from '../../shared/ids.mjs';
 import {
+  artisanSellingClosed,
+  attachWebsiteSurfaceShell,
+  cartControlsClosed,
+  familyMediaClosed,
+  WEBSITE_SURFACE_EMPTY
+} from '../../shared/website-surface-adapter.mjs';
+import {
   commitPhonePreview,
   defaultPhonePreview,
   projectPhonePreview,
@@ -118,6 +125,9 @@ export function createRosaryShell({session, client} = {}) {
   let selectedMemorial = null;
   let settings = null;
   let phonePreview = defaultPhonePreview();
+  let familyMedia = familyMediaClosed();
+  let artisanSelling = artisanSellingClosed();
+  let cartControls = cartControlsClosed();
   let error = null;
   let status = APP_NOTICE;
 
@@ -141,6 +151,9 @@ export function createRosaryShell({session, client} = {}) {
       case 'memorial': return 'Record an uncharged memorial handoff first.';
       case 'settings': return 'Sign in to load language and reminder preferences. Delivery stays off.';
       case 'phone-preview': return 'Phone-only light preview. No physical rosary is connected.';
+      case 'family-media': return WEBSITE_SURFACE_EMPTY['family-media'];
+      case 'artisan-selling': return WEBSITE_SURFACE_EMPTY['artisan-selling'];
+      case 'cart-controls': return WEBSITE_SURFACE_EMPTY['cart-controls'];
       default: return 'Nothing to show yet.';
     }
   }
@@ -167,6 +180,9 @@ export function createRosaryShell({session, client} = {}) {
     memorials = [];
     selectedMemorial = null;
     settings = null;
+    familyMedia = familyMediaClosed();
+    artisanSelling = artisanSellingClosed();
+    cartControls = cartControlsClosed();
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -217,6 +233,9 @@ export function createRosaryShell({session, client} = {}) {
       selectedMemorial,
       settings,
       phonePreview: projectPhonePreview(phonePreview),
+      familyMedia,
+      artisanSelling,
+      cartControls,
       groupName,
       emptyLabel: emptyLabel(),
       hardware: {
@@ -1205,6 +1224,20 @@ export function createRosaryShell({session, client} = {}) {
         await client.refuseOrganizationFinance();
       });
     },
+    ...attachWebsiteSurfaceShell({
+      run,
+      client,
+      apply(opened) {
+        route = opened.route;
+        if (opened.payload) {
+          if (opened.route === 'family-media') familyMedia = opened.payload;
+          if (opened.route === 'artisan-selling') artisanSelling = opened.payload;
+          if (opened.route === 'cart-controls') cartControls = opened.payload;
+          phase = opened.empty ? 'empty' : 'success';
+          status = WEBSITE_SURFACE_EMPTY[opened.route];
+        }
+      }
+    }),
     resumePray() {
       if (!prayer?.session_id) throw new Error('Start a prayer session first.');
       if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');

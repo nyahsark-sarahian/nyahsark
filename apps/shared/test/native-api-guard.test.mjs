@@ -32,7 +32,20 @@ const refused = [
   '/api/parish-assistance/delegations',
   '/api/parish-assistance/responders/disposition',
   '/api/myworks/charity-gifts/preview',
-  '/api/app/myworks/opportunities'
+  '/api/app/myworks/opportunities',
+  '/api/app/family/media',
+  '/api/app/family/media/item',
+  '/api/app/family/occasions',
+  '/api/app/artisan/independent-agreements',
+  '/api/app/artisan/independent-agreement',
+  '/api/app/artisan/independent-agreements/catalog',
+  '/api/app/cart/controls',
+  '/api/app/cart/controls/item',
+  '/api/app/cart/controls/reserve',
+  '/api/app/cart/controls/quote',
+  '/api/app/cart/controls/event',
+  '/api/app/cart/controls/recovery',
+  '/api/app/cart/controls/reconcile'
 ];
 
 test('native API guard allows the four app prefixes and refuses 0158-0175 website paths', () => {
@@ -60,6 +73,9 @@ test('JSON client never fetches refused website Worker paths', async () => {
   await assert.rejects(client.json('/api/app/cart'), /0158-0175/);
   await assert.rejects(client.json('/api/rosary/memorial/checkout', {method: 'POST'}), /0158-0175/);
   await assert.rejects(client.json('/api/admin/parish-assistance/routing/queue'), /0158-0175/);
+  await assert.rejects(client.json('/api/app/family/media'), /0158-0175/);
+  await assert.rejects(client.json('/api/app/artisan/independent-agreements'), /0158-0175/);
+  await assert.rejects(client.json('/api/app/cart/controls/reserve', {method: 'POST'}), /0158-0175/);
   assert.equal(fetched, false);
 });
 

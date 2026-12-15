@@ -2607,6 +2607,68 @@ test('Offertory pledge, saved parish, and budget saves show loading then error',
   assert.match(travelDone.error, /canonical registration/i);
 });
 
+test('Offertory home parish save refuses staff access on the saved list', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox-parish', giving_eligible: false};
+      },
+      async saveParish() {
+        return {parish_id: 'parish-aaaaaaaa', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async setHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async getHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async listSavedParishes() {
+        return {items: [], grants_staff_access: true, canonical_registration: false, charged: false, live_email: false};
+      },
+      async getSavedParish() {
+        reads += 1;
+        return {parish_id: 'parish-aaaaaaaa', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox-parish');
+  const saved = shell.saveCurrentParish();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory budget save refuses a charged budget read', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let writes = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() {
+        return {budget_id: 'budget-aaaaaaaa', version: 1, charged: true, live_email: false, payment_attempted: false};
+      },
+      async setBudget() {
+        writes += 1;
+        return {budget_id: 'budget-aaaaaaaa', charged: false, live_email: false};
+      }
+    }
+  });
+  shell.setBudgetText('25.00');
+  const saved = shell.saveBudget();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(writes, 0);
+});
+
 test('Offertory preference save refuses a canonical home parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

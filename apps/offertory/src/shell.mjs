@@ -833,8 +833,8 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           parishId: selectedParish.parish_id
         })));
-        homeParish = rejectPublicHomeParish(await client.getHomeParish());
-        const saved = await client.listSavedParishes();
+        homeParish = rejectParishWrite(rejectPublicHomeParish(await client.getHomeParish()));
+        const saved = rejectParishWrite(await client.listSavedParishes());
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
         savedParishes.forEach((item) => rejectParishWrite(item));
         selectedSavedParish = selectedParish?.parish_id
@@ -923,7 +923,7 @@ export function createOffertoryShell({client, session} = {}) {
         const year = parsedBudgetYear();
         const annualBudgetCents = parseAmountToCents(budgetText);
         if (annualBudgetCents == null) throw new Error('Enter a budget of at least $1.00.');
-        const current = await client.getBudget(year);
+        const current = rejectCharged(await client.getBudget(year));
         const posted = rejectCharged(await client.setBudget({
           requestId: newRequestId('ofr'),
           budgetYear: year,
@@ -1846,7 +1846,7 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           parishId: selectedParish.parish_id
         }));
-        const saved = await client.listSavedParishes();
+        const saved = rejectParishWrite(await client.listSavedParishes());
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
         savedParishes.forEach((item) => rejectParishWrite(item));
         selectedSavedParish = rejectCharged(await client.getSavedParish(selectedParish.parish_id));

@@ -524,6 +524,55 @@ async function openSkillsModule(moduleId) {
   );
 }
 
+async function loadPortfolioList() {
+  const panel = document.getElementById('portfolio-list');
+  paintSurface(panel, 'loading', 'Loading portfolio…');
+  const listed = await authorizedJson('/api/app/artisan/portfolio');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Portfolio could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No portfolio item is listed. Files stay off. Public share needs consent. Hebrew/Jewish goods are not invented.'
+      : `${listed.payload.items.map((item) => item.title).join(', ')}. Files stay off. Public share needs consent.`
+  );
+  const form = document.getElementById('portfolio-consent-form');
+  if (form) {
+    const select = form.elements.namedItem('item_id');
+    while (select.options.length > 1) select.remove(1);
+    for (const item of listed.payload.items || []) {
+      const option = document.createElement('option');
+      option.value = item.item_id;
+      option.textContent = `${item.title} (${item.visibility})`;
+      select.append(option);
+    }
+    form.hidden = select.options.length < 2;
+  }
+}
+
+async function openPortfolio(itemId) {
+  const panel = document.getElementById('portfolio-history');
+  paintSurface(panel, 'loading', 'Loading portfolio item…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/portfolio/item?item_id=${encodeURIComponent(itemId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Portfolio item could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title} · ${detail.payload.visibility}. Files stay off. Public consent ${detail.payload.public_consent ? 'allowed' : 'private'}. Live storage stays off.`
+  );
+}
+
 async function loadRecognitionList() {
   const panel = document.getElementById('recognition-list');
   paintSurface(panel, 'loading', 'Loading recognition…');
@@ -822,6 +871,7 @@ async function loadWorkspace() {
   const independentForm = document.getElementById('independent-form');
   const independentCatalogForm = document.getElementById('independent-catalog-form');
   const recognitionConsentForm = document.getElementById('recognition-consent-form');
+  const portfolioConsentForm = document.getElementById('portfolio-consent-form');
   if (timeForm) timeForm.hidden = true;
   if (helpForm) helpForm.hidden = true;
   if (scheduleForm) scheduleForm.hidden = true;
@@ -839,6 +889,7 @@ async function loadWorkspace() {
   if (independentForm) independentForm.hidden = true;
   if (independentCatalogForm) independentCatalogForm.hidden = true;
   if (recognitionConsentForm) recognitionConsentForm.hidden = true;
+  if (portfolioConsentForm) portfolioConsentForm.hidden = true;
   if (payload.state === 'empty') {
     if (profileForm) profileForm.hidden = false;
     renderJourneyState('empty', 'No private artisan profile is linked yet.', (node) => {
@@ -864,6 +915,7 @@ async function loadWorkspace() {
     await loadSkillsProgressList();
     await loadIndependentList();
     await loadRecognitionList();
+    await loadPortfolioList();
     return;
   }
   fillTimeForm(payload.assignments);
@@ -1004,6 +1056,7 @@ async function loadWorkspace() {
   await loadSkillsProgressList();
   await loadIndependentList();
   await loadRecognitionList();
+  await loadPortfolioList();
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
@@ -1019,6 +1072,7 @@ async function loadWorkspace() {
   if (params.get('progress_id')) await openSkillsProgress(params.get('progress_id'));
   if (params.get('arrangement_id')) await openIndependent(params.get('arrangement_id'));
   if (params.get('recognition_id')) await openRecognition(params.get('recognition_id'));
+  if (params.get('item_id')) await openPortfolio(params.get('item_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
@@ -1297,6 +1351,34 @@ document.getElementById('independent-form')?.addEventListener('submit', async (e
     form.elements.namedItem('label').value = '';
     await loadWorkspace();
     if (result.arrangement_id) await openIndependent(result.arrangement_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('portfolio-consent-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const publicConsent = form.elements.namedItem('public_consent').value === 'true';
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/portfolio/consent', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-pfo'),
+        item_id: form.elements.namedItem('item_id').value,
+        public_consent: publicConsent,
+        storefront_target: publicConsent ? 'CATHOLIC_CHRISTIAN' : null
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('portfolio-history'), 'error', result?.error || 'Portfolio consent could not be saved.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.item_id) await openPortfolio(result.item_id);
   } finally {
     submit.disabled = false;
   }

@@ -40,9 +40,13 @@ import {
   listArtisanIndependentArrangements
 } from './artisan-independent-selling-service.js';
 import {
+  addArtisanPortfolioItem,
+  getArtisanPortfolioItem,
   getArtisanRecognition,
+  listArtisanPortfolioItems,
   listArtisanRecognitions,
   offerArtisanRecognition,
+  setArtisanPortfolioConsent,
   setArtisanRecognitionConsent
 } from './artisan-support-surface-service.js';
 import {
@@ -3082,6 +3086,115 @@ export async function setMemberArtisanRecognitionConsent(database, principal, in
     liveEmailSent: input?.liveEmailSent ?? input?.live_email_sent
   }, memberActor(principal));
   const detail = await getMemberArtisanRecognition(database, principal, updated.recognition_id);
+  return {...detail, idempotent: updated.idempotent};
+}
+
+function refuseLiveStorage(input) {
+  if (input?.liveStorage === true || input?.live_storage === true || input?.fileBytes || input?.file_bytes) {
+    fail(400, 'Live storage stays off');
+  }
+}
+
+function portfolioPayload(row) {
+  return {
+    state: 'ready',
+    item_id: row.item_id,
+    title: row.title,
+    visibility: row.visibility,
+    public_consent: row.public_consent === true,
+    storefront_target: row.storefront_target || null,
+    file_uploaded: false,
+    live_storage: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanPortfolio(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  refuseLiveStorage(input);
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (workspace.state === 'empty') {
+    return {
+      state: 'empty',
+      file_uploaded: false,
+      live_storage: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      items: []
+    };
+  }
+  const listed = await listArtisanPortfolioItems(
+    database,
+    workspace.participant.participant_id,
+    memberActor(principal),
+    input
+  );
+  const items = (listed.items || []).map(portfolioPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    file_uploaded: false,
+    live_storage: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberArtisanPortfolioItem(database, principal, itemId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  refuseLiveStorage(input);
+  const detail = await getArtisanPortfolioItem(
+    database,
+    idValue(itemId, 'Portfolio item'),
+    memberActor(principal),
+    input
+  );
+  return portfolioPayload(detail);
+}
+
+export async function addMemberArtisanPortfolioItem(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  refuseLiveStorage(input);
+  const created = await addArtisanPortfolioItem(database, {
+    requestId: requestId(input?.requestId),
+    participantId: idValue(input?.participantId, 'Participant'),
+    title: titleValue(input?.title, 'Title'),
+    objectKey: input?.objectKey || input?.object_key,
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent ?? input?.live_email_sent,
+    liveStorage: input?.liveStorage ?? input?.live_storage
+  }, memberActor(principal));
+  const detail = await getArtisanPortfolioItem(database, created.item_id, memberActor(principal));
+  return {...portfolioPayload(detail), idempotent: created.idempotent};
+}
+
+export async function setMemberArtisanPortfolioConsent(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key || input?.storefrontTarget || input?.storefront_target);
+  refuseLiveEmail(input);
+  refuseLiveStorage(input);
+  const updated = await setArtisanPortfolioConsent(database, {
+    requestId: requestId(input?.requestId),
+    itemId: idValue(input?.itemId, 'Portfolio item'),
+    publicConsent: input?.publicConsent ?? input?.public_consent,
+    storefrontTarget: input?.storefrontTarget || input?.storefront_target,
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent ?? input?.live_email_sent,
+    liveStorage: input?.liveStorage ?? input?.live_storage
+  }, memberActor(principal));
+  const detail = await getMemberArtisanPortfolioItem(database, principal, updated.item_id);
   return {...detail, idempotent: updated.idempotent};
 }
 

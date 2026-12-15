@@ -59,5 +59,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0174 | Inclusive Artisan independent selling | `artisan-independent-selling` 1/1 |
 | 0175 | COM-30 Catholic cart/stock/reconciliation | `storefront-cart-control` 1/1 |
 | 0109 map | Inclusive Artisan member recognition | `artisan-recognition` 1/1 |
+| 0109 map | Inclusive Artisan member portfolio | `artisan-portfolio` 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

@@ -41,6 +41,10 @@ import {
   listMemberArtisanRecognitions,
   offerMemberArtisanRecognition,
   setMemberArtisanRecognitionConsent,
+  addMemberArtisanPortfolioItem,
+  getMemberArtisanPortfolioItem,
+  listMemberArtisanPortfolio,
+  setMemberArtisanPortfolioConsent,
   addMemberArtisanSkillsModule,
   enrollMemberArtisanSkills,
   linkMemberArtisanAbility,
@@ -999,6 +1003,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/recognitions',
   '/api/app/artisan/recognition',
   '/api/app/artisan/recognitions/consent',
+  '/api/app/artisan/portfolio',
+  '/api/app/artisan/portfolio/item',
+  '/api/app/artisan/portfolio/consent',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -1529,6 +1536,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/skills/progress/item',
   '/api/app/artisan/independent-agreement',
   '/api/app/artisan/recognition',
+  '/api/app/artisan/portfolio/item',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -4012,6 +4020,49 @@ async function dispatchMember(request, env, url) {
       recognitionId: body.recognition_id,
       publicShareConsent: body.public_share_consent,
       liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/portfolio') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanPortfolio(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/portfolio/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanPortfolioItem(
+      env.DB,
+      principal,
+      url.searchParams.get('item_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/portfolio') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await addMemberArtisanPortfolioItem(env.DB, principal, {
+      requestId: body.request_id,
+      participantId: body.participant_id,
+      title: body.title,
+      objectKey: body.object_key,
+      liveEmailSent: body.live_email_sent,
+      liveStorage: body.live_storage,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/portfolio/consent') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await setMemberArtisanPortfolioConsent(env.DB, principal, {
+      requestId: body.request_id,
+      itemId: body.item_id,
+      publicConsent: body.public_consent,
+      storefrontTarget: body.storefront_target,
+      liveEmailSent: body.live_email_sent,
+      liveStorage: body.live_storage,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);

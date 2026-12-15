@@ -52,6 +52,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Inclusive Artisan independent selling | `GET\|POST /api/app/artisan/independent-agreements`, `GET /api/app/artisan/independent-agreement`, `POST /api/app/artisan/independent-agreements/catalog` | LOCAL_TESTED (0174) |
 | COM-30 Catholic cart/stock/reconciliation | `GET\|POST /api/app/cart/controls`, `GET /api/app/cart/controls/item`, `POST /api/app/cart/controls/reserve`, `POST /api/app/cart/controls/quote`, `POST /api/app/cart/controls/event`, `POST /api/app/cart/controls/recovery`, `POST /api/app/cart/controls/reconcile` | LOCAL_TESTED (0175) |
 | Inclusive Artisan member recognition | `GET\|POST /api/app/artisan/recognitions`, `GET /api/app/artisan/recognition`, `POST /api/app/artisan/recognitions/consent` | LOCAL_TESTED (0109 map) |
+| Inclusive Artisan member portfolio | `GET\|POST /api/app/artisan/portfolio`, `GET /api/app/artisan/portfolio/item`, `POST /api/app/artisan/portfolio/consent` | LOCAL_TESTED (0109 map) |
 
 ### Rosary reminder delivery (0149)
 
@@ -190,6 +191,13 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - `classification=EMPLOYMENT` → 400; `live_payment_executed` true → 400; Hebrew `storefront_key` → 403
 - Member `POST /api/app/artisan/independent-agreements/catalog` body: `request_id`, `arrangement_id` assigns `CATHOLIC_CHRISTIAN`; `classification_changed:false`; does not mix employment earnings
 - Member `GET /api/app/artisan/independent-agreements` and `GET /api/app/artisan/independent-agreement?arrangement_id=` return sandbox status only
+
+### Inclusive Artisan member portfolio (0109 map)
+
+- Owner `POST /api/app/artisan/portfolio` body: `request_id`, `participant_id`, `title`, `object_key` adds a PRIVATE metadata-only item on existing `artisan_portfolio_items`
+- Maker POST add → 403; Hebrew `storefront_key` → 403; `live_storage` true → 400
+- Member GET list/item omit `object_key`; `file_uploaded:false`, `live_storage:false`
+- Member `POST /api/app/artisan/portfolio/consent` — participant or owner; Catholic public share only; Hebrew target 403
 
 ### Inclusive Artisan member recognition (0109 map)
 

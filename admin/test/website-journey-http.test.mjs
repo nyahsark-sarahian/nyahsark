@@ -2060,6 +2060,93 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(replayedRecognition.response.status, 200);
   assert.equal(replayedRecognition.payload.idempotent, true);
+  const emptyPortfolio = await call(env, '/api/app/artisan/portfolio', {token: maker.token});
+  assert.equal(emptyPortfolio.response.status, 200);
+  assert.equal(emptyPortfolio.payload.state, 'empty');
+  assert.equal(emptyPortfolio.payload.file_uploaded, false);
+  assert.equal(emptyPortfolio.payload.live_storage, false);
+  assert.equal((await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-pfo-maker',
+      participant_id: profileDetail.payload.participant.participant_id,
+      title: 'Self added',
+      object_key: 'private/artisan/portfolio/self-001'
+    }
+  })).response.status, 403);
+  const addedPortfolio = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-pfo-0001',
+      participant_id: profileDetail.payload.participant.participant_id,
+      title: 'HTTP completed panel',
+      object_key: 'private/artisan/portfolio/http-001'
+    }
+  });
+  assert.equal(addedPortfolio.response.status, 201);
+  assert.equal(addedPortfolio.payload.visibility, 'PRIVATE');
+  assert.equal(addedPortfolio.payload.file_uploaded, false);
+  assert.equal('object_key' in addedPortfolio.payload, false);
+  assert.equal((await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-pfo-hebr',
+      participant_id: profileDetail.payload.participant.participant_id,
+      title: 'Hebrew goods',
+      object_key: 'private/artisan/portfolio/hebrew-001',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const listedPortfolio = await call(env, '/api/app/artisan/portfolio', {token: maker.token});
+  assert.equal(listedPortfolio.response.status, 200);
+  assert.equal(listedPortfolio.payload.state, 'ready');
+  assert.equal(listedPortfolio.payload.items[0].item_id, addedPortfolio.payload.item_id);
+  const portfolioDetail = await call(
+    env,
+    `/api/app/artisan/portfolio/item?item_id=${addedPortfolio.payload.item_id}`,
+    {token: maker.token}
+  );
+  assert.equal(portfolioDetail.response.status, 200);
+  assert.equal(portfolioDetail.payload.title, 'HTTP completed panel');
+  assert.equal((await call(env, '/api/app/artisan/portfolio/item', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-pfo-c-hebr',
+      item_id: addedPortfolio.payload.item_id,
+      public_consent: true,
+      storefront_target: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const consentedPortfolio = await call(env, '/api/app/artisan/portfolio/consent', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-pfo-c-0001',
+      item_id: addedPortfolio.payload.item_id,
+      public_consent: true,
+      storefront_target: 'CATHOLIC_CHRISTIAN'
+    }
+  });
+  assert.equal(consentedPortfolio.response.status, 201);
+  assert.equal(consentedPortfolio.payload.public_consent, true);
+  assert.equal(consentedPortfolio.payload.storefront_target, 'CATHOLIC_CHRISTIAN');
+  const replayedPortfolio = await call(env, '/api/app/artisan/portfolio/consent', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-pfo-c-0001',
+      item_id: addedPortfolio.payload.item_id,
+      public_consent: true,
+      storefront_target: 'CATHOLIC_CHRISTIAN'
+    }
+  });
+  assert.equal(replayedPortfolio.response.status, 200);
+  assert.equal(replayedPortfolio.payload.idempotent, true);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,

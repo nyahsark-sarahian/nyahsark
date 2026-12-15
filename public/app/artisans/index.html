@@ -459,6 +459,30 @@
       </label>
       <button class="button" type="submit">Save consent</button>
     </form>
+    <section id="portfolio-list" class="panel" data-state="empty">
+      <h2>Portfolio</h2>
+      <p id="portfolio-list-copy" data-surface-copy>No portfolio item is listed. Files stay off. Public share needs consent. Hebrew/Jewish goods are not invented.</p>
+    </section>
+    <section id="portfolio-history" class="panel" data-state="empty">
+      <h2>Portfolio item</h2>
+      <p id="portfolio-history-copy" data-surface-copy>No portfolio item is open. Files stay off. Live storage stays off.</p>
+    </section>
+    <form id="portfolio-consent-form" class="panel" hidden>
+      <h2>Set portfolio public consent</h2>
+      <p>The participant or owner records consent. Files stay off. Live storage stays off. Catholic/Christian storefront only. Hebrew/Jewish goods are not invented.</p>
+      <label>Portfolio item
+        <select name="item_id" required>
+          <option value="">Choose item</option>
+        </select>
+      </label>
+      <label>Public consent
+        <select name="public_consent">
+          <option value="false">Keep private</option>
+          <option value="true">Allow Catholic public share</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Save portfolio consent</button>
+    </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>
 </body>

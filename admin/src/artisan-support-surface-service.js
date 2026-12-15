@@ -50,6 +50,12 @@ function refuseLiveEmail(input) {
   }
 }
 
+function refuseLiveStorage(input) {
+  if (input?.liveStorage === true || input?.live_storage === true || input?.fileBytes || input?.file_bytes) {
+    invalid('Live storage stays off');
+  }
+}
+
 function recognitionRow(row) {
   return {
     recognition_id: row.id,
@@ -254,9 +260,82 @@ export async function sendArtisanSupportMessage(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+function portfolioRow(row) {
+  return {
+    item_id: row.id,
+    participant_id: row.participant_id,
+    title: row.title,
+    visibility: row.visibility,
+    public_consent: Number(row.public_consent) === 1,
+    storefront_target: row.storefront_target || null,
+    file_uploaded: false,
+    live_storage: false,
+    live_email_sent: false,
+    faith_scope: row.faith_scope,
+    created_at: Number(row.created_at)
+  };
+}
+
+async function requirePortfolioActor(database, itemId, actor) {
+  requireActor(actor);
+  const item = await database.prepare(
+    `SELECT i.id, i.participant_id, i.title, i.visibility, i.public_consent, i.storefront_target,
+            i.faith_scope, i.created_at, p.account_subject
+     FROM artisan_portfolio_items i
+     JOIN artisan_participants p ON p.id=i.participant_id
+     WHERE i.id=?`
+  ).bind(itemId).first();
+  if (!item) throw new HttpError(404, 'Portfolio item not found');
+  if (!isOwner(actor) && actor.subject !== item.account_subject) {
+    throw new HttpError(403, 'Portfolio consent is not allowed');
+  }
+  return item;
+}
+
+export async function listArtisanPortfolioItems(database, participantId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Portfolio items are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  refuseLiveStorage(input);
+  if (typeof participantId !== 'string' || !ID_PATTERN.test(participantId)) invalid('Participant is invalid');
+  const participant = await database.prepare(
+    'SELECT id,account_subject FROM artisan_participants WHERE id=?'
+  ).bind(participantId).first();
+  if (!participant) throw new HttpError(404, 'Participant not found');
+  if (!isOwner(actor) && actor.subject !== participant.account_subject) {
+    throw new HttpError(403, 'Portfolio consent is not allowed');
+  }
+  const listed = await database.prepare(
+    `SELECT id,participant_id,title,visibility,public_consent,storefront_target,faith_scope,created_at
+     FROM artisan_portfolio_items WHERE participant_id=? ORDER BY created_at DESC, id DESC`
+  ).bind(participant.id).all();
+  const items = (listed.results || []).map(portfolioRow);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    file_uploaded: false,
+    live_storage: false,
+    live_email_sent: false,
+    items
+  };
+}
+
+export async function getArtisanPortfolioItem(database, itemId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Portfolio items are temporarily unavailable');
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  refuseLiveStorage(input);
+  if (typeof itemId !== 'string' || !ID_PATTERN.test(itemId)) invalid('Portfolio item is invalid');
+  const item = await requirePortfolioActor(database, itemId, actor);
+  return portfolioRow(item);
+}
+
 export async function addArtisanPortfolioItem(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Portfolio items are temporarily unavailable');
   requireOwner(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  refuseLiveStorage(input);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
   if (typeof input?.participantId !== 'string' || !ID_PATTERN.test(input.participantId)) invalid('Participant is invalid');
   if (typeof input?.objectKey !== 'string' || !OBJECT_KEY.test(input.objectKey)) invalid('Object key is invalid');
@@ -278,7 +357,8 @@ export async function addArtisanPortfolioItem(database, input, actor) {
   const commandId = `artisan-ssc-${(await sha256Hex(`${input.requestId}\nportfolio`)).slice(0, 32)}`;
   const result = {
     item_id: itemId, participant_id: participant.id, title, object_key: input.objectKey,
-    visibility: 'PRIVATE', public_consent: false, faith_scope: 'CATHOLIC', content_hash: contentHash
+    visibility: 'PRIVATE', public_consent: false, file_uploaded: false, live_storage: false,
+    live_email_sent: false, faith_scope: 'CATHOLIC', content_hash: contentHash
   };
   await database.batch([
     database.prepare(
@@ -296,16 +376,16 @@ export async function addArtisanPortfolioItem(database, input, actor) {
 
 export async function setArtisanPortfolioConsent(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Portfolio consent is temporarily unavailable');
-  requireOwner(actor);
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key || input?.storefrontTarget || input?.storefront_target);
+  refuseLiveEmail(input);
+  refuseLiveStorage(input);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
   if (typeof input?.itemId !== 'string' || !ID_PATTERN.test(input.itemId)) invalid('Portfolio item is invalid');
-  const item = await database.prepare(
-    'SELECT id,participant_id,title,object_key FROM artisan_portfolio_items WHERE id=?'
-  ).bind(input.itemId).first();
-  if (!item) throw new HttpError(404, 'Portfolio item not found');
+  const item = await requirePortfolioActor(database, input.itemId, actor);
   const publicConsent = input.publicConsent === true || input.publicConsent === 1;
-  const storefrontTarget = publicConsent ? input.storefrontTarget : null;
-  if (publicConsent && storefrontTarget !== 'CATHOLIC_CHRISTIAN' && storefrontTarget !== 'HEBREW_JEWISH') {
+  const storefrontTarget = publicConsent ? (input.storefrontTarget || input.storefront_target) : null;
+  if (publicConsent && storefrontTarget !== 'CATHOLIC_CHRISTIAN') {
     invalid('Storefront target is required for public consent');
   }
   const visibility = publicConsent ? 'CONSENT_REQUIRED' : 'PRIVATE';
@@ -323,7 +403,8 @@ export async function setArtisanPortfolioConsent(database, input, actor) {
   const commandId = `artisan-ssc-${(await sha256Hex(`${input.requestId}\nconsent`)).slice(0, 32)}`;
   const result = {
     item_id: item.id, visibility, public_consent: publicConsent,
-    storefront_target: storefrontTarget, faith_scope: 'CATHOLIC', content_hash: contentHash
+    storefront_target: storefrontTarget, file_uploaded: false, live_storage: false,
+    live_email_sent: false, faith_scope: 'CATHOLIC', content_hash: contentHash
   };
   await database.batch([
     database.prepare(

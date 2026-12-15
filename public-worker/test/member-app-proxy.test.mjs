@@ -631,6 +631,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /recognition-list/);
   assert.match(artisan, /\/api\/app\/artisan\/recognitions/);
   assert.match(artisan, /Ranking stays off/);
+  assert.match(artisan, /portfolio-consent-form/);
+  assert.match(artisan, /portfolio-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/portfolio/);
+  assert.match(artisan, /Files stay off/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(market, /\/api\/app\/marketplace\/listing/);
@@ -1641,6 +1645,32 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(recognitionConsentPost.status, 200);
+  const portfolioList = await proxyPublicRequest(request('/api/app/artisan/portfolio'), env);
+  assert.equal(portfolioList.status, 200);
+  const portfolioItem = await proxyPublicRequest(
+    request('/api/app/artisan/portfolio/item?item_id=artisan-pfo-portitem-00000001'),
+    env
+  );
+  assert.equal(portfolioItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?item_id=artisan-pfo-portitem-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/portfolio/item?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/portfolio?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const portfolioPost = await proxyPublicRequest(request('/api/app/artisan/portfolio', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(portfolioPost.status, 200);
+  const portfolioConsentPost = await proxyPublicRequest(request('/api/app/artisan/portfolio/consent', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(portfolioConsentPost.status, 200);
   const cartControls = await proxyPublicRequest(request('/api/app/cart/controls'), env);
   assert.equal(cartControls.status, 200);
   const cartControlItem = await proxyPublicRequest(

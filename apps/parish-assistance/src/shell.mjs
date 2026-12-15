@@ -923,7 +923,16 @@ export function createParishAssistanceShell({session, client} = {}) {
         selected = await client.getRequest(selected.request_id);
         const mine = await client.listMine();
         requests = Array.isArray(mine.items) ? mine.items : [];
-        route = 'notices';
+        const completedEvent = [...(selected.status_events || [])].reverse().find((item) => item.to_status === 'COMPLETED');
+        if (completedEvent?.event_id) {
+          selectedStatusEvent = await client.getStatusEvent(completedEvent.event_id);
+          if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          route = 'status-event';
+        } else {
+          route = 'notices';
+        }
         phase = 'success';
         status = 'Request completed. Email stays queued. No aid was promised.';
       });

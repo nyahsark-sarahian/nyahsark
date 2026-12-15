@@ -461,6 +461,9 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.ok(phone.selected.appointments.some((item) => item.contact_mode === 'PHONE' && item.state === 'PROPOSED'));
     assert.equal(phone.live_email, false);
     const completed = await shell.completeRequest();
+    assert.equal(completed.route, 'status-event');
+    assert.equal(completed.selectedStatusEvent.to_status, 'COMPLETED');
+    assert.equal(completed.selectedStatusEvent.aid_promised, false);
     assert.ok(completed.selected.status_events.some((item) => item.to_status === 'COMPLETED'));
     assert.equal(completed.live_email, false);
     assert.equal(completed.emergency, false);

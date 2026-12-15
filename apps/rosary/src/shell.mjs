@@ -501,23 +501,24 @@ export function createRosaryShell({session, client} = {}) {
     },
     async saveRemindersOff() {
       return run(async () => {
-        reminders = await client.saveReminders({
+        const saved = await client.saveReminders({
           requestId: newRequestId('ros'),
           localHour: 8,
           timezone: 'America/New_York',
           channel: 'NONE'
         });
+        reminders = saved?.preference_id ? await client.getReminder(saved.preference_id) : saved;
         if (reminders.live_email || reminders.enabled || reminders.delivery_guaranteed || reminders.channel !== 'NONE') {
           throw new Error('Rosary app refused a live reminder channel.');
         }
-        route = 'reminders';
-        phase = 'success';
+        route = 'reminder';
+        phase = reminders?.preference_id ? 'success' : 'empty';
         status = 'Preferences saved with delivery off.';
       });
     },
     async saveQuietHours() {
       return run(async () => {
-        reminders = await client.saveReminders({
+        const saved = await client.saveReminders({
           requestId: newRequestId('ros'),
           localHour: 8,
           timezone: 'America/New_York',
@@ -525,11 +526,12 @@ export function createRosaryShell({session, client} = {}) {
           quietHoursStart: 22,
           quietHoursEnd: 6
         });
+        reminders = saved?.preference_id ? await client.getReminder(saved.preference_id) : saved;
         if (reminders.live_email || reminders.enabled || reminders.delivery_guaranteed || reminders.channel !== 'NONE') {
           throw new Error('Rosary app refused a live reminder channel.');
         }
-        route = 'reminders';
-        phase = 'success';
+        route = 'reminder';
+        phase = reminders?.preference_id ? 'success' : 'empty';
         status = 'Quiet hours saved with delivery off.';
       });
     },

@@ -516,6 +516,7 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(reminders.reminders.channel, 'NONE');
     assert.equal(reminders.reminders.delivery_guaranteed, false);
     const saved = await shell.saveRemindersOff();
+    assert.equal(saved.route, 'reminder');
     assert.equal(saved.reminders.enabled, false);
     assert.equal(saved.reminders.live_email, false);
     const openedReminder = await shell.openReminder(saved.reminders.preference_id);
@@ -531,6 +532,7 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(missingReminder.phase, 'error');
     await shell.openReminder(saved.reminders.preference_id);
     const quiet = await shell.saveQuietHours();
+    assert.equal(quiet.route, 'reminder');
     assert.equal(quiet.reminders.quiet_hours_start, 22);
     assert.equal(quiet.reminders.quiet_hours_end, 6);
     assert.equal(quiet.reminders.channel, 'NONE');

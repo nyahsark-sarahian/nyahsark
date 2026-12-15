@@ -279,6 +279,10 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     const refreshed = await shell.refreshHome();
     assert.equal(refreshed.route, 'home');
     assert.equal(refreshed.dispatch, false);
+    assert.equal(refreshed.priestQueue.length, 0);
+    assert.ok(refreshed.opportunities.some((item) => item.public_slug === 'local-sandbox-mercy'));
+    assert.ok(refreshed.learn.some((item) => item.public_slug === 'local-sandbox-guide'));
+    assert.ok(refreshed.events.length >= 1);
     const churches = await shell.openChurches();
     assert.equal(churches.phase, 'success');
     const sandboxChurch = churches.churches.find((item) => item.public_slug === 'local-sandbox-church');

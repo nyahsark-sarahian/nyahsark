@@ -1840,6 +1840,34 @@ export function createMyWorksShell({
         }
         const listed = await client.listRequests();
         requests = Array.isArray(listed.items) ? listed.items : [];
+        if (typeof client.listOpportunities === 'function') {
+          const payload = await client.listOpportunities({workCategory: ''});
+          if (payload.volunteer_subjects_exposed || payload.accommodation_notes_exposed || payload.live_payment_executed || payload.ai_eligibility || payload.dispatch) {
+            throw new Error('MyWorks app refused a public opportunity leak.');
+          }
+          opportunities = Array.isArray(payload.items) ? payload.items : [];
+          if (opportunities.some((item) => item.volunteer_subjects_exposed || item.live_payment_executed || item.dispatch)) {
+            throw new Error('MyWorks app refused a public opportunity leak.');
+          }
+        }
+        if (typeof client.listLearn === 'function') {
+          const payload = await client.listLearn();
+          if (payload.dispatch || payload.autonomous_answer) {
+            throw new Error('MyWorks app refused a dispatch promise.');
+          }
+          learn = Array.isArray(payload.items) ? payload.items : [];
+          if (learn.some((item) => item.dispatch)) throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (typeof client.listEvents === 'function') {
+          const payload = await client.listEvents();
+          if (payload.dispatch || payload.live_email) {
+            throw new Error('MyWorks app refused a dispatch promise.');
+          }
+          events = Array.isArray(payload.items) ? payload.items : [];
+          if (events.some((item) => item.dispatch || item.live_email)) {
+            throw new Error('MyWorks app refused a dispatch promise.');
+          }
+        }
         route = 'home';
         phase = 'success';
         status = 'Lay Catholic profile. Priest routing stays human. No dispatch.';

@@ -153,6 +153,33 @@ export default function App() {
                 accessibilityHint="Open pastoral request"
               />
             ))}
+            {(view.opportunities || []).map((item) => (
+              <Card
+                key={item.opportunity_id}
+                title={item.title}
+                meta={`${item.work_category} · ${item.summary || ''} · dispatch: false`}
+                onPress={() => run(() => shell.openOpportunity(item.opportunity_id))}
+                accessibilityHint="Open mercy opportunity"
+              />
+            ))}
+            {(view.learn || []).map((item) => (
+              <Card
+                key={item.resource_id}
+                title={item.title}
+                meta={`${item.resource_kind} · ${item.summary || ''} · dispatch: false`}
+                onPress={() => run(() => shell.openLearnDetail(item.resource_id))}
+                accessibilityHint="Open published resource"
+              />
+            ))}
+            {(view.events || []).map((item) => (
+              <Card
+                key={item.event_id}
+                title={item.title}
+                meta={`${item.post_type || 'EVENT'}${item.event_date ? ` · ${item.event_date}` : ''} · dispatch: false`}
+                onPress={() => run(() => shell.openEvent(item.event_id))}
+                accessibilityHint="Open parish activity"
+              />
+            ))}
             <PrimaryButton label="My requests" onPress={() => run(() => shell.openMyRequests())} />
             <PrimaryButton label="Churches" onPress={() => run(() => shell.openChurches())} />
             <PrimaryButton label="Testimonies" onPress={() => run(() => shell.openTestimonies())} />

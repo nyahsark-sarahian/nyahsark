@@ -94,6 +94,15 @@ export const BLUETOOTH_BANNER =
 export const NEARBY_BANNER =
   'Nearby-device discovery stays off. This native app does not scan for nearby devices. Nothing is uploaded.';
 
+export const SCREEN_CAPTURE_BANNER =
+  'Screen capture stays off. This native app does not record or share the screen. Nothing is uploaded.';
+
+export const USB_BANNER =
+  'USB accessories stay disconnected. This native app does not talk to USB devices. Nothing is uploaded.';
+
+export const WIFI_BANNER =
+  'Wi-Fi Direct stays off. This native app does not join or host a local radio network. Nothing is uploaded.';
+
 export const SESSION_STUB_TTL_HOURS = 12;
 
 export const NATIVE_UX_EMPTY = Object.freeze({
@@ -124,7 +133,10 @@ export const NATIVE_UX_EMPTY = Object.freeze({
   'native-sensors': SENSORS_BANNER,
   'native-nfc': NFC_BANNER,
   'native-bluetooth': BLUETOOTH_BANNER,
-  'native-nearby': NEARBY_BANNER
+  'native-nearby': NEARBY_BANNER,
+  'native-screen': SCREEN_CAPTURE_BANNER,
+  'native-usb': USB_BANNER,
+  'native-wifi': WIFI_BANNER
 });
 
 export function nativeAccessibilityClosed() {
@@ -411,6 +423,36 @@ export function nativeNearbyClosed() {
   };
 }
 
+export function nativeScreenCaptureClosed() {
+  return {
+    items: [],
+    screen_record: false,
+    screenshot_share: false,
+    live_stream: false,
+    live_email: false
+  };
+}
+
+export function nativeUsbClosed() {
+  return {
+    items: [],
+    usb: false,
+    accessory: false,
+    live_serial: false,
+    live_email: false
+  };
+}
+
+export function nativeWifiClosed() {
+  return {
+    items: [],
+    wifi_direct: false,
+    hotspot: false,
+    local_radio: false,
+    live_email: false
+  };
+}
+
 export function createNativeUxState() {
   return {
     accessibility: nativeAccessibilityClosed(),
@@ -440,7 +482,10 @@ export function createNativeUxState() {
     sensors: nativeSensorsClosed(),
     nfc: nativeNfcClosed(),
     bluetooth: nativeBluetoothClosed(),
-    nearby: nativeNearbyClosed()
+    nearby: nativeNearbyClosed(),
+    screen: nativeScreenCaptureClosed(),
+    usb: nativeUsbClosed(),
+    wifi: nativeWifiClosed()
   };
 }
 
@@ -474,7 +519,10 @@ export function nativeUxView(state) {
     sensorsBanner: SENSORS_BANNER,
     nfcBanner: NFC_BANNER,
     bluetoothBanner: BLUETOOTH_BANNER,
-    nearbyBanner: NEARBY_BANNER
+    nearbyBanner: NEARBY_BANNER,
+    screenCaptureBanner: SCREEN_CAPTURE_BANNER,
+    usbBanner: USB_BANNER,
+    wifiBanner: WIFI_BANNER
   };
 }
 
@@ -647,6 +695,24 @@ function refuseBluetooth(payload) {
 function refuseNearby(payload) {
   if (payload.nearby_discovery || payload.wifi_aware || payload.devices_found || payload.live_email) {
     throw new Error('Native app refused nearby devices.');
+  }
+}
+
+function refuseScreenCapture(payload) {
+  if (payload.screen_record || payload.screenshot_share || payload.live_stream || payload.live_email) {
+    throw new Error('Native app refused screen capture.');
+  }
+}
+
+function refuseUsb(payload) {
+  if (payload.usb || payload.accessory || payload.live_serial || payload.live_email) {
+    throw new Error('Native app refused USB.');
+  }
+}
+
+function refuseWifi(payload) {
+  if (payload.wifi_direct || payload.hotspot || payload.local_radio || payload.live_email) {
+    throw new Error('Native app refused Wi-Fi Direct.');
   }
 }
 
@@ -886,6 +952,27 @@ export async function openClosedNativeUx(kind, client = {}) {
     refuseNearby(payload);
     return {route: 'native-nearby', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'native-screen') {
+    const payload = client.inspectNativeScreen
+      ? await client.inspectNativeScreen()
+      : nativeScreenCaptureClosed();
+    refuseScreenCapture(payload);
+    return {route: 'native-screen', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-usb') {
+    const payload = client.inspectNativeUsb
+      ? await client.inspectNativeUsb()
+      : nativeUsbClosed();
+    refuseUsb(payload);
+    return {route: 'native-usb', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-wifi') {
+    const payload = client.inspectNativeWifi
+      ? await client.inspectNativeWifi()
+      : nativeWifiClosed();
+    refuseWifi(payload);
+    return {route: 'native-wifi', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Native UX overlay is unknown.');
 }
 
@@ -1002,6 +1089,18 @@ export function applyNativeUxOpened(opened, state) {
     state.nearby = opened.payload;
     return {phase: opened.empty ? 'empty' : 'success', status: NEARBY_BANNER};
   }
+  if (opened.route === 'native-screen' && opened.payload) {
+    state.screen = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: SCREEN_CAPTURE_BANNER};
+  }
+  if (opened.route === 'native-usb' && opened.payload) {
+    state.usb = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: USB_BANNER};
+  }
+  if (opened.route === 'native-wifi' && opened.payload) {
+    state.wifi = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: WIFI_BANNER};
+  }
   return null;
 }
 
@@ -1039,6 +1138,9 @@ export function attachNativeUxShell({run, client = {}, apply}) {
     openNfc() { return open('native-nfc'); },
     openBluetooth() { return open('native-bluetooth'); },
     openNearby() { return open('native-nearby'); },
+    openScreenCapture() { return open('native-screen'); },
+    openUsb() { return open('native-usb'); },
+    openWifi() { return open('native-wifi'); },
     refuseBilingualGrant() {
       return run(async () => {
         apply(await openClosedNativeUx('native-bilingual', client));
@@ -1181,6 +1283,24 @@ export function attachNativeUxShell({run, client = {}, apply}) {
       return run(async () => {
         apply(await openClosedNativeUx('native-nearby', client));
         throw new Error('Native app refused nearby devices.');
+      });
+    },
+    refuseScreenCapture() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-screen', client));
+        throw new Error('Native app refused screen capture.');
+      });
+    },
+    refuseUsb() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-usb', client));
+        throw new Error('Native app refused USB.');
+      });
+    },
+    refuseWifi() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-wifi', client));
+        throw new Error('Native app refused Wi-Fi Direct.');
       });
     }
   };

@@ -1548,6 +1548,33 @@ test('Offertory NFC, Bluetooth, and nearby devices stay fail-closed', async () =
   assert.match(nearbyRefused.error, /nearby devices/);
 });
 
+test('Offertory screen capture, USB, and Wi-Fi Direct stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({client: {}, session});
+  const screen = await shell.openScreenCapture();
+  assert.equal(screen.route, 'native-screen');
+  assert.equal(screen.phase, 'empty');
+  assert.equal(screen.nativeUx.screen.screenshot_share, false);
+  const usb = await shell.openUsb();
+  assert.equal(usb.route, 'native-usb');
+  assert.equal(usb.phase, 'empty');
+  assert.equal(usb.nativeUx.usb.live_serial, false);
+  const wifi = await shell.openWifi();
+  assert.equal(wifi.route, 'native-wifi');
+  assert.equal(wifi.phase, 'empty');
+  assert.equal(wifi.nativeUx.wifi.hotspot, false);
+  const screenRefused = await shell.refuseScreenCapture();
+  assert.equal(screenRefused.phase, 'error');
+  assert.match(screenRefused.error, /screen capture/);
+  const usbRefused = await shell.refuseUsb();
+  assert.equal(usbRefused.phase, 'error');
+  assert.match(usbRefused.error, /USB/);
+  const wifiRefused = await shell.refuseWifi();
+  assert.equal(wifiRefused.phase, 'error');
+  assert.match(wifiRefused.error, /Wi-Fi Direct/);
+});
+
 test('Offertory post screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

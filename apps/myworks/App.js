@@ -219,6 +219,12 @@ export default function App() {
             <PrimaryButton label="Refuse NFC" onPress={() => run(() => shell.refuseNfc())} />
             <PrimaryButton label="Refuse Bluetooth" onPress={() => run(() => shell.refuseBluetooth())} />
             <PrimaryButton label="Refuse nearby devices" onPress={() => run(() => shell.refuseNearby())} />
+            <PrimaryButton label="Screen capture overlay" onPress={() => run(() => shell.openScreenCapture())} />
+            <PrimaryButton label="USB overlay" onPress={() => run(() => shell.openUsb())} />
+            <PrimaryButton label="Wi-Fi Direct overlay" onPress={() => run(() => shell.openWifi())} />
+            <PrimaryButton label="Refuse screen capture" onPress={() => run(() => shell.refuseScreenCapture())} />
+            <PrimaryButton label="Refuse USB" onPress={() => run(() => shell.refuseUsb())} />
+            <PrimaryButton label="Refuse Wi-Fi Direct" onPress={() => run(() => shell.refuseWifi())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
             <HomeTabs
               onHome={() => run(() => shell.refreshHome())}

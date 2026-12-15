@@ -21,6 +21,7 @@ import {
   NEARBY_BANNER,
   NFC_BANNER,
   NATIVE_UX_EMPTY,
+  SCREEN_CAPTURE_BANNER,
   OFFLINE_BANNER,
   PHOTO_BYTES_BANNER,
   PRIVACY_PREFERENCE_BANNER,
@@ -28,7 +29,9 @@ import {
   SENSORS_BANNER,
   SESSION_TIMEOUT_BANNER,
   SMS_BANNER,
-  VAULT_BYTES_BANNER
+  USB_BANNER,
+  VAULT_BYTES_BANNER,
+  WIFI_BANNER
 } from './native-ux-overlay.mjs';
 
 export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
@@ -333,6 +336,39 @@ export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{view.status || NEARBY_BANNER}</Muted>
         <Muted>{`nearby discovery: ${String(Boolean(view.nativeUx?.nearby?.nearby_discovery))} · wifi aware: ${String(Boolean(view.nativeUx?.nearby?.wifi_aware))} · devices found: ${view.nativeUx?.nearby?.devices_found || 0}`}</Muted>
         <PrimaryButton label="Refuse nearby devices" onPress={() => run(() => shell.refuseNearby())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-screen') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-screen']}</Body>
+        <Muted>{view.status || SCREEN_CAPTURE_BANNER}</Muted>
+        <Muted>{`screen record: ${String(Boolean(view.nativeUx?.screen?.screen_record))} · screenshot share: ${String(Boolean(view.nativeUx?.screen?.screenshot_share))} · live stream: ${String(Boolean(view.nativeUx?.screen?.live_stream))}`}</Muted>
+        <PrimaryButton label="Refuse screen capture" onPress={() => run(() => shell.refuseScreenCapture())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-usb') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-usb']}</Body>
+        <Muted>{view.status || USB_BANNER}</Muted>
+        <Muted>{`usb: ${String(Boolean(view.nativeUx?.usb?.usb))} · accessory: ${String(Boolean(view.nativeUx?.usb?.accessory))} · live serial: ${String(Boolean(view.nativeUx?.usb?.live_serial))}`}</Muted>
+        <PrimaryButton label="Refuse USB" onPress={() => run(() => shell.refuseUsb())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-wifi') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-wifi']}</Body>
+        <Muted>{view.status || WIFI_BANNER}</Muted>
+        <Muted>{`wifi direct: ${String(Boolean(view.nativeUx?.wifi?.wifi_direct))} · hotspot: ${String(Boolean(view.nativeUx?.wifi?.hotspot))} · local radio: ${String(Boolean(view.nativeUx?.wifi?.local_radio))}`}</Muted>
+        <PrimaryButton label="Refuse Wi-Fi Direct" onPress={() => run(() => shell.refuseWifi())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

@@ -1041,6 +1041,31 @@ test('Parish assistance NFC, Bluetooth, and nearby devices stay fail-closed', as
   assert.match(nearbyRefused.error, /nearby devices/);
 });
 
+test('Parish assistance screen capture, USB, and Wi-Fi Direct stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const screen = await shell.openScreenCapture();
+  assert.equal(screen.nativeUx.screen.screen_record, false);
+  const usb = await shell.openUsb();
+  assert.equal(usb.phase, 'empty');
+  const wifi = await shell.openWifi();
+  assert.equal(wifi.nativeUx.wifi.hotspot, false);
+  const screenRefused = await shell.refuseScreenCapture();
+  assert.equal(screenRefused.phase, 'error');
+  assert.match(screenRefused.error, /screen capture/);
+  const usbRefused = await shell.refuseUsb();
+  assert.equal(usbRefused.phase, 'error');
+  assert.match(usbRefused.error, /USB/);
+  const wifiRefused = await shell.refuseWifi();
+  assert.equal(wifiRefused.phase, 'error');
+  assert.match(wifiRefused.error, /Wi-Fi Direct/);
+});
+
 test('Parish assistance family media overlay shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

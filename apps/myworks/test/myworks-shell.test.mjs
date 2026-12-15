@@ -1084,6 +1084,31 @@ test('MyWorks NFC, Bluetooth, and nearby devices stay fail-closed', async () => 
   assert.match(nearbyRefused.error, /nearby devices/);
 });
 
+test('MyWorks screen capture, USB, and Wi-Fi Direct stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const screen = await shell.openScreenCapture();
+  assert.equal(screen.phase, 'empty');
+  const usb = await shell.openUsb();
+  assert.equal(usb.nativeUx.usb.accessory, false);
+  const wifi = await shell.openWifi();
+  assert.equal(wifi.nativeUx.wifi.wifi_direct, false);
+  const screenRefused = await shell.refuseScreenCapture();
+  assert.equal(screenRefused.phase, 'error');
+  assert.match(screenRefused.error, /screen capture/);
+  const usbRefused = await shell.refuseUsb();
+  assert.equal(usbRefused.phase, 'error');
+  assert.match(usbRefused.error, /USB/);
+  const wifiRefused = await shell.refuseWifi();
+  assert.equal(wifiRefused.phase, 'error');
+  assert.match(wifiRefused.error, /Wi-Fi Direct/);
+});
+
 test('MyWorks donate screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

@@ -150,6 +150,12 @@ export default function App() {
             <PrimaryButton label="Refuse NFC" onPress={() => run(() => shell.refuseNfc())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse Bluetooth" onPress={() => run(() => shell.refuseBluetooth())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse nearby devices" onPress={() => run(() => shell.refuseNearby())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Screen capture overlay" onPress={() => run(() => shell.openScreenCapture())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="USB overlay" onPress={() => run(() => shell.openUsb())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Wi-Fi Direct overlay" onPress={() => run(() => shell.openWifi())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse screen capture" onPress={() => run(() => shell.refuseScreenCapture())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse USB" onPress={() => run(() => shell.refuseUsb())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse Wi-Fi Direct" onPress={() => run(() => shell.refuseWifi())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"

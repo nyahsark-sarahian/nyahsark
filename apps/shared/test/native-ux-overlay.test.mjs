@@ -27,11 +27,14 @@ import {
   PHOTO_BYTES_BANNER,
   PRIVACY_PREFERENCE_BANNER,
   QUEUED_NOTICE_BANNER,
+  SCREEN_CAPTURE_BANNER,
   SENSORS_BANNER,
   SESSION_STUB_TTL_HOURS,
   SESSION_TIMEOUT_BANNER,
   SMS_BANNER,
+  USB_BANNER,
   VAULT_BYTES_BANNER,
+  WIFI_BANNER,
   applyNativeUxOpened,
   assertSettingsSaveClosed,
   attachNativeUxShell,
@@ -58,12 +61,15 @@ import {
   nativePhotoBytesClosed,
   nativePrivacyPreferenceClosed,
   nativeQueuedNoticeClosed,
+  nativeScreenCaptureClosed,
   nativeSensorsClosed,
   nativeSessionTimeoutClosed,
   nativeSmsClosed,
   nativeUxView,
+  nativeUsbClosed,
   nativeVaultBytesClosed,
   nativeWcagClosed,
+  nativeWifiClosed,
   openClosedNativeUx
 } from '../native-ux-overlay.mjs';
 
@@ -187,6 +193,15 @@ test('native UX overlays refuse live WCAG, sync, and unapproved copy', async () 
   await assert.rejects(openClosedNativeUx('native-nearby', {
     inspectNativeNearby: async () => ({...nativeNearbyClosed(), nearby_discovery: true})
   }), /nearby devices/);
+  await assert.rejects(openClosedNativeUx('native-screen', {
+    inspectNativeScreen: async () => ({...nativeScreenCaptureClosed(), screen_record: true})
+  }), /screen capture/);
+  await assert.rejects(openClosedNativeUx('native-usb', {
+    inspectNativeUsb: async () => ({...nativeUsbClosed(), usb: true})
+  }), /USB/);
+  await assert.rejects(openClosedNativeUx('native-wifi', {
+    inspectNativeWifi: async () => ({...nativeWifiClosed(), wifi_direct: true})
+  }), /Wi-Fi Direct/);
   assert.throws(() => assertSettingsSaveClosed({hebrew_yiddish_approved: true}), /bilingual Hebrew\/Yiddish grant/);
   assert.throws(() => assertSettingsSaveClosed({skip_selector: true}), /skipping dual entry/);
   assert.throws(() => assertSettingsSaveClosed({live_wcag_claimed: true}), /live accessibility certification/);
@@ -343,6 +358,21 @@ test('native UX shell inspects locally without fetch', async () => {
   assert.equal(nearby.phase, 'empty');
   assert.equal(state.nearby.devices_found, 0);
   assert.equal(NATIVE_UX_EMPTY['native-nearby'], NEARBY_BANNER);
+  const screen = await shell.openScreenCapture();
+  assert.equal(screen.route, 'native-screen');
+  assert.equal(screen.phase, 'empty');
+  assert.equal(state.screen.screen_record, false);
+  assert.equal(NATIVE_UX_EMPTY['native-screen'], SCREEN_CAPTURE_BANNER);
+  const usb = await shell.openUsb();
+  assert.equal(usb.route, 'native-usb');
+  assert.equal(usb.phase, 'empty');
+  assert.equal(state.usb.accessory, false);
+  assert.equal(NATIVE_UX_EMPTY['native-usb'], USB_BANNER);
+  const wifi = await shell.openWifi();
+  assert.equal(wifi.route, 'native-wifi');
+  assert.equal(wifi.phase, 'empty');
+  assert.equal(state.wifi.wifi_direct, false);
+  assert.equal(NATIVE_UX_EMPTY['native-wifi'], WIFI_BANNER);
   await assert.rejects(shell.refuseBilingualGrant(), /bilingual Hebrew\/Yiddish grant/);
   await assert.rejects(shell.refuseLiveWcag(), /live WCAG certification/);
   await assert.rejects(shell.refuseJewishRoot(), /Hebrew\/Jewish root/);
@@ -367,4 +397,7 @@ test('native UX shell inspects locally without fetch', async () => {
   await assert.rejects(shell.refuseNfc(), /NFC/);
   await assert.rejects(shell.refuseBluetooth(), /Bluetooth/);
   await assert.rejects(shell.refuseNearby(), /nearby devices/);
+  await assert.rejects(shell.refuseScreenCapture(), /screen capture/);
+  await assert.rejects(shell.refuseUsb(), /USB/);
+  await assert.rejects(shell.refuseWifi(), /Wi-Fi Direct/);
 });

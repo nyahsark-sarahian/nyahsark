@@ -796,6 +796,7 @@ export function createRosaryShell({session, client} = {}) {
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
         const found = groupInvites.find((item) => item && item.invite_id === created.invite_id) || created;
         selectedGroupInvite = closedInvite(found);
         route = 'group-invite';
@@ -822,6 +823,7 @@ export function createRosaryShell({session, client} = {}) {
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
         const found = groupInvites.find((item) => item && item.invite_id === invite) || accepted;
         selectedGroupInvite = closedInvite(found);
         route = 'group-invite';
@@ -848,6 +850,7 @@ export function createRosaryShell({session, client} = {}) {
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
         const found = groupInvites.find((item) => item && item.invite_id === invite) || declined;
         selectedGroupInvite = closedInvite(found);
         route = 'group-invite';

@@ -1238,6 +1238,31 @@ test('Rosary group invite refuses live email on the write list', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary group invite refuses live email on the saved group', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {invite_id: 'ros-invite-aaaaaaaa', live_email: false, hardware: false, channel: 'IN_APP', status: 'IN_APP_QUEUED'};
+      },
+      async listGroupInvites() {
+        return {items: [], live_email: false, hardware: false};
+      },
+      async getGroup() {
+        return {group_id: 'rosary-group-aaaaaaaa', display_name: 'Local circle', hardware: false, live_email: true};
+      }
+    }
+  });
+  const invited = shell.inviteToGroup('rosary-group-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await invited;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(done.route, 'group');
+});
+
 test('Rosary device pairing refuses hardware on the write', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

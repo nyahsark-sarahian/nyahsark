@@ -584,6 +584,8 @@ test('Parish assistance cart overlay is empty and refuses 0175 paths', async () 
     async refuseCartQuote() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
     async refuseOrderShipment() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
     async refuseStaffOrders() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseOrderOperation() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseAdminArtisanRecognitionConsent() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
     async refuseOpsHealth() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); }
   };
   const shell = createParishAssistanceShell({session, client});
@@ -624,6 +626,12 @@ test('Parish assistance cart overlay is empty and refuses 0175 paths', async () 
   const refuseOps = await shell.refuseOpsHealth();
   assert.equal(refuseOps.phase, 'error');
   assert.match(refuseOps.error, /0158-0176/);
+  const refuseOperation = await shell.refuseOrderOperation();
+  assert.equal(refuseOperation.phase, 'error');
+  assert.match(refuseOperation.error, /0158-0176/);
+  const refuseAdminConsent = await shell.refuseAdminArtisanRecognitionConsent();
+  assert.equal(refuseAdminConsent.phase, 'error');
+  assert.match(refuseAdminConsent.error, /0158-0176/);
 });
 
 test('Parish assistance notices screen refuses live email', async () => {

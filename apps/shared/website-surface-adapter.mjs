@@ -17,6 +17,9 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   orderSupportMessages: '/api/app/orders/support-cases/messages',
   orderConfirmation: '/api/app/orders/confirmation',
   orderShipment: '/api/app/orders/shipment',
+  orderItem: '/api/app/orders/item',
+  orderOperation: '/api/app/orders/operation',
+  orderReturnReviews: '/api/app/orders/return-reviews',
   technologyOfferings: '/api/app/technology-offerings',
   staffOrders: '/api/admin/commerce/staff-orders',
   artisanRecognitions: '/api/app/artisan/recognitions',
@@ -25,6 +28,11 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   artisanPortfolio: '/api/app/artisan/portfolio',
   artisanPortfolioItem: '/api/app/artisan/portfolio/item',
   artisanPortfolioConsent: '/api/app/artisan/portfolio/consent',
+  adminArtisanRecognitions: '/api/admin/artisans/recognitions',
+  adminArtisanRecognitionConsent: '/api/admin/artisans/recognition-consent',
+  adminArtisanPortfolioItems: '/api/admin/artisans/portfolio-items',
+  adminArtisanPortfolioConsent: '/api/admin/artisans/portfolio-consent',
+  adminArtisanPrivacyIncidents: '/api/admin/artisans/privacy-incidents',
   privacyPreferences: '/api/app/privacy/preferences',
   privacyAccessibility: '/api/app/privacy/accessibility',
   privacyRevoke: '/api/app/privacy/preferences/revoke',
@@ -88,6 +96,7 @@ export function websiteOrdersClosed() {
     live_refund: false,
     tracking_invented: false,
     confirmation_sent: false,
+    return_review_processed: false,
     website_slice: '0168-0172'
   };
 }
@@ -198,7 +207,7 @@ export async function openClosedWebsiteSurface(kind, client) {
   }
   if (kind === 'website-orders') {
     const payload = await client.inspectWebsiteOrders();
-    if (payload.live_email || payload.live_refund || payload.tracking_invented || payload.confirmation_sent) {
+    if (payload.live_email || payload.live_refund || payload.tracking_invented || payload.confirmation_sent || payload.return_review_processed) {
       throw new Error('Native app refused website order care.');
     }
     return {route: 'website-orders', payload, empty: !(payload.items && payload.items.length)};
@@ -273,19 +282,28 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     refuseOrderSupport() { return refuse('website-orders', () => client.refuseOrderSupport()); },
     refuseOrderConfirmation() { return refuse('website-orders', () => client.refuseOrderConfirmation()); },
     refuseOrderShipment() { return refuse('website-orders', () => client.refuseOrderShipment()); },
+    refuseOrderItem() { return refuse('website-orders', () => client.refuseOrderItem()); },
+    refuseOrderOperation() { return refuse('website-orders', () => client.refuseOrderOperation()); },
+    refuseOrderReturnReviews() { return refuse('website-orders', () => client.refuseOrderReturnReviews()); },
     refuseStaffOrders() { return refuse('website-orders', () => client.refuseStaffOrders()); },
     openTechnologyOfferings() { return open('technology-offerings'); },
     refuseTechnologyOfferings() { return refuse('technology-offerings', () => client.refuseTechnologyOfferings()); },
     openArtisanRecognition() { return open('artisan-recognition'); },
     refuseArtisanRecognition() { return refuse('artisan-recognition', () => client.refuseArtisanRecognition()); },
     refuseArtisanRecognitionConsent() { return refuse('artisan-recognition', () => client.refuseArtisanRecognitionConsent()); },
+    refuseAdminArtisanRecognitions() { return refuse('artisan-recognition', () => client.refuseAdminArtisanRecognitions()); },
+    refuseAdminArtisanRecognitionConsent() { return refuse('artisan-recognition', () => client.refuseAdminArtisanRecognitionConsent()); },
     openArtisanPortfolio() { return open('artisan-portfolio'); },
     refuseArtisanPortfolio() { return refuse('artisan-portfolio', () => client.refuseArtisanPortfolio()); },
     refuseArtisanPortfolioConsent() { return refuse('artisan-portfolio', () => client.refuseArtisanPortfolioConsent()); },
+    refuseAdminArtisanPortfolioItems() { return refuse('artisan-portfolio', () => client.refuseAdminArtisanPortfolioItems()); },
+    refuseAdminArtisanPortfolioConsent() { return refuse('artisan-portfolio', () => client.refuseAdminArtisanPortfolioConsent()); },
+    refuseAdminArtisanPrivacyIncidents() { return refuse('artisan-portfolio', () => client.refuseAdminArtisanPrivacyIncidents()); },
     openPrivacyHealth() { return open('privacy-health'); },
     refusePrivacyPreferences() { return refuse('privacy-health', () => client.refusePrivacyPreferences()); },
     refuseOpsHealth() { return refuse('privacy-health', () => client.refuseOpsHealth()); },
-    refuseOpsHealthRollback() { return refuse('privacy-health', () => client.refuseOpsHealthRollback()); }
+    refuseOpsHealthRollback() { return refuse('privacy-health', () => client.refuseOpsHealthRollback()); },
+    refuseOpsHealthRollbackGet() { return refuse('privacy-health', () => client.refuseOpsHealthRollbackGet()); }
   };
 }
 
@@ -335,6 +353,19 @@ export function attachWebsiteSurfaceAdapter(json) {
     },
     refuseOrderConfirmation() { return refuseGet(json, WEBSITE_SURFACE_PATHS.orderConfirmation); },
     refuseOrderShipment() { return refuseGet(json, WEBSITE_SURFACE_PATHS.orderShipment); },
+    refuseOrderItem() { return refuseGet(json, WEBSITE_SURFACE_PATHS.orderItem); },
+    refuseOrderOperation({requestId} = {}) {
+      return refusePost(json, WEBSITE_SURFACE_PATHS.orderOperation, {
+        request_id: requestId || 'native-refuse-0167',
+        live_refund: true
+      });
+    },
+    refuseOrderReturnReviews({requestId} = {}) {
+      return refusePost(json, WEBSITE_SURFACE_PATHS.orderReturnReviews, {
+        request_id: requestId || 'native-refuse-return-review',
+        live_refund: true
+      });
+    },
     refuseStaffOrders() { return refuseGet(json, WEBSITE_SURFACE_PATHS.staffOrders); },
     inspectTechnologyOfferings() { return Promise.resolve(technologyOfferingsClosed()); },
     refuseTechnologyOfferings() { return refuseGet(json, WEBSITE_SURFACE_PATHS.technologyOfferings); },
@@ -346,6 +377,13 @@ export function attachWebsiteSurfaceAdapter(json) {
         live_email: true
       });
     },
+    refuseAdminArtisanRecognitions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.adminArtisanRecognitions); },
+    refuseAdminArtisanRecognitionConsent({requestId} = {}) {
+      return refusePost(json, WEBSITE_SURFACE_PATHS.adminArtisanRecognitionConsent, {
+        request_id: requestId || 'native-refuse-0109-admin',
+        live_email: true
+      });
+    },
     inspectArtisanPortfolio() { return Promise.resolve(artisanPortfolioClosed()); },
     refuseArtisanPortfolio() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanPortfolio); },
     refuseArtisanPortfolioConsent({requestId} = {}) {
@@ -354,6 +392,14 @@ export function attachWebsiteSurfaceAdapter(json) {
         live_storage: true
       });
     },
+    refuseAdminArtisanPortfolioItems() { return refuseGet(json, WEBSITE_SURFACE_PATHS.adminArtisanPortfolioItems); },
+    refuseAdminArtisanPortfolioConsent({requestId} = {}) {
+      return refusePost(json, WEBSITE_SURFACE_PATHS.adminArtisanPortfolioConsent, {
+        request_id: requestId || 'native-refuse-0109-admin',
+        live_storage: true
+      });
+    },
+    refuseAdminArtisanPrivacyIncidents() { return refuseGet(json, WEBSITE_SURFACE_PATHS.adminArtisanPrivacyIncidents); },
     inspectPrivacyHealth() { return Promise.resolve(privacyHealthClosed()); },
     refusePrivacyPreferences() { return refuseGet(json, WEBSITE_SURFACE_PATHS.privacyPreferences); },
     refusePrivacyAccessibility() { return refuseGet(json, WEBSITE_SURFACE_PATHS.privacyAccessibility); },
@@ -373,6 +419,7 @@ export function attachWebsiteSurfaceAdapter(json) {
         live_deploy: true
       });
     },
+    refuseOpsHealthRollbackGet() { return refuseGet(json, WEBSITE_SURFACE_PATHS.opsHealthRollback); },
     refuseMemberOrders() { return refuseGet(json, WEBSITE_SURFACE_PATHS.memberOrders); }
   };
 }

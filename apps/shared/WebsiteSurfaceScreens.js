@@ -45,10 +45,13 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
       <>
         <Body>{WEBSITE_SURFACE_EMPTY['website-orders']}</Body>
         <Muted>{view.status}</Muted>
-        <Muted>{`email: ${String(Boolean(view.websiteOrders?.live_email))} · refund: ${String(Boolean(view.websiteOrders?.live_refund))} · tracking invented: ${String(Boolean(view.websiteOrders?.tracking_invented))} · confirmation sent: ${String(Boolean(view.websiteOrders?.confirmation_sent))}`}</Muted>
+        <Muted>{`email: ${String(Boolean(view.websiteOrders?.live_email))} · refund: ${String(Boolean(view.websiteOrders?.live_refund))} · tracking invented: ${String(Boolean(view.websiteOrders?.tracking_invented))} · confirmation sent: ${String(Boolean(view.websiteOrders?.confirmation_sent))} · return review: ${String(Boolean(view.websiteOrders?.return_review_processed))}`}</Muted>
         <PrimaryButton label="Refuse website support case" onPress={() => run(() => shell.refuseOrderSupport())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse website order confirmation" onPress={() => run(() => shell.refuseOrderConfirmation())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse website shipment" onPress={() => run(() => shell.refuseOrderShipment())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website order item" onPress={() => run(() => shell.refuseOrderItem())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website order operation" onPress={() => run(() => shell.refuseOrderOperation())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website return review" onPress={() => run(() => shell.refuseOrderReturnReviews())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse staff order admin" onPress={() => run(() => shell.refuseStaffOrders())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
@@ -73,6 +76,8 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{`ranking public: ${String(Boolean(view.artisanRecognition?.ranking_public))} · live email: ${String(Boolean(view.artisanRecognition?.live_email))}`}</Muted>
         <PrimaryButton label="Refuse artisan recognitions" onPress={() => run(() => shell.refuseArtisanRecognition())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse artisan recognition consent" onPress={() => run(() => shell.refuseArtisanRecognitionConsent())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse artisan recognition admin" onPress={() => run(() => shell.refuseAdminArtisanRecognitions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse artisan recognition admin consent" onPress={() => run(() => shell.refuseAdminArtisanRecognitionConsent())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );
@@ -85,6 +90,9 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{`file uploaded: ${String(Boolean(view.artisanPortfolio?.file_uploaded))} · live storage: ${String(Boolean(view.artisanPortfolio?.live_storage))} · object key: ${String(Boolean(view.artisanPortfolio?.object_key_exposed))}`}</Muted>
         <PrimaryButton label="Refuse artisan portfolio" onPress={() => run(() => shell.refuseArtisanPortfolio())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse artisan portfolio consent" onPress={() => run(() => shell.refuseArtisanPortfolioConsent())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse artisan portfolio admin" onPress={() => run(() => shell.refuseAdminArtisanPortfolioItems())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse artisan portfolio admin consent" onPress={() => run(() => shell.refuseAdminArtisanPortfolioConsent())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse artisan privacy incidents" onPress={() => run(() => shell.refuseAdminArtisanPrivacyIncidents())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );
@@ -98,6 +106,7 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Refuse website privacy preferences" onPress={() => run(() => shell.refusePrivacyPreferences())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse website ops health" onPress={() => run(() => shell.refuseOpsHealth())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse website rollback smoke" onPress={() => run(() => shell.refuseOpsHealthRollback())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website rollback smoke GET" onPress={() => run(() => shell.refuseOpsHealthRollbackGet())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

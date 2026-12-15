@@ -18,6 +18,8 @@ const refused = [
   '/api/app/checkout',
   '/api/app/orders',
   '/api/app/orders/return-reviews',
+  '/api/app/orders/item',
+  '/api/app/orders/operation',
   '/api/app/orders/shipment',
   '/api/app/technology-offerings',
   '/api/catholic/technology-offerings',
@@ -60,6 +62,11 @@ const refused = [
   '/api/app/artisan/portfolio',
   '/api/app/artisan/portfolio/item',
   '/api/app/artisan/portfolio/consent',
+  '/api/admin/artisans/recognitions',
+  '/api/admin/artisans/recognition-consent',
+  '/api/admin/artisans/portfolio-items',
+  '/api/admin/artisans/portfolio-consent',
+  '/api/admin/artisans/privacy-incidents',
   '/api/app/privacy/preferences',
   '/api/app/privacy/accessibility',
   '/api/app/privacy/preferences/revoke',
@@ -105,6 +112,13 @@ test('JSON client never fetches refused website Worker paths', async () => {
   await assert.rejects(client.json('/api/app/ops-health/rollback-smoke', {method: 'POST'}), /0158-0176/);
   await assert.rejects(client.json('/api/app/privacy/accessibility'), /0158-0176/);
   await assert.rejects(client.json('/api/app/orders'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/orders/item'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/orders/operation', {method: 'POST'}), /0158-0176/);
+  await assert.rejects(client.json('/api/app/orders/return-reviews', {method: 'POST'}), /0158-0176/);
+  await assert.rejects(client.json('/api/admin/artisans/recognitions'), /0158-0176/);
+  await assert.rejects(client.json('/api/admin/artisans/portfolio-items'), /0158-0176/);
+  await assert.rejects(client.json('/api/admin/artisans/privacy-incidents'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/ops-health/rollback-smoke'), /0158-0176/);
   assert.equal(fetched, false);
 });
 

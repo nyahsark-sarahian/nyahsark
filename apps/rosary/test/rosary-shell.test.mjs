@@ -619,8 +619,11 @@ test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () 
     async refuseFamilyMedia() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
     async refuseCartReconcile() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
     async refuseOrderSupport() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseOrderItem() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseOrderReturnReviews() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
     async refuseTechnologyOfferings() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
-    async refusePrivacyPreferences() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); }
+    async refusePrivacyPreferences() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseOpsHealthRollbackGet() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); }
   };
   const shell = createRosaryShell({session, client});
   await shell.signIn();
@@ -660,6 +663,15 @@ test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () 
   const refusePrivacy = await shell.refusePrivacyPreferences();
   assert.equal(refusePrivacy.phase, 'error');
   assert.match(refusePrivacy.error, /0158-0176/);
+  const refuseOrderItem = await shell.refuseOrderItem();
+  assert.equal(refuseOrderItem.phase, 'error');
+  assert.match(refuseOrderItem.error, /0158-0176/);
+  const refuseReturn = await shell.refuseOrderReturnReviews();
+  assert.equal(refuseReturn.phase, 'error');
+  assert.match(refuseReturn.error, /0158-0176/);
+  const refuseRollbackGet = await shell.refuseOpsHealthRollbackGet();
+  assert.equal(refuseRollbackGet.phase, 'error');
+  assert.match(refuseRollbackGet.error, /0158-0176/);
 });
 
 test('Rosary live sessions screen shows loading then empty', async () => {

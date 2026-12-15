@@ -566,6 +566,9 @@ test('MyWorks artisan overlay is empty and refuses 0174 paths', async () => {
     async refuseArtisanCatalog() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
     async refuseArtisanRecognition() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
     async refuseArtisanPortfolio() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseAdminArtisanRecognitions() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseAdminArtisanPortfolioItems() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseAdminArtisanPrivacyIncidents() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
     async refuseOpsHealthRollback() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); }
   };
   const shell = createMyWorksShell({session, client});
@@ -606,6 +609,15 @@ test('MyWorks artisan overlay is empty and refuses 0174 paths', async () => {
   const refuseRollback = await shell.refuseOpsHealthRollback();
   assert.equal(refuseRollback.phase, 'error');
   assert.match(refuseRollback.error, /0158-0176/);
+  const refuseAdminRecognition = await shell.refuseAdminArtisanRecognitions();
+  assert.equal(refuseAdminRecognition.phase, 'error');
+  assert.match(refuseAdminRecognition.error, /0158-0176/);
+  const refuseAdminPortfolio = await shell.refuseAdminArtisanPortfolioItems();
+  assert.equal(refuseAdminPortfolio.phase, 'error');
+  assert.match(refuseAdminPortfolio.error, /0158-0176/);
+  const refusePrivacyIncidents = await shell.refuseAdminArtisanPrivacyIncidents();
+  assert.equal(refusePrivacyIncidents.phase, 'error');
+  assert.match(refusePrivacyIncidents.error, /0158-0176/);
 });
 
 test('MyWorks intention screen refuses public privacy', async () => {

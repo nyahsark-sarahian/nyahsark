@@ -120,6 +120,15 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     const refuseStaff = await shell.refuseStaffOrders();
     assert.equal(refuseStaff.phase, 'error');
     assert.match(refuseStaff.error, /0158-0176/);
+    const refuseOrderItem = await shell.refuseOrderItem();
+    assert.equal(refuseOrderItem.phase, 'error');
+    assert.match(refuseOrderItem.error, /0158-0176/);
+    const refuseOrderOperation = await shell.refuseOrderOperation();
+    assert.equal(refuseOrderOperation.phase, 'error');
+    assert.match(refuseOrderOperation.error, /0158-0176/);
+    const refuseReturnReviews = await shell.refuseOrderReturnReviews();
+    assert.equal(refuseReturnReviews.phase, 'error');
+    assert.match(refuseReturnReviews.error, /0158-0176/);
     const tech = await shell.openTechnologyOfferings();
     assert.equal(tech.route, 'technology-offerings');
     assert.equal(tech.phase, 'empty');
@@ -141,6 +150,15 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     const refusePortfolio = await shell.refuseArtisanPortfolio();
     assert.equal(refusePortfolio.phase, 'error');
     assert.match(refusePortfolio.error, /0158-0176/);
+    const refuseAdminRecognition = await shell.refuseAdminArtisanRecognitions();
+    assert.equal(refuseAdminRecognition.phase, 'error');
+    assert.match(refuseAdminRecognition.error, /0158-0176/);
+    const refuseAdminPortfolio = await shell.refuseAdminArtisanPortfolioItems();
+    assert.equal(refuseAdminPortfolio.phase, 'error');
+    assert.match(refuseAdminPortfolio.error, /0158-0176/);
+    const refusePrivacyIncidents = await shell.refuseAdminArtisanPrivacyIncidents();
+    assert.equal(refusePrivacyIncidents.phase, 'error');
+    assert.match(refusePrivacyIncidents.error, /0158-0176/);
     const privacy = await shell.openPrivacyHealth();
     assert.equal(privacy.route, 'privacy-health');
     assert.equal(privacy.phase, 'empty');
@@ -155,6 +173,9 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     const refuseRollback = await shell.refuseOpsHealthRollback();
     assert.equal(refuseRollback.phase, 'error');
     assert.match(refuseRollback.error, /0158-0176/);
+    const refuseRollbackGet = await shell.refuseOpsHealthRollbackGet();
+    assert.equal(refuseRollbackGet.phase, 'error');
+    assert.match(refuseRollbackGet.error, /0158-0176/);
     const listed = await shell.openParish('local-sandbox-listed');
     assert.equal(listed.route, 'parish');
     assert.equal(listed.selectedParish.giving_eligible, false);
@@ -955,6 +976,34 @@ test('Offertory artisan overlay shows loading then empty', async () => {
   assert.equal(done.route, 'artisan-selling');
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /Independent artisan selling is not on this native app/);
+});
+
+test('Offertory leftover origin /api/app and /api/admin refuses show loading then error', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const methods = [
+    'refuseOrderItem',
+    'refuseOrderOperation',
+    'refuseOrderReturnReviews',
+    'refuseAdminArtisanRecognitions',
+    'refuseAdminArtisanRecognitionConsent',
+    'refuseAdminArtisanPortfolioItems',
+    'refuseAdminArtisanPortfolioConsent',
+    'refuseAdminArtisanPrivacyIncidents',
+    'refuseOpsHealthRollbackGet'
+  ];
+  for (const method of methods) {
+    let reject;
+    const promise = new Promise((_, fail) => { reject = fail; });
+    const client = {[method]: () => promise};
+    const shell = createOffertoryShell({client, session});
+    const opened = shell[method]();
+    assert.equal(shell.getView().phase, 'loading', method);
+    reject(new Error('Native apps refuse website Worker paths from 0158-0176.'));
+    const done = await opened;
+    assert.equal(done.phase, 'error', method);
+    assert.match(done.error, /0158-0176/, method);
+  }
 });
 
 test('Offertory 0168-0176 website overlays show loading then empty', async () => {

@@ -78,6 +78,9 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-orders', {
     inspectWebsiteOrders: async () => ({...websiteOrdersClosed(), live_email: true})
   }), /website order care/);
+  await assert.rejects(openClosedWebsiteSurface('website-orders', {
+    inspectWebsiteOrders: async () => ({...websiteOrdersClosed(), return_review_processed: true})
+  }), /website order care/);
   await assert.rejects(openClosedWebsiteSurface('technology-offerings', {
     inspectTechnologyOfferings: async () => ({...technologyOfferingsClosed(), native_apps_listed: true})
   }), /technology offerings/);
@@ -124,12 +127,62 @@ test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse 
   await assert.rejects(client.refuseOpsHealthAlert(), /0158-0176/);
   await assert.rejects(client.refuseOpsHealthRollback(), /0158-0176/);
   await assert.rejects(client.refuseMemberOrders(), /0158-0176/);
+  await assert.rejects(client.refuseOrderItem(), /0158-0176/);
+  await assert.rejects(client.refuseOrderOperation(), /0158-0176/);
+  await assert.rejects(client.refuseOrderReturnReviews(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanRecognitions(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanRecognitionConsent(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanPortfolioItems(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanPortfolioConsent(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanPrivacyIncidents(), /0158-0176/);
+  await assert.rejects(client.refuseOpsHealthRollbackGet(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.equal(WEBSITE_SURFACE_PATHS.orderSupportCase, '/api/app/orders/support-case');
+  assert.equal(WEBSITE_SURFACE_PATHS.orderItem, '/api/app/orders/item');
+  assert.equal(WEBSITE_SURFACE_PATHS.orderOperation, '/api/app/orders/operation');
+  assert.equal(WEBSITE_SURFACE_PATHS.orderReturnReviews, '/api/app/orders/return-reviews');
   assert.equal(WEBSITE_SURFACE_PATHS.artisanRecognitions, '/api/app/artisan/recognitions');
   assert.equal(WEBSITE_SURFACE_PATHS.artisanPortfolio, '/api/app/artisan/portfolio');
+  assert.equal(WEBSITE_SURFACE_PATHS.adminArtisanRecognitions, '/api/admin/artisans/recognitions');
+  assert.equal(WEBSITE_SURFACE_PATHS.adminArtisanPortfolioItems, '/api/admin/artisans/portfolio-items');
+  assert.equal(WEBSITE_SURFACE_PATHS.adminArtisanPrivacyIncidents, '/api/admin/artisans/privacy-incidents');
   assert.equal(WEBSITE_SURFACE_PATHS.privacyPreferences, '/api/app/privacy/preferences');
   assert.equal(WEBSITE_SURFACE_PATHS.privacyAccessibility, '/api/app/privacy/accessibility');
   assert.equal(WEBSITE_SURFACE_PATHS.opsHealthRollback, '/api/app/ops-health/rollback-smoke');
   assert.equal(WEBSITE_SURFACE_PATHS.memberOrders, '/api/app/orders');
+});
+
+test('origin leftover /api/app and /api/admin routes after 0176 refuse before fetch', async () => {
+  const leftover = [
+    WEBSITE_SURFACE_PATHS.orderItem,
+    WEBSITE_SURFACE_PATHS.orderOperation,
+    WEBSITE_SURFACE_PATHS.orderReturnReviews,
+    WEBSITE_SURFACE_PATHS.adminArtisanRecognitions,
+    WEBSITE_SURFACE_PATHS.adminArtisanRecognitionConsent,
+    WEBSITE_SURFACE_PATHS.adminArtisanPortfolioItems,
+    WEBSITE_SURFACE_PATHS.adminArtisanPortfolioConsent,
+    WEBSITE_SURFACE_PATHS.adminArtisanPrivacyIncidents
+  ];
+  const {client, fetched} = adapter();
+  assert.equal(websiteOrdersClosed().return_review_processed, false);
+  await assert.rejects(client.refuseOrderItem(), /0158-0176/);
+  await assert.rejects(client.refuseOrderOperation(), /0158-0176/);
+  await assert.rejects(client.refuseOrderReturnReviews(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanRecognitions(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanRecognitionConsent(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanPortfolioItems(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanPortfolioConsent(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanPrivacyIncidents(), /0158-0176/);
+  await assert.rejects(client.refuseOpsHealthRollbackGet(), /0158-0176/);
+  assert.equal(fetched(), 0);
+  assert.deepEqual(leftover, [
+    '/api/app/orders/item',
+    '/api/app/orders/operation',
+    '/api/app/orders/return-reviews',
+    '/api/admin/artisans/recognitions',
+    '/api/admin/artisans/recognition-consent',
+    '/api/admin/artisans/portfolio-items',
+    '/api/admin/artisans/portfolio-consent',
+    '/api/admin/artisans/privacy-incidents'
+  ]);
 });

@@ -1594,6 +1594,44 @@ export function createRosaryShell({session, client} = {}) {
         : 'Phone-only preview preferences saved locally. No hardware or audio action occurred.';
       return view();
     },
+    async refreshDashboard() {
+      return run(async () => {
+        route = 'home';
+        if (!account?.account_id) {
+          phase = 'empty';
+          status = 'Start a member prayer account first.';
+          return;
+        }
+        const reminderPayload = typeof client.getReminders === 'function' ? await client.getReminders() : reminders;
+        const devicePayload = typeof client.listDevices === 'function' ? await client.listDevices() : {items: devices};
+        const groupPayload = typeof client.listGroups === 'function' ? await client.listGroups() : {items: groups};
+        const openPayload = typeof client.listOpenGroups === 'function' ? await client.listOpenGroups() : {items: openGroups};
+        if (reminderPayload?.live_email || reminderPayload?.delivery_guaranteed) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (devicePayload?.hardware || devicePayload?.lighting || devicePayload?.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (groupPayload?.hardware || openPayload?.hardware) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        reminders = reminderPayload || null;
+        devices = Array.isArray(devicePayload?.items) ? devicePayload.items : [];
+        if (devices.some((item) => item?.hardware || item?.lighting || item?.illuminated)) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        groups = Array.isArray(groupPayload?.items) ? groupPayload.items : [];
+        openGroups = Array.isArray(openPayload?.items) ? openPayload.items : [];
+        if (groups.some((item) => item?.hardware) || openGroups.some((item) => item?.hardware)) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        route = 'home';
+        phase = prayer?.session_id || devices.length || groups.length || openGroups.length || reminders ? 'success' : 'empty';
+        status = prayer?.session_id && prayer.status !== 'COMPLETED'
+          ? `${mystery} prayer is in progress at bead ${prayer.bead_index} of ${TOTAL_BEADS}. Resume to continue.`
+          : 'Member prayer home. Hardware pairing stays unavailable.';
+      });
+    },
     openHome() {
       route = 'home';
       phase = account ? 'success' : 'empty';

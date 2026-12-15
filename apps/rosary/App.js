@@ -78,6 +78,51 @@ export default function App() {
                 accessibilityHint="Open prayer account"
               />
             ) : null}
+            {view.prayer?.session_id ? (
+              <Card
+                title={view.prayer.status === 'COMPLETED' ? 'Last prayer completed' : `${view.mystery} prayer`}
+                meta={`Bead ${view.bead} of ${view.totalBeads}${view.beadGuide?.prayerName ? ` · ${view.beadGuide.prayerName}` : ''} · hardware: false`}
+                onPress={view.canResume ? () => setView({...shell.resumePray()}) : undefined}
+                accessibilityHint="Open the prayer in progress"
+              />
+            ) : null}
+            {(view.devices || []).map((item) => (
+              <Card
+                key={item.device_id}
+                title={item.display_name || item.public_label || item.device_id}
+                meta={`Paired: ${String(Boolean(item.paired))}${item.model_code ? ` · ${item.model_code}` : ''} · hardware claims: refused`}
+                onPress={() => run(() => shell.openDevice(item.device_id))}
+                accessibilityHint="Open recorded lighting-off device"
+              />
+            ))}
+            {view.reminders ? (
+              <Card
+                title={view.reminders.enabled ? 'Reminder enabled' : 'Reminder delivery off'}
+                meta={`Channel: ${view.reminders.channel || 'NONE'} · cadence ${view.reminders.cadence || 'CUSTOM_OFF'}${view.reminders.local_hour == null ? '' : ` · hour ${view.reminders.local_hour}`}${view.reminders.timezone ? ` · ${view.reminders.timezone}` : ''}${view.reminders.quiet_hours_start == null ? '' : ` · quiet hours ${view.reminders.quiet_hours_start}–${view.reminders.quiet_hours_end}`} · guaranteed: false`}
+                onPress={view.reminders.preference_id
+                  ? () => run(() => shell.openReminder(view.reminders.preference_id))
+                  : () => run(() => shell.openReminders())}
+                accessibilityHint="Open recorded reminder preference"
+              />
+            ) : null}
+            {(view.groups || []).map((group) => (
+              <Card
+                key={group.group_id}
+                title={group.display_name}
+                meta={`${group.group_kind} · ${group.role} · hardware: false`}
+                onPress={() => run(() => shell.openGroup(group.group_id))}
+                accessibilityHint="Open prayer group"
+              />
+            ))}
+            {(view.openGroups || []).filter((group) => !(view.groups || []).some((mine) => mine.group_id === group.group_id)).map((group) => (
+              <Card
+                key={group.group_id}
+                title={group.display_name}
+                meta={`${group.group_kind || 'PARISH'} · tap to join`}
+                onPress={() => run(() => shell.joinOpenGroup(group.group_id))}
+                accessibilityHint="Join parish prayer group"
+              />
+            ))}
             {view.mysteries.map((name) => (
               <Card
                 key={name}
@@ -187,7 +232,7 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -276,7 +321,7 @@ export default function App() {
             <PrimaryButton label="Create private group" onPress={() => run(() => shell.createGroup())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Create organization group" onPress={() => run(() => shell.createOrganizationGroup())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Create parish group" onPress={() => run(() => shell.createParishGroup())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -291,7 +336,7 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Prayer group" onPress={() => run(() => shell.openGroup(view.selectedGroup?.group_id))} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -355,7 +400,7 @@ export default function App() {
               </>
             ) : null}
             <PrimaryButton label="All groups" onPress={() => run(() => shell.openGroups())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -383,7 +428,7 @@ export default function App() {
             <PrimaryButton label="Save delivery-off preferences" onPress={() => run(() => shell.saveRemindersOff())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save weekly reminder schedule" onPress={() => run(() => shell.saveWeeklyReminders())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save quiet hours" onPress={() => run(() => shell.saveQuietHours())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -405,7 +450,7 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Reminder preferences" onPress={() => run(() => shell.openReminders())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -427,7 +472,7 @@ export default function App() {
               />
             ))}
             <PrimaryButton label="Create coordinated prayer" onPress={() => run(() => shell.createLiveSession())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -463,7 +508,7 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All coordinated prayer" onPress={() => run(() => shell.openLiveSessions())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -483,7 +528,7 @@ export default function App() {
             <PrimaryButton label="Record lighting-off device" onPress={() => run(() => shell.pairDevice())} />
             <PrimaryButton label="Refuse lighted hardware" onPress={() => run(() => shell.refuseLightingPair())} />
             <PrimaryButton label="Supported matrix" onPress={() => run(() => shell.openCapabilities())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -501,7 +546,7 @@ export default function App() {
               />
             ))}
             <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -523,7 +568,7 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Supported matrix" onPress={() => run(() => shell.openCapabilities())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -538,7 +583,7 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Recorded device" onPress={() => run(() => shell.openDevice(view.selectedDevice?.device_id))} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -597,7 +642,7 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All devices" onPress={() => run(() => shell.openDevices())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -616,7 +661,7 @@ export default function App() {
             ))}
             <PrimaryButton label="Record uncharged memorial handoff" onPress={() => run(() => shell.submitMemorial())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload memorials" onPress={() => run(() => shell.openMemorials())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -638,7 +683,7 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All memorials" onPress={() => run(() => shell.openMemorials())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -657,7 +702,7 @@ export default function App() {
             <PrimaryButton label="Admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save delivery-off settings" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload account settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -702,7 +747,7 @@ export default function App() {
             <PrimaryButton label="Reload admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse rosary module-admin grant" onPress={() => run(() => shell.refuseRosaryAdmin())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -714,7 +759,7 @@ export default function App() {
               <Card title={view.selectedAdminCapability.label || 'Capability'} meta="hardware: false · live email: false" />
             ) : null}
             <PrimaryButton label="Admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -726,7 +771,7 @@ export default function App() {
               <Card title={view.selectedAdminContent.label || 'Content'} meta="hardware: false · live email: false" />
             ) : null}
             <PrimaryButton label="Admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -738,7 +783,7 @@ export default function App() {
               <Card title={view.selectedAdminAudit.label || 'Audit'} meta="hardware: false · live email: false" />
             ) : null}
             <PrimaryButton label="Admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -779,7 +824,7 @@ export default function App() {
               label="Save phone-only preview"
               onPress={() => setView({...shell.savePhonePreview()})}
             />
-            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshDashboard())} />
           </>
         ) : null}
 
@@ -788,14 +833,14 @@ export default function App() {
           run={run}
           shell={shell}
           backLabel="Home"
-          onBack={() => setView({...shell.openHome()})}
+          onBack={() => run(() => shell.refreshDashboard())}
         />
         <NativeUxScreens
           view={view}
           run={run}
           shell={shell}
           backLabel="Home"
-          onBack={() => setView({...shell.openHome()})}
+          onBack={() => run(() => shell.refreshDashboard())}
         />
       </Screen>
     </SafeAreaView>

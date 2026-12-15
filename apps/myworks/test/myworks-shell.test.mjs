@@ -23,7 +23,17 @@ import {
   familyCalendarClosed,
   familyReunionsClosed,
   parishAccessibilityClosed,
+  aiLiteracyClosed,
+  canonLawClosed,
+  ecumenicalResearchClosed,
+  evangelizationReferralsClosed,
+  financialIntegrityClosed,
+  formationJournalClosed,
+  healthcareEthicsClosed,
+  marketplaceListingsClosed,
   passwordChangeClosed,
+  translationProjectsClosed,
+  vocationInquiriesClosed,
   supportToolkitClosed,
   websiteMembersClosed,
   sacramentalRecordsClosed,
@@ -1473,7 +1483,17 @@ test('MyWorks 0168-0176 website overlays show loading then empty', async () => {
     ['inspectFamilyReunions', 'openFamilyReunions', 'website-family-reunions', familyReunionsClosed(), /Family reunions stay on the website Worker/],
     ['inspectFamilyBallots', 'openFamilyBallots', 'website-family-ballots', familyBallotsClosed(), /Family ballots stay on the website Worker/],
     ['inspectWebsiteMembers', 'openWebsiteMembers', 'website-members', websiteMembersClosed(), /Website member records stay on the Worker/],
-    ['inspectPasswordChange', 'openPasswordChange', 'website-password', passwordChangeClosed(), /Password change stays on the website Worker/]
+    ['inspectPasswordChange', 'openPasswordChange', 'website-password', passwordChangeClosed(), /Password change stays on the website Worker/],
+    ['inspectHealthcareEthics', 'openHealthcareEthics', 'website-healthcare', healthcareEthicsClosed(), /Healthcare ethics stays on the website Worker/],
+    ['inspectTranslationProjects', 'openTranslationProjects', 'website-translation', translationProjectsClosed(), /Translation projects stay on the website Worker/],
+    ['inspectFormationJournal', 'openFormationJournal', 'website-formation', formationJournalClosed(), /Formation journal stays on the website Worker/],
+    ['inspectAiLiteracy', 'openAiLiteracy', 'website-ai-literacy', aiLiteracyClosed(), /AI literacy stays on the website Worker/],
+    ['inspectEcumenicalResearch', 'openEcumenicalResearch', 'website-ecumenical', ecumenicalResearchClosed(), /Ecumenical research stays on the website Worker/],
+    ['inspectCanonLaw', 'openCanonLaw', 'website-canon-law', canonLawClosed(), /Canon law research stays on the website Worker/],
+    ['inspectVocationInquiries', 'openVocationInquiries', 'website-vocation', vocationInquiriesClosed(), /Vocation inquiries stay on the website Worker/],
+    ['inspectEvangelization', 'openEvangelization', 'website-evangelization', evangelizationReferralsClosed(), /Evangelization referrals stay on the website Worker/],
+    ['inspectFinancialIntegrity', 'openFinancialIntegrity', 'website-financial', financialIntegrityClosed(), /Financial integrity stays on the website Worker/],
+    ['inspectMarketplaceListings', 'openMarketplaceListings', 'website-marketplace', marketplaceListingsClosed(), /Marketplace listings stay on the website Worker/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();

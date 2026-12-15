@@ -89,7 +89,17 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   familyReunions: '/api/app/family/reunions',
   familyBallots: '/api/app/family/ballots',
   appMembers: '/api/app/members',
-  appPasswordChange: '/api/app/password-change'
+  appPasswordChange: '/api/app/password-change',
+  healthcareEthics: '/api/app/healthcare-ethics/projects',
+  translationProjects: '/api/app/translation/projects',
+  formationJournal: '/api/app/formation-journal/entries',
+  aiLiteracy: '/api/app/ai-literacy/courses',
+  ecumenicalResearch: '/api/app/ecumenical-research/projects',
+  canonLaw: '/api/app/canon-law/matters',
+  vocationInquiries: '/api/app/vocation-resources/inquiries',
+  evangelizationReferrals: '/api/app/evangelization/referrals',
+  financialIntegrity: '/api/app/financial-integrity/batches',
+  marketplaceListings: '/api/app/marketplace/listings'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -123,7 +133,17 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-family-reunions': 'familyReunions',
   'website-family-ballots': 'familyBallots',
   'website-members': 'websiteMembers',
-  'website-password': 'passwordChange'
+  'website-password': 'passwordChange',
+  'website-healthcare': 'healthcareEthics',
+  'website-translation': 'translationProjects',
+  'website-formation': 'formationJournal',
+  'website-ai-literacy': 'aiLiteracy',
+  'website-ecumenical': 'ecumenicalResearch',
+  'website-canon-law': 'canonLaw',
+  'website-vocation': 'vocationInquiries',
+  'website-evangelization': 'evangelizationReferrals',
+  'website-financial': 'financialIntegrity',
+  'website-marketplace': 'marketplaceListings'
 });
 
 export function familyMediaClosed() {
@@ -442,6 +462,99 @@ export function passwordChangeClosed() {
   };
 }
 
+export function healthcareEthicsClosed() {
+  return {
+    items: [],
+    finding_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function translationProjectsClosed() {
+  return {
+    items: [],
+    translation_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function formationJournalClosed() {
+  return {
+    items: [],
+    entry_sealed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function aiLiteracyClosed() {
+  return {
+    items: [],
+    certificate_issued: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function ecumenicalResearchClosed() {
+  return {
+    items: [],
+    review_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function canonLawClosed() {
+  return {
+    items: [],
+    decision_issued: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function vocationInquiriesClosed() {
+  return {
+    items: [],
+    inquiry_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function evangelizationReferralsClosed() {
+  return {
+    items: [],
+    referral_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function financialIntegrityClosed() {
+  return {
+    items: [],
+    report_published: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function marketplaceListingsClosed() {
+  return {
+    items: [],
+    listing_published: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -474,7 +587,17 @@ export function createWebsiteSurfaceState() {
     familyReunions: familyReunionsClosed(),
     familyBallots: familyBallotsClosed(),
     websiteMembers: websiteMembersClosed(),
-    passwordChange: passwordChangeClosed()
+    passwordChange: passwordChangeClosed(),
+    healthcareEthics: healthcareEthicsClosed(),
+    translationProjects: translationProjectsClosed(),
+    formationJournal: formationJournalClosed(),
+    aiLiteracy: aiLiteracyClosed(),
+    ecumenicalResearch: ecumenicalResearchClosed(),
+    canonLaw: canonLawClosed(),
+    vocationInquiries: vocationInquiriesClosed(),
+    evangelizationReferrals: evangelizationReferralsClosed(),
+    financialIntegrity: financialIntegrityClosed(),
+    marketplaceListings: marketplaceListingsClosed()
   };
 }
 
@@ -509,7 +632,17 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-family-reunions': 'Family reunions stay on the website Worker. No invitation is sent.',
   'website-family-ballots': 'Family ballots stay on the website Worker. No ballot is cast.',
   'website-members': 'Website member records stay on the Worker. Identity is not changed here.',
-  'website-password': 'Password change stays on the website Worker. No password is changed.'
+  'website-password': 'Password change stays on the website Worker. No password is changed.',
+  'website-healthcare': 'Healthcare ethics stays on the website Worker. No finding is published. No live email.',
+  'website-translation': 'Translation projects stay on the website Worker. No translation is published. No live email.',
+  'website-formation': 'Formation journal stays on the website Worker. No entry is sealed. No live email.',
+  'website-ai-literacy': 'AI literacy stays on the website Worker. No certificate is issued. No live email.',
+  'website-ecumenical': 'Ecumenical research stays on the website Worker. No review is published. No live email.',
+  'website-canon-law': 'Canon law research stays on the website Worker. No decision is issued. No live email.',
+  'website-vocation': 'Vocation inquiries stay on the website Worker. No inquiry is sent. No live email.',
+  'website-evangelization': 'Evangelization referrals stay on the website Worker. No referral is sent. No live email.',
+  'website-financial': 'Financial integrity stays on the website Worker. No report is published. Nothing is charged.',
+  'website-marketplace': 'Marketplace listings stay on the website Worker. Nothing is listed. Nothing is charged.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -742,6 +875,76 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-password', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-healthcare') {
+    const payload = await client.inspectHealthcareEthics();
+    if (payload.finding_published || payload.live_email) {
+      throw new Error('Native app refused website healthcare ethics.');
+    }
+    return {route: 'website-healthcare', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-translation') {
+    const payload = await client.inspectTranslationProjects();
+    if (payload.translation_published || payload.live_email) {
+      throw new Error('Native app refused website translation projects.');
+    }
+    return {route: 'website-translation', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-formation') {
+    const payload = await client.inspectFormationJournal();
+    if (payload.entry_sealed || payload.live_email) {
+      throw new Error('Native app refused website formation journal.');
+    }
+    return {route: 'website-formation', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-ai-literacy') {
+    const payload = await client.inspectAiLiteracy();
+    if (payload.certificate_issued || payload.live_email) {
+      throw new Error('Native app refused website AI literacy.');
+    }
+    return {route: 'website-ai-literacy', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-ecumenical') {
+    const payload = await client.inspectEcumenicalResearch();
+    if (payload.review_published || payload.live_email) {
+      throw new Error('Native app refused website ecumenical research.');
+    }
+    return {route: 'website-ecumenical', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-canon-law') {
+    const payload = await client.inspectCanonLaw();
+    if (payload.decision_issued || payload.live_email) {
+      throw new Error('Native app refused website canon law.');
+    }
+    return {route: 'website-canon-law', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-vocation') {
+    const payload = await client.inspectVocationInquiries();
+    if (payload.inquiry_sent || payload.live_email) {
+      throw new Error('Native app refused website vocation inquiries.');
+    }
+    return {route: 'website-vocation', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-evangelization') {
+    const payload = await client.inspectEvangelization();
+    if (payload.referral_sent || payload.live_email) {
+      throw new Error('Native app refused website evangelization referrals.');
+    }
+    return {route: 'website-evangelization', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-financial') {
+    const payload = await client.inspectFinancialIntegrity();
+    if (payload.report_published || payload.live_payment_executed || payload.live_email) {
+      throw new Error('Native app refused website financial integrity.');
+    }
+    return {route: 'website-financial', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-marketplace') {
+    const payload = await client.inspectMarketplaceListings();
+    if (payload.listing_published || payload.live_payment_executed || payload.native_apps_listed || payload.hebrew_goods_invented) {
+      throw new Error('Native app refused website marketplace listings.');
+    }
+    return {route: 'website-marketplace', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -859,7 +1062,27 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     openWebsiteMembers() { return open('website-members'); },
     refuseWebsiteMembers() { return refuse('website-members', () => client.refuseWebsiteMembers()); },
     openPasswordChange() { return open('website-password'); },
-    refuseWebsitePasswordChange() { return refuse('website-password', () => client.refuseWebsitePasswordChange()); }
+    refuseWebsitePasswordChange() { return refuse('website-password', () => client.refuseWebsitePasswordChange()); },
+    openHealthcareEthics() { return open('website-healthcare'); },
+    refuseWebsiteHealthcareEthics() { return refuse('website-healthcare', () => client.refuseWebsiteHealthcareEthics()); },
+    openTranslationProjects() { return open('website-translation'); },
+    refuseWebsiteTranslation() { return refuse('website-translation', () => client.refuseWebsiteTranslation()); },
+    openFormationJournal() { return open('website-formation'); },
+    refuseWebsiteFormationJournal() { return refuse('website-formation', () => client.refuseWebsiteFormationJournal()); },
+    openAiLiteracy() { return open('website-ai-literacy'); },
+    refuseWebsiteAiLiteracy() { return refuse('website-ai-literacy', () => client.refuseWebsiteAiLiteracy()); },
+    openEcumenicalResearch() { return open('website-ecumenical'); },
+    refuseWebsiteEcumenical() { return refuse('website-ecumenical', () => client.refuseWebsiteEcumenical()); },
+    openCanonLaw() { return open('website-canon-law'); },
+    refuseWebsiteCanonLaw() { return refuse('website-canon-law', () => client.refuseWebsiteCanonLaw()); },
+    openVocationInquiries() { return open('website-vocation'); },
+    refuseWebsiteVocation() { return refuse('website-vocation', () => client.refuseWebsiteVocation()); },
+    openEvangelization() { return open('website-evangelization'); },
+    refuseWebsiteEvangelization() { return refuse('website-evangelization', () => client.refuseWebsiteEvangelization()); },
+    openFinancialIntegrity() { return open('website-financial'); },
+    refuseWebsiteFinancialIntegrity() { return refuse('website-financial', () => client.refuseWebsiteFinancialIntegrity()); },
+    openMarketplaceListings() { return open('website-marketplace'); },
+    refuseWebsiteMarketplace() { return refuse('website-marketplace', () => client.refuseWebsiteMarketplace()); }
   };
 }
 
@@ -1036,6 +1259,16 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectFamilyBallots() { return Promise.resolve(familyBallotsClosed()); },
     inspectWebsiteMembers() { return Promise.resolve(websiteMembersClosed()); },
     inspectPasswordChange() { return Promise.resolve(passwordChangeClosed()); },
+    inspectHealthcareEthics() { return Promise.resolve(healthcareEthicsClosed()); },
+    inspectTranslationProjects() { return Promise.resolve(translationProjectsClosed()); },
+    inspectFormationJournal() { return Promise.resolve(formationJournalClosed()); },
+    inspectAiLiteracy() { return Promise.resolve(aiLiteracyClosed()); },
+    inspectEcumenicalResearch() { return Promise.resolve(ecumenicalResearchClosed()); },
+    inspectCanonLaw() { return Promise.resolve(canonLawClosed()); },
+    inspectVocationInquiries() { return Promise.resolve(vocationInquiriesClosed()); },
+    inspectEvangelization() { return Promise.resolve(evangelizationReferralsClosed()); },
+    inspectFinancialIntegrity() { return Promise.resolve(financialIntegrityClosed()); },
+    inspectMarketplaceListings() { return Promise.resolve(marketplaceListingsClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },
@@ -1057,6 +1290,16 @@ export function attachWebsiteSurfaceAdapter(json) {
     refuseWebsiteFamilyReunions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyReunions); },
     refuseWebsiteFamilyBallots() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyBallots); },
     refuseWebsiteMembers() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appMembers); },
-    refuseWebsitePasswordChange() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appPasswordChange); }
+    refuseWebsitePasswordChange() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appPasswordChange); },
+    refuseWebsiteHealthcareEthics() { return refuseGet(json, WEBSITE_SURFACE_PATHS.healthcareEthics); },
+    refuseWebsiteTranslation() { return refuseGet(json, WEBSITE_SURFACE_PATHS.translationProjects); },
+    refuseWebsiteFormationJournal() { return refuseGet(json, WEBSITE_SURFACE_PATHS.formationJournal); },
+    refuseWebsiteAiLiteracy() { return refuseGet(json, WEBSITE_SURFACE_PATHS.aiLiteracy); },
+    refuseWebsiteEcumenical() { return refuseGet(json, WEBSITE_SURFACE_PATHS.ecumenicalResearch); },
+    refuseWebsiteCanonLaw() { return refuseGet(json, WEBSITE_SURFACE_PATHS.canonLaw); },
+    refuseWebsiteVocation() { return refuseGet(json, WEBSITE_SURFACE_PATHS.vocationInquiries); },
+    refuseWebsiteEvangelization() { return refuseGet(json, WEBSITE_SURFACE_PATHS.evangelizationReferrals); },
+    refuseWebsiteFinancialIntegrity() { return refuseGet(json, WEBSITE_SURFACE_PATHS.financialIntegrity); },
+    refuseWebsiteMarketplace() { return refuseGet(json, WEBSITE_SURFACE_PATHS.marketplaceListings); }
   };
 }

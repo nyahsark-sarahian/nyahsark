@@ -265,7 +265,17 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
     ['website-family-reunions', `invitation sent: ${String(Boolean(view.familyReunions?.invitation_sent))} · live email: ${String(Boolean(view.familyReunions?.live_email))}`, 'Refuse website family reunions', () => shell.refuseWebsiteFamilyReunions()],
     ['website-family-ballots', `ballot cast: ${String(Boolean(view.familyBallots?.ballot_cast))} · live email: ${String(Boolean(view.familyBallots?.live_email))}`, 'Refuse website family ballots', () => shell.refuseWebsiteFamilyBallots()],
     ['website-members', `identity changed: ${String(Boolean(view.websiteMembers?.identity_changed))} · live email: ${String(Boolean(view.websiteMembers?.live_email))}`, 'Refuse website members', () => shell.refuseWebsiteMembers()],
-    ['website-password', `password changed: ${String(Boolean(view.passwordChange?.password_changed))} · live email: ${String(Boolean(view.passwordChange?.live_email))}`, 'Refuse website password change', () => shell.refuseWebsitePasswordChange()]
+    ['website-password', `password changed: ${String(Boolean(view.passwordChange?.password_changed))} · live email: ${String(Boolean(view.passwordChange?.live_email))}`, 'Refuse website password change', () => shell.refuseWebsitePasswordChange()],
+    ['website-healthcare', `finding published: ${String(Boolean(view.healthcareEthics?.finding_published))} · live email: ${String(Boolean(view.healthcareEthics?.live_email))}`, 'Refuse website healthcare ethics', () => shell.refuseWebsiteHealthcareEthics()],
+    ['website-translation', `translation published: ${String(Boolean(view.translationProjects?.translation_published))} · live email: ${String(Boolean(view.translationProjects?.live_email))}`, 'Refuse website translation', () => shell.refuseWebsiteTranslation()],
+    ['website-formation', `entry sealed: ${String(Boolean(view.formationJournal?.entry_sealed))} · live email: ${String(Boolean(view.formationJournal?.live_email))}`, 'Refuse website formation journal', () => shell.refuseWebsiteFormationJournal()],
+    ['website-ai-literacy', `certificate issued: ${String(Boolean(view.aiLiteracy?.certificate_issued))} · live email: ${String(Boolean(view.aiLiteracy?.live_email))}`, 'Refuse website AI literacy', () => shell.refuseWebsiteAiLiteracy()],
+    ['website-ecumenical', `review published: ${String(Boolean(view.ecumenicalResearch?.review_published))} · live email: ${String(Boolean(view.ecumenicalResearch?.live_email))}`, 'Refuse website ecumenical research', () => shell.refuseWebsiteEcumenical()],
+    ['website-canon-law', `decision issued: ${String(Boolean(view.canonLaw?.decision_issued))} · live email: ${String(Boolean(view.canonLaw?.live_email))}`, 'Refuse website canon law', () => shell.refuseWebsiteCanonLaw()],
+    ['website-vocation', `inquiry sent: ${String(Boolean(view.vocationInquiries?.inquiry_sent))} · live email: ${String(Boolean(view.vocationInquiries?.live_email))}`, 'Refuse website vocation inquiries', () => shell.refuseWebsiteVocation()],
+    ['website-evangelization', `referral sent: ${String(Boolean(view.evangelizationReferrals?.referral_sent))} · live email: ${String(Boolean(view.evangelizationReferrals?.live_email))}`, 'Refuse website evangelization', () => shell.refuseWebsiteEvangelization()],
+    ['website-financial', `report published: ${String(Boolean(view.financialIntegrity?.report_published))} · charged: ${String(Boolean(view.financialIntegrity?.live_payment_executed))}`, 'Refuse website financial integrity', () => shell.refuseWebsiteFinancialIntegrity()],
+    ['website-marketplace', `listed: ${String(Boolean(view.marketplaceListings?.listing_published))} · charged: ${String(Boolean(view.marketplaceListings?.live_payment_executed))} · native listed: ${String(Boolean(view.marketplaceListings?.native_apps_listed))}`, 'Refuse website marketplace', () => shell.refuseWebsiteMarketplace()]
   ];
   for (const [route, detail, refuseLabel, refuse] of closedInspects) {
     if (view.route !== route) continue;
@@ -317,6 +327,16 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect family ballots" onPress={() => run(() => shell.openFamilyBallots())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect website members" onPress={() => run(() => shell.openWebsiteMembers())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect password change" onPress={() => run(() => shell.openPasswordChange())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect healthcare ethics" onPress={() => run(() => shell.openHealthcareEthics())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect translation projects" onPress={() => run(() => shell.openTranslationProjects())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect formation journal" onPress={() => run(() => shell.openFormationJournal())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect AI literacy" onPress={() => run(() => shell.openAiLiteracy())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect ecumenical research" onPress={() => run(() => shell.openEcumenicalResearch())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect canon law" onPress={() => run(() => shell.openCanonLaw())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect vocation inquiries" onPress={() => run(() => shell.openVocationInquiries())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect evangelization referrals" onPress={() => run(() => shell.openEvangelization())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect financial integrity" onPress={() => run(() => shell.openFinancialIntegrity())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect marketplace listings" onPress={() => run(() => shell.openMarketplaceListings())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

@@ -105,6 +105,18 @@ import {
   familyCommentsClosed,
   financialReportsClosed,
   ociaInquiriesClosed,
+  adorationSubstitutesClosed,
+  aiLessonsClosed,
+  appointmentFindingsClosed,
+  archiveRightsTermsClosed,
+  artisanModulesClosed,
+  canonSourcesClosed,
+  clergyTasksClosed,
+  contractorAvailabilitiesClosed,
+  disabilityResourcesClosed,
+  familyProposalsClosed,
+  formationProgressClosed,
+  vaultApprovalsClosed,
   familyPeopleClosed,
   vaultDocumentsClosed,
   familyTimelinesClosed,
@@ -545,6 +557,42 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-ocia-inquiries', {
     inspectOciaInquiries: async () => ({...ociaInquiriesClosed(), inquiry_sent: true})
   }), /OCIA inquiries./);
+  await assert.rejects(openClosedWebsiteSurface('website-adoration-substitutes', {
+    inspectAdorationSubstitutes: async () => ({...adorationSubstitutesClosed(), substitute_booked: true})
+  }), /adoration substitutes./);
+  await assert.rejects(openClosedWebsiteSurface('website-ai-lessons', {
+    inspectAiLessons: async () => ({...aiLessonsClosed(), certificate_issued: true})
+  }), /AI literacy lessons./);
+  await assert.rejects(openClosedWebsiteSurface('website-appointment-findings', {
+    inspectAppointmentFindings: async () => ({...appointmentFindingsClosed(), finding_published: true})
+  }), /appointment findings./);
+  await assert.rejects(openClosedWebsiteSurface('website-archive-terms', {
+    inspectArchiveRightsTerms: async () => ({...archiveRightsTermsClosed(), term_accepted: true})
+  }), /archive-rights terms./);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-modules', {
+    inspectArtisanModules: async () => ({...artisanModulesClosed(), module_published: true})
+  }), /artisan skill modules./);
+  await assert.rejects(openClosedWebsiteSurface('website-canon-sources', {
+    inspectCanonSources: async () => ({...canonSourcesClosed(), source_published: true})
+  }), /canon law sources./);
+  await assert.rejects(openClosedWebsiteSurface('website-clergy-tasks', {
+    inspectClergyTasks: async () => ({...clergyTasksClosed(), task_sent: true})
+  }), /clergy tasks./);
+  await assert.rejects(openClosedWebsiteSurface('website-contractor-availability', {
+    inspectContractorAvailabilities: async () => ({...contractorAvailabilitiesClosed(), availability_published: true})
+  }), /contractor availability./);
+  await assert.rejects(openClosedWebsiteSurface('website-disability-resources', {
+    inspectDisabilityResources: async () => ({...disabilityResourcesClosed(), resource_sent: true})
+  }), /disability resources./);
+  await assert.rejects(openClosedWebsiteSurface('website-family-proposals', {
+    inspectFamilyProposals: async () => ({...familyProposalsClosed(), proposal_sent: true})
+  }), /family proposals./);
+  await assert.rejects(openClosedWebsiteSurface('website-formation-progress', {
+    inspectFormationProgress: async () => ({...formationProgressClosed(), progress_published: true})
+  }), /formation progress./);
+  await assert.rejects(openClosedWebsiteSurface('website-vault-approvals', {
+    inspectVaultApprovals: async () => ({...vaultApprovalsClosed(), approval_sent: true})
+  }), /vault approvals./);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -793,6 +841,23 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await client.inspectFamilyComments()).comment_published, false);
   assert.equal((await client.inspectFinancialReports()).report_published, false);
   assert.equal((await client.inspectOciaInquiries()).inquiry_sent, false);
+  assert.equal((await client.inspectAdorationSubstitutes()).substitute_booked, false);
+  assert.equal((await client.inspectAiLessons()).certificate_issued, false);
+  assert.equal((await client.inspectAppointmentFindings()).finding_published, false);
+  assert.equal((await client.inspectArchiveRightsTerms()).term_accepted, false);
+  assert.equal((await client.inspectArtisanModules()).module_published, false);
+  assert.equal((await client.inspectCanonSources()).source_published, false);
+  assert.equal((await client.inspectClergyTasks()).task_sent, false);
+  assert.equal((await client.inspectContractorAvailabilities()).availability_published, false);
+  assert.equal((await client.inspectDisabilityResources()).resource_sent, false);
+  assert.equal((await client.inspectFamilyProposals()).proposal_sent, false);
+  assert.equal((await client.inspectFormationProgress()).progress_published, false);
+  assert.equal((await client.inspectVaultApprovals()).approval_sent, false);
+  assert.equal((await client.inspectArchiveRightsTerms()).file_bytes_stored, 0);
+  assert.equal((await client.inspectVaultApprovals()).bytes_downloaded, false);
+  assert.equal((await client.inspectContractorAvailabilities()).kyc_executed, false);
+  assert.equal((await client.inspectContractorAvailabilities()).native_apps_listed, false);
+  assert.equal((await client.inspectDisabilityResources()).accommodation_promised, false);
   assert.equal((await client.inspectArchiveRightsLicenses()).file_bytes_stored, 0);
   assert.equal((await client.inspectAssistanceReferrals()).aid_promised, false);
   assert.equal((await client.inspectCharityInquiries()).donation_executed, false);
@@ -907,6 +972,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await openClosedWebsiteSurface('website-family-comments', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-financial-reports', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ocia-inquiries', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-adoration-substitutes', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-ai-lessons', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-appointment-findings', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-archive-terms', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-modules', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-canon-sources', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-clergy-tasks', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-contractor-availability', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-disability-resources', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-proposals', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-formation-progress', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-vault-approvals', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);
@@ -1028,6 +1105,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   await assert.rejects(client.refuseWebsiteFamilyComments(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteFinancialReports(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteOciaInquiries(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAdorationSubstitutes(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAiLessons(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAppointmentFindings(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArchiveTerms(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanModules(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCanonSources(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteClergyTasks(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteContractorAvailabilities(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteDisabilityResources(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyProposals(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFormationProgress(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVaultApprovals(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.deepEqual(leftover, [
     '/api/app/offertory/saved-parishes',

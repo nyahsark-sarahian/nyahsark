@@ -44,6 +44,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | MyWorks public opportunities | `POST /api/admin/myworks/opportunities/publish-public\|withdraw-public`, `GET /api/myworks/opportunities`, `GET /api/myworks/opportunities/:slug` | LOCAL_TESTED (0163) |
 | Catholic customer return reviews | `GET /api/app/orders/item`, `POST /api/app/orders/return-reviews`, `GET /api/app/orders/operation`, `POST /api/admin/commerce/customer-orders`, `GET /api/admin/commerce/return-reviews`, `POST …/decide` | LOCAL_TESTED (0167) |
 | Catholic member support thread | `GET /api/app/orders/support-case`, `POST /api/app/orders/support-cases`, `POST /api/app/orders/support-cases/messages`, `GET /api/admin/commerce/support-cases`, `GET …/item`, `POST …/resolve` | LOCAL_TESTED (0168) |
+| Catholic technology offerings | `GET /api/catholic/technology-offerings`, `GET /api/app/technology-offerings`, `POST\|GET /api/admin/commerce/technology-offerings` | LOCAL_TESTED (0169) |
 
 ### Rosary reminder delivery (0149)
 
@@ -137,6 +138,15 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - Member `POST /api/app/orders/support-cases/messages` body: `request_id`, `order_ref`, `body_summary`; closed/resolved → 409
 - Admin `GET /api/admin/commerce/support-cases`; `GET …/item?case_id=`; staff `POST …/messages`; `POST …/resolve` body: `request_id`, `case_id`, `resolution_note?`; `execute_refund:true` → 400
 - Public unauthenticated GET `/api/orders/support-cases` remains the shipment-proof contract and stays edge-closed without member session
+
+### Catholic technology offerings (0169)
+
+- Owner `POST /api/admin/commerce/technology-offerings` body: `request_id`, `slug`, `title`, `summary`, `href`, `concept_code`, `availability` (`LIVE_LOCAL|DEPENDENCY_GATED`)
+- `LIVE_LOCAL` requires concept `04|05|06|07|09|10|26` and a same-origin path that is not Offertory/Rosary/Parish Assistance/MyWorks
+- `DEPENDENCY_GATED` records native `GATED-01|02|03|08` with `live_presented:false`
+- Hebrew `storefront_key` → 403; `live_email_sent` / `live_payment_executed` true → 400
+- Public `GET /api/catholic/technology-offerings` returns only `LIVE_LOCAL` items; `native_apps_listed:false`; extra query → 404
+- `/api/hebrew/technology-offerings` is not a live Jewish technology catalog
 
 ## Fixture package for Codex
 

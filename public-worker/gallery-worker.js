@@ -144,6 +144,11 @@ const PUBLIC_SERVICE_ROUTES = Object.freeze({
     expectedScope: 'HEBREW_JEWISH',
     contract: 'list-shell'
   }),
+  'GET /api/catholic/technology-offerings': Object.freeze({
+    queryKeys: Object.freeze([]),
+    expectedScope: 'CATHOLIC_CHRISTIAN',
+    contract: 'technology-offerings'
+  }),
   'GET /api/myworks/opportunities': Object.freeze({
     queryKeys: Object.freeze(['work_category', 'limit']),
     contract: 'opportunity-list'
@@ -499,6 +504,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/support-case': ['GET'],
       '/api/app/orders/support-cases': ['POST'],
       '/api/app/orders/support-cases/messages': ['POST'],
+      '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
       '/api/app/offertory/saved-parishes/remove': ['POST'],
@@ -2053,6 +2059,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       : null;
   }
   if (url.pathname === '/api/app/orders/support-cases' || url.pathname === '/api/app/orders/support-cases/messages') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/technology-offerings') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/vault/document') {

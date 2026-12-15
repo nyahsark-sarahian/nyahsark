@@ -822,6 +822,7 @@ import {
   getCatholicMemberSupportCase,
   openCatholicMemberSupportCase
 } from './storefront-order-support-service.js';
+import {listCatholicTechnologyOfferings} from './storefront-technology-offering-service.js';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const MEMBER_PATHS = new Set([
@@ -878,6 +879,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/support-case',
   '/api/app/orders/support-cases',
   '/api/app/orders/support-cases/messages',
+  '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
   '/api/app/family/invitation',
@@ -1455,6 +1457,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/support-case',
   '/api/app/orders/support-cases',
   '/api/app/orders/support-cases/messages',
+  '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
   '/api/app/cart/lines',
@@ -2983,6 +2986,13 @@ async function dispatchMember(request, env, url) {
       executeRefund: body.execute_refund
     }, {subject: principal.subject});
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/technology-offerings') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listCatholicTechnologyOfferings(env.DB), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/invitations') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

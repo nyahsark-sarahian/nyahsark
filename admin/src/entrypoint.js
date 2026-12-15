@@ -159,6 +159,7 @@ import reconciliationReadinessSchema from '../migrations/0165_reconciliation_rea
 import sensitiveDataReadinessSchema from '../migrations/0166_sensitive_data_reconciliation_readiness.sql';
 import customerReturnReviewSchema from '../migrations/0167_commerce_customer_return_reviews.sql';
 import customerSupportThreadSchema from '../migrations/0168_commerce_member_support_thread.sql';
+import technologyOfferingSchema from '../migrations/0169_commerce_technology_offerings.sql';
 import {handleMemberAppRequest} from './member-identity-http.js';
 import {memberAppEnvironment} from './member-managed-auth.js';
 import {expireAbandonedStorefrontCarts} from './storefront-cart-retention-service.js';
@@ -244,6 +245,10 @@ import {
   publishStorefrontListShell,
   withdrawStorefrontListShell
 } from './storefront-list-shell-service.js';
+import {
+  listCatholicTechnologyOfferings,
+  publishCatholicTechnologyOffering
+} from './storefront-technology-offering-service.js';
 import {
   getMyWorksOpportunityPublic,
   listMyWorksOpportunityPublic,
@@ -1386,7 +1391,8 @@ async function ready(env) {
         reconciliationReadinessSchema,
         sensitiveDataReadinessSchema,
         customerReturnReviewSchema,
-        customerSupportThreadSchema
+        customerSupportThreadSchema,
+        technologyOfferingSchema
       );
       await ensureAdminPasswordResetSchema(env.DB, adminPasswordResetSchema, schemaReadinessProof);
       const calibration = calibrationMode(env);
@@ -2494,6 +2500,15 @@ async function publicApi(request, env, url) {
     return publicJson(await getStorefrontListShell(env.DB, listShellGet[1]), 200, {
       'X-Storefront-Scope': scope.storefront_key
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/catholic/technology-offerings') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    return publicJson(await listCatholicTechnologyOfferings(env.DB), 200, {
+      'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/hebrew/technology-offerings') {
+    throw new HttpError(403, 'Hebrew/Jewish technology offerings are not available');
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/opportunities') {
     const allowed = new Set(['work_category', 'limit']);
@@ -12364,6 +12379,40 @@ async function adminApi(request, env, url) {
       liveEmailSent: body.live_email_sent,
       executeRefund: body.execute_refund,
       liveRefundExecuted: body.live_refund_executed
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/admin/commerce/technology-offerings') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    return json(await listCatholicTechnologyOfferings(env.DB, {
+      includeGated: true,
+      storefrontKey: 'CATHOLIC_CHRISTIAN'
+    }));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/commerce/technology-offerings') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Technology offering body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'slug', 'title', 'summary', 'href', 'concept_code', 'availability',
+      'storefront_key', 'live_email_sent', 'live_payment_executed'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Technology offering field is not allowed');
+    const result = await publishCatholicTechnologyOffering(env.DB, {
+      requestId: body.request_id,
+      slug: body.slug,
+      title: body.title,
+      summary: body.summary,
+      href: body.href,
+      conceptCode: body.concept_code,
+      availability: body.availability,
+      storefrontKey: body.storefront_key,
+      liveEmailSent: body.live_email_sent,
+      livePaymentExecuted: body.live_payment_executed
     }, {
       subject: identity.subject,
       ownerSubject: env.SARAH_AUTH_SUB

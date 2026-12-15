@@ -153,6 +153,18 @@ import {
   curialMattersClosed,
   disabilityAppealsClosed,
   ecumenicalReviewsClosed,
+  appointmentRequirementSetsClosed,
+  appointmentTransitionsClosed,
+  archiveChecksClosed,
+  archiveMessagesClosed,
+  verificationInconsistenciesClosed,
+  artisanSkillProgressClosed,
+  artisanSupportMessagesClosed,
+  assistanceDecisionsClosed,
+  disabilityProfilesClosed,
+  evangelizationContactsClosed,
+  factReviewsClosed,
+  familyHouseholdMembersClosed,
   familyPeopleClosed,
   vaultDocumentsClosed,
   familyTimelinesClosed,
@@ -737,6 +749,42 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-ecumenical-reviews', {
     inspectEcumenicalReviews: async () => ({...ecumenicalReviewsClosed(), review_published: true})
   }), /ecumenical reviews./);
+  await assert.rejects(openClosedWebsiteSurface('website-appointment-requirements', {
+    inspectAppointmentRequirementSets: async () => ({...appointmentRequirementSetsClosed(), requirement_published: true})
+  }), /appointment requirement sets./);
+  await assert.rejects(openClosedWebsiteSurface('website-appointment-transitions', {
+    inspectAppointmentTransitions: async () => ({...appointmentTransitionsClosed(), transition_recorded: true})
+  }), /appointment transitions./);
+  await assert.rejects(openClosedWebsiteSurface('website-archive-checks', {
+    inspectArchiveChecks: async () => ({...archiveChecksClosed(), check_recorded: true})
+  }), /archive-rights checks./);
+  await assert.rejects(openClosedWebsiteSurface('website-archive-messages', {
+    inspectArchiveMessages: async () => ({...archiveMessagesClosed(), message_sent: true})
+  }), /archive-rights messages./);
+  await assert.rejects(openClosedWebsiteSurface('website-verification-gaps', {
+    inspectVerificationInconsistencies: async () => ({...verificationInconsistenciesClosed(), finding_published: true})
+  }), /archive verification gaps./);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-progress', {
+    inspectArtisanSkillProgress: async () => ({...artisanSkillProgressClosed(), progress_published: true})
+  }), /artisan skill progress./);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-support-messages', {
+    inspectArtisanSupportMessages: async () => ({...artisanSupportMessagesClosed(), message_sent: true})
+  }), /artisan support messages./);
+  await assert.rejects(openClosedWebsiteSurface('website-assistance-decisions', {
+    inspectAssistanceDecisions: async () => ({...assistanceDecisionsClosed(), decision_issued: true})
+  }), /assistance decisions./);
+  await assert.rejects(openClosedWebsiteSurface('website-disability-profiles', {
+    inspectDisabilityProfiles: async () => ({...disabilityProfilesClosed(), profile_published: true})
+  }), /disability profiles./);
+  await assert.rejects(openClosedWebsiteSurface('website-evangelization-contacts', {
+    inspectEvangelizationContacts: async () => ({...evangelizationContactsClosed(), contact_sent: true})
+  }), /evangelization contacts./);
+  await assert.rejects(openClosedWebsiteSurface('website-fact-reviews', {
+    inspectFactReviews: async () => ({...factReviewsClosed(), verdict_published: true})
+  }), /fact-checker reviews./);
+  await assert.rejects(openClosedWebsiteSurface('website-family-members', {
+    inspectFamilyHouseholdMembers: async () => ({...familyHouseholdMembersClosed(), membership_changed: true})
+  }), /family household members./);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -1033,6 +1081,23 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await client.inspectCurialMatters()).matter_published, false);
   assert.equal((await client.inspectDisabilityAppeals()).appeal_sent, false);
   assert.equal((await client.inspectEcumenicalReviews()).review_published, false);
+  assert.equal((await client.inspectAppointmentRequirementSets()).requirement_published, false);
+  assert.equal((await client.inspectAppointmentTransitions()).transition_recorded, false);
+  assert.equal((await client.inspectArchiveChecks()).check_recorded, false);
+  assert.equal((await client.inspectArchiveMessages()).message_sent, false);
+  assert.equal((await client.inspectVerificationInconsistencies()).finding_published, false);
+  assert.equal((await client.inspectArtisanSkillProgress()).progress_published, false);
+  assert.equal((await client.inspectArtisanSupportMessages()).message_sent, false);
+  assert.equal((await client.inspectAssistanceDecisions()).decision_issued, false);
+  assert.equal((await client.inspectDisabilityProfiles()).profile_published, false);
+  assert.equal((await client.inspectEvangelizationContacts()).contact_sent, false);
+  assert.equal((await client.inspectFactReviews()).verdict_published, false);
+  assert.equal((await client.inspectFamilyHouseholdMembers()).membership_changed, false);
+  assert.equal((await client.inspectArchiveChecks()).file_bytes_stored, 0);
+  assert.equal((await client.inspectArchiveMessages()).bytes_downloaded, false);
+  assert.equal((await client.inspectVerificationInconsistencies()).upload_accepted, false);
+  assert.equal((await client.inspectAssistanceDecisions()).aid_promised, false);
+  assert.equal((await client.inspectDisabilityProfiles()).accommodation_promised, false);
   assert.equal((await client.inspectAccessibilityCaptions()).file_bytes_stored, 0);
   assert.equal((await client.inspectAccessibilityCaptions()).live_wcag_claimed, false);
   assert.equal((await client.inspectAiAttempts()).certificate_issued, false);
@@ -1216,6 +1281,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await openClosedWebsiteSurface('website-curial-matters', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-disability-appeals', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ecumenical-reviews', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-appointment-requirements', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-appointment-transitions', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-archive-checks', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-archive-messages', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-verification-gaps', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-progress', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-support-messages', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-assistance-decisions', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-disability-profiles', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-evangelization-contacts', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-fact-reviews', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-members', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);
@@ -1385,6 +1462,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   await assert.rejects(client.refuseWebsiteCurialMatters(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteDisabilityAppeals(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteEcumenicalReviews(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAppointmentRequirements(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAppointmentTransitions(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArchiveChecks(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArchiveMessages(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVerificationGaps(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanProgress(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanSupportMessages(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAssistanceDecisions(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteDisabilityProfiles(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteEvangelizationContacts(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFactReviews(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyMembers(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.deepEqual(leftover, [
     '/api/app/offertory/saved-parishes',

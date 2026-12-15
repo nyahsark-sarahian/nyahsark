@@ -227,7 +227,19 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   contractorCustomizations: '/api/app/contractor/customizations',
   curialMatters: '/api/app/curial-drafting/matters',
   disabilityAppeals: '/api/app/disability-accommodation/appeals',
-  ecumenicalReviews: '/api/app/ecumenical-research/reviews'
+  ecumenicalReviews: '/api/app/ecumenical-research/reviews',
+  appointmentRequirementSets: '/api/app/appointment-dossiers/requirement-sets',
+  appointmentTransitions: '/api/app/appointment-dossiers/transitions',
+  archiveChecks: '/api/app/archive-rights/checks',
+  archiveMessages: '/api/app/archive-rights/messages',
+  verificationInconsistencies: '/api/app/archive-verification/inconsistencies',
+  artisanSkillProgress: '/api/app/artisan/skills/progress',
+  artisanSupportMessages: '/api/app/artisan/support-messages',
+  assistanceDecisions: '/api/app/assistance-triage/decisions',
+  disabilityProfiles: '/api/app/disability-accommodation/profiles',
+  evangelizationContacts: '/api/app/evangelization/contacts',
+  factReviews: '/api/app/fact-checker/reviews',
+  familyHouseholdMembers: '/api/app/family/household/members'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -399,7 +411,19 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-contractor-customizations': 'contractorCustomizations',
   'website-curial-matters': 'curialMatters',
   'website-disability-appeals': 'disabilityAppeals',
-  'website-ecumenical-reviews': 'ecumenicalReviews'
+  'website-ecumenical-reviews': 'ecumenicalReviews',
+  'website-appointment-requirements': 'appointmentRequirementSets',
+  'website-appointment-transitions': 'appointmentTransitions',
+  'website-archive-checks': 'archiveChecks',
+  'website-archive-messages': 'archiveMessages',
+  'website-verification-gaps': 'verificationInconsistencies',
+  'website-artisan-progress': 'artisanSkillProgress',
+  'website-artisan-support-messages': 'artisanSupportMessages',
+  'website-assistance-decisions': 'assistanceDecisions',
+  'website-disability-profiles': 'disabilityProfiles',
+  'website-evangelization-contacts': 'evangelizationContacts',
+  'website-fact-reviews': 'factReviews',
+  'website-family-members': 'familyHouseholdMembers'
 });
 
 export function familyMediaClosed() {
@@ -2034,6 +2058,125 @@ export function ecumenicalReviewsClosed() {
   };
 }
 
+export function appointmentRequirementSetsClosed() {
+  return {
+    items: [],
+    requirement_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function appointmentTransitionsClosed() {
+  return {
+    items: [],
+    transition_recorded: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function archiveChecksClosed() {
+  return {
+    items: [],
+    check_recorded: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function archiveMessagesClosed() {
+  return {
+    items: [],
+    message_sent: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function verificationInconsistenciesClosed() {
+  return {
+    items: [],
+    finding_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function artisanSkillProgressClosed() {
+  return {
+    items: [],
+    progress_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function artisanSupportMessagesClosed() {
+  return {
+    items: [],
+    message_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function assistanceDecisionsClosed() {
+  return {
+    items: [],
+    decision_issued: false,
+    aid_promised: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function disabilityProfilesClosed() {
+  return {
+    items: [],
+    profile_published: false,
+    accommodation_promised: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function evangelizationContactsClosed() {
+  return {
+    items: [],
+    contact_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function factReviewsClosed() {
+  return {
+    items: [],
+    verdict_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyHouseholdMembersClosed() {
+  return {
+    items: [],
+    membership_changed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -2204,7 +2347,19 @@ export function createWebsiteSurfaceState() {
     contractorCustomizations: contractorCustomizationsClosed(),
     curialMatters: curialMattersClosed(),
     disabilityAppeals: disabilityAppealsClosed(),
-    ecumenicalReviews: ecumenicalReviewsClosed()
+    ecumenicalReviews: ecumenicalReviewsClosed(),
+    appointmentRequirementSets: appointmentRequirementSetsClosed(),
+    appointmentTransitions: appointmentTransitionsClosed(),
+    archiveChecks: archiveChecksClosed(),
+    archiveMessages: archiveMessagesClosed(),
+    verificationInconsistencies: verificationInconsistenciesClosed(),
+    artisanSkillProgress: artisanSkillProgressClosed(),
+    artisanSupportMessages: artisanSupportMessagesClosed(),
+    assistanceDecisions: assistanceDecisionsClosed(),
+    disabilityProfiles: disabilityProfilesClosed(),
+    evangelizationContacts: evangelizationContactsClosed(),
+    factReviews: factReviewsClosed(),
+    familyHouseholdMembers: familyHouseholdMembersClosed()
   };
 }
 
@@ -2377,7 +2532,19 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-contractor-customizations': 'Contractor customizations stay on the website Worker. Nothing is published. No live identity check.',
   'website-curial-matters': 'Curial matters stay on the website Worker. No matter is published.',
   'website-disability-appeals': 'Disability appeals stay on the website Worker. No appeal is sent. No accommodation is promised.',
-  'website-ecumenical-reviews': 'Ecumenical reviews stay on the website Worker. No review is published.'
+  'website-ecumenical-reviews': 'Ecumenical reviews stay on the website Worker. No review is published.',
+  'website-appointment-requirements': 'Appointment requirement sets stay on the website Worker. No requirement is published.',
+  'website-appointment-transitions': 'Appointment transitions stay on the website Worker. No transition is recorded.',
+  'website-archive-checks': 'Archive-rights checks stay on the website Worker. No file bytes. No check is recorded.',
+  'website-archive-messages': 'Archive-rights messages stay on the website Worker. No file bytes. No message is sent.',
+  'website-verification-gaps': 'Archive verification gaps stay on the website Worker. No file bytes. No finding is published.',
+  'website-artisan-progress': 'Artisan skill progress stays on the website Worker. No progress is published.',
+  'website-artisan-support-messages': 'Artisan support messages stay on the website Worker. No message is sent.',
+  'website-assistance-decisions': 'Assistance decisions stay on the website Worker. No decision is issued. No aid is promised.',
+  'website-disability-profiles': 'Disability profiles stay on the website Worker. No profile is published. No accommodation is promised.',
+  'website-evangelization-contacts': 'Evangelization contacts stay on the website Worker. No contact is sent.',
+  'website-fact-reviews': 'Fact-checker reviews stay on the website Worker. No verdict is published.',
+  'website-family-members': 'Family household members stay on the website Worker. No membership is changed.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -3576,6 +3743,90 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-ecumenical-reviews', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-appointment-requirements') {
+    const payload = await client.inspectAppointmentRequirementSets();
+    if (payload.requirement_published || payload.live_email) {
+      throw new Error('Native app refused website appointment requirement sets.');
+    }
+    return {route: 'website-appointment-requirements', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-appointment-transitions') {
+    const payload = await client.inspectAppointmentTransitions();
+    if (payload.transition_recorded || payload.live_email) {
+      throw new Error('Native app refused website appointment transitions.');
+    }
+    return {route: 'website-appointment-transitions', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-archive-checks') {
+    const payload = await client.inspectArchiveChecks();
+    if (payload.check_recorded || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    return {route: 'website-archive-checks', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-archive-messages') {
+    const payload = await client.inspectArchiveMessages();
+    if (payload.message_sent || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    return {route: 'website-archive-messages', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-verification-gaps') {
+    const payload = await client.inspectVerificationInconsistencies();
+    if (payload.finding_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
+      throw new Error('Native app refused website archive verification gaps.');
+    }
+    return {route: 'website-verification-gaps', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-artisan-progress') {
+    const payload = await client.inspectArtisanSkillProgress();
+    if (payload.progress_published || payload.live_email) {
+      throw new Error('Native app refused website artisan skill progress.');
+    }
+    return {route: 'website-artisan-progress', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-artisan-support-messages') {
+    const payload = await client.inspectArtisanSupportMessages();
+    if (payload.message_sent || payload.live_email) {
+      throw new Error('Native app refused website artisan support messages.');
+    }
+    return {route: 'website-artisan-support-messages', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-assistance-decisions') {
+    const payload = await client.inspectAssistanceDecisions();
+    if (payload.decision_issued || payload.aid_promised || payload.live_email) {
+      throw new Error('Native app refused website assistance decisions.');
+    }
+    return {route: 'website-assistance-decisions', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-disability-profiles') {
+    const payload = await client.inspectDisabilityProfiles();
+    if (payload.profile_published || payload.accommodation_promised || payload.live_email) {
+      throw new Error('Native app refused website disability profiles.');
+    }
+    return {route: 'website-disability-profiles', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-evangelization-contacts') {
+    const payload = await client.inspectEvangelizationContacts();
+    if (payload.contact_sent || payload.live_email) {
+      throw new Error('Native app refused website evangelization contacts.');
+    }
+    return {route: 'website-evangelization-contacts', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-fact-reviews') {
+    const payload = await client.inspectFactReviews();
+    if (payload.verdict_published || payload.live_email) {
+      throw new Error('Native app refused website fact-checker reviews.');
+    }
+    return {route: 'website-fact-reviews', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-members') {
+    const payload = await client.inspectFamilyHouseholdMembers();
+    if (payload.membership_changed || payload.live_email) {
+      throw new Error('Native app refused website family household members.');
+    }
+    return {route: 'website-family-members', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -3970,6 +4221,30 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     refuseWebsiteDisabilityAppeals() { return refuse('website-disability-appeals', () => client.refuseWebsiteDisabilityAppeals()); },
     openEcumenicalReviews() { return open('website-ecumenical-reviews'); },
     refuseWebsiteEcumenicalReviews() { return refuse('website-ecumenical-reviews', () => client.refuseWebsiteEcumenicalReviews()); },
+    openAppointmentRequirementSets() { return open('website-appointment-requirements'); },
+    refuseWebsiteAppointmentRequirements() { return refuse('website-appointment-requirements', () => client.refuseWebsiteAppointmentRequirements()); },
+    openAppointmentTransitions() { return open('website-appointment-transitions'); },
+    refuseWebsiteAppointmentTransitions() { return refuse('website-appointment-transitions', () => client.refuseWebsiteAppointmentTransitions()); },
+    openArchiveChecks() { return open('website-archive-checks'); },
+    refuseWebsiteArchiveChecks() { return refuse('website-archive-checks', () => client.refuseWebsiteArchiveChecks()); },
+    openArchiveMessages() { return open('website-archive-messages'); },
+    refuseWebsiteArchiveMessages() { return refuse('website-archive-messages', () => client.refuseWebsiteArchiveMessages()); },
+    openVerificationInconsistencies() { return open('website-verification-gaps'); },
+    refuseWebsiteVerificationGaps() { return refuse('website-verification-gaps', () => client.refuseWebsiteVerificationGaps()); },
+    openArtisanSkillProgress() { return open('website-artisan-progress'); },
+    refuseWebsiteArtisanProgress() { return refuse('website-artisan-progress', () => client.refuseWebsiteArtisanProgress()); },
+    openArtisanSupportMessages() { return open('website-artisan-support-messages'); },
+    refuseWebsiteArtisanSupportMessages() { return refuse('website-artisan-support-messages', () => client.refuseWebsiteArtisanSupportMessages()); },
+    openAssistanceDecisions() { return open('website-assistance-decisions'); },
+    refuseWebsiteAssistanceDecisions() { return refuse('website-assistance-decisions', () => client.refuseWebsiteAssistanceDecisions()); },
+    openDisabilityProfiles() { return open('website-disability-profiles'); },
+    refuseWebsiteDisabilityProfiles() { return refuse('website-disability-profiles', () => client.refuseWebsiteDisabilityProfiles()); },
+    openEvangelizationContacts() { return open('website-evangelization-contacts'); },
+    refuseWebsiteEvangelizationContacts() { return refuse('website-evangelization-contacts', () => client.refuseWebsiteEvangelizationContacts()); },
+    openFactReviews() { return open('website-fact-reviews'); },
+    refuseWebsiteFactReviews() { return refuse('website-fact-reviews', () => client.refuseWebsiteFactReviews()); },
+    openFamilyHouseholdMembers() { return open('website-family-members'); },
+    refuseWebsiteFamilyMembers() { return refuse('website-family-members', () => client.refuseWebsiteFamilyMembers()); },
   };
 }
 
@@ -4284,6 +4559,18 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectCurialMatters() { return Promise.resolve(curialMattersClosed()); },
     inspectDisabilityAppeals() { return Promise.resolve(disabilityAppealsClosed()); },
     inspectEcumenicalReviews() { return Promise.resolve(ecumenicalReviewsClosed()); },
+    inspectAppointmentRequirementSets() { return Promise.resolve(appointmentRequirementSetsClosed()); },
+    inspectAppointmentTransitions() { return Promise.resolve(appointmentTransitionsClosed()); },
+    inspectArchiveChecks() { return Promise.resolve(archiveChecksClosed()); },
+    inspectArchiveMessages() { return Promise.resolve(archiveMessagesClosed()); },
+    inspectVerificationInconsistencies() { return Promise.resolve(verificationInconsistenciesClosed()); },
+    inspectArtisanSkillProgress() { return Promise.resolve(artisanSkillProgressClosed()); },
+    inspectArtisanSupportMessages() { return Promise.resolve(artisanSupportMessagesClosed()); },
+    inspectAssistanceDecisions() { return Promise.resolve(assistanceDecisionsClosed()); },
+    inspectDisabilityProfiles() { return Promise.resolve(disabilityProfilesClosed()); },
+    inspectEvangelizationContacts() { return Promise.resolve(evangelizationContactsClosed()); },
+    inspectFactReviews() { return Promise.resolve(factReviewsClosed()); },
+    inspectFamilyHouseholdMembers() { return Promise.resolve(familyHouseholdMembersClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },
@@ -4444,5 +4731,17 @@ export function attachWebsiteSurfaceAdapter(json) {
     refuseWebsiteCurialMatters() { return refuseGet(json, WEBSITE_SURFACE_PATHS.curialMatters); },
     refuseWebsiteDisabilityAppeals() { return refuseGet(json, WEBSITE_SURFACE_PATHS.disabilityAppeals); },
     refuseWebsiteEcumenicalReviews() { return refuseGet(json, WEBSITE_SURFACE_PATHS.ecumenicalReviews); },
+    refuseWebsiteAppointmentRequirements() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appointmentRequirementSets); },
+    refuseWebsiteAppointmentTransitions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appointmentTransitions); },
+    refuseWebsiteArchiveChecks() { return refuseGet(json, WEBSITE_SURFACE_PATHS.archiveChecks); },
+    refuseWebsiteArchiveMessages() { return refuseGet(json, WEBSITE_SURFACE_PATHS.archiveMessages); },
+    refuseWebsiteVerificationGaps() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verificationInconsistencies); },
+    refuseWebsiteArtisanProgress() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanSkillProgress); },
+    refuseWebsiteArtisanSupportMessages() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanSupportMessages); },
+    refuseWebsiteAssistanceDecisions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.assistanceDecisions); },
+    refuseWebsiteDisabilityProfiles() { return refuseGet(json, WEBSITE_SURFACE_PATHS.disabilityProfiles); },
+    refuseWebsiteEvangelizationContacts() { return refuseGet(json, WEBSITE_SURFACE_PATHS.evangelizationContacts); },
+    refuseWebsiteFactReviews() { return refuseGet(json, WEBSITE_SURFACE_PATHS.factReviews); },
+    refuseWebsiteFamilyMembers() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyHouseholdMembers); },
   };
 }

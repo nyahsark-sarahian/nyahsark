@@ -2255,6 +2255,53 @@ test('Parish assignment, appointment, and status saves show loading then error',
   assert.equal(openedEvent.selectedStatusEvent.aid_promised, false);
 });
 
+test('Parish assistance appointment cancel refuses a live request', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let requestReads = 0;
+  let appointmentReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        requestReads += 1;
+        if (requestReads === 1) {
+          return {request_id: 'req-aaaaaaaa', status: 'OPEN', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+        }
+        return {request_id: 'req-aaaaaaaa', status: 'OPEN', live_email: true, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        appointmentReads += 1;
+        return {
+          appointment_id: 'apt-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          assignment_id: 'asg-aaaaaaaa',
+          contact_mode: 'IN_PERSON',
+          state: 'PROPOSED',
+          starts_at: 1900000000,
+          live_email: false,
+          aid_promised: false,
+          emergency: false
+        };
+      },
+      async cancelAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  await shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  const before = appointmentReads;
+  const cancelled = shell.cancelAppointment();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(appointmentReads, before);
+});
+
 test('Parish assistance assignment save refuses live email on the queue', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

@@ -84,6 +84,13 @@ export function createParishAssistanceShell({session, client} = {}) {
     return queuePayload;
   }
 
+  function assertAppointmentClosed(row) {
+    if (row?.live_email || row?.aid_promised || row?.emergency) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    return row;
+  }
+
   function assertRequestListClosed(mine) {
     if (mine?.live_email || mine?.emergency || mine?.aid_promised) {
       throw new Error('Parish assistance app refused live email.');
@@ -916,15 +923,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           endsAt,
           contactMode: mode
         });
-        if (created.live_email || created.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        assertAppointmentClosed(created);
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
-        appointment = await client.getAppointment(created.appointment_id);
-        if (appointment.live_email || appointment.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        appointment = assertAppointmentClosed(await client.getAppointment(created.appointment_id));
         route = 'appointment';
         phase = 'success';
         status = mode === 'VIDEO'
@@ -971,15 +973,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           endsAt,
           contactMode: appointmentMode || appointment?.contact_mode || 'IN_PERSON'
         });
-        if (created.live_email || created.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        assertAppointmentClosed(created);
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
-        appointment = await client.getAppointment(created.appointment_id);
-        if (appointment.live_email || appointment.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        appointment = assertAppointmentClosed(await client.getAppointment(created.appointment_id));
         route = 'appointment';
         phase = 'success';
         status = `${appointment.contact_mode} appointment rescheduled as ${appointment.state}. No live email.`;
@@ -1022,15 +1019,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           requestId: newRequestId('pas'),
           appointmentId
         });
-        if (confirmed.live_email || confirmed.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        assertAppointmentClosed(confirmed);
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
-        appointment = await client.getAppointment(appointmentId);
-        if (appointment.live_email || appointment.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        appointment = assertAppointmentClosed(await client.getAppointment(appointmentId));
         route = 'appointment';
         phase = 'success';
         status = 'Appointment confirmed in-app. No live email.';
@@ -1046,14 +1038,12 @@ export function createParishAssistanceShell({session, client} = {}) {
           requestId: newRequestId('pas'),
           appointmentId
         });
-        if (cancelled.live_email || cancelled.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
+        assertAppointmentClosed(cancelled);
+        if (assistanceRequestId) {
+          selected = await client.getRequest(assistanceRequestId);
+          assertRequestClosed(selected);
         }
-        if (assistanceRequestId) selected = await client.getRequest(assistanceRequestId);
-        appointment = await client.getAppointment(appointmentId);
-        if (appointment.live_email || appointment.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        appointment = assertAppointmentClosed(await client.getAppointment(appointmentId));
         route = 'appointment';
         phase = 'success';
         status = `${appointment.contact_mode} appointment is ${appointment.state}. No live email.`;

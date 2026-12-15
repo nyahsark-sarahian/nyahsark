@@ -888,7 +888,11 @@ function withProviderSupport(item) {
   return {
     ...item,
     giving_eligible: givingEligible,
-    provider_supported: country === 'US' && givingEligible
+    provider_supported: country === 'US' && givingEligible,
+    catholic_only: true,
+    jewish_service: false,
+    merchandise_checkout: false,
+    faith_scope: 'CATHOLIC'
   };
 }
 
@@ -1004,6 +1008,9 @@ async function handleOffertory(DB, request, url, stores = {}) {
     });
     return json({
       ...payload,
+      catholic_only: true,
+      jewish_service: false,
+      merchandise_checkout: false,
       items: (payload.items || []).map(withProviderSupport)
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
@@ -1237,6 +1244,14 @@ async function handleOffertory(DB, request, url, stores = {}) {
       payments_processed: false,
       charged: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/merchandise') {
+    memberActor(request);
+    throw new HttpError(400, 'Offertory is Catholic only. Merchandise checkout is refused.');
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/jewish-service') {
+    memberActor(request);
+    throw new HttpError(400, 'Offertory is Catholic only. Jewish service is refused.');
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/travel-gifts') {
     memberActor(request);

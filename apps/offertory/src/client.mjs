@@ -70,6 +70,24 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
         })
       });
     },
+    refuseMerchandise({requestId}) {
+      return json('/api/offertory/merchandise', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          merchandise_checkout: true
+        })
+      });
+    },
+    refuseJewishService({requestId}) {
+      return json('/api/offertory/jewish-service', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          jewish_service: true
+        })
+      });
+    },
     cancelPost({requestId, postId}) {
       return json(`/api/offertory/posts/${encodeURIComponent(postId)}/cancel`, {
         method: 'POST',

@@ -53,6 +53,15 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     assert.equal(directory.phase, 'success');
     assert.ok(directory.parishes.length >= 1);
     assert.ok(directory.parishes.some((item) => item.public_slug === 'local-sandbox-listed' && item.giving_eligible === false));
+    assert.equal(directory.parishes[0].catholic_only, true);
+    assert.equal(directory.parishes[0].jewish_service, false);
+    assert.equal(directory.parishes[0].merchandise_checkout, false);
+    const merch = await shell.refuseMerchandise();
+    assert.equal(merch.phase, 'error');
+    assert.match(merch.error, /merchandise/i);
+    const jewish = await shell.refuseJewishService();
+    assert.equal(jewish.phase, 'error');
+    assert.match(jewish.error, /jewish service/i);
     const listed = await shell.openParish('local-sandbox-listed');
     assert.equal(listed.route, 'parish');
     assert.equal(listed.selectedParish.giving_eligible, false);

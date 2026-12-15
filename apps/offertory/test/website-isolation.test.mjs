@@ -122,6 +122,10 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Submit on behalf of another person/);
   assert.match(app, /submitPastoralOnBehalf/);
   assert.match(app, /Travel parishes/);
+  assert.match(app, /Refuse merchandise checkout/);
+  assert.match(app, /refuseMerchandise/);
+  assert.match(app, /Refuse Jewish Offertory service/);
+  assert.match(app, /refuseJewishService/);
   assert.match(app, /Save as travel parish/);
   assert.match(app, /Record uncharged campaign pledge/);
   assert.match(app, /Save PRIVATE preferences/);

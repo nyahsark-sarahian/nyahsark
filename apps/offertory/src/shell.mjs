@@ -1559,6 +1559,18 @@ export function createOffertoryShell({client, session} = {}) {
           : 'No verified parish is listed for that country yet.';
       });
     },
+    async refuseMerchandise() {
+      return run(async () => {
+        route = 'directory';
+        await client.refuseMerchandise({requestId: newRequestId('ofr')});
+      });
+    },
+    async refuseJewishService() {
+      return run(async () => {
+        route = 'directory';
+        await client.refuseJewishService({requestId: newRequestId('ofr')});
+      });
+    },
     async refuseTravelGive() {
       return run(async () => {
         route = 'travel';

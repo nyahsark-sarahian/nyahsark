@@ -8,8 +8,14 @@ import {
   artisanPortfolioClosed,
   artisanRecognitionClosed,
   leftoverWebsiteClosed,
+  assistanceTriageClosed,
+  disabilityAccommodationClosed,
+  ethicsProjectsClosed,
+  factCheckerClosed,
   ociaPlansClosed,
   privacyHealthClosed,
+  sacramentalSchedulingClosed,
+  supportToolkitClosed,
   sacramentalRecordsClosed,
   safeguardingClosed,
   technologyOfferingsClosed,
@@ -1127,7 +1133,13 @@ test('Offertory 0168-0176 website overlays show loading then empty', async () =>
     ['inspectVerifiedChecks', 'openVerifiedChecks', 'website-verified', verifiedChecksClosed(), /Verified checks stay on the website Worker/],
     ['inspectSacramentalRecords', 'openSacramentalRecords', 'website-sacramental', sacramentalRecordsClosed(), /Sacramental record requests stay on the website Worker/],
     ['inspectTribunalCases', 'openTribunalCases', 'website-tribunal', tribunalCasesClosed(), /Tribunal cases stay on the website Worker/],
-    ['inspectOciaPlans', 'openOciaPlans', 'website-ocia', ociaPlansClosed(), /OCIA plans stay on the website Worker/]
+    ['inspectOciaPlans', 'openOciaPlans', 'website-ocia', ociaPlansClosed(), /OCIA plans stay on the website Worker/],
+    ['inspectSacramentalScheduling', 'openSacramentalScheduling', 'website-scheduling', sacramentalSchedulingClosed(), /Sacramental scheduling stays on the website Worker/],
+    ['inspectFactChecker', 'openFactChecker', 'website-fact-checker', factCheckerClosed(), /Fact-checker claims stay on the website Worker/],
+    ['inspectEthicsProjects', 'openEthicsProjects', 'website-ethics', ethicsProjectsClosed(), /Ethics projects stay on the website Worker/],
+    ['inspectAssistanceTriage', 'openAssistanceTriage', 'website-triage', assistanceTriageClosed(), /Assistance triage stays on the website Worker/],
+    ['inspectDisabilityAccommodation', 'openDisabilityAccommodation', 'website-disability', disabilityAccommodationClosed(), /Disability accommodation stays on the website Worker/],
+    ['inspectSupportToolkit', 'openSupportToolkit', 'website-support', supportToolkitClosed(), /Support toolkit requests stay on the website Worker/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();

@@ -183,6 +183,78 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
       </>
     );
   }
+  if (view.route === 'website-scheduling') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-scheduling']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`offering booked: ${String(Boolean(view.sacramentalScheduling?.offering_booked))} · live email: ${String(Boolean(view.sacramentalScheduling?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website sacramental scheduling" onPress={() => run(() => shell.refuseWebsiteSacramentalScheduling())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'website-fact-checker') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-fact-checker']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`verdict published: ${String(Boolean(view.factChecker?.verdict_published))} · live email: ${String(Boolean(view.factChecker?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website fact-checker" onPress={() => run(() => shell.refuseWebsiteFactChecker())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'website-ethics') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-ethics']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`comparison published: ${String(Boolean(view.ethicsProjects?.comparison_published))} · live email: ${String(Boolean(view.ethicsProjects?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website ethics" onPress={() => run(() => shell.refuseWebsiteEthics())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'website-triage') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-triage']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`aid promised: ${String(Boolean(view.assistanceTriage?.aid_promised))} · dispatch: ${String(Boolean(view.assistanceTriage?.dispatch))} · live email: ${String(Boolean(view.assistanceTriage?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website assistance triage" onPress={() => run(() => shell.refuseWebsiteAssistanceTriage())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'website-disability') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-disability']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`accommodation promised: ${String(Boolean(view.disabilityAccommodation?.accommodation_promised))} · live email: ${String(Boolean(view.disabilityAccommodation?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website disability accommodation" onPress={() => run(() => shell.refuseWebsiteDisability())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'website-support') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-support']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`request sent: ${String(Boolean(view.supportToolkit?.request_sent))} · live email: ${String(Boolean(view.supportToolkit?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website support toolkit" onPress={() => run(() => shell.refuseWebsiteSupportToolkit())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
   if (view.route === 'leftover-website') {
     return (
       <>
@@ -204,6 +276,12 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect sacramental records" onPress={() => run(() => shell.openSacramentalRecords())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect tribunal cases" onPress={() => run(() => shell.openTribunalCases())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect OCIA plans" onPress={() => run(() => shell.openOciaPlans())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect sacramental scheduling" onPress={() => run(() => shell.openSacramentalScheduling())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect fact-checker claims" onPress={() => run(() => shell.openFactChecker())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect ethics projects" onPress={() => run(() => shell.openEthicsProjects())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect assistance triage" onPress={() => run(() => shell.openAssistanceTriage())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect disability accommodation" onPress={() => run(() => shell.openDisabilityAccommodation())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect support toolkit" onPress={() => run(() => shell.openSupportToolkit())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

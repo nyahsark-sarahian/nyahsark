@@ -107,7 +107,13 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-verified': 'verifiedChecks',
   'website-sacramental': 'sacramentalRecords',
   'website-tribunal': 'tribunalCases',
-  'website-ocia': 'ociaPlans'
+  'website-ocia': 'ociaPlans',
+  'website-scheduling': 'sacramentalScheduling',
+  'website-fact-checker': 'factChecker',
+  'website-ethics': 'ethicsProjects',
+  'website-triage': 'assistanceTriage',
+  'website-disability': 'disabilityAccommodation',
+  'website-support': 'supportToolkit'
 });
 
 export function familyMediaClosed() {
@@ -276,6 +282,61 @@ export function ociaPlansClosed() {
   };
 }
 
+export function sacramentalSchedulingClosed() {
+  return {
+    items: [],
+    offering_booked: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function factCheckerClosed() {
+  return {
+    items: [],
+    verdict_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function ethicsProjectsClosed() {
+  return {
+    items: [],
+    comparison_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function assistanceTriageClosed() {
+  return {
+    items: [],
+    aid_promised: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function disabilityAccommodationClosed() {
+  return {
+    items: [],
+    accommodation_promised: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function supportToolkitClosed() {
+  return {
+    items: [],
+    request_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -292,7 +353,13 @@ export function createWebsiteSurfaceState() {
     verifiedChecks: verifiedChecksClosed(),
     sacramentalRecords: sacramentalRecordsClosed(),
     tribunalCases: tribunalCasesClosed(),
-    ociaPlans: ociaPlansClosed()
+    ociaPlans: ociaPlansClosed(),
+    sacramentalScheduling: sacramentalSchedulingClosed(),
+    factChecker: factCheckerClosed(),
+    ethicsProjects: ethicsProjectsClosed(),
+    assistanceTriage: assistanceTriageClosed(),
+    disabilityAccommodation: disabilityAccommodationClosed(),
+    supportToolkit: supportToolkitClosed()
   };
 }
 
@@ -311,7 +378,13 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-verified': 'Verified checks stay on the website Worker. No live identity check. No KYC.',
   'website-sacramental': 'Sacramental record requests stay on the website Worker. No record is released.',
   'website-tribunal': 'Tribunal cases stay on the website Worker. No live filing. No live email.',
-  'website-ocia': 'OCIA plans stay on the website Worker. No inquiry is sent. No live email.'
+  'website-ocia': 'OCIA plans stay on the website Worker. No inquiry is sent. No live email.',
+  'website-scheduling': 'Sacramental scheduling stays on the website Worker. No offering is booked. No live email.',
+  'website-fact-checker': 'Fact-checker claims stay on the website Worker. No verdict is published. No live email.',
+  'website-ethics': 'Ethics projects stay on the website Worker. No comparison is published. No live email.',
+  'website-triage': 'Assistance triage stays on the website Worker. No aid is promised. Nothing is dispatched.',
+  'website-disability': 'Disability accommodation stays on the website Worker. No accommodation is promised. No live email.',
+  'website-support': 'Support toolkit requests stay on the website Worker. No request is sent. No live email.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -432,6 +505,48 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-ocia', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-scheduling') {
+    const payload = await client.inspectSacramentalScheduling();
+    if (payload.offering_booked || payload.live_email) {
+      throw new Error('Native app refused website sacramental scheduling.');
+    }
+    return {route: 'website-scheduling', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-fact-checker') {
+    const payload = await client.inspectFactChecker();
+    if (payload.verdict_published || payload.live_email) {
+      throw new Error('Native app refused website fact-checker claims.');
+    }
+    return {route: 'website-fact-checker', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-ethics') {
+    const payload = await client.inspectEthicsProjects();
+    if (payload.comparison_published || payload.live_email) {
+      throw new Error('Native app refused website ethics projects.');
+    }
+    return {route: 'website-ethics', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-triage') {
+    const payload = await client.inspectAssistanceTriage();
+    if (payload.aid_promised || payload.dispatch || payload.live_email) {
+      throw new Error('Native app refused website assistance triage.');
+    }
+    return {route: 'website-triage', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-disability') {
+    const payload = await client.inspectDisabilityAccommodation();
+    if (payload.accommodation_promised || payload.live_email) {
+      throw new Error('Native app refused website disability accommodation.');
+    }
+    return {route: 'website-disability', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-support') {
+    const payload = await client.inspectSupportToolkit();
+    if (payload.request_sent || payload.live_email) {
+      throw new Error('Native app refused website support toolkit.');
+    }
+    return {route: 'website-support', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -517,7 +632,19 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     openTribunalCases() { return open('website-tribunal'); },
     refuseWebsiteTribunal() { return refuse('website-tribunal', () => client.refuseWebsiteTribunal()); },
     openOciaPlans() { return open('website-ocia'); },
-    refuseWebsiteOcia() { return refuse('website-ocia', () => client.refuseWebsiteOcia()); }
+    refuseWebsiteOcia() { return refuse('website-ocia', () => client.refuseWebsiteOcia()); },
+    openSacramentalScheduling() { return open('website-scheduling'); },
+    refuseWebsiteSacramentalScheduling() { return refuse('website-scheduling', () => client.refuseWebsiteSacramentalScheduling()); },
+    openFactChecker() { return open('website-fact-checker'); },
+    refuseWebsiteFactChecker() { return refuse('website-fact-checker', () => client.refuseWebsiteFactChecker()); },
+    openEthicsProjects() { return open('website-ethics'); },
+    refuseWebsiteEthics() { return refuse('website-ethics', () => client.refuseWebsiteEthics()); },
+    openAssistanceTriage() { return open('website-triage'); },
+    refuseWebsiteAssistanceTriage() { return refuse('website-triage', () => client.refuseWebsiteAssistanceTriage()); },
+    openDisabilityAccommodation() { return open('website-disability'); },
+    refuseWebsiteDisability() { return refuse('website-disability', () => client.refuseWebsiteDisability()); },
+    openSupportToolkit() { return open('website-support'); },
+    refuseWebsiteSupportToolkit() { return refuse('website-support', () => client.refuseWebsiteSupportToolkit()); }
   };
 }
 
@@ -678,6 +805,12 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectSacramentalRecords() { return Promise.resolve(sacramentalRecordsClosed()); },
     inspectTribunalCases() { return Promise.resolve(tribunalCasesClosed()); },
     inspectOciaPlans() { return Promise.resolve(ociaPlansClosed()); },
+    inspectSacramentalScheduling() { return Promise.resolve(sacramentalSchedulingClosed()); },
+    inspectFactChecker() { return Promise.resolve(factCheckerClosed()); },
+    inspectEthicsProjects() { return Promise.resolve(ethicsProjectsClosed()); },
+    inspectAssistanceTriage() { return Promise.resolve(assistanceTriageClosed()); },
+    inspectDisabilityAccommodation() { return Promise.resolve(disabilityAccommodationClosed()); },
+    inspectSupportToolkit() { return Promise.resolve(supportToolkitClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },

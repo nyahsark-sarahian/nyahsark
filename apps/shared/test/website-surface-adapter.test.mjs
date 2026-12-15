@@ -10,7 +10,13 @@ import {
   cartControlsClosed,
   familyMediaClosed,
   leftoverWebsiteClosed,
+  assistanceTriageClosed,
+  disabilityAccommodationClosed,
+  ethicsProjectsClosed,
+  factCheckerClosed,
   ociaPlansClosed,
+  sacramentalSchedulingClosed,
+  supportToolkitClosed,
   openClosedWebsiteSurface,
   privacyHealthClosed,
   sacramentalRecordsClosed,
@@ -121,6 +127,24 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-ocia', {
     inspectOciaPlans: async () => ({...ociaPlansClosed(), inquiry_sent: true})
   }), /website OCIA plans/);
+  await assert.rejects(openClosedWebsiteSurface('website-scheduling', {
+    inspectSacramentalScheduling: async () => ({...sacramentalSchedulingClosed(), offering_booked: true})
+  }), /website sacramental scheduling/);
+  await assert.rejects(openClosedWebsiteSurface('website-fact-checker', {
+    inspectFactChecker: async () => ({...factCheckerClosed(), verdict_published: true})
+  }), /website fact-checker claims/);
+  await assert.rejects(openClosedWebsiteSurface('website-ethics', {
+    inspectEthicsProjects: async () => ({...ethicsProjectsClosed(), comparison_published: true})
+  }), /website ethics projects/);
+  await assert.rejects(openClosedWebsiteSurface('website-triage', {
+    inspectAssistanceTriage: async () => ({...assistanceTriageClosed(), aid_promised: true})
+  }), /website assistance triage/);
+  await assert.rejects(openClosedWebsiteSurface('website-disability', {
+    inspectDisabilityAccommodation: async () => ({...disabilityAccommodationClosed(), accommodation_promised: true})
+  }), /website disability accommodation/);
+  await assert.rejects(openClosedWebsiteSurface('website-support', {
+    inspectSupportToolkit: async () => ({...supportToolkitClosed(), request_sent: true})
+  }), /website support toolkit/);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -259,6 +283,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal(sacramental.record_released, false);
   assert.equal(tribunal.filing_sent, false);
   assert.equal(ocia.inquiry_sent, false);
+  assert.equal((await client.inspectSacramentalScheduling()).offering_booked, false);
+  assert.equal((await client.inspectFactChecker()).verdict_published, false);
+  assert.equal((await client.inspectEthicsProjects()).comparison_published, false);
+  assert.equal((await client.inspectAssistanceTriage()).aid_promised, false);
+  assert.equal((await client.inspectDisabilityAccommodation()).accommodation_promised, false);
+  assert.equal((await client.inspectSupportToolkit()).request_sent, false);
+  assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-triage', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-disability', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-support', client)).empty, true);
   const openedSafeguarding = await openClosedWebsiteSurface('website-safeguarding', client);
   assert.equal(openedSafeguarding.empty, true);
   assert.equal(openedSafeguarding.route, 'website-safeguarding');

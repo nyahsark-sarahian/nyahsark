@@ -394,7 +394,9 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(openedDevice.selectedDevice.hardware_claim_verified, false);
     assert.equal(openedDevice.selectedDevice.lighting, false);
     const diagnostic = await shell.openDeviceDiagnostic(paired.selectedDevice.device_id);
-    assert.equal(diagnostic.route, 'device');
+    assert.equal(diagnostic.route, 'device-notice');
+    assert.equal(diagnostic.selectedDeviceNotice.live_email, false);
+    assert.equal(diagnostic.selectedDeviceNotice.channel, 'IN_APP_QUEUED');
     assert.match(diagnostic.status, /diagnostic/i);
     assert.match(diagnostic.status, /lighting unavailable/i);
     assert.equal(diagnostic.hardware.lighting, false);
@@ -472,6 +474,9 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(invited.groupInvites[0].live_email, false);
     assert.equal(invited.groupInvites[0].status, 'IN_APP_QUEUED');
     assert.match(invited.status, /no live email/i);
+    assert.equal(invited.route, 'group-invite');
+    assert.equal(invited.selectedGroupInvite.live_email, false);
+    assert.equal(invited.selectedGroupInvite.hardware, false);
     const inviteInspect = await shell.openGroupInvite(invited.groupInvites[0].invite_id);
     assert.equal(inviteInspect.route, 'group-invite');
     assert.equal(inviteInspect.phase, 'success');
@@ -484,11 +489,17 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     const acceptedInvite = await shell.acceptGroupInvite(created.selectedGroup.group_id, invited.groupInvites[0].invite_id);
     assert.equal(acceptedInvite.groupInvites[0].status, 'ACCEPTED');
     assert.equal(acceptedInvite.groupInvites[0].live_email, false);
+    assert.equal(acceptedInvite.route, 'group-invite');
+    assert.equal(acceptedInvite.selectedGroupInvite.status, 'ACCEPTED');
+    assert.equal(acceptedInvite.selectedGroupInvite.live_email, false);
     const secondInvite = await shell.inviteToGroup(created.selectedGroup.group_id);
     const queued = secondInvite.groupInvites.find((item) => item.status === 'IN_APP_QUEUED');
     const declinedInvite = await shell.declineGroupInvite(created.selectedGroup.group_id, queued.invite_id);
     assert.ok(declinedInvite.groupInvites.some((item) => item.status === 'DECLINED'));
     assert.equal(declinedInvite.groupInvites.every((item) => item.live_email === false), true);
+    assert.equal(declinedInvite.route, 'group-invite');
+    assert.equal(declinedInvite.selectedGroupInvite.status, 'DECLINED');
+    assert.equal(declinedInvite.selectedGroupInvite.hardware, false);
     assert.ok(created.groups.some((item) => item.group_kind === 'PRIVATE'));
     assert.equal(created.hardware.available, false);
     const organization = await shell.createOrganizationGroup();

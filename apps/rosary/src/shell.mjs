@@ -305,6 +305,26 @@ export function createRosaryShell({session, client} = {}) {
     }
   }
 
+  function closedInvite(item) {
+    if (!item || item.live_email || item.hardware || item.channel === 'EMAIL') {
+      throw new Error('Rosary app refused a live reminder channel.');
+    }
+    return {...item, live_email: false, hardware: false};
+  }
+
+  function closedNotice(item) {
+    if (!item || item.live_email || item.hardware || item.delivery_guaranteed || item.channel === 'EMAIL' || item.status === 'SENT') {
+      throw new Error('Rosary app refused a live reminder channel.');
+    }
+    return {
+      ...item,
+      live_email: false,
+      hardware: false,
+      delivery_guaranteed: false,
+      channel: item.channel || 'IN_APP_QUEUED'
+    };
+  }
+
   async function inspectRosaryAdminRow({routeName, listName, idKey, id, assign, emptyStatus, presentStatus}) {
     return run(async () => {
       route = routeName;
@@ -710,7 +730,9 @@ export function createRosaryShell({session, client} = {}) {
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
-        route = 'group';
+        const found = groupInvites.find((item) => item && item.invite_id === created.invite_id) || created;
+        selectedGroupInvite = closedInvite(found);
+        route = 'group-invite';
         phase = 'success';
         status = 'In-app group invite queued. No live email. Hardware stays unavailable.';
       });
@@ -740,7 +762,9 @@ export function createRosaryShell({session, client} = {}) {
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
-        route = 'group';
+        const found = groupInvites.find((item) => item && item.invite_id === invite) || accepted;
+        selectedGroupInvite = closedInvite(found);
+        route = 'group-invite';
         phase = 'success';
         status = 'In-app group invite accepted. No live email. Hardware stays unavailable.';
       });
@@ -770,7 +794,9 @@ export function createRosaryShell({session, client} = {}) {
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
-        route = 'group';
+        const found = groupInvites.find((item) => item && item.invite_id === invite) || declined;
+        selectedGroupInvite = closedInvite(found);
+        route = 'group-invite';
         phase = 'success';
         status = 'In-app group invite declined. No live email. Hardware stays unavailable.';
       });
@@ -992,7 +1018,10 @@ export function createRosaryShell({session, client} = {}) {
         if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware || selectedDevice.live_email) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
-        route = 'device';
+        const notices = Array.isArray(selectedDevice.maintenance_notices) ? selectedDevice.maintenance_notices : [];
+        const found = notices.find((item) => item && item.notice_id === queued.notice_id) || queued;
+        selectedDeviceNotice = closedNotice(found);
+        route = 'device-notice';
         phase = 'success';
         status = `Recorded diagnostic: ${selectedDevice.connection_status || 'UNKNOWN'}. Lighting unavailable. Maintenance notice queued in-app. No live email.`;
       });

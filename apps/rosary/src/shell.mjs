@@ -1116,11 +1116,23 @@ export function createRosaryShell({session, client} = {}) {
     },
     async refreshAccount() {
       return run(async () => {
-        account = await client.me();
-        if (account.storefront_inferred) throw new Error('Rosary app refused a storefront inference.');
-        route = 'home';
-        phase = 'success';
-        status = 'Member prayer account reloaded. Hardware pairing is unavailable.';
+        const loaded = await client.me();
+        if (loaded.storefront_inferred || loaded.hardware || loaded.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (loaded.account_id && typeof client.getAccount === 'function') {
+          account = await client.getAccount(loaded.account_id);
+          if (account.storefront_inferred || account.hardware || account.illuminated) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+        } else {
+          account = loaded;
+        }
+        route = account.account_id ? 'account' : 'home';
+        phase = account.account_id ? 'success' : 'empty';
+        status = account.account_id
+          ? 'Member prayer account. Hardware pairing is unavailable.'
+          : 'Member prayer account reloaded. Hardware pairing is unavailable.';
       });
     },
     async openAccount(accountId) {

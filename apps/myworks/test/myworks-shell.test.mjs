@@ -346,6 +346,8 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     const usChurches = await shell.openChurches();
     assert.equal(usChurches.phase, 'success');
     const reloaded = await shell.refreshProfile();
+    assert.equal(reloaded.route, 'profile');
+    assert.equal(reloaded.profile.profile_id, home.profile.profile_id);
     assert.equal(reloaded.profile.storefront_inferred, false);
     assert.equal(reloaded.dispatch, false);
     shell.openRequest();

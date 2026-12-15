@@ -381,6 +381,8 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     const missingCapability = await shell.openCapability('missing-capability-0001');
     assert.equal(missingCapability.phase, 'error');
     const reloaded = await shell.refreshAccount();
+    assert.equal(reloaded.route, 'account');
+    assert.equal(reloaded.account.account_id, home.account.account_id);
     assert.equal(reloaded.account.storefront_inferred, false);
     const paired = await shell.pairDevice();
     assert.equal(paired.phase, 'success');

@@ -753,13 +753,19 @@ export function createOffertoryShell({client, session} = {}) {
         const year = parsedBudgetYear();
         route = 'budget';
         budget = await client.getBudget(year);
-        phase = budget.empty || !budget.budget_id ? 'empty' : 'success';
-        status = budget.charged
-          ? 'Budget refused because it claimed a charge.'
-          : year === 2026
-            ? 'Annual budget compares recorded intents, not payments. Remaining is planned minus settled 0.00.'
-            : `No uncharged budget is recorded for ${year}.`;
         if (budget.charged) throw new Error('Offertory app refused a charged budget.');
+        if (budget.budget_id) {
+          budget = rejectCharged(await client.getBudgetRecord(budget.budget_id));
+          if (budget.charged) throw new Error('Offertory app refused a charged budget.');
+          route = 'budget-record';
+          phase = 'success';
+          status = 'Uncharged budget. Recorded intents only. Nothing was charged.';
+          return;
+        }
+        phase = 'empty';
+        status = year === 2026
+          ? 'Annual budget compares recorded intents, not payments. Remaining is planned minus settled 0.00.'
+          : `No uncharged budget is recorded for ${year}.`;
       });
     },
     async saveBudget() {
@@ -883,15 +889,21 @@ export function createOffertoryShell({client, session} = {}) {
       budgetYearText = String(year);
       return run(async () => {
         const resolved = parsedBudgetYear();
-        budget = await client.getBudget(resolved);
         route = 'budget';
-        phase = budget.empty || !budget.budget_id ? 'empty' : 'success';
-        status = budget.charged
-          ? 'Budget refused because it claimed a charge.'
-          : resolved === 2026
-            ? 'Annual budget compares recorded intents, not payments.'
-            : `No uncharged budget is recorded for ${resolved}.`;
+        budget = await client.getBudget(resolved);
         if (budget.charged) throw new Error('Offertory app refused a charged budget.');
+        if (budget.budget_id) {
+          budget = rejectCharged(await client.getBudgetRecord(budget.budget_id));
+          if (budget.charged) throw new Error('Offertory app refused a charged budget.');
+          route = 'budget-record';
+          phase = 'success';
+          status = 'Uncharged budget. Recorded intents only. Nothing was charged.';
+          return;
+        }
+        phase = 'empty';
+        status = resolved === 2026
+          ? 'Annual budget compares recorded intents, not payments.'
+          : `No uncharged budget is recorded for ${resolved}.`;
       });
     },
     async openBudgetRecord(budgetId) {

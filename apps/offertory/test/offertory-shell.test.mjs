@@ -760,6 +760,10 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     shell.setBudgetText('1000.00');
     const budget = await shell.saveBudget();
     assert.equal(budget.route, 'budget-record');
+    const reopenedBudget = await shell.openBudget();
+    assert.equal(reopenedBudget.route, 'budget-record');
+    assert.equal(reopenedBudget.budget.budget_id, budget.budget.budget_id);
+    assert.equal(reopenedBudget.budget.charged, false);
     assert.equal(budget.phase, 'success');
     assert.equal(budget.budget.charged, false);
     assert.equal(budget.budget.settled_cents, 0);

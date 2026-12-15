@@ -1717,16 +1717,29 @@ export function createMyWorksShell({
     }),
     async refreshProfile() {
       return run(async () => {
-        profile = await client.me();
-        if (profile.storefront_inferred || profile.dispatch) {
+        const loaded = await client.me();
+        if (loaded.storefront_inferred || loaded.dispatch) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
-        if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
+        if (loaded.privacy_level && loaded.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
-        route = 'home';
-        phase = 'success';
-        status = 'Lay Catholic profile reloaded. Priest routing stays human.';
+        if (loaded.profile_id && typeof client.getProfile === 'function') {
+          profile = await client.getProfile(loaded.profile_id);
+          if (profile.storefront_inferred || profile.dispatch) {
+            throw new Error('MyWorks app refused a dispatch promise.');
+          }
+          if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
+            throw new Error('MyWorks app refused a public lay profile.');
+          }
+        } else {
+          profile = loaded;
+        }
+        route = profile.profile_id ? 'profile' : 'home';
+        phase = profile.profile_id ? 'success' : 'empty';
+        status = profile.profile_id
+          ? 'Lay Catholic profile. Priest routing stays human. No dispatch.'
+          : 'Lay Catholic profile reloaded. Priest routing stays human.';
       });
     },
     async openProfile(profileId) {

@@ -1271,6 +1271,37 @@ test('Rosary prayer start shows loading then error on hardware claim', async () 
   assert.match(done.error, /hardware lighting/i);
 });
 
+test('Rosary shipped screens show loading then error on live flags', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const cases = [
+    ['openLiveSessions', null, 'listLiveSessions', {items: [], individual_enumeration: true, crucifix_counts: false}, /individual enumeration/i],
+    ['openLiveSession', 'live-aaaaaaaa', 'getLiveSession', {session_id: 'live-aaaaaaaa', individual_enumeration: true, hardware: false}, /hardware or enumeration/i],
+    ['openGroup', 'group-aaaaaaaa', 'getGroup', {group_id: 'group-aaaaaaaa', hardware: true}, /hardware pairing/i],
+    ['openDevice', 'device-aaaaaaaa', 'getDevice', {device_id: 'device-aaaaaaaa', hardware: true, lighting: false, illuminated: false, hardware_claim_verified: false}, /hardware lighting/i],
+    ['openMemorials', null, 'listMemorials', {items: [], charged: true, live_email: false, hardware: false}, /charged memorial/i],
+    ['openMemorial', 'memorial-aaaaaaaa', 'getMemorial', {memorial_id: 'memorial-aaaaaaaa', charged: true, live_email: false, hardware: false}, /charged memorial/i],
+    ['openReminder', 'reminder-aaaaaaaa', 'getReminder', {preference_id: 'reminder-aaaaaaaa', live_email: true, delivery_guaranteed: false, enabled: false, channel: 'NONE'}, /live reminder/i],
+    ['openAccount', 'rosary-acc-aaaaaaaa', 'getAccount', {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: true, illuminated: false}, /hardware lighting/i],
+    ['openSettings', null, 'getSettings', {live_email: true, delivery_guaranteed: false, hardware: false, hebrew_yiddish_approved: false, reminders: {channel: 'NONE'}}, /live reminder/i]
+  ];
+  for (const [open, arg, stub, payload, error] of cases) {
+    const pending = deferred();
+    const client = {
+      async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+      [stub]() { return pending.promise; }
+    };
+    const shell = createRosaryShell({session, client});
+    await shell.signIn();
+    const opened = arg == null ? shell[open]() : shell[open](arg);
+    assert.equal(shell.getView().phase, 'loading');
+    pending.resolve(payload);
+    const done = await opened;
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, error, open);
+  }
+});
+
 test('Rosary 0168-0176 website overlays show loading then empty', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

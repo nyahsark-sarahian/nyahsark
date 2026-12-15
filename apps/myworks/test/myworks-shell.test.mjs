@@ -1385,6 +1385,40 @@ test('MyWorks interview screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /interview draft first/i);
 });
 
+test('MyWorks shipped screens show loading then error on live flags', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const cases = [
+    ['openRequestDetail', 'request-aaaaaaaa', 'getRequest', {request_id: 'request-aaaaaaaa', dispatch: true, immediate_availability_promised: false}, /dispatch/i],
+    ['openChurch', 'local-sandbox-church', 'getChurch', {public_slug: 'local-sandbox-church', dispatch: true}, /dispatch/i],
+    ['openOpportunity', 'opp-aaaaaaaa', 'getOpportunity', {opportunity_id: 'opp-aaaaaaaa', dispatch: true}, /dispatch/i],
+    ['openSignup', 'signup-aaaaaaaa', 'getSignup', {signup_id: 'signup-aaaaaaaa', dispatch: true, served: false}, /dispatch/i],
+    ['openLearnDetail', 'learn-aaaaaaaa', 'getLearn', {resource_id: 'learn-aaaaaaaa', dispatch: true}, /dispatch/i],
+    ['openTestimony', 'testimony-aaaaaaaa', 'getTestimony', {testimony_id: 'testimony-aaaaaaaa', dispatch: true}, /dispatch/i],
+    ['openEvent', 'event-aaaaaaaa', 'getEvent', {event_id: 'event-aaaaaaaa', dispatch: true, live_email: false}, /dispatch/i],
+    ['openCharityIntent', 'charity-aaaaaaaa', 'getCharityIntent', {charity_id: 'charity-aaaaaaaa', charged: true, live_email: false, dispatch: false}, /dispatch/i],
+    ['openInterview', 'interview-aaaaaaaa', 'getInterview', {interview_id: 'interview-aaaaaaaa', dispatch: false, published: true}, /published interview/i],
+    ['openArchive', 'archive-aaaaaaaa', 'getArchive', {archive_id: 'archive-aaaaaaaa', dispatch: false, published: true}, /published archive/i],
+    ['openIntention', 'intention-aaaaaaaa', 'getIntention', {intention_id: 'intention-aaaaaaaa', dispatch: false, privacy_scope: 'PUBLIC'}, /public prayer intention/i],
+    ['openSettings', null, 'getSettings', {profile_id: 'profile-aaaaaaaa', dispatch: true, live_email: false, privacy_level: 'PRIVATE'}, /dispatch/i]
+  ];
+  for (const [open, arg, stub, payload, error] of cases) {
+    const pending = deferred();
+    const client = {
+      async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+      [stub]() { return pending.promise; }
+    };
+    const shell = createMyWorksShell({session, client});
+    await shell.signIn();
+    const opened = arg == null ? shell[open]() : shell[open](arg);
+    assert.equal(shell.getView().phase, 'loading');
+    pending.resolve(payload);
+    const done = await opened;
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, error, open);
+  }
+});
+
 test('MyWorks 0168-0176 website overlays show loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

@@ -1422,6 +1422,39 @@ test('Parish assistance referral screen shows loading then error on live email',
   assert.match(done.error, /automated aid/i);
 });
 
+test('Parish assistance shipped screens show loading then error on live flags', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const cases = [
+    ['openStatusEvent', 'status-event-aaaaaaaa', 'getStatusEvent', {event_id: 'status-event-aaaaaaaa', live_email: true, emergency: false, aid_promised: false}, /automated aid/i],
+    ['openAssignment', 'assign-aaaaaaaa', 'getAssignment', {assignment_id: 'assign-aaaaaaaa', live_email: true, emergency: false, in_service: false, full_notes: false}, /live email/i],
+    ['openAppointment', 'appt-aaaaaaaa', 'getAppointment', {appointment_id: 'appt-aaaaaaaa', live_email: true}, /live email/i],
+    ['openNotices', 'request-aaaaaaaa', 'getRequest', {request_id: 'request-aaaaaaaa', live_email: true, notices: []}, /live email/i],
+    ['openRoutingQueue', null, 'routingQueue', {items: [], automatic_assignment: true, live_routing_enabled: false, sensitive_narrative_exposed: false, live_email: false}, /live routing/i],
+    ['openCategory', 'parish-cat-aaaaaaaa', 'getCategory', {category_id: 'parish-cat-aaaaaaaa', emergency: true, aid_promised: false}, /automated aid/i],
+    ['openAccessibilityFact', 'fact-aaaaaaaa', 'getAccessibilityFact', {fact_id: 'fact-aaaaaaaa', availability_promised: true}, /availability promise/i],
+    ['openAccommodation', 'acc-aaaaaaaa', 'getAccommodation', {accommodation_id: 'acc-aaaaaaaa', availability_promised: true, live_email: false}, /availability promise/i],
+    ['openAccessibleMedia', 'media-aaaaaaaa', 'getAccessibleMedia', {media_public_id: 'media-aaaaaaaa', live_email: true, aid_promised: false, live_recording: false, live_stream: false}, /live email/i],
+    ['openSettings', null, 'getPreferences', {live_email: true, emergency: false, aid_promised: false, notification_channel: 'IN_APP_QUEUED'}, /live email/i]
+  ];
+  for (const [open, arg, stub, payload, error] of cases) {
+    const pending = deferred();
+    const client = {
+      async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+      async listMine() { return {items: []}; },
+      [stub]() { return pending.promise; }
+    };
+    const shell = createParishAssistanceShell({session, client});
+    await shell.signIn();
+    const opened = arg == null ? shell[open]() : shell[open](arg);
+    assert.equal(shell.getView().phase, 'loading');
+    pending.resolve(payload);
+    const done = await opened;
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, error, open);
+  }
+});
+
 test('Parish assistance 0168-0176 website overlays show loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

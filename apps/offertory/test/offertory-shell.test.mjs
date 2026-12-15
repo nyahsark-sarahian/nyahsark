@@ -1887,6 +1887,38 @@ test('Offertory budget-record screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /uncharged budget first/i);
 });
 
+test('Offertory shipped screens show loading then error on live flags', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const cases = [
+    ['openFund', 'offertory-fund-aaaaaaaa', 'getFund', {fund_id: 'offertory-fund-aaaaaaaa', charged: true, payments_processed: false}, /charged or emailed/i],
+    ['openStatement', 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa', 'getStatement', {empty: false, charged: false, is_payment_receipt: false, is_tax_substantiation: true, intent_count: 1}, /tax substantiation/i],
+    ['openMemorial', 'memorial-aaaaaaaa', 'getMemorial', {memorial_id: 'memorial-aaaaaaaa', charged: true}, /charged or emailed/i],
+    ['openSupportCase', 'case-aaaaaaaa', 'getSupport', {case_id: 'case-aaaaaaaa', charged: true, live_email: false, card_on_file: false}, /charged or emailed/i],
+    ['openPlan', 'plan-aaaaaaaa', 'getRecurringPlan', {plan_id: 'plan-aaaaaaaa', charged: true}, /charged or emailed/i],
+    ['openIntent', 'intent-aaaaaaaa', 'getIntent', {intent_id: 'intent-aaaaaaaa', charged: true}, /charged or emailed/i],
+    ['openResource', 'resource-aaaaaaaa', 'getResource', {resource_id: 'resource-aaaaaaaa', legal_product: true, live_email: false, charged: false}, /legal or cemetery/i],
+    ['openPost', 'post-aaaaaaaa', 'getPost', {post_id: 'post-aaaaaaaa', live_email: true}, /charged or emailed/i],
+    ['openCampaign', 'campaign-aaaaaaaa', 'getCampaign', {campaign_id: 'campaign-aaaaaaaa', charged: true, payments_processed: false, received_cents: 0}, /charged or emailed/i],
+    ['openPastoralRequest', 'pastoral-aaaaaaaa', 'getPastoralRequest', {request_id: 'pastoral-aaaaaaaa', dispatch: true, charged: false, live_email: false, payment_fields: false}, /pastoral payment or dispatch/i],
+    ['openHomeParish', null, 'getHomeParish', {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PUBLIC', grants_staff_access: false, canonical_registration: false}, /public home-parish/i],
+    ['openPreferences', null, 'getPreferences', {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', charged: false, live_email: true, parish_admin_grant: false}, /charged or emailed/i]
+  ];
+  for (const [open, arg, stub, payload, error] of cases) {
+    const pending = deferred();
+    const client = {
+      [stub]() { return pending.promise; }
+    };
+    const shell = createOffertoryShell({client, session});
+    const opened = arg == null ? shell[open]() : shell[open](arg);
+    assert.equal(shell.getView().phase, 'loading');
+    pending.resolve(payload);
+    const done = await opened;
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, error, open);
+  }
+});
+
 test('Offertory saved parish screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

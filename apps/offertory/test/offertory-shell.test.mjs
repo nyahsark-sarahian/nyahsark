@@ -2606,3 +2606,31 @@ test('Offertory pledge, saved parish, and budget saves show loading then error',
   assert.equal(travelDone.phase, 'error');
   assert.match(travelDone.error, /canonical registration/i);
 });
+
+test('Offertory home parish save refuses a canonical claim on the write', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let homeWrites = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async saveParish() {
+        return {parish_id: 'parish-aaaaaaaa', canonical_registration: true, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async setHomeParish() {
+        homeWrites += 1;
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', grants_staff_access: false, canonical_registration: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const saved = shell.saveCurrentParish();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(homeWrites, 0);
+});

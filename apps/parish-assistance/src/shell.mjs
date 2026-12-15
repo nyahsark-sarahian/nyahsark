@@ -900,6 +900,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         selected = await client.getRequest(assistanceRequestId);
+        assertRequestClosed(selected);
         appointment = await client.getAppointment(created.appointment_id);
         if (appointment.live_email || appointment.aid_promised) {
           throw new Error('Parish assistance app refused live email.');
@@ -954,6 +955,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         selected = await client.getRequest(assistanceRequestId);
+        assertRequestClosed(selected);
         appointment = await client.getAppointment(created.appointment_id);
         if (appointment.live_email || appointment.aid_promised) {
           throw new Error('Parish assistance app refused live email.');
@@ -1004,6 +1006,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         selected = await client.getRequest(assistanceRequestId);
+        assertRequestClosed(selected);
         appointment = await client.getAppointment(appointmentId);
         if (appointment.live_email || appointment.aid_promised) {
           throw new Error('Parish assistance app refused live email.');

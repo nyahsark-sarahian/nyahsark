@@ -31,6 +31,19 @@ function rejectCharged(payload) {
   return payload;
 }
 
+function rejectPlanList(listed) {
+  rejectCharged(listed);
+  (Array.isArray(listed?.items) ? listed.items : []).forEach((item) => rejectCharged(item));
+  return listed;
+}
+
+function rejectParishWrite(row) {
+  if (row?.grants_staff_access || row?.canonical_registration || row?.charged || row?.live_email) {
+    throw new Error('Offertory app refused a canonical registration claim.');
+  }
+  return row;
+}
+
 function rejectPublicHomeParish(payload) {
   if (payload?.privacy_visibility && payload.privacy_visibility !== 'PRIVATE') {
     throw new Error('Offertory app refused a public home-parish listing.');
@@ -320,7 +333,7 @@ export function createOffertoryShell({client, session} = {}) {
   }
 
   async function refreshPlanList(preferPlanId, listStatus) {
-    const listed = await client.listRecurringPlans();
+    const listed = rejectPlanList(await client.listRecurringPlans());
     plans = Array.isArray(listed.items) ? listed.items : [];
     const keepId = preferPlanId || selectedPlan?.plan_id;
     if (keepId) {
@@ -800,19 +813,20 @@ export function createOffertoryShell({client, session} = {}) {
     async saveCurrentParish() {
       return run(async () => {
         if (!selectedParish?.parish_id) throw new Error('Choose a parish first.');
-        await client.saveParish({
+        rejectParishWrite(await client.saveParish({
           requestId: newRequestId('ofr'),
           parishId: selectedParish.parish_id
-        });
-        await client.setHomeParish({
+        }));
+        rejectParishWrite(rejectPublicHomeParish(await client.setHomeParish({
           requestId: newRequestId('ofr'),
           parishId: selectedParish.parish_id
-        });
+        })));
         homeParish = rejectPublicHomeParish(await client.getHomeParish());
         const saved = await client.listSavedParishes();
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
+        savedParishes.forEach((item) => rejectParishWrite(item));
         selectedSavedParish = selectedParish?.parish_id
-          ? await client.getSavedParish(selectedParish.parish_id)
+          ? rejectParishWrite(await client.getSavedParish(selectedParish.parish_id))
           : savedParishes[0] || null;
         if (selectedSavedParish?.grants_staff_access || selectedSavedParish?.canonical_registration) {
           throw new Error('Offertory app refused a canonical registration claim.');
@@ -960,7 +974,7 @@ export function createOffertoryShell({client, session} = {}) {
           startDate: '2026-12-01',
           monthDay: 1
         }));
-        const listed = await client.listRecurringPlans();
+        const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
         selectedPlan = rejectCharged(await client.getRecurringPlan(created.plan_id));
         route = 'plan';
@@ -981,7 +995,7 @@ export function createOffertoryShell({client, session} = {}) {
           startDate: '2026-12-06',
           weekday: 0
         }));
-        const listed = await client.listRecurringPlans();
+        const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
         selectedPlan = rejectCharged(await client.getRecurringPlan(created.plan_id));
         route = 'plan';
@@ -1001,7 +1015,7 @@ export function createOffertoryShell({client, session} = {}) {
           cadence: 'DAILY',
           startDate: '2026-12-08'
         }));
-        const listed = await client.listRecurringPlans();
+        const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
         selectedPlan = rejectCharged(await client.getRecurringPlan(created.plan_id));
         route = 'plan';
@@ -1823,12 +1837,13 @@ export function createOffertoryShell({client, session} = {}) {
       return run(async () => {
         if (!selectedParish?.parish_id) throw new Error('Choose a parish first.');
         route = 'saved-parish';
-        await client.saveParish({
+        rejectParishWrite(await client.saveParish({
           requestId: newRequestId('ofr'),
           parishId: selectedParish.parish_id
-        });
+        }));
         const saved = await client.listSavedParishes();
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
+        savedParishes.forEach((item) => rejectParishWrite(item));
         selectedSavedParish = rejectCharged(await client.getSavedParish(selectedParish.parish_id));
         if (selectedSavedParish.grants_staff_access || selectedSavedParish.canonical_registration) {
           throw new Error('Offertory app refused a canonical registration claim.');

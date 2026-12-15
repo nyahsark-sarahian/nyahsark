@@ -1136,12 +1136,12 @@ export function createParishAssistanceShell({session, client} = {}) {
           needSummary: text,
           safeContactPreference: 'in-app'
         });
-        if (created.aid_promised || created.emergency) {
+        if (created.aid_promised || created.emergency || created.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         notes = '';
         triage = await client.getTriage(created.triage_request_id);
-        if (triage.aid_promised || triage.emergency) {
+        if (triage.aid_promised || triage.emergency || triage.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         route = 'triage';
@@ -1190,7 +1190,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           ...await client.getTriage(triage.triage_request_id),
           decision
         };
-        if (triage.aid_promised || triage.emergency) {
+        if (triage.aid_promised || triage.emergency || triage.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         route = 'triage';

@@ -816,14 +816,20 @@ export function createMyWorksShell({
           category,
           summary: text
         });
-        if (created.dispatch || created.immediate_availability_promised) {
+        if (created.dispatch || created.live_email || created.immediate_availability_promised) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         notes = '';
         const listed = await client.listRequests();
+        if (listed.dispatch || listed.live_email || listed.immediate_availability_promised) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         requests = Array.isArray(listed.items) ? listed.items : [created];
+        if (requests.some((item) => item?.dispatch || item?.live_email || item?.immediate_availability_promised)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = await client.getRequest(created.request_id);
-        if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised) {
+        if (selectedRequest.dispatch || selectedRequest.live_email || selectedRequest.immediate_availability_promised) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedRequest = {
@@ -850,14 +856,20 @@ export function createMyWorksShell({
           forSelf: false,
           authorityNote: 'Requesting for a household member with their consent. No dispatch.'
         });
-        if (created.dispatch || created.immediate_availability_promised || created.for_self) {
+        if (created.dispatch || created.live_email || created.immediate_availability_promised || created.for_self) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         notes = '';
         const listed = await client.listRequests();
+        if (listed.dispatch || listed.live_email || listed.immediate_availability_promised) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         requests = Array.isArray(listed.items) ? listed.items : [created];
+        if (requests.some((item) => item?.dispatch || item?.live_email || item?.immediate_availability_promised)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = await client.getRequest(created.request_id);
-        if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised || selectedRequest.for_self) {
+        if (selectedRequest.dispatch || selectedRequest.live_email || selectedRequest.immediate_availability_promised || selectedRequest.for_self) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedRequest = {
@@ -949,6 +961,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         requests = Array.isArray(listed.items) ? listed.items : [];
+        if (requests.some((item) => item?.dispatch || item?.live_email || item?.immediate_availability_promised)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = await client.getRequest(value);
         if (selectedRequest.dispatch || selectedRequest.live_email || selectedRequest.immediate_availability_promised) {
           throw new Error('MyWorks app refused a dispatch promise.');

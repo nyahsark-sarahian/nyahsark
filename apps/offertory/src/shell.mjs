@@ -722,7 +722,13 @@ export function createOffertoryShell({client, session} = {}) {
         selectedPost = rejectCharged(await client.getPost(value));
         if (selectedParish?.public_slug) {
           const payload = await client.getPosts(selectedParish.public_slug, postsFrom);
+          if (payload?.live_email || payload?.charged || payload?.payment_attempted || payload?.email_sent) {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
           posts = Array.isArray(payload.items) ? payload.items : [];
+          if (posts.some((item) => item?.live_email || item?.charged || item?.payment_attempted || item?.email_sent)) {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
         }
         route = 'post';
         phase = 'success';

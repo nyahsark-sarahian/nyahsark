@@ -2255,6 +2255,31 @@ test('Parish assignment, appointment, and status saves show loading then error',
   assert.equal(openedEvent.selectedStatusEvent.aid_promised, false);
 });
 
+test('Parish assistance triage save refuses live email on the write', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', aid_promised: false, emergency: false, live_email: true};
+      },
+      async getTriage() {
+        reads += 1;
+        return {triage_request_id: 'triage-aaaaaaaa', aid_promised: false, emergency: false, live_email: false};
+      }
+    }
+  });
+  shell.setNotes('Food after the noon Mass.');
+  const saved = shell.submitTriage();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 0);
+});
+
 test('Parish assistance cancel refuses live email on the request list', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

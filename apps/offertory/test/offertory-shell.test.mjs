@@ -2607,6 +2607,34 @@ test('Offertory pledge, saved parish, and budget saves show loading then error',
   assert.match(travelDone.error, /canonical registration/i);
 });
 
+test('Offertory canceled event refuses live email on the post list', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox-parish', giving_eligible: false};
+      },
+      async cancelPost() {
+        return {post_id: 'post-aaaaaaaa', canceled: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        return {post_id: 'post-aaaaaaaa', canceled: true, live_email: false, charged: false};
+      },
+      async getPosts() {
+        return {items: [{post_id: 'post-aaaaaaaa', live_email: true, charged: false}], live_email: false, charged: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox-parish');
+  const canceled = shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await canceled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
 test('Offertory pastoral save refuses live email on the request list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

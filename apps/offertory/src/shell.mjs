@@ -483,6 +483,22 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'schedule';
         selectedService = null;
         schedule = await client.getSchedule(selectedParish.public_slug);
+        let items = Array.isArray(schedule.items) ? schedule.items : [];
+        if (typeof client.getServiceTime === 'function') {
+          const hydrated = [];
+          for (const item of items) {
+            const serviceTimeId = String(item?.service_time_id || '').trim();
+            if (!serviceTimeId) {
+              hydrated.push(item);
+              continue;
+            }
+            const row = await client.getServiceTime(serviceTimeId);
+            if (row?.parish_confirmed) throw new Error('Offertory app refused a parish-confirmed schedule claim.');
+            hydrated.push(row);
+          }
+          items = hydrated;
+        }
+        schedule = {...schedule, items};
         phase = schedule.items?.length ? 'success' : 'empty';
         status = schedule.stale || schedule.freshness === 'UNKNOWN'
           ? 'Times are owner-entered, stale or unknown, and not parish-confirmed.'

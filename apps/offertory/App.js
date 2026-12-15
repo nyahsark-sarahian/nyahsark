@@ -266,7 +266,7 @@ export default function App() {
               <Card
                 key={item.service_time_id}
                 title={item.kind}
-                meta={`Weekday ${item.weekday} · minute ${item.start_minute} · ${item.language_code} · stale or unknown`}
+                meta={`Weekday ${item.weekday} · minute ${item.start_minute}${item.duration_minutes == null ? '' : ` · ${item.duration_minutes} min`} · ${item.language_code}${item.location_note ? ` · ${item.location_note}` : ''} · stale or unknown`}
                 onPress={() => run(() => shell.openService(item.service_time_id))}
                 accessibilityHint="Open Mass or confession time"
               />
@@ -281,7 +281,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.selectedService?.kind || 'Service'}
-              meta={`Weekday ${view.selectedService?.weekday ?? ''} · minute ${view.selectedService?.start_minute ?? ''} · ${view.selectedService?.language_code || ''} · confirmed: false · stale or unknown`}
+              meta={`Weekday ${view.selectedService?.weekday ?? ''} · minute ${view.selectedService?.start_minute ?? ''}${view.selectedService?.duration_minutes == null ? '' : ` · ${view.selectedService.duration_minutes} min`} · ${view.selectedService?.language_code || ''}${view.selectedService?.location_note ? ` · ${view.selectedService.location_note}` : ''} · confirmed: false · stale or unknown`}
             />
             {view.selectedService?.service_time_id ? (
               <PrimaryButton

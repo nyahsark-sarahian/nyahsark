@@ -485,9 +485,14 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(schedule.schedule.freshness, 'UNKNOWN');
     assert.equal(schedule.schedule.timezone, 'America/New_York');
     const mass = schedule.schedule.items.find((item) => item.kind === 'MASS');
+    assert.equal(mass.duration_minutes, 60);
+    assert.equal(mass.location_note, 'Main church');
+    assert.equal(mass.parish_confirmed, false);
     const openedService = await shell.openService(mass.service_time_id);
     assert.equal(openedService.route, 'service');
     assert.equal(openedService.selectedService.kind, 'MASS');
+    assert.equal(openedService.selectedService.duration_minutes, 60);
+    assert.equal(openedService.selectedService.location_note, 'Main church');
     assert.equal(openedService.selectedService.parish_confirmed, false);
     assert.equal(openedService.selectedService.stale, true);
     const emptyService = await shell.openService('');

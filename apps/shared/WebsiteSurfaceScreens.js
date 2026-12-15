@@ -367,7 +367,19 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
     ['website-disability-resources', `resource sent: ${String(Boolean(view.disabilityResources?.resource_sent))} · live email: ${String(Boolean(view.disabilityResources?.live_email))}`, 'Refuse website disability resources', () => shell.refuseWebsiteDisabilityResources()],
     ['website-family-proposals', `proposal sent: ${String(Boolean(view.familyProposals?.proposal_sent))} · live email: ${String(Boolean(view.familyProposals?.live_email))}`, 'Refuse website family proposals', () => shell.refuseWebsiteFamilyProposals()],
     ['website-formation-progress', `progress published: ${String(Boolean(view.formationProgress?.progress_published))} · live email: ${String(Boolean(view.formationProgress?.live_email))}`, 'Refuse website formation progress', () => shell.refuseWebsiteFormationProgress()],
-    ['website-vault-approvals', `approval sent: ${String(Boolean(view.vaultApprovals?.approval_sent))} · live email: ${String(Boolean(view.vaultApprovals?.live_email))}`, 'Refuse website vault approvals', () => shell.refuseWebsiteVaultApprovals()]
+    ['website-vault-approvals', `approval sent: ${String(Boolean(view.vaultApprovals?.approval_sent))} · live email: ${String(Boolean(view.vaultApprovals?.live_email))}`, 'Refuse website vault approvals', () => shell.refuseWebsiteVaultApprovals()],
+    ['website-accessibility-parishes', `parish published: ${String(Boolean(view.accessibilityParishes?.parish_published))} · live email: ${String(Boolean(view.accessibilityParishes?.live_email))}`, 'Refuse website accessibility parishes', () => shell.refuseWebsiteAccessibilityParishes()],
+    ['website-ai-exercises', `exercise submitted: ${String(Boolean(view.aiExercises?.exercise_submitted))} · live email: ${String(Boolean(view.aiExercises?.live_email))}`, 'Refuse website AI literacy exercises', () => shell.refuseWebsiteAiExercises()],
+    ['website-appointment-stages', `stage advanced: ${String(Boolean(view.appointmentStages?.stage_advanced))} · live email: ${String(Boolean(view.appointmentStages?.live_email))}`, 'Refuse website appointment stages', () => shell.refuseWebsiteAppointmentStages()],
+    ['website-archive-permissions', `permission granted: ${String(Boolean(view.archiveRightsPermissions?.permission_granted))} · live email: ${String(Boolean(view.archiveRightsPermissions?.live_email))}`, 'Refuse website archive-rights permissions', () => shell.refuseWebsiteArchivePermissions()],
+    ['website-artisan-enrollments', `enrollment sent: ${String(Boolean(view.artisanEnrollments?.enrollment_sent))} · live email: ${String(Boolean(view.artisanEnrollments?.live_email))}`, 'Refuse website artisan enrollments', () => shell.refuseWebsiteArtisanEnrollments()],
+    ['website-canon-provisions', `provision published: ${String(Boolean(view.canonProvisions?.provision_published))} · live email: ${String(Boolean(view.canonProvisions?.live_email))}`, 'Refuse website canon law provisions', () => shell.refuseWebsiteCanonProvisions()],
+    ['website-clergy-drafts', `draft sent: ${String(Boolean(view.clergyDrafts?.draft_sent))} · live email: ${String(Boolean(view.clergyDrafts?.live_email))}`, 'Refuse website clergy drafts', () => shell.refuseWebsiteClergyDrafts()],
+    ['website-contractor-protections', `protection published: ${String(Boolean(view.contractorProtections?.protection_published))} · live email: ${String(Boolean(view.contractorProtections?.live_email))}`, 'Refuse website contractor protections', () => shell.refuseWebsiteContractorProtections()],
+    ['website-crisis-tasks', `task dispatched: ${String(Boolean(view.crisisTasks?.task_dispatched))} · live email: ${String(Boolean(view.crisisTasks?.live_email))}`, 'Refuse website crisis tasks', () => shell.refuseWebsiteCrisisTasks()],
+    ['website-ecumenical-sources', `source published: ${String(Boolean(view.ecumenicalSources?.source_published))} · live email: ${String(Boolean(view.ecumenicalSources?.live_email))}`, 'Refuse website ecumenical sources', () => shell.refuseWebsiteEcumenicalSources()],
+    ['website-ethics-comparisons', `comparison published: ${String(Boolean(view.ethicsComparisons?.comparison_published))} · live email: ${String(Boolean(view.ethicsComparisons?.live_email))}`, 'Refuse website ethics comparisons', () => shell.refuseWebsiteEthicsComparisons()],
+    ['website-family-relationships', `relationship changed: ${String(Boolean(view.familyRelationships?.relationship_changed))} · live email: ${String(Boolean(view.familyRelationships?.live_email))}`, 'Refuse website family relationships', () => shell.refuseWebsiteFamilyRelationships()]
   ];
   for (const [route, detail, refuseLabel, refuse] of closedInspects) {
     if (view.route !== route) continue;
@@ -521,6 +533,18 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect family proposals" onPress={() => run(() => shell.openFamilyProposals())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect formation progress" onPress={() => run(() => shell.openFormationProgress())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect vault approvals" onPress={() => run(() => shell.openVaultApprovals())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect accessibility parishes" onPress={() => run(() => shell.openAccessibilityParishes())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect AI literacy exercises" onPress={() => run(() => shell.openAiExercises())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect appointment stages" onPress={() => run(() => shell.openAppointmentStages())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect archive-rights permissions" onPress={() => run(() => shell.openArchiveRightsPermissions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan enrollments" onPress={() => run(() => shell.openArtisanEnrollments())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect canon law provisions" onPress={() => run(() => shell.openCanonProvisions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect clergy drafts" onPress={() => run(() => shell.openClergyDrafts())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect contractor protections" onPress={() => run(() => shell.openContractorProtections())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect crisis tasks" onPress={() => run(() => shell.openCrisisTasks())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect ecumenical sources" onPress={() => run(() => shell.openEcumenicalSources())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect ethics comparisons" onPress={() => run(() => shell.openEthicsComparisons())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family relationships" onPress={() => run(() => shell.openFamilyRelationships())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

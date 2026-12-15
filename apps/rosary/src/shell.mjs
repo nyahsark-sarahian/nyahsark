@@ -1117,7 +1117,7 @@ export function createRosaryShell({session, client} = {}) {
           requestId: newRequestId('ros'),
           deviceId: value
         });
-        if (refused.lighting || refused.lighting_command_accepted || refused.hardware || refused.illuminated || refused.live_email) {
+        if (refused.lighting || refused.lighting_command_accepted || refused.hardware || refused.illuminated || refused.hardware_claim_verified || refused.live_email) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         selectedDevice = await client.getDevice(value);

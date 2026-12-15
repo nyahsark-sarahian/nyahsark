@@ -164,6 +164,12 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         body: JSON.stringify({request_id: requestId})
       });
     },
+    refuseClaimProof({requestId, deviceId}) {
+      return json(`/api/rosary/devices/${encodeURIComponent(deviceId)}/claim-proof`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     queueDeviceNotice({requestId, deviceId}) {
       return json(`/api/rosary/devices/${encodeURIComponent(deviceId)}/notices`, {
         method: 'POST',

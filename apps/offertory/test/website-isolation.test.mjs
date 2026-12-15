@@ -45,6 +45,9 @@ test('Offertory app source does not submit to stores or charge', () => {
   const json = readFileSync(new URL('../app.json', import.meta.url), 'utf8');
   const notice = readFileSync(new URL('../../shared/theme.mjs', import.meta.url), 'utf8');
   assert.match(app, /uncharged give-intent/i);
+  assert.match(app, /Quote uncharged gift/);
+  assert.match(app, /quoteGive/);
+  assert.match(app, /policy_version/);
   assert.match(app, /APP_NOTICE/);
   assert.match(app, /emptyLabel=\{view\.emptyLabel\}/);
   assert.match(app, /Apply date filter/);
@@ -175,6 +178,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Queue in-app group invite/);
   assert.match(rosary, /Accept in-app invite/);
   assert.match(rosary, /Decline in-app invite/);
+  assert.match(rosary, /Refuse hardware claim-proof/);
+  assert.match(rosary, /refuseClaimProof/);
   assert.match(rosary, /Refuse lighting command/);
   assert.match(rosary, /Disconnect device/);
   assert.match(rosary, /Create coordinated prayer/);
@@ -219,7 +224,12 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /openEvent/);
   assert.match(myworks, /Reload parish activity/);
   assert.match(myworks, /Subscribe in-app/);
+  assert.match(myworks, /Confirm volunteer signup/);
+  assert.match(myworks, /confirmSignup/);
   assert.match(myworks, /Cancel volunteer signup/);
+  assert.match(myworks, /Interview drafts/);
+  assert.match(myworks, /openInterview/);
+  assert.match(myworks, /Reload interview draft/);
   assert.match(myworks, /Unsubscribe in-app/);
   assert.match(myworks, /Save English private profile/);
   assert.match(myworks, /high contrast/);
@@ -250,6 +260,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Reload accessibility fact/);
   assert.match(parish, /openNotice/);
   assert.match(parish, /Reload notice/);
+  assert.match(parish, /No sensitive payload/);
   assert.match(parish, /openStatusEvent/);
   assert.match(parish, /Reload status event/);
   assert.match(parish, /Reload appointment/);

@@ -860,11 +860,13 @@ export function createParishAssistanceShell({session, client} = {}) {
           return;
         }
         selectedNotice = await client.getNotice(value);
-        if (selectedNotice.live_email) throw new Error('Parish assistance app refused live email.');
+        if (selectedNotice.live_email || selectedNotice.sensitive_payload) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'notice';
         phase = selectedNotice?.delivery_id ? 'success' : 'empty';
         status = selectedNotice?.delivery_id
-          ? 'Queued notice. No live email was sent.'
+          ? 'Queued notice. Safe copy only. No sensitive payload. No live email was sent.'
           : 'Choose a queued notice first.';
       });
     },

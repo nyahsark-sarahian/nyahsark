@@ -147,6 +147,7 @@ export default function App() {
             <PrimaryButton label="Mercy opportunities" onPress={() => run(() => shell.openOpportunities())} />
             <PrimaryButton label="Reload profile" onPress={() => run(() => shell.refreshProfile())} />
             <PrimaryButton label="Learn" onPress={() => run(() => shell.openLearn())} />
+            <PrimaryButton label="Interview drafts" onPress={() => run(() => shell.openInterviews())} />
             <PrimaryButton label="Parish events" onPress={() => run(() => shell.openEvents())} />
             <PrimaryButton label="Charity programs" onPress={() => run(() => shell.openDonate())} />
             <PrimaryButton label="Account and workspaces" onPress={() => setView({...shell.openAccount()})} />
@@ -635,11 +636,18 @@ export default function App() {
               />
             ) : null}
             {view.selectedSignup?.signup_id && view.selectedSignup?.status === 'REQUESTED' ? (
-              <PrimaryButton
-                label="Cancel volunteer signup"
-                onPress={() => run(() => shell.cancelSignup(view.selectedSignup.signup_id))}
-                disabled={view.phase === 'loading'}
-              />
+              <>
+                <PrimaryButton
+                  label="Confirm volunteer signup"
+                  onPress={() => run(() => shell.confirmSignup(view.selectedSignup.signup_id))}
+                  disabled={view.phase === 'loading'}
+                />
+                <PrimaryButton
+                  label="Cancel volunteer signup"
+                  onPress={() => run(() => shell.cancelSignup(view.selectedSignup.signup_id))}
+                  disabled={view.phase === 'loading'}
+                />
+              </>
             ) : null}
             {view.selectedOpportunity?.opportunity_id ? (
               <PrimaryButton
@@ -828,6 +836,47 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Learn" onPress={() => run(() => shell.openLearn())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'interviews' ? (
+          <>
+            <Body>Consented biographical interview drafts. Unpublished. Not dispatched.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.interviews || []).map((item) => (
+              <Card
+                key={item.interview_id}
+                title={item.interview_id}
+                meta={`draft: ${String(Boolean(item.draft))} · published: ${String(Boolean(item.published))} · consent: ${String(Boolean(item.consent_recorded))}`}
+                onPress={() => run(() => shell.openInterview(item.interview_id))}
+                accessibilityHint="Open interview draft"
+              />
+            ))}
+            <PrimaryButton label="Record consented interview draft" onPress={() => run(() => shell.submitInterview())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Reload interview drafts" onPress={() => run(() => shell.openInterviews())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'interview' ? (
+          <>
+            <Body>Consented biographical interview draft. Unpublished. Not dispatched.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedInterview ? (
+              <Card
+                title={view.selectedInterview.interview_id}
+                meta={`draft: ${String(Boolean(view.selectedInterview.draft))} · published: false · consent: ${String(Boolean(view.selectedInterview.consent_recorded))}`}
+              />
+            ) : null}
+            {view.selectedInterview?.interview_id ? (
+              <PrimaryButton
+                label="Reload interview draft"
+                onPress={() => run(() => shell.openInterview(view.selectedInterview.interview_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All interview drafts" onPress={() => run(() => shell.openInterviews())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}

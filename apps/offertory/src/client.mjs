@@ -316,6 +316,16 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
         method: 'POST',
         body: JSON.stringify(body)
       });
+    },
+    quoteGive({requestId, fundId, amountCents}) {
+      return json('/api/offertory/quotes', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          fund_id: fundId,
+          amount_cents: amountCents
+        })
+      });
     }
   };
 }

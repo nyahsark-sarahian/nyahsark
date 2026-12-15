@@ -949,6 +949,29 @@ export function createRosaryShell({session, client} = {}) {
         status = 'Lighting command refused. Hardware stays off.';
       });
     },
+    async refuseClaimProof(deviceId) {
+      return run(async () => {
+        route = 'device';
+        const value = deviceId == null
+          ? String(selectedDevice?.device_id || '').trim()
+          : String(deviceId || '').trim();
+        if (!value) throw new Error('Choose a recorded device first.');
+        const refused = await client.refuseClaimProof({
+          requestId: newRequestId('ros'),
+          deviceId: value
+        });
+        if (refused.hardware_claim_verified || refused.proof_accepted || refused.hardware || refused.lighting || refused.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        selectedDevice = await client.getDevice(value);
+        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        route = 'device';
+        phase = 'success';
+        status = 'Hardware claim-proof refused. Lighting stays unavailable.';
+      });
+    },
     async refreshAccount() {
       return run(async () => {
         account = await client.me();

@@ -140,6 +140,10 @@ export default function App() {
                   keyboardType="decimal-pad"
                   accessibilityHint="Uncharged intent only"
                 />
+                {view.quote ? (
+                  <Muted>{`Quote ${((view.quote.gross_cents || 0) / 100).toFixed(2)} gross · fee ${((view.quote.fee_cents || 0) / 100).toFixed(2)} · policy ${view.quote.policy_version}`}</Muted>
+                ) : null}
+                <PrimaryButton label="Quote uncharged gift" onPress={() => run(() => shell.quoteGive())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record uncharged give-intent" onPress={() => run(() => shell.submitGiveIntent())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record named uncharged intent" onPress={() => run(() => shell.submitNamedIntent())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record uncharged memorial contribution" onPress={() => run(() => shell.submitMemorial())} disabled={view.phase === 'loading'} />
@@ -704,6 +708,7 @@ export default function App() {
                 `Channel: ${view.confirmation?.channel || 'IN_APP'}`,
                 `Hosted checkout pending: ${String(Boolean(view.confirmation?.hosted_checkout_pending))}`,
                 `Fee: ${((Number(view.confirmation?.fee_cents || 0)) / 100).toFixed(2)} · covered: ${String(Boolean(view.confirmation?.fee_covered))}`,
+                `Policy: ${view.confirmation?.policy_version || 'offertory-sandbox-v1'}`,
                 `Parish-facing name: hidden · identifier: ${view.confirmation?.anonymous_identifier || view.confirmation?.donor_reference || 'none'}`,
                 `Charged: ${String(Boolean(view.confirmation?.charged || view.confirmation?.hosted_charge))}`,
                 `Email sent: ${String(Boolean(view.confirmation?.email_sent || view.confirmation?.live_email))}`,
@@ -869,7 +874,7 @@ export default function App() {
             {view.selectedMemorial ? (
               <Card
                 title={view.selectedMemorial.donor_reference || view.selectedMemorial.memorial_id}
-                meta={`${view.selectedMemorial.visibility || 'NAMED'} · ${(Number(view.selectedMemorial.amount_cents || 0) / 100).toFixed(2)} · charged: false`}
+                meta={`${view.selectedMemorial.visibility || 'NAMED'} · ${(Number(view.selectedMemorial.amount_cents || 0) / 100).toFixed(2)} · charged: false · dedication consent: ${String(Boolean(view.selectedMemorial.dedication_consent_recorded))}`}
               />
             ) : null}
             {view.selectedMemorial?.memorial_id || view.selectedMemorial?.intent_id ? (

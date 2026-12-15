@@ -99,6 +99,12 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
         body: JSON.stringify({request_id: requestId})
       });
     },
+    confirmSignup({requestId, signupId}) {
+      return json(`/api/myworks/volunteer-signups/${encodeURIComponent(signupId)}/confirm`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     listLearn() {
       return json('/api/myworks/learn');
     },
@@ -182,6 +188,24 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
       return json('/api/myworks/questions', {
         method: 'POST',
         body: JSON.stringify({request_id: requestId, question_text: questionText})
+      });
+    },
+    listInterviews() {
+      return json('/api/myworks/interviews');
+    },
+    getInterview(interviewId) {
+      return json(`/api/myworks/interviews/${encodeURIComponent(interviewId)}`);
+    },
+    createInterview({requestId}) {
+      return json('/api/myworks/interviews', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          consent_recorded: true,
+          published: false,
+          dispatch: false,
+          live_email: false
+        })
       });
     }
   };

@@ -476,6 +476,13 @@ export default function App() {
             ) : null}
             {view.selectedDevice?.device_id ? (
               <PrimaryButton
+                label="Refuse hardware claim-proof"
+                onPress={() => run(() => shell.refuseClaimProof(view.selectedDevice.device_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedDevice?.device_id ? (
+              <PrimaryButton
                 label="Refuse lighting command"
                 onPress={() => run(() => shell.requestLighting(view.selectedDevice.device_id))}
                 disabled={view.phase === 'loading'}

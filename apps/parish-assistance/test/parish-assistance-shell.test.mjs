@@ -104,6 +104,8 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(openedNotice.phase, 'success');
     assert.equal(openedNotice.selectedNotice.delivery_id, notices.selected.notices[0].delivery_id);
     assert.equal(openedNotice.live_email, false);
+    assert.equal(openedNotice.selectedNotice.sensitive_payload, false);
+    assert.equal(openedNotice.selectedNotice.live_email, false);
     const emptyNotice = await shell.openNotice('');
     assert.equal(emptyNotice.route, 'notice');
     assert.equal(emptyNotice.phase, 'empty');

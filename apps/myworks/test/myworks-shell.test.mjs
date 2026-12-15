@@ -217,9 +217,18 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     assert.equal(missingIntention.phase, 'error');
     shell.setWorkCategory('SPIRITUAL');
     assert.equal(shell.getView().workCategory, 'SPIRITUAL');
-    const emptySpiritual = await shell.openOpportunities();
-    assert.equal(emptySpiritual.phase, 'empty');
-    assert.match(emptySpiritual.emptyLabel, /mercy opportunity/i);
+    const spiritual = await shell.openOpportunities();
+    assert.equal(spiritual.phase, 'success');
+    assert.equal(spiritual.opportunities[0].work_category, 'SPIRITUAL');
+    await shell.openOpportunity(spiritual.opportunities[0].opportunity_id);
+    const spiritualSigned = await shell.signupOpportunity(spiritual.opportunities[0].opportunity_id);
+    assert.equal(spiritualSigned.selectedSignup.status, 'REQUESTED');
+    assert.equal(spiritualSigned.selectedSignup.served, false);
+    const confirmedSignup = await shell.confirmSignup(spiritualSigned.selectedSignup.signup_id);
+    assert.equal(confirmedSignup.selectedSignup.status, 'CONFIRMED');
+    assert.equal(confirmedSignup.selectedSignup.served, false);
+    assert.equal(confirmedSignup.selectedSignup.human_confirmed, true);
+    assert.equal(confirmedSignup.dispatch, false);
     shell.setWorkCategory('CORPORAL');
     const opportunities = await shell.openOpportunities();
     assert.equal(opportunities.phase, 'success');
@@ -453,6 +462,18 @@ test('MyWorks events list published parish activities', async () => {
     assert.equal(emptyQuestion.phase, 'empty');
     const learnAgain = await shell.openLearn();
     assert.ok(learnAgain.questions.some((item) => item.question_id === question.selectedQuestion.question_id));
+    const interviews = await shell.openInterviews();
+    assert.equal(interviews.route, 'interviews');
+    const drafted = await shell.submitInterview();
+    assert.equal(drafted.route, 'interview');
+    assert.equal(drafted.selectedInterview.draft, true);
+    assert.equal(drafted.selectedInterview.published, false);
+    assert.equal(drafted.selectedInterview.consent_recorded, true);
+    assert.equal(drafted.selectedInterview.dispatch, false);
+    const reloadedInterview = await shell.openInterview(drafted.selectedInterview.interview_id);
+    assert.equal(reloadedInterview.selectedInterview.interview_id, drafted.selectedInterview.interview_id);
+    const emptyInterview = await shell.openInterview('');
+    assert.equal(emptyInterview.phase, 'empty');
   } finally {
     api.close();
   }

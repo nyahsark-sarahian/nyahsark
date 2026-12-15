@@ -70,6 +70,8 @@ export function createMyWorksShell({
   let questionText = '';
   let questions = [];
   let selectedQuestion = null;
+  let interviews = [];
+  let selectedInterview = null;
   let testimonyDraftState = testimonyDraft.getState();
   let intentionDraftState = intentionDraft.getState();
   let workspaceState = workspaceAccess.startSession({subject: initialSession?.subject});
@@ -117,6 +119,8 @@ export function createMyWorksShell({
       case 'donate': return 'No uncharged Offertory charity handoff is recorded yet.';
       case 'donation': return 'Record an uncharged charity handoff first.';
       case 'question': return 'Submit a safeguarded theological question first.';
+      case 'interviews': return 'No consented interview draft yet.';
+      case 'interview': return 'Consent to a private interview draft first.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -153,6 +157,8 @@ export function createMyWorksShell({
     questionText = '';
     questions = [];
     selectedQuestion = null;
+    interviews = [];
+    selectedInterview = null;
     testimonyDraftState = testimonyDraft.reset();
     intentionDraftState = intentionDraft.reset();
     if (resetWorkspace) workspaceState = workspaceAccess.reset();
@@ -209,6 +215,8 @@ export function createMyWorksShell({
       questionText,
       questions,
       selectedQuestion,
+      interviews,
+      selectedInterview,
       testimonyDraft: testimonyDraftState,
       testimonyAudiences: TESTIMONY_AUDIENCES,
       intentionDraft: intentionDraftState,
@@ -1027,11 +1035,40 @@ export function createMyWorksShell({
           return;
         }
         selectedSignup = await client.getSignup(value);
-        if (selectedSignup.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        if (selectedSignup.dispatch || selectedSignup.served) throw new Error('MyWorks app refused a dispatch promise.');
         phase = selectedSignup?.signup_id ? 'success' : 'empty';
-        status = selectedSignup?.signup_id
-          ? 'Volunteer signup requested. A human still reviews it.'
-          : 'Request volunteer signup first.';
+        status = selectedSignup?.status === 'CONFIRMED'
+          ? 'Volunteer signup confirmed by a human. Not served. Not dispatched.'
+          : selectedSignup?.status === 'CANCELLED'
+            ? 'Volunteer signup cancelled. Not dispatched.'
+            : selectedSignup?.signup_id
+              ? 'Volunteer signup requested. A human still reviews it.'
+              : 'Request volunteer signup first.';
+      });
+    },
+    async confirmSignup(signupId) {
+      return run(async () => {
+        route = 'signup';
+        const value = signupId == null
+          ? String(selectedSignup?.signup_id || '').trim()
+          : String(signupId || '').trim();
+        if (!value) throw new Error('Request volunteer signup first.');
+        const confirmed = await client.confirmSignup({
+          requestId: newRequestId('myw'),
+          signupId: value
+        });
+        if (confirmed.dispatch || confirmed.live_email || confirmed.served) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        selectedSignup = await client.getSignup(value);
+        if (selectedSignup.dispatch || selectedSignup.served) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'signup';
+        phase = 'success';
+        status = selectedSignup.status === 'CONFIRMED'
+          ? 'Volunteer signup confirmed by a human. Not served. Not dispatched.'
+          : 'Volunteer signup requested. A human still reviews it.';
       });
     },
     async cancelSignup(signupId) {
@@ -1413,6 +1450,66 @@ export function createMyWorksShell({
         status = profile?.profile_id
           ? 'Lay Catholic profile. Priest routing stays human. No dispatch.'
           : 'Create a lay profile first.';
+      });
+    },
+    async openInterviews() {
+      return run(async () => {
+        route = 'interviews';
+        const listed = await client.listInterviews();
+        interviews = Array.isArray(listed.items) ? listed.items : [];
+        if (listed.dispatch || listed.live_email || listed.published) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
+        phase = interviews.length ? 'success' : 'empty';
+        status = interviews.length
+          ? 'Consented biographical interview drafts. Unpublished. Not dispatched.'
+          : 'No consented interview draft yet.';
+      });
+    },
+    async submitInterview() {
+      return run(async () => {
+        route = 'interview';
+        const created = await client.createInterview({
+          requestId: newRequestId('myw')
+        });
+        if (created.dispatch || created.live_email || created.published) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
+        if (created.consent_recorded !== true) {
+          throw new Error('MyWorks app refused an interview without consent.');
+        }
+        const listed = await client.listInterviews();
+        interviews = Array.isArray(listed.items) ? listed.items : [];
+        selectedInterview = await client.getInterview(created.interview_id);
+        if (selectedInterview.dispatch || selectedInterview.published) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
+        route = 'interview';
+        phase = 'success';
+        status = 'Consented biographical interview draft. Unpublished. Not dispatched.';
+      });
+    },
+    async openInterview(interviewId) {
+      return run(async () => {
+        route = 'interview';
+        const value = interviewId == null
+          ? String(selectedInterview?.interview_id || '').trim()
+          : String(interviewId || '').trim();
+        if (!value) {
+          selectedInterview = null;
+          phase = 'empty';
+          status = 'Consent to a private interview draft first.';
+          return;
+        }
+        selectedInterview = await client.getInterview(value);
+        if (selectedInterview.dispatch || selectedInterview.published) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
+        route = 'interview';
+        phase = selectedInterview?.interview_id ? 'success' : 'empty';
+        status = selectedInterview?.interview_id
+          ? 'Consented biographical interview draft. Unpublished. Not dispatched.'
+          : 'Consent to a private interview draft first.';
       });
     },
     async refreshHome() {

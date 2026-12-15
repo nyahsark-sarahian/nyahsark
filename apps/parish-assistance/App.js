@@ -495,12 +495,12 @@ export default function App() {
 
         {view.route === 'notice' ? (
           <>
-            <Body>Queued notice. No live email was sent.</Body>
+            <Body>Queued notice. Safe copy only. No sensitive payload. No live email was sent.</Body>
             <Muted>{view.status}</Muted>
             {view.selectedNotice ? (
               <Card
                 title={`${view.selectedNotice.channel} · ${view.selectedNotice.delivery_state}`}
-                meta={view.selectedNotice.safe_copy}
+                meta={`${view.selectedNotice.safe_copy || ''} · sensitive: ${String(Boolean(view.selectedNotice.sensitive_payload))}`}
               />
             ) : null}
             {view.selectedNotice?.delivery_id ? (

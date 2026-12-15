@@ -244,6 +244,14 @@ async function seed(DB) {
     summary: 'Local fixture. Volunteer signup is requested, not dispatched.',
     capacity: 10
   }, actor);
+  await createMyWorksMercyOpportunity(DB, {
+    requestId: 'myworks-mercy-native-0002',
+    publicSlug: 'local-sandbox-spiritual',
+    title: 'Local sandbox spiritual work (not live)',
+    workCategory: 'SPIRITUAL',
+    summary: 'Local fixture. Instruct the ignorant. Volunteer signup is requested, not dispatched.',
+    capacity: 8
+  }, actor);
   await createMyWorksEducationalResource(DB, {
     requestId: 'myworks-learn-native-0001',
     publicSlug: 'local-sandbox-guide',
@@ -514,6 +522,7 @@ export async function createLocalNativeApi() {
   const offertoryHistoryStore = new Map();
   const rosaryReconcileStore = new Map();
   const myworksTestimonyWithdrawStore = new Map();
+  const myworksInterviewStore = new Map();
   const parishContactStore = new Map();
 
   async function handle(request) {
@@ -540,7 +549,8 @@ export async function createLocalNativeApi() {
       const myworks = await handleMyWorks(DB, request, url, {
         myworksSettingsStore,
         myworksEventSubscribeStore,
-        myworksTestimonyWithdrawStore
+        myworksTestimonyWithdrawStore,
+        myworksInterviewStore
       });
       if (myworks) return myworks;
       const parish = await handleParish(DB, request, url, seedData, parishPreferenceStore, parishContactStore);
@@ -685,6 +695,48 @@ async function cancelMyWorksPastoralRequest(database, actor, assistanceRequestId
     ).bind(commandId, assistanceRequestId, requestId, requestHash, JSON.stringify(result))
   ]);
   return {...result, idempotent: false};
+}
+
+const OFFERTORY_POLICY_VERSION = 'offertory-sandbox-v1';
+
+function overlayVolunteerSignup(row) {
+  const status = row.status || 'REQUESTED';
+  return {
+    signup_id: row.id || row.signup_id,
+    opportunity_id: row.opportunity_id,
+    volunteer_subject: row.volunteer_subject,
+    status,
+    accommodation_note: row.accommodation_note,
+    content_hash: row.content_hash,
+    dispatch: false,
+    live_email: false,
+    served: false,
+    human_confirmed: status === 'CONFIRMED',
+    faith_scope: row.faith_scope || 'CATHOLIC'
+  };
+}
+
+function overlayInterview(row) {
+  return {
+    interview_id: row.interview_id,
+    draft: true,
+    published: false,
+    consent_recorded: true,
+    contributor_approved: false,
+    biographical: true,
+    dispatch: false,
+    live_email: false,
+    status: 'DRAFT',
+    created_at: row.created_at
+  };
+}
+
+function overlayParishNotice(row) {
+  return {
+    ...row,
+    sensitive_payload: false,
+    live_email: false
+  };
 }
 
 function overlayQuestion(row) {
@@ -895,7 +947,8 @@ async function handleOffertory(DB, request, url, stores = {}) {
       ...payload,
       parish_confirmed: false,
       freshness: 'UNKNOWN',
-      stale: true
+      stale: true,
+      timezone: 'America/New_York'
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const serviceGet = /^\/api\/offertory\/service-times\/([^/]+)$/.exec(url.pathname);
@@ -916,7 +969,8 @@ async function handleOffertory(DB, request, url, stores = {}) {
       location_note: row.location_note ?? null,
       parish_confirmed: Number(row.parish_confirmed) === 1,
       freshness: 'UNKNOWN',
-      stale: true
+      stale: true,
+      timezone: 'America/New_York'
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const postsMatch = /^\/api\/offertory\/parishes\/([^/]+)\/posts$/.exec(url.pathname);
@@ -1104,6 +1158,37 @@ async function handleOffertory(DB, request, url, stores = {}) {
         : 'Giving is blocked in this country. The provider does not support it.'
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/quotes') {
+    memberActor(request);
+    const body = await readObject(request);
+    const fundId = String(body.fund_id || '').trim();
+    const amountCents = Number(body.amount_cents);
+    if (!fundId) throw new HttpError(400, 'Fund is required');
+    if (!Number.isSafeInteger(amountCents) || amountCents < 100) {
+      throw new HttpError(400, 'Amount must be at least 100 cents');
+    }
+    const fund = await DB.prepare(
+      `SELECT id,status FROM offertory_funds WHERE id=?`
+    ).bind(fundId).first();
+    if (!fund) throw new HttpError(404, 'Fund not found');
+    if (fund.status !== 'ACTIVE') throw new HttpError(409, 'This fund is closed and cannot receive a gift.');
+    return json({
+      fund_id: fundId,
+      amount_cents: amountCents,
+      currency_code: 'USD',
+      fee_cents: 0,
+      fee_covered: false,
+      gross_cents: amountCents,
+      net_cents: amountCents,
+      policy_version: OFFERTORY_POLICY_VERSION,
+      charged: false,
+      hosted_charge: false,
+      hosted_checkout_pending: false,
+      payment_attempted: false,
+      live_email: false,
+      notice: 'Uncharged quote only. Fees are 0.00. Nothing was charged.'
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   if (request.method === 'POST' && url.pathname === '/api/offertory/donation-intents') {
     if (url.search) throw new HttpError(404, 'Not found');
     const body = await readObject(request);
@@ -1126,7 +1211,8 @@ async function handleOffertory(DB, request, url, stores = {}) {
       fee_cents: 0,
       fee_covered: false,
       gross_cents: Number(payload.amount_cents || 0),
-      net_cents: Number(payload.amount_cents || 0)
+      net_cents: Number(payload.amount_cents || 0),
+      policy_version: OFFERTORY_POLICY_VERSION
     }, payload.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const confirmationMatch = /^\/api\/offertory\/confirmations\/([^/]+)$/.exec(url.pathname);
@@ -1147,7 +1233,8 @@ async function handleOffertory(DB, request, url, stores = {}) {
       fee_cents: 0,
       fee_covered: false,
       gross_cents: Number(confirmation.amount_cents || 0),
-      net_cents: Number(confirmation.amount_cents || 0)
+      net_cents: Number(confirmation.amount_cents || 0),
+      policy_version: OFFERTORY_POLICY_VERSION
     }, 200, {
       'X-Offertory-Scope': 'CATHOLIC'
     });
@@ -1659,14 +1746,16 @@ async function handleOffertory(DB, request, url, stores = {}) {
       memorial_id: undefined,
       memorial_handoff: true,
       memorial_dedication: true,
-      dedication_visibility: 'PRIVATE'
+      dedication_visibility: 'PRIVATE',
+      dedication_consent_recorded: true
     });
     return json({
       ...created,
       memorial_id: created.intent_id,
       memorial_handoff: true,
       memorial_dedication: true,
-      dedication_visibility: 'PRIVATE'
+      dedication_visibility: 'PRIVATE',
+      dedication_consent_recorded: true
     }, created.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   if (request.method === 'GET' && url.pathname === '/api/offertory/memorial-intents') {
@@ -1676,6 +1765,7 @@ async function handleOffertory(DB, request, url, stores = {}) {
       memorial_handoff: true,
       memorial_dedication: true,
       dedication_visibility: 'PRIVATE',
+      dedication_consent_recorded: true,
       charged: false,
       live_email: false,
       items: listed.items.map((item) => ({
@@ -1684,6 +1774,7 @@ async function handleOffertory(DB, request, url, stores = {}) {
         memorial_handoff: true,
         memorial_dedication: true,
         dedication_visibility: 'PRIVATE',
+        dedication_consent_recorded: true,
         charged: false,
         live_email: false
       }))
@@ -1696,7 +1787,8 @@ async function handleOffertory(DB, request, url, stores = {}) {
       memorial_id: decodeURIComponent(memorialGet[1]),
       memorial_handoff: true,
       memorial_dedication: true,
-      dedication_visibility: 'PRIVATE'
+      dedication_visibility: 'PRIVATE',
+      dedication_consent_recorded: true
     }, 'Memorial contribution not found'), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   return null;
@@ -2275,6 +2367,25 @@ async function handleRosary(DB, request, url, stores = {}) {
       created_at: Number(row.created_at)
     });
   }
+  const claimProof = /^\/api\/rosary\/devices\/([^/]+)\/claim-proof$/.exec(url.pathname);
+  if (request.method === 'POST' && claimProof) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const deviceId = decodeURIComponent(claimProof[1]);
+    const existing = await DB.prepare(
+      `SELECT id FROM rosary_devices WHERE id=? AND account_id=?`
+    ).bind(deviceId, account.account_id).first();
+    if (!existing) throw new HttpError(404, 'Recorded device not found');
+    return json({
+      device_id: deviceId,
+      hardware_claim_verified: false,
+      proof_accepted: false,
+      hardware: false,
+      lighting: false,
+      illuminated: false,
+      notice: 'Hardware claim-proof refused. Lighting stays unavailable.'
+    });
+  }
   const lightingCommand = /^\/api\/rosary\/devices\/([^/]+)\/lighting$/.exec(url.pathname);
   if (request.method === 'POST' && lightingCommand) {
     const actor = memberActor(request);
@@ -2708,7 +2819,12 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       requestId: body.request_id,
       opportunityId: decodeURIComponent(signup[1])
     }, actor);
-    return json({...created, dispatch: false, status: created.status || 'REQUESTED'}, created.idempotent ? 200 : 201);
+    return json({
+      ...created,
+      ...overlayVolunteerSignup({...created, status: created.status || 'REQUESTED'}),
+      dispatch: false,
+      status: created.status || 'REQUESTED'
+    }, created.idempotent ? 200 : 201);
   }
   const cancelSignup = /^\/api\/myworks\/volunteer-signups\/([^/]+)\/cancel$/.exec(url.pathname);
   if (request.method === 'POST' && cancelSignup) {
@@ -2723,16 +2839,7 @@ async function handleMyWorks(DB, request, url, stores = {}) {
         `SELECT id,opportunity_id,volunteer_subject,status,accommodation_note,content_hash
          FROM myworks_volunteer_signups WHERE id=? AND volunteer_subject=?`
       ).bind(signupId, actor.subject).first();
-      return json({
-        signup_id: row.id,
-        opportunity_id: row.opportunity_id,
-        volunteer_subject: row.volunteer_subject,
-        status: row.status,
-        accommodation_note: row.accommodation_note,
-        content_hash: row.content_hash,
-        dispatch: false,
-        faith_scope: 'CATHOLIC'
-      });
+      return json(overlayVolunteerSignup(row));
     }
     if (existing.status !== 'REQUESTED') {
       throw new HttpError(409, `Signup status ${existing.status} cannot be cancelled`);
@@ -2749,16 +2856,34 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       `SELECT id,opportunity_id,volunteer_subject,status,accommodation_note,content_hash
        FROM myworks_volunteer_signups WHERE id=? AND volunteer_subject=?`
     ).bind(signupId, actor.subject).first();
-    return json({
-      signup_id: row.id,
-      opportunity_id: row.opportunity_id,
-      volunteer_subject: row.volunteer_subject,
-      status: row.status,
-      accommodation_note: row.accommodation_note,
-      content_hash: row.content_hash,
-      dispatch: false,
-      faith_scope: 'CATHOLIC'
-    });
+    return json(overlayVolunteerSignup(row));
+  }
+  const confirmSignup = /^\/api\/myworks\/volunteer-signups\/([^/]+)\/confirm$/.exec(url.pathname);
+  if (request.method === 'POST' && confirmSignup) {
+    const actor = memberActor(request);
+    const signupId = decodeURIComponent(confirmSignup[1]);
+    const existing = await DB.prepare(
+      `SELECT id,opportunity_id,status FROM myworks_volunteer_signups WHERE id=? AND volunteer_subject=?`
+    ).bind(signupId, actor.subject).first();
+    if (!existing) throw new HttpError(404, 'Volunteer signup not found');
+    if (existing.status === 'CONFIRMED') {
+      const row = await DB.prepare(
+        `SELECT id,opportunity_id,volunteer_subject,status,accommodation_note,content_hash
+         FROM myworks_volunteer_signups WHERE id=? AND volunteer_subject=?`
+      ).bind(signupId, actor.subject).first();
+      return json(overlayVolunteerSignup(row));
+    }
+    if (existing.status !== 'REQUESTED') {
+      throw new HttpError(409, `Signup status ${existing.status} cannot be confirmed`);
+    }
+    await DB.prepare(
+      `UPDATE myworks_volunteer_signups SET status='CONFIRMED' WHERE id=?`
+    ).bind(signupId).run();
+    const row = await DB.prepare(
+      `SELECT id,opportunity_id,volunteer_subject,status,accommodation_note,content_hash
+       FROM myworks_volunteer_signups WHERE id=? AND volunteer_subject=?`
+    ).bind(signupId, actor.subject).first();
+    return json(overlayVolunteerSignup(row));
   }
   const signupGet = /^\/api\/myworks\/volunteer-signups\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && signupGet) {
@@ -2768,16 +2893,7 @@ async function handleMyWorks(DB, request, url, stores = {}) {
        FROM myworks_volunteer_signups WHERE id=? AND volunteer_subject=?`
     ).bind(decodeURIComponent(signupGet[1]), actor.subject).first();
     if (!row) throw new HttpError(404, 'Volunteer signup not found');
-    return json({
-      signup_id: row.id,
-      opportunity_id: row.opportunity_id,
-      volunteer_subject: row.volunteer_subject,
-      status: row.status,
-      accommodation_note: row.accommodation_note,
-      content_hash: row.content_hash,
-      dispatch: false,
-      faith_scope: 'CATHOLIC'
-    });
+    return json(overlayVolunteerSignup(row));
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/learn') {
     return json(await listMyWorksEducationalResources(DB));
@@ -3031,6 +3147,42 @@ async function handleMyWorks(DB, request, url, stores = {}) {
     ).bind(decodeURIComponent(questionGet[1]), actor.subject).first();
     if (!row) throw new HttpError(404, 'Theological question not found');
     return json(overlayQuestion(row));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/myworks/interviews') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.published === true || body.dispatch || body.live_email) {
+      throw new HttpError(400, 'MyWorks app refused a published interview.');
+    }
+    if (body.consent_recorded !== true) {
+      throw new HttpError(400, 'Consent must be recorded before an interview draft.');
+    }
+    const interview = overlayInterview({
+      interview_id: `myw-interview-${String(body.request_id || Date.now()).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 80),
+      created_at: Date.now()
+    });
+    const prior = stores.myworksInterviewStore?.get(actor.subject) || [];
+    stores.myworksInterviewStore?.set(actor.subject, [...prior, interview]);
+    return json(interview, 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/interviews') {
+    const actor = memberActor(request);
+    const items = (stores.myworksInterviewStore?.get(actor.subject) || []).map((item) => overlayInterview(item));
+    return json({
+      draft: true,
+      published: false,
+      dispatch: false,
+      live_email: false,
+      items
+    });
+  }
+  const interviewGet = /^\/api\/myworks\/interviews\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && interviewGet) {
+    const actor = memberActor(request);
+    const id = decodeURIComponent(interviewGet[1]);
+    const found = (stores.myworksInterviewStore?.get(actor.subject) || []).find((item) => item.interview_id === id);
+    if (!found) throw new HttpError(404, 'Interview draft not found');
+    return json(overlayInterview(found));
   }
   const testimonyWithdraw = /^\/api\/myworks\/testimonies\/([^/]+)\/withdraw$/.exec(url.pathname);
   if (request.method === 'POST' && testimonyWithdraw) {
@@ -3380,7 +3532,7 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
     if (actor.subject !== row.recipient_subject && actor.subject !== row.requester_subject) {
       throw new HttpError(403, 'Parish notification authorization required');
     }
-    return json({
+    return json(overlayParishNotice({
       delivery_id: row.id,
       request_id: row.request_id,
       template_code: row.template_code,
@@ -3389,7 +3541,7 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
       safe_copy: row.safe_copy,
       created_at: Number(row.created_at),
       live_email: false
-    });
+    }));
   }
   const statusEventGet = /^\/api\/parish-assistance\/status-events\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && statusEventGet) {
@@ -3589,7 +3741,7 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
     return json({
       ...record,
       assignments: assignments.items,
-      notices: notices.items,
+      notices: (notices.items || []).map((item) => overlayParishNotice(item)),
       status_events: statusEvents.items || statusEvents.events || [],
       appointments,
       preferred_contact: contact.preferred_contact || 'IN_APP',

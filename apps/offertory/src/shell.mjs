@@ -89,6 +89,7 @@ export function createOffertoryShell({client, session} = {}) {
   let memorials = [];
   let selectedMemorial = null;
   let travelGift = null;
+  let quote = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -182,6 +183,7 @@ export function createOffertoryShell({client, session} = {}) {
     memorials = [];
     selectedMemorial = null;
     travelGift = null;
+    quote = null;
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -244,6 +246,7 @@ export function createOffertoryShell({client, session} = {}) {
       memorials,
       selectedMemorial,
       travelGift,
+      quote,
       canOpenLastConfirmation: Boolean(confirmation?.donor_reference),
       emptyLabel: emptyLabel(),
       error,
@@ -1523,6 +1526,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.charged || created.live_email || created.dedication_visibility && created.dedication_visibility !== 'PRIVATE') {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.dedication_consent_recorded !== true) {
+          throw new Error('Offertory app refused a memorial without dedication consent.');
+        }
         const listed = rejectCharged(await client.listMemorials());
         memorials = Array.isArray(listed.items) ? listed.items : [];
         selectedMemorial = rejectCharged(await client.getMemorial(created.memorial_id || created.intent_id));
@@ -1555,6 +1561,24 @@ export function createOffertoryShell({client, session} = {}) {
         status = selectedMemorial?.memorial_id || selectedMemorial?.intent_id
           ? 'Uncharged memorial contribution. Dedication stays PRIVATE. Nothing was charged.'
           : 'Record an uncharged memorial contribution first.';
+      });
+    },
+    async quoteGive() {
+      return run(async () => {
+        requireAllocatableFund();
+        const amountCents = parseAmountToCents(amountText);
+        if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
+        route = 'give';
+        quote = rejectCharged(await client.quoteGive({
+          requestId: newRequestId('ofr'),
+          fundId: selectedFundId,
+          amountCents
+        }));
+        if (quote.hosted_charge || quote.charged || quote.payment_attempted) {
+          throw new Error('Offertory app refused a charged quote.');
+        }
+        phase = 'success';
+        status = `Uncharged quote. Fee 0.00. Policy ${quote.policy_version}. Nothing was charged.`;
       });
     },
     async submitGiveIntent() {

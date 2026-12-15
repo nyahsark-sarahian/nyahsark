@@ -118,6 +118,7 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(schedule.schedule.parish_confirmed, false);
     assert.equal(schedule.schedule.stale, true);
     assert.equal(schedule.schedule.freshness, 'UNKNOWN');
+    assert.equal(schedule.schedule.timezone, 'America/New_York');
     const mass = schedule.schedule.items.find((item) => item.kind === 'MASS');
     const openedService = await shell.openService(mass.service_time_id);
     assert.equal(openedService.route, 'service');
@@ -165,6 +166,15 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.ok(onEventDate.posts.some((item) => item.post_type === 'EVENT'));
     await shell.openParish(parish.public_slug);
     shell.setAmountText('25.00');
+    const quoted = await shell.quoteGive();
+    assert.equal(quoted.route, 'give');
+    assert.equal(quoted.quote.charged, false);
+    assert.equal(quoted.quote.hosted_charge, false);
+    assert.equal(quoted.quote.fee_cents, 0);
+    assert.equal(quoted.quote.fee_covered, false);
+    assert.equal(quoted.quote.gross_cents, 2500);
+    assert.equal(quoted.quote.net_cents, 2500);
+    assert.equal(quoted.quote.policy_version, 'offertory-sandbox-v1');
     const confirmation = await shell.submitGiveIntent();
     assert.equal(confirmation.route, 'confirmation');
     assert.equal(confirmation.phase, 'success');
@@ -174,6 +184,7 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(confirmation.confirmation.email_sent, false);
     assert.equal(confirmation.confirmation.fee_cents, 0);
     assert.equal(confirmation.confirmation.fee_covered, false);
+    assert.equal(confirmation.confirmation.policy_version, 'offertory-sandbox-v1');
     assert.equal(confirmation.confirmation.parish_facing_name, null);
     assert.equal(confirmation.confirmation.anonymous_identifier, confirmation.confirmation.donor_reference);
     assert.ok(confirmation.confirmationFundName);
@@ -702,6 +713,7 @@ test('Offertory resources and preferences GET existing parish records', async ()
     assert.equal(recorded.selectedMemorial.charged, false);
     assert.equal(recorded.selectedMemorial.memorial_dedication, true);
     assert.equal(recorded.selectedMemorial.dedication_visibility, 'PRIVATE');
+    assert.equal(recorded.selectedMemorial.dedication_consent_recorded, true);
     const reloadedMemorial = await shell.openMemorial(recorded.selectedMemorial.memorial_id);
     assert.equal(reloadedMemorial.selectedMemorial.memorial_id, recorded.selectedMemorial.memorial_id);
     const emptyMemorial = await shell.openMemorial('');

@@ -2827,6 +2827,97 @@ test('Offertory memorial save refuses a charged memorial list', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory memorial save refuses a public dedication on the memorial list', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          live_email: false,
+          payment_attempted: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true
+        };
+      },
+      async listMemorials() {
+        return {
+          charged: false,
+          live_email: false,
+          dedication_visibility: 'PUBLIC',
+          dedication_consent_recorded: true,
+          items: []
+        };
+      },
+      async getMemorial() {
+        reads += 1;
+        return {memorial_id: 'intent-aaaaaaaa', charged: false, live_email: false, dedication_visibility: 'PRIVATE', dedication_consent_recorded: true};
+      }
+    }
+  });
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public memorial dedication/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory memorial save refuses a missing dedication consent on the reload', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          live_email: false,
+          payment_attempted: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true
+        };
+      },
+      async listMemorials() {
+        return {
+          charged: false,
+          live_email: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          items: [{
+            memorial_id: 'intent-aaaaaaaa',
+            charged: false,
+            live_email: false,
+            dedication_visibility: 'PRIVATE',
+            dedication_consent_recorded: true
+          }]
+        };
+      },
+      async getMemorial() {
+        return {
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          live_email: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: false
+        };
+      }
+    }
+  });
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dedication consent/i);
+});
+
 test('Offertory history label refuses a charged intent list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

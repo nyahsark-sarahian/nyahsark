@@ -237,7 +237,7 @@ export default function App() {
               <Card
                 key={item.request_id}
                 title={item.summary}
-                meta={`${item.status} · tap to review before assigning`}
+                meta={`${item.category_id || 'Request'} · ${item.status} · tap to review before assigning`}
                 onPress={() => run(() => shell.openQueueRequest(item.request_id))}
                 accessibilityHint="Open request from the minister queue"
               />
@@ -271,7 +271,7 @@ export default function App() {
               <Card
                 key={item.assignment_id}
                 title={`${item.responder_role} ${item.state}`}
-                meta="Tap to open assignment"
+                meta={`${item.reason || ''} · tap to open assignment`}
                 onPress={() => run(() => shell.openAssignment(item.assignment_id))}
                 accessibilityHint="Open accepted assignment"
               />

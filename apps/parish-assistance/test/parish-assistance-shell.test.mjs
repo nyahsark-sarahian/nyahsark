@@ -349,6 +349,8 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(accepted.queue.accepted_assignments[0].assignment_phase, 'ACTIVE');
     assert.equal(accepted.queue.accepted_assignments[0].in_service, false);
     assert.equal(accepted.queue.accepted_assignments[0].full_notes, false);
+    assert.match(accepted.queue.accepted_assignments[0].reason, /Human coordinator/);
+    assert.ok(emptyQueueBeforeAssign.queue.open_requests[0].category_id);
     const openedAccepted = await shell.openAssignment(accepted.queue.accepted_assignments[0].assignment_id);
     assert.equal(openedAccepted.selectedAssignment.state, 'ACCEPTED');
     assert.equal(openedAccepted.selectedAssignment.assignment_phase, 'ACTIVE');

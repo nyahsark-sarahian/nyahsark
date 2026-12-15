@@ -701,6 +701,8 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.ok(Number(roof.pledged_cents) >= 2500);
     assert.equal(roof.received_cents, 0);
     assert.equal(roof.payments_processed, false);
+    assert.ok(Number(roof.intent_count) >= 1);
+    assert.ok(Number(roof.percent_pledged) >= 25);
     const emptyCampaign = await shell.openCampaign('');
     assert.equal(emptyCampaign.route, 'campaign');
     assert.equal(emptyCampaign.phase, 'empty');
@@ -1063,12 +1065,16 @@ test('Offertory pastoral intake persists without payment fields', async () => {
     assert.equal(submitted.selectedPastoral.payment_fields, false);
     assert.equal(submitted.selectedPastoral.dispatch, false);
     assert.equal(submitted.selectedPastoral.category, 'HOMEBOUND_COMMUNION');
+    assert.equal(submitted.selectedPastoral.summary, 'Homebound Communion request. Not 911.');
+    assert.equal(submitted.selectedPastoral.urgency, 'ROUTINE');
     const resumed = createOffertoryShell({client, session});
     const listedPastoral = await resumed.openPastoralList();
     assert.equal(listedPastoral.route, 'pastoral');
     assert.ok(listedPastoral.pastoralRequests.some((item) => item.request_id === submitted.selectedPastoral.request_id));
     assert.equal(listedPastoral.pastoralRequests[0].payment_fields, false);
     assert.equal(listedPastoral.pastoralRequests[0].dispatch, false);
+    assert.equal(listedPastoral.pastoralRequests[0].summary, 'Homebound Communion request. Not 911.');
+    assert.equal(listedPastoral.pastoralRequests[0].urgency, 'ROUTINE');
     const reloaded = await shell.openPastoralRequest(submitted.selectedPastoral.request_id);
     assert.equal(reloaded.phase, 'success');
     assert.equal(reloaded.selectedPastoral.request_id, submitted.selectedPastoral.request_id);
@@ -1145,6 +1151,11 @@ test('Offertory resources and preferences GET existing parish records', async ()
     assert.equal(recorded.selectedMemorial.memorial_dedication, true);
     assert.equal(recorded.selectedMemorial.dedication_visibility, 'PRIVATE');
     assert.equal(recorded.selectedMemorial.dedication_consent_recorded, true);
+    assert.ok(Number(recorded.selectedMemorial.amount_cents) >= 100);
+    const listedMemorials = await shell.openMemorials();
+    const savedMemorial = listedMemorials.memorials.find((item) => item.memorial_id === recorded.selectedMemorial.memorial_id);
+    assert.equal(savedMemorial.amount_cents, recorded.selectedMemorial.amount_cents);
+    assert.equal(savedMemorial.dedication_visibility, 'PRIVATE');
     const reloadedMemorial = await shell.openMemorial(recorded.selectedMemorial.memorial_id);
     assert.equal(reloadedMemorial.selectedMemorial.memorial_id, recorded.selectedMemorial.memorial_id);
     const emptyMemorial = await shell.openMemorial('');

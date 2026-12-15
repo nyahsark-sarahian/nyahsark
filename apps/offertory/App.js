@@ -327,7 +327,7 @@ export default function App() {
               <Card
                 key={campaign.campaign_id}
                 title={campaign.title}
-                meta={`Goal ${(campaign.goal_cents / 100).toFixed(2)} · pledged intents ${(campaign.pledged_cents / 100).toFixed(2)} · received 0.00 · ${campaign.accepting_gifts === false ? 'Closed' : 'Open'}`}
+                meta={`Goal ${(campaign.goal_cents / 100).toFixed(2)} · pledged intents ${(campaign.pledged_cents / 100).toFixed(2)}${campaign.intent_count == null ? '' : ` · ${campaign.intent_count} intents`}${campaign.percent_pledged == null ? '' : ` · ${campaign.percent_pledged}%`} · received 0.00 · ${campaign.accepting_gifts === false ? 'Closed' : 'Open'}`}
                 onPress={() => run(() => shell.openCampaign(campaign.campaign_id))}
                 accessibilityHint="Open uncharged campaign"
               />
@@ -383,7 +383,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.selectedCampaign?.title || 'Campaign'}
-              meta={`Goal ${(Number(view.selectedCampaign?.goal_cents || 0) / 100).toFixed(2)} · pledged ${(Number(view.selectedCampaign?.pledged_cents || 0) / 100).toFixed(2)} · received 0.00 · ${view.selectedCampaign?.accepting_gifts === false ? 'Closed' : 'Open'} · charged: false`}
+              meta={`Goal ${(Number(view.selectedCampaign?.goal_cents || 0) / 100).toFixed(2)} · pledged ${(Number(view.selectedCampaign?.pledged_cents || 0) / 100).toFixed(2)}${view.selectedCampaign?.intent_count == null ? '' : ` · ${view.selectedCampaign.intent_count} intents`}${view.selectedCampaign?.percent_pledged == null ? '' : ` · ${view.selectedCampaign.percent_pledged}%`} · received 0.00 · ${view.selectedCampaign?.accepting_gifts === false ? 'Closed' : 'Open'} · charged: false`}
             />
             {view.selectedCampaign?.campaign_id ? (
               <PrimaryButton
@@ -829,7 +829,7 @@ export default function App() {
               <Card
                 key={item.request_id}
                 title={item.category}
-                meta={`${item.status} · payment: false · ${item.summary}`}
+                meta={`${item.status} · ${item.urgency || 'ROUTINE'} · payment: false · ${item.summary}`}
                 onPress={() => run(() => shell.openPastoralRequest(item.request_id))}
                 accessibilityHint="Open pastoral request"
               />
@@ -846,7 +846,7 @@ export default function App() {
             {view.selectedPastoral ? (
               <Card
                 title={view.selectedPastoral.category}
-                meta={`${view.selectedPastoral.status} · for self: ${String(view.selectedPastoral.for_self !== false)} · dispatch: false · payment fields: false`}
+                meta={`${view.selectedPastoral.status} · ${view.selectedPastoral.urgency || 'ROUTINE'} · for self: ${String(view.selectedPastoral.for_self !== false)} · ${view.selectedPastoral.summary || ''} · dispatch: false · payment fields: false`}
               />
             ) : null}
             {view.selectedPastoral?.request_id ? (
@@ -945,7 +945,7 @@ export default function App() {
               <Card
                 key={item.memorial_id || item.intent_id}
                 title={item.donor_reference || item.memorial_id}
-                meta={`${item.visibility || 'NAMED'} · dedication: PRIVATE · charged: false`}
+                meta={`${item.visibility || 'NAMED'} · ${(Number(item.amount_cents || 0) / 100).toFixed(2)} · dedication: ${item.dedication_visibility || 'PRIVATE'} · charged: false`}
                 onPress={() => run(() => shell.openMemorial(item.memorial_id || item.intent_id))}
                 accessibilityHint="Open memorial contribution"
               />

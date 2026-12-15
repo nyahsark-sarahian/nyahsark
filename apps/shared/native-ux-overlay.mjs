@@ -58,6 +58,15 @@ export const PHOTO_BYTES_BANNER =
 export const VAULT_BYTES_BANNER =
   'Vault bytes stay on the website Worker. This native app stores no documents.';
 
+export const LOCATION_BANNER =
+  'Location stays off this native app. GPS, IP geolocation, and precise coordinates are refused. Nothing is uploaded.';
+
+export const CONTACTS_BANNER =
+  'The address book is not read. Contacts stay on this phone. Nothing is uploaded.';
+
+export const CLIPBOARD_BANNER =
+  'Clipboard stays on this phone. Live clipboard sync is refused. Nothing is uploaded.';
+
 export const SESSION_STUB_TTL_HOURS = 12;
 
 export const NATIVE_UX_EMPTY = Object.freeze({
@@ -76,7 +85,10 @@ export const NATIVE_UX_EMPTY = Object.freeze({
   'native-keyboard': KEYBOARD_FOCUS_BANNER,
   'native-capture': CAPTURE_CONSENT_BANNER,
   'native-photo': PHOTO_BYTES_BANNER,
-  'native-vault': VAULT_BYTES_BANNER
+  'native-vault': VAULT_BYTES_BANNER,
+  'native-location': LOCATION_BANNER,
+  'native-contacts': CONTACTS_BANNER,
+  'native-clipboard': CLIPBOARD_BANNER
 });
 
 export function nativeAccessibilityClosed() {
@@ -242,6 +254,37 @@ export function nativeVaultBytesClosed() {
   };
 }
 
+export function nativeLocationClosed() {
+  return {
+    items: [],
+    gps: false,
+    ip_geolocation: false,
+    precise_location: false,
+    coordinates_stored: 0,
+    live_email: false
+  };
+}
+
+export function nativeContactsClosed() {
+  return {
+    items: [],
+    address_book: false,
+    contacts_read: 0,
+    live_sync: false,
+    live_email: false
+  };
+}
+
+export function nativeClipboardClosed() {
+  return {
+    items: [],
+    clipboard_read: false,
+    clipboard_write: false,
+    live_sync: false,
+    live_email: false
+  };
+}
+
 export function createNativeUxState() {
   return {
     accessibility: nativeAccessibilityClosed(),
@@ -259,7 +302,10 @@ export function createNativeUxState() {
     keyboard: nativeKeyboardFocusClosed(),
     capture: nativeCaptureConsentClosed(),
     photo: nativePhotoBytesClosed(),
-    vault: nativeVaultBytesClosed()
+    vault: nativeVaultBytesClosed(),
+    location: nativeLocationClosed(),
+    contacts: nativeContactsClosed(),
+    clipboard: nativeClipboardClosed()
   };
 }
 
@@ -281,7 +327,10 @@ export function nativeUxView(state) {
     keyboardFocusBanner: KEYBOARD_FOCUS_BANNER,
     captureConsentBanner: CAPTURE_CONSENT_BANNER,
     photoBytesBanner: PHOTO_BYTES_BANNER,
-    vaultBytesBanner: VAULT_BYTES_BANNER
+    vaultBytesBanner: VAULT_BYTES_BANNER,
+    locationBanner: LOCATION_BANNER,
+    contactsBanner: CONTACTS_BANNER,
+    clipboardBanner: CLIPBOARD_BANNER
   };
 }
 
@@ -382,6 +431,24 @@ function refusePhotoBytes(payload) {
 function refuseVaultBytes(payload) {
   if (payload.vault_bytes || payload.live_storage || payload.object_key_exposed || payload.live_email) {
     throw new Error('Native app refused vault bytes.');
+  }
+}
+
+function refuseLiveLocation(payload) {
+  if (payload.gps || payload.ip_geolocation || payload.precise_location || payload.coordinates_stored || payload.live_email) {
+    throw new Error('Native app refused live location.');
+  }
+}
+
+function refuseContacts(payload) {
+  if (payload.address_book || payload.contacts_read || payload.live_sync || payload.live_email) {
+    throw new Error('Native app refused contacts.');
+  }
+}
+
+function refuseClipboard(payload) {
+  if (payload.clipboard_read || payload.clipboard_write || payload.live_sync || payload.live_email) {
+    throw new Error('Native app refused clipboard.');
   }
 }
 
@@ -537,6 +604,27 @@ export async function openClosedNativeUx(kind, client = {}) {
     refuseVaultBytes(payload);
     return {route: 'native-vault', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'native-location') {
+    const payload = client.inspectNativeLocation
+      ? await client.inspectNativeLocation()
+      : nativeLocationClosed();
+    refuseLiveLocation(payload);
+    return {route: 'native-location', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-contacts') {
+    const payload = client.inspectNativeContacts
+      ? await client.inspectNativeContacts()
+      : nativeContactsClosed();
+    refuseContacts(payload);
+    return {route: 'native-contacts', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-clipboard') {
+    const payload = client.inspectNativeClipboard
+      ? await client.inspectNativeClipboard()
+      : nativeClipboardClosed();
+    refuseClipboard(payload);
+    return {route: 'native-clipboard', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Native UX overlay is unknown.');
 }
 
@@ -605,6 +693,18 @@ export function applyNativeUxOpened(opened, state) {
     state.vault = opened.payload;
     return {phase: opened.empty ? 'empty' : 'success', status: VAULT_BYTES_BANNER};
   }
+  if (opened.route === 'native-location' && opened.payload) {
+    state.location = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: LOCATION_BANNER};
+  }
+  if (opened.route === 'native-contacts' && opened.payload) {
+    state.contacts = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: CONTACTS_BANNER};
+  }
+  if (opened.route === 'native-clipboard' && opened.payload) {
+    state.clipboard = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: CLIPBOARD_BANNER};
+  }
   return null;
 }
 
@@ -630,6 +730,9 @@ export function attachNativeUxShell({run, client = {}, apply}) {
     openCaptureConsent() { return open('native-capture'); },
     openPhotoBytes() { return open('native-photo'); },
     openVaultBytes() { return open('native-vault'); },
+    openLocation() { return open('native-location'); },
+    openContacts() { return open('native-contacts'); },
+    openClipboard() { return open('native-clipboard'); },
     refuseBilingualGrant() {
       return run(async () => {
         apply(await openClosedNativeUx('native-bilingual', client));
@@ -700,6 +803,24 @@ export function attachNativeUxShell({run, client = {}, apply}) {
       return run(async () => {
         apply(await openClosedNativeUx('native-vault', client));
         throw new Error('Native app refused vault bytes.');
+      });
+    },
+    refuseLiveLocation() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-location', client));
+        throw new Error('Native app refused live location.');
+      });
+    },
+    refuseContacts() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-contacts', client));
+        throw new Error('Native app refused contacts.');
+      });
+    },
+    refuseClipboard() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-clipboard', client));
+        throw new Error('Native app refused clipboard.');
       });
     }
   };

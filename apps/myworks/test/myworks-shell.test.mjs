@@ -984,6 +984,31 @@ test('MyWorks capture consent, photo bytes, and vault bytes stay fail-closed', a
   assert.match(vaultRefused.error, /vault bytes/);
 });
 
+test('MyWorks location, contacts, and clipboard stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const location = await shell.openLocation();
+  assert.equal(location.phase, 'empty');
+  const contacts = await shell.openContacts();
+  assert.equal(contacts.nativeUx.contacts.live_sync, false);
+  const clipboard = await shell.openClipboard();
+  assert.equal(clipboard.nativeUx.clipboard.clipboard_read, false);
+  const liveLocation = await shell.refuseLiveLocation();
+  assert.equal(liveLocation.phase, 'error');
+  assert.match(liveLocation.error, /live location/);
+  const contactsRefused = await shell.refuseContacts();
+  assert.equal(contactsRefused.phase, 'error');
+  assert.match(contactsRefused.error, /contacts/);
+  const clipboardRefused = await shell.refuseClipboard();
+  assert.equal(clipboardRefused.phase, 'error');
+  assert.match(clipboardRefused.error, /clipboard/);
+});
+
 test('MyWorks donate screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

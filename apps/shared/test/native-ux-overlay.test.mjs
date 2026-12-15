@@ -5,11 +5,14 @@ import {
   BILINGUAL_GRANT_BANNER,
   CAPTURE_CONSENT_BANNER,
   CATHOLIC_ONLY_BANNER,
+  CLIPBOARD_BANNER,
+  CONTACTS_BANNER,
   DUAL_ENTRY_BANNER,
   ENGLISH_COPY_BANNER,
   KEYBOARD_FOCUS_BANNER,
   LIVE_WCAG_BANNER,
   LOCAL_SESSION_BANNER,
+  LOCATION_BANNER,
   MIXED_CATALOG_BANNER,
   NATIVE_ENGLISH_COPY,
   NATIVE_UX_EMPTY,
@@ -28,9 +31,12 @@ import {
   nativeBilingualGrantClosed,
   nativeCaptureConsentClosed,
   nativeCatholicOnlyClosed,
+  nativeClipboardClosed,
+  nativeContactsClosed,
   nativeDualEntryClosed,
   nativeLocalSessionClosed,
   nativeKeyboardFocusClosed,
+  nativeLocationClosed,
   nativeMixedCatalogClosed,
   nativeOfflineClosed,
   nativePhotoBytesClosed,
@@ -127,6 +133,15 @@ test('native UX overlays refuse live WCAG, sync, and unapproved copy', async () 
   await assert.rejects(openClosedNativeUx('native-vault', {
     inspectNativeVault: async () => ({...nativeVaultBytesClosed(), vault_bytes: 8})
   }), /vault bytes/);
+  await assert.rejects(openClosedNativeUx('native-location', {
+    inspectNativeLocation: async () => ({...nativeLocationClosed(), gps: true})
+  }), /live location/);
+  await assert.rejects(openClosedNativeUx('native-contacts', {
+    inspectNativeContacts: async () => ({...nativeContactsClosed(), address_book: true})
+  }), /contacts/);
+  await assert.rejects(openClosedNativeUx('native-clipboard', {
+    inspectNativeClipboard: async () => ({...nativeClipboardClosed(), clipboard_read: true})
+  }), /clipboard/);
   assert.throws(() => assertSettingsSaveClosed({hebrew_yiddish_approved: true}), /bilingual Hebrew\/Yiddish grant/);
   assert.throws(() => assertSettingsSaveClosed({skip_selector: true}), /skipping dual entry/);
   assert.throws(() => assertSettingsSaveClosed({live_wcag_claimed: true}), /live accessibility certification/);
@@ -223,6 +238,21 @@ test('native UX shell inspects locally without fetch', async () => {
   assert.equal(vault.phase, 'empty');
   assert.equal(state.vault.vault_bytes, 0);
   assert.equal(NATIVE_UX_EMPTY['native-vault'], VAULT_BYTES_BANNER);
+  const location = await shell.openLocation();
+  assert.equal(location.route, 'native-location');
+  assert.equal(location.phase, 'empty');
+  assert.equal(state.location.gps, false);
+  assert.equal(NATIVE_UX_EMPTY['native-location'], LOCATION_BANNER);
+  const contacts = await shell.openContacts();
+  assert.equal(contacts.route, 'native-contacts');
+  assert.equal(contacts.phase, 'empty');
+  assert.equal(state.contacts.address_book, false);
+  assert.equal(NATIVE_UX_EMPTY['native-contacts'], CONTACTS_BANNER);
+  const clipboard = await shell.openClipboard();
+  assert.equal(clipboard.route, 'native-clipboard');
+  assert.equal(clipboard.phase, 'empty');
+  assert.equal(state.clipboard.clipboard_read, false);
+  assert.equal(NATIVE_UX_EMPTY['native-clipboard'], CLIPBOARD_BANNER);
   await assert.rejects(shell.refuseBilingualGrant(), /bilingual Hebrew\/Yiddish grant/);
   await assert.rejects(shell.refuseLiveWcag(), /live WCAG certification/);
   await assert.rejects(shell.refuseJewishRoot(), /Hebrew\/Jewish root/);
@@ -235,4 +265,7 @@ test('native UX shell inspects locally without fetch', async () => {
   await assert.rejects(shell.refuseLiveCapture(), /live capture/);
   await assert.rejects(shell.refusePhotoBytes(), /photo bytes/);
   await assert.rejects(shell.refuseVaultBytes(), /vault bytes/);
+  await assert.rejects(shell.refuseLiveLocation(), /live location/);
+  await assert.rejects(shell.refuseContacts(), /contacts/);
+  await assert.rejects(shell.refuseClipboard(), /clipboard/);
 });

@@ -1437,6 +1437,34 @@ test('Offertory capture consent, photo bytes, and vault bytes stay fail-closed',
   assert.match(vaultRefused.error, /vault bytes/);
 });
 
+test('Offertory location, contacts, and clipboard stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({client: {}, session});
+  const location = await shell.openLocation();
+  assert.equal(location.route, 'native-location');
+  assert.equal(location.phase, 'empty');
+  assert.equal(location.nativeUx.location.gps, false);
+  assert.equal(location.nativeUx.location.ip_geolocation, false);
+  const contacts = await shell.openContacts();
+  assert.equal(contacts.route, 'native-contacts');
+  assert.equal(contacts.phase, 'empty');
+  assert.equal(contacts.nativeUx.contacts.contacts_read, 0);
+  const clipboard = await shell.openClipboard();
+  assert.equal(clipboard.route, 'native-clipboard');
+  assert.equal(clipboard.phase, 'empty');
+  assert.equal(clipboard.nativeUx.clipboard.live_sync, false);
+  const liveLocation = await shell.refuseLiveLocation();
+  assert.equal(liveLocation.phase, 'error');
+  assert.match(liveLocation.error, /live location/);
+  const contactsRefused = await shell.refuseContacts();
+  assert.equal(contactsRefused.phase, 'error');
+  assert.match(contactsRefused.error, /contacts/);
+  const clipboardRefused = await shell.refuseClipboard();
+  assert.equal(clipboardRefused.phase, 'error');
+  assert.match(clipboardRefused.error, /clipboard/);
+});
+
 test('Offertory post screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

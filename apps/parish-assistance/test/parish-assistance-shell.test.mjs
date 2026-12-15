@@ -941,6 +941,31 @@ test('Parish assistance capture consent, photo bytes, and vault bytes stay fail-
   assert.match(vaultRefused.error, /vault bytes/);
 });
 
+test('Parish assistance location, contacts, and clipboard stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const location = await shell.openLocation();
+  assert.equal(location.nativeUx.location.coordinates_stored, 0);
+  const contacts = await shell.openContacts();
+  assert.equal(contacts.phase, 'empty');
+  const clipboard = await shell.openClipboard();
+  assert.equal(clipboard.nativeUx.clipboard.live_sync, false);
+  const liveLocation = await shell.refuseLiveLocation();
+  assert.equal(liveLocation.phase, 'error');
+  assert.match(liveLocation.error, /live location/);
+  const contactsRefused = await shell.refuseContacts();
+  assert.equal(contactsRefused.phase, 'error');
+  assert.match(contactsRefused.error, /contacts/);
+  const clipboardRefused = await shell.refuseClipboard();
+  assert.equal(clipboardRefused.phase, 'error');
+  assert.match(clipboardRefused.error, /clipboard/);
+});
+
 test('Parish assistance family media overlay shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

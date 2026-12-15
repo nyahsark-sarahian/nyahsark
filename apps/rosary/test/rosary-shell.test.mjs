@@ -958,6 +958,32 @@ test('Rosary capture consent, photo bytes, and vault bytes stay fail-closed', as
   assert.match(vaultRefused.error, /vault bytes/);
 });
 
+test('Rosary location, contacts, and clipboard stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const location = await shell.openLocation();
+  assert.equal(location.phase, 'empty');
+  assert.equal(location.nativeUx.location.precise_location, false);
+  const contacts = await shell.openContacts();
+  assert.equal(contacts.nativeUx.contacts.address_book, false);
+  const clipboard = await shell.openClipboard();
+  assert.equal(clipboard.nativeUx.clipboard.clipboard_write, false);
+  const liveLocation = await shell.refuseLiveLocation();
+  assert.equal(liveLocation.phase, 'error');
+  assert.match(liveLocation.error, /live location/);
+  const contactsRefused = await shell.refuseContacts();
+  assert.equal(contactsRefused.phase, 'error');
+  assert.match(contactsRefused.error, /contacts/);
+  const clipboardRefused = await shell.refuseClipboard();
+  assert.equal(clipboardRefused.phase, 'error');
+  assert.match(clipboardRefused.error, /clipboard/);
+});
+
 test('Rosary bilingual grant and live WCAG stay refused', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

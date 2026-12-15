@@ -126,6 +126,12 @@ export default function App() {
             <PrimaryButton label="Refuse live capture" onPress={() => run(() => shell.refuseLiveCapture())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse photo bytes" onPress={() => run(() => shell.refusePhotoBytes())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse vault bytes" onPress={() => run(() => shell.refuseVaultBytes())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Location overlay" onPress={() => run(() => shell.openLocation())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Contacts overlay" onPress={() => run(() => shell.openContacts())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Clipboard overlay" onPress={() => run(() => shell.openClipboard())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse live location" onPress={() => run(() => shell.refuseLiveLocation())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse contacts" onPress={() => run(() => shell.refuseContacts())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse clipboard" onPress={() => run(() => shell.refuseClipboard())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"

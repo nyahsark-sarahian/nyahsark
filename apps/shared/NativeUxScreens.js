@@ -4,11 +4,14 @@ import {
   BILINGUAL_GRANT_BANNER,
   CAPTURE_CONSENT_BANNER,
   CATHOLIC_ONLY_BANNER,
+  CLIPBOARD_BANNER,
+  CONTACTS_BANNER,
   DUAL_ENTRY_BANNER,
   ENGLISH_COPY_BANNER,
   LIVE_WCAG_BANNER,
   LOCAL_SESSION_BANNER,
   KEYBOARD_FOCUS_BANNER,
+  LOCATION_BANNER,
   MIXED_CATALOG_BANNER,
   NATIVE_UX_EMPTY,
   OFFLINE_BANNER,
@@ -189,6 +192,39 @@ export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{view.status || VAULT_BYTES_BANNER}</Muted>
         <Muted>{`vault bytes: ${view.nativeUx?.vault?.vault_bytes || 0} · live storage: ${String(Boolean(view.nativeUx?.vault?.live_storage))} · object key: ${String(Boolean(view.nativeUx?.vault?.object_key_exposed))}`}</Muted>
         <PrimaryButton label="Refuse vault bytes" onPress={() => run(() => shell.refuseVaultBytes())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-location') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-location']}</Body>
+        <Muted>{view.status || LOCATION_BANNER}</Muted>
+        <Muted>{`gps: ${String(Boolean(view.nativeUx?.location?.gps))} · ip geolocation: ${String(Boolean(view.nativeUx?.location?.ip_geolocation))} · precise: ${String(Boolean(view.nativeUx?.location?.precise_location))} · coordinates: ${view.nativeUx?.location?.coordinates_stored || 0}`}</Muted>
+        <PrimaryButton label="Refuse live location" onPress={() => run(() => shell.refuseLiveLocation())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-contacts') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-contacts']}</Body>
+        <Muted>{view.status || CONTACTS_BANNER}</Muted>
+        <Muted>{`address book: ${String(Boolean(view.nativeUx?.contacts?.address_book))} · contacts read: ${view.nativeUx?.contacts?.contacts_read || 0} · live sync: ${String(Boolean(view.nativeUx?.contacts?.live_sync))}`}</Muted>
+        <PrimaryButton label="Refuse contacts" onPress={() => run(() => shell.refuseContacts())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-clipboard') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-clipboard']}</Body>
+        <Muted>{view.status || CLIPBOARD_BANNER}</Muted>
+        <Muted>{`clipboard read: ${String(Boolean(view.nativeUx?.clipboard?.clipboard_read))} · clipboard write: ${String(Boolean(view.nativeUx?.clipboard?.clipboard_write))} · live sync: ${String(Boolean(view.nativeUx?.clipboard?.live_sync))}`}</Muted>
+        <PrimaryButton label="Refuse clipboard" onPress={() => run(() => shell.refuseClipboard())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

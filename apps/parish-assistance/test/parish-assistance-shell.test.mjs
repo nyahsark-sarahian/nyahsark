@@ -2420,6 +2420,30 @@ test('Parish assistance cancel refuses live email on the request list', async ()
   assert.equal(reads, 0);
 });
 
+test('Parish assistance contact correction refuses an emergency', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async correctContact() {
+        return {request_id: 'req-aaaaaaaa', preferred_contact: 'IN_APP', live_email: false, aid_promised: false, emergency: true};
+      },
+      async getRequest() {
+        reads += 1;
+        return {request_id: 'req-aaaaaaaa', status: 'OPEN', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      }
+    }
+  });
+  const corrected = shell.correctContact('req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await corrected;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
 test('Parish assistance request save refuses live email on the write', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

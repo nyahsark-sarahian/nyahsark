@@ -504,7 +504,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           requestId: newRequestId('pas'),
           assistanceRequestId: value
         });
-        if (corrected.live_email || corrected.aid_promised) {
+        if (corrected.live_email || corrected.aid_promised || corrected.emergency) {
           throw new Error('Parish assistance app refused live email.');
         }
         selected = await client.getRequest(value);

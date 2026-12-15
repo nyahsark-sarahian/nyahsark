@@ -1059,6 +1059,31 @@ test('MyWorks calendar, SMS, and sensors stay fail-closed', async () => {
   assert.match(sensorsRefused.error, /sensors/);
 });
 
+test('MyWorks NFC, Bluetooth, and nearby devices stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const nfc = await shell.openNfc();
+  assert.equal(nfc.phase, 'empty');
+  const bluetooth = await shell.openBluetooth();
+  assert.equal(bluetooth.nativeUx.bluetooth.bluetooth, false);
+  const nearby = await shell.openNearby();
+  assert.equal(nearby.nativeUx.nearby.nearby_discovery, false);
+  const nfcRefused = await shell.refuseNfc();
+  assert.equal(nfcRefused.phase, 'error');
+  assert.match(nfcRefused.error, /NFC/);
+  const bluetoothRefused = await shell.refuseBluetooth();
+  assert.equal(bluetoothRefused.phase, 'error');
+  assert.match(bluetoothRefused.error, /Bluetooth/);
+  const nearbyRefused = await shell.refuseNearby();
+  assert.equal(nearbyRefused.phase, 'error');
+  assert.match(nearbyRefused.error, /nearby devices/);
+});
+
 test('MyWorks donate screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

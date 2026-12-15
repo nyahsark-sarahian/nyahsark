@@ -5,6 +5,7 @@ import {
   BACKGROUND_FETCH_BANNER,
   BILINGUAL_GRANT_BANNER,
   BIOMETRIC_BANNER,
+  BLUETOOTH_BANNER,
   CALENDAR_BANNER,
   CAPTURE_CONSENT_BANNER,
   CATHOLIC_ONLY_BANNER,
@@ -17,6 +18,8 @@ import {
   KEYBOARD_FOCUS_BANNER,
   LOCATION_BANNER,
   MIXED_CATALOG_BANNER,
+  NEARBY_BANNER,
+  NFC_BANNER,
   NATIVE_UX_EMPTY,
   OFFLINE_BANNER,
   PHOTO_BYTES_BANNER,
@@ -297,6 +300,39 @@ export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{view.status || SENSORS_BANNER}</Muted>
         <Muted>{`motion: ${String(Boolean(view.nativeUx?.sensors?.motion))} · live stream: ${String(Boolean(view.nativeUx?.sensors?.live_stream))} · sensor bytes: ${view.nativeUx?.sensors?.sensor_bytes || 0}`}</Muted>
         <PrimaryButton label="Refuse sensors" onPress={() => run(() => shell.refuseSensors())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-nfc') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-nfc']}</Body>
+        <Muted>{view.status || NFC_BANNER}</Muted>
+        <Muted>{`nfc: ${String(Boolean(view.nativeUx?.nfc?.nfc))} · tag read: ${String(Boolean(view.nativeUx?.nfc?.tag_read))} · tag write: ${String(Boolean(view.nativeUx?.nfc?.tag_write))}`}</Muted>
+        <PrimaryButton label="Refuse NFC" onPress={() => run(() => shell.refuseNfc())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-bluetooth') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-bluetooth']}</Body>
+        <Muted>{view.status || BLUETOOTH_BANNER}</Muted>
+        <Muted>{`bluetooth: ${String(Boolean(view.nativeUx?.bluetooth?.bluetooth))} · scan: ${String(Boolean(view.nativeUx?.bluetooth?.scan))} · pair: ${String(Boolean(view.nativeUx?.bluetooth?.pair))}`}</Muted>
+        <PrimaryButton label="Refuse Bluetooth" onPress={() => run(() => shell.refuseBluetooth())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-nearby') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-nearby']}</Body>
+        <Muted>{view.status || NEARBY_BANNER}</Muted>
+        <Muted>{`nearby discovery: ${String(Boolean(view.nativeUx?.nearby?.nearby_discovery))} · wifi aware: ${String(Boolean(view.nativeUx?.nearby?.wifi_aware))} · devices found: ${view.nativeUx?.nearby?.devices_found || 0}`}</Muted>
+        <PrimaryButton label="Refuse nearby devices" onPress={() => run(() => shell.refuseNearby())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

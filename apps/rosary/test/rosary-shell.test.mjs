@@ -1036,6 +1036,32 @@ test('Rosary calendar, SMS, and sensors stay fail-closed', async () => {
   assert.match(sensorsRefused.error, /sensors/);
 });
 
+test('Rosary NFC, Bluetooth, and nearby devices stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const nfc = await shell.openNfc();
+  assert.equal(nfc.phase, 'empty');
+  assert.equal(nfc.nativeUx.nfc.tag_read, false);
+  const bluetooth = await shell.openBluetooth();
+  assert.equal(bluetooth.nativeUx.bluetooth.scan, false);
+  const nearby = await shell.openNearby();
+  assert.equal(nearby.nativeUx.nearby.devices_found, 0);
+  const nfcRefused = await shell.refuseNfc();
+  assert.equal(nfcRefused.phase, 'error');
+  assert.match(nfcRefused.error, /NFC/);
+  const bluetoothRefused = await shell.refuseBluetooth();
+  assert.equal(bluetoothRefused.phase, 'error');
+  assert.match(bluetoothRefused.error, /Bluetooth/);
+  const nearbyRefused = await shell.refuseNearby();
+  assert.equal(nearbyRefused.phase, 'error');
+  assert.match(nearbyRefused.error, /nearby devices/);
+});
+
 test('Rosary bilingual grant and live WCAG stay refused', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

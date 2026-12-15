@@ -142,6 +142,12 @@ export default function App() {
             <PrimaryButton label="Refuse calendar" onPress={() => run(() => shell.refuseCalendar())} />
             <PrimaryButton label="Refuse SMS" onPress={() => run(() => shell.refuseSms())} />
             <PrimaryButton label="Refuse sensors" onPress={() => run(() => shell.refuseSensors())} />
+            <PrimaryButton label="NFC overlay" onPress={() => run(() => shell.openNfc())} />
+            <PrimaryButton label="Bluetooth overlay" onPress={() => run(() => shell.openBluetooth())} />
+            <PrimaryButton label="Nearby devices overlay" onPress={() => run(() => shell.openNearby())} />
+            <PrimaryButton label="Refuse NFC" onPress={() => run(() => shell.refuseNfc())} />
+            <PrimaryButton label="Refuse Bluetooth" onPress={() => run(() => shell.refuseBluetooth())} />
+            <PrimaryButton label="Refuse nearby devices" onPress={() => run(() => shell.refuseNearby())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}

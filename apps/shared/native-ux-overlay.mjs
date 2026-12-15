@@ -85,6 +85,15 @@ export const SMS_BANNER =
 export const SENSORS_BANNER =
   'Motion sensors stay on this phone. Live sensor streaming is refused. Nothing is uploaded.';
 
+export const NFC_BANNER =
+  'NFC stays off. This native app does not tap, read, or write tags. Nothing is uploaded.';
+
+export const BLUETOOTH_BANNER =
+  'Bluetooth stays off. This native app does not scan or pair. Nothing is uploaded.';
+
+export const NEARBY_BANNER =
+  'Nearby-device discovery stays off. This native app does not scan for nearby devices. Nothing is uploaded.';
+
 export const SESSION_STUB_TTL_HOURS = 12;
 
 export const NATIVE_UX_EMPTY = Object.freeze({
@@ -112,7 +121,10 @@ export const NATIVE_UX_EMPTY = Object.freeze({
   'native-background': BACKGROUND_FETCH_BANNER,
   'native-calendar': CALENDAR_BANNER,
   'native-sms': SMS_BANNER,
-  'native-sensors': SENSORS_BANNER
+  'native-sensors': SENSORS_BANNER,
+  'native-nfc': NFC_BANNER,
+  'native-bluetooth': BLUETOOTH_BANNER,
+  'native-nearby': NEARBY_BANNER
 });
 
 export function nativeAccessibilityClosed() {
@@ -369,6 +381,36 @@ export function nativeSensorsClosed() {
   };
 }
 
+export function nativeNfcClosed() {
+  return {
+    items: [],
+    nfc: false,
+    tag_read: false,
+    tag_write: false,
+    live_email: false
+  };
+}
+
+export function nativeBluetoothClosed() {
+  return {
+    items: [],
+    bluetooth: false,
+    scan: false,
+    pair: false,
+    live_email: false
+  };
+}
+
+export function nativeNearbyClosed() {
+  return {
+    items: [],
+    nearby_discovery: false,
+    wifi_aware: false,
+    devices_found: 0,
+    live_email: false
+  };
+}
+
 export function createNativeUxState() {
   return {
     accessibility: nativeAccessibilityClosed(),
@@ -395,7 +437,10 @@ export function createNativeUxState() {
     background: nativeBackgroundFetchClosed(),
     calendar: nativeCalendarClosed(),
     sms: nativeSmsClosed(),
-    sensors: nativeSensorsClosed()
+    sensors: nativeSensorsClosed(),
+    nfc: nativeNfcClosed(),
+    bluetooth: nativeBluetoothClosed(),
+    nearby: nativeNearbyClosed()
   };
 }
 
@@ -426,7 +471,10 @@ export function nativeUxView(state) {
     backgroundFetchBanner: BACKGROUND_FETCH_BANNER,
     calendarBanner: CALENDAR_BANNER,
     smsBanner: SMS_BANNER,
-    sensorsBanner: SENSORS_BANNER
+    sensorsBanner: SENSORS_BANNER,
+    nfcBanner: NFC_BANNER,
+    bluetoothBanner: BLUETOOTH_BANNER,
+    nearbyBanner: NEARBY_BANNER
   };
 }
 
@@ -581,6 +629,24 @@ function refuseSms(payload) {
 function refuseSensors(payload) {
   if (payload.motion || payload.live_stream || payload.sensor_bytes || payload.live_email) {
     throw new Error('Native app refused sensors.');
+  }
+}
+
+function refuseNfc(payload) {
+  if (payload.nfc || payload.tag_read || payload.tag_write || payload.live_email) {
+    throw new Error('Native app refused NFC.');
+  }
+}
+
+function refuseBluetooth(payload) {
+  if (payload.bluetooth || payload.scan || payload.pair || payload.live_email) {
+    throw new Error('Native app refused Bluetooth.');
+  }
+}
+
+function refuseNearby(payload) {
+  if (payload.nearby_discovery || payload.wifi_aware || payload.devices_found || payload.live_email) {
+    throw new Error('Native app refused nearby devices.');
   }
 }
 
@@ -799,6 +865,27 @@ export async function openClosedNativeUx(kind, client = {}) {
     refuseSensors(payload);
     return {route: 'native-sensors', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'native-nfc') {
+    const payload = client.inspectNativeNfc
+      ? await client.inspectNativeNfc()
+      : nativeNfcClosed();
+    refuseNfc(payload);
+    return {route: 'native-nfc', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-bluetooth') {
+    const payload = client.inspectNativeBluetooth
+      ? await client.inspectNativeBluetooth()
+      : nativeBluetoothClosed();
+    refuseBluetooth(payload);
+    return {route: 'native-bluetooth', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-nearby') {
+    const payload = client.inspectNativeNearby
+      ? await client.inspectNativeNearby()
+      : nativeNearbyClosed();
+    refuseNearby(payload);
+    return {route: 'native-nearby', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Native UX overlay is unknown.');
 }
 
@@ -903,6 +990,18 @@ export function applyNativeUxOpened(opened, state) {
     state.sensors = opened.payload;
     return {phase: opened.empty ? 'empty' : 'success', status: SENSORS_BANNER};
   }
+  if (opened.route === 'native-nfc' && opened.payload) {
+    state.nfc = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: NFC_BANNER};
+  }
+  if (opened.route === 'native-bluetooth' && opened.payload) {
+    state.bluetooth = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: BLUETOOTH_BANNER};
+  }
+  if (opened.route === 'native-nearby' && opened.payload) {
+    state.nearby = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: NEARBY_BANNER};
+  }
   return null;
 }
 
@@ -937,6 +1036,9 @@ export function attachNativeUxShell({run, client = {}, apply}) {
     openCalendar() { return open('native-calendar'); },
     openSms() { return open('native-sms'); },
     openSensors() { return open('native-sensors'); },
+    openNfc() { return open('native-nfc'); },
+    openBluetooth() { return open('native-bluetooth'); },
+    openNearby() { return open('native-nearby'); },
     refuseBilingualGrant() {
       return run(async () => {
         apply(await openClosedNativeUx('native-bilingual', client));
@@ -1061,6 +1163,24 @@ export function attachNativeUxShell({run, client = {}, apply}) {
       return run(async () => {
         apply(await openClosedNativeUx('native-sensors', client));
         throw new Error('Native app refused sensors.');
+      });
+    },
+    refuseNfc() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-nfc', client));
+        throw new Error('Native app refused NFC.');
+      });
+    },
+    refuseBluetooth() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-bluetooth', client));
+        throw new Error('Native app refused Bluetooth.');
+      });
+    },
+    refuseNearby() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-nearby', client));
+        throw new Error('Native app refused nearby devices.');
       });
     }
   };

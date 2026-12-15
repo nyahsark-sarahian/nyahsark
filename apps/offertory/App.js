@@ -144,6 +144,12 @@ export default function App() {
             <PrimaryButton label="Refuse calendar" onPress={() => run(() => shell.refuseCalendar())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse SMS" onPress={() => run(() => shell.refuseSms())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse sensors" onPress={() => run(() => shell.refuseSensors())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="NFC overlay" onPress={() => run(() => shell.openNfc())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Bluetooth overlay" onPress={() => run(() => shell.openBluetooth())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Nearby devices overlay" onPress={() => run(() => shell.openNearby())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse NFC" onPress={() => run(() => shell.refuseNfc())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse Bluetooth" onPress={() => run(() => shell.refuseBluetooth())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse nearby devices" onPress={() => run(() => shell.refuseNearby())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"

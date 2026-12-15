@@ -1016,6 +1016,31 @@ test('Parish assistance calendar, SMS, and sensors stay fail-closed', async () =
   assert.match(sensorsRefused.error, /sensors/);
 });
 
+test('Parish assistance NFC, Bluetooth, and nearby devices stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const nfc = await shell.openNfc();
+  assert.equal(nfc.nativeUx.nfc.tag_write, false);
+  const bluetooth = await shell.openBluetooth();
+  assert.equal(bluetooth.phase, 'empty');
+  const nearby = await shell.openNearby();
+  assert.equal(nearby.nativeUx.nearby.devices_found, 0);
+  const nfcRefused = await shell.refuseNfc();
+  assert.equal(nfcRefused.phase, 'error');
+  assert.match(nfcRefused.error, /NFC/);
+  const bluetoothRefused = await shell.refuseBluetooth();
+  assert.equal(bluetoothRefused.phase, 'error');
+  assert.match(bluetoothRefused.error, /Bluetooth/);
+  const nearbyRefused = await shell.refuseNearby();
+  assert.equal(nearbyRefused.phase, 'error');
+  assert.match(nearbyRefused.error, /nearby devices/);
+});
+
 test('Parish assistance family media overlay shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

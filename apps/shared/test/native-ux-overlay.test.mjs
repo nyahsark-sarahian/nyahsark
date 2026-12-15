@@ -6,6 +6,7 @@ import {
   BACKGROUND_FETCH_BANNER,
   BILINGUAL_GRANT_BANNER,
   BIOMETRIC_BANNER,
+  BLUETOOTH_BANNER,
   CALENDAR_BANNER,
   CAPTURE_CONSENT_BANNER,
   CATHOLIC_ONLY_BANNER,
@@ -18,6 +19,8 @@ import {
   LOCAL_SESSION_BANNER,
   LOCATION_BANNER,
   MIXED_CATALOG_BANNER,
+  NEARBY_BANNER,
+  NFC_BANNER,
   NATIVE_ENGLISH_COPY,
   NATIVE_UX_EMPTY,
   OFFLINE_BANNER,
@@ -38,6 +41,7 @@ import {
   nativeBackgroundFetchClosed,
   nativeBilingualGrantClosed,
   nativeBiometricClosed,
+  nativeBluetoothClosed,
   nativeCalendarClosed,
   nativeCaptureConsentClosed,
   nativeCatholicOnlyClosed,
@@ -47,6 +51,8 @@ import {
   nativeLocalSessionClosed,
   nativeKeyboardFocusClosed,
   nativeLocationClosed,
+  nativeNearbyClosed,
+  nativeNfcClosed,
   nativeMixedCatalogClosed,
   nativeOfflineClosed,
   nativePhotoBytesClosed,
@@ -172,6 +178,15 @@ test('native UX overlays refuse live WCAG, sync, and unapproved copy', async () 
   await assert.rejects(openClosedNativeUx('native-sensors', {
     inspectNativeSensors: async () => ({...nativeSensorsClosed(), motion: true})
   }), /sensors/);
+  await assert.rejects(openClosedNativeUx('native-nfc', {
+    inspectNativeNfc: async () => ({...nativeNfcClosed(), nfc: true})
+  }), /NFC/);
+  await assert.rejects(openClosedNativeUx('native-bluetooth', {
+    inspectNativeBluetooth: async () => ({...nativeBluetoothClosed(), bluetooth: true})
+  }), /Bluetooth/);
+  await assert.rejects(openClosedNativeUx('native-nearby', {
+    inspectNativeNearby: async () => ({...nativeNearbyClosed(), nearby_discovery: true})
+  }), /nearby devices/);
   assert.throws(() => assertSettingsSaveClosed({hebrew_yiddish_approved: true}), /bilingual Hebrew\/Yiddish grant/);
   assert.throws(() => assertSettingsSaveClosed({skip_selector: true}), /skipping dual entry/);
   assert.throws(() => assertSettingsSaveClosed({live_wcag_claimed: true}), /live accessibility certification/);
@@ -313,6 +328,21 @@ test('native UX shell inspects locally without fetch', async () => {
   assert.equal(sensors.phase, 'empty');
   assert.equal(state.sensors.sensor_bytes, 0);
   assert.equal(NATIVE_UX_EMPTY['native-sensors'], SENSORS_BANNER);
+  const nfc = await shell.openNfc();
+  assert.equal(nfc.route, 'native-nfc');
+  assert.equal(nfc.phase, 'empty');
+  assert.equal(state.nfc.tag_read, false);
+  assert.equal(NATIVE_UX_EMPTY['native-nfc'], NFC_BANNER);
+  const bluetooth = await shell.openBluetooth();
+  assert.equal(bluetooth.route, 'native-bluetooth');
+  assert.equal(bluetooth.phase, 'empty');
+  assert.equal(state.bluetooth.scan, false);
+  assert.equal(NATIVE_UX_EMPTY['native-bluetooth'], BLUETOOTH_BANNER);
+  const nearby = await shell.openNearby();
+  assert.equal(nearby.route, 'native-nearby');
+  assert.equal(nearby.phase, 'empty');
+  assert.equal(state.nearby.devices_found, 0);
+  assert.equal(NATIVE_UX_EMPTY['native-nearby'], NEARBY_BANNER);
   await assert.rejects(shell.refuseBilingualGrant(), /bilingual Hebrew\/Yiddish grant/);
   await assert.rejects(shell.refuseLiveWcag(), /live WCAG certification/);
   await assert.rejects(shell.refuseJewishRoot(), /Hebrew\/Jewish root/);
@@ -334,4 +364,7 @@ test('native UX shell inspects locally without fetch', async () => {
   await assert.rejects(shell.refuseCalendar(), /calendar/);
   await assert.rejects(shell.refuseSms(), /SMS/);
   await assert.rejects(shell.refuseSensors(), /sensors/);
+  await assert.rejects(shell.refuseNfc(), /NFC/);
+  await assert.rejects(shell.refuseBluetooth(), /Bluetooth/);
+  await assert.rejects(shell.refuseNearby(), /nearby devices/);
 });

@@ -1520,6 +1520,34 @@ test('Offertory calendar, SMS, and sensors stay fail-closed', async () => {
   assert.match(sensorsRefused.error, /sensors/);
 });
 
+test('Offertory NFC, Bluetooth, and nearby devices stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({client: {}, session});
+  const nfc = await shell.openNfc();
+  assert.equal(nfc.route, 'native-nfc');
+  assert.equal(nfc.phase, 'empty');
+  assert.equal(nfc.nativeUx.nfc.nfc, false);
+  assert.equal(nfc.nativeUx.nfc.tag_write, false);
+  const bluetooth = await shell.openBluetooth();
+  assert.equal(bluetooth.route, 'native-bluetooth');
+  assert.equal(bluetooth.phase, 'empty');
+  assert.equal(bluetooth.nativeUx.bluetooth.pair, false);
+  const nearby = await shell.openNearby();
+  assert.equal(nearby.route, 'native-nearby');
+  assert.equal(nearby.phase, 'empty');
+  assert.equal(nearby.nativeUx.nearby.wifi_aware, false);
+  const nfcRefused = await shell.refuseNfc();
+  assert.equal(nfcRefused.phase, 'error');
+  assert.match(nfcRefused.error, /NFC/);
+  const bluetoothRefused = await shell.refuseBluetooth();
+  assert.equal(bluetoothRefused.phase, 'error');
+  assert.match(bluetoothRefused.error, /Bluetooth/);
+  const nearbyRefused = await shell.refuseNearby();
+  assert.equal(nearbyRefused.phase, 'error');
+  assert.match(nearbyRefused.error, /nearby devices/);
+});
+
 test('Offertory post screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

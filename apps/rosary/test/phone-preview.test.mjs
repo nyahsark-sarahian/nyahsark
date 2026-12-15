@@ -187,5 +187,7 @@ test('T-ROS-06 native source exposes accessible preview controls without transpo
   assert.match(app, /accessibilityRole="adjustable"/);
   assert.match(app, /Light response to music/);
   assert.match(app, /hardwareCommandAvailable/);
-  assert.doesNotMatch(`${app}\n${preview}`, /expo-av|Bluetooth|WebSocket|requestDeviceCommand|fetch\s*\(/);
+  assert.doesNotMatch(`${app}\n${preview}`, /expo-av|WebSocket|requestDeviceCommand|fetch\s*\(/);
+  assert.doesNotMatch(preview, /Bluetooth/);
+  assert.match(app, /Refuse Bluetooth/);
 });

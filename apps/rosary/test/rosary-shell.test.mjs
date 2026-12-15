@@ -1010,6 +1010,32 @@ test('Rosary biometric, advertising ID, and background fetch stay fail-closed', 
   assert.match(backgroundRefused.error, /background fetch/);
 });
 
+test('Rosary calendar, SMS, and sensors stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const calendar = await shell.openCalendar();
+  assert.equal(calendar.phase, 'empty');
+  assert.equal(calendar.nativeUx.calendar.live_sync, false);
+  const sms = await shell.openSms();
+  assert.equal(sms.nativeUx.sms.sms, false);
+  const sensors = await shell.openSensors();
+  assert.equal(sensors.nativeUx.sensors.motion, false);
+  const calendarRefused = await shell.refuseCalendar();
+  assert.equal(calendarRefused.phase, 'error');
+  assert.match(calendarRefused.error, /calendar/);
+  const smsRefused = await shell.refuseSms();
+  assert.equal(smsRefused.phase, 'error');
+  assert.match(smsRefused.error, /SMS/);
+  const sensorsRefused = await shell.refuseSensors();
+  assert.equal(sensorsRefused.phase, 'error');
+  assert.match(sensorsRefused.error, /sensors/);
+});
+
 test('Rosary bilingual grant and live WCAG stay refused', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

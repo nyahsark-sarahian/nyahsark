@@ -76,6 +76,15 @@ export const ADVERTISING_ID_BANNER =
 export const BACKGROUND_FETCH_BANNER =
   'Background fetch stays off. This native app does not wake to sync. Nothing is emailed or pushed.';
 
+export const CALENDAR_BANNER =
+  'Calendar stays on this phone. Live calendar sync is refused. Nothing is uploaded.';
+
+export const SMS_BANNER =
+  'SMS and phone numbers stay on this phone. Live messaging is refused. Nothing is emailed or sent.';
+
+export const SENSORS_BANNER =
+  'Motion sensors stay on this phone. Live sensor streaming is refused. Nothing is uploaded.';
+
 export const SESSION_STUB_TTL_HOURS = 12;
 
 export const NATIVE_UX_EMPTY = Object.freeze({
@@ -100,7 +109,10 @@ export const NATIVE_UX_EMPTY = Object.freeze({
   'native-clipboard': CLIPBOARD_BANNER,
   'native-biometric': BIOMETRIC_BANNER,
   'native-advertising': ADVERTISING_ID_BANNER,
-  'native-background': BACKGROUND_FETCH_BANNER
+  'native-background': BACKGROUND_FETCH_BANNER,
+  'native-calendar': CALENDAR_BANNER,
+  'native-sms': SMS_BANNER,
+  'native-sensors': SENSORS_BANNER
 });
 
 export function nativeAccessibilityClosed() {
@@ -327,6 +339,36 @@ export function nativeBackgroundFetchClosed() {
   };
 }
 
+export function nativeCalendarClosed() {
+  return {
+    items: [],
+    calendar_read: false,
+    calendar_write: false,
+    live_sync: false,
+    live_email: false
+  };
+}
+
+export function nativeSmsClosed() {
+  return {
+    items: [],
+    sms: false,
+    phone_numbers: false,
+    live_message: false,
+    live_email: false
+  };
+}
+
+export function nativeSensorsClosed() {
+  return {
+    items: [],
+    motion: false,
+    live_stream: false,
+    sensor_bytes: 0,
+    live_email: false
+  };
+}
+
 export function createNativeUxState() {
   return {
     accessibility: nativeAccessibilityClosed(),
@@ -350,7 +392,10 @@ export function createNativeUxState() {
     clipboard: nativeClipboardClosed(),
     biometric: nativeBiometricClosed(),
     advertising: nativeAdvertisingIdClosed(),
-    background: nativeBackgroundFetchClosed()
+    background: nativeBackgroundFetchClosed(),
+    calendar: nativeCalendarClosed(),
+    sms: nativeSmsClosed(),
+    sensors: nativeSensorsClosed()
   };
 }
 
@@ -378,7 +423,10 @@ export function nativeUxView(state) {
     clipboardBanner: CLIPBOARD_BANNER,
     biometricBanner: BIOMETRIC_BANNER,
     advertisingIdBanner: ADVERTISING_ID_BANNER,
-    backgroundFetchBanner: BACKGROUND_FETCH_BANNER
+    backgroundFetchBanner: BACKGROUND_FETCH_BANNER,
+    calendarBanner: CALENDAR_BANNER,
+    smsBanner: SMS_BANNER,
+    sensorsBanner: SENSORS_BANNER
   };
 }
 
@@ -515,6 +563,24 @@ function refuseAdvertisingId(payload) {
 function refuseBackgroundFetch(payload) {
   if (payload.background_fetch || payload.background_sync || payload.live_push_sent || payload.live_email) {
     throw new Error('Native app refused background fetch.');
+  }
+}
+
+function refuseCalendar(payload) {
+  if (payload.calendar_read || payload.calendar_write || payload.live_sync || payload.live_email) {
+    throw new Error('Native app refused calendar.');
+  }
+}
+
+function refuseSms(payload) {
+  if (payload.sms || payload.phone_numbers || payload.live_message || payload.live_email) {
+    throw new Error('Native app refused SMS.');
+  }
+}
+
+function refuseSensors(payload) {
+  if (payload.motion || payload.live_stream || payload.sensor_bytes || payload.live_email) {
+    throw new Error('Native app refused sensors.');
   }
 }
 
@@ -712,6 +778,27 @@ export async function openClosedNativeUx(kind, client = {}) {
     refuseBackgroundFetch(payload);
     return {route: 'native-background', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'native-calendar') {
+    const payload = client.inspectNativeCalendar
+      ? await client.inspectNativeCalendar()
+      : nativeCalendarClosed();
+    refuseCalendar(payload);
+    return {route: 'native-calendar', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-sms') {
+    const payload = client.inspectNativeSms
+      ? await client.inspectNativeSms()
+      : nativeSmsClosed();
+    refuseSms(payload);
+    return {route: 'native-sms', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-sensors') {
+    const payload = client.inspectNativeSensors
+      ? await client.inspectNativeSensors()
+      : nativeSensorsClosed();
+    refuseSensors(payload);
+    return {route: 'native-sensors', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Native UX overlay is unknown.');
 }
 
@@ -804,6 +891,18 @@ export function applyNativeUxOpened(opened, state) {
     state.background = opened.payload;
     return {phase: opened.empty ? 'empty' : 'success', status: BACKGROUND_FETCH_BANNER};
   }
+  if (opened.route === 'native-calendar' && opened.payload) {
+    state.calendar = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: CALENDAR_BANNER};
+  }
+  if (opened.route === 'native-sms' && opened.payload) {
+    state.sms = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: SMS_BANNER};
+  }
+  if (opened.route === 'native-sensors' && opened.payload) {
+    state.sensors = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: SENSORS_BANNER};
+  }
   return null;
 }
 
@@ -835,6 +934,9 @@ export function attachNativeUxShell({run, client = {}, apply}) {
     openBiometric() { return open('native-biometric'); },
     openAdvertisingId() { return open('native-advertising'); },
     openBackgroundFetch() { return open('native-background'); },
+    openCalendar() { return open('native-calendar'); },
+    openSms() { return open('native-sms'); },
+    openSensors() { return open('native-sensors'); },
     refuseBilingualGrant() {
       return run(async () => {
         apply(await openClosedNativeUx('native-bilingual', client));
@@ -941,6 +1043,24 @@ export function attachNativeUxShell({run, client = {}, apply}) {
       return run(async () => {
         apply(await openClosedNativeUx('native-background', client));
         throw new Error('Native app refused background fetch.');
+      });
+    },
+    refuseCalendar() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-calendar', client));
+        throw new Error('Native app refused calendar.');
+      });
+    },
+    refuseSms() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-sms', client));
+        throw new Error('Native app refused SMS.');
+      });
+    },
+    refuseSensors() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-sensors', client));
+        throw new Error('Native app refused sensors.');
       });
     }
   };

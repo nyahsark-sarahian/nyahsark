@@ -991,6 +991,31 @@ test('Parish assistance biometric, advertising ID, and background fetch stay fai
   assert.match(backgroundRefused.error, /background fetch/);
 });
 
+test('Parish assistance calendar, SMS, and sensors stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const calendar = await shell.openCalendar();
+  assert.equal(calendar.nativeUx.calendar.calendar_read, false);
+  const sms = await shell.openSms();
+  assert.equal(sms.phase, 'empty');
+  const sensors = await shell.openSensors();
+  assert.equal(sensors.nativeUx.sensors.live_stream, false);
+  const calendarRefused = await shell.refuseCalendar();
+  assert.equal(calendarRefused.phase, 'error');
+  assert.match(calendarRefused.error, /calendar/);
+  const smsRefused = await shell.refuseSms();
+  assert.equal(smsRefused.phase, 'error');
+  assert.match(smsRefused.error, /SMS/);
+  const sensorsRefused = await shell.refuseSensors();
+  assert.equal(sensorsRefused.phase, 'error');
+  assert.match(sensorsRefused.error, /sensors/);
+});
+
 test('Parish assistance family media overlay shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

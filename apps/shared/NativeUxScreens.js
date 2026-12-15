@@ -5,6 +5,7 @@ import {
   BACKGROUND_FETCH_BANNER,
   BILINGUAL_GRANT_BANNER,
   BIOMETRIC_BANNER,
+  CALENDAR_BANNER,
   CAPTURE_CONSENT_BANNER,
   CATHOLIC_ONLY_BANNER,
   CLIPBOARD_BANNER,
@@ -21,7 +22,9 @@ import {
   PHOTO_BYTES_BANNER,
   PRIVACY_PREFERENCE_BANNER,
   QUEUED_NOTICE_BANNER,
+  SENSORS_BANNER,
   SESSION_TIMEOUT_BANNER,
+  SMS_BANNER,
   VAULT_BYTES_BANNER
 } from './native-ux-overlay.mjs';
 
@@ -261,6 +264,39 @@ export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{view.status || BACKGROUND_FETCH_BANNER}</Muted>
         <Muted>{`background fetch: ${String(Boolean(view.nativeUx?.background?.background_fetch))} · background sync: ${String(Boolean(view.nativeUx?.background?.background_sync))} · live push: ${String(Boolean(view.nativeUx?.background?.live_push_sent))}`}</Muted>
         <PrimaryButton label="Refuse background fetch" onPress={() => run(() => shell.refuseBackgroundFetch())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-calendar') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-calendar']}</Body>
+        <Muted>{view.status || CALENDAR_BANNER}</Muted>
+        <Muted>{`calendar read: ${String(Boolean(view.nativeUx?.calendar?.calendar_read))} · calendar write: ${String(Boolean(view.nativeUx?.calendar?.calendar_write))} · live sync: ${String(Boolean(view.nativeUx?.calendar?.live_sync))}`}</Muted>
+        <PrimaryButton label="Refuse calendar" onPress={() => run(() => shell.refuseCalendar())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-sms') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-sms']}</Body>
+        <Muted>{view.status || SMS_BANNER}</Muted>
+        <Muted>{`sms: ${String(Boolean(view.nativeUx?.sms?.sms))} · phone numbers: ${String(Boolean(view.nativeUx?.sms?.phone_numbers))} · live message: ${String(Boolean(view.nativeUx?.sms?.live_message))}`}</Muted>
+        <PrimaryButton label="Refuse SMS" onPress={() => run(() => shell.refuseSms())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-sensors') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-sensors']}</Body>
+        <Muted>{view.status || SENSORS_BANNER}</Muted>
+        <Muted>{`motion: ${String(Boolean(view.nativeUx?.sensors?.motion))} · live stream: ${String(Boolean(view.nativeUx?.sensors?.live_stream))} · sensor bytes: ${view.nativeUx?.sensors?.sensor_bytes || 0}`}</Muted>
+        <PrimaryButton label="Refuse sensors" onPress={() => run(() => shell.refuseSensors())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

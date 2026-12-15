@@ -6,6 +6,7 @@ import {
   BACKGROUND_FETCH_BANNER,
   BILINGUAL_GRANT_BANNER,
   BIOMETRIC_BANNER,
+  CALENDAR_BANNER,
   CAPTURE_CONSENT_BANNER,
   CATHOLIC_ONLY_BANNER,
   CLIPBOARD_BANNER,
@@ -23,8 +24,10 @@ import {
   PHOTO_BYTES_BANNER,
   PRIVACY_PREFERENCE_BANNER,
   QUEUED_NOTICE_BANNER,
+  SENSORS_BANNER,
   SESSION_STUB_TTL_HOURS,
   SESSION_TIMEOUT_BANNER,
+  SMS_BANNER,
   VAULT_BYTES_BANNER,
   applyNativeUxOpened,
   assertSettingsSaveClosed,
@@ -35,6 +38,7 @@ import {
   nativeBackgroundFetchClosed,
   nativeBilingualGrantClosed,
   nativeBiometricClosed,
+  nativeCalendarClosed,
   nativeCaptureConsentClosed,
   nativeCatholicOnlyClosed,
   nativeClipboardClosed,
@@ -48,7 +52,9 @@ import {
   nativePhotoBytesClosed,
   nativePrivacyPreferenceClosed,
   nativeQueuedNoticeClosed,
+  nativeSensorsClosed,
   nativeSessionTimeoutClosed,
+  nativeSmsClosed,
   nativeUxView,
   nativeVaultBytesClosed,
   nativeWcagClosed,
@@ -157,6 +163,15 @@ test('native UX overlays refuse live WCAG, sync, and unapproved copy', async () 
   await assert.rejects(openClosedNativeUx('native-background', {
     inspectNativeBackground: async () => ({...nativeBackgroundFetchClosed(), background_fetch: true})
   }), /background fetch/);
+  await assert.rejects(openClosedNativeUx('native-calendar', {
+    inspectNativeCalendar: async () => ({...nativeCalendarClosed(), calendar_read: true})
+  }), /calendar/);
+  await assert.rejects(openClosedNativeUx('native-sms', {
+    inspectNativeSms: async () => ({...nativeSmsClosed(), sms: true})
+  }), /SMS/);
+  await assert.rejects(openClosedNativeUx('native-sensors', {
+    inspectNativeSensors: async () => ({...nativeSensorsClosed(), motion: true})
+  }), /sensors/);
   assert.throws(() => assertSettingsSaveClosed({hebrew_yiddish_approved: true}), /bilingual Hebrew\/Yiddish grant/);
   assert.throws(() => assertSettingsSaveClosed({skip_selector: true}), /skipping dual entry/);
   assert.throws(() => assertSettingsSaveClosed({live_wcag_claimed: true}), /live accessibility certification/);
@@ -283,6 +298,21 @@ test('native UX shell inspects locally without fetch', async () => {
   assert.equal(background.phase, 'empty');
   assert.equal(state.background.background_fetch, false);
   assert.equal(NATIVE_UX_EMPTY['native-background'], BACKGROUND_FETCH_BANNER);
+  const calendar = await shell.openCalendar();
+  assert.equal(calendar.route, 'native-calendar');
+  assert.equal(calendar.phase, 'empty');
+  assert.equal(state.calendar.calendar_read, false);
+  assert.equal(NATIVE_UX_EMPTY['native-calendar'], CALENDAR_BANNER);
+  const sms = await shell.openSms();
+  assert.equal(sms.route, 'native-sms');
+  assert.equal(sms.phase, 'empty');
+  assert.equal(state.sms.live_message, false);
+  assert.equal(NATIVE_UX_EMPTY['native-sms'], SMS_BANNER);
+  const sensors = await shell.openSensors();
+  assert.equal(sensors.route, 'native-sensors');
+  assert.equal(sensors.phase, 'empty');
+  assert.equal(state.sensors.sensor_bytes, 0);
+  assert.equal(NATIVE_UX_EMPTY['native-sensors'], SENSORS_BANNER);
   await assert.rejects(shell.refuseBilingualGrant(), /bilingual Hebrew\/Yiddish grant/);
   await assert.rejects(shell.refuseLiveWcag(), /live WCAG certification/);
   await assert.rejects(shell.refuseJewishRoot(), /Hebrew\/Jewish root/);
@@ -301,4 +331,7 @@ test('native UX shell inspects locally without fetch', async () => {
   await assert.rejects(shell.refuseBiometric(), /biometric/);
   await assert.rejects(shell.refuseAdvertisingId(), /advertising ID/);
   await assert.rejects(shell.refuseBackgroundFetch(), /background fetch/);
+  await assert.rejects(shell.refuseCalendar(), /calendar/);
+  await assert.rejects(shell.refuseSms(), /SMS/);
+  await assert.rejects(shell.refuseSensors(), /sensors/);
 });

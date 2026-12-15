@@ -136,6 +136,12 @@ export default function App() {
             <PrimaryButton label="Refuse biometric" onPress={() => run(() => shell.refuseBiometric())} />
             <PrimaryButton label="Refuse advertising ID" onPress={() => run(() => shell.refuseAdvertisingId())} />
             <PrimaryButton label="Refuse background fetch" onPress={() => run(() => shell.refuseBackgroundFetch())} />
+            <PrimaryButton label="Calendar overlay" onPress={() => run(() => shell.openCalendar())} />
+            <PrimaryButton label="SMS overlay" onPress={() => run(() => shell.openSms())} />
+            <PrimaryButton label="Sensors overlay" onPress={() => run(() => shell.openSensors())} />
+            <PrimaryButton label="Refuse calendar" onPress={() => run(() => shell.refuseCalendar())} />
+            <PrimaryButton label="Refuse SMS" onPress={() => run(() => shell.refuseSms())} />
+            <PrimaryButton label="Refuse sensors" onPress={() => run(() => shell.refuseSensors())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}

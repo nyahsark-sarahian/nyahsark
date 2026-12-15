@@ -1493,6 +1493,33 @@ test('Offertory biometric, advertising ID, and background fetch stay fail-closed
   assert.match(backgroundRefused.error, /background fetch/);
 });
 
+test('Offertory calendar, SMS, and sensors stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({client: {}, session});
+  const calendar = await shell.openCalendar();
+  assert.equal(calendar.route, 'native-calendar');
+  assert.equal(calendar.phase, 'empty');
+  assert.equal(calendar.nativeUx.calendar.calendar_write, false);
+  const sms = await shell.openSms();
+  assert.equal(sms.route, 'native-sms');
+  assert.equal(sms.phase, 'empty');
+  assert.equal(sms.nativeUx.sms.phone_numbers, false);
+  const sensors = await shell.openSensors();
+  assert.equal(sensors.route, 'native-sensors');
+  assert.equal(sensors.phase, 'empty');
+  assert.equal(sensors.nativeUx.sensors.live_stream, false);
+  const calendarRefused = await shell.refuseCalendar();
+  assert.equal(calendarRefused.phase, 'error');
+  assert.match(calendarRefused.error, /calendar/);
+  const smsRefused = await shell.refuseSms();
+  assert.equal(smsRefused.phase, 'error');
+  assert.match(smsRefused.error, /SMS/);
+  const sensorsRefused = await shell.refuseSensors();
+  assert.equal(sensorsRefused.phase, 'error');
+  assert.match(sensorsRefused.error, /sensors/);
+});
+
 test('Offertory post screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

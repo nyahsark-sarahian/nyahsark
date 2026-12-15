@@ -138,6 +138,12 @@ export default function App() {
             <PrimaryButton label="Refuse biometric" onPress={() => run(() => shell.refuseBiometric())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse advertising ID" onPress={() => run(() => shell.refuseAdvertisingId())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse background fetch" onPress={() => run(() => shell.refuseBackgroundFetch())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Calendar overlay" onPress={() => run(() => shell.openCalendar())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="SMS overlay" onPress={() => run(() => shell.openSms())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Sensors overlay" onPress={() => run(() => shell.openSensors())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse calendar" onPress={() => run(() => shell.refuseCalendar())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse SMS" onPress={() => run(() => shell.refuseSms())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse sensors" onPress={() => run(() => shell.refuseSensors())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"

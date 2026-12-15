@@ -1034,6 +1034,31 @@ test('MyWorks biometric, advertising ID, and background fetch stay fail-closed',
   assert.match(backgroundRefused.error, /background fetch/);
 });
 
+test('MyWorks calendar, SMS, and sensors stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const calendar = await shell.openCalendar();
+  assert.equal(calendar.phase, 'empty');
+  const sms = await shell.openSms();
+  assert.equal(sms.nativeUx.sms.live_message, false);
+  const sensors = await shell.openSensors();
+  assert.equal(sensors.nativeUx.sensors.sensor_bytes, 0);
+  const calendarRefused = await shell.refuseCalendar();
+  assert.equal(calendarRefused.phase, 'error');
+  assert.match(calendarRefused.error, /calendar/);
+  const smsRefused = await shell.refuseSms();
+  assert.equal(smsRefused.phase, 'error');
+  assert.match(smsRefused.error, /SMS/);
+  const sensorsRefused = await shell.refuseSensors();
+  assert.equal(sensorsRefused.phase, 'error');
+  assert.match(sensorsRefused.error, /sensors/);
+});
+
 test('MyWorks donate screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

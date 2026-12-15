@@ -635,6 +635,43 @@ async function openSupportMessage(messageId) {
   );
 }
 
+async function loadEarningsList() {
+  const panel = document.getElementById('earnings-list');
+  paintSurface(panel, 'loading', 'Loading earnings…');
+  const listed = await authorizedJson('/api/app/artisan/earnings');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Earnings could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No earnings in this period. Unconfirmed amounts are never marked paid. Live payroll stays off.'
+      : `${listed.payload.plain_status} Estimated ${listed.payload.estimated_minor}, approved ${listed.payload.approved_gross_minor}, paid ${listed.payload.verified_paid_minor}. Live payroll stays off.`
+  );
+}
+
+async function openEarnings(earningsId) {
+  const panel = document.getElementById('earnings-history');
+  paintSurface(panel, 'loading', 'Loading earnings entry…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/earnings/item?earnings_id=${encodeURIComponent(earningsId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Earnings entry could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.status} ${detail.payload.amount_cents} ${detail.payload.currency}. ${detail.payload.plain_status} Live payroll stays off.`
+  );
+}
+
 async function loadPortfolioList() {
   const panel = document.getElementById('portfolio-list');
   paintSurface(panel, 'loading', 'Loading portfolio…');
@@ -1028,6 +1065,7 @@ async function loadWorkspace() {
     await loadBenefitsList();
     await loadSupportGrantList();
     await loadSupportMessageList();
+    await loadEarningsList();
     await loadRecognitionList();
     await loadPortfolioList();
     return;
@@ -1172,6 +1210,7 @@ async function loadWorkspace() {
   await loadBenefitsList();
   await loadSupportGrantList();
   await loadSupportMessageList();
+  await loadEarningsList();
   await loadRecognitionList();
   await loadPortfolioList();
   const params = new URLSearchParams(location.search);
@@ -1193,6 +1232,7 @@ async function loadWorkspace() {
   if (params.get('resource_id')) await openBenefit(params.get('resource_id'));
   if (params.get('grant_id')) await openSupportGrant(params.get('grant_id'));
   if (params.get('message_id')) await openSupportMessage(params.get('message_id'));
+  if (params.get('earnings_id')) await openEarnings(params.get('earnings_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {

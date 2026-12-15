@@ -55,6 +55,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Inclusive Artisan member recognition | `GET\|POST /api/app/artisan/recognitions`, `GET /api/app/artisan/recognition`, `POST /api/app/artisan/recognitions/consent` | LOCAL_TESTED (0109 map) |
 | Inclusive Artisan member portfolio | `GET\|POST /api/app/artisan/portfolio`, `GET /api/app/artisan/portfolio/item`, `POST /api/app/artisan/portfolio/consent` | LOCAL_TESTED (0109 map) |
 | Inclusive Artisan member benefits/grants/messages | `GET\|POST /api/app/artisan/benefits`, `GET /api/app/artisan/benefit`, `GET\|POST /api/app/artisan/support-grants`, `GET /api/app/artisan/support-grant`, `GET\|POST /api/app/artisan/support-messages`, `GET /api/app/artisan/support-message` | LOCAL_TESTED (0109 map) |
+| Inclusive Artisan member earnings review | `POST /api/app/artisan/agreements`, `GET\|POST /api/app/artisan/earnings`, `GET /api/app/artisan/earnings/item` | LOCAL_TESTED (0022 map) |
 
 ### Rosary reminder delivery (0149)
 
@@ -193,6 +194,14 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - `classification=EMPLOYMENT` → 400; `live_payment_executed` true → 400; Hebrew `storefront_key` → 403
 - Member `POST /api/app/artisan/independent-agreements/catalog` body: `request_id`, `arrangement_id` assigns `CATHOLIC_CHRISTIAN`; `classification_changed:false`; does not mix employment earnings
 - Member `GET /api/app/artisan/independent-agreements` and `GET /api/app/artisan/independent-agreement?arrangement_id=` return sandbox status only
+
+### Inclusive Artisan member earnings review (0022 map)
+
+- Owner `POST /api/app/artisan/agreements` body: `request_id`, `participant_id`, `agreement_type`, `label`, `rate_cents`, `effective_from` records a sandbox agreement on existing `artisan_agreements`
+- Owner `POST /api/app/artisan/earnings` body: `request_id`, `participant_id`, `agreement_id`, `source_type`, `source_id`, `amount_cents` records a PENDING earnings entry; maker POST → 403
+- Member `GET /api/app/artisan/earnings` returns own estimated/approved/paid totals; `unconfirmed_never_marked_paid:true`; `live_payroll_executed:false`
+- Member `GET /api/app/artisan/earnings/item?earnings_id=` opens one own row; other subjects 403
+- Hebrew `storefront_key` → 403; `live_payroll_executed` true → 400
 
 ### Inclusive Artisan member benefits, grants, and messages (0109 map)
 

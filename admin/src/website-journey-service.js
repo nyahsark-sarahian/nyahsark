@@ -59,6 +59,12 @@ import {
   setArtisanRecognitionConsent
 } from './artisan-support-surface-service.js';
 import {
+  createArtisanAgreement,
+  createArtisanEarningsEntry,
+  getArtisanEarningsEntry,
+  reviewArtisanEarnings
+} from './artisan-earnings-service.js';
+import {
   getCartControl,
   listCartControls,
   quoteCatholicConfiguration,
@@ -3138,6 +3144,12 @@ function refuseLiveEmail(input) {
   }
 }
 
+function refuseLivePayroll(input) {
+  if (input?.livePayrollExecuted === true || input?.live_payroll_executed === true) {
+    fail(400, 'Live payroll stays off');
+  }
+}
+
 function recognitionPayload(row) {
   return {
     state: 'ready',
@@ -3538,6 +3550,150 @@ export async function sendMemberArtisanSupportMessage(database, principal, input
   }, memberActor(principal));
   const detail = await getArtisanSupportMessage(database, created.message_id, memberActor(principal));
   return {...messagePayload(detail), idempotent: created.idempotent};
+}
+
+function earningsReviewPayload(review) {
+  const items = (review.items || []).map((item) => ({
+    earnings_id: item.earnings_id,
+    agreement_type: item.agreement_type,
+    amount_cents: item.amount_cents,
+    currency: item.currency,
+    status: item.status,
+    plain_status: item.plain_status,
+    verified_paid: item.verified_paid === true,
+    live_payroll_executed: false
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    currency: review.currency || 'USD',
+    estimated_minor: review.estimated_minor,
+    approved_gross_minor: review.approved_gross_minor,
+    verified_paid_minor: review.verified_paid_minor,
+    unconfirmed_never_marked_paid: true,
+    live_payroll_executed: false,
+    status: review.status,
+    plain_status: review.plain_status,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    items
+  };
+}
+
+export async function listMemberArtisanEarnings(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLivePayroll(input);
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (workspace.state === 'empty') {
+    return {
+      state: 'empty',
+      currency: 'USD',
+      estimated_minor: 0,
+      approved_gross_minor: 0,
+      verified_paid_minor: 0,
+      unconfirmed_never_marked_paid: true,
+      live_payroll_executed: false,
+      status: 'EMPTY',
+      faith_inferred: false,
+      items: []
+    };
+  }
+  const review = await reviewArtisanEarnings(database, {
+    participantId: workspace.participant.participant_id,
+    periodStart: input?.periodStart,
+    periodEnd: input?.periodEnd
+  }, memberActor(principal));
+  return earningsReviewPayload(review);
+}
+
+export async function getMemberArtisanEarnings(database, principal, earningsId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLivePayroll(input);
+  const detail = await getArtisanEarningsEntry(
+    database,
+    idValue(earningsId, 'Earnings entry'),
+    memberActor(principal)
+  );
+  return {
+    state: 'ready',
+    earnings_id: detail.earnings_id,
+    agreement_type: detail.agreement_type,
+    amount_cents: detail.amount_cents,
+    currency: detail.currency,
+    status: detail.status,
+    plain_status: detail.plain_status,
+    verified_paid: detail.verified_paid === true,
+    live_payroll_executed: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function createMemberArtisanAgreement(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLivePayroll(input);
+  const created = await createArtisanAgreement(database, {
+    requestId: requestId(input?.requestId),
+    participantId: idValue(input?.participantId, 'Participant'),
+    agreementType: input?.agreementType || input?.agreement_type,
+    label: titleValue(input?.label, 'Agreement label'),
+    currency: input?.currency || 'USD',
+    rateCents: input?.rateCents ?? input?.rate_cents,
+    effectiveFrom: input?.effectiveFrom ?? input?.effective_from,
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    livePayrollExecuted: input?.livePayrollExecuted
+  }, memberActor(principal));
+  return {
+    state: 'ready',
+    agreement_id: created.agreement_id,
+    participant_id: created.participant_id,
+    agreement_type: created.agreement_type,
+    label: created.label,
+    currency: created.currency,
+    rate_cents: created.rate_cents,
+    live_payroll_executed: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: created.idempotent
+  };
+}
+
+export async function createMemberArtisanEarnings(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLivePayroll(input);
+  const created = await createArtisanEarningsEntry(database, {
+    requestId: requestId(input?.requestId),
+    participantId: idValue(input?.participantId, 'Participant'),
+    agreementId: idValue(input?.agreementId, 'Agreement'),
+    sourceType: input?.sourceType || input?.source_type,
+    sourceId: input?.sourceId || input?.source_id,
+    amountCents: input?.amountCents ?? input?.amount_cents,
+    plainStatus: input?.plainStatus || input?.plain_status,
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    livePayrollExecuted: input?.livePayrollExecuted
+  }, memberActor(principal));
+  const detail = await getArtisanEarningsEntry(database, created.earnings_id, memberActor(principal));
+  return {
+    state: 'ready',
+    earnings_id: detail.earnings_id,
+    agreement_type: detail.agreement_type,
+    amount_cents: detail.amount_cents,
+    currency: detail.currency,
+    status: detail.status,
+    plain_status: detail.plain_status,
+    verified_paid: false,
+    live_payroll_executed: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'},
+    idempotent: created.idempotent
+  };
 }
 
 export async function respondMemberArtisanAssignment(database, principal, input) {

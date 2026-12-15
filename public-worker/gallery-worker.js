@@ -649,6 +649,9 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/support-grant': ['GET'],
       '/api/app/artisan/support-messages': ['GET', 'POST'],
       '/api/app/artisan/support-message': ['GET'],
+      '/api/app/artisan/agreements': ['POST'],
+      '/api/app/artisan/earnings': ['GET', 'POST'],
+      '/api/app/artisan/earnings/item': ['GET'],
       '/api/app/contractor/applications': ['GET', 'POST'],
       '/api/app/contractor/application': ['GET'],
       '/api/app/contractor/storefronts': ['GET', 'POST'],
@@ -2225,6 +2228,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!messageId || params.getAll('message_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(messageId)) return null;
     return `?message_id=${encodeURIComponent(messageId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/earnings/item') {
+    const earningsId = params.get('earnings_id');
+    if (!earningsId || params.getAll('earnings_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(earningsId)) return null;
+    return `?earnings_id=${encodeURIComponent(earningsId)}`;
   }
   if (url.pathname === '/api/app/cart/controls/item') {
     const controlId = params.get('control_id');

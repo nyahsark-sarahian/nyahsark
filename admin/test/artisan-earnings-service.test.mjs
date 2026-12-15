@@ -8,6 +8,7 @@ import {
   approveArtisanEarningsEntry,
   createArtisanAgreement,
   createArtisanEarningsEntry,
+  getArtisanEarningsEntry,
   listArtisanEarnings,
   markArtisanEarningsPaid,
   reviewArtisanEarnings
@@ -169,4 +170,13 @@ test('artisan earnings keep pending separate from verified paid and replay safel
   await assert.rejects(() => reviewArtisanEarnings(DB, {
     participantId: person.participant_id
   }, {subject: 'other-subject-0001', ownerSubject: 'owner-subject-9999'}), (error) => error.status === 403);
+
+  const opened = await getArtisanEarningsEntry(DB, paid.earnings_id, actor);
+  assert.equal(opened.status, 'PAID');
+  assert.equal(opened.live_payroll_executed, false);
+  await assert.rejects(() => getArtisanEarningsEntry(DB, paid.earnings_id, {
+    subject: 'other-subject-0001',
+    ownerSubject: 'owner-subject-9999'
+  }), (error) => error.status === 403);
+  await assert.rejects(() => getArtisanEarningsEntry(DB, 'artisan-earn-missing-00000001', actor), (error) => error.status === 404);
 });

@@ -2285,6 +2285,109 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(messageDetail.response.status, 200);
   assert.equal(messageDetail.payload.notification_status, 'QUEUED');
   assert.equal((await call(env, '/api/app/artisan/support-message', {token: maker.token})).response.status, 400);
+  const emptyEarnings = await call(env, '/api/app/artisan/earnings', {token: maker.token});
+  assert.equal(emptyEarnings.response.status, 200);
+  assert.equal(emptyEarnings.payload.state, 'empty');
+  assert.equal(emptyEarnings.payload.live_payroll_executed, false);
+  assert.equal(emptyEarnings.payload.unconfirmed_never_marked_paid, true);
+  assert.equal((await call(env, '/api/app/artisan/earnings?foo=1', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/agreements', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-agr-maker',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_type: 'EMPLOYMENT',
+      label: 'Maker cannot create agreement',
+      rate_cents: 2500,
+      effective_from: 1900000000
+    }
+  })).response.status, 403);
+  const agreement = await call(env, '/api/app/artisan/agreements', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-agr-0001',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_type: 'EMPLOYMENT',
+      label: 'HTTP studio assistant rate',
+      currency: 'USD',
+      rate_cents: 2500,
+      effective_from: 1900000000
+    }
+  });
+  assert.equal(agreement.response.status, 201);
+  assert.equal(agreement.payload.agreement_type, 'EMPLOYMENT');
+  assert.equal(agreement.payload.live_payroll_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/agreements', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-agr-hebr',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_type: 'EMPLOYMENT',
+      label: 'Hebrew goods',
+      rate_cents: 2500,
+      effective_from: 1900000000,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/earnings', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-earn-maker',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_id: agreement.payload.agreement_id,
+      source_type: 'TIME',
+      source_id: 'artisan-time-http-0001',
+      amount_cents: 5000
+    }
+  })).response.status, 403);
+  const earnings = await call(env, '/api/app/artisan/earnings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-earn-0001',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_id: agreement.payload.agreement_id,
+      source_type: 'TIME',
+      source_id: 'artisan-time-http-0001',
+      amount_cents: 5000
+    }
+  });
+  assert.equal(earnings.response.status, 201);
+  assert.equal(earnings.payload.status, 'PENDING');
+  assert.equal(earnings.payload.verified_paid, false);
+  assert.equal(earnings.payload.live_payroll_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/earnings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-earn-pay',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_id: agreement.payload.agreement_id,
+      source_type: 'TIME',
+      source_id: 'artisan-time-http-0002',
+      amount_cents: 5000,
+      live_payroll_executed: true
+    }
+  })).response.status, 400);
+  const listedEarnings = await call(env, '/api/app/artisan/earnings', {token: maker.token});
+  assert.equal(listedEarnings.response.status, 200);
+  assert.equal(listedEarnings.payload.state, 'ready');
+  assert.equal(listedEarnings.payload.estimated_minor, 5000);
+  assert.equal(listedEarnings.payload.verified_paid_minor, 0);
+  assert.equal(listedEarnings.payload.unconfirmed_never_marked_paid, true);
+  const earningsDetail = await call(
+    env,
+    `/api/app/artisan/earnings/item?earnings_id=${earnings.payload.earnings_id}`,
+    {token: maker.token}
+  );
+  assert.equal(earningsDetail.response.status, 200);
+  assert.equal(earningsDetail.payload.status, 'PENDING');
+  assert.equal(earningsDetail.payload.live_payroll_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/earnings/item', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,

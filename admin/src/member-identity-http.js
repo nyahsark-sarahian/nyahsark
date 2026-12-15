@@ -197,6 +197,10 @@ import {
   listMemberArtisanSupportMessages,
   getMemberArtisanSupportMessage,
   sendMemberArtisanSupportMessage,
+  listMemberArtisanEarnings,
+  getMemberArtisanEarnings,
+  createMemberArtisanAgreement,
+  createMemberArtisanEarnings,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   rsvpMemberFamilyReunion,
@@ -1040,6 +1044,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/support-grant',
   '/api/app/artisan/support-messages',
   '/api/app/artisan/support-message',
+  '/api/app/artisan/agreements',
+  '/api/app/artisan/earnings',
+  '/api/app/artisan/earnings/item',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -1575,6 +1582,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/benefit',
   '/api/app/artisan/support-grant',
   '/api/app/artisan/support-message',
+  '/api/app/artisan/earnings/item',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -4314,6 +4322,53 @@ async function dispatchMember(request, env, url) {
       grantId: body.grant_id,
       bodySummary: body.body_summary,
       liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/earnings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanEarnings(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/earnings/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanEarnings(
+      env.DB,
+      principal,
+      url.searchParams.get('earnings_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/agreements') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberArtisanAgreement(env.DB, principal, {
+      requestId: body.request_id,
+      participantId: body.participant_id,
+      agreementType: body.agreement_type,
+      label: body.label,
+      currency: body.currency,
+      rateCents: body.rate_cents,
+      effectiveFrom: body.effective_from,
+      livePayrollExecuted: body.live_payroll_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/earnings') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberArtisanEarnings(env.DB, principal, {
+      requestId: body.request_id,
+      participantId: body.participant_id,
+      agreementId: body.agreement_id,
+      sourceType: body.source_type,
+      sourceId: body.source_id,
+      amountCents: body.amount_cents,
+      plainStatus: body.plain_status,
+      livePayrollExecuted: body.live_payroll_executed,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);

@@ -61,6 +61,12 @@ export default function App() {
     }
   }
 
+  function openPersonalHome() {
+    const next = shell.selectWorkspace('personal', null);
+    if (next.route === 'home') run(() => shell.refreshHome());
+    else setView(next);
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="dark" />
@@ -247,7 +253,7 @@ export default function App() {
             onWorkspaces={() => setView({...shell.openWorkspaces()})}
             onDirectory={() => run(() => shell.openChurches())}
             onSignOut={() => setView({...shell.signOut()})}
-            onHome={() => setView({...shell.selectWorkspace('personal', null)})}
+            onHome={openPersonalHome}
           />
         ) : null}
 
@@ -256,7 +262,7 @@ export default function App() {
             workspaces={view.workspaces}
             onSelect={(workspaceId, tenantId) => setView({...shell.selectWorkspace(workspaceId, tenantId)})}
             onAccount={() => setView({...shell.openAccount()})}
-            onHome={() => setView({...shell.selectWorkspace('personal', null)})}
+            onHome={openPersonalHome}
           />
         ) : null}
 
@@ -265,7 +271,7 @@ export default function App() {
             workspace={view.workspace}
             onChooseWorkspace={() => setView({...shell.openWorkspaces()})}
             onAccount={() => setView({...shell.openAccount()})}
-            onPersonalHome={() => setView({...shell.selectWorkspace('personal', null)})}
+            onPersonalHome={openPersonalHome}
           />
         ) : null}
 
@@ -274,7 +280,7 @@ export default function App() {
             reason={view.workspaceAccess.denialReason}
             message={view.workspaceAccess.message}
             onChooseWorkspace={() => setView({...shell.openWorkspaces()})}
-            onHome={() => setView({...shell.selectWorkspace('personal', null)})}
+            onHome={openPersonalHome}
           />
         ) : null}
 

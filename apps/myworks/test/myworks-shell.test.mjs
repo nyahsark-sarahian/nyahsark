@@ -369,6 +369,12 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(homeList.route, 'home');
     assert.ok(homeList.requests.some((item) => item.request_id === submitted.selectedRequest.request_id));
     assert.equal(homeList.dispatch, false);
+    const clearedHome = shell.selectWorkspace('personal', null);
+    assert.equal(clearedHome.route, 'home');
+    assert.equal(clearedHome.requests.length, 0);
+    const restoredHome = await shell.refreshHome();
+    assert.equal(restoredHome.route, 'home');
+    assert.ok(restoredHome.requests.some((item) => item.request_id === submitted.selectedRequest.request_id));
     const reloadedRequest = await shell.openRequestDetail(submitted.selectedRequest.request_id);
     assert.equal(reloadedRequest.route, 'request-detail');
     assert.equal(reloadedRequest.selectedRequest.request_id, submitted.selectedRequest.request_id);

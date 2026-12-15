@@ -241,7 +241,7 @@ async function live() {
     getSubject: () => session.getSession()?.subject
   });
   const shell = createRosaryShell({session, client});
-  return {api, shell};
+  return {api, shell, session, client};
 }
 
 function deferred() {
@@ -437,7 +437,7 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
 });
 
 test('Rosary groups, coordinated prayer, and reminders refuse live email', async () => {
-  const {api, shell} = await live();
+  const {api, shell, session, client} = await live();
   try {
     shell.setDisplayName('Maria');
     await shell.signIn();
@@ -583,6 +583,11 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(openedLive.selectedLiveSession.session_id, liveListed.liveSessions[0].session_id);
     assert.equal(openedLive.selectedLiveSession.participation_status, 'JOINED');
     assert.ok(openedLive.joinedLiveIds.includes(liveListed.liveSessions[0].session_id));
+    const resumedLive = createRosaryShell({session, client});
+    const resumedList = await resumedLive.openLiveSessions();
+    assert.equal(resumedList.route, 'live');
+    assert.ok(resumedList.joinedLiveIds.includes(liveListed.liveSessions[0].session_id));
+    assert.equal(resumedList.liveSessions.some((item) => item.participants || item.participant_names), false);
     const emptyLive = await shell.openLiveSession('');
     assert.equal(emptyLive.route, 'live-session');
     assert.equal(emptyLive.phase, 'empty');

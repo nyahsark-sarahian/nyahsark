@@ -82,7 +82,7 @@ export default function App() {
             <PrimaryButton label="Named intents" onPress={() => run(() => shell.openIntents())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Giving history" onPress={() => run(() => shell.openHistory())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Donor support" onPress={() => run(() => shell.openSupport())} disabled={view.phase === 'loading'} />
-            <PrimaryButton label="Pastoral intake" onPress={() => setView({...shell.openPastoral()})} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Pastoral intake" onPress={() => run(() => shell.openPastoralList())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Parish resources" onPress={() => run(() => shell.openResources())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Privacy preferences" onPress={() => run(() => shell.openPreferences())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Memorial contributions" onPress={() => run(() => shell.openMemorials())} disabled={view.phase === 'loading'} />

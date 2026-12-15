@@ -879,6 +879,17 @@ export function createRosaryShell({session, client} = {}) {
         ) {
           throw new Error('Rosary app refused individual enumeration.');
         }
+        if (typeof client.getLiveSession === 'function') {
+          for (const item of liveSessions) {
+            const sessionId = String(item?.session_id || '').trim();
+            if (!sessionId) continue;
+            const row = await client.getLiveSession(sessionId);
+            if (row.individual_enumeration || row.hardware || row.participants || row.participant_names) {
+              throw new Error('Rosary app refused a hardware or enumeration claim.');
+            }
+            rememberLiveParticipation(sessionId, row);
+          }
+        }
         phase = liveSessions.length ? 'success' : 'empty';
         status = liveSessions.length
           ? `Coordinated prayer. Worldwide count ${worldwideParticipantCount}. Counts only. Crucifix counts unavailable.`

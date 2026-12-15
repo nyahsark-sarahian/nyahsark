@@ -249,7 +249,7 @@ async function liveShell() {
     getSubject: () => session.getSession()?.subject
   });
   const shell = createOffertoryShell({client, session});
-  return {api, shell};
+  return {api, shell, session, client};
 }
 
 function deferred() {
@@ -1028,7 +1028,7 @@ test('Offertory 401 expires the local session', async () => {
 });
 
 test('Offertory pastoral intake persists without payment fields', async () => {
-  const {api, shell} = await liveShell();
+  const {api, shell, session, client} = await liveShell();
   try {
     shell.setDisplayName('Pat Donor');
     shell.signIn();
@@ -1043,6 +1043,12 @@ test('Offertory pastoral intake persists without payment fields', async () => {
     assert.equal(submitted.selectedPastoral.payment_fields, false);
     assert.equal(submitted.selectedPastoral.dispatch, false);
     assert.equal(submitted.selectedPastoral.category, 'HOMEBOUND_COMMUNION');
+    const resumed = createOffertoryShell({client, session});
+    const listedPastoral = await resumed.openPastoralList();
+    assert.equal(listedPastoral.route, 'pastoral');
+    assert.ok(listedPastoral.pastoralRequests.some((item) => item.request_id === submitted.selectedPastoral.request_id));
+    assert.equal(listedPastoral.pastoralRequests[0].payment_fields, false);
+    assert.equal(listedPastoral.pastoralRequests[0].dispatch, false);
     const reloaded = await shell.openPastoralRequest(submitted.selectedPastoral.request_id);
     assert.equal(reloaded.phase, 'success');
     assert.equal(reloaded.selectedPastoral.request_id, submitted.selectedPastoral.request_id);

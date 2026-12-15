@@ -255,6 +255,31 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
       </>
     );
   }
+  const closedInspects = [
+    ['website-charities', `inquiry sent: ${String(Boolean(view.catholicCharities?.inquiry_sent))} · donated: ${String(Boolean(view.catholicCharities?.donation_executed))} · charged: ${String(Boolean(view.catholicCharities?.live_payment_executed))}`, 'Refuse website catholic charities', () => shell.refuseWebsiteCatholicCharities()],
+    ['website-cyber-coach', `check executed: ${String(Boolean(view.cyberCoach?.check_executed))} · dispatch: ${String(Boolean(view.cyberCoach?.dispatch))} · live email: ${String(Boolean(view.cyberCoach?.live_email))}`, 'Refuse website cyber coach', () => shell.refuseWebsiteCyberCoach()],
+    ['website-parish-accessibility', `live WCAG: ${String(Boolean(view.parishAccessibility?.live_wcag_claimed))} · live email: ${String(Boolean(view.parishAccessibility?.live_email))}`, 'Refuse website parish accessibility', () => shell.refuseWebsiteAccessibilityParish()],
+    ['website-artisan-benefits', `payment executed: ${String(Boolean(view.artisanBenefits?.payment_executed))} · charged: ${String(Boolean(view.artisanBenefits?.live_payment_executed))}`, 'Refuse website artisan benefits', () => shell.refuseWebsiteArtisanBenefits()],
+    ['website-artisan-support', `grant paid: ${String(Boolean(view.artisanSupportGrants?.grant_paid))} · charged: ${String(Boolean(view.artisanSupportGrants?.live_payment_executed))}`, 'Refuse website artisan support grants', () => shell.refuseWebsiteArtisanSupport()],
+    ['website-family-calendar', `live sync: ${String(Boolean(view.familyCalendar?.live_sync))} · live email: ${String(Boolean(view.familyCalendar?.live_email))}`, 'Refuse website family calendar', () => shell.refuseWebsiteFamilyCalendar()],
+    ['website-family-reunions', `invitation sent: ${String(Boolean(view.familyReunions?.invitation_sent))} · live email: ${String(Boolean(view.familyReunions?.live_email))}`, 'Refuse website family reunions', () => shell.refuseWebsiteFamilyReunions()],
+    ['website-family-ballots', `ballot cast: ${String(Boolean(view.familyBallots?.ballot_cast))} · live email: ${String(Boolean(view.familyBallots?.live_email))}`, 'Refuse website family ballots', () => shell.refuseWebsiteFamilyBallots()],
+    ['website-members', `identity changed: ${String(Boolean(view.websiteMembers?.identity_changed))} · live email: ${String(Boolean(view.websiteMembers?.live_email))}`, 'Refuse website members', () => shell.refuseWebsiteMembers()],
+    ['website-password', `password changed: ${String(Boolean(view.passwordChange?.password_changed))} · live email: ${String(Boolean(view.passwordChange?.live_email))}`, 'Refuse website password change', () => shell.refuseWebsitePasswordChange()]
+  ];
+  for (const [route, detail, refuseLabel, refuse] of closedInspects) {
+    if (view.route !== route) continue;
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY[route]}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{detail}</Muted>
+        <PrimaryButton label={refuseLabel} onPress={() => run(refuse)} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
   if (view.route === 'leftover-website') {
     return (
       <>
@@ -282,6 +307,16 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect assistance triage" onPress={() => run(() => shell.openAssistanceTriage())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect disability accommodation" onPress={() => run(() => shell.openDisabilityAccommodation())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect support toolkit" onPress={() => run(() => shell.openSupportToolkit())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect catholic charities" onPress={() => run(() => shell.openCatholicCharities())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect cyber coach" onPress={() => run(() => shell.openCyberCoach())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect parish accessibility" onPress={() => run(() => shell.openParishAccessibility())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan benefits" onPress={() => run(() => shell.openArtisanBenefits())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan support grants" onPress={() => run(() => shell.openArtisanSupport())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family calendar" onPress={() => run(() => shell.openFamilyCalendar())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family reunions" onPress={() => run(() => shell.openFamilyReunions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family ballots" onPress={() => run(() => shell.openFamilyBallots())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect website members" onPress={() => run(() => shell.openWebsiteMembers())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect password change" onPress={() => run(() => shell.openPasswordChange())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

@@ -15,7 +15,17 @@ import {
   ociaPlansClosed,
   privacyHealthClosed,
   sacramentalSchedulingClosed,
+  artisanBenefitsClosed,
+  artisanSupportGrantsClosed,
+  catholicCharitiesClosed,
+  cyberCoachClosed,
+  familyBallotsClosed,
+  familyCalendarClosed,
+  familyReunionsClosed,
+  parishAccessibilityClosed,
+  passwordChangeClosed,
   supportToolkitClosed,
+  websiteMembersClosed,
   sacramentalRecordsClosed,
   safeguardingClosed,
   technologyOfferingsClosed,
@@ -1336,7 +1346,17 @@ test('Rosary 0168-0176 website overlays show loading then empty', async () => {
     ['inspectEthicsProjects', 'openEthicsProjects', 'website-ethics', ethicsProjectsClosed(), /Ethics projects stay on the website Worker/],
     ['inspectAssistanceTriage', 'openAssistanceTriage', 'website-triage', assistanceTriageClosed(), /Assistance triage stays on the website Worker/],
     ['inspectDisabilityAccommodation', 'openDisabilityAccommodation', 'website-disability', disabilityAccommodationClosed(), /Disability accommodation stays on the website Worker/],
-    ['inspectSupportToolkit', 'openSupportToolkit', 'website-support', supportToolkitClosed(), /Support toolkit requests stay on the website Worker/]
+    ['inspectSupportToolkit', 'openSupportToolkit', 'website-support', supportToolkitClosed(), /Support toolkit requests stay on the website Worker/],
+    ['inspectCatholicCharities', 'openCatholicCharities', 'website-charities', catholicCharitiesClosed(), /Catholic charity comparisons stay on the website Worker/],
+    ['inspectCyberCoach', 'openCyberCoach', 'website-cyber-coach', cyberCoachClosed(), /Cyber coach stays on the website Worker/],
+    ['inspectParishAccessibility', 'openParishAccessibility', 'website-parish-accessibility', parishAccessibilityClosed(), /Parish accessibility stays on the website Worker/],
+    ['inspectArtisanBenefits', 'openArtisanBenefits', 'website-artisan-benefits', artisanBenefitsClosed(), /Artisan benefits stay on the website Worker/],
+    ['inspectArtisanSupport', 'openArtisanSupport', 'website-artisan-support', artisanSupportGrantsClosed(), /Artisan support grants stay on the website Worker/],
+    ['inspectFamilyCalendar', 'openFamilyCalendar', 'website-family-calendar', familyCalendarClosed(), /Family calendar stays on the website Worker/],
+    ['inspectFamilyReunions', 'openFamilyReunions', 'website-family-reunions', familyReunionsClosed(), /Family reunions stay on the website Worker/],
+    ['inspectFamilyBallots', 'openFamilyBallots', 'website-family-ballots', familyBallotsClosed(), /Family ballots stay on the website Worker/],
+    ['inspectWebsiteMembers', 'openWebsiteMembers', 'website-members', websiteMembersClosed(), /Website member records stay on the Worker/],
+    ['inspectPasswordChange', 'openPasswordChange', 'website-password', passwordChangeClosed(), /Password change stays on the website Worker/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();

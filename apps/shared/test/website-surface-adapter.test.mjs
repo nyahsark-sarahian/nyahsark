@@ -11,9 +11,18 @@ import {
   familyMediaClosed,
   leftoverWebsiteClosed,
   assistanceTriageClosed,
+  artisanBenefitsClosed,
+  artisanSupportGrantsClosed,
+  catholicCharitiesClosed,
+  cyberCoachClosed,
   disabilityAccommodationClosed,
   ethicsProjectsClosed,
   factCheckerClosed,
+  familyBallotsClosed,
+  familyCalendarClosed,
+  familyReunionsClosed,
+  parishAccessibilityClosed,
+  passwordChangeClosed,
   ociaPlansClosed,
   sacramentalSchedulingClosed,
   supportToolkitClosed,
@@ -25,6 +34,7 @@ import {
   tribunalCasesClosed,
   verifiedChecksClosed,
   volunteerApplicationsClosed,
+  websiteMembersClosed,
   websiteOrdersClosed
 } from '../website-surface-adapter.mjs';
 
@@ -145,6 +155,36 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-support', {
     inspectSupportToolkit: async () => ({...supportToolkitClosed(), request_sent: true})
   }), /website support toolkit/);
+  await assert.rejects(openClosedWebsiteSurface('website-charities', {
+    inspectCatholicCharities: async () => ({...catholicCharitiesClosed(), donation_executed: true})
+  }), /website catholic charities/);
+  await assert.rejects(openClosedWebsiteSurface('website-cyber-coach', {
+    inspectCyberCoach: async () => ({...cyberCoachClosed(), check_executed: true})
+  }), /website cyber coach/);
+  await assert.rejects(openClosedWebsiteSurface('website-parish-accessibility', {
+    inspectParishAccessibility: async () => ({...parishAccessibilityClosed(), live_wcag_claimed: true})
+  }), /website parish accessibility/);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-benefits', {
+    inspectArtisanBenefits: async () => ({...artisanBenefitsClosed(), payment_executed: true})
+  }), /website artisan benefits/);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-support', {
+    inspectArtisanSupport: async () => ({...artisanSupportGrantsClosed(), grant_paid: true})
+  }), /website artisan support grants/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-calendar', {
+    inspectFamilyCalendar: async () => ({...familyCalendarClosed(), live_sync: true})
+  }), /website family calendar/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-reunions', {
+    inspectFamilyReunions: async () => ({...familyReunionsClosed(), invitation_sent: true})
+  }), /website family reunions/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-ballots', {
+    inspectFamilyBallots: async () => ({...familyBallotsClosed(), ballot_cast: true})
+  }), /website family ballots/);
+  await assert.rejects(openClosedWebsiteSurface('website-members', {
+    inspectWebsiteMembers: async () => ({...websiteMembersClosed(), identity_changed: true})
+  }), /website member identity/);
+  await assert.rejects(openClosedWebsiteSurface('website-password', {
+    inspectPasswordChange: async () => ({...passwordChangeClosed(), password_changed: true})
+  }), /website password change/);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -289,6 +329,26 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await client.inspectAssistanceTriage()).aid_promised, false);
   assert.equal((await client.inspectDisabilityAccommodation()).accommodation_promised, false);
   assert.equal((await client.inspectSupportToolkit()).request_sent, false);
+  assert.equal((await client.inspectCatholicCharities()).donation_executed, false);
+  assert.equal((await client.inspectCyberCoach()).check_executed, false);
+  assert.equal((await client.inspectParishAccessibility()).live_wcag_claimed, false);
+  assert.equal((await client.inspectArtisanBenefits()).payment_executed, false);
+  assert.equal((await client.inspectArtisanSupport()).grant_paid, false);
+  assert.equal((await client.inspectFamilyCalendar()).live_sync, false);
+  assert.equal((await client.inspectFamilyReunions()).invitation_sent, false);
+  assert.equal((await client.inspectFamilyBallots()).ballot_cast, false);
+  assert.equal((await client.inspectWebsiteMembers()).identity_changed, false);
+  assert.equal((await client.inspectPasswordChange()).password_changed, false);
+  assert.equal((await openClosedWebsiteSurface('website-charities', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-cyber-coach', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-parish-accessibility', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-benefits', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-support', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-calendar', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-reunions', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-ballots', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-members', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-password', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);

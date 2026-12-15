@@ -113,7 +113,17 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-ethics': 'ethicsProjects',
   'website-triage': 'assistanceTriage',
   'website-disability': 'disabilityAccommodation',
-  'website-support': 'supportToolkit'
+  'website-support': 'supportToolkit',
+  'website-charities': 'catholicCharities',
+  'website-cyber-coach': 'cyberCoach',
+  'website-parish-accessibility': 'parishAccessibility',
+  'website-artisan-benefits': 'artisanBenefits',
+  'website-artisan-support': 'artisanSupportGrants',
+  'website-family-calendar': 'familyCalendar',
+  'website-family-reunions': 'familyReunions',
+  'website-family-ballots': 'familyBallots',
+  'website-members': 'websiteMembers',
+  'website-password': 'passwordChange'
 });
 
 export function familyMediaClosed() {
@@ -337,6 +347,101 @@ export function supportToolkitClosed() {
   };
 }
 
+export function catholicCharitiesClosed() {
+  return {
+    items: [],
+    inquiry_sent: false,
+    donation_executed: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function cyberCoachClosed() {
+  return {
+    items: [],
+    check_executed: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function parishAccessibilityClosed() {
+  return {
+    items: [],
+    live_wcag_claimed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function artisanBenefitsClosed() {
+  return {
+    items: [],
+    payment_executed: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function artisanSupportGrantsClosed() {
+  return {
+    items: [],
+    grant_paid: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyCalendarClosed() {
+  return {
+    items: [],
+    live_sync: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyReunionsClosed() {
+  return {
+    items: [],
+    invitation_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyBallotsClosed() {
+  return {
+    items: [],
+    ballot_cast: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function websiteMembersClosed() {
+  return {
+    items: [],
+    identity_changed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function passwordChangeClosed() {
+  return {
+    items: [],
+    password_changed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -359,7 +464,17 @@ export function createWebsiteSurfaceState() {
     ethicsProjects: ethicsProjectsClosed(),
     assistanceTriage: assistanceTriageClosed(),
     disabilityAccommodation: disabilityAccommodationClosed(),
-    supportToolkit: supportToolkitClosed()
+    supportToolkit: supportToolkitClosed(),
+    catholicCharities: catholicCharitiesClosed(),
+    cyberCoach: cyberCoachClosed(),
+    parishAccessibility: parishAccessibilityClosed(),
+    artisanBenefits: artisanBenefitsClosed(),
+    artisanSupportGrants: artisanSupportGrantsClosed(),
+    familyCalendar: familyCalendarClosed(),
+    familyReunions: familyReunionsClosed(),
+    familyBallots: familyBallotsClosed(),
+    websiteMembers: websiteMembersClosed(),
+    passwordChange: passwordChangeClosed()
   };
 }
 
@@ -384,7 +499,17 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-ethics': 'Ethics projects stay on the website Worker. No comparison is published. No live email.',
   'website-triage': 'Assistance triage stays on the website Worker. No aid is promised. Nothing is dispatched.',
   'website-disability': 'Disability accommodation stays on the website Worker. No accommodation is promised. No live email.',
-  'website-support': 'Support toolkit requests stay on the website Worker. No request is sent. No live email.'
+  'website-support': 'Support toolkit requests stay on the website Worker. No request is sent. No live email.',
+  'website-charities': 'Catholic charity comparisons stay on the website Worker. No inquiry is sent. Nothing is donated.',
+  'website-cyber-coach': 'Cyber coach stays on the website Worker. No check runs. Nothing is emailed.',
+  'website-parish-accessibility': 'Parish accessibility stays on the website Worker. This is not a live WCAG certification.',
+  'website-artisan-benefits': 'Artisan benefits stay on the website Worker. No payment is executed.',
+  'website-artisan-support': 'Artisan support grants stay on the website Worker. No grant is paid.',
+  'website-family-calendar': 'Family calendar stays on the website Worker. No live calendar sync.',
+  'website-family-reunions': 'Family reunions stay on the website Worker. No invitation is sent.',
+  'website-family-ballots': 'Family ballots stay on the website Worker. No ballot is cast.',
+  'website-members': 'Website member records stay on the Worker. Identity is not changed here.',
+  'website-password': 'Password change stays on the website Worker. No password is changed.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -547,6 +672,76 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-support', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-charities') {
+    const payload = await client.inspectCatholicCharities();
+    if (payload.inquiry_sent || payload.donation_executed || payload.live_payment_executed || payload.live_email) {
+      throw new Error('Native app refused website catholic charities.');
+    }
+    return {route: 'website-charities', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-cyber-coach') {
+    const payload = await client.inspectCyberCoach();
+    if (payload.check_executed || payload.dispatch || payload.live_email) {
+      throw new Error('Native app refused website cyber coach.');
+    }
+    return {route: 'website-cyber-coach', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-parish-accessibility') {
+    const payload = await client.inspectParishAccessibility();
+    if (payload.live_wcag_claimed || payload.live_email) {
+      throw new Error('Native app refused website parish accessibility.');
+    }
+    return {route: 'website-parish-accessibility', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-artisan-benefits') {
+    const payload = await client.inspectArtisanBenefits();
+    if (payload.payment_executed || payload.live_payment_executed || payload.live_email) {
+      throw new Error('Native app refused website artisan benefits.');
+    }
+    return {route: 'website-artisan-benefits', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-artisan-support') {
+    const payload = await client.inspectArtisanSupport();
+    if (payload.grant_paid || payload.live_payment_executed || payload.live_email) {
+      throw new Error('Native app refused website artisan support grants.');
+    }
+    return {route: 'website-artisan-support', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-calendar') {
+    const payload = await client.inspectFamilyCalendar();
+    if (payload.live_sync || payload.live_email) {
+      throw new Error('Native app refused website family calendar.');
+    }
+    return {route: 'website-family-calendar', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-reunions') {
+    const payload = await client.inspectFamilyReunions();
+    if (payload.invitation_sent || payload.live_email) {
+      throw new Error('Native app refused website family reunions.');
+    }
+    return {route: 'website-family-reunions', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-ballots') {
+    const payload = await client.inspectFamilyBallots();
+    if (payload.ballot_cast || payload.live_email) {
+      throw new Error('Native app refused website family ballots.');
+    }
+    return {route: 'website-family-ballots', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-members') {
+    const payload = await client.inspectWebsiteMembers();
+    if (payload.identity_changed || payload.live_email) {
+      throw new Error('Native app refused website member identity.');
+    }
+    return {route: 'website-members', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-password') {
+    const payload = await client.inspectPasswordChange();
+    if (payload.password_changed || payload.live_email) {
+      throw new Error('Native app refused website password change.');
+    }
+    return {route: 'website-password', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -644,7 +839,27 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     openDisabilityAccommodation() { return open('website-disability'); },
     refuseWebsiteDisability() { return refuse('website-disability', () => client.refuseWebsiteDisability()); },
     openSupportToolkit() { return open('website-support'); },
-    refuseWebsiteSupportToolkit() { return refuse('website-support', () => client.refuseWebsiteSupportToolkit()); }
+    refuseWebsiteSupportToolkit() { return refuse('website-support', () => client.refuseWebsiteSupportToolkit()); },
+    openCatholicCharities() { return open('website-charities'); },
+    refuseWebsiteCatholicCharities() { return refuse('website-charities', () => client.refuseWebsiteCatholicCharities()); },
+    openCyberCoach() { return open('website-cyber-coach'); },
+    refuseWebsiteCyberCoach() { return refuse('website-cyber-coach', () => client.refuseWebsiteCyberCoach()); },
+    openParishAccessibility() { return open('website-parish-accessibility'); },
+    refuseWebsiteAccessibilityParish() { return refuse('website-parish-accessibility', () => client.refuseWebsiteAccessibilityParish()); },
+    openArtisanBenefits() { return open('website-artisan-benefits'); },
+    refuseWebsiteArtisanBenefits() { return refuse('website-artisan-benefits', () => client.refuseWebsiteArtisanBenefits()); },
+    openArtisanSupport() { return open('website-artisan-support'); },
+    refuseWebsiteArtisanSupport() { return refuse('website-artisan-support', () => client.refuseWebsiteArtisanSupport()); },
+    openFamilyCalendar() { return open('website-family-calendar'); },
+    refuseWebsiteFamilyCalendar() { return refuse('website-family-calendar', () => client.refuseWebsiteFamilyCalendar()); },
+    openFamilyReunions() { return open('website-family-reunions'); },
+    refuseWebsiteFamilyReunions() { return refuse('website-family-reunions', () => client.refuseWebsiteFamilyReunions()); },
+    openFamilyBallots() { return open('website-family-ballots'); },
+    refuseWebsiteFamilyBallots() { return refuse('website-family-ballots', () => client.refuseWebsiteFamilyBallots()); },
+    openWebsiteMembers() { return open('website-members'); },
+    refuseWebsiteMembers() { return refuse('website-members', () => client.refuseWebsiteMembers()); },
+    openPasswordChange() { return open('website-password'); },
+    refuseWebsitePasswordChange() { return refuse('website-password', () => client.refuseWebsitePasswordChange()); }
   };
 }
 
@@ -811,6 +1026,16 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectAssistanceTriage() { return Promise.resolve(assistanceTriageClosed()); },
     inspectDisabilityAccommodation() { return Promise.resolve(disabilityAccommodationClosed()); },
     inspectSupportToolkit() { return Promise.resolve(supportToolkitClosed()); },
+    inspectCatholicCharities() { return Promise.resolve(catholicCharitiesClosed()); },
+    inspectCyberCoach() { return Promise.resolve(cyberCoachClosed()); },
+    inspectParishAccessibility() { return Promise.resolve(parishAccessibilityClosed()); },
+    inspectArtisanBenefits() { return Promise.resolve(artisanBenefitsClosed()); },
+    inspectArtisanSupport() { return Promise.resolve(artisanSupportGrantsClosed()); },
+    inspectFamilyCalendar() { return Promise.resolve(familyCalendarClosed()); },
+    inspectFamilyReunions() { return Promise.resolve(familyReunionsClosed()); },
+    inspectFamilyBallots() { return Promise.resolve(familyBallotsClosed()); },
+    inspectWebsiteMembers() { return Promise.resolve(websiteMembersClosed()); },
+    inspectPasswordChange() { return Promise.resolve(passwordChangeClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },

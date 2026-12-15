@@ -54,6 +54,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | COM-31 privacy/accessibility/production health | `GET\|POST /api/app/privacy/preferences`, `POST /api/app/privacy/preferences/revoke`, `GET /api/app/privacy/accessibility`, `GET /api/app/ops-health/status`, `POST /api/app/ops-health/snapshots`, `GET\|POST /api/app/ops-health/alerts`, `GET /api/app/ops-health/alert`, `GET\|POST /api/app/ops-health/rollback-smoke` | LOCAL_TESTED (0176) |
 | Inclusive Artisan member recognition | `GET\|POST /api/app/artisan/recognitions`, `GET /api/app/artisan/recognition`, `POST /api/app/artisan/recognitions/consent` | LOCAL_TESTED (0109 map) |
 | Inclusive Artisan member portfolio | `GET\|POST /api/app/artisan/portfolio`, `GET /api/app/artisan/portfolio/item`, `POST /api/app/artisan/portfolio/consent` | LOCAL_TESTED (0109 map) |
+| Inclusive Artisan member benefits/grants/messages | `GET\|POST /api/app/artisan/benefits`, `GET /api/app/artisan/benefit`, `GET\|POST /api/app/artisan/support-grants`, `GET /api/app/artisan/support-grant`, `GET\|POST /api/app/artisan/support-messages`, `GET /api/app/artisan/support-message` | LOCAL_TESTED (0109 map) |
 
 ### Rosary reminder delivery (0149)
 
@@ -192,6 +193,16 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - `classification=EMPLOYMENT` → 400; `live_payment_executed` true → 400; Hebrew `storefront_key` → 403
 - Member `POST /api/app/artisan/independent-agreements/catalog` body: `request_id`, `arrangement_id` assigns `CATHOLIC_CHRISTIAN`; `classification_changed:false`; does not mix employment earnings
 - Member `GET /api/app/artisan/independent-agreements` and `GET /api/app/artisan/independent-agreement?arrangement_id=` return sandbox status only
+
+### Inclusive Artisan member benefits, grants, and messages (0109 map)
+
+- Owner `POST /api/app/artisan/benefits` body: `request_id`, `title`, `jurisdiction_label`, `source_label`, `source_date_utc`, `summary`, `counselor_referral_label` publishes a dated educational resource on existing `artisan_benefits_resources`
+- Maker POST publish → 403; `certainty_claim` true → 400; Hebrew `storefront_key` → 403; live email stays off
+- Member `GET /api/app/artisan/benefits` and `GET /api/app/artisan/benefit?resource_id=` list/open PUBLISHED Catholic resources
+- Owner `POST /api/app/artisan/support-grants` body: `request_id`, `participant_id`, `support_subject` grants ACTIVE scoped access on existing `artisan_support_grants`; maker POST → 403
+- Member `GET /api/app/artisan/support-grants` and `GET /api/app/artisan/support-grant?grant_id=` return the signed-in participant's rows; other subjects 403
+- Owner `POST /api/app/artisan/support-messages` body: `request_id`, `grant_id`, `body_summary` queues an in-app message; `notification_status:QUEUED`; `live_email_sent` true → 400
+- Member `GET /api/app/artisan/support-messages` and `GET /api/app/artisan/support-message?message_id=` return the signed-in participant's queued rows; other subjects 403
 
 ### Inclusive Artisan member portfolio (0109 map)
 

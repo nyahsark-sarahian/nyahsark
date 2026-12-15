@@ -6,7 +6,13 @@ import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
 import {
   addArtisanPortfolioItem,
+  getArtisanBenefitsResource,
+  getArtisanSupportGrant,
+  getArtisanSupportMessage,
   grantArtisanSupportAccess,
+  listArtisanBenefitsResources,
+  listArtisanSupportGrants,
+  listArtisanSupportMessages,
   offerArtisanRecognition,
   publishArtisanBenefitsResource,
   sendArtisanSupportMessage,
@@ -76,6 +82,12 @@ test('artisan benefits, messages, portfolio, and recognition stay non-punitive a
     certaintyClaim: true
   }, owner), /certainty/);
 
+  const maker = {subject: person.account_subject || 'maker-subject-0001', ownerSubject: 'not-owner'};
+  const other = {subject: 'other-subject-0001', ownerSubject: 'not-owner'};
+
+  const vacantBenefits = await listArtisanBenefitsResources(DB, owner);
+  assert.equal(vacantBenefits.state, 'empty');
+
   const benefits = await publishArtisanBenefitsResource(DB, {
     requestId: 'artisan-ben-0001',
     title: 'Employment and SSI overview',
@@ -86,6 +98,15 @@ test('artisan benefits, messages, portfolio, and recognition stay non-punitive a
     counselorReferralLabel: 'Ask a qualified benefits counselor'
   }, owner);
   assert.equal(benefits.certainty_claim, false);
+
+  const listedBenefits = await listArtisanBenefitsResources(DB, owner);
+  assert.equal(listedBenefits.state, 'ready');
+  assert.equal(listedBenefits.items.length, 1);
+  const openedBenefit = await getArtisanBenefitsResource(DB, benefits.resource_id, owner);
+  assert.equal(openedBenefit.title, 'Employment and SSI overview');
+  await assert.rejects(() => listArtisanBenefitsResources(DB, owner, {
+    storefrontKey: 'HEBREW_JEWISH'
+  }), (error) => error.status === 403);
 
   const grant = await grantArtisanSupportAccess(DB, {
     requestId: 'artisan-sgr-0001',
@@ -98,6 +119,25 @@ test('artisan benefits, messages, portfolio, and recognition stay non-punitive a
     bodySummary: 'Checking in about tomorrow schedule accommodation.'
   }, owner);
   assert.equal(message.notification_status, 'QUEUED');
+
+  const listedGrants = await listArtisanSupportGrants(DB, person.participant_id, owner);
+  assert.equal(listedGrants.state, 'ready');
+  assert.equal(listedGrants.items[0].grant_id, grant.grant_id);
+  const openedGrant = await getArtisanSupportGrant(DB, grant.grant_id, owner);
+  assert.equal(openedGrant.status, 'ACTIVE');
+  await assert.rejects(
+    () => listArtisanSupportGrants(DB, person.participant_id, other),
+    (error) => error.status === 403
+  );
+  const listedMessages = await listArtisanSupportMessages(DB, person.participant_id, owner);
+  assert.equal(listedMessages.state, 'ready');
+  const openedMessage = await getArtisanSupportMessage(DB, message.message_id, owner);
+  assert.equal(openedMessage.notification_status, 'QUEUED');
+  await assert.rejects(
+    () => getArtisanSupportMessage(DB, message.message_id, other),
+    (error) => error.status === 403
+  );
+  await assert.rejects(() => getArtisanBenefitsResource(DB, 'artisan-ben-missing-00000001', owner), (error) => error.status === 404);
 
   const item = await addArtisanPortfolioItem(DB, {
     requestId: 'artisan-pfo-0001',

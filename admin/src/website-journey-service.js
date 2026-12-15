@@ -41,11 +41,20 @@ import {
 } from './artisan-independent-selling-service.js';
 import {
   addArtisanPortfolioItem,
+  getArtisanBenefitsResource,
   getArtisanPortfolioItem,
   getArtisanRecognition,
+  getArtisanSupportGrant,
+  getArtisanSupportMessage,
+  grantArtisanSupportAccess,
+  listArtisanBenefitsResources,
   listArtisanPortfolioItems,
   listArtisanRecognitions,
+  listArtisanSupportGrants,
+  listArtisanSupportMessages,
   offerArtisanRecognition,
+  publishArtisanBenefitsResource,
+  sendArtisanSupportMessage,
   setArtisanPortfolioConsent,
   setArtisanRecognitionConsent
 } from './artisan-support-surface-service.js';
@@ -3326,6 +3335,209 @@ export async function setMemberArtisanPortfolioConsent(database, principal, inpu
   }, memberActor(principal));
   const detail = await getMemberArtisanPortfolioItem(database, principal, updated.item_id);
   return {...detail, idempotent: updated.idempotent};
+}
+
+function benefitsPayload(row) {
+  return {
+    state: 'ready',
+    resource_id: row.resource_id,
+    title: row.title,
+    jurisdiction_label: row.jurisdiction_label,
+    source_label: row.source_label,
+    source_date_utc: row.source_date_utc,
+    counselor_referral_label: row.counselor_referral_label,
+    certainty_claim: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanBenefits(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const listed = await listArtisanBenefitsResources(database, memberActor(principal), input);
+  const items = (listed.items || []).map(benefitsPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    certainty_claim: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberArtisanBenefit(database, principal, resourceId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const detail = await getArtisanBenefitsResource(
+    database,
+    idValue(resourceId, 'Benefits resource'),
+    memberActor(principal),
+    input
+  );
+  return benefitsPayload(detail);
+}
+
+export async function publishMemberArtisanBenefit(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const created = await publishArtisanBenefitsResource(database, {
+    requestId: requestId(input?.requestId),
+    title: titleValue(input?.title, 'Title'),
+    jurisdictionLabel: titleValue(input?.jurisdictionLabel || input?.jurisdiction_label, 'Jurisdiction'),
+    sourceLabel: titleValue(input?.sourceLabel || input?.source_label, 'Source'),
+    sourceDateUtc: input?.sourceDateUtc || input?.source_date_utc,
+    summary: bodyValue(input?.summary, 'Summary', 800),
+    counselorReferralLabel: titleValue(
+      input?.counselorReferralLabel || input?.counselor_referral_label,
+      'Counselor referral'
+    ),
+    certaintyClaim: input?.certaintyClaim ?? input?.certainty_claim,
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent
+  }, memberActor(principal));
+  const detail = await getArtisanBenefitsResource(database, created.resource_id, memberActor(principal));
+  return {...benefitsPayload(detail), idempotent: created.idempotent};
+}
+
+function grantPayload(row) {
+  return {
+    state: 'ready',
+    grant_id: row.grant_id,
+    participant_id: row.participant_id,
+    status: row.status,
+    live_email_sent: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanSupportGrants(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (workspace.state === 'empty') {
+    return {state: 'empty', live_email_sent: false, faith_inferred: false, items: []};
+  }
+  const listed = await listArtisanSupportGrants(
+    database,
+    workspace.participant.participant_id,
+    memberActor(principal),
+    input
+  );
+  const items = (listed.items || []).map(grantPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    live_email_sent: false,
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberArtisanSupportGrant(database, principal, grantId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const detail = await getArtisanSupportGrant(
+    database,
+    idValue(grantId, 'Grant'),
+    memberActor(principal),
+    input
+  );
+  return grantPayload(detail);
+}
+
+export async function grantMemberArtisanSupportAccess(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const created = await grantArtisanSupportAccess(database, {
+    requestId: requestId(input?.requestId),
+    participantId: idValue(input?.participantId, 'Participant'),
+    supportSubject: input?.supportSubject || input?.support_subject,
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent
+  }, memberActor(principal));
+  const detail = await getArtisanSupportGrant(database, created.grant_id, memberActor(principal));
+  return {...grantPayload(detail), idempotent: created.idempotent};
+}
+
+function messagePayload(row) {
+  return {
+    state: 'ready',
+    message_id: row.message_id,
+    grant_id: row.grant_id,
+    body_summary: row.body_summary,
+    notification_status: row.notification_status,
+    live_email_sent: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanSupportMessages(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (workspace.state === 'empty') {
+    return {state: 'empty', live_email_sent: false, faith_inferred: false, items: []};
+  }
+  const listed = await listArtisanSupportMessages(
+    database,
+    workspace.participant.participant_id,
+    memberActor(principal),
+    input
+  );
+  const items = (listed.items || []).map(messagePayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    live_email_sent: false,
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberArtisanSupportMessage(database, principal, messageId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const detail = await getArtisanSupportMessage(
+    database,
+    idValue(messageId, 'Message'),
+    memberActor(principal),
+    input
+  );
+  return messagePayload(detail);
+}
+
+export async function sendMemberArtisanSupportMessage(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const created = await sendArtisanSupportMessage(database, {
+    requestId: requestId(input?.requestId),
+    grantId: idValue(input?.grantId, 'Grant'),
+    bodySummary: bodyValue(input?.bodySummary || input?.body_summary, 'Message body', 800),
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent
+  }, memberActor(principal));
+  const detail = await getArtisanSupportMessage(database, created.message_id, memberActor(principal));
+  return {...messagePayload(detail), idempotent: created.idempotent};
 }
 
 export async function respondMemberArtisanAssignment(database, principal, input) {

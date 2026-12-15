@@ -188,6 +188,15 @@ import {
   getMemberOpsHealthAlert,
   recordMemberRollbackSmoke,
   getMemberRollbackSmoke,
+  listMemberArtisanBenefits,
+  getMemberArtisanBenefit,
+  publishMemberArtisanBenefit,
+  listMemberArtisanSupportGrants,
+  getMemberArtisanSupportGrant,
+  grantMemberArtisanSupportAccess,
+  listMemberArtisanSupportMessages,
+  getMemberArtisanSupportMessage,
+  sendMemberArtisanSupportMessage,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   rsvpMemberFamilyReunion,
@@ -1025,6 +1034,12 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/portfolio',
   '/api/app/artisan/portfolio/item',
   '/api/app/artisan/portfolio/consent',
+  '/api/app/artisan/benefits',
+  '/api/app/artisan/benefit',
+  '/api/app/artisan/support-grants',
+  '/api/app/artisan/support-grant',
+  '/api/app/artisan/support-messages',
+  '/api/app/artisan/support-message',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -1557,6 +1572,9 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/independent-agreement',
   '/api/app/artisan/recognition',
   '/api/app/artisan/portfolio/item',
+  '/api/app/artisan/benefit',
+  '/api/app/artisan/support-grant',
+  '/api/app/artisan/support-message',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -4210,6 +4228,92 @@ async function dispatchMember(request, env, url) {
       storefrontTarget: body.storefront_target,
       liveEmailSent: body.live_email_sent,
       liveStorage: body.live_storage,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/benefits') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanBenefits(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/benefit') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanBenefit(
+      env.DB,
+      principal,
+      url.searchParams.get('resource_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/benefits') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await publishMemberArtisanBenefit(env.DB, principal, {
+      requestId: body.request_id,
+      title: body.title,
+      jurisdictionLabel: body.jurisdiction_label,
+      sourceLabel: body.source_label,
+      sourceDateUtc: body.source_date_utc,
+      summary: body.summary,
+      counselorReferralLabel: body.counselor_referral_label,
+      certaintyClaim: body.certainty_claim,
+      liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/support-grants') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanSupportGrants(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/support-grant') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanSupportGrant(
+      env.DB,
+      principal,
+      url.searchParams.get('grant_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/support-grants') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await grantMemberArtisanSupportAccess(env.DB, principal, {
+      requestId: body.request_id,
+      participantId: body.participant_id,
+      supportSubject: body.support_subject,
+      liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/support-messages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanSupportMessages(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/support-message') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanSupportMessage(
+      env.DB,
+      principal,
+      url.searchParams.get('message_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/support-messages') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await sendMemberArtisanSupportMessage(env.DB, principal, {
+      requestId: body.request_id,
+      grantId: body.grant_id,
+      bodySummary: body.body_summary,
+      liveEmailSent: body.live_email_sent,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);

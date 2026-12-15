@@ -260,6 +260,171 @@ export async function sendArtisanSupportMessage(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+function benefitsRow(row) {
+  return {
+    resource_id: row.id,
+    title: row.title,
+    jurisdiction_label: row.jurisdiction_label,
+    source_label: row.source_label,
+    source_date_utc: row.source_date_utc,
+    counselor_referral_label: row.counselor_referral_label,
+    certainty_claim: false,
+    status: row.status,
+    faith_scope: row.faith_scope,
+    live_email_sent: false
+  };
+}
+
+export async function listArtisanBenefitsResources(database, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Benefits resources are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const listed = await database.prepare(
+    `SELECT id,title,jurisdiction_label,source_label,source_date_utc,counselor_referral_label,status,faith_scope
+     FROM artisan_benefits_resources WHERE status='PUBLISHED' AND faith_scope='CATHOLIC'
+     ORDER BY created_at DESC, id DESC LIMIT 20`
+  ).all();
+  const items = (listed.results || []).map(benefitsRow);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    certainty_claim: false,
+    live_email_sent: false,
+    items
+  };
+}
+
+export async function getArtisanBenefitsResource(database, resourceId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Benefits resources are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (typeof resourceId !== 'string' || !ID_PATTERN.test(resourceId)) invalid('Benefits resource is invalid');
+  const row = await database.prepare(
+    `SELECT id,title,jurisdiction_label,source_label,source_date_utc,counselor_referral_label,status,faith_scope
+     FROM artisan_benefits_resources WHERE id=? AND status='PUBLISHED'`
+  ).bind(resourceId).first();
+  if (!row) throw new HttpError(404, 'Benefits resource not found');
+  return benefitsRow(row);
+}
+
+function grantRow(row) {
+  return {
+    grant_id: row.id,
+    participant_id: row.participant_id,
+    status: row.status,
+    faith_scope: row.faith_scope,
+    live_email_sent: false
+  };
+}
+
+async function requireGrantActor(database, grantId, actor) {
+  requireActor(actor);
+  const grant = await database.prepare(
+    `SELECT g.id, g.participant_id, g.status, g.faith_scope, p.account_subject
+     FROM artisan_support_grants g
+     JOIN artisan_participants p ON p.id=g.participant_id
+     WHERE g.id=?`
+  ).bind(grantId).first();
+  if (!grant) throw new HttpError(404, 'Support grant not found');
+  if (!isOwner(actor) && actor.subject !== grant.account_subject) {
+    throw new HttpError(403, 'Support grant is not allowed');
+  }
+  return grant;
+}
+
+export async function listArtisanSupportGrants(database, participantId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Support grants are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (typeof participantId !== 'string' || !ID_PATTERN.test(participantId)) invalid('Participant is invalid');
+  const participant = await database.prepare(
+    'SELECT id,account_subject FROM artisan_participants WHERE id=?'
+  ).bind(participantId).first();
+  if (!participant) throw new HttpError(404, 'Participant not found');
+  if (!isOwner(actor) && actor.subject !== participant.account_subject) {
+    throw new HttpError(403, 'Support grant is not allowed');
+  }
+  const listed = await database.prepare(
+    `SELECT id,participant_id,status,faith_scope FROM artisan_support_grants
+     WHERE participant_id=? ORDER BY created_at DESC, id DESC`
+  ).bind(participant.id).all();
+  const items = (listed.results || []).map(grantRow);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    live_email_sent: false,
+    items
+  };
+}
+
+export async function getArtisanSupportGrant(database, grantId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Support grants are temporarily unavailable');
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (typeof grantId !== 'string' || !ID_PATTERN.test(grantId)) invalid('Grant is invalid');
+  const grant = await requireGrantActor(database, grantId, actor);
+  return grantRow(grant);
+}
+
+function messageRow(row) {
+  return {
+    message_id: row.id,
+    grant_id: row.grant_id,
+    participant_id: row.participant_id,
+    body_summary: row.body_summary,
+    notification_status: row.notification_status,
+    live_email_sent: false,
+    faith_scope: row.faith_scope
+  };
+}
+
+export async function listArtisanSupportMessages(database, participantId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Support messages are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (typeof participantId !== 'string' || !ID_PATTERN.test(participantId)) invalid('Participant is invalid');
+  const participant = await database.prepare(
+    'SELECT id,account_subject FROM artisan_participants WHERE id=?'
+  ).bind(participantId).first();
+  if (!participant) throw new HttpError(404, 'Participant not found');
+  if (!isOwner(actor) && actor.subject !== participant.account_subject) {
+    throw new HttpError(403, 'Support message is not allowed');
+  }
+  const listed = await database.prepare(
+    `SELECT id,grant_id,participant_id,body_summary,notification_status,faith_scope
+     FROM artisan_support_messages WHERE participant_id=?
+     ORDER BY created_at DESC, id DESC`
+  ).bind(participant.id).all();
+  const items = (listed.results || []).map(messageRow);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    live_email_sent: false,
+    items
+  };
+}
+
+export async function getArtisanSupportMessage(database, messageId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Support messages are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (typeof messageId !== 'string' || !ID_PATTERN.test(messageId)) invalid('Message is invalid');
+  const row = await database.prepare(
+    `SELECT m.id, m.grant_id, m.participant_id, m.body_summary, m.notification_status, m.faith_scope,
+            p.account_subject
+     FROM artisan_support_messages m
+     JOIN artisan_participants p ON p.id=m.participant_id
+     WHERE m.id=?`
+  ).bind(messageId).first();
+  if (!row) throw new HttpError(404, 'Support message not found');
+  if (!isOwner(actor) && actor.subject !== row.account_subject) {
+    throw new HttpError(403, 'Support message is not allowed');
+  }
+  return messageRow(row);
+}
+
 function portfolioRow(row) {
   return {
     item_id: row.id,

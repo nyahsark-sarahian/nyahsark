@@ -34,6 +34,7 @@
 | 0176 | COM-31 privacy/accessibility/production health | LOCAL_TESTED |
 | 0109 map | Inclusive Artisan member recognition (SRC-06-F021) | LOCAL_TESTED |
 | 0109 map | Inclusive Artisan member portfolio (SRC-06-F019) | LOCAL_TESTED |
+| 0109 map | Inclusive Artisan member benefits/grants/messages (SRC-06-F017/F018/F023) | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

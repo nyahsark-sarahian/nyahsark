@@ -643,6 +643,12 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/portfolio': ['GET', 'POST'],
       '/api/app/artisan/portfolio/item': ['GET'],
       '/api/app/artisan/portfolio/consent': ['POST'],
+      '/api/app/artisan/benefits': ['GET', 'POST'],
+      '/api/app/artisan/benefit': ['GET'],
+      '/api/app/artisan/support-grants': ['GET', 'POST'],
+      '/api/app/artisan/support-grant': ['GET'],
+      '/api/app/artisan/support-messages': ['GET', 'POST'],
+      '/api/app/artisan/support-message': ['GET'],
       '/api/app/contractor/applications': ['GET', 'POST'],
       '/api/app/contractor/application': ['GET'],
       '/api/app/contractor/storefronts': ['GET', 'POST'],
@@ -2201,6 +2207,24 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!itemId || params.getAll('item_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(itemId)) return null;
     return `?item_id=${encodeURIComponent(itemId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/benefit') {
+    const resourceId = params.get('resource_id');
+    if (!resourceId || params.getAll('resource_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(resourceId)) return null;
+    return `?resource_id=${encodeURIComponent(resourceId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/support-grant') {
+    const grantId = params.get('grant_id');
+    if (!grantId || params.getAll('grant_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(grantId)) return null;
+    return `?grant_id=${encodeURIComponent(grantId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/support-message') {
+    const messageId = params.get('message_id');
+    if (!messageId || params.getAll('message_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(messageId)) return null;
+    return `?message_id=${encodeURIComponent(messageId)}`;
   }
   if (url.pathname === '/api/app/cart/controls/item') {
     const controlId = params.get('control_id');

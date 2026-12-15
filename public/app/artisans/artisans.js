@@ -524,6 +524,117 @@ async function openSkillsModule(moduleId) {
   );
 }
 
+async function loadBenefitsList() {
+  const panel = document.getElementById('benefits-list');
+  paintSurface(panel, 'loading', 'Loading benefits resources…');
+  const listed = await authorizedJson('/api/app/artisan/benefits');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Benefits resources could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No benefits resource is listed. This is dated public information, not eligibility advice. Certainty claims stay off. Live email stays off.'
+      : `${listed.payload.items.map((item) => item.title).join(', ')}. Certainty claims stay off. Live email stays off.`
+  );
+}
+
+async function openBenefit(resourceId) {
+  const panel = document.getElementById('benefits-history');
+  paintSurface(panel, 'loading', 'Loading benefits resource…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/benefit?resource_id=${encodeURIComponent(resourceId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Benefits resource could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title}. ${detail.payload.counselor_referral_label}. Certainty claims stay off. Live email stays off.`
+  );
+}
+
+async function loadSupportGrantList() {
+  const panel = document.getElementById('support-grant-list');
+  paintSurface(panel, 'loading', 'Loading support grants…');
+  const listed = await authorizedJson('/api/app/artisan/support-grants');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Support grants could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No support grant is listed. Live email stays off. Identity verification stays disabled.'
+      : `${listed.payload.items.length} grant(s). Live email stays off.`
+  );
+}
+
+async function openSupportGrant(grantId) {
+  const panel = document.getElementById('support-grant-history');
+  paintSurface(panel, 'loading', 'Loading support grant…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/support-grant?grant_id=${encodeURIComponent(grantId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Support grant could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `Grant ${detail.payload.status}. Live email stays off. Identity verification stays disabled.`
+  );
+}
+
+async function loadSupportMessageList() {
+  const panel = document.getElementById('support-message-list');
+  paintSurface(panel, 'loading', 'Loading support messages…');
+  const listed = await authorizedJson('/api/app/artisan/support-messages');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Support messages could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No support message is listed. Messages stay queued. Live email stays off.'
+      : `${listed.payload.items.map((item) => item.notification_status).join(', ')}. Live email stays off.`
+  );
+}
+
+async function openSupportMessage(messageId) {
+  const panel = document.getElementById('support-message-history');
+  paintSurface(panel, 'loading', 'Loading support message…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/support-message?message_id=${encodeURIComponent(messageId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Support message could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.notification_status}: ${detail.payload.body_summary}. Live email stays off.`
+  );
+}
+
 async function loadPortfolioList() {
   const panel = document.getElementById('portfolio-list');
   paintSurface(panel, 'loading', 'Loading portfolio…');
@@ -914,6 +1025,9 @@ async function loadWorkspace() {
     await loadSkillsModuleList();
     await loadSkillsProgressList();
     await loadIndependentList();
+    await loadBenefitsList();
+    await loadSupportGrantList();
+    await loadSupportMessageList();
     await loadRecognitionList();
     await loadPortfolioList();
     return;
@@ -1055,6 +1169,9 @@ async function loadWorkspace() {
   }
   await loadSkillsProgressList();
   await loadIndependentList();
+  await loadBenefitsList();
+  await loadSupportGrantList();
+  await loadSupportMessageList();
   await loadRecognitionList();
   await loadPortfolioList();
   const params = new URLSearchParams(location.search);
@@ -1073,6 +1190,9 @@ async function loadWorkspace() {
   if (params.get('arrangement_id')) await openIndependent(params.get('arrangement_id'));
   if (params.get('recognition_id')) await openRecognition(params.get('recognition_id'));
   if (params.get('item_id')) await openPortfolio(params.get('item_id'));
+  if (params.get('resource_id')) await openBenefit(params.get('resource_id'));
+  if (params.get('grant_id')) await openSupportGrant(params.get('grant_id'));
+  if (params.get('message_id')) await openSupportMessage(params.get('message_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {

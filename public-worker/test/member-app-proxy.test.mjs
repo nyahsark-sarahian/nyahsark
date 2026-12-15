@@ -652,6 +652,13 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /portfolio-list/);
   assert.match(artisan, /\/api\/app\/artisan\/portfolio/);
   assert.match(artisan, /Files stay off/);
+  assert.match(artisan, /benefits-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/benefits/);
+  assert.match(artisan, /Certainty claims stay off/);
+  assert.match(artisan, /support-grant-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/support-grants/);
+  assert.match(artisan, /support-message-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(market, /\/api\/app\/marketplace\/listing/);
@@ -1690,6 +1697,67 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(portfolioConsentPost.status, 200);
+  const benefitsList = await proxyPublicRequest(request('/api/app/artisan/benefits'), env);
+  assert.equal(benefitsList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefits?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefits?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const benefitItem = await proxyPublicRequest(
+    request('/api/app/artisan/benefit?resource_id=artisan-ben-resource-00000001'),
+    env
+  );
+  assert.equal(benefitItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?resource_id=artisan-ben-resource-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefit?foo=1'), env)).status, 404);
+  const benefitsPost = await proxyPublicRequest(request('/api/app/artisan/benefits', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(benefitsPost.status, 200);
+  const grantsList = await proxyPublicRequest(request('/api/app/artisan/support-grants'), env);
+  assert.equal(grantsList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-grants?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-grants?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const grantItem = await proxyPublicRequest(
+    request('/api/app/artisan/support-grant?grant_id=artisan-sgr-grantrow-00000001'),
+    env
+  );
+  assert.equal(grantItem.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-grant?foo=1'), env)).status, 404);
+  const grantsPost = await proxyPublicRequest(request('/api/app/artisan/support-grants', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(grantsPost.status, 200);
+  const messagesList = await proxyPublicRequest(request('/api/app/artisan/support-messages'), env);
+  assert.equal(messagesList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-messages?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-messages?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const messageItem = await proxyPublicRequest(
+    request('/api/app/artisan/support-message?message_id=artisan-smsg-message-00000001'),
+    env
+  );
+  assert.equal(messageItem.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-message?foo=1'), env)).status, 404);
+  const messagesPost = await proxyPublicRequest(request('/api/app/artisan/support-messages', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(messagesPost.status, 200);
   const cartControls = await proxyPublicRequest(request('/api/app/cart/controls'), env);
   assert.equal(cartControls.status, 200);
   const cartControlItem = await proxyPublicRequest(

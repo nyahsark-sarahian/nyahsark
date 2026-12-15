@@ -2147,6 +2147,144 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(replayedPortfolio.response.status, 200);
   assert.equal(replayedPortfolio.payload.idempotent, true);
+  const emptyBenefits = await call(env, '/api/app/artisan/benefits', {token: maker.token});
+  assert.equal(emptyBenefits.response.status, 200);
+  assert.equal(emptyBenefits.payload.state, 'empty');
+  assert.equal(emptyBenefits.payload.certainty_claim, false);
+  assert.equal((await call(env, '/api/app/artisan/benefits?foo=1', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ben-maker',
+      title: 'Maker cannot publish',
+      jurisdiction_label: 'US-Federal',
+      source_label: 'SSA overview',
+      source_date_utc: '2026-01-15',
+      summary: 'Maker cannot publish benefits resources.',
+      counselor_referral_label: 'Ask a qualified benefits counselor'
+    }
+  })).response.status, 403);
+  const publishedBenefit = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-ben-0001',
+      title: 'HTTP employment overview',
+      jurisdiction_label: 'US-Federal',
+      source_label: 'SSA Ticket to Work overview',
+      source_date_utc: '2026-01-15',
+      summary: 'General dated information only. Not individualized eligibility advice.',
+      counselor_referral_label: 'Ask a qualified benefits counselor'
+    }
+  });
+  assert.equal(publishedBenefit.response.status, 201);
+  assert.equal(publishedBenefit.payload.certainty_claim, false);
+  assert.equal(publishedBenefit.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-ben-hebr',
+      title: 'Hebrew goods',
+      jurisdiction_label: 'US-Federal',
+      source_label: 'SSA overview',
+      source_date_utc: '2026-01-15',
+      summary: 'Would invent Hebrew goods.',
+      counselor_referral_label: 'Ask a qualified benefits counselor',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-ben-cert',
+      title: 'Certainty is refused',
+      jurisdiction_label: 'US-Federal',
+      source_label: 'SSA overview',
+      source_date_utc: '2026-01-15',
+      summary: 'Would claim certainty.',
+      counselor_referral_label: 'Ask a qualified benefits counselor',
+      certainty_claim: true
+    }
+  })).response.status, 400);
+  const listedBenefits = await call(env, '/api/app/artisan/benefits', {token: maker.token});
+  assert.equal(listedBenefits.response.status, 200);
+  assert.equal(listedBenefits.payload.state, 'ready');
+  const benefitDetail = await call(
+    env,
+    `/api/app/artisan/benefit?resource_id=${publishedBenefit.payload.resource_id}`,
+    {token: maker.token}
+  );
+  assert.equal(benefitDetail.response.status, 200);
+  assert.equal(benefitDetail.payload.title, 'HTTP employment overview');
+  assert.equal((await call(env, '/api/app/artisan/benefit', {token: maker.token})).response.status, 400);
+  const emptyGrants = await call(env, '/api/app/artisan/support-grants', {token: maker.token});
+  assert.equal(emptyGrants.response.status, 200);
+  assert.equal(emptyGrants.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/artisan/support-grants', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sgr-maker',
+      participant_id: profileDetail.payload.participant.participant_id,
+      support_subject: 'coach-subject-0001'
+    }
+  })).response.status, 403);
+  const granted = await call(env, '/api/app/artisan/support-grants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-sgr-0001',
+      participant_id: profileDetail.payload.participant.participant_id,
+      support_subject: 'coach-subject-0001'
+    }
+  });
+  assert.equal(granted.response.status, 201);
+  assert.equal(granted.payload.status, 'ACTIVE');
+  const listedGrants = await call(env, '/api/app/artisan/support-grants', {token: maker.token});
+  assert.equal(listedGrants.response.status, 200);
+  assert.equal(listedGrants.payload.items[0].grant_id, granted.payload.grant_id);
+  const grantDetail = await call(
+    env,
+    `/api/app/artisan/support-grant?grant_id=${granted.payload.grant_id}`,
+    {token: maker.token}
+  );
+  assert.equal(grantDetail.response.status, 200);
+  const sentMessage = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-smsg-0001',
+      grant_id: granted.payload.grant_id,
+      body_summary: 'Checking in about tomorrow schedule accommodation.'
+    }
+  });
+  assert.equal(sentMessage.response.status, 201);
+  assert.equal(sentMessage.payload.notification_status, 'QUEUED');
+  assert.equal(sentMessage.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-smsg-mail',
+      grant_id: granted.payload.grant_id,
+      body_summary: 'Would send live email',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  const listedMessages = await call(env, '/api/app/artisan/support-messages', {token: maker.token});
+  assert.equal(listedMessages.response.status, 200);
+  assert.equal(listedMessages.payload.items[0].message_id, sentMessage.payload.message_id);
+  const messageDetail = await call(
+    env,
+    `/api/app/artisan/support-message?message_id=${sentMessage.payload.message_id}`,
+    {token: maker.token}
+  );
+  assert.equal(messageDetail.response.status, 200);
+  assert.equal(messageDetail.payload.notification_status, 'QUEUED');
+  assert.equal((await call(env, '/api/app/artisan/support-message', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,

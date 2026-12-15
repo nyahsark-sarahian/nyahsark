@@ -1663,7 +1663,7 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedQuestion = await client.getQuestion(value);
-        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email) {
+        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email || !selectedQuestion.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'question';

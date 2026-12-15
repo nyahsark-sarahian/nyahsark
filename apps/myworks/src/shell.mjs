@@ -720,12 +720,25 @@ export function createMyWorksShell({
     async signIn() {
       return run(async () => {
         session.signIn({displayName});
-        profile = await client.createProfile({
+        const created = await client.createProfile({
           requestId: newRequestId('myw'),
           displayName
         });
+        if (created.dispatch || created.storefront_inferred) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.privacy_level && created.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
+        profile = created.profile_id ? await client.getProfile(created.profile_id) : created;
+        if (profile.storefront_inferred || profile.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
         workspaceState = workspaceAccess.startSession({subject: session.getSession()?.subject});
-        route = 'home';
+        route = profile.profile_id ? 'profile' : 'home';
         phase = 'success';
         status = 'Personal workspace selected. Ministry roles require a current subject- and tenant-bound grant.';
       }, {allowUnsigned: true});

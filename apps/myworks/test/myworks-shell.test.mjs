@@ -260,6 +260,7 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.match(blankSignIn.error, /display name/i);
     shell.setDisplayName('Pat');
     const home = await shell.signIn();
+    assert.equal(home.route, 'profile');
     assert.equal(home.phase, 'success');
     assert.equal(home.profile.faith_scope, 'CATHOLIC');
     assert.equal(home.dispatch, false);
@@ -590,7 +591,7 @@ test('MyWorks profile screen shows loading then empty', async () => {
   session.signIn({displayName: 'Pat'});
   const pending = deferred();
   const client = {
-    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', profile_id: 'myw-prof-aaaaaaaa'}; },
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC'}; },
     async getProfile() { return pending.promise; }
   };
   const shell = createMyWorksShell({session, client});
@@ -602,6 +603,37 @@ test('MyWorks profile screen shows loading then empty', async () => {
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /lay profile first/i);
+});
+
+test('MyWorks profile create shows loading then error on dispatch', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  const pending = deferred();
+  const client = {
+    async createProfile() {
+      return {
+        profile_id: 'myw-prof-aaaaaaaa',
+        display_name: 'Pat',
+        faith_scope: 'CATHOLIC',
+        privacy_level: 'PRIVATE',
+        dispatch: false,
+        storefront_inferred: false
+      };
+    },
+    async getProfile() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  shell.setDisplayName('Pat');
+  const opened = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({
+    profile_id: 'myw-prof-aaaaaaaa',
+    dispatch: true,
+    storefront_inferred: false,
+    privacy_level: 'PRIVATE'
+  });
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch/i);
 });
 
 test('MyWorks church screen shows loading then empty', async () => {

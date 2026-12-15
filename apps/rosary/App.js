@@ -96,6 +96,11 @@ export default function App() {
             <PrimaryButton label="FamilyTies media overlay" onPress={() => run(() => shell.openFamilyMedia())} />
             <PrimaryButton label="Artisan independent selling" onPress={() => run(() => shell.openArtisanSelling())} />
             <PrimaryButton label="Catholic cart and stock" onPress={() => run(() => shell.openCartControls())} />
+            <PrimaryButton label="Website order care" onPress={() => run(() => shell.openWebsiteOrders())} />
+            <PrimaryButton label="Catholic technology offerings" onPress={() => run(() => shell.openTechnologyOfferings())} />
+            <PrimaryButton label="Artisan recognitions" onPress={() => run(() => shell.openArtisanRecognition())} />
+            <PrimaryButton label="Artisan portfolio" onPress={() => run(() => shell.openArtisanPortfolio())} />
+            <PrimaryButton label="Website privacy and ops health" onPress={() => run(() => shell.openPrivacyHealth())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}

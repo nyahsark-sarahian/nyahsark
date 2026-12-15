@@ -2,10 +2,9 @@ import {APP_NOTICE} from '../../shared/theme.mjs';
 import {newRequestId, parseAmountToCents} from '../../shared/ids.mjs';
 import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 import {
-  artisanSellingClosed,
+  applyWebsiteSurfaceOpened,
   attachWebsiteSurfaceShell,
-  cartControlsClosed,
-  familyMediaClosed,
+  createWebsiteSurfaceState,
   WEBSITE_SURFACE_EMPTY
 } from '../../shared/website-surface-adapter.mjs';
 
@@ -102,9 +101,7 @@ export function createOffertoryShell({client, session} = {}) {
   let supportNotes = '';
   let supportCases = [];
   let selectedSupport = null;
-  let familyMedia = familyMediaClosed();
-  let artisanSelling = artisanSellingClosed();
-  let cartControls = cartControlsClosed();
+  let websiteSurfaces = createWebsiteSurfaceState();
   let error = null;
   let status = APP_NOTICE;
 
@@ -143,10 +140,7 @@ export function createOffertoryShell({client, session} = {}) {
       case 'travel': return 'Enter a country to find parishes while traveling.';
       case 'support': return 'Describe an in-app donor support request first.';
       case 'support-case': return 'Open an in-app donor support case first.';
-      case 'family-media': return WEBSITE_SURFACE_EMPTY['family-media'];
-      case 'artisan-selling': return WEBSITE_SURFACE_EMPTY['artisan-selling'];
-      case 'cart-controls': return WEBSITE_SURFACE_EMPTY['cart-controls'];
-      default: return 'Nothing to show yet.';
+      default: return WEBSITE_SURFACE_EMPTY[route] || 'Nothing to show yet.';
     }
   }
 
@@ -207,9 +201,7 @@ export function createOffertoryShell({client, session} = {}) {
     supportNotes = '';
     supportCases = [];
     selectedSupport = null;
-    familyMedia = familyMediaClosed();
-    artisanSelling = artisanSellingClosed();
-    cartControls = cartControlsClosed();
+    websiteSurfaces = createWebsiteSurfaceState();
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -278,9 +270,7 @@ export function createOffertoryShell({client, session} = {}) {
       supportNotes,
       supportCases,
       selectedSupport,
-      familyMedia,
-      artisanSelling,
-      cartControls,
+      ...websiteSurfaces,
       canOpenLastConfirmation: Boolean(confirmation?.donor_reference),
       emptyLabel: emptyLabel(),
       error,
@@ -1634,12 +1624,10 @@ export function createOffertoryShell({client, session} = {}) {
       client,
       apply(opened) {
         route = opened.route;
-        if (opened.payload) {
-          if (opened.route === 'family-media') familyMedia = opened.payload;
-          if (opened.route === 'artisan-selling') artisanSelling = opened.payload;
-          if (opened.route === 'cart-controls') cartControls = opened.payload;
-          phase = opened.empty ? 'empty' : 'success';
-          status = WEBSITE_SURFACE_EMPTY[opened.route];
+        const next = applyWebsiteSurfaceOpened(opened, websiteSurfaces);
+        if (next) {
+          phase = next.phase;
+          status = next.status;
         }
       }
     }),

@@ -81,7 +81,7 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(routingBefore.routing.sensitive_narrative_exposed, false);
     const adminRouting = await shell.refuseAdminRouting();
     assert.equal(adminRouting.phase, 'error');
-    assert.match(adminRouting.error, /0158-0175/);
+    assert.match(adminRouting.error, /0158-0176/);
     const queuedDetail = await shell.openQueueRequest(emptyQueueBeforeAssign.queue.open_requests[0].request_id);
     assert.equal(queuedDetail.route, 'notices');
     assert.equal(queuedDetail.returnRoute, 'queue');
@@ -558,8 +558,26 @@ test('Parish assistance cart overlay is empty and refuses 0175 paths', async () 
     async inspectArtisanSelling() {
       return {items: [], classification: 'INDEPENDENT', employment_mixed: false, classification_changed: false, live_payment_executed: false};
     },
-    async refuseCartControls() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); },
-    async refuseCartQuote() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); }
+    async inspectWebsiteOrders() {
+      return {items: [], live_email: false, live_refund: false, tracking_invented: false, confirmation_sent: false};
+    },
+    async inspectTechnologyOfferings() {
+      return {items: [], native_apps_listed: false, hebrew_goods_invented: false, live_payment_executed: false};
+    },
+    async inspectArtisanRecognition() {
+      return {items: [], ranking_public: false, live_email: false, hebrew_goods_invented: false};
+    },
+    async inspectArtisanPortfolio() {
+      return {items: [], file_uploaded: false, live_storage: false, object_key_exposed: false, hebrew_goods_invented: false};
+    },
+    async inspectPrivacyHealth() {
+      return {items: [], marketing_on: false, skip_selector: false, religious_profiling: false, live_email: false, live_deploy: false, live_payment_executed: false, live_wcag_claimed: false};
+    },
+    async refuseCartControls() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseCartQuote() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseOrderShipment() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseStaffOrders() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseOpsHealth() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); }
   };
   const shell = createParishAssistanceShell({session, client});
   await shell.signIn();
@@ -574,12 +592,31 @@ test('Parish assistance cart overlay is empty and refuses 0175 paths', async () 
   assert.equal(family.phase, 'empty');
   const artisan = await shell.openArtisanSelling();
   assert.equal(artisan.phase, 'empty');
+  const orders = await shell.openWebsiteOrders();
+  assert.equal(orders.phase, 'empty');
+  const tech = await shell.openTechnologyOfferings();
+  assert.equal(tech.phase, 'empty');
+  const recognition = await shell.openArtisanRecognition();
+  assert.equal(recognition.phase, 'empty');
+  const portfolio = await shell.openArtisanPortfolio();
+  assert.equal(portfolio.phase, 'empty');
+  const privacy = await shell.openPrivacyHealth();
+  assert.equal(privacy.phase, 'empty');
   const refused = await shell.refuseCartControls();
   assert.equal(refused.phase, 'error');
-  assert.match(refused.error, /0158-0175/);
+  assert.match(refused.error, /0158-0176/);
   const quote = await shell.refuseCartQuote();
   assert.equal(quote.phase, 'error');
-  assert.match(quote.error, /0158-0175/);
+  assert.match(quote.error, /0158-0176/);
+  const refuseShip = await shell.refuseOrderShipment();
+  assert.equal(refuseShip.phase, 'error');
+  assert.match(refuseShip.error, /0158-0176/);
+  const refuseStaff = await shell.refuseStaffOrders();
+  assert.equal(refuseStaff.phase, 'error');
+  assert.match(refuseStaff.error, /0158-0176/);
+  const refuseOps = await shell.refuseOpsHealth();
+  assert.equal(refuseOps.phase, 'error');
+  assert.match(refuseOps.error, /0158-0176/);
 });
 
 test('Parish assistance notices screen refuses live email', async () => {

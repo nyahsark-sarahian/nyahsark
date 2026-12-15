@@ -88,6 +88,11 @@ export default function App() {
             <PrimaryButton label="FamilyTies media overlay" onPress={() => run(() => shell.openFamilyMedia())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Artisan independent selling" onPress={() => run(() => shell.openArtisanSelling())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Catholic cart and stock" onPress={() => run(() => shell.openCartControls())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Website order care" onPress={() => run(() => shell.openWebsiteOrders())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Catholic technology offerings" onPress={() => run(() => shell.openTechnologyOfferings())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Artisan recognitions" onPress={() => run(() => shell.openArtisanRecognition())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Artisan portfolio" onPress={() => run(() => shell.openArtisanPortfolio())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Website privacy and ops health" onPress={() => run(() => shell.openPrivacyHealth())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"

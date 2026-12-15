@@ -4,6 +4,13 @@ import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
 import {createOffertoryApi} from '../src/client.mjs';
 import {createOffertoryShell} from '../src/shell.mjs';
 import {createLocalOffertoryApi} from '../dev-api.mjs';
+import {
+  artisanPortfolioClosed,
+  artisanRecognitionClosed,
+  privacyHealthClosed,
+  technologyOfferingsClosed,
+  websiteOrdersClosed
+} from '../../shared/website-surface-adapter.mjs';
 
 async function liveShell() {
   const api = await createLocalOffertoryApi();
@@ -64,13 +71,13 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     assert.match(jewish.error, /jewish service/i);
     const websiteCart = await shell.refuseWebsiteCart();
     assert.equal(websiteCart.phase, 'error');
-    assert.match(websiteCart.error, /0158-0175/);
+    assert.match(websiteCart.error, /0158-0176/);
     const websiteCheckout = await shell.refuseWebsiteCheckout();
     assert.equal(websiteCheckout.phase, 'error');
-    assert.match(websiteCheckout.error, /0158-0175/);
+    assert.match(websiteCheckout.error, /0158-0176/);
     const websiteReturn = await shell.refuseWebsiteReturnReview();
     assert.equal(websiteReturn.phase, 'error');
-    assert.match(websiteReturn.error, /0158-0175/);
+    assert.match(websiteReturn.error, /0158-0176/);
     const familyMedia = await shell.openFamilyMedia();
     assert.equal(familyMedia.route, 'family-media');
     assert.equal(familyMedia.phase, 'empty');
@@ -78,24 +85,76 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     assert.equal(familyMedia.familyMedia.live_storage, false);
     const refuseFamily = await shell.refuseFamilyMedia();
     assert.equal(refuseFamily.phase, 'error');
-    assert.match(refuseFamily.error, /0158-0175/);
+    assert.match(refuseFamily.error, /0158-0176/);
     const artisan = await shell.openArtisanSelling();
     assert.equal(artisan.route, 'artisan-selling');
     assert.equal(artisan.phase, 'empty');
     assert.equal(artisan.artisanSelling.live_payment_executed, false);
     const refuseArtisan = await shell.refuseArtisanIndependent();
     assert.equal(refuseArtisan.phase, 'error');
-    assert.match(refuseArtisan.error, /0158-0175/);
+    assert.match(refuseArtisan.error, /0158-0176/);
     const cart = await shell.openCartControls();
     assert.equal(cart.route, 'cart-controls');
     assert.equal(cart.phase, 'empty');
     assert.equal(cart.cartControls.merge_performed, false);
     const refuseCart = await shell.refuseCartControls();
     assert.equal(refuseCart.phase, 'error');
-    assert.match(refuseCart.error, /0158-0175/);
+    assert.match(refuseCart.error, /0158-0176/);
     const refuseReserve = await shell.refuseCartReserve();
     assert.equal(refuseReserve.phase, 'error');
-    assert.match(refuseReserve.error, /0158-0175/);
+    assert.match(refuseReserve.error, /0158-0176/);
+    const orders = await shell.openWebsiteOrders();
+    assert.equal(orders.route, 'website-orders');
+    assert.equal(orders.phase, 'empty');
+    assert.equal(orders.websiteOrders.live_email, false);
+    assert.equal(orders.websiteOrders.confirmation_sent, false);
+    const refuseSupport = await shell.refuseOrderSupport();
+    assert.equal(refuseSupport.phase, 'error');
+    assert.match(refuseSupport.error, /0158-0176/);
+    const refuseConfirm = await shell.refuseOrderConfirmation();
+    assert.equal(refuseConfirm.phase, 'error');
+    assert.match(refuseConfirm.error, /0158-0176/);
+    const refuseShip = await shell.refuseOrderShipment();
+    assert.equal(refuseShip.phase, 'error');
+    assert.match(refuseShip.error, /0158-0176/);
+    const refuseStaff = await shell.refuseStaffOrders();
+    assert.equal(refuseStaff.phase, 'error');
+    assert.match(refuseStaff.error, /0158-0176/);
+    const tech = await shell.openTechnologyOfferings();
+    assert.equal(tech.route, 'technology-offerings');
+    assert.equal(tech.phase, 'empty');
+    assert.equal(tech.technologyOfferings.native_apps_listed, false);
+    const refuseTech = await shell.refuseTechnologyOfferings();
+    assert.equal(refuseTech.phase, 'error');
+    assert.match(refuseTech.error, /0158-0176/);
+    const recognition = await shell.openArtisanRecognition();
+    assert.equal(recognition.route, 'artisan-recognition');
+    assert.equal(recognition.phase, 'empty');
+    assert.equal(recognition.artisanRecognition.ranking_public, false);
+    const refuseRecognition = await shell.refuseArtisanRecognition();
+    assert.equal(refuseRecognition.phase, 'error');
+    assert.match(refuseRecognition.error, /0158-0176/);
+    const portfolio = await shell.openArtisanPortfolio();
+    assert.equal(portfolio.route, 'artisan-portfolio');
+    assert.equal(portfolio.phase, 'empty');
+    assert.equal(portfolio.artisanPortfolio.file_uploaded, false);
+    const refusePortfolio = await shell.refuseArtisanPortfolio();
+    assert.equal(refusePortfolio.phase, 'error');
+    assert.match(refusePortfolio.error, /0158-0176/);
+    const privacy = await shell.openPrivacyHealth();
+    assert.equal(privacy.route, 'privacy-health');
+    assert.equal(privacy.phase, 'empty');
+    assert.equal(privacy.privacyHealth.skip_selector, false);
+    assert.equal(privacy.privacyHealth.religious_profiling, false);
+    const refusePrivacy = await shell.refusePrivacyPreferences();
+    assert.equal(refusePrivacy.phase, 'error');
+    assert.match(refusePrivacy.error, /0158-0176/);
+    const refuseOps = await shell.refuseOpsHealth();
+    assert.equal(refuseOps.phase, 'error');
+    assert.match(refuseOps.error, /0158-0176/);
+    const refuseRollback = await shell.refuseOpsHealthRollback();
+    assert.equal(refuseRollback.phase, 'error');
+    assert.match(refuseRollback.error, /0158-0176/);
     const listed = await shell.openParish('local-sandbox-listed');
     assert.equal(listed.route, 'parish');
     assert.equal(listed.selectedParish.giving_eligible, false);
@@ -896,6 +955,30 @@ test('Offertory artisan overlay shows loading then empty', async () => {
   assert.equal(done.route, 'artisan-selling');
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /Independent artisan selling is not on this native app/);
+});
+
+test('Offertory 0168-0176 website overlays show loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const cases = [
+    ['inspectWebsiteOrders', 'openWebsiteOrders', 'website-orders', websiteOrdersClosed(), /Website order care stays on the Worker/],
+    ['inspectTechnologyOfferings', 'openTechnologyOfferings', 'technology-offerings', technologyOfferingsClosed(), /Native 01, 02, 03, and 08 are not listed/],
+    ['inspectArtisanRecognition', 'openArtisanRecognition', 'artisan-recognition', artisanRecognitionClosed(), /Artisan recognitions stay on the website Worker/],
+    ['inspectArtisanPortfolio', 'openArtisanPortfolio', 'artisan-portfolio', artisanPortfolioClosed(), /Artisan portfolio stays on the website Worker/],
+    ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/]
+  ];
+  for (const [inspect, open, route, payload, empty] of cases) {
+    const pending = deferred();
+    const client = {[inspect]: () => pending.promise};
+    const shell = createOffertoryShell({client, session});
+    const opened = shell[open]();
+    assert.equal(shell.getView().phase, 'loading');
+    pending.resolve(payload);
+    const done = await opened;
+    assert.equal(done.route, route);
+    assert.equal(done.phase, 'empty');
+    assert.match(done.emptyLabel, empty);
+  }
 });
 
 test('Offertory cart overlay shows loading then empty', async () => {

@@ -501,10 +501,10 @@ test('Rosary memorial handoff records an uncharged Offertory intent', async () =
     assert.equal(reloadedSettings.settings.account_id, saved.settings.account_id);
     const memorialCheckout = await shell.refuseMemorialCheckout();
     assert.equal(memorialCheckout.phase, 'error');
-    assert.match(memorialCheckout.error, /0158-0175/);
+    assert.match(memorialCheckout.error, /0158-0176/);
     const orgFinance = await shell.refuseOrganizationFinance();
     assert.equal(orgFinance.phase, 'error');
-    assert.match(orgFinance.error, /0158-0175/);
+    assert.match(orgFinance.error, /0158-0176/);
   } finally {
     api.close();
   }
@@ -594,8 +594,26 @@ test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () 
     async inspectCartControls() {
       return {items: [], merge_performed: false, hebrew_goods_invented: false, live_payment_executed: false, reserved_units: 0};
     },
-    async refuseFamilyMedia() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); },
-    async refuseCartReconcile() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); }
+    async inspectWebsiteOrders() {
+      return {items: [], live_email: false, live_refund: false, tracking_invented: false, confirmation_sent: false};
+    },
+    async inspectTechnologyOfferings() {
+      return {items: [], native_apps_listed: false, hebrew_goods_invented: false, live_payment_executed: false};
+    },
+    async inspectArtisanRecognition() {
+      return {items: [], ranking_public: false, live_email: false, hebrew_goods_invented: false};
+    },
+    async inspectArtisanPortfolio() {
+      return {items: [], file_uploaded: false, live_storage: false, object_key_exposed: false, hebrew_goods_invented: false};
+    },
+    async inspectPrivacyHealth() {
+      return {items: [], marketing_on: false, skip_selector: false, religious_profiling: false, live_email: false, live_deploy: false, live_payment_executed: false, live_wcag_claimed: false};
+    },
+    async refuseFamilyMedia() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseCartReconcile() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseOrderSupport() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseTechnologyOfferings() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refusePrivacyPreferences() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); }
   };
   const shell = createRosaryShell({session, client});
   await shell.signIn();
@@ -610,12 +628,31 @@ test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () 
   assert.equal(artisan.phase, 'empty');
   const cart = await shell.openCartControls();
   assert.equal(cart.phase, 'empty');
+  const orders = await shell.openWebsiteOrders();
+  assert.equal(orders.phase, 'empty');
+  const tech = await shell.openTechnologyOfferings();
+  assert.equal(tech.phase, 'empty');
+  const recognition = await shell.openArtisanRecognition();
+  assert.equal(recognition.phase, 'empty');
+  const portfolio = await shell.openArtisanPortfolio();
+  assert.equal(portfolio.phase, 'empty');
+  const privacy = await shell.openPrivacyHealth();
+  assert.equal(privacy.phase, 'empty');
   const refused = await shell.refuseFamilyMedia();
   assert.equal(refused.phase, 'error');
-  assert.match(refused.error, /0158-0175/);
+  assert.match(refused.error, /0158-0176/);
   const reconcile = await shell.refuseCartReconcile();
   assert.equal(reconcile.phase, 'error');
-  assert.match(reconcile.error, /0158-0175/);
+  assert.match(reconcile.error, /0158-0176/);
+  const refuseOrders = await shell.refuseOrderSupport();
+  assert.equal(refuseOrders.phase, 'error');
+  assert.match(refuseOrders.error, /0158-0176/);
+  const refuseTech = await shell.refuseTechnologyOfferings();
+  assert.equal(refuseTech.phase, 'error');
+  assert.match(refuseTech.error, /0158-0176/);
+  const refusePrivacy = await shell.refusePrivacyPreferences();
+  assert.equal(refusePrivacy.phase, 'error');
+  assert.match(refusePrivacy.error, /0158-0176/);
 });
 
 test('Rosary live sessions screen shows loading then empty', async () => {

@@ -22,7 +22,7 @@ const REFUSED = [
 ];
 
 export const NATIVE_WEBSITE_API_REFUSAL =
-  'Native apps refuse website Worker paths from 0158-0175. Stay on /api/offertory, /api/rosary, /api/myworks, or /api/parish-assistance.';
+  'Native apps refuse website Worker paths from 0158-0176. Stay on /api/offertory, /api/rosary, /api/myworks, or /api/parish-assistance.';
 
 export function assertNativeApiPath(path) {
   const raw = String(path || '');

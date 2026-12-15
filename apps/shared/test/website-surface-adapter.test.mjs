@@ -4,10 +4,15 @@ import {createJsonClient} from '../http-client.mjs';
 import {
   WEBSITE_SURFACE_PATHS,
   attachWebsiteSurfaceAdapter,
+  artisanPortfolioClosed,
+  artisanRecognitionClosed,
   artisanSellingClosed,
   cartControlsClosed,
   familyMediaClosed,
-  openClosedWebsiteSurface
+  openClosedWebsiteSurface,
+  privacyHealthClosed,
+  technologyOfferingsClosed,
+  websiteOrdersClosed
 } from '../website-surface-adapter.mjs';
 
 function adapter() {
@@ -46,14 +51,14 @@ test('0173-0175 inspect overlays stay local and empty', async () => {
 
 test('0173-0175 refuse adapters throw before fetch', async () => {
   const {client, fetched} = adapter();
-  await assert.rejects(client.refuseFamilyMedia(), /0158-0175/);
-  await assert.rejects(client.refuseFamilyOccasions(), /0158-0175/);
-  await assert.rejects(client.refuseArtisanIndependent(), /0158-0175/);
-  await assert.rejects(client.refuseArtisanCatalog(), /0158-0175/);
-  await assert.rejects(client.refuseCartControls(), /0158-0175/);
-  await assert.rejects(client.refuseCartReserve(), /0158-0175/);
-  await assert.rejects(client.refuseCartQuote(), /0158-0175/);
-  await assert.rejects(client.refuseCartReconcile(), /0158-0175/);
+  await assert.rejects(client.refuseFamilyMedia(), /0158-0176/);
+  await assert.rejects(client.refuseFamilyOccasions(), /0158-0176/);
+  await assert.rejects(client.refuseArtisanIndependent(), /0158-0176/);
+  await assert.rejects(client.refuseArtisanCatalog(), /0158-0176/);
+  await assert.rejects(client.refuseCartControls(), /0158-0176/);
+  await assert.rejects(client.refuseCartReserve(), /0158-0176/);
+  await assert.rejects(client.refuseCartQuote(), /0158-0176/);
+  await assert.rejects(client.refuseCartReconcile(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.equal(WEBSITE_SURFACE_PATHS.familyMedia, '/api/app/family/media');
   assert.equal(WEBSITE_SURFACE_PATHS.artisanAgreements, '/api/app/artisan/independent-agreements');
@@ -70,4 +75,53 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('cart-controls', {
     inspectCartControls: async () => ({...cartControlsClosed(), merge_performed: true})
   }), /website cart stock/);
+  await assert.rejects(openClosedWebsiteSurface('website-orders', {
+    inspectWebsiteOrders: async () => ({...websiteOrdersClosed(), live_email: true})
+  }), /website order care/);
+  await assert.rejects(openClosedWebsiteSurface('technology-offerings', {
+    inspectTechnologyOfferings: async () => ({...technologyOfferingsClosed(), native_apps_listed: true})
+  }), /technology offerings/);
+  await assert.rejects(openClosedWebsiteSurface('artisan-recognition', {
+    inspectArtisanRecognition: async () => ({...artisanRecognitionClosed(), ranking_public: true})
+  }), /artisan recognition/);
+  await assert.rejects(openClosedWebsiteSurface('artisan-portfolio', {
+    inspectArtisanPortfolio: async () => ({...artisanPortfolioClosed(), live_storage: true})
+  }), /artisan portfolio storage/);
+  await assert.rejects(openClosedWebsiteSurface('privacy-health', {
+    inspectPrivacyHealth: async () => ({...privacyHealthClosed(), skip_selector: true})
+  }), /privacy health/);
+});
+
+test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
+  const {client, fetched} = adapter();
+  const orders = await client.inspectWebsiteOrders();
+  const tech = await client.inspectTechnologyOfferings();
+  const recognition = await client.inspectArtisanRecognition();
+  const portfolio = await client.inspectArtisanPortfolio();
+  const privacy = await client.inspectPrivacyHealth();
+  assert.deepEqual(orders, websiteOrdersClosed());
+  assert.equal(tech.native_apps_listed, false);
+  assert.equal(recognition.ranking_public, false);
+  assert.equal(portfolio.file_uploaded, false);
+  assert.equal(privacy.skip_selector, false);
+  assert.equal(privacy.religious_profiling, false);
+  await assert.rejects(client.refuseOrderSupport(), /0158-0176/);
+  await assert.rejects(client.refuseOrderSupportCreate(), /0158-0176/);
+  await assert.rejects(client.refuseOrderConfirmation(), /0158-0176/);
+  await assert.rejects(client.refuseOrderShipment(), /0158-0176/);
+  await assert.rejects(client.refuseStaffOrders(), /0158-0176/);
+  await assert.rejects(client.refuseTechnologyOfferings(), /0158-0176/);
+  await assert.rejects(client.refuseArtisanRecognition(), /0158-0176/);
+  await assert.rejects(client.refuseArtisanRecognitionConsent(), /0158-0176/);
+  await assert.rejects(client.refuseArtisanPortfolio(), /0158-0176/);
+  await assert.rejects(client.refuseArtisanPortfolioConsent(), /0158-0176/);
+  await assert.rejects(client.refusePrivacyPreferences(), /0158-0176/);
+  await assert.rejects(client.refuseOpsHealth(), /0158-0176/);
+  await assert.rejects(client.refuseOpsHealthRollback(), /0158-0176/);
+  assert.equal(fetched(), 0);
+  assert.equal(WEBSITE_SURFACE_PATHS.orderSupportCase, '/api/app/orders/support-case');
+  assert.equal(WEBSITE_SURFACE_PATHS.artisanRecognitions, '/api/app/artisan/recognitions');
+  assert.equal(WEBSITE_SURFACE_PATHS.artisanPortfolio, '/api/app/artisan/portfolio');
+  assert.equal(WEBSITE_SURFACE_PATHS.privacyPreferences, '/api/app/privacy/preferences');
+  assert.equal(WEBSITE_SURFACE_PATHS.opsHealthRollback, '/api/app/ops-health/rollback-smoke');
 });

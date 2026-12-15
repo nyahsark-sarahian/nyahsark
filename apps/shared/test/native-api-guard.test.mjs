@@ -19,6 +19,8 @@ const refused = [
   '/api/app/orders/return-reviews',
   '/api/app/orders/shipment',
   '/api/app/technology-offerings',
+  '/api/catholic/technology-offerings',
+  '/api/hebrew/technology-offerings',
   '/api/app/family/invitations',
   '/api/customer/orders',
   '/api/cart/quote',
@@ -45,10 +47,29 @@ const refused = [
   '/api/app/cart/controls/quote',
   '/api/app/cart/controls/event',
   '/api/app/cart/controls/recovery',
-  '/api/app/cart/controls/reconcile'
+  '/api/app/cart/controls/reconcile',
+  '/api/app/orders/support-case',
+  '/api/app/orders/support-cases',
+  '/api/app/orders/support-cases/messages',
+  '/api/app/orders/confirmation',
+  '/api/admin/commerce/staff-orders',
+  '/api/app/artisan/recognitions',
+  '/api/app/artisan/recognition',
+  '/api/app/artisan/recognitions/consent',
+  '/api/app/artisan/portfolio',
+  '/api/app/artisan/portfolio/item',
+  '/api/app/artisan/portfolio/consent',
+  '/api/app/privacy/preferences',
+  '/api/app/privacy/accessibility',
+  '/api/app/privacy/preferences/revoke',
+  '/api/app/ops-health/status',
+  '/api/app/ops-health/snapshots',
+  '/api/app/ops-health/alerts',
+  '/api/app/ops-health/alert',
+  '/api/app/ops-health/rollback-smoke'
 ];
 
-test('native API guard allows the four app prefixes and refuses 0158-0175 website paths', () => {
+test('native API guard allows the four app prefixes and refuses 0158-0176 website paths', () => {
   for (const path of allowed) {
     assert.equal(assertNativeApiPath(path), path.split('?')[0]);
   }
@@ -70,16 +91,21 @@ test('JSON client never fetches refused website Worker paths', async () => {
       return new Response('{}', {status: 200});
     }
   });
-  await assert.rejects(client.json('/api/app/cart'), /0158-0175/);
-  await assert.rejects(client.json('/api/rosary/memorial/checkout', {method: 'POST'}), /0158-0175/);
-  await assert.rejects(client.json('/api/admin/parish-assistance/routing/queue'), /0158-0175/);
-  await assert.rejects(client.json('/api/app/family/media'), /0158-0175/);
-  await assert.rejects(client.json('/api/app/artisan/independent-agreements'), /0158-0175/);
-  await assert.rejects(client.json('/api/app/cart/controls/reserve', {method: 'POST'}), /0158-0175/);
+  await assert.rejects(client.json('/api/app/cart'), /0158-0176/);
+  await assert.rejects(client.json('/api/rosary/memorial/checkout', {method: 'POST'}), /0158-0176/);
+  await assert.rejects(client.json('/api/admin/parish-assistance/routing/queue'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/family/media'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/artisan/independent-agreements'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/cart/controls/reserve', {method: 'POST'}), /0158-0176/);
+  await assert.rejects(client.json('/api/app/orders/support-case'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/artisan/recognitions'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/artisan/portfolio'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/privacy/preferences'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/ops-health/rollback-smoke', {method: 'POST'}), /0158-0176/);
   assert.equal(fetched, false);
 });
 
-test('native client sources stay off website 0158-0175 prefixes except explicit refuse adapters', () => {
+test('native client sources stay off website 0158-0176 prefixes except explicit refuse adapters', () => {
   const root = new URL('../../', import.meta.url);
   const files = [
     'offertory/src/client.mjs',

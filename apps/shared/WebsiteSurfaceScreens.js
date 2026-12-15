@@ -40,5 +40,67 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
       </>
     );
   }
+  if (view.route === 'website-orders') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-orders']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`email: ${String(Boolean(view.websiteOrders?.live_email))} · refund: ${String(Boolean(view.websiteOrders?.live_refund))} · tracking invented: ${String(Boolean(view.websiteOrders?.tracking_invented))} · confirmation sent: ${String(Boolean(view.websiteOrders?.confirmation_sent))}`}</Muted>
+        <PrimaryButton label="Refuse website support case" onPress={() => run(() => shell.refuseOrderSupport())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website order confirmation" onPress={() => run(() => shell.refuseOrderConfirmation())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website shipment" onPress={() => run(() => shell.refuseOrderShipment())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse staff order admin" onPress={() => run(() => shell.refuseStaffOrders())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'technology-offerings') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['technology-offerings']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`native apps listed: ${String(Boolean(view.technologyOfferings?.native_apps_listed))} · charged: ${String(Boolean(view.technologyOfferings?.live_payment_executed))}`}</Muted>
+        <PrimaryButton label="Refuse website technology offerings" onPress={() => run(() => shell.refuseTechnologyOfferings())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'artisan-recognition') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['artisan-recognition']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`ranking public: ${String(Boolean(view.artisanRecognition?.ranking_public))} · live email: ${String(Boolean(view.artisanRecognition?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse artisan recognitions" onPress={() => run(() => shell.refuseArtisanRecognition())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse artisan recognition consent" onPress={() => run(() => shell.refuseArtisanRecognitionConsent())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'artisan-portfolio') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['artisan-portfolio']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`file uploaded: ${String(Boolean(view.artisanPortfolio?.file_uploaded))} · live storage: ${String(Boolean(view.artisanPortfolio?.live_storage))} · object key: ${String(Boolean(view.artisanPortfolio?.object_key_exposed))}`}</Muted>
+        <PrimaryButton label="Refuse artisan portfolio" onPress={() => run(() => shell.refuseArtisanPortfolio())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse artisan portfolio consent" onPress={() => run(() => shell.refuseArtisanPortfolioConsent())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'privacy-health') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['privacy-health']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`marketing: ${String(Boolean(view.privacyHealth?.marketing_on))} · skip selector: ${String(Boolean(view.privacyHealth?.skip_selector))} · profiling: ${String(Boolean(view.privacyHealth?.religious_profiling))} · deploy: ${String(Boolean(view.privacyHealth?.live_deploy))}`}</Muted>
+        <PrimaryButton label="Refuse website privacy preferences" onPress={() => run(() => shell.refusePrivacyPreferences())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website ops health" onPress={() => run(() => shell.refuseOpsHealth())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website rollback smoke" onPress={() => run(() => shell.refuseOpsHealthRollback())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
   return null;
 }

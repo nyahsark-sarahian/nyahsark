@@ -252,7 +252,7 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     assert.equal(openedOpportunity.selectedOpportunity.ai_eligibility, false);
     const websiteOpportunities = await shell.refuseWebsiteOpportunities();
     assert.equal(websiteOpportunities.phase, 'error');
-    assert.match(websiteOpportunities.error, /0158-0175/);
+    assert.match(websiteOpportunities.error, /0158-0176/);
     const emptyOpportunity = await shell.openOpportunity('');
     assert.equal(emptyOpportunity.route, 'opportunity');
     assert.equal(emptyOpportunity.phase, 'empty');
@@ -540,8 +540,26 @@ test('MyWorks artisan overlay is empty and refuses 0174 paths', async () => {
     async inspectCartControls() {
       return {items: [], merge_performed: false, hebrew_goods_invented: false, live_payment_executed: false, reserved_units: 0};
     },
-    async refuseArtisanIndependent() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); },
-    async refuseArtisanCatalog() { throw new Error('Native apps refuse website Worker paths from 0158-0175.'); }
+    async inspectWebsiteOrders() {
+      return {items: [], live_email: false, live_refund: false, tracking_invented: false, confirmation_sent: false};
+    },
+    async inspectTechnologyOfferings() {
+      return {items: [], native_apps_listed: false, hebrew_goods_invented: false, live_payment_executed: false};
+    },
+    async inspectArtisanRecognition() {
+      return {items: [], ranking_public: false, live_email: false, hebrew_goods_invented: false};
+    },
+    async inspectArtisanPortfolio() {
+      return {items: [], file_uploaded: false, live_storage: false, object_key_exposed: false, hebrew_goods_invented: false};
+    },
+    async inspectPrivacyHealth() {
+      return {items: [], marketing_on: false, skip_selector: false, religious_profiling: false, live_email: false, live_deploy: false, live_payment_executed: false, live_wcag_claimed: false};
+    },
+    async refuseArtisanIndependent() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseArtisanCatalog() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseArtisanRecognition() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseArtisanPortfolio() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); },
+    async refuseOpsHealthRollback() { throw new Error('Native apps refuse website Worker paths from 0158-0176.'); }
   };
   const shell = createMyWorksShell({session, client});
   await shell.signIn();
@@ -556,12 +574,31 @@ test('MyWorks artisan overlay is empty and refuses 0174 paths', async () => {
   assert.equal(family.phase, 'empty');
   const cart = await shell.openCartControls();
   assert.equal(cart.phase, 'empty');
+  const orders = await shell.openWebsiteOrders();
+  assert.equal(orders.phase, 'empty');
+  const tech = await shell.openTechnologyOfferings();
+  assert.equal(tech.phase, 'empty');
+  const recognition = await shell.openArtisanRecognition();
+  assert.equal(recognition.phase, 'empty');
+  const portfolio = await shell.openArtisanPortfolio();
+  assert.equal(portfolio.phase, 'empty');
+  const privacy = await shell.openPrivacyHealth();
+  assert.equal(privacy.phase, 'empty');
   const refused = await shell.refuseArtisanIndependent();
   assert.equal(refused.phase, 'error');
-  assert.match(refused.error, /0158-0175/);
+  assert.match(refused.error, /0158-0176/);
   const catalog = await shell.refuseArtisanCatalog();
   assert.equal(catalog.phase, 'error');
-  assert.match(catalog.error, /0158-0175/);
+  assert.match(catalog.error, /0158-0176/);
+  const refuseRecognition = await shell.refuseArtisanRecognition();
+  assert.equal(refuseRecognition.phase, 'error');
+  assert.match(refuseRecognition.error, /0158-0176/);
+  const refusePortfolio = await shell.refuseArtisanPortfolio();
+  assert.equal(refusePortfolio.phase, 'error');
+  assert.match(refusePortfolio.error, /0158-0176/);
+  const refuseRollback = await shell.refuseOpsHealthRollback();
+  assert.equal(refuseRollback.phase, 'error');
+  assert.match(refuseRollback.error, /0158-0176/);
 });
 
 test('MyWorks intention screen refuses public privacy', async () => {

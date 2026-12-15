@@ -52,6 +52,30 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     getCampaign(campaignId) {
       return json(`/api/offertory/campaigns/${encodeURIComponent(campaignId)}`);
     },
+    createCampaignGift({requestId, campaignId, amountCents}) {
+      return json(`/api/offertory/campaigns/${encodeURIComponent(campaignId)}/gifts`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          amount_cents: amountCents
+        })
+      });
+    },
+    refuseTravelGift({requestId, country}) {
+      return json('/api/offertory/travel-gifts', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          country
+        })
+      });
+    },
+    cancelPost({requestId, postId}) {
+      return json(`/api/offertory/posts/${encodeURIComponent(postId)}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     getSavedParish(parishId) {
       return json(`/api/offertory/saved-parishes/${encodeURIComponent(parishId)}`);
     },

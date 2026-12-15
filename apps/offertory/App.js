@@ -95,6 +95,7 @@ export default function App() {
                   [parish.city, parish.region, parish.country_code].filter(Boolean).join(', '),
                   parish.directory_status,
                   parish.giving_eligible ? 'Giving eligible' : 'Not giving-eligible',
+                  parish.provider_supported === false ? 'Provider unsupported' : null,
                   parish.source_label ? `Source: ${parish.source_label}` : null
                 ].filter(Boolean).join(' · ')}
                 onPress={() => run(() => shell.openParish(parish.public_slug))}
@@ -120,7 +121,7 @@ export default function App() {
                   <Card
                     key={fund.fund_id}
                     title={fund.display_name}
-                    meta={`${fund.public_code} · ${view.selectedFundId === fund.fund_id ? 'Selected' : 'Tap to select'}`}
+                    meta={`${fund.public_code} · ${fund.allocatable === false ? 'Closed' : 'Open'} · ${view.selectedFundId === fund.fund_id ? 'Selected' : 'Tap to select'}`}
                     onPress={() => setView({...shell.selectFund(fund.fund_id)})}
                     accessibilityHint="Select uncharged fund"
                   />
@@ -158,7 +159,7 @@ export default function App() {
             {view.selectedFund ? (
               <Card
                 title={view.selectedFund.display_name}
-                meta={`${view.selectedFund.public_code} · charged: false · payments: false`}
+                meta={`${view.selectedFund.public_code} · ${view.selectedFund.allocatable === false ? 'Closed' : 'Open'} · charged: false · payments: false`}
               />
             ) : null}
             {view.selectedFund?.fund_id ? (
@@ -181,7 +182,7 @@ export default function App() {
               <Card
                 key={item.service_time_id}
                 title={item.kind}
-                meta={`Weekday ${item.weekday} · minute ${item.start_minute} · ${item.language_code}`}
+                meta={`Weekday ${item.weekday} · minute ${item.start_minute} · ${item.language_code} · stale or unknown`}
                 onPress={() => run(() => shell.openService(item.service_time_id))}
                 accessibilityHint="Open Mass or confession time"
               />
@@ -196,7 +197,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.selectedService?.kind || 'Service'}
-              meta={`Weekday ${view.selectedService?.weekday ?? ''} · minute ${view.selectedService?.start_minute ?? ''} · ${view.selectedService?.language_code || ''} · confirmed: false`}
+              meta={`Weekday ${view.selectedService?.weekday ?? ''} · minute ${view.selectedService?.start_minute ?? ''} · ${view.selectedService?.language_code || ''} · confirmed: false · stale or unknown`}
             />
             {view.selectedService?.service_time_id ? (
               <PrimaryButton
@@ -225,7 +226,7 @@ export default function App() {
               <Card
                 key={post.post_id}
                 title={post.title}
-                meta={post.body}
+                meta={`${post.body}${post.canceled ? ' · Canceled' : ''}`}
                 onPress={() => run(() => shell.openPost(post.post_id))}
                 accessibilityHint="Open published announcement"
               />
@@ -242,7 +243,7 @@ export default function App() {
               <Card
                 key={campaign.campaign_id}
                 title={campaign.title}
-                meta={`Goal ${(campaign.goal_cents / 100).toFixed(2)} · pledged intents ${(campaign.pledged_cents / 100).toFixed(2)} · received 0.00`}
+                meta={`Goal ${(campaign.goal_cents / 100).toFixed(2)} · pledged intents ${(campaign.pledged_cents / 100).toFixed(2)} · received 0.00 · ${campaign.accepting_gifts === false ? 'Closed' : 'Open'}`}
                 onPress={() => run(() => shell.openCampaign(campaign.campaign_id))}
                 accessibilityHint="Open uncharged campaign"
               />
@@ -257,7 +258,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.selectedPost?.title || 'Announcement'}
-              meta={`${view.selectedPost?.post_type || ''} · ${view.selectedPost?.body || ''} · email: false`}
+              meta={`${view.selectedPost?.post_type || ''} · ${view.selectedPost?.body || ''} · ${view.selectedPost?.canceled ? 'Canceled' : 'Scheduled'} · email: false`}
             />
             {view.selectedPost?.post_id ? (
               <PrimaryButton
@@ -280,6 +281,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedPost?.post_id && view.selectedPost?.post_type === 'EVENT' && !view.selectedPost?.canceled ? (
+              <PrimaryButton
+                label="Label event canceled"
+                onPress={() => run(() => shell.cancelCalendarEvent(view.selectedPost.post_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All announcements" onPress={() => run(() => shell.openPosts())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
@@ -291,7 +299,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.selectedCampaign?.title || 'Campaign'}
-              meta={`Goal ${(Number(view.selectedCampaign?.goal_cents || 0) / 100).toFixed(2)} · pledged ${(Number(view.selectedCampaign?.pledged_cents || 0) / 100).toFixed(2)} · received 0.00 · charged: false`}
+              meta={`Goal ${(Number(view.selectedCampaign?.goal_cents || 0) / 100).toFixed(2)} · pledged ${(Number(view.selectedCampaign?.pledged_cents || 0) / 100).toFixed(2)} · received 0.00 · ${view.selectedCampaign?.accepting_gifts === false ? 'Closed' : 'Open'} · charged: false`}
             />
             {view.selectedCampaign?.campaign_id ? (
               <PrimaryButton
@@ -300,7 +308,7 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
-            {view.selectedCampaign?.fund_id ? (
+            {view.selectedCampaign?.fund_id && view.selectedCampaign?.accepting_gifts !== false ? (
               <PrimaryButton
                 label="Record uncharged campaign pledge"
                 onPress={() => run(() => shell.submitCampaignGift())}
@@ -867,14 +875,16 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Field label="Country" value={view.country} onChangeText={(value) => setView({...shell.setCountry(value)})} placeholder="US" />
             <PrimaryButton label="Search travel directory" onPress={() => run(() => shell.openTravel())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse unsupported-country gift" onPress={() => run(() => shell.refuseTravelGive())} disabled={view.phase === 'loading'} />
             {view.parishes.map((parish) => (
               <Card
                 key={parish.parish_id}
                 title={parish.display_name}
                 meta={[
                   [parish.city, parish.region, parish.country_code].filter(Boolean).join(', '),
-                  parish.giving_eligible ? 'Giving eligible' : 'Not giving-eligible'
-                ].join(' · ')}
+                  parish.giving_eligible ? 'Giving eligible' : 'Not giving-eligible',
+                  parish.provider_supported === false ? 'Provider unsupported' : 'Provider supported'
+                ].filter(Boolean).join(' · ')}
                 onPress={() => run(() => shell.openParish(parish.public_slug))}
                 accessibilityHint="Open travel parish"
               />

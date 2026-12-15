@@ -115,11 +115,35 @@ async function seed(DB) {
     sourceLabel: 'Local sandbox fixture. Directory listed only. No production giving.',
     sourceAsOf: 1_900_000_000
   }, actor);
+  await createOffertoryParish(DB, {
+    requestId: 'offertory-parish-native-0003',
+    publicSlug: 'local-sandbox-travel-fr',
+    displayName: 'Local sandbox travel parish (France, not giving-eligible)',
+    city: 'Paris',
+    region: 'IDF',
+    countryCode: 'FR',
+    directoryStatus: 'DIRECTORY_VERIFIED',
+    sourceLabel: 'Local sandbox fixture. Travel directory only. Provider does not support giving.',
+    sourceAsOf: 1_900_000_000
+  }, actor);
   const fund = await createOffertoryFund(DB, {
     requestId: 'offertory-fund-native-0001',
     parishId: parish.parish_id,
     publicCode: 'general',
     displayName: 'General Offertory'
+  }, actor);
+  const retiredFund = await createOffertoryFund(DB, {
+    requestId: 'offertory-fund-native-0002',
+    parishId: parish.parish_id,
+    publicCode: 'retired',
+    displayName: 'Retired building fund (closed)'
+  }, actor);
+  await DB.prepare(`UPDATE offertory_funds SET status='RETIRED' WHERE id=?`).bind(retiredFund.fund_id).run();
+  const closedCampaignFund = await createOffertoryFund(DB, {
+    requestId: 'offertory-fund-native-0003',
+    parishId: parish.parish_id,
+    publicCode: 'z-closed',
+    displayName: 'Closed campaign fund'
   }, actor);
   await createParishServiceTime(DB, {
     requestId: 'offertory-svc-native-0001',
@@ -181,6 +205,25 @@ async function seed(DB) {
     campaignId: campaign.campaign_id,
     expectedVersion: 1,
     action: 'ACTIVATE'
+  }, actor);
+  const closedCampaign = await createOffertoryCampaign(DB, {
+    requestId: 'offertory-campaign-native-0002',
+    fundId: closedCampaignFund.fund_id,
+    publicCode: 'sandbox-closed',
+    title: 'Local sandbox closed campaign (not live)',
+    goalCents: 10_000
+  }, actor);
+  await changeOffertoryCampaign(DB, {
+    requestId: 'offertory-campaign-native-act-0002',
+    campaignId: closedCampaign.campaign_id,
+    expectedVersion: 1,
+    action: 'ACTIVATE'
+  }, actor);
+  await changeOffertoryCampaign(DB, {
+    requestId: 'offertory-campaign-native-close-0002',
+    campaignId: closedCampaign.campaign_id,
+    expectedVersion: 2,
+    action: 'CLOSE'
   }, actor);
   const church = await createMyWorksParticipatingChurch(DB, {
     requestId: 'myworks-church-native-0001',
@@ -467,6 +510,7 @@ export async function createLocalNativeApi() {
   const offertoryStatementDownloadStore = new Map();
   const offertoryPreferenceStore = new Map();
   const offertoryPlanFailureStore = new Map();
+  const offertoryCanceledPostStore = new Map();
   const rosaryReconcileStore = new Map();
   const myworksTestimonyWithdrawStore = new Map();
   const parishContactStore = new Map();
@@ -480,7 +524,8 @@ export async function createLocalNativeApi() {
         offertoryEarmarkStore,
         offertoryStatementDownloadStore,
         offertoryPreferenceStore,
-        offertoryPlanFailureStore
+        offertoryPlanFailureStore,
+        offertoryCanceledPostStore
       });
       if (offertory) return offertory;
       const rosary = await handleRosary(DB, request, url, {
@@ -667,6 +712,94 @@ function withDailySetAside(payload, actor, year, store) {
   };
 }
 
+function withProviderSupport(item) {
+  const country = String(item.country_code || '').toUpperCase();
+  const givingEligible = item.giving_eligible === true;
+  return {
+    ...item,
+    giving_eligible: givingEligible,
+    provider_supported: country === 'US' && givingEligible
+  };
+}
+
+function withCanceledFlag(item, store) {
+  return {
+    ...item,
+    canceled: store?.get(item.post_id) === true
+  };
+}
+
+async function listFundsWithClosed(database, slug) {
+  const payload = await listPublicOffertoryFunds(database, slug);
+  const parish = await database.prepare(
+    'SELECT id FROM offertory_parishes WHERE public_slug=?'
+  ).bind(slug).first();
+  const closed = parish
+    ? await database.prepare(
+        `SELECT id,public_code,display_name,status FROM offertory_funds
+         WHERE parish_id=? AND status IN ('SUSPENDED','RETIRED')
+         ORDER BY public_code ASC,id ASC`
+      ).bind(parish.id).all()
+    : {results: []};
+  const retired = (closed?.results ?? closed ?? []).map((row) => ({
+    fund_id: row.id,
+    public_code: row.public_code,
+    display_name: row.display_name,
+    status: row.status,
+    allocatable: false
+  }));
+  return {
+    ...payload,
+    items: [
+      ...(payload.items || []).map((item) => ({
+        ...item,
+        status: item.status || 'ACTIVE',
+        allocatable: item.status ? item.status === 'ACTIVE' : true
+      })),
+      ...retired
+    ]
+  };
+}
+
+async function listCampaignsWithClosed(database, slug) {
+  const payload = await listPublicOffertoryCampaigns(database, slug);
+  const parish = await database.prepare(
+    'SELECT id FROM offertory_parishes WHERE public_slug=?'
+  ).bind(slug).first();
+  const closed = parish
+    ? await database.prepare(
+        `SELECT id,public_code,title,goal_cents,status FROM offertory_campaigns
+         WHERE parish_id=? AND status='CLOSED' ORDER BY public_code ASC,id ASC`
+      ).bind(parish.id).all()
+    : {results: []};
+  const expired = (closed?.results ?? closed ?? []).map((row) => ({
+    campaign_id: row.id,
+    public_code: row.public_code,
+    title: row.title,
+    goal_cents: Number(row.goal_cents),
+    pledged_cents: 0,
+    intent_count: 0,
+    percent_pledged: 0,
+    received_cents: 0,
+    received_basis: 'NO_PAYMENTS_PROCESSED',
+    status: 'CLOSED',
+    accepting_gifts: false,
+    expired: true
+  }));
+  return {
+    ...payload,
+    items: [
+      ...(payload.items || []).map((item) => ({
+        ...item,
+        status: item.status || 'ACTIVE',
+        accepting_gifts: item.status ? item.status === 'ACTIVE' : true,
+        expired: item.status === 'CLOSED'
+      })),
+      ...expired
+    ]
+  };
+}
+
 async function rosarySettingsBundle(database, actor, overlay = {}) {
   const account = await getRosaryAccount(database, actor.subject);
   const reminders = await getRosaryReminderPreferences(database, account.account_id);
@@ -695,26 +828,32 @@ async function handleOffertory(DB, request, url, stores = {}) {
   if (request.method === 'GET' && url.pathname === '/api/offertory/parishes') {
     const allowed = new Set(['q', 'country']);
     if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
-    return json(await listPublicOffertoryParishes(DB, {
+    const payload = await listPublicOffertoryParishes(DB, {
       query: url.searchParams.get('q') || '',
       countryCode: url.searchParams.get('country') || ''
-    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+    });
+    return json({
+      ...payload,
+      items: (payload.items || []).map(withProviderSupport)
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const parishMatch = /^\/api\/offertory\/parishes\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && parishMatch) {
     if (url.search) throw new HttpError(404, 'Not found');
-    return json(await getPublicOffertoryParish(DB, decodeURIComponent(parishMatch[1])), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+    return json(withProviderSupport(await getPublicOffertoryParish(DB, decodeURIComponent(parishMatch[1]))), 200, {
+      'X-Offertory-Scope': 'CATHOLIC'
+    });
   }
   const fundsMatch = /^\/api\/offertory\/parishes\/([^/]+)\/funds$/.exec(url.pathname);
   if (request.method === 'GET' && fundsMatch) {
     if (url.search) throw new HttpError(404, 'Not found');
-    return json(await listPublicOffertoryFunds(DB, decodeURIComponent(fundsMatch[1])), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+    return json(await listFundsWithClosed(DB, decodeURIComponent(fundsMatch[1])), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const fundGet = /^\/api\/offertory\/funds\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && fundGet) {
     memberActor(request);
     const row = await DB.prepare(
-      `SELECT id,parish_id,public_code,display_name,status FROM offertory_funds WHERE id=? AND status='ACTIVE'`
+      `SELECT id,parish_id,public_code,display_name,status FROM offertory_funds WHERE id=?`
     ).bind(decodeURIComponent(fundGet[1])).first();
     if (!row) throw new HttpError(404, 'Offertory fund not found');
     return json({
@@ -723,6 +862,8 @@ async function handleOffertory(DB, request, url, stores = {}) {
       public_code: row.public_code,
       display_name: row.display_name,
       status: row.status,
+      allocatable: row.status === 'ACTIVE',
+      closed: row.status !== 'ACTIVE',
       charged: false,
       payments_processed: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
@@ -730,7 +871,13 @@ async function handleOffertory(DB, request, url, stores = {}) {
   const scheduleMatch = /^\/api\/offertory\/parishes\/([^/]+)\/schedule$/.exec(url.pathname);
   if (request.method === 'GET' && scheduleMatch) {
     if (url.search) throw new HttpError(404, 'Not found');
-    return json(await getPublicParishSchedule(DB, decodeURIComponent(scheduleMatch[1])), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+    const payload = await getPublicParishSchedule(DB, decodeURIComponent(scheduleMatch[1]));
+    return json({
+      ...payload,
+      parish_confirmed: false,
+      freshness: 'UNKNOWN',
+      stale: true
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const serviceGet = /^\/api\/offertory\/service-times\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && serviceGet) {
@@ -748,15 +895,21 @@ async function handleOffertory(DB, request, url, stores = {}) {
       duration_minutes: row.duration_minutes == null ? null : Number(row.duration_minutes),
       language_code: row.language_code,
       location_note: row.location_note ?? null,
-      parish_confirmed: Number(row.parish_confirmed) === 1
+      parish_confirmed: Number(row.parish_confirmed) === 1,
+      freshness: 'UNKNOWN',
+      stale: true
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const postsMatch = /^\/api\/offertory\/parishes\/([^/]+)\/posts$/.exec(url.pathname);
   if (request.method === 'GET' && postsMatch) {
     if ([...url.searchParams.keys()].some((key) => key !== 'from')) throw new HttpError(404, 'Not found');
-    return json(await getPublicParishPosts(DB, decodeURIComponent(postsMatch[1]), {
+    const payload = await getPublicParishPosts(DB, decodeURIComponent(postsMatch[1]), {
       from: url.searchParams.get('from') || ''
-    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+    });
+    return json({
+      ...payload,
+      items: (payload.items || []).map((item) => withCanceledFlag(item, stores.offertoryCanceledPostStore))
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const postGet = /^\/api\/offertory\/posts\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && postGet) {
@@ -774,6 +927,7 @@ async function handleOffertory(DB, request, url, stores = {}) {
       event_date: row.event_date ?? null,
       start_minute: row.start_minute == null ? null : Number(row.start_minute),
       subscribed: Boolean(stores.offertoryPostSubscribeStore?.get(`${actor.subject}:${row.id}`)?.subscribed),
+      canceled: stores.offertoryCanceledPostStore?.get(row.id) === true,
       live_email: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
@@ -799,6 +953,7 @@ async function handleOffertory(DB, request, url, stores = {}) {
       event_date: row.event_date ?? null,
       start_minute: row.start_minute == null ? null : Number(row.start_minute),
       subscribed: true,
+      canceled: stores.offertoryCanceledPostStore?.get(postId) === true,
       live_email: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
@@ -820,22 +975,70 @@ async function handleOffertory(DB, request, url, stores = {}) {
       event_date: row.event_date ?? null,
       start_minute: row.start_minute == null ? null : Number(row.start_minute),
       subscribed: false,
+      canceled: stores.offertoryCanceledPostStore?.get(postId) === true,
+      live_email: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const cancelPost = /^\/api\/offertory\/posts\/([^/]+)\/cancel$/.exec(url.pathname);
+  if (request.method === 'POST' && cancelPost) {
+    const actor = memberActor(request);
+    const postId = decodeURIComponent(cancelPost[1]);
+    const row = await DB.prepare(
+      `SELECT id,post_type,title,body,event_date,start_minute
+       FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
+    ).bind(postId).first();
+    if (!row) throw new HttpError(404, 'Announcement not found');
+    if (row.post_type !== 'EVENT') throw new HttpError(409, 'Only calendar events can be labeled canceled');
+    stores.offertoryCanceledPostStore?.set(postId, true);
+    return json({
+      post_id: row.id,
+      post_type: row.post_type,
+      title: row.title,
+      body: row.body,
+      event_date: row.event_date ?? null,
+      start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      subscribed: Boolean(stores.offertoryPostSubscribeStore?.get(`${actor.subject}:${postId}`)?.subscribed),
+      canceled: true,
       live_email: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const campaignsMatch = /^\/api\/offertory\/parishes\/([^/]+)\/campaigns$/.exec(url.pathname);
   if (request.method === 'GET' && campaignsMatch) {
     if (url.search) throw new HttpError(404, 'Not found');
-    return json(await listPublicOffertoryCampaigns(DB, decodeURIComponent(campaignsMatch[1])), 200, {
+    return json(await listCampaignsWithClosed(DB, decodeURIComponent(campaignsMatch[1])), 200, {
       'X-Offertory-Scope': 'CATHOLIC'
     });
+  }
+  const campaignGift = /^\/api\/offertory\/campaigns\/([^/]+)\/gifts$/.exec(url.pathname);
+  if (request.method === 'POST' && campaignGift) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const campaignId = decodeURIComponent(campaignGift[1]);
+    const row = await DB.prepare(
+      `SELECT id,fund_id,status FROM offertory_campaigns WHERE id=?`
+    ).bind(campaignId).first();
+    if (!row) throw new HttpError(404, 'Campaign not found');
+    if (row.status !== 'ACTIVE') throw new HttpError(409, 'This campaign is closed and cannot receive a gift.');
+    const created = await createOffertoryDonationIntent(DB, {
+      requestId: body.request_id,
+      fundId: row.fund_id,
+      amountCents: body.amount_cents,
+      visibility: 'NAMED'
+    }, actor);
+    return json({
+      ...created,
+      campaign_id: row.id,
+      accepting_gifts: true,
+      charged: false,
+      payment_attempted: false
+    }, created.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const campaignGet = /^\/api\/offertory\/campaigns\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && campaignGet) {
     memberActor(request);
     const row = await DB.prepare(
       `SELECT id,parish_id,fund_id,public_code,title,goal_cents,status,version
-       FROM offertory_campaigns WHERE id=? AND status='ACTIVE'`
+       FROM offertory_campaigns WHERE id=?`
     ).bind(decodeURIComponent(campaignGet[1])).first();
     if (!row) throw new HttpError(404, 'Campaign not found');
     const totals = await DB.prepare(
@@ -850,6 +1053,9 @@ async function handleOffertory(DB, request, url, stores = {}) {
       fund_id: row.fund_id,
       public_code: row.public_code,
       title: row.title,
+      status: row.status,
+      accepting_gifts: row.status === 'ACTIVE',
+      expired: row.status === 'CLOSED',
       goal_cents: goalCents,
       pledged_cents: pledged,
       intent_count: Number(totals?.intent_count ?? 0),
@@ -858,6 +1064,25 @@ async function handleOffertory(DB, request, url, stores = {}) {
       received_basis: 'NO_PAYMENTS_PROCESSED',
       payments_processed: false,
       charged: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/travel-gifts') {
+    memberActor(request);
+    const body = await readObject(request);
+    const country = String(body.country || '').trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(country)) throw new HttpError(400, 'Country is invalid');
+    const supported = country === 'US';
+    return json({
+      country,
+      provider_supported: supported,
+      giving_eligible: supported,
+      blocked: !supported,
+      charged: false,
+      payment_attempted: false,
+      hosted_charge: false,
+      notice: supported
+        ? 'Use the uncharged give screen for provider-supported US parishes.'
+        : 'Giving is blocked in this country. The provider does not support it.'
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/donation-intents') {
@@ -2847,6 +3072,7 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
       language: saved.language || 'en',
       notification_channel: 'IN_APP_QUEUED',
       large_text: saved.large_text === true,
+      high_contrast: saved.high_contrast === true,
       live_email: false,
       emergency: false,
       aid_promised: false,
@@ -2869,7 +3095,8 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
     parishPreferenceStore.set(actor.subject, {
       language: 'en',
       notification_channel: 'IN_APP_QUEUED',
-      large_text: body.large_text === true
+      large_text: body.large_text === true,
+      high_contrast: body.high_contrast === true
     });
     const mine = await listMineAssistance(DB, actor.subject);
     return json({
@@ -2877,6 +3104,7 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
       language: 'en',
       notification_channel: 'IN_APP_QUEUED',
       large_text: body.large_text === true,
+      high_contrast: body.high_contrast === true,
       live_email: false,
       emergency: false,
       aid_promised: false,

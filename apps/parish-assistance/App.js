@@ -607,7 +607,7 @@ export default function App() {
             {view.preferences ? (
               <Card
                 title={`Channel: ${view.preferences.notification_channel}`}
-                meta={`Live email: ${String(Boolean(view.preferences.live_email))} · large text: ${String(Boolean(view.preferences.large_text))} · requests: ${view.preferences.request_count ?? 0} · not 911`}
+                meta={`Live email: ${String(Boolean(view.preferences.live_email))} · large text: ${String(Boolean(view.preferences.large_text))} · high contrast: ${String(Boolean(view.preferences.high_contrast))} · requests: ${view.preferences.request_count ?? 0} · not 911`}
               />
             ) : null}
             <PrimaryButton label="Save queued notification settings" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />

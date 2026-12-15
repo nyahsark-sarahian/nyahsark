@@ -1254,7 +1254,7 @@ export function createMyWorksShell({
           preferredLanguage: 'en',
           privacyLevel: 'PRIVATE',
           largeText: true,
-          highContrast: false,
+          highContrast: true,
           reduceMotion: false
         });
         if (saved.live_email || saved.dispatch || saved.hebrew_yiddish_approved || saved.pwa_installed || saved.privacy_level !== 'PRIVATE') {
@@ -1270,7 +1270,7 @@ export function createMyWorksShell({
         }
         route = 'settings';
         phase = 'success';
-        status = `Language ${settings.preferred_language || 'en'} saved. Profile stays PRIVATE. Large text on. No live email.`;
+        status = `Language ${settings.preferred_language || 'en'} saved. Profile stays PRIVATE. Large text on. High contrast on. No live email.`;
       });
     },
     async openDonate() {

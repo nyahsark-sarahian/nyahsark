@@ -480,6 +480,7 @@ test('Parish assistance settings load queued notification preferences', async ()
     assert.equal(saved.preferences.live_email, false);
     assert.equal(saved.preferences.language, 'en');
     assert.equal(saved.preferences.large_text, true);
+    assert.equal(saved.preferences.high_contrast, true);
     assert.equal(saved.preferences.hebrew_yiddish_approved, false);
     assert.match(saved.status, /IN_APP_QUEUED/);
   } finally {

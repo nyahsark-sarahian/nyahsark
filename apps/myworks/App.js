@@ -760,7 +760,7 @@ export default function App() {
             {view.settings ? (
               <Card
                 title={view.settings.display_name}
-                meta={`Language: ${view.settings.preferred_language || 'en'} · privacy: ${view.settings.privacy_level || 'PRIVATE'} · large text: ${String(Boolean(view.settings.large_text))} · PWA installed: false · Hebrew/Yiddish approved: false`}
+                meta={`Language: ${view.settings.preferred_language || 'en'} · privacy: ${view.settings.privacy_level || 'PRIVATE'} · large text: ${String(Boolean(view.settings.large_text))} · high contrast: ${String(Boolean(view.settings.high_contrast))} · PWA installed: false · Hebrew/Yiddish approved: false`}
               />
             ) : null}
             <PrimaryButton label="Reload account settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />

@@ -287,6 +287,8 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(dashboard.phase, 'success');
     assert.equal(dashboard.prayer, null);
     assert.equal(dashboard.devices.length, 0);
+    assert.ok(dashboard.capabilities.some((item) => item.model_code === 'sandbox-bead' && item.pairing_supported === true && item.lighting_supported === false && item.offline_prayer_supported === true));
+    assert.equal(dashboard.capabilities.every((item) => item.hardware !== true && item.illuminated !== true && item.lighting !== true), true);
     assert.equal(dashboard.groups.length, 0);
     assert.ok(dashboard.openGroups.some((item) => item.public_slug === 'local-sandbox-circle' && item.group_kind === 'PARISH'));
     assert.equal(dashboard.reminders.local_hour, 8);

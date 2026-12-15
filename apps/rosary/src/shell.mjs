@@ -1636,6 +1636,16 @@ export function createRosaryShell({session, client} = {}) {
         if (devices.some((item) => item?.hardware || item?.lighting || item?.illuminated)) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (typeof client.listCapabilities === 'function') {
+          const matrix = await client.listCapabilities();
+          if (matrix?.hardware || matrix?.lighting || matrix?.illuminated) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          capabilities = Array.isArray(matrix?.items) ? matrix.items : [];
+          if (capabilities.some((item) => item?.hardware || item?.lighting || item?.illuminated)) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+        }
         groups = Array.isArray(groupPayload?.items) ? groupPayload.items : [];
         openGroups = Array.isArray(openPayload?.items) ? openPayload.items : [];
         if (groups.some((item) => item?.hardware) || openGroups.some((item) => item?.hardware)) {
@@ -1656,7 +1666,7 @@ export function createRosaryShell({session, client} = {}) {
           worldwideParticipantCount = Number(livePayload?.worldwide_participant_count || 0);
         }
         route = 'home';
-        phase = prayer?.session_id || devices.length || groups.length || openGroups.length || liveSessions.length || reminders ? 'success' : 'empty';
+        phase = prayer?.session_id || devices.length || capabilities.length || groups.length || openGroups.length || liveSessions.length || reminders ? 'success' : 'empty';
         status = prayer?.session_id && prayer.status !== 'COMPLETED'
           ? `${mystery} prayer is in progress at bead ${prayer.bead_index} of ${TOTAL_BEADS}. Resume to continue.`
           : 'Member prayer home. Hardware pairing stays unavailable.';

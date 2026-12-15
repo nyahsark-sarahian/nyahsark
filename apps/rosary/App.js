@@ -95,6 +95,15 @@ export default function App() {
                 accessibilityHint="Open recorded lighting-off device"
               />
             ))}
+            {(view.capabilities || []).map((item) => (
+              <Card
+                key={item.capability_id}
+                title={item.display_name || item.model_code}
+                meta={`${item.model_code || ''} · Pairing: ${String(Boolean(item.pairing_supported))} · lighting: ${String(Boolean(item.lighting_supported))} · offline prayer: ${String(Boolean(item.offline_prayer_supported))} · illuminated: ${String(Boolean(item.illuminated))}`}
+                onPress={() => run(() => shell.openCapability(item.capability_id))}
+                accessibilityHint="Open recorded capability"
+              />
+            ))}
             {view.reminders ? (
               <Card
                 title={view.reminders.enabled ? 'Reminder enabled' : 'Reminder delivery off'}

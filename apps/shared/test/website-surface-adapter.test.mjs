@@ -1900,6 +1900,19 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     assert.doesNotMatch(path, fileBytes);
     assert.equal(Object.values(WEBSITE_SURFACE_PATHS).includes(path), false);
   }
+  for (const path of [
+    '/api/app/artisan/agreements',
+    '/api/app/artisan/earnings',
+    '/api/app/artisan/earnings/item',
+    '/api/app/artisan/templates',
+    '/api/app/artisan/template',
+    '/api/app/artisan/materials',
+    '/api/app/artisan/material',
+    '/api/app/artisan/incidents',
+    '/api/app/artisan/incident'
+  ]) {
+    assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
+  }
   await assert.rejects(client.refuseLeftoverItemPaths(), /0158-0176/);
   assert.equal(fetched(), 0);
 });

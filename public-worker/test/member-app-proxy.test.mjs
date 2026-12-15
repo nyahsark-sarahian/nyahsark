@@ -627,6 +627,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /independent-list/);
   assert.match(artisan, /\/api\/app\/artisan\/independent-agreements/);
   assert.match(artisan, /Separate from employment/);
+  assert.match(artisan, /recognition-consent-form/);
+  assert.match(artisan, /recognition-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/recognitions/);
+  assert.match(artisan, /Ranking stays off/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(market, /\/api\/app\/marketplace\/listing/);
@@ -1611,6 +1615,32 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(independentCatalogPost.status, 200);
+  const recognitionList = await proxyPublicRequest(request('/api/app/artisan/recognitions'), env);
+  assert.equal(recognitionList.status, 200);
+  const recognitionItem = await proxyPublicRequest(
+    request('/api/app/artisan/recognition?recognition_id=artisan-rec-recognize-00000001'),
+    env
+  );
+  assert.equal(recognitionItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?recognition_id=artisan-rec-recognize-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/recognition?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/recognitions?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const recognitionPost = await proxyPublicRequest(request('/api/app/artisan/recognitions', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(recognitionPost.status, 200);
+  const recognitionConsentPost = await proxyPublicRequest(request('/api/app/artisan/recognitions/consent', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(recognitionConsentPost.status, 200);
   const cartControls = await proxyPublicRequest(request('/api/app/cart/controls'), env);
   assert.equal(cartControls.status, 200);
   const cartControlItem = await proxyPublicRequest(

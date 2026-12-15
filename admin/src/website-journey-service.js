@@ -40,6 +40,12 @@ import {
   listArtisanIndependentArrangements
 } from './artisan-independent-selling-service.js';
 import {
+  getArtisanRecognition,
+  listArtisanRecognitions,
+  offerArtisanRecognition,
+  setArtisanRecognitionConsent
+} from './artisan-support-surface-service.js';
+import {
   getCartControl,
   listCartControls,
   quoteCatholicConfiguration,
@@ -2981,6 +2987,102 @@ export async function assignMemberArtisanIndependentCatalog(database, principal,
     classification_changed: false,
     idempotent: assigned.idempotent
   };
+}
+
+function refuseLiveEmail(input) {
+  if (input?.liveEmailSent === true || input?.live_email_sent === true || input?.sendEmail === true) {
+    fail(400, 'Live email stays off');
+  }
+}
+
+function recognitionPayload(row) {
+  return {
+    state: 'ready',
+    recognition_id: row.recognition_id,
+    title: row.title,
+    body_summary: row.body_summary,
+    status: row.status,
+    public_share_consent: row.public_share_consent === true,
+    punitive_comparison: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanRecognitions(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (workspace.state === 'empty') {
+    return {
+      state: 'empty',
+      punitive_comparison: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      items: []
+    };
+  }
+  const listed = await listArtisanRecognitions(
+    database,
+    workspace.participant.participant_id,
+    memberActor(principal),
+    input
+  );
+  const items = (listed.items || []).map(recognitionPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    punitive_comparison: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberArtisanRecognition(database, principal, recognitionId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const wanted = idValue(recognitionId, 'Recognition');
+  const detail = await getArtisanRecognition(database, wanted, memberActor(principal), input);
+  return recognitionPayload(detail);
+}
+
+export async function offerMemberArtisanRecognition(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const created = await offerArtisanRecognition(database, {
+    requestId: requestId(input?.requestId),
+    participantId: idValue(input?.participantId, 'Participant'),
+    title: titleValue(input?.title, 'Title'),
+    bodySummary: bodyValue(input?.bodySummary, 'Body', 400),
+    comparisonRank: input?.comparisonRank ?? input?.comparison_rank,
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent ?? input?.live_email_sent
+  }, memberActor(principal));
+  const detail = await getArtisanRecognition(database, created.recognition_id, memberActor(principal));
+  return {...recognitionPayload(detail), idempotent: created.idempotent};
+}
+
+export async function setMemberArtisanRecognitionConsent(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const updated = await setArtisanRecognitionConsent(database, {
+    requestId: requestId(input?.requestId),
+    recognitionId: idValue(input?.recognitionId, 'Recognition'),
+    publicShareConsent: input?.publicShareConsent ?? input?.public_share_consent,
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent ?? input?.live_email_sent
+  }, memberActor(principal));
+  const detail = await getMemberArtisanRecognition(database, principal, updated.recognition_id);
+  return {...detail, idempotent: updated.idempotent};
 }
 
 export async function respondMemberArtisanAssignment(database, principal, input) {

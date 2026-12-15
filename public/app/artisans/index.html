@@ -435,6 +435,30 @@
       </label>
       <button class="button" type="submit">Assign Catholic catalog</button>
     </form>
+    <section id="recognition-list" class="panel" data-state="empty">
+      <h2>Recognition</h2>
+      <p id="recognition-list-copy" data-surface-copy>No recognition is listed. Ranking stays off. Public share needs consent. Live email stays off.</p>
+    </section>
+    <section id="recognition-history" class="panel" data-state="empty">
+      <h2>Recognition detail</h2>
+      <p id="recognition-history-copy" data-surface-copy>No recognition is open. Ranking stays off. Live email stays off.</p>
+    </section>
+    <form id="recognition-consent-form" class="panel" hidden>
+      <h2>Set public-share consent</h2>
+      <p>The participant or owner records consent. Ranking stays off. Live email stays off. Hebrew/Jewish goods are not invented. Identity verification stays disabled.</p>
+      <label>Recognition
+        <select name="recognition_id" required>
+          <option value="">Choose recognition</option>
+        </select>
+      </label>
+      <label>Public share
+        <select name="public_share_consent">
+          <option value="false">Keep private</option>
+          <option value="true">Allow public share</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Save consent</button>
+    </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>
 </body>

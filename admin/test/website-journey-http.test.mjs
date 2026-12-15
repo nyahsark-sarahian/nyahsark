@@ -1954,6 +1954,112 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(independentDetail.response.status, 200);
   assert.equal(independentDetail.payload.catalog_assigned, true);
   assert.equal((await call(env, '/api/app/artisan/independent-agreement', {token: maker.token})).response.status, 400);
+  const emptyRecognition = await call(env, '/api/app/artisan/recognitions', {token: maker.token});
+  assert.equal(emptyRecognition.response.status, 200);
+  assert.equal(emptyRecognition.payload.state, 'empty');
+  assert.equal(emptyRecognition.payload.punitive_comparison, false);
+  assert.equal(emptyRecognition.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/artisan/recognitions', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-rec-maker',
+      participant_id: profileDetail.payload.participant.participant_id,
+      title: 'Self offered',
+      body_summary: 'Maker cannot offer recognition'
+    }
+  })).response.status, 403);
+  const offeredRecognition = await call(env, '/api/app/artisan/recognitions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-rec-0001',
+      participant_id: profileDetail.payload.participant.participant_id,
+      title: 'HTTP steady progress',
+      body_summary: 'Recognizes consistent practice with support.'
+    }
+  });
+  assert.equal(offeredRecognition.response.status, 201);
+  assert.equal(offeredRecognition.payload.status, 'OFFERED');
+  assert.equal(offeredRecognition.payload.punitive_comparison, false);
+  assert.equal(offeredRecognition.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/artisan/recognitions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-rec-rank',
+      participant_id: profileDetail.payload.participant.participant_id,
+      title: 'Ranked first',
+      body_summary: 'Would rank first',
+      comparison_rank: 1
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-rec-hebr',
+      participant_id: profileDetail.payload.participant.participant_id,
+      title: 'Hebrew goods',
+      body_summary: 'Would invent Hebrew goods',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const listedRecognition = await call(env, '/api/app/artisan/recognitions', {token: maker.token});
+  assert.equal(listedRecognition.response.status, 200);
+  assert.equal(listedRecognition.payload.state, 'ready');
+  assert.equal(listedRecognition.payload.items[0].recognition_id, offeredRecognition.payload.recognition_id);
+  const recognitionDetail = await call(
+    env,
+    `/api/app/artisan/recognition?recognition_id=${offeredRecognition.payload.recognition_id}`,
+    {token: maker.token}
+  );
+  assert.equal(recognitionDetail.response.status, 200);
+  assert.equal(recognitionDetail.payload.title, 'HTTP steady progress');
+  assert.equal((await call(env, '/api/app/artisan/recognition', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-rec-mail',
+      recognition_id: offeredRecognition.payload.recognition_id,
+      public_share_consent: false,
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-rec-c-hebr',
+      recognition_id: offeredRecognition.payload.recognition_id,
+      public_share_consent: false,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const declinedRecognition = await call(env, '/api/app/artisan/recognitions/consent', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-rec-c-0001',
+      recognition_id: offeredRecognition.payload.recognition_id,
+      public_share_consent: false
+    }
+  });
+  assert.equal(declinedRecognition.response.status, 201);
+  assert.equal(declinedRecognition.payload.status, 'DECLINED_PUBLIC');
+  assert.equal(declinedRecognition.payload.public_share_consent, false);
+  const replayedRecognition = await call(env, '/api/app/artisan/recognitions/consent', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-rec-c-0001',
+      recognition_id: offeredRecognition.payload.recognition_id,
+      public_share_consent: false
+    }
+  });
+  assert.equal(replayedRecognition.response.status, 200);
+  assert.equal(replayedRecognition.payload.idempotent, true);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,

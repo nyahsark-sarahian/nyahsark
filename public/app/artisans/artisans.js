@@ -524,6 +524,55 @@ async function openSkillsModule(moduleId) {
   );
 }
 
+async function loadRecognitionList() {
+  const panel = document.getElementById('recognition-list');
+  paintSurface(panel, 'loading', 'Loading recognition…');
+  const listed = await authorizedJson('/api/app/artisan/recognitions');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Recognition could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No recognition is listed. Ranking stays off. Public share needs consent. Live email stays off.'
+      : `${listed.payload.items.map((item) => item.title).join(', ')}. Ranking stays off. Public share needs consent.`
+  );
+  const form = document.getElementById('recognition-consent-form');
+  if (form) {
+    const select = form.elements.namedItem('recognition_id');
+    while (select.options.length > 1) select.remove(1);
+    for (const item of listed.payload.items || []) {
+      const option = document.createElement('option');
+      option.value = item.recognition_id;
+      option.textContent = `${item.title} (${item.status})`;
+      select.append(option);
+    }
+    form.hidden = select.options.length < 2;
+  }
+}
+
+async function openRecognition(recognitionId) {
+  const panel = document.getElementById('recognition-history');
+  paintSurface(panel, 'loading', 'Loading recognition…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/recognition?recognition_id=${encodeURIComponent(recognitionId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Recognition could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title} · ${detail.payload.status}. Ranking stays off. Public share ${detail.payload.public_share_consent ? 'allowed' : 'private'}. Live email stays off.`
+  );
+}
+
 async function loadIndependentList() {
   const panel = document.getElementById('independent-list');
   paintSurface(panel, 'loading', 'Loading independent selling arrangements…');
@@ -772,6 +821,7 @@ async function loadWorkspace() {
   const profileForm = document.getElementById('profile-form');
   const independentForm = document.getElementById('independent-form');
   const independentCatalogForm = document.getElementById('independent-catalog-form');
+  const recognitionConsentForm = document.getElementById('recognition-consent-form');
   if (timeForm) timeForm.hidden = true;
   if (helpForm) helpForm.hidden = true;
   if (scheduleForm) scheduleForm.hidden = true;
@@ -788,6 +838,7 @@ async function loadWorkspace() {
   if (profileForm) profileForm.hidden = true;
   if (independentForm) independentForm.hidden = true;
   if (independentCatalogForm) independentCatalogForm.hidden = true;
+  if (recognitionConsentForm) recognitionConsentForm.hidden = true;
   if (payload.state === 'empty') {
     if (profileForm) profileForm.hidden = false;
     renderJourneyState('empty', 'No private artisan profile is linked yet.', (node) => {
@@ -812,6 +863,7 @@ async function loadWorkspace() {
     await loadSkillsModuleList();
     await loadSkillsProgressList();
     await loadIndependentList();
+    await loadRecognitionList();
     return;
   }
   fillTimeForm(payload.assignments);
@@ -951,6 +1003,7 @@ async function loadWorkspace() {
   }
   await loadSkillsProgressList();
   await loadIndependentList();
+  await loadRecognitionList();
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
@@ -965,6 +1018,7 @@ async function loadWorkspace() {
   if (params.get('module_id')) await openSkillsModule(params.get('module_id'));
   if (params.get('progress_id')) await openSkillsProgress(params.get('progress_id'));
   if (params.get('arrangement_id')) await openIndependent(params.get('arrangement_id'));
+  if (params.get('recognition_id')) await openRecognition(params.get('recognition_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
@@ -1243,6 +1297,32 @@ document.getElementById('independent-form')?.addEventListener('submit', async (e
     form.elements.namedItem('label').value = '';
     await loadWorkspace();
     if (result.arrangement_id) await openIndependent(result.arrangement_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('recognition-consent-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/recognitions/consent', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-rec'),
+        recognition_id: form.elements.namedItem('recognition_id').value,
+        public_share_consent: form.elements.namedItem('public_share_consent').value === 'true'
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('recognition-history'), 'error', result?.error || 'Recognition consent could not be saved.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.recognition_id) await openRecognition(result.recognition_id);
   } finally {
     submit.disabled = false;
   }

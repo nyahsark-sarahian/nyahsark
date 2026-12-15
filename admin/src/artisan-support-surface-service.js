@@ -29,6 +29,59 @@ function requireOwner(actor) {
   return actor.subject;
 }
 
+function requireActor(actor) {
+  if (!actor?.subject) throw new HttpError(401, 'Authentication required');
+  return actor.subject;
+}
+
+function isOwner(actor) {
+  return Boolean(actor?.subject && actor.subject === actor.ownerSubject);
+}
+
+function refuseHebrew(storefrontKey) {
+  if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian' && storefrontKey !== 'UNASSIGNED') {
+    throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+  }
+}
+
+function refuseLiveEmail(input) {
+  if (input?.liveEmailSent === true || input?.live_email_sent === true || input?.sendEmail === true) {
+    invalid('Live email stays off');
+  }
+}
+
+function recognitionRow(row) {
+  return {
+    recognition_id: row.id,
+    participant_id: row.participant_id,
+    title: row.title,
+    body_summary: row.body_summary,
+    public_share_consent: Number(row.public_share_consent) === 1,
+    status: row.status,
+    punitive_comparison: false,
+    comparison_rank: null,
+    live_email_sent: false,
+    faith_scope: row.faith_scope,
+    created_at: Number(row.created_at)
+  };
+}
+
+async function requireRecognitionActor(database, recognitionId, actor) {
+  requireActor(actor);
+  const recognition = await database.prepare(
+    `SELECT r.id, r.participant_id, r.title, r.body_summary, r.public_share_consent, r.status,
+            r.faith_scope, r.created_at, p.account_subject
+     FROM artisan_recognitions r
+     JOIN artisan_participants p ON p.id=r.participant_id
+     WHERE r.id=?`
+  ).bind(recognitionId).first();
+  if (!recognition) throw new HttpError(404, 'Recognition not found');
+  if (!isOwner(actor) && actor.subject !== recognition.account_subject) {
+    throw new HttpError(403, 'Recognition consent is not allowed');
+  }
+  return recognition;
+}
+
 async function priorCommand(database, requestId, requestHash) {
   const prior = await database.prepare(
     'SELECT request_hash,result_json FROM artisan_support_surface_commands WHERE request_id=?'
@@ -286,9 +339,46 @@ export async function setArtisanPortfolioConsent(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listArtisanRecognitions(database, participantId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Recognition is temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (typeof participantId !== 'string' || !ID_PATTERN.test(participantId)) invalid('Participant is invalid');
+  const participant = await database.prepare(
+    'SELECT id,account_subject FROM artisan_participants WHERE id=?'
+  ).bind(participantId).first();
+  if (!participant) throw new HttpError(404, 'Participant not found');
+  if (!isOwner(actor) && actor.subject !== participant.account_subject) {
+    throw new HttpError(403, 'Recognition consent is not allowed');
+  }
+  const listed = await database.prepare(
+    `SELECT id,participant_id,title,body_summary,public_share_consent,status,faith_scope,created_at
+     FROM artisan_recognitions WHERE participant_id=? ORDER BY created_at DESC, id DESC`
+  ).bind(participant.id).all();
+  const items = (listed.results || []).map(recognitionRow);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    punitive_comparison: false,
+    live_email_sent: false,
+    items
+  };
+}
+
+export async function getArtisanRecognition(database, recognitionId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Recognition is temporarily unavailable');
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (typeof recognitionId !== 'string' || !ID_PATTERN.test(recognitionId)) invalid('Recognition is invalid');
+  const recognition = await requireRecognitionActor(database, recognitionId, actor);
+  return recognitionRow(recognition);
+}
+
 export async function offerArtisanRecognition(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Recognition is temporarily unavailable');
   requireOwner(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
   if (typeof input?.participantId !== 'string' || !ID_PATTERN.test(input.participantId)) invalid('Participant is invalid');
   if (input.comparisonRank != null) invalid('Punitive recognition ranking is not allowed');
@@ -312,7 +402,7 @@ export async function offerArtisanRecognition(database, input, actor) {
   const result = {
     recognition_id: recognitionId, participant_id: participant.id, title,
     public_share_consent: false, status: 'OFFERED', punitive_comparison: false,
-    faith_scope: 'CATHOLIC', content_hash: contentHash
+    live_email_sent: false, faith_scope: 'CATHOLIC', content_hash: contentHash
   };
   await database.batch([
     database.prepare(
@@ -330,13 +420,12 @@ export async function offerArtisanRecognition(database, input, actor) {
 
 export async function setArtisanRecognitionConsent(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Recognition consent is temporarily unavailable');
-  requireOwner(actor);
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
   if (typeof input?.recognitionId !== 'string' || !ID_PATTERN.test(input.recognitionId)) invalid('Recognition is invalid');
-  const recognition = await database.prepare(
-    'SELECT id FROM artisan_recognitions WHERE id=?'
-  ).bind(input.recognitionId).first();
-  if (!recognition) throw new HttpError(404, 'Recognition not found');
+  const recognition = await requireRecognitionActor(database, input.recognitionId, actor);
   const publicShare = input.publicShareConsent === true || input.publicShareConsent === 1;
   const status = publicShare ? 'ACCEPTED' : 'DECLINED_PUBLIC';
   const contentHash = await sha256Hex(JSON.stringify({
@@ -352,7 +441,7 @@ export async function setArtisanRecognitionConsent(database, input, actor) {
   const commandId = `artisan-ssc-${(await sha256Hex(`${input.requestId}\nrecconsent`)).slice(0, 32)}`;
   const result = {
     recognition_id: recognition.id, public_share_consent: publicShare, status,
-    faith_scope: 'CATHOLIC', content_hash: contentHash
+    punitive_comparison: false, live_email_sent: false, faith_scope: 'CATHOLIC', content_hash: contentHash
   };
   await database.batch([
     database.prepare(

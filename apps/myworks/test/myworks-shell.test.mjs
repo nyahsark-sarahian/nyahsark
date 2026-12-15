@@ -731,7 +731,12 @@ test('MyWorks events list published parish activities', async () => {
     assert.equal(listed.phase, 'success');
     assert.ok(listed.events.length >= 1);
     assert.equal(listed.dispatch, false);
-    const opened = await shell.openEvent(listed.events[0].event_id);
+    const dated = listed.events.find((item) => item.event_date);
+    assert.equal(dated.event_date, '2026-12-20');
+    assert.equal(dated.start_minute, 600);
+    const opened = await shell.openEvent(dated.event_id);
+    assert.equal(opened.selectedEvent.event_date, '2026-12-20');
+    assert.equal(opened.selectedEvent.start_minute, 600);
     assert.equal(opened.route, 'event');
     assert.equal(opened.selectedEvent.dispatch, false);
     const subscribed = await shell.subscribeEvent(opened.selectedEvent.event_id);

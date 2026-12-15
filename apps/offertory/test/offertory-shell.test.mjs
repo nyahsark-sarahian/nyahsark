@@ -518,7 +518,11 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(unsubscribedPost.selectedPost.subscribed, false);
     assert.equal(unsubscribedPost.selectedPost.live_email, false);
     const eventPost = posts.posts.find((item) => item.post_type === 'EVENT');
+    assert.equal(eventPost.event_date, '2026-12-20');
+    assert.equal(eventPost.start_minute, 600);
     const openedEvent = await shell.openPost(eventPost.post_id);
+    assert.equal(openedEvent.selectedPost.event_date, '2026-12-20');
+    assert.equal(openedEvent.selectedPost.start_minute, 600);
     const canceledEvent = await shell.cancelCalendarEvent(openedEvent.selectedPost.post_id);
     assert.equal(canceledEvent.selectedPost.canceled, true);
     assert.equal(canceledEvent.selectedPost.live_email, false);

@@ -310,7 +310,7 @@ export default function App() {
               <Card
                 key={post.post_id}
                 title={post.title}
-                meta={`${post.body}${post.canceled ? ' · Canceled' : ''}${post.subscribed ? ' · in-app subscribed' : ''}`}
+                meta={`${post.body}${post.event_date ? ` · ${post.event_date}` : ''}${post.start_minute == null ? '' : ` · minute ${post.start_minute}`}${post.canceled ? ' · Canceled' : ''}${post.subscribed ? ' · in-app subscribed' : ''}`}
                 onPress={() => run(() => shell.openPost(post.post_id))}
                 accessibilityHint="Open published announcement"
               />
@@ -342,7 +342,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.selectedPost?.title || 'Announcement'}
-              meta={`${view.selectedPost?.post_type || ''} · ${view.selectedPost?.body || ''} · ${view.selectedPost?.canceled ? 'Canceled' : 'Scheduled'} · email: false`}
+              meta={`${view.selectedPost?.post_type || ''} · ${view.selectedPost?.body || ''}${view.selectedPost?.event_date ? ` · ${view.selectedPost.event_date}` : ''}${view.selectedPost?.start_minute == null ? '' : ` · minute ${view.selectedPost.start_minute}`} · ${view.selectedPost?.canceled ? 'Canceled' : 'Scheduled'}${view.selectedPost?.subscribed ? ' · in-app subscribed' : ''} · email: false`}
             />
             {view.selectedPost?.post_id ? (
               <PrimaryButton

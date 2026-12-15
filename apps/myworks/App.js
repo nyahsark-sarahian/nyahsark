@@ -804,7 +804,7 @@ export default function App() {
               <Card
                 key={item.event_id}
                 title={item.title}
-                meta={`${item.post_type} · ${item.subscribed ? 'in-app subscribed' : 'not subscribed'} · dispatch: false`}
+                meta={`${item.post_type}${item.event_date ? ` · ${item.event_date}` : ''}${item.start_minute == null ? '' : ` · minute ${item.start_minute}`} · ${item.subscribed ? 'in-app subscribed' : 'not subscribed'} · dispatch: false`}
                 onPress={() => run(() => shell.openEvent(item.event_id))}
                 accessibilityHint="Open parish activity"
               />
@@ -821,7 +821,7 @@ export default function App() {
             {view.selectedEvent ? (
               <Card
                 title={view.selectedEvent.title}
-                meta={`${view.selectedEvent.post_type} · ${view.selectedEvent.body || ''} · live email: false`}
+                meta={`${view.selectedEvent.post_type} · ${view.selectedEvent.body || ''}${view.selectedEvent.event_date ? ` · ${view.selectedEvent.event_date}` : ''}${view.selectedEvent.start_minute == null ? '' : ` · minute ${view.selectedEvent.start_minute}`} · live email: false`}
               />
             ) : null}
             {view.selectedEvent?.event_id ? (

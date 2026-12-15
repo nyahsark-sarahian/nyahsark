@@ -365,7 +365,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.reminders?.enabled ? 'Enabled' : 'Delivery off'}
-              meta={`Channel: ${view.reminders?.channel || 'NONE'} · cadence ${view.reminders?.cadence || 'CUSTOM_OFF'} · quiet hours ${view.reminders?.quiet_hours_start ?? 22}–${view.reminders?.quiet_hours_end ?? 6} · guaranteed: false`}
+              meta={`Channel: ${view.reminders?.channel || 'NONE'} · cadence ${view.reminders?.cadence || 'CUSTOM_OFF'}${view.reminders?.local_hour == null ? '' : ` · hour ${view.reminders.local_hour}`}${view.reminders?.timezone ? ` · ${view.reminders.timezone}` : ''}${view.reminders?.quiet_hours_start == null ? '' : ` · quiet hours ${view.reminders.quiet_hours_start}–${view.reminders.quiet_hours_end}`} · guaranteed: false`}
               onPress={view.reminders?.preference_id
                 ? () => run(() => shell.openReminder(view.reminders.preference_id))
                 : undefined}
@@ -394,7 +394,7 @@ export default function App() {
             {view.reminders ? (
               <Card
                 title={view.reminders.enabled ? 'Enabled' : 'Delivery off'}
-                meta={`Channel: ${view.reminders.channel || 'NONE'} · cadence ${view.reminders.cadence || 'CUSTOM_OFF'} · guaranteed: false`}
+                meta={`Channel: ${view.reminders.channel || 'NONE'} · cadence ${view.reminders.cadence || 'CUSTOM_OFF'}${view.reminders.local_hour == null ? '' : ` · hour ${view.reminders.local_hour}`}${view.reminders.timezone ? ` · ${view.reminders.timezone}` : ''}${view.reminders.quiet_hours_start == null ? '' : ` · quiet hours ${view.reminders.quiet_hours_start}–${view.reminders.quiet_hours_end}`} · guaranteed: false`}
               />
             ) : null}
             {view.reminders?.preference_id ? (

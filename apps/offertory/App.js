@@ -160,7 +160,7 @@ export default function App() {
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"
-                meta={`${view.confirmation.donor_reference} · charged: false · email: false`}
+                meta={`${view.confirmation.donor_reference}${view.confirmation.amount_cents == null ? '' : ` · ${(Number(view.confirmation.amount_cents) / 100).toFixed(2)} ${view.confirmation.currency_code || 'USD'}`} · charged: false · email: false`}
                 onPress={() => run(() => shell.openConfirmation(view.confirmation.donor_reference))}
                 accessibilityHint="Open last in-app confirmation"
               />
@@ -1002,7 +1002,7 @@ export default function App() {
               <Card
                 key={item.case_id}
                 title={item.category}
-                meta={`${item.state} · card on file: false · email: false`}
+                meta={`${item.state}${item.summary ? ` · ${item.summary}` : ''} · card on file: false · email: false`}
                 onPress={() => run(() => shell.openSupportCase(item.case_id))}
                 accessibilityHint="Open donor support case"
               />
@@ -1019,7 +1019,7 @@ export default function App() {
             {view.selectedSupport ? (
               <Card
                 title={view.selectedSupport.category}
-                meta={`${view.selectedSupport.state} · human: true · card on file: false · charged: false`}
+                meta={`${view.selectedSupport.state}${view.selectedSupport.summary ? ` · ${view.selectedSupport.summary}` : ''} · human: true · card on file: false · charged: false`}
               />
             ) : null}
             {view.selectedSupport?.case_id ? (

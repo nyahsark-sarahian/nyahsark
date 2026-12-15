@@ -78,7 +78,7 @@ export default function App() {
               <Card
                 key={item.request_id}
                 title={item.status}
-                meta={`${item.category_id || 'Request'} · ${item.summary} · public directory: false`}
+                meta={`${item.category_id || 'Request'}${item.created_at == null ? '' : ` · ${item.created_at}`} · ${item.summary} · public directory: false`}
                 onPress={() => run(() => shell.openRequestDetail(item.request_id))}
                 accessibilityHint="Open assistance request"
               />
@@ -311,7 +311,7 @@ export default function App() {
             {view.selected?.request_id ? (
               <Card
                 title={view.selected.status}
-                meta={`${view.selected.summary || ''} · contact: ${view.selected.preferred_contact || 'IN_APP'} · public directory: false · live email: false`}
+                meta={`${view.selected.category_id || ''}${view.selected.created_at == null ? '' : ` · ${view.selected.created_at}`} · ${view.selected.summary || ''} · for self: ${String(view.selected.for_self !== false)} · contact: ${view.selected.preferred_contact || 'IN_APP'} · public directory: false · live email: false`}
               />
             ) : null}
             {(view.selected?.assignments || []).map((item) => (

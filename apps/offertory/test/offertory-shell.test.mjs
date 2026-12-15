@@ -565,6 +565,8 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(confirmation.confirmation.anonymous_identifier, confirmation.confirmation.donor_reference);
     assert.ok(confirmation.confirmationFundName);
     assert.equal(confirmation.canOpenLastConfirmation, true);
+    assert.equal(confirmation.confirmation.amount_cents, 2500);
+    assert.equal(confirmation.confirmation.currency_code, 'USD');
     const giveAgain = shell.backToGive();
     assert.equal(giveAgain.route, 'give');
     const lastFromDirectory = shell.backToDirectory();
@@ -1171,6 +1173,11 @@ test('Offertory resources and preferences GET existing parish records', async ()
     assert.equal(openedCase.selectedSupport.hosted_charge, false);
     assert.equal(openedCase.selectedSupport.live_email, false);
     assert.equal(openedCase.selectedSupport.human_handling, true);
+    assert.equal(openedCase.selectedSupport.summary, 'Need a copy of the last uncharged confirmation.');
+    const listedSupport = await shell.openSupport();
+    const savedSupport = listedSupport.supportCases.find((item) => item.case_id === openedCase.selectedSupport.case_id);
+    assert.equal(savedSupport.summary, 'Need a copy of the last uncharged confirmation.');
+    assert.equal(savedSupport.state, 'OPEN');
     const reloadedCase = await shell.openSupportCase(openedCase.selectedSupport.case_id);
     assert.equal(reloadedCase.selectedSupport.case_id, openedCase.selectedSupport.case_id);
     assert.equal(reloadedCase.selectedSupport.automated_resolution, false);

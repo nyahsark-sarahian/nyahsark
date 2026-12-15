@@ -296,6 +296,10 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(submitted.selected.request_id, submitted.requests[0].request_id);
     assert.equal(submitted.requests[0].status, 'SUBMITTED');
     assert.equal(submitted.selected.public_directory, false);
+    assert.equal(submitted.selected.category_id, home.categories[0].category_id);
+    assert.equal(submitted.selected.summary, 'Homebound Communion when a minister is available.');
+    assert.equal(submitted.selected.for_self, true);
+    assert.equal(typeof submitted.requests[0].created_at, 'number');
     assert.equal(submitted.live_email, false);
     const emptyDetail = await shell.openRequestDetail('');
     assert.equal(emptyDetail.route, 'request-detail');
@@ -305,6 +309,9 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(detail.route, 'request-detail');
     assert.equal(detail.phase, 'success');
     assert.equal(detail.selected.public_directory, false);
+    assert.equal(detail.selected.category_id, home.categories[0].category_id);
+    assert.equal(detail.selected.created_at, submitted.requests[0].created_at);
+    assert.equal(detail.selected.for_self, true);
     const corrected = await shell.correctContact(submitted.selected.request_id);
     assert.equal(corrected.route, 'request-detail');
     assert.equal(corrected.selected.preferred_contact, 'IN_APP');

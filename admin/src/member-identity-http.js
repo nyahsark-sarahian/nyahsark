@@ -177,6 +177,17 @@ import {
   reserveMemberCatholicSharedStock,
   runMemberStorefrontReconciliation,
   seedMemberCatholicSharedSku,
+  getMemberPrivacyPreferences,
+  getMemberPrivacyAccessibility,
+  setMemberPrivacyPreferences,
+  revokeMemberPrivacyPreferences,
+  getMemberOpsHealthStatus,
+  recordMemberOpsHealthSnapshot,
+  recordMemberOpsHealthAlert,
+  listMemberOpsHealthAlerts,
+  getMemberOpsHealthAlert,
+  recordMemberRollbackSmoke,
+  getMemberRollbackSmoke,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   rsvpMemberFamilyReunion,
@@ -904,6 +915,14 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/controls/event',
   '/api/app/cart/controls/recovery',
   '/api/app/cart/controls/reconcile',
+  '/api/app/privacy/preferences',
+  '/api/app/privacy/preferences/revoke',
+  '/api/app/privacy/accessibility',
+  '/api/app/ops-health/status',
+  '/api/app/ops-health/snapshots',
+  '/api/app/ops-health/alerts',
+  '/api/app/ops-health/alert',
+  '/api/app/ops-health/rollback-smoke',
   '/api/app/catalog',
   '/api/app/catalog/item',
   '/api/app/checkouts',
@@ -1518,6 +1537,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cart/quote',
   '/api/app/cart/lines',
   '/api/app/cart/controls/item',
+  '/api/app/ops-health/alert',
   '/api/app/artisan/submission',
   '/api/app/artisan/assignment',
   '/api/app/artisan/assignments',
@@ -3649,6 +3669,133 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront,
       livePaymentExecuted: body.live_payment_executed,
       liveRefundExecuted: body.live_refund_executed
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/privacy/preferences') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberPrivacyPreferences(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/privacy/accessibility') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(getMemberPrivacyAccessibility(principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/privacy/preferences') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await setMemberPrivacyPreferences(env.DB, principal, {
+      requestId: body.request_id,
+      marketingOptIn: body.marketing_opt_in,
+      directoryOptIn: body.directory_opt_in,
+      reducedMotionPref: body.reduced_motion_pref,
+      lastStorefrontPreference: body.last_storefront_preference,
+      skipSelector: body.skip_selector,
+      religion: body.religion,
+      faith: body.faith,
+      denomination: body.denomination,
+      religiousAffiliation: body.religious_affiliation,
+      religious_affiliation: body.religious_affiliation,
+      liveEmailSent: body.live_email_sent,
+      photo: body.photo,
+      image: body.image,
+      file: body.file,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/privacy/preferences/revoke') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await revokeMemberPrivacyPreferences(env.DB, principal, {
+      requestId: body.request_id,
+      liveEmailSent: body.live_email_sent,
+      skipSelector: body.skip_selector,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ops-health/status') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberOpsHealthStatus(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ops-health/snapshots') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberOpsHealthSnapshot(env.DB, principal, {
+      requestId: body.request_id,
+      status: body.status,
+      summary: body.summary,
+      liveDeployExecuted: body.live_deploy_executed,
+      liveEmailSent: body.live_email_sent,
+      livePaymentExecuted: body.live_payment_executed,
+      catholicOnlyRoot: body.catholic_only_root,
+      religiousProfiling: body.religious_profiling,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ops-health/alerts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberOpsHealthAlerts(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ops-health/alert') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberOpsHealthAlert(
+      env.DB,
+      principal,
+      url.searchParams.get('alert_id')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ops-health/alerts') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberOpsHealthAlert(env.DB, principal, {
+      requestId: body.request_id,
+      kind: body.kind,
+      summary: body.summary,
+      liveEmailSent: body.live_email_sent,
+      liveDeployExecuted: body.live_deploy_executed,
+      religiousProfiling: body.religious_profiling,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ops-health/rollback-smoke') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberRollbackSmoke(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/ops-health/rollback-smoke') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberRollbackSmoke(env.DB, principal, {
+      requestId: body.request_id,
+      summary: body.summary,
+      catholicOnlyRoot: body.catholic_only_root,
+      liveDeployExecuted: body.live_deploy_executed,
+      liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'

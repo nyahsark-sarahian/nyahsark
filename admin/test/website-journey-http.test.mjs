@@ -14450,3 +14450,147 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.match(ownerSession.payload.account_subject, /^[A-Za-z0-9]/);
   assert.equal(contribSession.payload.state, 'empty');
 });
+
+test('COM-31 privacy preferences and production health stay unprofiled over HTTP', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'http-priv-buyer', role: 'BUYER', prefix: 'http-priv'});
+  const maker = await readyMember(env, ownerToken, {handle: 'http-priv-maker', role: 'MAKER', prefix: 'http-pmak'});
+
+  const vacant = await call(env, '/api/app/privacy/preferences', {token: buyer.token});
+  assert.equal(vacant.response.status, 200);
+  assert.equal(vacant.payload.state, 'empty');
+  assert.equal(vacant.payload.marketing_opt_in, false);
+  assert.equal(vacant.payload.skip_selector, false);
+  assert.equal(vacant.payload.never_skips_root, true);
+  assert.equal(vacant.payload.religious_profile, false);
+  assert.equal(vacant.payload.account_subject, undefined);
+
+  const access = await call(env, '/api/app/privacy/accessibility', {token: buyer.token});
+  assert.equal(access.response.status, 200);
+  assert.equal(access.payload.skip_link, true);
+  assert.equal(access.payload.never_skips_root, true);
+  assert.equal(access.payload.religious_profiling, false);
+
+  assert.equal((await call(env, '/api/app/privacy/preferences', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-priv-hebrew-00001', storefront_key: 'HEBREW_JEWISH', marketing_opt_in: false}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/privacy/preferences', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-priv-religion-0001', religion: 'Catholic'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/privacy/preferences', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-priv-skip-00000001', skip_selector: true}
+  })).response.status, 400);
+
+  const saved = await call(env, '/api/app/privacy/preferences', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-priv-set-00000001',
+      marketing_opt_in: true,
+      reduced_motion_pref: true,
+      last_storefront_preference: 'CATHOLIC_CHRISTIAN'
+    }
+  });
+  assert.equal(saved.response.status, 201);
+  assert.equal(saved.payload.marketing_opt_in, true);
+  assert.equal(saved.payload.last_storefront_preference, 'CATHOLIC_CHRISTIAN');
+  assert.equal(saved.payload.never_skips_root, true);
+
+  const replay = await call(env, '/api/app/privacy/preferences', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-priv-set-00000001',
+      marketing_opt_in: true,
+      reduced_motion_pref: true,
+      last_storefront_preference: 'CATHOLIC_CHRISTIAN'
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(replay.payload.idempotent, true);
+
+  const revoked = await call(env, '/api/app/privacy/preferences/revoke', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-priv-revoke-00001'}
+  });
+  assert.equal(revoked.response.status, 201);
+  assert.equal(revoked.payload.marketing_opt_in, false);
+  assert.equal(revoked.payload.last_storefront_preference, null);
+
+  const makerPrivacy = await call(env, '/api/app/privacy/preferences', {token: maker.token});
+  assert.equal(makerPrivacy.response.status, 200);
+
+  const health = await call(env, '/api/app/ops-health/status', {token: buyer.token});
+  assert.equal(health.response.status, 200);
+  assert.equal(health.payload.can_record, false);
+  assert.equal(health.payload.religious_profiling, false);
+  assert.equal(health.payload.dual_entry_retained, true);
+
+  assert.equal((await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-ops-buyer-snap-01', status: 'HEALTHY', summary: 'Buyer cannot record snapshots.'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/ops-health/alerts', {token: buyer.token})).response.status, 403);
+
+  const snapshot = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ops-snap-00000001',
+      status: 'ROLLBACK_READY',
+      summary: 'Sandbox health recorded without religious profiling.'
+    }
+  });
+  assert.equal(snapshot.response.status, 201);
+  assert.equal(snapshot.payload.live_deploy_executed, false);
+  assert.equal(snapshot.payload.catholic_only_root, false);
+
+  const alert = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ops-alert-0000001',
+      kind: 'ISOLATION',
+      summary: 'Unauthorized cross-store access is refused.'
+    }
+  });
+  assert.equal(alert.response.status, 201);
+  const opened = await call(env, `/api/app/ops-health/alert?alert_id=${alert.payload.alert_id}`, {token: ownerToken});
+  assert.equal(opened.response.status, 200);
+  assert.equal((await call(env, '/api/app/ops-health/alert?alert_id=chalert-missing-00000001', {token: ownerToken})).response.status, 404);
+
+  const smoke = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ops-smoke-0000001',
+      summary: 'Dual-entry rollback smoke retains both choices.'
+    }
+  });
+  assert.equal(smoke.response.status, 201);
+  assert.equal(smoke.payload.dual_entry_retained, true);
+  assert.equal(smoke.payload.catholic_only_root, false);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ops-smoke-root-0001',
+      catholic_only_root: true,
+      summary: 'Catholic-only root is refused.'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/privacy/preferences?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-priv-extra-000001', marketing_opt_in: false}
+  })).response.status, 404);
+});

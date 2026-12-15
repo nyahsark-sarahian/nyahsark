@@ -51,6 +51,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | FamilyTies media + occasion notices | `GET\|POST /api/app/family/media`, `GET /api/app/family/media/item`, `GET\|POST /api/app/family/occasions`, `GET /api/app/family/occasions/item` | LOCAL_TESTED (0173) |
 | Inclusive Artisan independent selling | `GET\|POST /api/app/artisan/independent-agreements`, `GET /api/app/artisan/independent-agreement`, `POST /api/app/artisan/independent-agreements/catalog` | LOCAL_TESTED (0174) |
 | COM-30 Catholic cart/stock/reconciliation | `GET\|POST /api/app/cart/controls`, `GET /api/app/cart/controls/item`, `POST /api/app/cart/controls/reserve`, `POST /api/app/cart/controls/quote`, `POST /api/app/cart/controls/event`, `POST /api/app/cart/controls/recovery`, `POST /api/app/cart/controls/reconcile` | LOCAL_TESTED (0175) |
+| COM-31 privacy/accessibility/production health | `GET\|POST /api/app/privacy/preferences`, `POST /api/app/privacy/preferences/revoke`, `GET /api/app/privacy/accessibility`, `GET /api/app/ops-health/status`, `POST /api/app/ops-health/snapshots`, `GET\|POST /api/app/ops-health/alerts`, `GET /api/app/ops-health/alert`, `GET\|POST /api/app/ops-health/rollback-smoke` | LOCAL_TESTED (0176) |
 | Inclusive Artisan member recognition | `GET\|POST /api/app/artisan/recognitions`, `GET /api/app/artisan/recognition`, `POST /api/app/artisan/recognitions/consent` | LOCAL_TESTED (0109 map) |
 | Inclusive Artisan member portfolio | `GET\|POST /api/app/artisan/portfolio`, `GET /api/app/artisan/portfolio/item`, `POST /api/app/artisan/portfolio/consent` | LOCAL_TESTED (0109 map) |
 
@@ -214,6 +215,15 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - Provider `TIMEOUT`/`DUPLICATE` replay; `COMMIT` after `CANCELLATION` → 409 out-of-order
 - `FAILED_SHIPMENT` records no invented tracking; cancellation releases reserved units
 - Per-store `POST /api/app/cart/controls/reconcile`: Catholic BALANCED against reserved units; Hebrew empty with `hebrew_goods_invented:false`
+
+### COM-31 privacy/accessibility/production health (0176)
+
+- Member `GET|POST /api/app/privacy/preferences` — marketing/directory default off; last-store `CATHOLIC_CHRISTIAN` or null; never skips `/`
+- `skip_selector` true, `religion`, live email, or Hebrew storefront_key → 400/403
+- Member `POST /api/app/privacy/preferences/revoke` clears marketing, directory, and last-store
+- `GET /api/app/privacy/accessibility` records skip-link, keyboard, reduced-motion, RTL/bidi, and no-JS choice flags
+- `GET /api/app/ops-health/status` is minimized; `religious_profiling:false`; buyer `can_record:false`
+- Owner `POST /api/app/ops-health/snapshots|alerts|rollback-smoke`; rollback retains dual entry and refuses Catholic-only root; live deploy/email/pay stay off
 
 ## Fixture package for Codex
 

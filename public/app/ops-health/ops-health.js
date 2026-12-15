@@ -1,0 +1,134 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+
+async function openAlert(alertId) {
+  const panel = document.getElementById('alert-detail');
+  paintSurface(panel, 'loading', 'Loading alert…');
+  const {response, payload} = await authorizedJson(
+    `/api/app/ops-health/alert?alert_id=${encodeURIComponent(alertId)}`
+  );
+  if (!requireSession(response, payload)) return;
+  if (!response.ok) {
+    paintSurface(panel, 'error', payload?.error || 'Health alert could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${payload.kind}: ${payload.summary}. Religious profiling ${payload.religious_profiling}. Live email ${payload.live_email_sent}.`
+  );
+}
+
+async function loadWorkspace() {
+  renderJourneyState('loading', 'Loading production health…');
+  const status = await authorizedJson('/api/app/ops-health/status');
+  if (!requireSession(status.response, status.payload)) return;
+  if (!status.response.ok) {
+    renderJourneyState('error', status.payload?.error || 'Production health could not be loaded.');
+    return;
+  }
+  const healthPanel = document.getElementById('health-status');
+  paintSurface(
+    healthPanel,
+    'ready',
+    `${status.payload.status}${status.payload.recorded ? ' recorded' : ' default'}. Dual entry retained. Catholic-only root ${status.payload.catholic_only_root}. Religious profiling ${status.payload.religious_profiling}. Live deploy ${status.payload.live_deploy_executed}.`
+  );
+  const canRecord = status.payload.can_record === true;
+  for (const id of ['snapshot-form', 'alert-form', 'rollback-form', 'alert-list']) {
+    const node = document.getElementById(id);
+    if (node) node.hidden = !canRecord;
+  }
+  if (canRecord) {
+    const listed = await authorizedJson('/api/app/ops-health/alerts');
+    if (!requireSession(listed.response, listed.payload)) return;
+    const list = document.getElementById('alert-items');
+    if (list) {
+      list.replaceChildren();
+      for (const item of listed.payload.items || []) {
+        const row = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button light';
+        button.textContent = `${item.kind}: ${item.summary}`;
+        button.addEventListener('click', () => openAlert(item.alert_id));
+        row.append(button);
+        list.append(row);
+      }
+    }
+    const smoke = await authorizedJson('/api/app/ops-health/rollback-smoke');
+    if (!requireSession(smoke.response, smoke.payload)) return;
+    const smokePanel = document.getElementById('rollback-result');
+    paintSurface(
+      smokePanel,
+      smoke.payload.state === 'empty' ? 'empty' : 'ready',
+      smoke.payload.state === 'empty'
+        ? 'No rollback smoke is recorded. Dual entry is retained.'
+        : `${smoke.payload.summary} Dual entry ${smoke.payload.dual_entry_retained}. Catholic-only root ${smoke.payload.catholic_only_root}. Live deploy ${smoke.payload.live_deploy_executed}.`
+    );
+  }
+  renderJourneyState('ready', 'Production health is ready. Religious profiling stays off.');
+}
+
+const snapshotForm = document.getElementById('snapshot-form');
+if (snapshotForm) {
+  snapshotForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const {response, payload} = await authorizedJson('/api/app/ops-health/snapshots', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('ops-snap'),
+        status: snapshotForm.status.value,
+        summary: snapshotForm.summary.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'Snapshot could not be recorded.');
+      return;
+    }
+    await loadWorkspace();
+  });
+}
+
+const alertForm = document.getElementById('alert-form');
+if (alertForm) {
+  alertForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const {response, payload} = await authorizedJson('/api/app/ops-health/alerts', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('ops-alert'),
+        kind: alertForm.kind.value,
+        summary: alertForm.summary.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'Alert could not be recorded.');
+      return;
+    }
+    await loadWorkspace();
+    if (payload.alert_id) await openAlert(payload.alert_id);
+  });
+}
+
+const rollbackForm = document.getElementById('rollback-form');
+if (rollbackForm) {
+  rollbackForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const {response, payload} = await authorizedJson('/api/app/ops-health/rollback-smoke', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('ops-rollback'),
+        summary: rollbackForm.summary.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      renderJourneyState('error', payload?.error || 'Rollback smoke could not be recorded.');
+      return;
+    }
+    await loadWorkspace();
+  });
+}
+
+loadWorkspace();

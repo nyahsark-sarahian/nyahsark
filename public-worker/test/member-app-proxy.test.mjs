@@ -369,13 +369,30 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/language-preservation/language-preservation.js', import.meta.url), 'utf8');
   const orders = readFileSync(new URL('../../public/app/orders/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/orders/orders.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages + vocationPages + adorationPages + facilitiesPages + manuscriptPages + languagePreservePages + orders;
+  const privacy = readFileSync(new URL('../../public/app/privacy/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/privacy/privacy.js', import.meta.url), 'utf8');
+  const opsHealth = readFileSync(new URL('../../public/app/ops-health/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/ops-health/ops-health.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages + vocationPages + adorationPages + facilitiesPages + manuscriptPages + languagePreservePages + orders + privacy + opsHealth;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
   assert.match(html, /data-app-state="ready"/);
   assert.match(html, /id="sign-in-form"/);
   assert.match(html, /href="\/app\/orders"/);
+  assert.match(html, /href="\/app\/privacy"/);
+  assert.match(html, /href="\/app\/ops-health"/);
+  assert.match(privacy, /\/api\/app\/privacy\/preferences/);
+  assert.match(privacy, /\/api\/app\/privacy\/accessibility/);
+  assert.match(privacy, /\/api\/app\/privacy\/preferences\/revoke/);
+  assert.match(privacy, /never skips \//);
+  assert.match(privacy, /Faith is never inferred/);
+  assert.match(opsHealth, /\/api\/app\/ops-health\/status/);
+  assert.match(opsHealth, /\/api\/app\/ops-health\/snapshots/);
+  assert.match(opsHealth, /\/api\/app\/ops-health\/alerts/);
+  assert.match(opsHealth, /\/api\/app\/ops-health\/rollback-smoke/);
+  assert.match(opsHealth, /Religious profiling stays off/);
+  assert.match(opsHealth, /dual entry/);
   assert.match(js, /\/api\/app\/home/);
   assert.match(js, /\/api\/app\/session/);
   assert.match(orders, /\/api\/app\/orders\/item/);
@@ -1254,7 +1271,9 @@ test('member listing, folder, and submission searches fail closed except exact T
         '/api/app/formation-journal/progress', '/api/app/formation-journal/status',
         '/api/app/formation-journal/checkins', '/api/app/formation-journal/reading',
         '/api/app/cart/controls', '/api/app/cart/controls/reserve', '/api/app/cart/controls/quote',
-        '/api/app/cart/controls/event', '/api/app/cart/controls/recovery', '/api/app/cart/controls/reconcile']
+        '/api/app/cart/controls/event', '/api/app/cart/controls/recovery', '/api/app/cart/controls/reconcile',
+        '/api/app/privacy/preferences', '/api/app/privacy/preferences/revoke',
+        '/api/app/ops-health/snapshots', '/api/app/ops-health/alerts', '/api/app/ops-health/rollback-smoke']
         .includes(new URL(req.url).pathname);
     return Response.json({ok: true}, {
       headers: scopedContractorApplication
@@ -1721,6 +1740,56 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(cartReconcilePost.status, 200);
+  const privacyGet = await proxyPublicRequest(request('/api/app/privacy/preferences'), env);
+  assert.equal(privacyGet.status, 200);
+  const privacyAccess = await proxyPublicRequest(request('/api/app/privacy/accessibility'), env);
+  assert.equal(privacyAccess.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/privacy/preferences?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const privacyPost = await proxyPublicRequest(request('/api/app/privacy/preferences', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(privacyPost.status, 200);
+  const privacyRevoke = await proxyPublicRequest(request('/api/app/privacy/preferences/revoke', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(privacyRevoke.status, 200);
+  const opsStatus = await proxyPublicRequest(request('/api/app/ops-health/status'), env);
+  assert.equal(opsStatus.status, 200);
+  const opsAlerts = await proxyPublicRequest(request('/api/app/ops-health/alerts'), env);
+  assert.equal(opsAlerts.status, 200);
+  const opsAlert = await proxyPublicRequest(
+    request('/api/app/ops-health/alert?alert_id=chalert-alert-000000000001'),
+    env
+  );
+  assert.equal(opsAlert.status, 200);
+  assert.equal(new URL(observed.url).search, '?alert_id=chalert-alert-000000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ops-health/alert?foo=1'), env)).status, 404);
+  const opsSnapshotPost = await proxyPublicRequest(request('/api/app/ops-health/snapshots', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(opsSnapshotPost.status, 200);
+  const opsAlertPost = await proxyPublicRequest(request('/api/app/ops-health/alerts', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(opsAlertPost.status, 200);
+  const opsRollbackPost = await proxyPublicRequest(request('/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(opsRollbackPost.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/applications?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

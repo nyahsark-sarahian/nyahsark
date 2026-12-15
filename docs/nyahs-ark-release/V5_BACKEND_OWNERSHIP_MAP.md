@@ -58,6 +58,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0173 | FamilyTies media metadata + in-app occasion notices | `family-media` 1/1 |
 | 0174 | Inclusive Artisan independent selling | `artisan-independent-selling` 1/1 |
 | 0175 | COM-30 Catholic cart/stock/reconciliation | `storefront-cart-control` 1/1 |
+| 0176 | COM-31 privacy/accessibility/production health | `storefront-privacy-health` 1/1 |
 | 0109 map | Inclusive Artisan member recognition | `artisan-recognition` 1/1 |
 | 0109 map | Inclusive Artisan member portfolio | `artisan-portfolio` 1/1 |
 

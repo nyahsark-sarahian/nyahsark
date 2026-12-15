@@ -60,6 +60,19 @@ import {
   seedCatholicSharedSku
 } from './storefront-cart-control-service.js';
 import {
+  accessibilityContract,
+  getHealthAlert,
+  getHealthStatus,
+  getPrivacyPreferences,
+  getRollbackSmoke,
+  listHealthAlerts,
+  recordHealthAlert,
+  recordHealthSnapshot,
+  recordRollbackSmoke,
+  revokePrivacyPreferences,
+  setPrivacyPreferences
+} from './storefront-privacy-health-service.js';
+import {
   addArtisanSkillsModule,
   enrollArtisanSkillsParticipant,
   publishArtisanSkillsProgram,
@@ -2786,6 +2799,123 @@ export async function runMemberStorefrontReconciliation(database, principal, inp
     livePaymentExecuted: input?.livePaymentExecuted,
     liveRefundExecuted: input?.liveRefundExecuted
   }, memberActor(principal));
+}
+
+export async function getMemberPrivacyPreferences(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:home:read');
+  return getPrivacyPreferences(database, memberActor(principal));
+}
+
+export function getMemberPrivacyAccessibility(principal) {
+  readyPrincipal(principal, 'app:home:read');
+  return accessibilityContract();
+}
+
+export async function setMemberPrivacyPreferences(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:home:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  return setPrivacyPreferences(database, {
+    requestId: requestId(input?.requestId),
+    marketingOptIn: input?.marketingOptIn,
+    directoryOptIn: input?.directoryOptIn,
+    reducedMotionPref: input?.reducedMotionPref,
+    lastStorefrontPreference: input?.lastStorefrontPreference,
+    skipSelector: input?.skipSelector,
+    religion: input?.religion,
+    faith: input?.faith,
+    denomination: input?.denomination,
+    religiousAffiliation: input?.religiousAffiliation,
+    religious_affiliation: input?.religious_affiliation,
+    liveEmailSent: input?.liveEmailSent,
+    photo: input?.photo,
+    image: input?.image,
+    file: input?.file,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+}
+
+export async function revokeMemberPrivacyPreferences(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:home:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  return revokePrivacyPreferences(database, {
+    requestId: requestId(input?.requestId),
+    liveEmailSent: input?.liveEmailSent,
+    skipSelector: input?.skipSelector,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+}
+
+export async function getMemberOpsHealthStatus(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:home:read');
+  return getHealthStatus(database, memberActor(principal));
+}
+
+export async function recordMemberOpsHealthSnapshot(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:home:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  return recordHealthSnapshot(database, {
+    requestId: requestId(input?.requestId),
+    status: input?.status,
+    summary: input?.summary,
+    liveDeployExecuted: input?.liveDeployExecuted,
+    liveEmailSent: input?.liveEmailSent,
+    livePaymentExecuted: input?.livePaymentExecuted,
+    catholicOnlyRoot: input?.catholicOnlyRoot,
+    religiousProfiling: input?.religiousProfiling,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+}
+
+export async function recordMemberOpsHealthAlert(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:home:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  return recordHealthAlert(database, {
+    requestId: requestId(input?.requestId),
+    kind: input?.kind,
+    summary: input?.summary,
+    liveEmailSent: input?.liveEmailSent,
+    liveDeployExecuted: input?.liveDeployExecuted,
+    religiousProfiling: input?.religiousProfiling,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+}
+
+export async function listMemberOpsHealthAlerts(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:home:read');
+  return listHealthAlerts(database, memberActor(principal));
+}
+
+export async function getMemberOpsHealthAlert(database, principal, alertId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:home:read');
+  return getHealthAlert(database, idValue(alertId, 'Alert'), memberActor(principal));
+}
+
+export async function recordMemberRollbackSmoke(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:home:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  return recordRollbackSmoke(database, {
+    requestId: requestId(input?.requestId),
+    summary: input?.summary,
+    catholicOnlyRoot: input?.catholicOnlyRoot,
+    liveDeployExecuted: input?.liveDeployExecuted,
+    liveEmailSent: input?.liveEmailSent,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+}
+
+export async function getMemberRollbackSmoke(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:home:read');
+  return getRollbackSmoke(database, memberActor(principal));
 }
 
 export async function getMemberArtisanProfile(database, principal) {
@@ -6420,6 +6550,10 @@ export function memberJourneyCards(principal) {
   const cards = [];
   const roles = principal?.roles || [];
   const owner = roles.includes('OWNER_SUPERADMIN');
+  cards.push({href: '/app/privacy', title: 'Privacy and accessibility', permission: 'app:home:read'});
+  if (owner) {
+    cards.push({href: '/app/ops-health', title: 'Production health', permission: 'app:home:read'});
+  }
   if (owner || roles.includes('BUYER')) {
     cards.push({href: '/app/cart', title: 'Catholic cart', permission: 'app:cart:read'});
     cards.push({href: '/app/orders', title: 'Catholic orders', permission: 'app:cart:read'});

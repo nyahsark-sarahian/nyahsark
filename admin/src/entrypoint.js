@@ -166,6 +166,7 @@ import snapshotShipmentSchema from '../migrations/0172_commerce_snapshot_order_s
 import familyMediaSchema from '../migrations/0173_family_media_metadata.sql';
 import artisanIndependentSellingSchema from '../migrations/0174_artisan_independent_selling.sql';
 import commerceCartControlSchema from '../migrations/0175_commerce_cart_stock_reconciliation.sql';
+import commercePrivacyHealthSchema from '../migrations/0176_commerce_privacy_health.sql';
 import {handleMemberAppRequest} from './member-identity-http.js';
 import {memberAppEnvironment} from './member-managed-auth.js';
 import {expireAbandonedStorefrontCarts} from './storefront-cart-retention-service.js';
@@ -1416,7 +1417,8 @@ async function ready(env) {
         snapshotShipmentSchema,
         familyMediaSchema,
         artisanIndependentSellingSchema,
-        commerceCartControlSchema
+        commerceCartControlSchema,
+        commercePrivacyHealthSchema
       );
       await ensureAdminPasswordResetSchema(env.DB, adminPasswordResetSchema, schemaReadinessProof);
       const calibration = calibrationMode(env);

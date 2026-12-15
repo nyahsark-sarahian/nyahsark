@@ -501,6 +501,14 @@ function publicRoute(pathname, method) {
       '/api/app/cart/controls/event': ['POST'],
       '/api/app/cart/controls/recovery': ['POST'],
       '/api/app/cart/controls/reconcile': ['POST'],
+      '/api/app/privacy/preferences': ['GET', 'POST'],
+      '/api/app/privacy/preferences/revoke': ['POST'],
+      '/api/app/privacy/accessibility': ['GET'],
+      '/api/app/ops-health/status': ['GET'],
+      '/api/app/ops-health/snapshots': ['POST'],
+      '/api/app/ops-health/alerts': ['GET', 'POST'],
+      '/api/app/ops-health/alert': ['GET'],
+      '/api/app/ops-health/rollback-smoke': ['GET', 'POST'],
       '/api/app/catalog': ['GET'],
       '/api/app/catalog/item': ['GET'],
       '/api/app/checkouts': ['GET'],
@@ -1141,7 +1149,12 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/cart/controls/quote'
           || pathname === '/api/app/cart/controls/event'
           || pathname === '/api/app/cart/controls/recovery'
-          || pathname === '/api/app/cart/controls/reconcile') && method === 'POST')
+          || pathname === '/api/app/cart/controls/reconcile'
+          || pathname === '/api/app/privacy/preferences'
+          || pathname === '/api/app/privacy/preferences/revoke'
+          || pathname === '/api/app/ops-health/snapshots'
+          || pathname === '/api/app/ops-health/alerts'
+          || pathname === '/api/app/ops-health/rollback-smoke') && method === 'POST')
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/checkout' && method === 'POST'
           ? {maximumBody: 256, successScope: 'CATHOLIC_CHRISTIAN'}
@@ -2194,6 +2207,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!controlId || params.getAll('control_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(controlId)) return null;
     return `?control_id=${encodeURIComponent(controlId)}`;
+  }
+  if (url.pathname === '/api/app/ops-health/alert') {
+    const alertId = params.get('alert_id');
+    if (!alertId || params.getAll('alert_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(alertId)) return null;
+    return `?alert_id=${encodeURIComponent(alertId)}`;
   }
   if (url.pathname === '/api/app/contractor/application') {
     const applicationId = params.get('application_id');

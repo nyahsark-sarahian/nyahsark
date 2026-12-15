@@ -1218,11 +1218,11 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           signupId: value
         });
-        if (cancelled.dispatch || cancelled.live_email) {
+        if (cancelled.dispatch || cancelled.live_email || cancelled.served) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedSignup = await client.getSignup(value);
-        if (selectedSignup.dispatch || selectedSignup.live_email) {
+        if (selectedSignup.dispatch || selectedSignup.live_email || selectedSignup.served) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'signup';

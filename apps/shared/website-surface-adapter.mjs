@@ -32,7 +32,8 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   opsHealthSnapshots: '/api/app/ops-health/snapshots',
   opsHealthAlerts: '/api/app/ops-health/alerts',
   opsHealthAlert: '/api/app/ops-health/alert',
-  opsHealthRollback: '/api/app/ops-health/rollback-smoke'
+  opsHealthRollback: '/api/app/ops-health/rollback-smoke',
+  memberOrders: '/api/app/orders'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -355,12 +356,23 @@ export function attachWebsiteSurfaceAdapter(json) {
     },
     inspectPrivacyHealth() { return Promise.resolve(privacyHealthClosed()); },
     refusePrivacyPreferences() { return refuseGet(json, WEBSITE_SURFACE_PATHS.privacyPreferences); },
+    refusePrivacyAccessibility() { return refuseGet(json, WEBSITE_SURFACE_PATHS.privacyAccessibility); },
+    refusePrivacyRevoke({requestId} = {}) {
+      return refusePost(json, WEBSITE_SURFACE_PATHS.privacyRevoke, {
+        request_id: requestId || 'native-refuse-0176',
+        skip_selector: true
+      });
+    },
     refuseOpsHealth() { return refuseGet(json, WEBSITE_SURFACE_PATHS.opsHealthStatus); },
+    refuseOpsHealthSnapshots() { return refuseGet(json, WEBSITE_SURFACE_PATHS.opsHealthSnapshots); },
+    refuseOpsHealthAlerts() { return refuseGet(json, WEBSITE_SURFACE_PATHS.opsHealthAlerts); },
+    refuseOpsHealthAlert() { return refuseGet(json, WEBSITE_SURFACE_PATHS.opsHealthAlert); },
     refuseOpsHealthRollback({requestId} = {}) {
       return refusePost(json, WEBSITE_SURFACE_PATHS.opsHealthRollback, {
         request_id: requestId || 'native-refuse-0176',
         live_deploy: true
       });
-    }
+    },
+    refuseMemberOrders() { return refuseGet(json, WEBSITE_SURFACE_PATHS.memberOrders); }
   };
 }

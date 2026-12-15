@@ -928,8 +928,10 @@ export function createOffertoryShell({client, session} = {}) {
         }
         selectedPlan = rejectCharged(await client.getRecurringPlan(value));
         route = 'plan';
-        phase = 'success';
-        status = `${selectedPlan.cadence} plan. Scheduled charge stays disabled. Nothing was charged.`;
+        phase = selectedPlan?.plan_id ? 'success' : 'empty';
+        status = selectedPlan?.plan_id
+          ? `${selectedPlan.cadence} plan. Scheduled charge stays disabled. Nothing was charged.`
+          : 'Choose a recorded plan first.';
       });
     },
     async reloadPlan(planId) {
@@ -944,8 +946,10 @@ export function createOffertoryShell({client, session} = {}) {
         }
         selectedPlan = rejectCharged(await client.getRecurringPlan(value));
         route = 'plan';
-        phase = 'success';
-        status = `${selectedPlan.cadence} plan. Scheduled charge stays disabled. Nothing was charged.`;
+        phase = selectedPlan?.plan_id ? 'success' : 'empty';
+        status = selectedPlan?.plan_id
+          ? `${selectedPlan.cadence} plan. Scheduled charge stays disabled. Nothing was charged.`
+          : 'Choose a recorded plan first.';
       });
     },
     async reloadConfirmation() {

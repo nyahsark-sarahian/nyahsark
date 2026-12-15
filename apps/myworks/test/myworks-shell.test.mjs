@@ -4,6 +4,13 @@ import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
 import {createLocalNativeApi} from '../../shared/dev-api.mjs';
 import {createMyWorksApi} from '../src/client.mjs';
 import {createMyWorksShell} from '../src/shell.mjs';
+import {
+  artisanPortfolioClosed,
+  artisanRecognitionClosed,
+  privacyHealthClosed,
+  technologyOfferingsClosed,
+  websiteOrdersClosed
+} from '../../shared/website-surface-adapter.mjs';
 
 async function live() {
   const api = await createLocalNativeApi();
@@ -938,4 +945,122 @@ test('MyWorks events screen shows loading then error on dispatch', async () => {
   const done = await opened;
   assert.equal(done.phase, 'error');
   assert.match(done.error, /dispatch/i);
+});
+
+test('MyWorks question screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getQuestion() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openQuestion('question-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'question');
+  pending.resolve({question_id: '', dispatch: false, autonomous_answer: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /theological question first/i);
+});
+
+test('MyWorks question screen shows loading then error on dispatch', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getQuestion() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openQuestion('question-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({question_id: 'question-aaaaaaaa', dispatch: true, autonomous_answer: true, human_review: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch/i);
+});
+
+test('MyWorks donation screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getCharityIntent() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openCharityIntent('charity-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'donation');
+  pending.resolve({charity_id: '', charged: false, live_email: false, dispatch: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /charity handoff first/i);
+});
+
+test('MyWorks archive screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getArchive() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openArchive('archive-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'archive');
+  pending.resolve({archive_id: '', dispatch: false, published: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /archive a published testimony first/i);
+});
+
+test('MyWorks interview screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getInterview() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openInterview('interview-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'interview');
+  pending.resolve({interview_id: '', dispatch: false, published: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /interview draft first/i);
+});
+
+test('MyWorks 0168-0176 website overlays show loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const cases = [
+    ['inspectWebsiteOrders', 'openWebsiteOrders', 'website-orders', websiteOrdersClosed(), /Website order care stays on the Worker/],
+    ['inspectTechnologyOfferings', 'openTechnologyOfferings', 'technology-offerings', technologyOfferingsClosed(), /Native 01, 02, 03, and 08 are not listed/],
+    ['inspectArtisanRecognition', 'openArtisanRecognition', 'artisan-recognition', artisanRecognitionClosed(), /Artisan recognitions stay on the website Worker/],
+    ['inspectArtisanPortfolio', 'openArtisanPortfolio', 'artisan-portfolio', artisanPortfolioClosed(), /Artisan portfolio stays on the website Worker/],
+    ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/]
+  ];
+  for (const [inspect, open, route, payload, empty] of cases) {
+    const pending = deferred();
+    const client = {[inspect]: () => pending.promise};
+    const shell = createMyWorksShell({session, client});
+    const opened = shell[open]();
+    assert.equal(shell.getView().phase, 'loading');
+    pending.resolve(payload);
+    const done = await opened;
+    assert.equal(done.route, route);
+    assert.equal(done.phase, 'empty');
+    assert.match(done.emptyLabel, empty);
+  }
 });

@@ -4,6 +4,13 @@ import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
 import {createLocalNativeApi} from '../../shared/dev-api.mjs';
 import {createParishAssistanceApi} from '../src/client.mjs';
 import {createParishAssistanceShell} from '../src/shell.mjs';
+import {
+  artisanPortfolioClosed,
+  artisanRecognitionClosed,
+  privacyHealthClosed,
+  technologyOfferingsClosed,
+  websiteOrdersClosed
+} from '../../shared/website-surface-adapter.mjs';
 
 async function live() {
   const api = await createLocalNativeApi();
@@ -842,4 +849,84 @@ test('Parish assistance notice screen shows loading then error on live email', a
   const done = await opened;
   assert.equal(done.phase, 'error');
   assert.match(done.error, /live email/i);
+});
+
+test('Parish assistance triage screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getTriage() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.reloadTriage('triage-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'triage');
+  pending.resolve({triage_request_id: '', aid_promised: false, emergency: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /human triage/i);
+});
+
+test('Parish assistance triage screen shows loading then error when aid is promised', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getTriage() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.reloadTriage('triage-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({triage_request_id: 'triage-aaaaaaaa', aid_promised: true, emergency: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+});
+
+test('Parish assistance referral screen shows loading then error on live email', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getReferral() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openReferral('referral-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'referral');
+  pending.resolve({referral_id: 'referral-aaaaaaaa', live_email: true, aid_promised: false, emergency: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+});
+
+test('Parish assistance 0168-0176 website overlays show loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const cases = [
+    ['inspectWebsiteOrders', 'openWebsiteOrders', 'website-orders', websiteOrdersClosed(), /Website order care stays on the Worker/],
+    ['inspectTechnologyOfferings', 'openTechnologyOfferings', 'technology-offerings', technologyOfferingsClosed(), /Native 01, 02, 03, and 08 are not listed/],
+    ['inspectArtisanRecognition', 'openArtisanRecognition', 'artisan-recognition', artisanRecognitionClosed(), /Artisan recognitions stay on the website Worker/],
+    ['inspectArtisanPortfolio', 'openArtisanPortfolio', 'artisan-portfolio', artisanPortfolioClosed(), /Artisan portfolio stays on the website Worker/],
+    ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/]
+  ];
+  for (const [inspect, open, route, payload, empty] of cases) {
+    const pending = deferred();
+    const client = {[inspect]: () => pending.promise};
+    const shell = createParishAssistanceShell({session, client});
+    const opened = shell[open]();
+    assert.equal(shell.getView().phase, 'loading');
+    pending.resolve(payload);
+    const done = await opened;
+    assert.equal(done.route, route);
+    assert.equal(done.phase, 'empty');
+    assert.match(done.emptyLabel, empty);
+  }
 });

@@ -16,6 +16,7 @@ const allowed = [
 const refused = [
   '/api/app/cart',
   '/api/app/checkout',
+  '/api/app/orders',
   '/api/app/orders/return-reviews',
   '/api/app/orders/shipment',
   '/api/app/technology-offerings',
@@ -102,6 +103,8 @@ test('JSON client never fetches refused website Worker paths', async () => {
   await assert.rejects(client.json('/api/app/artisan/portfolio'), /0158-0176/);
   await assert.rejects(client.json('/api/app/privacy/preferences'), /0158-0176/);
   await assert.rejects(client.json('/api/app/ops-health/rollback-smoke', {method: 'POST'}), /0158-0176/);
+  await assert.rejects(client.json('/api/app/privacy/accessibility'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/orders'), /0158-0176/);
   assert.equal(fetched, false);
 });
 

@@ -1294,3 +1294,189 @@ test('Offertory campaign listing shows loading then error when payments processe
   assert.equal(done.phase, 'error');
   assert.match(done.error, /charged campaign/i);
 });
+
+test('Offertory budget screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getBudget() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openBudget();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'budget');
+  pending.resolve({empty: true, budget_id: '', charged: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /uncharged budget is recorded/i);
+});
+
+test('Offertory budget screen shows loading then error when charged', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getBudget() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openBudget();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({budget_id: 'budget-aaaaaaaa', charged: true, empty: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged budget/i);
+});
+
+test('Offertory confirmation screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getConfirmation() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openConfirmation('NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'confirmation');
+  pending.resolve({donor_reference: '', charged: false, live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /give-intent to see this confirmation/i);
+});
+
+test('Offertory confirmation screen shows loading then error when charged', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getConfirmation() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openConfirmation('NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa', charged: true, live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory pastoral list shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async listPastoralRequests() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openPastoralList();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'pastoral');
+  pending.resolve({items: [], dispatch: false, payment_fields: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /pastoral help/i);
+});
+
+test('Offertory pastoral request screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getPastoralRequest() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openPastoralRequest('pastoral-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'pastoral-request');
+  pending.resolve({request_id: '', dispatch: false, payment_fields: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /pastoral request first/i);
+});
+
+test('Offertory travel screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async listParishes() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  shell.setCountry('CA');
+  const opened = shell.openTravel();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'travel');
+  pending.resolve({items: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /country/i);
+});
+
+test('Offertory plan screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getRecurringPlan() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openPlan('plan-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'plan');
+  pending.resolve({plan_id: '', charged: false, scheduled_charge_enabled: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /recorded plan first/i);
+});
+
+test('Offertory named intent screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getIntent() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openIntent('intent-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'intent');
+  pending.resolve({intent_id: '', charged: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /named uncharged intent first/i);
+});
+
+test('Offertory budget-record screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getBudgetRecord() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openBudgetRecord('budget-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'budget-record');
+  pending.resolve({budget_id: '', charged: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /uncharged budget first/i);
+});
+
+test('Offertory saved parish screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getSavedParish() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openSavedParish('parish-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'saved-parish');
+  pending.resolve({parish_id: '', grants_staff_access: false, canonical_registration: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /saved parish first/i);
+});

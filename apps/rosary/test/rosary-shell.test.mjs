@@ -4,6 +4,13 @@ import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
 import {createLocalNativeApi} from '../../shared/dev-api.mjs';
 import {createRosaryApi} from '../src/client.mjs';
 import {createRosaryShell, describeBead, TOTAL_BEADS} from '../src/shell.mjs';
+import {
+  artisanPortfolioClosed,
+  artisanRecognitionClosed,
+  privacyHealthClosed,
+  technologyOfferingsClosed,
+  websiteOrdersClosed
+} from '../../shared/website-surface-adapter.mjs';
 
 async function live() {
   const api = await createLocalNativeApi();
@@ -842,4 +849,66 @@ test('Rosary devices screen shows loading then error on hardware claim', async (
   const done = await opened;
   assert.equal(done.phase, 'error');
   assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary reminders screen shows loading then error on live email', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getReminders() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openReminders();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'reminders');
+  pending.resolve({preference_id: 'rosary-rem-aaaaaaaa', channel: 'EMAIL', enabled: true, live_email: true, delivery_guaranteed: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+});
+
+test('Rosary prayer start shows loading then error on hardware claim', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async startPrayer() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.startPray();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'pray');
+  pending.resolve({session_id: 'rosary-pry-aaaaaaaa', illuminated: true, hardware: true});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary 0168-0176 website overlays show loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const cases = [
+    ['inspectWebsiteOrders', 'openWebsiteOrders', 'website-orders', websiteOrdersClosed(), /Website order care stays on the Worker/],
+    ['inspectTechnologyOfferings', 'openTechnologyOfferings', 'technology-offerings', technologyOfferingsClosed(), /Native 01, 02, 03, and 08 are not listed/],
+    ['inspectArtisanRecognition', 'openArtisanRecognition', 'artisan-recognition', artisanRecognitionClosed(), /Artisan recognitions stay on the website Worker/],
+    ['inspectArtisanPortfolio', 'openArtisanPortfolio', 'artisan-portfolio', artisanPortfolioClosed(), /Artisan portfolio stays on the website Worker/],
+    ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/]
+  ];
+  for (const [inspect, open, route, payload, empty] of cases) {
+    const pending = deferred();
+    const client = {[inspect]: () => pending.promise};
+    const shell = createRosaryShell({session, client});
+    const opened = shell[open]();
+    assert.equal(shell.getView().phase, 'loading');
+    pending.resolve(payload);
+    const done = await opened;
+    assert.equal(done.route, route);
+    assert.equal(done.phase, 'empty');
+    assert.match(done.emptyLabel, empty);
+  }
 });

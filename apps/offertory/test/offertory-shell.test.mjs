@@ -681,7 +681,7 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(openedCampaign.selectedCampaign.payments_processed, false);
     assert.ok(openedCampaign.selectedCampaign.fund_id);
     const pledged = await shell.submitCampaignGift();
-    assert.equal(pledged.route, 'campaign');
+    assert.equal(pledged.route, 'intent');
     assert.equal(pledged.selectedCampaign.received_cents, 0);
     assert.ok(Number(pledged.selectedCampaign.pledged_cents) >= 2500);
     assert.equal(pledged.selectedIntent.charged, false);
@@ -692,7 +692,8 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     const missingCampaign = await shell.openCampaign('missing-campaign-0001');
     assert.equal(missingCampaign.phase, 'error');
     const saved = await shell.saveCurrentParish();
-    assert.equal(saved.route, 'saved');
+    assert.equal(saved.route, 'saved-parish');
+    assert.equal(saved.selectedSavedParish.canonical_registration, false);
     assert.equal(saved.homeParish.canonical_registration, false);
     assert.ok(saved.savedParishes.length >= 1);
     const emptySaved = await shell.openSavedParish('');
@@ -758,6 +759,7 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(emptyYear.budget.charged, false);
     shell.setBudgetText('1000.00');
     const budget = await shell.saveBudget();
+    assert.equal(budget.route, 'budget-record');
     assert.equal(budget.phase, 'success');
     assert.equal(budget.budget.charged, false);
     assert.equal(budget.budget.settled_cents, 0);
@@ -768,6 +770,7 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     );
     shell.setSetAsideText('5.00');
     const earmark = await shell.saveDailySetAside();
+    assert.equal(earmark.route, 'budget-record');
     assert.equal(earmark.budget.daily_set_aside_cents, 500);
     assert.equal(earmark.budget.money_held, false);
     assert.equal(earmark.budget.charged, false);

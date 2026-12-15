@@ -708,15 +708,19 @@ export function createParishAssistanceShell({session, client} = {}) {
     }),
     async assignOpen(assistanceRequestId) {
       return run(async () => {
-        await client.assign({
+        const created = await client.assign({
           requestId: newRequestId('pas'),
           assistanceRequestId,
           reason: 'Human coordinator assigned a verified priest. No availability promise.'
         });
         queue = await client.ministerQueue();
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        selectedAssignment = await client.getAssignment(created.assignment_id);
+        if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         returnRoute = 'queue';
-        route = 'queue';
+        route = 'assignment';
         phase = queueHasWork() ? 'success' : 'empty';
         status = 'Assigned. In-app notice recorded. Email queued, not sent.';
       });
@@ -730,9 +734,13 @@ export function createParishAssistanceShell({session, client} = {}) {
         });
         queue = await client.ministerQueue();
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        selectedAssignment = await client.getAssignment(assignmentId);
+        if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         returnRoute = 'queue';
-        route = 'queue';
-        phase = queueHasWork() ? 'success' : 'empty';
+        route = 'assignment';
+        phase = selectedAssignment?.assignment_id ? 'success' : 'empty';
         status = 'Minister accepted. Open accepted work to propose an appointment. Email stays queued.';
       });
     },
@@ -819,8 +827,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         });
         queue = await client.ministerQueue();
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        selectedAssignment = await client.getAssignment(assignmentId);
+        if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         returnRoute = 'queue';
-        route = 'queue';
+        route = 'assignment';
         phase = queueHasWork() ? 'success' : 'empty';
         status = 'Minister declined. The request stays in human routing.';
       });
@@ -828,7 +840,7 @@ export function createParishAssistanceShell({session, client} = {}) {
     async proposeAppointment(assistanceRequestId, assignmentId, contactMode, startsAt = 1_900_000_000, endsAt = 1_900_003_600) {
       return run(async () => {
         const mode = contactMode || appointmentMode || 'IN_PERSON';
-        await client.proposeAppointment({
+        const created = await client.proposeAppointment({
           requestId: newRequestId('pas'),
           assistanceRequestId,
           assignmentId,
@@ -836,8 +848,13 @@ export function createParishAssistanceShell({session, client} = {}) {
           endsAt,
           contactMode: mode
         });
+        if (created.live_email || created.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(assistanceRequestId);
-        route = 'notices';
+        appointment = await client.getAppointment(created.appointment_id);
+        if (appointment.live_email) throw new Error('Parish assistance app refused live email.');
+        route = 'appointment';
         phase = 'success';
         status = mode === 'VIDEO'
           ? 'Video appointment proposed. No live email.'
@@ -919,7 +936,8 @@ export function createParishAssistanceShell({session, client} = {}) {
         });
         selected = await client.getRequest(assistanceRequestId);
         appointment = await client.getAppointment(appointmentId);
-        route = 'notices';
+        if (appointment.live_email) throw new Error('Parish assistance app refused live email.');
+        route = 'appointment';
         phase = 'success';
         status = 'Appointment confirmed in-app. No live email.';
       });

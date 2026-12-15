@@ -668,7 +668,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0) {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
-        route = 'campaign';
+        route = 'intent';
         phase = 'success';
         status = `Uncharged campaign pledge recorded. Pledged ${(Number(selectedCampaign.pledged_cents || 0) / 100).toFixed(2)}. Received 0.00. Nothing was charged.`;
       });
@@ -690,8 +690,11 @@ export function createOffertoryShell({client, session} = {}) {
         selectedSavedParish = selectedParish?.parish_id
           ? await client.getSavedParish(selectedParish.parish_id)
           : savedParishes[0] || null;
-        route = 'saved';
-        phase = savedParishes.length ? 'success' : 'empty';
+        if (selectedSavedParish?.grants_staff_access || selectedSavedParish?.canonical_registration) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
+        route = 'saved-parish';
+        phase = selectedSavedParish?.parish_id ? 'success' : 'empty';
         status = 'Home parish is a private preference. It is not canonical registration.';
       });
     },
@@ -765,14 +768,15 @@ export function createOffertoryShell({client, session} = {}) {
         const annualBudgetCents = parseAmountToCents(budgetText);
         if (annualBudgetCents == null) throw new Error('Enter a budget of at least $1.00.');
         const current = await client.getBudget(year);
-        rejectCharged(await client.setBudget({
+        const posted = rejectCharged(await client.setBudget({
           requestId: newRequestId('ofr'),
           budgetYear: year,
           annualBudgetCents,
           expectedVersion: current.budget_id ? Number(current.version || 0) : 0
         }));
-        budget = rejectCharged(await client.getBudget(year));
-        route = 'budget';
+        const listed = rejectCharged(await client.getBudget(year));
+        budget = rejectCharged(await client.getBudgetRecord(posted.budget_id || listed.budget_id));
+        route = 'budget-record';
         phase = 'success';
         status = `Budget saved for ${year}. Remaining is planned minus settled 0.00. Nothing was charged.`;
       });
@@ -782,12 +786,13 @@ export function createOffertoryShell({client, session} = {}) {
         const year = parsedBudgetYear();
         const dailySetAsideCents = parseAmountToCents(setAsideText);
         if (dailySetAsideCents == null) throw new Error('Enter a daily set-aside of at least $1.00.');
-        budget = rejectCharged(await client.saveDailySetAside({
+        const posted = rejectCharged(await client.saveDailySetAside({
           requestId: newRequestId('ofr'),
           budgetYear: year,
           dailySetAsideCents
         }));
-        route = 'budget';
+        budget = rejectCharged(await client.getBudgetRecord(posted.budget_id));
+        route = 'budget-record';
         phase = budget.empty && !budget.budget_id ? 'empty' : 'success';
         status = `Daily set-aside saved for ${year}. Money is not held. Nothing was charged.`;
       });

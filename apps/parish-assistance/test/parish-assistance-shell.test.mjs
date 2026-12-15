@@ -325,7 +325,9 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(queuedDetail.returnRoute, 'queue');
     const assigned = await shell.assignOpen(emptyQueueBeforeAssign.queue.open_requests[0].request_id);
     assert.equal(assigned.phase, 'success');
-    assert.equal(assigned.route, 'queue');
+    assert.equal(assigned.route, 'assignment');
+    assert.equal(assigned.selectedAssignment.assignment_id, assigned.queue.proposed_assignments[0].assignment_id);
+    assert.equal(assigned.selectedAssignment.live_email, false);
     assert.ok(assigned.queue.proposed_assignments.length >= 1);
     const openedAssignment = await shell.openAssignment(assigned.queue.proposed_assignments[0].assignment_id);
     assert.equal(openedAssignment.route, 'assignment');
@@ -406,11 +408,15 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(notices.emergency, false);
     const acceptedAssignment = notices.selected.assignments.find((item) => item.state === 'ACCEPTED');
     const proposed = await shell.proposeAppointment(notices.selected.request_id, acceptedAssignment.assignment_id);
+    assert.equal(proposed.route, 'appointment');
+    assert.equal(proposed.appointment.state, 'PROPOSED');
+    assert.equal(proposed.appointment.live_email, false);
     assert.equal(proposed.selected.appointments[0].state, 'PROPOSED');
     const confirmed = await shell.confirmAppointment(
       proposed.selected.appointments[0].appointment_id,
       notices.selected.request_id
     );
+    assert.equal(confirmed.route, 'appointment');
     assert.equal(confirmed.selected.appointments[0].state, 'CONFIRMED');
     assert.equal(confirmed.appointment.state, 'CONFIRMED');
     assert.equal(confirmed.live_email, false);
@@ -474,7 +480,8 @@ test('Parish assistance minister can decline a proposed assignment', async () =>
     const queue = await shell.openMinisterQueue();
     const assigned = await shell.assignOpen(queue.queue.open_requests[0].request_id);
     const declined = await shell.rejectAssignment(assigned.queue.proposed_assignments[0].assignment_id);
-    assert.equal(declined.route, 'queue');
+    assert.equal(declined.route, 'assignment');
+    assert.equal(declined.selectedAssignment.state, 'REJECTED');
     assert.equal(declined.queue.proposed_assignments.length, 0);
     assert.equal((declined.queue.accepted_assignments || []).length, 0);
     assert.match(declined.status, /declined/i);

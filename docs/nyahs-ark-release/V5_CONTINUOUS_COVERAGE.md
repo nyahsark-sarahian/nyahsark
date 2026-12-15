@@ -36,6 +36,7 @@
 | 0109 map | Inclusive Artisan member portfolio (SRC-06-F019) | LOCAL_TESTED |
 | 0109 map | Inclusive Artisan member benefits/grants/messages (SRC-06-F017/F018/F023) | LOCAL_TESTED |
 | 0022 map | Inclusive Artisan member earnings review (SRC-06-F015) | LOCAL_TESTED |
+| 0110 map | Inclusive Artisan member templates/materials/incidents (SRC-06-F024/F027) | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

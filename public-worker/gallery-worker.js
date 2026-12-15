@@ -652,6 +652,12 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/agreements': ['POST'],
       '/api/app/artisan/earnings': ['GET', 'POST'],
       '/api/app/artisan/earnings/item': ['GET'],
+      '/api/app/artisan/templates': ['GET', 'POST'],
+      '/api/app/artisan/template': ['GET'],
+      '/api/app/artisan/materials': ['GET', 'POST'],
+      '/api/app/artisan/material': ['GET'],
+      '/api/app/artisan/incidents': ['GET', 'POST'],
+      '/api/app/artisan/incident': ['GET'],
       '/api/app/contractor/applications': ['GET', 'POST'],
       '/api/app/contractor/application': ['GET'],
       '/api/app/contractor/storefronts': ['GET', 'POST'],
@@ -2234,6 +2240,24 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!earningsId || params.getAll('earnings_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(earningsId)) return null;
     return `?earnings_id=${encodeURIComponent(earningsId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/template') {
+    const templateId = params.get('template_id');
+    if (!templateId || params.getAll('template_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(templateId)) return null;
+    return `?template_id=${encodeURIComponent(templateId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/material') {
+    const reservationId = params.get('reservation_id');
+    if (!reservationId || params.getAll('reservation_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reservationId)) return null;
+    return `?reservation_id=${encodeURIComponent(reservationId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/incident') {
+    const incidentId = params.get('incident_id');
+    if (!incidentId || params.getAll('incident_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(incidentId)) return null;
+    return `?incident_id=${encodeURIComponent(incidentId)}`;
   }
   if (url.pathname === '/api/app/cart/controls/item') {
     const controlId = params.get('control_id');

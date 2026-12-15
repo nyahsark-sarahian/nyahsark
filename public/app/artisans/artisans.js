@@ -672,6 +672,117 @@ async function openEarnings(earningsId) {
   );
 }
 
+async function loadTemplateList() {
+  const panel = document.getElementById('template-list');
+  paintSurface(panel, 'loading', 'Loading assignment templates…');
+  const listed = await authorizedJson('/api/app/artisan/templates');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Assignment templates could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No assignment template is listed. Hebrew/Jewish kits are not invented. Live email stays off.'
+      : `${listed.payload.items.map((item) => item.title).join(', ')}. Live email stays off.`
+  );
+}
+
+async function openTemplate(templateId) {
+  const panel = document.getElementById('template-history');
+  paintSurface(panel, 'loading', 'Loading assignment template…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/template?template_id=${encodeURIComponent(templateId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Assignment template could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.title}. ${detail.payload.accommodations_summary}. Live email stays off.`
+  );
+}
+
+async function loadMaterialList() {
+  const panel = document.getElementById('material-list');
+  paintSurface(panel, 'loading', 'Loading material reservations…');
+  const listed = await authorizedJson('/api/app/artisan/materials');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Material reservations could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No material reservation is listed. Owner records kit reservations. Live email stays off.'
+      : `${listed.payload.items.length} reservation(s). Live email stays off.`
+  );
+}
+
+async function openMaterial(reservationId) {
+  const panel = document.getElementById('material-history');
+  paintSurface(panel, 'loading', 'Loading material reservation…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/material?reservation_id=${encodeURIComponent(reservationId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Material reservation could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.sku_label} ${detail.payload.status}. Live email stays off.`
+  );
+}
+
+async function loadIncidentList() {
+  const panel = document.getElementById('incident-list');
+  paintSurface(panel, 'loading', 'Loading privacy incidents…');
+  const listed = await authorizedJson('/api/app/artisan/incidents');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Privacy incidents could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No privacy incident is listed. Human appeal stays available. Live email stays off.'
+      : `${listed.payload.items.map((item) => item.status).join(', ')}. Human appeal stays available.`
+  );
+}
+
+async function openIncident(incidentId) {
+  const panel = document.getElementById('incident-history');
+  paintSurface(panel, 'loading', 'Loading privacy incident…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/incident?incident_id=${encodeURIComponent(incidentId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Privacy incident could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.status}. Human appeal stays available. Live email stays off.`
+  );
+}
+
 async function loadPortfolioList() {
   const panel = document.getElementById('portfolio-list');
   paintSurface(panel, 'loading', 'Loading portfolio…');
@@ -1066,6 +1177,9 @@ async function loadWorkspace() {
     await loadSupportGrantList();
     await loadSupportMessageList();
     await loadEarningsList();
+    await loadTemplateList();
+    await loadMaterialList();
+    await loadIncidentList();
     await loadRecognitionList();
     await loadPortfolioList();
     return;
@@ -1211,6 +1325,9 @@ async function loadWorkspace() {
   await loadSupportGrantList();
   await loadSupportMessageList();
   await loadEarningsList();
+  await loadTemplateList();
+  await loadMaterialList();
+  await loadIncidentList();
   await loadRecognitionList();
   await loadPortfolioList();
   const params = new URLSearchParams(location.search);
@@ -1233,6 +1350,9 @@ async function loadWorkspace() {
   if (params.get('grant_id')) await openSupportGrant(params.get('grant_id'));
   if (params.get('message_id')) await openSupportMessage(params.get('message_id'));
   if (params.get('earnings_id')) await openEarnings(params.get('earnings_id'));
+  if (params.get('template_id')) await openTemplate(params.get('template_id'));
+  if (params.get('reservation_id')) await openMaterial(params.get('reservation_id'));
+  if (params.get('incident_id')) await openIncident(params.get('incident_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
@@ -1742,6 +1862,31 @@ document.getElementById('time-form')?.addEventListener('submit', async (event) =
     }
     await loadWorkspace();
     if (result.time_entry_id) await openTimeEntry(result.time_entry_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('incident-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/incidents', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-prv'),
+        summary: form.elements.namedItem('summary').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('incident-history'), 'error', result?.error || 'The privacy incident could not be saved.');
+      return;
+    }
+    await loadIncidentList();
+    if (result.incident_id) await openIncident(result.incident_id);
   } finally {
     submit.disabled = false;
   }

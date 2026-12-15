@@ -201,6 +201,15 @@ import {
   getMemberArtisanEarnings,
   createMemberArtisanAgreement,
   createMemberArtisanEarnings,
+  listMemberArtisanTemplates,
+  getMemberArtisanTemplate,
+  approveMemberArtisanTemplate,
+  listMemberArtisanMaterials,
+  getMemberArtisanMaterial,
+  reserveMemberArtisanMaterial,
+  listMemberArtisanIncidents,
+  getMemberArtisanIncident,
+  reportMemberArtisanIncident,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   rsvpMemberFamilyReunion,
@@ -1047,6 +1056,12 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/agreements',
   '/api/app/artisan/earnings',
   '/api/app/artisan/earnings/item',
+  '/api/app/artisan/templates',
+  '/api/app/artisan/template',
+  '/api/app/artisan/materials',
+  '/api/app/artisan/material',
+  '/api/app/artisan/incidents',
+  '/api/app/artisan/incident',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -1583,6 +1598,9 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/support-grant',
   '/api/app/artisan/support-message',
   '/api/app/artisan/earnings/item',
+  '/api/app/artisan/template',
+  '/api/app/artisan/material',
+  '/api/app/artisan/incident',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -4369,6 +4387,92 @@ async function dispatchMember(request, env, url) {
       amountCents: body.amount_cents,
       plainStatus: body.plain_status,
       livePayrollExecuted: body.live_payroll_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/templates') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanTemplates(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/template') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanTemplate(
+      env.DB,
+      principal,
+      url.searchParams.get('template_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/templates') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await approveMemberArtisanTemplate(env.DB, principal, {
+      requestId: body.request_id,
+      title: body.title,
+      contentClassification: body.content_classification,
+      stepsSummary: body.steps_summary,
+      kitItemsSummary: body.kit_items_summary,
+      accommodationsSummary: body.accommodations_summary,
+      liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/materials') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanMaterials(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/material') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanMaterial(
+      env.DB,
+      principal,
+      url.searchParams.get('reservation_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/materials') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reserveMemberArtisanMaterial(env.DB, principal, {
+      requestId: body.request_id,
+      templateId: body.template_id,
+      skuLabel: body.sku_label,
+      quantity: body.quantity,
+      assignmentId: body.assignment_id,
+      liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/incidents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanIncidents(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/incident') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanIncident(
+      env.DB,
+      principal,
+      url.searchParams.get('incident_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/incidents') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reportMemberArtisanIncident(env.DB, principal, {
+      requestId: body.request_id,
+      participantId: body.participant_id,
+      summary: body.summary,
+      liveEmailSent: body.live_email_sent,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);

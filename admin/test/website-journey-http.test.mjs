@@ -2388,6 +2388,122 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(earningsDetail.payload.status, 'PENDING');
   assert.equal(earningsDetail.payload.live_payroll_executed, false);
   assert.equal((await call(env, '/api/app/artisan/earnings/item', {token: maker.token})).response.status, 400);
+  const emptyTemplates = await call(env, '/api/app/artisan/templates', {token: maker.token});
+  assert.equal(emptyTemplates.response.status, 200);
+  assert.equal(emptyTemplates.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/artisan/templates?foo=1', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-tpl-maker',
+      title: 'Maker cannot approve',
+      content_classification: 'NEUTRAL',
+      steps_summary: 'One numbered region.',
+      kit_items_summary: 'Canvas and large brush.',
+      accommodations_summary: 'One step per screen.'
+    }
+  })).response.status, 403);
+  const template = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-tpl-0001',
+      title: 'HTTP large-brush panel kit',
+      content_classification: 'NEUTRAL',
+      steps_summary: 'Numbered regions with symbol alternatives.',
+      kit_items_summary: 'Canvas, six labeled paints, large brush.',
+      accommodations_summary: 'One step per screen; no timed drills.'
+    }
+  });
+  assert.equal(template.response.status, 201);
+  assert.equal(template.payload.status, 'APPROVED');
+  assert.equal(template.payload.content_classification, 'NEUTRAL');
+  assert.equal((await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-tpl-hebr',
+      title: 'Hebrew goods kit',
+      content_classification: 'JEWISH',
+      steps_summary: 'Would invent Hebrew goods.',
+      kit_items_summary: 'Would invent Hebrew kits.',
+      accommodations_summary: 'Would invent Hebrew goods.'
+    }
+  })).response.status, 403);
+  const listedTemplates = await call(env, '/api/app/artisan/templates', {token: maker.token});
+  assert.equal(listedTemplates.response.status, 200);
+  assert.equal(listedTemplates.payload.state, 'ready');
+  const templateDetail = await call(
+    env,
+    `/api/app/artisan/template?template_id=${template.payload.template_id}`,
+    {token: maker.token}
+  );
+  assert.equal(templateDetail.response.status, 200);
+  assert.equal(templateDetail.payload.title, 'HTTP large-brush panel kit');
+  assert.equal((await call(env, '/api/app/artisan/template', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-mat-maker',
+      template_id: template.payload.template_id,
+      sku_label: 'PBN-KIT-LG-01',
+      quantity: 1
+    }
+  })).response.status, 403);
+  const reserved = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-mat-0001',
+      template_id: template.payload.template_id,
+      sku_label: 'PBN-KIT-LG-01',
+      quantity: 1
+    }
+  });
+  assert.equal(reserved.response.status, 201);
+  assert.equal(reserved.payload.status, 'RESERVED');
+  const listedMaterials = await call(env, '/api/app/artisan/materials', {token: maker.token});
+  assert.equal(listedMaterials.response.status, 200);
+  assert.equal(listedMaterials.payload.state, 'empty');
+  const ownerMaterials = await call(env, '/api/app/artisan/materials', {token: ownerToken});
+  assert.equal(ownerMaterials.response.status, 200);
+  assert.equal(ownerMaterials.payload.items[0].reservation_id, reserved.payload.reservation_id);
+  const emptyIncidents = await call(env, '/api/app/artisan/incidents', {token: maker.token});
+  assert.equal(emptyIncidents.response.status, 200);
+  assert.equal(emptyIncidents.payload.state, 'empty');
+  const incident = await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-prv-0001',
+      summary: 'Participant requested concern review for a support note export.'
+    }
+  });
+  assert.equal(incident.response.status, 201);
+  assert.equal(incident.payload.status, 'ROUTED');
+  assert.equal(incident.payload.human_appeal_available, true);
+  assert.equal((await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-prv-mail',
+      summary: 'Would send live email',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  const listedIncidents = await call(env, '/api/app/artisan/incidents', {token: maker.token});
+  assert.equal(listedIncidents.response.status, 200);
+  assert.equal(listedIncidents.payload.items[0].incident_id, incident.payload.incident_id);
+  const incidentDetail = await call(
+    env,
+    `/api/app/artisan/incident?incident_id=${incident.payload.incident_id}`,
+    {token: maker.token}
+  );
+  assert.equal(incidentDetail.response.status, 200);
+  assert.equal(incidentDetail.payload.human_appeal_available, true);
+  assert.equal((await call(env, '/api/app/artisan/incident', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,

@@ -65,6 +65,17 @@ import {
   reviewArtisanEarnings
 } from './artisan-earnings-service.js';
 import {
+  approveArtisanAssignmentTemplate,
+  getArtisanAssignmentTemplate,
+  getArtisanMaterialReservation,
+  getArtisanPrivacyIncident,
+  listArtisanAssignmentTemplates,
+  listArtisanMaterialReservations,
+  listArtisanPrivacyIncidents,
+  reportArtisanPrivacyIncident,
+  reserveArtisanMaterial
+} from './artisan-enabling-controls-service.js';
+import {
   getCartControl,
   listCartControls,
   quoteCatholicConfiguration,
@@ -3694,6 +3705,189 @@ export async function createMemberArtisanEarnings(database, principal, input) {
     identity_verification: {enabled: false, status: 'DISABLED'},
     idempotent: created.idempotent
   };
+}
+
+function templatePayload(row) {
+  return {
+    state: 'ready',
+    template_id: row.template_id,
+    title: row.title,
+    content_classification: row.content_classification,
+    steps_summary: row.steps_summary,
+    kit_items_summary: row.kit_items_summary,
+    accommodations_summary: row.accommodations_summary,
+    status: row.status,
+    live_email_sent: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanTemplates(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const listed = await listArtisanAssignmentTemplates(database, memberActor(principal), input);
+  const items = (listed.items || []).map(templatePayload);
+  return {state: items.length ? 'ready' : 'empty', live_email_sent: false, faith_inferred: false, items};
+}
+
+export async function getMemberArtisanTemplate(database, principal, templateId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const detail = await getArtisanAssignmentTemplate(
+    database,
+    idValue(templateId, 'Template'),
+    memberActor(principal),
+    input
+  );
+  return templatePayload(detail);
+}
+
+export async function approveMemberArtisanTemplate(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const created = await approveArtisanAssignmentTemplate(database, {
+    requestId: requestId(input?.requestId),
+    title: titleValue(input?.title, 'Title'),
+    contentClassification: input?.contentClassification || input?.content_classification,
+    stepsSummary: bodyValue(input?.stepsSummary || input?.steps_summary, 'Steps summary', 800),
+    kitItemsSummary: bodyValue(input?.kitItemsSummary || input?.kit_items_summary, 'Kit items', 800),
+    accommodationsSummary: bodyValue(
+      input?.accommodationsSummary || input?.accommodations_summary,
+      'Accommodations',
+      800
+    ),
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent
+  }, memberActor(principal));
+  const detail = await getArtisanAssignmentTemplate(database, created.template_id, memberActor(principal));
+  return {...templatePayload(detail), idempotent: created.idempotent};
+}
+
+function reservationPayload(row) {
+  return {
+    state: 'ready',
+    reservation_id: row.reservation_id,
+    template_id: row.template_id,
+    sku_label: row.sku_label,
+    quantity: row.quantity,
+    status: row.status,
+    live_email_sent: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanMaterials(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (!principal.roles.includes('OWNER_SUPERADMIN')) {
+    return {state: 'empty', live_email_sent: false, faith_inferred: false, items: []};
+  }
+  const listed = await listArtisanMaterialReservations(database, memberActor(principal), input);
+  const items = (listed.items || []).map(reservationPayload);
+  return {state: items.length ? 'ready' : 'empty', live_email_sent: false, faith_inferred: false, items};
+}
+
+export async function getMemberArtisanMaterial(database, principal, reservationId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const detail = await getArtisanMaterialReservation(
+    database,
+    idValue(reservationId, 'Reservation'),
+    memberActor(principal),
+    input
+  );
+  return reservationPayload(detail);
+}
+
+export async function reserveMemberArtisanMaterial(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const created = await reserveArtisanMaterial(database, {
+    requestId: requestId(input?.requestId),
+    templateId: idValue(input?.templateId, 'Template'),
+    skuLabel: titleValue(input?.skuLabel || input?.sku_label, 'SKU label'),
+    quantity: input?.quantity,
+    assignmentId: input?.assignmentId || input?.assignment_id,
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent
+  }, memberActor(principal));
+  const detail = await getArtisanMaterialReservation(database, created.reservation_id, memberActor(principal));
+  return {...reservationPayload(detail), idempotent: created.idempotent};
+}
+
+function incidentPayload(row) {
+  return {
+    state: 'ready',
+    incident_id: row.incident_id,
+    status: row.status,
+    human_appeal_available: row.human_appeal_available === true,
+    live_email_sent: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanIncidents(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const listed = await listArtisanPrivacyIncidents(database, memberActor(principal), input);
+  const items = (listed.items || []).map(incidentPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    live_email_sent: false,
+    human_appeal_available: true,
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberArtisanIncident(database, principal, incidentId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const detail = await getArtisanPrivacyIncident(
+    database,
+    idValue(incidentId, 'Incident'),
+    memberActor(principal),
+    input
+  );
+  return incidentPayload(detail);
+}
+
+export async function reportMemberArtisanIncident(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const participantId = input?.participantId || input?.participant_id
+    || workspace.participant?.participant_id;
+  const created = await reportArtisanPrivacyIncident(database, {
+    requestId: requestId(input?.requestId),
+    participantId,
+    summary: bodyValue(input?.summary, 'Summary', 800),
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent
+  }, memberActor(principal));
+  const detail = await getArtisanPrivacyIncident(database, created.incident_id, memberActor(principal));
+  return {...incidentPayload(detail), idempotent: created.idempotent};
 }
 
 export async function respondMemberArtisanAssignment(database, principal, input) {

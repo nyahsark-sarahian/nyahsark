@@ -27,6 +27,31 @@ function requireOwner(actor) {
   return actor.subject;
 }
 
+function requireActor(actor) {
+  if (!actor?.subject) throw new HttpError(401, 'Authentication required');
+  return actor.subject;
+}
+
+function isOwner(actor) {
+  return Boolean(actor?.subject && actor.subject === actor.ownerSubject);
+}
+
+function refuseHebrew(storefrontKey) {
+  if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian' && storefrontKey !== 'UNASSIGNED') {
+    throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+  }
+}
+
+function refuseLiveEmail(input) {
+  if (input?.liveEmailSent === true || input?.live_email_sent === true || input?.sendEmail === true) {
+    invalid('Live email stays off');
+  }
+}
+
+function refuseJewishClassification(value) {
+  if (value === 'JEWISH') throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+}
+
 async function priorCommand(database, requestId, requestHash) {
   const prior = await database.prepare(
     'SELECT request_hash,result_json FROM artisan_enabling_control_commands WHERE request_id=?'
@@ -39,8 +64,11 @@ async function priorCommand(database, requestId, requestHash) {
 export async function approveArtisanAssignmentTemplate(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Assignment templates are temporarily unavailable');
   requireOwner(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
   if (!CLASSIFICATIONS.has(input.contentClassification)) invalid('Content classification is invalid');
+  refuseJewishClassification(input.contentClassification);
   const title = textField(input.title, 'Title', {min: 1, max: 160});
   const stepsSummary = textField(input.stepsSummary, 'Steps summary', {min: 1, max: 800});
   const kitItemsSummary = textField(input.kitItemsSummary, 'Kit items', {min: 1, max: 800});
@@ -81,6 +109,8 @@ export async function approveArtisanAssignmentTemplate(database, input, actor) {
 export async function reserveArtisanMaterial(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Material reservations are temporarily unavailable');
   requireOwner(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
   if (typeof input?.templateId !== 'string' || !ID_PATTERN.test(input.templateId)) invalid('Template is invalid');
   const quantity = Number(input.quantity);
@@ -187,14 +217,23 @@ export async function reconcileArtisanSettlement(database, input, actor) {
 
 export async function reportArtisanPrivacyIncident(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Privacy incidents are temporarily unavailable');
-  requireOwner(actor);
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
   let participantId = null;
   if (input.participantId != null && input.participantId !== '') {
     if (typeof input.participantId !== 'string' || !ID_PATTERN.test(input.participantId)) invalid('Participant is invalid');
-    const participant = await database.prepare('SELECT id FROM artisan_participants WHERE id=?').bind(input.participantId).first();
+    const participant = await database.prepare(
+      'SELECT id,account_subject FROM artisan_participants WHERE id=?'
+    ).bind(input.participantId).first();
     if (!participant) throw new HttpError(404, 'Participant not found');
+    if (!isOwner(actor) && actor.subject !== participant.account_subject) {
+      throw new HttpError(403, 'Privacy incident is not allowed');
+    }
     participantId = participant.id;
+  } else if (!isOwner(actor)) {
+    throw new HttpError(403, 'Privacy incident is not allowed');
   }
   const summary = textField(input.summary, 'Summary', {min: 1, max: 800});
   const contentHash = await sha256Hex(JSON.stringify({
@@ -226,4 +265,145 @@ export async function reportArtisanPrivacyIncident(database, input, actor) {
     ).bind(commandId, input.requestId, requestHash, JSON.stringify(result))
   ]);
   return {...result, idempotent: false};
+}
+
+function templateRow(row) {
+  return {
+    template_id: row.id,
+    title: row.title,
+    content_classification: row.content_classification,
+    steps_summary: row.steps_summary,
+    kit_items_summary: row.kit_items_summary,
+    accommodations_summary: row.accommodations_summary,
+    status: row.status,
+    template_version: Number(row.template_version),
+    live_email_sent: false,
+    faith_scope: row.faith_scope
+  };
+}
+
+export async function listArtisanAssignmentTemplates(database, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Assignment templates are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const listed = await database.prepare(
+    `SELECT id,title,content_classification,steps_summary,kit_items_summary,accommodations_summary,
+            status,template_version,faith_scope
+     FROM artisan_assignment_templates
+     WHERE status='APPROVED' AND faith_scope='CATHOLIC' AND content_classification IN ('NEUTRAL','CATHOLIC')
+     ORDER BY created_at DESC, id DESC LIMIT 20`
+  ).all();
+  const items = (listed.results || []).map(templateRow);
+  return {state: items.length ? 'ready' : 'empty', live_email_sent: false, items};
+}
+
+export async function getArtisanAssignmentTemplate(database, templateId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Assignment templates are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (typeof templateId !== 'string' || !ID_PATTERN.test(templateId)) invalid('Template is invalid');
+  const row = await database.prepare(
+    `SELECT id,title,content_classification,steps_summary,kit_items_summary,accommodations_summary,
+            status,template_version,faith_scope
+     FROM artisan_assignment_templates WHERE id=? AND status='APPROVED'`
+  ).bind(templateId).first();
+  if (!row) throw new HttpError(404, 'Assignment template not found');
+  if (row.content_classification === 'JEWISH') throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+  return templateRow(row);
+}
+
+function reservationRow(row) {
+  return {
+    reservation_id: row.id,
+    template_id: row.template_id,
+    sku_label: row.sku_label,
+    quantity: Number(row.quantity),
+    status: row.status,
+    live_email_sent: false,
+    faith_scope: row.faith_scope
+  };
+}
+
+export async function listArtisanMaterialReservations(database, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Material reservations are temporarily unavailable');
+  requireOwner(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const listed = await database.prepare(
+    `SELECT id,template_id,sku_label,quantity,status,faith_scope
+     FROM artisan_material_reservations WHERE faith_scope='CATHOLIC'
+     ORDER BY created_at DESC, id DESC LIMIT 20`
+  ).all();
+  const items = (listed.results || []).map(reservationRow);
+  return {state: items.length ? 'ready' : 'empty', live_email_sent: false, items};
+}
+
+export async function getArtisanMaterialReservation(database, reservationId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Material reservations are temporarily unavailable');
+  requireOwner(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (typeof reservationId !== 'string' || !ID_PATTERN.test(reservationId)) invalid('Reservation is invalid');
+  const row = await database.prepare(
+    `SELECT id,template_id,sku_label,quantity,status,faith_scope
+     FROM artisan_material_reservations WHERE id=?`
+  ).bind(reservationId).first();
+  if (!row) throw new HttpError(404, 'Material reservation not found');
+  return reservationRow(row);
+}
+
+function incidentRow(row) {
+  return {
+    incident_id: row.id,
+    status: row.status,
+    human_appeal_available: Number(row.human_appeal_available) === 1,
+    live_email_sent: false,
+    faith_scope: row.faith_scope
+  };
+}
+
+export async function listArtisanPrivacyIncidents(database, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Privacy incidents are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  let listed;
+  if (isOwner(actor)) {
+    listed = await database.prepare(
+      `SELECT id,status,human_appeal_available,faith_scope
+       FROM artisan_privacy_incidents WHERE faith_scope='CATHOLIC'
+       ORDER BY created_at DESC, id DESC LIMIT 20`
+    ).all();
+  } else {
+    listed = await database.prepare(
+      `SELECT i.id,i.status,i.human_appeal_available,i.faith_scope
+       FROM artisan_privacy_incidents i
+       JOIN artisan_participants p ON p.id=i.participant_id
+       WHERE p.account_subject=? AND i.faith_scope='CATHOLIC'
+       ORDER BY i.created_at DESC, i.id DESC LIMIT 20`
+    ).bind(actor.subject).all();
+  }
+  const items = (listed.results || []).map(incidentRow);
+  return {state: items.length ? 'ready' : 'empty', live_email_sent: false, human_appeal_available: true, items};
+}
+
+export async function getArtisanPrivacyIncident(database, incidentId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Privacy incidents are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (typeof incidentId !== 'string' || !ID_PATTERN.test(incidentId)) invalid('Incident is invalid');
+  const row = await database.prepare(
+    `SELECT i.id,i.status,i.human_appeal_available,i.faith_scope,p.account_subject
+     FROM artisan_privacy_incidents i
+     LEFT JOIN artisan_participants p ON p.id=i.participant_id
+     WHERE i.id=?`
+  ).bind(incidentId).first();
+  if (!row) throw new HttpError(404, 'Privacy incident not found');
+  if (!isOwner(actor) && actor.subject !== row.account_subject) {
+    throw new HttpError(403, 'Privacy incident is not allowed');
+  }
+  return incidentRow(row);
 }

@@ -662,6 +662,13 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /earnings-list/);
   assert.match(artisan, /\/api\/app\/artisan\/earnings/);
   assert.match(artisan, /Live payroll stays off/);
+  assert.match(artisan, /template-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/templates/);
+  assert.match(artisan, /material-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/materials/);
+  assert.match(artisan, /incident-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/incidents/);
+  assert.match(artisan, /Human appeal stays available/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(market, /\/api\/app\/marketplace\/listing/);
@@ -1788,6 +1795,50 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(agreementsPost.status, 200);
+  const templatesList = await proxyPublicRequest(request('/api/app/artisan/templates'), env);
+  assert.equal(templatesList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/templates?foo=1'), env)).status, 404);
+  const templateItem = await proxyPublicRequest(
+    request('/api/app/artisan/template?template_id=artisan-tpl-template-00000001'),
+    env
+  );
+  assert.equal(templateItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?template_id=artisan-tpl-template-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/template?foo=1'), env)).status, 404);
+  const templatesPost = await proxyPublicRequest(request('/api/app/artisan/templates', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(templatesPost.status, 200);
+  const materialsList = await proxyPublicRequest(request('/api/app/artisan/materials'), env);
+  assert.equal(materialsList.status, 200);
+  const materialItem = await proxyPublicRequest(
+    request('/api/app/artisan/material?reservation_id=artisan-mat-reserve-00000001'),
+    env
+  );
+  assert.equal(materialItem.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/material?foo=1'), env)).status, 404);
+  const materialsPost = await proxyPublicRequest(request('/api/app/artisan/materials', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(materialsPost.status, 200);
+  const incidentsList = await proxyPublicRequest(request('/api/app/artisan/incidents'), env);
+  assert.equal(incidentsList.status, 200);
+  const incidentItem = await proxyPublicRequest(
+    request('/api/app/artisan/incident?incident_id=artisan-prv-incident-00000001'),
+    env
+  );
+  assert.equal(incidentItem.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/incident?foo=1'), env)).status, 404);
+  const incidentsPost = await proxyPublicRequest(request('/api/app/artisan/incidents', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(incidentsPost.status, 200);
   const cartControls = await proxyPublicRequest(request('/api/app/cart/controls'), env);
   assert.equal(cartControls.status, 200);
   const cartControlItem = await proxyPublicRequest(

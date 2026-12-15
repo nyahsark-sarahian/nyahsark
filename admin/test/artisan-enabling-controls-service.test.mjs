@@ -7,6 +7,10 @@ import {createArtisanParticipantProfile} from '../src/artisan-participant-servic
 import {createArtisanAgreement} from '../src/artisan-earnings-service.js';
 import {
   approveArtisanAssignmentTemplate,
+  getArtisanAssignmentTemplate,
+  getArtisanPrivacyIncident,
+  listArtisanAssignmentTemplates,
+  listArtisanPrivacyIncidents,
   reconcileArtisanSettlement,
   reportArtisanPrivacyIncident,
   reserveArtisanMaterial
@@ -77,6 +81,18 @@ test('artisan enabling controls cover templates, materials, settlement, privacy,
     accommodationsSummary: 'One step per screen; no timed drills.'
   }, owner);
   assert.equal(template.status, 'APPROVED');
+  await assert.rejects(() => approveArtisanAssignmentTemplate(DB, {
+    requestId: 'artisan-tpl-jewish-0001',
+    title: 'Hebrew goods kit',
+    contentClassification: 'JEWISH',
+    stepsSummary: 'Would invent Hebrew goods.',
+    kitItemsSummary: 'Would invent Hebrew kits.',
+    accommodationsSummary: 'Would invent Hebrew goods.'
+  }, owner), (error) => error.status === 403);
+  const listedTemplates = await listArtisanAssignmentTemplates(DB, owner);
+  assert.equal(listedTemplates.state, 'ready');
+  const openedTemplate = await getArtisanAssignmentTemplate(DB, template.template_id, owner);
+  assert.equal(openedTemplate.title, 'Large-brush panel kit');
 
   const reservation = await reserveArtisanMaterial(DB, {
     requestId: 'artisan-mat-0001',
@@ -124,6 +140,14 @@ test('artisan enabling controls cover templates, materials, settlement, privacy,
   }, owner);
   assert.equal(incident.status, 'ROUTED');
   assert.equal(incident.human_appeal_available, true);
+  const listedIncidents = await listArtisanPrivacyIncidents(DB, owner);
+  assert.equal(listedIncidents.state, 'ready');
+  const openedIncident = await getArtisanPrivacyIncident(DB, incident.incident_id, owner);
+  assert.equal(openedIncident.status, 'ROUTED');
+  await assert.rejects(() => getArtisanPrivacyIncident(DB, incident.incident_id, {
+    subject: 'other-subject-0001',
+    ownerSubject: 'not-owner'
+  }), (error) => error.status === 403);
 
   const grant = await grantArtisanSupportAccess(DB, {
     requestId: 'artisan-sgr-enable-0001',

@@ -1607,15 +1607,15 @@ export function createMyWorksShell({
         }
         questionText = '';
         const listed = await client.listQuestions();
-        if (listed.autonomous_answer || listed.dispatch || listed.live_email) {
+        if (listed.autonomous_answer || listed.dispatch || listed.live_email || !listed.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         questions = Array.isArray(listed.items) ? listed.items : [];
-        if (questions.some((item) => item?.autonomous_answer || item?.dispatch || item?.live_email)) {
+        if (questions.some((item) => item?.autonomous_answer || item?.dispatch || item?.live_email || !item?.human_review)) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedQuestion = await client.getQuestion(created.question_id || created.intention_id);
-        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email) {
+        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email || !selectedQuestion.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'question';

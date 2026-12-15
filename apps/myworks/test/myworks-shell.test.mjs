@@ -1687,6 +1687,31 @@ test('MyWorks question screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /theological question first/i);
 });
 
+test('MyWorks question save refuses a missing human review on the saved row', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createQuestion() {
+        return {question_id: 'question-aaaaaaaa', autonomous_answer: false, dispatch: false, live_email: false, human_review: true};
+      },
+      async listQuestions() {
+        return {autonomous_answer: false, dispatch: false, live_email: false, human_review: true, items: []};
+      },
+      async getQuestion() {
+        return {question_id: 'question-aaaaaaaa', autonomous_answer: false, dispatch: false, live_email: false, human_review: false};
+      }
+    }
+  });
+  shell.setQuestionText('What does the parish teach?');
+  const saved = shell.submitQuestion();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
 test('MyWorks question review refuses a missing human review on the reload', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

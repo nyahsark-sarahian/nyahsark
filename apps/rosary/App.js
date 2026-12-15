@@ -123,6 +123,15 @@ export default function App() {
                 accessibilityHint="Join parish prayer group"
               />
             ))}
+            {(view.liveSessions || []).map((item) => (
+              <Card
+                key={item.session_id}
+                title={item.title}
+                meta={`${item.mystery_set} · ${item.status || 'SCHEDULED'} · starts ${item.starts_at} · ${item.participant_count} joined · ${(view.joinedLiveIds || []).includes(item.session_id) ? 'joined' : 'not joined'} · tap to open · individuals not listed`}
+                onPress={() => run(() => shell.openLiveSession(item.session_id))}
+                accessibilityHint="Open coordinated prayer"
+              />
+            ))}
             {view.mysteries.map((name) => (
               <Card
                 key={name}

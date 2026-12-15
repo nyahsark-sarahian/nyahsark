@@ -1641,8 +1641,22 @@ export function createRosaryShell({session, client} = {}) {
         if (groups.some((item) => item?.hardware) || openGroups.some((item) => item?.hardware)) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        if (typeof client.listLiveSessions === 'function') {
+          const livePayload = await client.listLiveSessions();
+          const listedLive = Array.isArray(livePayload?.items) ? livePayload.items : [];
+          if (
+            livePayload?.individual_enumeration
+            || livePayload?.crucifix_counts
+            || livePayload?.hardware
+            || listedLive.some((item) => item?.individual_enumeration || item?.participants || item?.participant_names || item?.hardware)
+          ) {
+            throw new Error('Rosary app refused individual enumeration.');
+          }
+          liveSessions = listedLive;
+          worldwideParticipantCount = Number(livePayload?.worldwide_participant_count || 0);
+        }
         route = 'home';
-        phase = prayer?.session_id || devices.length || groups.length || openGroups.length || reminders ? 'success' : 'empty';
+        phase = prayer?.session_id || devices.length || groups.length || openGroups.length || liveSessions.length || reminders ? 'success' : 'empty';
         status = prayer?.session_id && prayer.status !== 'COMPLETED'
           ? `${mystery} prayer is in progress at bead ${prayer.bead_index} of ${TOTAL_BEADS}. Resume to continue.`
           : 'Member prayer home. Hardware pairing stays unavailable.';

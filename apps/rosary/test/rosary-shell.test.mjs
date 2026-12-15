@@ -294,6 +294,11 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(dashboard.reminders.channel, 'NONE');
     assert.equal(dashboard.reminders.live_email, false);
     assert.equal(dashboard.hardware.lighting, false);
+    const sandboxLive = dashboard.liveSessions.find((item) => item.public_slug === 'local-sandbox-live');
+    assert.equal(sandboxLive.mystery_set, 'JOYFUL');
+    assert.equal(sandboxLive.participants, undefined);
+    assert.equal(sandboxLive.participant_names, undefined);
+    assert.equal(sandboxLive.individual_enumeration, false);
     assert.equal(home.account.storefront_inferred, false);
     assert.equal(home.hardware.available, false);
     const openedAccount = await shell.openAccount(home.account.account_id);

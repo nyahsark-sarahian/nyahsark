@@ -1105,13 +1105,18 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           opportunityId
         });
-        if (created.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        if (created.dispatch || created.live_email) throw new Error('MyWorks app refused a dispatch promise.');
         const payload = await client.listOpportunities({workCategory});
+        if (payload.dispatch || payload.live_email) throw new Error('MyWorks app refused a dispatch promise.');
         opportunities = Array.isArray(payload.items) ? payload.items : [];
         selectedOpportunity = await client.getOpportunity(opportunityId);
-        if (selectedOpportunity.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        if (selectedOpportunity.dispatch || selectedOpportunity.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedSignup = created.signup_id ? await client.getSignup(created.signup_id) : created;
-        if (selectedSignup.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        if (selectedSignup.dispatch || selectedSignup.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'signup';
         phase = 'success';
         status = 'Volunteer signup requested. A human still reviews it.';
@@ -1156,7 +1161,7 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedSignup = await client.getSignup(value);
-        if (selectedSignup.dispatch || selectedSignup.served) {
+        if (selectedSignup.dispatch || selectedSignup.live_email || selectedSignup.served) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'signup';
@@ -1267,7 +1272,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedTestimony = await client.getTestimony(value);
-        if (selectedTestimony.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        if (selectedTestimony.dispatch || selectedTestimony.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         const payload = await client.searchTestimonies(String(testimonyQuery || '').trim() || 'mercy');
         testimonies = Array.isArray(payload.items) ? payload.items : [];
         route = 'testimony';
@@ -1293,9 +1300,18 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused an archive without consent.');
         }
         selectedTestimony = await client.getTestimony(value);
+        if (selectedTestimony.dispatch || selectedTestimony.live_email) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
         const listed = await client.listArchives();
+        if (listed.dispatch || listed.live_email || listed.published) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
         archives = Array.isArray(listed.items) ? listed.items : [];
         selectedArchive = await client.getArchive(archived.archive_id);
+        if (selectedArchive.dispatch || selectedArchive.live_email || selectedArchive.published) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
         route = 'archive';
         phase = 'success';
         status = 'Consented archive copy. Preserve for future generations. Not dispatched.';

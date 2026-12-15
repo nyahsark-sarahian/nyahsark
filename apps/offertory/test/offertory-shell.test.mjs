@@ -2584,4 +2584,25 @@ test('Offertory pledge, saved parish, and budget saves show loading then error',
   const parishInspectDone = await parishInspect;
   assert.equal(parishInspectDone.phase, 'error');
   assert.match(parishInspectDone.error, /canonical registration/i);
+
+  const travelPending = deferred();
+  const travelShell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async saveParish() { return {parish_id: 'parish-aaaaaaaa'}; },
+      async listSavedParishes() { return {items: []}; },
+      async getSavedParish() { return travelPending.promise; }
+    }
+  });
+  await travelShell.openParish('local-sandbox');
+  const travelSaved = travelShell.saveTravelParish();
+  assert.equal(travelShell.getView().phase, 'loading');
+  assert.equal(travelShell.getView().route, 'saved-parish');
+  travelPending.resolve({parish_id: 'parish-aaaaaaaa', grants_staff_access: true, canonical_registration: false, charged: false});
+  const travelDone = await travelSaved;
+  assert.equal(travelDone.phase, 'error');
+  assert.match(travelDone.error, /canonical registration/i);
 });

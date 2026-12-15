@@ -1830,7 +1830,7 @@ export function createOffertoryShell({client, session} = {}) {
         const saved = await client.listSavedParishes();
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
         selectedSavedParish = rejectCharged(await client.getSavedParish(selectedParish.parish_id));
-        if (selectedSavedParish.canonical_registration) {
+        if (selectedSavedParish.grants_staff_access || selectedSavedParish.canonical_registration) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
         route = 'saved-parish';

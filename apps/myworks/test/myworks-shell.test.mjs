@@ -1664,6 +1664,28 @@ test('MyWorks question screen shows loading then error on dispatch', async () =>
   assert.match(done.error, /dispatch/i);
 });
 
+test('MyWorks confirmed signup refuses live email on the saved row', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async confirmSignup() {
+        return {signup_id: 'signup-aaaaaaaa', dispatch: false, live_email: false, served: false, status: 'CONFIRMED'};
+      },
+      async getSignup() { return pending.promise; }
+    }
+  });
+  const opened = shell.confirmSignup('signup-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'signup');
+  pending.resolve({signup_id: 'signup-aaaaaaaa', dispatch: false, live_email: true, served: false, status: 'CONFIRMED'});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch/i);
+});
+
 test('MyWorks donation screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

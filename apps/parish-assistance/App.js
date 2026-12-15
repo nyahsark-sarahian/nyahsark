@@ -99,6 +99,15 @@ export default function App() {
                 accessibilityHint="Open assistance request"
               />
             ))}
+            {(view.accessibilityFacts || []).map((item) => (
+              <Card
+                key={item.fact_id}
+                title={item.feature_category}
+                meta={`${item.fact_summary} · promised: false`}
+                onPress={() => run(() => shell.openAccessibilityFact(item.fact_id))}
+                accessibilityHint="Open published accessibility fact"
+              />
+            ))}
             <PrimaryButton label="Refresh my requests" onPress={() => run(() => shell.openMine())} />
             <PrimaryButton label="New assistance request" onPress={() => setView({...shell.openRequest()})} />
             <PrimaryButton label="Minister queue" onPress={() => run(() => shell.openMinisterQueue())} />

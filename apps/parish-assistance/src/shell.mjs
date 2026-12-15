@@ -324,8 +324,18 @@ export function createParishAssistanceShell({session, client} = {}) {
           const mine = await client.listMine();
           requests = Array.isArray(mine.items) ? mine.items : [];
         }
+        if (typeof client.listAccessibility === 'function') {
+          const facts = await client.listAccessibility();
+          if (facts?.availability_promised || facts?.aid_promised) {
+            throw new Error('Parish assistance app refused an availability promise.');
+          }
+          accessibilityFacts = Array.isArray(facts?.items) ? facts.items : [];
+          if (accessibilityFacts.some((item) => item?.availability_promised || item?.aid_promised)) {
+            throw new Error('Parish assistance app refused an availability promise.');
+          }
+        }
         route = 'home';
-        phase = categories.length || requests.length ? 'success' : 'empty';
+        phase = categories.length || requests.length || accessibilityFacts.length ? 'success' : 'empty';
         status = 'Local session stub. This is not 911. Notices stay queued.';
       }, {allowUnsigned: true});
     },

@@ -265,6 +265,8 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.ok(home.categories.length >= 10);
     assert.ok(home.categories.some((item) => item.public_code === 'homebound'));
     assert.ok(home.categories.filter((item) => item.parent_id).length >= 3);
+    assert.ok(home.accessibilityFacts.some((item) => item.feature_category === 'ENTRANCE' && item.fact_summary));
+    assert.equal(home.accessibilityFacts.every((item) => item.availability_promised !== true && item.aid_promised !== true), true);
     const openedCategory = await shell.openCategory(home.categories[0].category_id);
     assert.equal(openedCategory.route, 'category');
     assert.equal(openedCategory.phase, 'success');
@@ -1214,9 +1216,14 @@ test('Parish assistance accessibility screen shows loading then empty', async ()
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});
   const pending = deferred();
+  let accessibilityReads = 0;
   const client = {
     async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
-    async listAccessibility() { return pending.promise; }
+    async listAccessibility() {
+      accessibilityReads += 1;
+      if (accessibilityReads === 1) return {items: [], availability_promised: false, aid_promised: false};
+      return pending.promise;
+    }
   };
   const shell = createParishAssistanceShell({session, client});
   await shell.signIn();

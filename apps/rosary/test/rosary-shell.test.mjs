@@ -1138,6 +1138,73 @@ test('Rosary group screen shows loading then error on a live invite', async () =
   assert.match(done.error, /live reminder/i);
 });
 
+test('Rosary coordinated prayer refuses live email on the write', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createLiveSession() {
+        return {
+          session_id: 'live-aaaaaaaa',
+          individual_enumeration: false,
+          hardware: false,
+          live_email: true,
+          participants: null,
+          participant_names: null
+        };
+      },
+      async listLiveSessions() {
+        reads += 1;
+        return {items: [], individual_enumeration: false, hardware: false, live_email: false};
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {session_id: 'live-aaaaaaaa', individual_enumeration: false, hardware: false, live_email: false};
+      }
+    }
+  });
+  const created = shell.createLiveSession();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial save refuses live email on the memorial list', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {memorial_id: 'memorial-aaaaaaaa', charged: false, payment_attempted: false, live_email: false, hardware: false};
+      },
+      async listMemorials() {
+        return {
+          charged: false,
+          live_email: false,
+          hardware: false,
+          items: [{memorial_id: 'memorial-aaaaaaaa', charged: false, live_email: true, hardware: false}]
+        };
+      },
+      async getMemorial() {
+        reads += 1;
+        return {memorial_id: 'memorial-aaaaaaaa', charged: false, live_email: false, hardware: false};
+      }
+    }
+  });
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary group invite refuses live email on the write list', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

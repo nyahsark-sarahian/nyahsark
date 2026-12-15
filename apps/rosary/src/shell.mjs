@@ -64,6 +64,24 @@ function rejectInviteWrite(row) {
   return row;
 }
 
+function rejectLiveWrite(row) {
+  const items = Array.isArray(row?.items) ? row.items : [];
+  const claimed = (item) => item?.individual_enumeration || item?.hardware || item?.live_email || item?.participants || item?.participant_names;
+  if (claimed(row) || items.some(claimed)) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  return row;
+}
+
+function rejectMemorialWrite(row) {
+  const items = Array.isArray(row?.items) ? row.items : [];
+  const charged = (item) => item?.charged || item?.payment_attempted || item?.live_email || item?.hardware;
+  if (charged(row) || items.some(charged)) {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
+  return row;
+}
+
 export const DECADE_TITLES = {
   Joyful: [
     'The Annunciation',
@@ -929,32 +947,15 @@ export function createRosaryShell({session, client} = {}) {
     async createLiveSession() {
       return run(async () => {
         route = 'live';
-        const created = await client.createLiveSession({
+        const created = rejectLiveWrite(await client.createLiveSession({
           requestId: newRequestId('ros'),
           title: 'Local coordinated prayer',
           mysterySet: 'JOYFUL',
           startsAt: Math.floor(Date.now() / 1000) + 3600
-        });
-        if (created.individual_enumeration || created.hardware || created.participants || created.participant_names) {
-          throw new Error('Rosary app refused a hardware or enumeration claim.');
-        }
-        const payload = await client.listLiveSessions();
+        }));
+        const payload = rejectLiveWrite(await client.listLiveSessions());
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
-        if (
-          payload.individual_enumeration
-          || liveSessions.some((item) => item.individual_enumeration || item.participants || item.participant_names)
-        ) {
-          throw new Error('Rosary app refused individual enumeration.');
-        }
-        selectedLiveSession = await client.getLiveSession(created.session_id);
-        if (
-          selectedLiveSession.individual_enumeration
-          || selectedLiveSession.hardware
-          || selectedLiveSession.participants
-          || selectedLiveSession.participant_names
-        ) {
-          throw new Error('Rosary app refused a hardware or enumeration claim.');
-        }
+        selectedLiveSession = rejectLiveWrite(await client.getLiveSession(created.session_id));
         rememberLiveParticipation(created.session_id, selectedLiveSession);
         route = 'live-session';
         phase = 'success';
@@ -967,29 +968,18 @@ export function createRosaryShell({session, client} = {}) {
         const alreadyJoined = joinedLiveIds.includes(sessionId);
         if (!alreadyJoined) {
           try {
-            const joined = await client.joinLiveSession({
+            rejectLiveWrite(await client.joinLiveSession({
               requestId: newRequestId('ros'),
               sessionId
-            });
-            if (joined.individual_enumeration || joined.hardware || joined.participants || joined.participant_names) {
-              throw new Error('Rosary app refused a hardware or enumeration claim.');
-            }
+            }));
           } catch (caught) {
             if (!/already joined/i.test(caught.message || '')) throw caught;
           }
           if (!joinedLiveIds.includes(sessionId)) joinedLiveIds = [...joinedLiveIds, sessionId];
         }
-        const payload = await client.listLiveSessions();
+        const payload = rejectLiveWrite(await client.listLiveSessions());
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
-        selectedLiveSession = await client.getLiveSession(sessionId);
-        if (
-          selectedLiveSession.individual_enumeration
-          || selectedLiveSession.hardware
-          || selectedLiveSession.participants
-          || selectedLiveSession.participant_names
-        ) {
-          throw new Error('Rosary app refused a hardware or enumeration claim.');
-        }
+        selectedLiveSession = rejectLiveWrite(await client.getLiveSession(sessionId));
         rememberLiveParticipation(sessionId, selectedLiveSession);
         route = 'live-session';
         phase = 'success';
@@ -1005,25 +995,14 @@ export function createRosaryShell({session, client} = {}) {
           ? String(selectedLiveSession?.session_id || '').trim()
           : String(sessionId || '').trim();
         if (!value) throw new Error('Choose a coordinated prayer session first.');
-        const left = await client.leaveLiveSession({
+        rejectLiveWrite(await client.leaveLiveSession({
           requestId: newRequestId('ros'),
           sessionId: value
-        });
-        if (left.individual_enumeration || left.hardware || left.participants || left.participant_names) {
-          throw new Error('Rosary app refused a hardware or enumeration claim.');
-        }
+        }));
         joinedLiveIds = joinedLiveIds.filter((id) => id !== value);
-        const payload = await client.listLiveSessions();
+        const payload = rejectLiveWrite(await client.listLiveSessions());
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
-        selectedLiveSession = await client.getLiveSession(value);
-        if (
-          selectedLiveSession.individual_enumeration
-          || selectedLiveSession.hardware
-          || selectedLiveSession.participants
-          || selectedLiveSession.participant_names
-        ) {
-          throw new Error('Rosary app refused a hardware or enumeration claim.');
-        }
+        selectedLiveSession = rejectLiveWrite(await client.getLiveSession(value));
         rememberLiveParticipation(value, selectedLiveSession);
         route = 'live-session';
         phase = 'success';
@@ -1368,16 +1347,10 @@ export function createRosaryShell({session, client} = {}) {
     async submitMemorial() {
       return run(async () => {
         route = 'memorial';
-        const created = await client.createMemorial({requestId: newRequestId('ros')});
-        if (created.charged || created.payment_attempted || created.live_email || created.hardware) {
-          throw new Error('Rosary app refused a charged memorial checkout.');
-        }
-        const listed = await client.listMemorials();
+        const created = rejectMemorialWrite(await client.createMemorial({requestId: newRequestId('ros')}));
+        const listed = rejectMemorialWrite(await client.listMemorials());
         memorials = Array.isArray(listed.items) ? listed.items : [];
-        selectedMemorial = await client.getMemorial(created.memorial_id || created.intent_id);
-        if (selectedMemorial.charged || selectedMemorial.live_email || selectedMemorial.hardware) {
-          throw new Error('Rosary app refused a charged memorial checkout.');
-        }
+        selectedMemorial = rejectMemorialWrite(await client.getMemorial(created.memorial_id || created.intent_id));
         route = 'memorial';
         phase = 'success';
         status = 'Uncharged Offertory memorial handoff. Dedication stays private. Nothing was charged.';

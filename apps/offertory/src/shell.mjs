@@ -1887,7 +1887,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.dedication_consent_recorded !== true) {
           throw new Error('Offertory app refused a memorial without dedication consent.');
         }
-        const listed = rejectCharged(await client.listMemorials());
+        const listed = rejectIntentList(await client.listMemorials());
         memorials = Array.isArray(listed.items) ? listed.items : [];
         selectedMemorial = rejectCharged(await client.getMemorial(created.memorial_id || created.intent_id));
         if (selectedMemorial.charged || selectedMemorial.live_email) {

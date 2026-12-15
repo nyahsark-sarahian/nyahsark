@@ -2607,6 +2607,45 @@ test('Offertory pledge, saved parish, and budget saves show loading then error',
   assert.match(travelDone.error, /canonical registration/i);
 });
 
+test('Offertory memorial save refuses a charged memorial list', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          live_email: false,
+          payment_attempted: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true
+        };
+      },
+      async listMemorials() {
+        return {
+          charged: false,
+          live_email: false,
+          items: [{memorial_id: 'intent-aaaaaaaa', charged: true, live_email: false, payment_attempted: false}]
+        };
+      },
+      async getMemorial() {
+        reads += 1;
+        return {memorial_id: 'intent-aaaaaaaa', charged: false, live_email: false};
+      }
+    }
+  });
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
 test('Offertory history label refuses a charged intent list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

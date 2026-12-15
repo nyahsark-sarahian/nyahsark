@@ -464,6 +464,12 @@ test('Parish assistance settings load queued notification preferences', async ()
     assert.equal(settings.preferences.emergency, false);
     const reloaded = await shell.openSettings();
     assert.equal(reloaded.preferences.aid_promised, false);
+    const saved = await shell.saveSettings();
+    assert.equal(saved.route, 'settings');
+    assert.equal(saved.preferences.notification_channel, 'IN_APP_QUEUED');
+    assert.equal(saved.preferences.live_email, false);
+    assert.equal(saved.preferences.language, 'en');
+    assert.match(saved.status, /IN_APP_QUEUED/);
   } finally {
     api.close();
   }

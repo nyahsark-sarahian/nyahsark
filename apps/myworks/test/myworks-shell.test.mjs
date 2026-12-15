@@ -131,28 +131,23 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(emptyDetail.phase, 'empty');
     assert.match(emptyDetail.emptyLabel, /request first/i);
     const queue = await shell.openPriestQueue();
-    assert.equal(queue.route, 'priest-queue');
-    assert.ok(queue.priestQueue.length >= 1);
-    assert.equal(queue.priestQueue[0].immediate_availability_promised, false);
+    assert.equal(queue.route, 'access-revoked');
+    assert.equal(queue.phase, 'denied');
+    assert.equal(queue.priestQueue.length, 0);
+    assert.equal(queue.selectedRequest, null);
     assert.equal(queue.dispatch, false);
     assert.equal(queue.routing, 'HUMAN');
-    assert.match(queue.status, /911/i);
-    const review = await shell.openPriestReview(queue.priestQueue[0].request_id);
-    assert.equal(review.route, 'priest-review');
-    assert.equal(review.selectedRequest.dispatch, false);
-    assert.equal(review.selectedRequest.routing, 'HUMAN');
-    assert.equal(review.selectedRequest.immediate_availability_promised, false);
-    assert.match(review.status, /911|human priest/i);
-    const emptyReview = await shell.openPriestReview('');
-    assert.equal(emptyReview.route, 'priest-review');
-    assert.equal(emptyReview.phase, 'empty');
-    assert.match(emptyReview.emptyLabel, /queue item first/i);
-    const missingReview = await shell.openPriestReview('missing-request-0001');
-    assert.equal(missingReview.phase, 'error');
-    await shell.openPriestReview(queue.priestQueue[0].request_id);
-    const backToQueue = await shell.openPriestQueue();
-    assert.equal(backToQueue.route, 'priest-queue');
-    assert.ok(backToQueue.priestQueue.length >= 1);
+    assert.match(queue.status, /verified live authority/i);
+    const chooser = shell.openWorkspaces();
+    const responder = chooser.workspaces.find((item) => item.kind === 'MINISTRY_RESPONDER');
+    assert.ok(responder);
+    const preview = shell.selectWorkspace(responder.workspaceId, responder.tenantId);
+    assert.equal(preview.route, 'workspace');
+    assert.equal(preview.workspace.liveAuthority, false);
+    const stillRefused = await shell.openPriestReview('request-aaaaaaaa');
+    assert.equal(stillRefused.route, 'access-revoked');
+    assert.equal(stillRefused.phase, 'denied');
+    assert.equal(stillRefused.selectedRequest, null);
     shell.setCategory('HOSPITAL_VISIT');
     shell.setNotes('Hospital visit when a priest is available.');
     const hospital = await shell.submitRequest();
@@ -308,23 +303,24 @@ test('MyWorks request-detail screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /request first/i);
 });
 
-test('MyWorks priest-review screen shows loading then empty', async () => {
+test('MyWorks priest-review screen denies synthetic authority before loading protected data', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});
-  const pending = deferred();
+  let privateCalls = 0;
   const client = {
     async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC'}; },
-    async getRequest() { return pending.promise; }
+    async getRequest() {
+      privateCalls += 1;
+      return {request_id: 'request-aaaaaaaa'};
+    }
   };
   const shell = createMyWorksShell({session, client});
   await shell.signIn();
-  const opened = shell.openPriestReview('request-aaaaaaaa');
-  assert.equal(shell.getView().phase, 'loading');
-  assert.equal(shell.getView().route, 'priest-review');
-  pending.resolve({request_id: '', dispatch: false, immediate_availability_promised: false});
-  const done = await opened;
-  assert.equal(done.phase, 'empty');
-  assert.match(done.emptyLabel, /queue item first/i);
+  const done = await shell.openPriestReview('request-aaaaaaaa');
+  assert.equal(done.phase, 'denied');
+  assert.equal(done.route, 'access-revoked');
+  assert.equal(done.selectedRequest, null);
+  assert.equal(privateCalls, 0);
 });
 
 test('MyWorks profile screen shows loading then empty', async () => {

@@ -1,6 +1,12 @@
 import {APP_NOTICE} from '../../shared/theme.mjs';
 import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 import {newRequestId} from '../../shared/ids.mjs';
+import {
+  commitPhonePreview,
+  defaultPhonePreview,
+  projectPhonePreview,
+  updatePhonePreviewDraft
+} from './phone-preview.mjs';
 
 export const MYSTERIES = ['Joyful', 'Sorrowful', 'Glorious', 'Luminous'];
 const MYSTERY_SET = {
@@ -109,6 +115,7 @@ export function createRosaryShell({session, client} = {}) {
   let memorials = [];
   let selectedMemorial = null;
   let settings = null;
+  let phonePreview = defaultPhonePreview();
   let error = null;
   let status = APP_NOTICE;
 
@@ -131,6 +138,7 @@ export function createRosaryShell({session, client} = {}) {
       case 'memorials': return 'No Offertory memorial handoff is recorded yet.';
       case 'memorial': return 'Record an uncharged memorial handoff first.';
       case 'settings': return 'Sign in to load language and reminder preferences. Delivery stays off.';
+      case 'phone-preview': return 'Phone-only light preview. No physical rosary is connected.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -201,6 +209,7 @@ export function createRosaryShell({session, client} = {}) {
       memorials,
       selectedMemorial,
       settings,
+      phonePreview: projectPhonePreview(phonePreview),
       groupName,
       emptyLabel: emptyLabel(),
       hardware: {
@@ -904,6 +913,41 @@ export function createRosaryShell({session, client} = {}) {
       error = null;
       const guide = describeBead(prayer.bead_index, mystery);
       status = `Resume ${mystery}: ${guide.prayerName}. ${guide.decadeName}. Bead ${prayer.bead_index} of ${TOTAL_BEADS}. Checkpoint kept.`;
+      return view();
+    },
+    checkpointOffline() {
+      if (!prayer?.session_id) throw new Error('Start a prayer session first.');
+      prayer = {...prayer, offline_checkpoint: true, hardware: false, illuminated: false};
+      route = 'pray';
+      phase = 'success';
+      error = null;
+      status = 'Offline checkpoint saved on this phone. No hardware. Nothing was emailed.';
+      return view();
+    },
+    openPhonePreview() {
+      route = 'phone-preview';
+      phase = 'success';
+      error = null;
+      status = 'PHONE PREVIEW ONLY. No physical rosary is connected or controlled.';
+      return view();
+    },
+    setPhonePreviewDraft(name, value) {
+      phonePreview = updatePhonePreviewDraft(phonePreview, name, value);
+      route = 'phone-preview';
+      phase = 'success';
+      error = null;
+      status = 'Preview changed only on this phone. Save to keep the local preference.';
+      return view();
+    },
+    savePhonePreview(operationId = newRequestId('preview')) {
+      const result = commitPhonePreview(phonePreview, operationId);
+      phonePreview = result.preview;
+      route = 'phone-preview';
+      phase = 'success';
+      error = null;
+      status = result.duplicate
+        ? 'This local preview save was already applied once.'
+        : 'Phone-only preview preferences saved locally. No hardware or audio action occurred.';
       return view();
     },
     openHome() {

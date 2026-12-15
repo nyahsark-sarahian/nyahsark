@@ -105,6 +105,25 @@ export default function App() {
               />
             ) : null}
             <Field label="Request notes" value={view.notes} onChangeText={(value) => setView({...shell.setNotes(value)})} />
+            <Body>If requesting for another person, choose relationship and authority. No dispatch.</Body>
+            {(view.delegationRelationships || []).map((item) => (
+              <Card
+                key={item.value}
+                title={item.label}
+                meta={item.value === view.delegationRelationship ? 'Selected relationship' : 'Tap to select relationship'}
+                onPress={() => setView({...shell.setDelegationRelationship(item.value)})}
+                accessibilityHint="Select authorized relationship"
+              />
+            ))}
+            {(view.delegationAuthorityBases || []).map((item) => (
+              <Card
+                key={item.value}
+                title={item.label}
+                meta={item.value === view.delegationAuthority ? 'Selected authority' : 'Tap to select authority'}
+                onPress={() => setView({...shell.setDelegationAuthority(item.value)})}
+                accessibilityHint="Select permission or authority basis"
+              />
+            ))}
             <PrimaryButton label="Submit request" onPress={() => run(() => shell.submitRequest())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Submit on behalf of another person" onPress={() => run(() => shell.submitOnBehalf())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
@@ -577,6 +596,7 @@ export default function App() {
                 meta={`Live email: ${String(Boolean(view.preferences.live_email))} · requests: ${view.preferences.request_count ?? 0} · not 911`}
               />
             ) : null}
+            <PrimaryButton label="Save queued notification settings" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload notification settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>

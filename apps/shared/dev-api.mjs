@@ -409,6 +409,7 @@ async function listMineAssistance(DB, subject) {
 export async function createLocalNativeApi() {
   const {sqlite, DB} = await openMemoryD1();
   const seedData = await seed(DB);
+  const parishPreferenceStore = new Map();
 
   async function handle(request) {
     const url = new URL(request.url);
@@ -420,7 +421,7 @@ export async function createLocalNativeApi() {
       if (rosary) return rosary;
       const myworks = await handleMyWorks(DB, request, url);
       if (myworks) return myworks;
-      const parish = await handleParish(DB, request, url, seedData);
+      const parish = await handleParish(DB, request, url, seedData, parishPreferenceStore);
       if (parish) return parish;
       throw new HttpError(404, 'Not found');
     } catch (error) {
@@ -1961,7 +1962,7 @@ async function handleMyWorks(DB, request, url) {
   return null;
 }
 
-async function handleParish(DB, request, url, seedData) {
+async function handleParish(DB, request, url, seedData, parishPreferenceStore = new Map()) {
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/categories') {
     return json(await listParishServiceCategories(DB));
   }
@@ -2004,6 +2005,31 @@ async function handleParish(DB, request, url, seedData) {
   }
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/preferences') {
     const actor = memberActor(request);
+    const mine = await listMineAssistance(DB, actor.subject);
+    const saved = parishPreferenceStore.get(actor.subject) || {};
+    return json({
+      account_subject: actor.subject,
+      language: saved.language || 'en',
+      notification_channel: 'IN_APP_QUEUED',
+      live_email: false,
+      emergency: false,
+      aid_promised: false,
+      request_count: mine.items.length
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/preferences') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.live_email || body.emergency || body.aid_promised || body.delivery_state === 'SENT') {
+      throw new HttpError(400, 'Live email, emergency dispatch, and SENT delivery are refused.');
+    }
+    if (body.notification_channel && body.notification_channel !== 'IN_APP_QUEUED') {
+      throw new HttpError(400, 'Live email, emergency dispatch, and SENT delivery are refused.');
+    }
+    parishPreferenceStore.set(actor.subject, {
+      language: 'en',
+      notification_channel: 'IN_APP_QUEUED'
+    });
     const mine = await listMineAssistance(DB, actor.subject);
     return json({
       account_subject: actor.subject,

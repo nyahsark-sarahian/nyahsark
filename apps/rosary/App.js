@@ -1,6 +1,6 @@
 import {StatusBar} from 'expo-status-bar';
 import {useMemo, useState} from 'react';
-import {Platform, SafeAreaView, StyleSheet} from 'react-native';
+import {Platform, Pressable, SafeAreaView, StyleSheet, Text} from 'react-native';
 import {resolveApiBase} from '../shared/api-base.mjs';
 import {createLocalSession, memoryStorage} from '../shared/session.mjs';
 import {APP_NOTICE, theme} from '../shared/theme.mjs';
@@ -91,6 +91,7 @@ export default function App() {
             <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
             <PrimaryButton label="Memorial handoff" onPress={() => run(() => shell.openMemorials())} />
             <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
+            <PrimaryButton label="Phone light preview" onPress={() => setView({...shell.openPhonePreview()})} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -156,6 +157,12 @@ export default function App() {
                 label="Reload session"
                 onPress={() => run(() => shell.reloadPray(view.prayer.session_id))}
                 disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.prayer?.session_id && !view.prayerComplete ? (
+              <PrimaryButton
+                label="Save offline checkpoint"
+                onPress={() => setView({...shell.checkpointOffline()})}
               />
             ) : null}
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshAccount())} />
@@ -453,11 +460,61 @@ export default function App() {
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
+
+        {view.route === 'phone-preview' ? (
+          <>
+            <Body>PHONE PREVIEW ONLY. No licensed audio bundled.</Body>
+            <Muted>
+              hardwareCommandAvailable: {String(Boolean(view.phonePreview?.capabilities?.hardwareCommandAvailable))}
+              · Light response to music: {String(Boolean(view.phonePreview?.capabilities?.lightResponseToMusicAvailable))}
+            </Muted>
+            <Muted>{view.status}</Muted>
+            {(view.phonePreview?.presets || []).map((preset) => (
+              <Card
+                key={preset.id}
+                title={preset.label}
+                meta={preset.id === view.phonePreview?.presetId ? 'Selected local preview' : 'Tap to select phone-only preview'}
+                onPress={() => setView({...shell.setPhonePreviewDraft('presetId', preset.id)})}
+                accessibilityHint="Select phone-only light preview"
+              />
+            ))}
+            <Pressable
+              accessibilityRole="adjustable"
+              accessibilityLabel="Preview brightness"
+              accessibilityValue={{text: `${view.phonePreview?.brightness ?? 40} percent`}}
+              onPress={() => setView({
+                ...shell.setPhonePreviewDraft(
+                  'brightness',
+                  Math.min(100, (view.phonePreview?.brightness ?? 40) + 10)
+                )
+              })}
+              style={styles.adjust}
+            >
+              <Text allowFontScaling style={styles.adjustText}>
+                Brightness {view.phonePreview?.brightness ?? 40} percent
+              </Text>
+            </Pressable>
+            <PrimaryButton
+              label="Save phone-only preview"
+              onPress={() => setView({...shell.savePhonePreview()})}
+            />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
       </Screen>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: theme.paper}
+  safe: {flex: 1, backgroundColor: theme.paper},
+  adjust: {
+    minHeight: theme.minTarget,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: theme.line,
+    backgroundColor: theme.surface
+  },
+  adjustText: {color: theme.ink, fontSize: 16}
 });

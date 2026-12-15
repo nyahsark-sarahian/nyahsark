@@ -459,3 +459,30 @@ test('Rosary live session screen refuses individual names', async () => {
   assert.equal(refused.phase, 'error');
   assert.match(refused.error, /enumeration/i);
 });
+
+test('Rosary phone preview and offline checkpoint stay local and hardware-off', async () => {
+  const {api, shell} = await live();
+  try {
+    shell.setDisplayName('Maria');
+    await shell.signIn();
+    const preview = shell.openPhonePreview();
+    assert.equal(preview.route, 'phone-preview');
+    assert.equal(preview.phonePreview.capabilities.phonePreviewOnly, true);
+    assert.equal(preview.phonePreview.capabilities.hardwareCommandAvailable, false);
+    assert.equal(preview.phonePreview.capabilities.physicalLightOutputAvailable, false);
+    const brighter = shell.setPhonePreviewDraft('brightness', 80);
+    assert.equal(brighter.phonePreview.brightness, 80);
+    const saved = shell.savePhonePreview('preview-save-local-0001');
+    assert.equal(saved.phonePreview.savedLocally, true);
+    assert.equal(saved.hardware.available, false);
+    shell.selectMystery('Joyful');
+    const started = await shell.startPray();
+    const checkpoint = shell.checkpointOffline();
+    assert.equal(checkpoint.route, 'pray');
+    assert.equal(checkpoint.offlineCheckpoint, true);
+    assert.equal(checkpoint.prayer.illuminated, false);
+    assert.equal(checkpoint.live_email, false);
+  } finally {
+    api.close();
+  }
+});

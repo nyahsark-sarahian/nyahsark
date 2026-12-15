@@ -1,6 +1,10 @@
 import {APP_NOTICE} from '../../shared/theme.mjs';
 import {newRequestId} from '../../shared/ids.mjs';
 import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
+import {
+  DELEGATION_AUTHORITY_BASES,
+  DELEGATION_RELATIONSHIPS
+} from './delegation-policy.mjs';
 
 export function createParishAssistanceShell({session, client} = {}) {
   if (!session || !client) throw new Error('Parish assistance session and client are required');
@@ -27,6 +31,8 @@ export function createParishAssistanceShell({session, client} = {}) {
   let selectedStatusEvent = null;
   let selectedAssignment = null;
   let preferences = null;
+  let delegationRelationship = 'FAMILY';
+  let delegationAuthority = 'DIRECT_PERMISSION';
   let error = null;
   let status = APP_NOTICE;
 
@@ -83,6 +89,8 @@ export function createParishAssistanceShell({session, client} = {}) {
     selectedAssignment = null;
     selectedCategory = null;
     preferences = null;
+    delegationRelationship = 'FAMILY';
+    delegationAuthority = 'DIRECT_PERMISSION';
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -122,6 +130,10 @@ export function createParishAssistanceShell({session, client} = {}) {
       selectedStatusEvent,
       selectedAssignment,
       preferences,
+      delegationRelationship,
+      delegationAuthority,
+      delegationRelationships: DELEGATION_RELATIONSHIPS,
+      delegationAuthorityBases: DELEGATION_AUTHORITY_BASES,
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -171,6 +183,20 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     setNotes(value) {
       notes = value;
+      return view();
+    },
+    setDelegationRelationship(value) {
+      if (!DELEGATION_RELATIONSHIPS.some((item) => item.value === value)) {
+        throw new Error('Delegation relationship is not available.');
+      }
+      delegationRelationship = value;
+      return view();
+    },
+    setDelegationAuthority(value) {
+      if (!DELEGATION_AUTHORITY_BASES.some((item) => item.value === value)) {
+        throw new Error('Delegation authority is not available.');
+      }
+      delegationAuthority = value;
       return view();
     },
     setAppointmentMode(value) {
@@ -260,7 +286,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           categoryId,
           summary: text,
           forSelf: false,
-          authorityNote: 'Requesting for a household member with their consent. No live email.'
+          authorityNote: `${delegationRelationship} with ${delegationAuthority}. Requesting for another person with their consent. No live email. Not dispatched.`
         });
         notes = '';
         const mine = await client.listMine();
@@ -881,12 +907,31 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (preferences.live_email || preferences.emergency || preferences.aid_promised) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (preferences.notification_channel && preferences.notification_channel !== 'IN_APP_QUEUED') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         const mine = await client.listMine();
         requests = Array.isArray(mine.items) ? mine.items : [];
         phase = preferences?.account_subject ? 'success' : 'empty';
         status = preferences?.notification_channel === 'IN_APP_QUEUED'
           ? 'Notification channel is IN_APP_QUEUED. No live email. Not 911.'
           : 'Privacy and notification preferences. Email stays queued.';
+      });
+    },
+    async saveSettings() {
+      return run(async () => {
+        route = 'settings';
+        const saved = await client.savePreferences({requestId: newRequestId('pas'), language: 'en'});
+        if (saved.live_email || saved.emergency || saved.aid_promised || saved.notification_channel !== 'IN_APP_QUEUED') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        preferences = await client.getPreferences();
+        if (preferences.live_email || preferences.emergency || preferences.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        route = 'settings';
+        phase = 'success';
+        status = 'Notification channel is IN_APP_QUEUED. Language stays English. No live email. Not 911.';
       });
     },
     openTriage() {

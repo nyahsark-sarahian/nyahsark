@@ -1,6 +1,18 @@
 import {APP_NOTICE} from '../../shared/theme.mjs';
 import {newRequestId} from '../../shared/ids.mjs';
 import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
+import {
+  TESTIMONY_AUDIENCES,
+  createTestimonyDraftAdapter
+} from './testimony-draft.mjs';
+import {
+  INTENTION_AUDIENCES,
+  createIntentionDraftAdapter
+} from './intention-draft.mjs';
+import {
+  WORKSPACE_KINDS,
+  createWorkspaceAccessAdapter
+} from './workspace-access.mjs';
 
 export const PASTORAL_CATEGORIES = [
   'PRIEST_ASSISTANCE',
@@ -10,12 +22,23 @@ export const PASTORAL_CATEGORIES = [
   'NONEMERGENCY_APPOINTMENT'
 ];
 export const WORK_CATEGORIES = ['', 'CORPORAL', 'SPIRITUAL'];
+const PUBLIC_ROUTES = new Set(['welcome', 'sign-in', 'churches', 'church']);
 
-export function createMyWorksShell({session, client} = {}) {
+export function createMyWorksShell({
+  session,
+  client,
+  testimonyDraft = createTestimonyDraftAdapter(),
+  intentionDraft = createIntentionDraftAdapter(),
+  workspaceAccess = createWorkspaceAccessAdapter()
+} = {}) {
   if (!session || !client) throw new Error('MyWorks session and client are required');
-  let route = session.getSession() ? 'home' : 'sign-in';
+  if (!testimonyDraft?.getState) throw new Error('MyWorks testimony draft adapter is required');
+  if (!intentionDraft?.getState) throw new Error('MyWorks intention draft adapter is required');
+  if (!workspaceAccess?.getState) throw new Error('MyWorks workspace access adapter is required');
+  const initialSession = session.getSession();
+  let route = initialSession ? 'home' : 'welcome';
   let phase = 'empty';
-  let displayName = session.getSession()?.display_name || '';
+  let displayName = initialSession?.display_name || '';
   let profile = null;
   let category = 'PRIEST_ASSISTANCE';
   let notes = '';
@@ -47,17 +70,28 @@ export function createMyWorksShell({session, client} = {}) {
   let questionText = '';
   let questions = [];
   let selectedQuestion = null;
+  let testimonyDraftState = testimonyDraft.getState();
+  let intentionDraftState = intentionDraft.getState();
+  let workspaceState = workspaceAccess.startSession({subject: initialSession?.subject});
+  let privateStateGeneration = 0;
   let error = null;
   let status = APP_NOTICE;
 
   function emptyLabel() {
     switch (route) {
+      case 'welcome': return 'Continue with a local lay profile fixture or browse the public church directory.';
       case 'sign-in': return 'Create a lay profile to continue.';
       case 'home': return 'Lay Catholic profile. Priest routing stays human.';
+      case 'account': return 'Manage this local account fixture and its authorized workspaces.';
+      case 'workspaces': return 'Only current, subject-bound workspace grants are shown.';
+      case 'workspace': return 'Protected assignments are not loaded in this synthetic role preview.';
+      case 'access-revoked': return 'Protected information is hidden. Choose an authorized workspace.';
       case 'profile': return 'Create a lay profile first.';
       case 'churches': return 'No verified participating church is listed yet.';
       case 'church': return 'Choose a church first.';
       case 'testimonies': return 'No published testimony matches this search.';
+      case 'testimony-create': return 'Start a private testimony draft. Nothing leaves this app session.';
+      case 'testimony-review': return 'Review the draft, audience, rights and consent before any future submission.';
       case 'request': return 'Describe the request before submitting.';
       case 'requests': return 'No pastoral request yet.';
       case 'priest-queue': return 'No request is waiting for human priest review.';
@@ -65,6 +99,12 @@ export function createMyWorksShell({session, client} = {}) {
       case 'request-detail': return 'Choose a request first.';
       case 'intentions': return 'No private prayer intention yet.';
       case 'intention': return 'Choose a prayer intention first.';
+      case 'intention-drafts': return 'No private session intention yet.';
+      case 'intention-compose': return 'Write a private intention. Nothing leaves this app session.';
+      case 'intention-visibility': return 'Choose an intended audience. Effective visibility remains private.';
+      case 'intention-review-local': return 'Review wording and audience before saving this temporary session copy.';
+      case 'intention-saved-local': return 'Intention saved only for this app session.';
+      case 'intention-detail-local': return 'Choose a private session intention first.';
       case 'opportunities': return 'No open mercy opportunity yet.';
       case 'opportunity': return 'Choose a mercy opportunity first.';
       case 'signup': return 'Request volunteer signup first.';
@@ -81,7 +121,8 @@ export function createMyWorksShell({session, client} = {}) {
     }
   }
 
-  function clearPrivateState() {
+  function clearPrivateState({resetWorkspace = true} = {}) {
+    privateStateGeneration += 1;
     displayName = '';
     profile = null;
     churches = [];
@@ -112,6 +153,9 @@ export function createMyWorksShell({session, client} = {}) {
     questionText = '';
     questions = [];
     selectedQuestion = null;
+    testimonyDraftState = testimonyDraft.reset();
+    intentionDraftState = intentionDraft.reset();
+    if (resetWorkspace) workspaceState = workspaceAccess.reset();
     notes = '';
     intentionText = '';
   }
@@ -126,7 +170,7 @@ export function createMyWorksShell({session, client} = {}) {
   }
 
   function view() {
-    if (route !== 'sign-in' && !session.getSession()) expireToSignIn();
+    if (!PUBLIC_ROUTES.has(route) && !session.getSession()) expireToSignIn();
     return {
       app: 'myworks',
       route,
@@ -165,6 +209,13 @@ export function createMyWorksShell({session, client} = {}) {
       questionText,
       questions,
       selectedQuestion,
+      testimonyDraft: testimonyDraftState,
+      testimonyAudiences: TESTIMONY_AUDIENCES,
+      intentionDraft: intentionDraftState,
+      intentionAudiences: INTENTION_AUDIENCES,
+      workspace: workspaceState.activeWorkspace,
+      workspaces: workspaceState.workspaces,
+      workspaceAccess: workspaceState,
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -203,8 +254,122 @@ export function createMyWorksShell({session, client} = {}) {
     }
   }
 
+  function requireProtectedCapability(capability) {
+    const current = session.getSession();
+    if (!current) {
+      expireToSignIn();
+      return false;
+    }
+    const checked = workspaceAccess.requireCapability(capability);
+    if (checked.phase !== 'denied') {
+      workspaceState = checked;
+      return true;
+    }
+    clearPrivateState({resetWorkspace: false});
+    displayName = current.display_name || '';
+    workspaceState = checked;
+    route = 'access-revoked';
+    phase = 'denied';
+    error = null;
+    status = checked.message;
+    return false;
+  }
+
   return {
     getView: view,
+    openWelcome() {
+      const current = session.getSession();
+      if (current) {
+        workspaceState = workspaceAccess.select({workspaceId: 'personal', tenantId: null, subject: current.subject});
+      }
+      route = current ? 'home' : 'welcome';
+      phase = current ? 'success' : 'empty';
+      error = null;
+      status = current
+        ? 'Personal workspace. Protected ministry authority remains disabled.'
+        : 'Browse the public directory or continue with the local account fixture.';
+      return view();
+    },
+    openSignIn() {
+      if (session.getSession()) {
+        route = 'account';
+        phase = 'success';
+        status = 'Local session already active. No password is stored by this frontend fixture.';
+        return view();
+      }
+      route = 'sign-in';
+      phase = 'empty';
+      error = null;
+      status = 'Local identity fixture only. No password or live credential is accepted.';
+      return view();
+    },
+    openAccount() {
+      if (!session.getSession()) {
+        expireToSignIn();
+        return view();
+      }
+      route = 'account';
+      phase = 'success';
+      error = null;
+      status = 'Manage this local account fixture and choose only currently authorized workspaces.';
+      return view();
+    },
+    openWorkspaces() {
+      const current = session.getSession();
+      if (!current) {
+        expireToSignIn();
+        return view();
+      }
+      workspaceState = workspaceAccess.list({subject: current.subject});
+      route = workspaceState.phase === 'denied' ? 'access-revoked' : 'workspaces';
+      phase = workspaceState.phase;
+      error = null;
+      status = workspaceState.message;
+      return view();
+    },
+    selectWorkspace(workspaceId, tenantId) {
+      const current = session.getSession();
+      if (!current) {
+        expireToSignIn();
+        return view();
+      }
+      const nextWorkspaceState = workspaceAccess.select({
+        workspaceId,
+        tenantId,
+        subject: current.subject
+      });
+      clearPrivateState({resetWorkspace: false});
+      displayName = current.display_name || '';
+      workspaceState = nextWorkspaceState;
+      error = null;
+      status = workspaceState.message;
+      if (workspaceState.phase === 'denied' || !workspaceState.activeWorkspace) {
+        route = 'access-revoked';
+        phase = 'denied';
+        return view();
+      }
+      route = workspaceState.activeWorkspace.kind === WORKSPACE_KINDS.PERSONAL ? 'home' : 'workspace';
+      phase = 'success';
+      return view();
+    },
+    openWorkspaceHome() {
+      const current = session.getSession();
+      if (!current) {
+        route = 'welcome';
+        phase = 'empty';
+        error = null;
+        status = 'Browse the public directory or continue with the local account fixture.';
+        return view();
+      }
+      if (!workspaceState.activeWorkspace) {
+        workspaceState = workspaceAccess.select({workspaceId: 'personal', tenantId: null, subject: current.subject});
+      }
+      route = workspaceState.activeWorkspace?.kind === WORKSPACE_KINDS.PERSONAL ? 'home' : 'workspace';
+      phase = 'success';
+      error = null;
+      status = workspaceState.message;
+      return view();
+    },
     setDisplayName(value) {
       displayName = value;
       return view();
@@ -219,6 +384,144 @@ export function createMyWorksShell({session, client} = {}) {
     },
     setIntentionText(value) {
       intentionText = value;
+      return view();
+    },
+    openIntentionDrafts() {
+      route = 'intention-drafts';
+      intentionDraftState = intentionDraft.openList();
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    startLocalIntention(localId = null) {
+      route = 'intention-compose';
+      intentionDraftState = intentionDraft.start(localId);
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    setLocalIntentionText(value) {
+      intentionDraftState = intentionDraft.setText(value);
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    openLocalIntentionVisibility() {
+      intentionDraftState = intentionDraft.openVisibility();
+      route = intentionDraftState.phase === 'error' ? 'intention-compose' : 'intention-visibility';
+      phase = intentionDraftState.phase;
+      error = intentionDraftState.phase === 'error' ? intentionDraftState.message : null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    setLocalIntentionAudience(value) {
+      intentionDraftState = intentionDraft.setAudience(value);
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    setLocalIntentionDisplayNameRequested(value) {
+      intentionDraftState = intentionDraft.setDisplayNameRequested(value);
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    setLocalIntentionAudienceUnderstood(value) {
+      intentionDraftState = intentionDraft.setAudienceUnderstood(value);
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    async reviewLocalIntention() {
+      const current = session.getSession();
+      if (!current) {
+        expireToSignIn();
+        return view();
+      }
+      const reviewGeneration = privateStateGeneration;
+      const reviewSubject = current.subject;
+      route = 'intention-review-local';
+      phase = 'loading';
+      error = null;
+      status = 'Preparing a private local review.';
+      try {
+        const reviewed = await intentionDraft.review();
+        if (
+          privateStateGeneration !== reviewGeneration
+          || session.getSession()?.subject !== reviewSubject
+        ) {
+          return view();
+        }
+        intentionDraftState = reviewed;
+        phase = intentionDraftState.phase;
+        error = phase === 'error' ? intentionDraftState.message : null;
+        status = intentionDraftState.message;
+        return view();
+      } catch (caught) {
+        if (
+          privateStateGeneration !== reviewGeneration
+          || session.getSession()?.subject !== reviewSubject
+        ) {
+          return view();
+        }
+        phase = 'error';
+        error = caught.message;
+        status = 'The private local review could not be prepared.';
+        return view();
+      }
+    },
+    editLocalIntention() {
+      route = 'intention-compose';
+      intentionDraftState = intentionDraft.edit();
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    saveLocalIntention(operationId = newRequestId('myw-intention')) {
+      route = 'intention-saved-local';
+      intentionDraftState = intentionDraft.save(operationId);
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    openLocalIntention(localId) {
+      route = 'intention-detail-local';
+      intentionDraftState = intentionDraft.open(localId);
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    requestLocalIntentionWithdrawal(localId) {
+      route = 'intention-detail-local';
+      intentionDraftState = intentionDraft.requestWithdrawal(localId);
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    cancelLocalIntentionWithdrawal() {
+      route = 'intention-detail-local';
+      intentionDraftState = intentionDraft.cancelWithdrawal();
+      phase = intentionDraftState.phase;
+      error = null;
+      status = intentionDraftState.message;
+      return view();
+    },
+    confirmLocalIntentionWithdrawal() {
+      intentionDraftState = intentionDraft.confirmWithdrawal();
+      route = 'intention-drafts';
+      phase = intentionDraftState.items.length ? 'success' : 'empty';
+      error = null;
+      status = intentionDraftState.message;
       return view();
     },
     setQuestionText(value) {
@@ -241,10 +544,97 @@ export function createMyWorksShell({session, client} = {}) {
       testimonyQuery = value;
       return view();
     },
+    openTestimonyDraft() {
+      route = 'testimony-create';
+      testimonyDraftState = testimonyDraft.getState();
+      phase = testimonyDraftState.phase === 'success' ? 'success' : 'empty';
+      error = null;
+      status = testimonyDraftState.message;
+      return view();
+    },
+    setTestimonyTitle(value) {
+      testimonyDraftState = testimonyDraft.setTitle(value);
+      phase = testimonyDraftState.phase;
+      error = null;
+      status = testimonyDraftState.message;
+      return view();
+    },
+    setTestimonyTranscript(value) {
+      testimonyDraftState = testimonyDraft.setTranscript(value);
+      phase = testimonyDraftState.phase;
+      error = null;
+      status = testimonyDraftState.message;
+      return view();
+    },
+    setTestimonyAudience(value) {
+      testimonyDraftState = testimonyDraft.setAudience(value);
+      phase = testimonyDraftState.phase;
+      error = null;
+      status = testimonyDraftState.message;
+      return view();
+    },
+    setTestimonyConsent(name, value) {
+      testimonyDraftState = testimonyDraft.setConsent(name, value);
+      phase = testimonyDraftState.phase;
+      error = null;
+      status = testimonyDraftState.message;
+      return view();
+    },
+    async reviewTestimonyDraft() {
+      return run(async () => {
+        route = 'testimony-review';
+        testimonyDraftState = await testimonyDraft.review();
+        phase = testimonyDraftState.phase;
+        error = phase === 'error' ? testimonyDraftState.message : null;
+        status = testimonyDraftState.message;
+      });
+    },
+    editTestimonyDraft() {
+      route = 'testimony-create';
+      testimonyDraftState = testimonyDraft.edit();
+      phase = testimonyDraftState.phase;
+      error = null;
+      status = testimonyDraftState.message;
+      return view();
+    },
+    requestTestimonyWithdrawal() {
+      route = 'testimony-review';
+      testimonyDraftState = testimonyDraft.requestWithdrawal();
+      phase = testimonyDraftState.phase;
+      error = null;
+      status = testimonyDraftState.message;
+      return view();
+    },
+    cancelTestimonyWithdrawal() {
+      route = 'testimony-review';
+      testimonyDraftState = testimonyDraft.cancelWithdrawal();
+      phase = testimonyDraftState.phase;
+      error = null;
+      status = testimonyDraftState.message;
+      return view();
+    },
+    confirmTestimonyWithdrawal() {
+      route = 'testimony-create';
+      testimonyDraftState = testimonyDraft.confirmWithdrawal();
+      phase = testimonyDraftState.phase;
+      error = null;
+      status = testimonyDraftState.message;
+      return view();
+    },
     setWorkCategory(value) {
       if (value && !WORK_CATEGORIES.includes(value)) throw new Error('Work category is not available.');
       workCategory = value || '';
       return view();
+    },
+    async continueLocalSession() {
+      return run(async () => {
+        session.signIn({displayName});
+        profile = null;
+        workspaceState = workspaceAccess.startSession({subject: session.getSession()?.subject});
+        route = 'home';
+        phase = 'success';
+        status = 'Local personal workspace selected. Creating a Catholic profile remains optional.';
+      }, {allowUnsigned: true});
     },
     async signIn() {
       return run(async () => {
@@ -253,15 +643,16 @@ export function createMyWorksShell({session, client} = {}) {
           requestId: newRequestId('myw'),
           displayName
         });
+        workspaceState = workspaceAccess.startSession({subject: session.getSession()?.subject});
         route = 'home';
         phase = 'success';
-        status = 'Lay Catholic profile. Priest routing stays human. No dispatch.';
+        status = 'Personal workspace selected. Ministry roles require a current subject- and tenant-bound grant.';
       }, {allowUnsigned: true});
     },
     signOut() {
       session.signOut();
       clearPrivateState();
-      route = 'sign-in';
+      route = 'welcome';
       phase = 'empty';
       error = null;
       status = APP_NOTICE;
@@ -277,7 +668,7 @@ export function createMyWorksShell({session, client} = {}) {
         status = churches.length
           ? 'Directory-verified Catholic churches only.'
           : 'No verified participating church is listed yet.';
-      });
+      }, {allowUnsigned: true});
     },
     async openChurch(slug) {
       return run(async () => {
@@ -298,7 +689,7 @@ export function createMyWorksShell({session, client} = {}) {
         status = selectedChurch?.public_slug || selectedChurch?.church_id
           ? (selectedChurch.source_label || 'Directory-verified Catholic church.')
           : 'Choose a church first.';
-      });
+      }, {allowUnsigned: true});
     },
     async openTestimonies() {
       return run(async () => {
@@ -474,6 +865,7 @@ export function createMyWorksShell({session, client} = {}) {
       });
     },
     async openPriestQueue() {
+      if (!requireProtectedCapability('PRIEST_QUEUE')) return view();
       return run(async () => {
         route = 'priest-queue';
         const payload = await client.priestQueue();
@@ -484,6 +876,7 @@ export function createMyWorksShell({session, client} = {}) {
       });
     },
     async openPriestReview(id) {
+      if (!requireProtectedCapability('PRIEST_QUEUE')) return view();
       return run(async () => {
         route = 'priest-review';
         const value = id == null

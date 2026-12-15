@@ -9,7 +9,6 @@ import {
   Card,
   ErrorText,
   Field,
-  Heading,
   Muted,
   Notice,
   PhaseBanner,
@@ -18,6 +17,25 @@ import {
 } from '../shared/NativeChrome.js';
 import {createMyWorksApi} from './src/client.mjs';
 import {createMyWorksShell} from './src/shell.mjs';
+import {
+  AccessRevoked,
+  AccountEntry,
+  HomeFeatureCard,
+  HomeHero,
+  HomeTabs,
+  IntentionComposer,
+  IntentionDetail,
+  IntentionList,
+  IntentionReview,
+  IntentionSaved,
+  IntentionVisibility,
+  MyWorksBrand,
+  TestimonyComposer,
+  TestimonyReview,
+  WelcomeEntry,
+  WorkspaceChooser,
+  WorkspacePreview
+} from './src/MyWorksV5.js';
 
 export default function App() {
   const session = useMemo(() => createLocalSession({appId: 'myworks', storage: memoryStorage()}), []);
@@ -44,22 +62,64 @@ export default function App() {
     <SafeAreaView style={styles.safe}>
       <StatusBar style="dark" />
       <Screen>
-        <Muted>Catholic only · Concept 03 native app</Muted>
-        <Heading>MyWorks</Heading>
+        <MyWorksBrand onPress={() => setView({...view.session ? shell.openAccount() : shell.openWelcome()})} />
         <Notice>{APP_NOTICE}</Notice>
-        <PhaseBanner phase={view.phase} emptyLabel={view.emptyLabel} />
+        {view.phase !== 'denied' ? <PhaseBanner phase={view.phase} emptyLabel={view.emptyLabel} /> : null}
         <ErrorText>{view.error}</ErrorText>
+
+        {view.route === 'welcome' ? (
+          <WelcomeEntry
+            onContinue={() => setView({...shell.openSignIn()})}
+            onBrowse={() => run(() => shell.openChurches())}
+          />
+        ) : null}
 
         {view.route === 'sign-in' ? (
           <>
-            <Body>Lay Catholic profile. Priest routing is human. This is not dispatch.</Body>
-            <Field label="Display name" value={view.displayName} onChangeText={(value) => setView({...shell.setDisplayName(value)})} />
-            <PrimaryButton label="Create lay profile" onPress={() => run(() => shell.signIn())} />
+            <HomeHero
+              title="Welcome back"
+              copy="Continue to your local MyWorks account fixture."
+            />
+            <Muted>No password or live credential is accepted or stored.</Muted>
+            <Field
+              label="Display name for local fixture"
+              value={view.displayName}
+              onChangeText={(value) => setView({...shell.setDisplayName(value)})}
+              accessibilityHint="Used only for the temporary local session fixture"
+            />
+            <PrimaryButton label="Continue with local fixture" onPress={() => run(() => shell.continueLocalSession())} />
+            <PrimaryButton label="Browse participating churches" onPress={() => run(() => shell.openChurches())} />
+            <PrimaryButton label="Back to welcome" onPress={() => setView({...shell.openWelcome()})} />
           </>
         ) : null}
 
         {view.route === 'home' ? (
           <>
+            <HomeHero />
+            <HomeFeatureCard
+              title="Request pastoral care"
+              description="Find a participating parish and ask for support."
+              onPress={() => setView({...shell.openRequest()})}
+              accessibilityHint="Open a human-routed pastoral care request"
+            />
+            <HomeFeatureCard
+              title="Works of Mercy"
+              description="Find a practical way to serve this week."
+              onPress={() => run(() => shell.openOpportunities())}
+              accessibilityHint="Browse service opportunities"
+            />
+            <HomeFeatureCard
+              title="Your intentions"
+              description="A quiet, session-only place for private prayer."
+              onPress={() => setView({...shell.openIntentionDrafts()})}
+              accessibilityHint="Open the temporary private intention journal"
+            />
+            <HomeFeatureCard
+              title="Share a testimony"
+              description="Draft privately, choose an audience and review consent before anything can move forward."
+              onPress={() => setView({...shell.openTestimonyDraft()})}
+              accessibilityHint="Start a temporary consent-first testimony draft"
+            />
             <Body>Signed in as {view.profile?.display_name || view.session?.display_name}.</Body>
             <Muted>{view.status}</Muted>
             {view.profile?.profile_id ? (
@@ -83,16 +143,63 @@ export default function App() {
             <PrimaryButton label="Churches" onPress={() => run(() => shell.openChurches())} />
             <PrimaryButton label="Testimonies" onPress={() => run(() => shell.openTestimonies())} />
             <PrimaryButton label="Request priest assistance" onPress={() => setView({...shell.openRequest()})} />
-            <PrimaryButton label="Priest human queue" onPress={() => run(() => shell.openPriestQueue())} />
             <PrimaryButton label="Prayer intentions" onPress={() => run(() => shell.openIntentions())} />
             <PrimaryButton label="Mercy opportunities" onPress={() => run(() => shell.openOpportunities())} />
             <PrimaryButton label="Reload profile" onPress={() => run(() => shell.refreshProfile())} />
             <PrimaryButton label="Learn" onPress={() => run(() => shell.openLearn())} />
             <PrimaryButton label="Parish events" onPress={() => run(() => shell.openEvents())} />
             <PrimaryButton label="Charity programs" onPress={() => run(() => shell.openDonate())} />
+            <PrimaryButton label="Account and workspaces" onPress={() => setView({...shell.openAccount()})} />
             <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
+            <HomeTabs
+              onHome={() => run(() => shell.refreshHome())}
+              onRequests={() => run(() => shell.openMyRequests())}
+              onServe={() => run(() => shell.openOpportunities())}
+              onLearn={() => run(() => shell.openLearn())}
+            />
           </>
+        ) : null}
+
+        {view.route === 'account' ? (
+          <AccountEntry
+            displayName={view.session?.display_name || view.displayName}
+            workspace={view.workspace}
+            onProfile={() => view.profile?.profile_id
+              ? run(() => shell.openProfile(view.profile.profile_id))
+              : run(() => shell.refreshProfile())}
+            onWorkspaces={() => setView({...shell.openWorkspaces()})}
+            onDirectory={() => run(() => shell.openChurches())}
+            onSignOut={() => setView({...shell.signOut()})}
+            onHome={() => setView({...shell.selectWorkspace('personal', null)})}
+          />
+        ) : null}
+
+        {view.route === 'workspaces' ? (
+          <WorkspaceChooser
+            workspaces={view.workspaces}
+            onSelect={(workspaceId, tenantId) => setView({...shell.selectWorkspace(workspaceId, tenantId)})}
+            onAccount={() => setView({...shell.openAccount()})}
+            onHome={() => setView({...shell.selectWorkspace('personal', null)})}
+          />
+        ) : null}
+
+        {view.route === 'workspace' ? (
+          <WorkspacePreview
+            workspace={view.workspace}
+            onChooseWorkspace={() => setView({...shell.openWorkspaces()})}
+            onAccount={() => setView({...shell.openAccount()})}
+            onPersonalHome={() => setView({...shell.selectWorkspace('personal', null)})}
+          />
+        ) : null}
+
+        {view.route === 'access-revoked' ? (
+          <AccessRevoked
+            reason={view.workspaceAccess.denialReason}
+            message={view.workspaceAccess.message}
+            onChooseWorkspace={() => setView({...shell.openWorkspaces()})}
+            onHome={() => setView({...shell.selectWorkspace('personal', null)})}
+          />
         ) : null}
 
         {view.route === 'profile' ? (
@@ -112,7 +219,7 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
-            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+            <PrimaryButton label={view.session ? 'Home' : 'Back to welcome'} onPress={() => setView({...shell.openWorkspaceHome()})} />
           </>
         ) : null}
 
@@ -133,7 +240,7 @@ export default function App() {
                 accessibilityHint="Open participating church"
               />
             ))}
-            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+            <PrimaryButton label={view.session ? 'Home' : 'Back to welcome'} onPress={() => setView({...shell.openWorkspaceHome()})} />
           </>
         ) : null}
 
@@ -149,8 +256,11 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
-            <PrimaryButton label="Request assistance here" onPress={() => setView({...shell.openRequestFromChurch()})} />
-            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+            <PrimaryButton
+              label={view.session ? 'Request assistance here' : 'Sign in to request assistance'}
+              onPress={() => setView({...view.session ? shell.openRequestFromChurch() : shell.openSignIn()})}
+            />
+            <PrimaryButton label={view.session ? 'Home' : 'Back to welcome'} onPress={() => setView({...shell.openWorkspaceHome()})} />
           </>
         ) : null}
 
@@ -160,6 +270,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Field label="Subject" value={view.testimonyQuery} onChangeText={(value) => setView({...shell.setTestimonyQuery(value)})} />
             <PrimaryButton label="Search testimonies" onPress={() => run(() => shell.openTestimonies())} />
+            <PrimaryButton label="Create a consent-first testimony draft" onPress={() => setView({...shell.openTestimonyDraft()})} />
             {(view.testimonies || []).map((item) => (
               <Card
                 key={item.testimony_id}
@@ -171,6 +282,34 @@ export default function App() {
             ))}
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
+        ) : null}
+
+        {view.route === 'testimony-create' ? (
+          <TestimonyComposer
+            draft={view.testimonyDraft}
+            audiences={view.testimonyAudiences}
+            onTitleChange={(value) => setView({...shell.setTestimonyTitle(value)})}
+            onTranscriptChange={(value) => setView({...shell.setTestimonyTranscript(value)})}
+            onAudienceChange={(value) => setView({...shell.setTestimonyAudience(value)})}
+            onConsentChange={(name, value) => setView({...shell.setTestimonyConsent(name, value)})}
+            onReview={() => run(() => shell.reviewTestimonyDraft())}
+            onBrowse={() => run(() => shell.openTestimonies())}
+            onHome={() => run(() => shell.refreshHome())}
+            disabled={view.phase === 'loading'}
+          />
+        ) : null}
+
+        {view.route === 'testimony-review' ? (
+          <TestimonyReview
+            draft={view.testimonyDraft}
+            audiences={view.testimonyAudiences}
+            onEdit={() => setView({...shell.editTestimonyDraft()})}
+            onRequestWithdrawal={() => setView({...shell.requestTestimonyWithdrawal()})}
+            onCancelWithdrawal={() => setView({...shell.cancelTestimonyWithdrawal()})}
+            onConfirmWithdrawal={() => setView({...shell.confirmTestimonyWithdrawal()})}
+            onBrowse={() => run(() => shell.openTestimonies())}
+            onHome={() => run(() => shell.refreshHome())}
+          />
         ) : null}
 
         {view.route === 'request' ? (
@@ -280,6 +419,75 @@ export default function App() {
             <PrimaryButton label="Back to priest queue" onPress={() => run(() => shell.openPriestQueue())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
+        ) : null}
+
+        {view.route === 'intention-drafts' ? (
+          <IntentionList
+            state={view.intentionDraft}
+            onAdd={() => setView({...shell.startLocalIntention()})}
+            onOpen={(localId) => setView({...shell.openLocalIntention(localId)})}
+            onConnected={() => run(() => shell.openIntentions())}
+            onHome={() => run(() => shell.refreshHome())}
+          />
+        ) : null}
+
+        {view.route === 'intention-compose' ? (
+          <IntentionComposer
+            draft={view.intentionDraft.draft}
+            onTextChange={(value) => setView({...shell.setLocalIntentionText(value)})}
+            onContinue={() => setView({...shell.openLocalIntentionVisibility()})}
+            onList={() => setView({...shell.openIntentionDrafts()})}
+            onHome={() => run(() => shell.refreshHome())}
+            disabled={view.phase === 'loading'}
+          />
+        ) : null}
+
+        {view.route === 'intention-visibility' ? (
+          <IntentionVisibility
+            draft={view.intentionDraft.draft}
+            audiences={view.intentionAudiences}
+            onAudienceChange={(value) => setView({...shell.setLocalIntentionAudience(value)})}
+            onDisplayNameChange={(value) => setView({...shell.setLocalIntentionDisplayNameRequested(value)})}
+            onAudienceUnderstoodChange={(value) => setView({...shell.setLocalIntentionAudienceUnderstood(value)})}
+            onReview={() => run(() => shell.reviewLocalIntention())}
+            onEdit={() => setView({...shell.editLocalIntention()})}
+            onHome={() => run(() => shell.refreshHome())}
+            disabled={view.phase === 'loading'}
+          />
+        ) : null}
+
+        {view.route === 'intention-review-local' ? (
+          <IntentionReview
+            state={view.intentionDraft}
+            audiences={view.intentionAudiences}
+            onSave={() => run(() => shell.saveLocalIntention())}
+            onEdit={() => setView({...shell.editLocalIntention()})}
+            onList={() => setView({...shell.openIntentionDrafts()})}
+            onHome={() => run(() => shell.refreshHome())}
+            disabled={view.phase === 'loading'}
+          />
+        ) : null}
+
+        {view.route === 'intention-saved-local' ? (
+          <IntentionSaved
+            state={view.intentionDraft}
+            onOpen={(localId) => setView({...shell.openLocalIntention(localId)})}
+            onAnother={() => setView({...shell.startLocalIntention()})}
+            onList={() => setView({...shell.openIntentionDrafts()})}
+            onHome={() => run(() => shell.refreshHome())}
+          />
+        ) : null}
+
+        {view.route === 'intention-detail-local' ? (
+          <IntentionDetail
+            state={view.intentionDraft}
+            onEdit={(localId) => setView({...shell.startLocalIntention(localId)})}
+            onRequestClear={(localId) => setView({...shell.requestLocalIntentionWithdrawal(localId)})}
+            onCancelClear={() => setView({...shell.cancelLocalIntentionWithdrawal()})}
+            onConfirmClear={() => setView({...shell.confirmLocalIntentionWithdrawal()})}
+            onList={() => setView({...shell.openIntentionDrafts()})}
+            onHome={() => run(() => shell.refreshHome())}
+          />
         ) : null}
 
         {view.route === 'intentions' ? (

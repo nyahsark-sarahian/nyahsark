@@ -1465,6 +1465,34 @@ test('Offertory location, contacts, and clipboard stay fail-closed', async () =>
   assert.match(clipboardRefused.error, /clipboard/);
 });
 
+test('Offertory biometric, advertising ID, and background fetch stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({client: {}, session});
+  const biometric = await shell.openBiometric();
+  assert.equal(biometric.route, 'native-biometric');
+  assert.equal(biometric.phase, 'empty');
+  assert.equal(biometric.nativeUx.biometric.biometric, false);
+  assert.equal(biometric.nativeUx.biometric.passkey, false);
+  const advertising = await shell.openAdvertisingId();
+  assert.equal(advertising.route, 'native-advertising');
+  assert.equal(advertising.phase, 'empty');
+  assert.equal(advertising.nativeUx.advertising.device_fingerprint, false);
+  const background = await shell.openBackgroundFetch();
+  assert.equal(background.route, 'native-background');
+  assert.equal(background.phase, 'empty');
+  assert.equal(background.nativeUx.background.background_sync, false);
+  const biometricRefused = await shell.refuseBiometric();
+  assert.equal(biometricRefused.phase, 'error');
+  assert.match(biometricRefused.error, /biometric/);
+  const advertisingRefused = await shell.refuseAdvertisingId();
+  assert.equal(advertisingRefused.phase, 'error');
+  assert.match(advertisingRefused.error, /advertising ID/);
+  const backgroundRefused = await shell.refuseBackgroundFetch();
+  assert.equal(backgroundRefused.phase, 'error');
+  assert.match(backgroundRefused.error, /background fetch/);
+});
+
 test('Offertory post screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

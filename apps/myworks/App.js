@@ -201,6 +201,12 @@ export default function App() {
             <PrimaryButton label="Refuse live location" onPress={() => run(() => shell.refuseLiveLocation())} />
             <PrimaryButton label="Refuse contacts" onPress={() => run(() => shell.refuseContacts())} />
             <PrimaryButton label="Refuse clipboard" onPress={() => run(() => shell.refuseClipboard())} />
+            <PrimaryButton label="Biometric overlay" onPress={() => run(() => shell.openBiometric())} />
+            <PrimaryButton label="Advertising ID overlay" onPress={() => run(() => shell.openAdvertisingId())} />
+            <PrimaryButton label="Background fetch overlay" onPress={() => run(() => shell.openBackgroundFetch())} />
+            <PrimaryButton label="Refuse biometric" onPress={() => run(() => shell.refuseBiometric())} />
+            <PrimaryButton label="Refuse advertising ID" onPress={() => run(() => shell.refuseAdvertisingId())} />
+            <PrimaryButton label="Refuse background fetch" onPress={() => run(() => shell.refuseBackgroundFetch())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
             <HomeTabs
               onHome={() => run(() => shell.refreshHome())}

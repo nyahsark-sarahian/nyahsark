@@ -1,7 +1,7 @@
 import {createContext, useContext} from 'react';
 import {Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {theme} from './theme.mjs';
-import {ACCESSIBILITY_BANNER, CAPTURE_CONSENT_BANNER, CATHOLIC_ONLY_BANNER, CLIPBOARD_BANNER, CONTACTS_BANNER, DUAL_ENTRY_BANNER, ENGLISH_COPY_BANNER, KEYBOARD_FOCUS_BANNER, LOCAL_SESSION_BANNER, LOCATION_BANNER, MIXED_CATALOG_BANNER, OFFLINE_BANNER, PHOTO_BYTES_BANNER, PRIVACY_PREFERENCE_BANNER, QUEUED_NOTICE_BANNER, SESSION_TIMEOUT_BANNER, VAULT_BYTES_BANNER} from './native-ux-overlay.mjs';
+import {ACCESSIBILITY_BANNER, ADVERTISING_ID_BANNER, BACKGROUND_FETCH_BANNER, BIOMETRIC_BANNER, CAPTURE_CONSENT_BANNER, CATHOLIC_ONLY_BANNER, CLIPBOARD_BANNER, CONTACTS_BANNER, DUAL_ENTRY_BANNER, ENGLISH_COPY_BANNER, KEYBOARD_FOCUS_BANNER, LOCAL_SESSION_BANNER, LOCATION_BANNER, MIXED_CATALOG_BANNER, OFFLINE_BANNER, PHOTO_BYTES_BANNER, PRIVACY_PREFERENCE_BANNER, QUEUED_NOTICE_BANNER, SESSION_TIMEOUT_BANNER, VAULT_BYTES_BANNER} from './native-ux-overlay.mjs';
 
 const NativeUxContext = createContext({largeText: false, highContrast: false, reduceMotion: false});
 
@@ -46,6 +46,9 @@ export function NativeUxBanners({nativeUx, onSkip}) {
       <Notice>{LOCATION_BANNER}</Notice>
       <Notice>{CONTACTS_BANNER}</Notice>
       <Notice>{CLIPBOARD_BANNER}</Notice>
+      <Notice>{BIOMETRIC_BANNER}</Notice>
+      <Notice>{ADVERTISING_ID_BANNER}</Notice>
+      <Notice>{BACKGROUND_FETCH_BANNER}</Notice>
       <Notice>{LOCAL_SESSION_BANNER}</Notice>
       <Notice>{OFFLINE_BANNER}</Notice>
       <Muted>{`A11y overlay · large text: ${String(Boolean(accessibility?.large_text))} · high contrast: ${String(Boolean(accessibility?.high_contrast))} · reduce motion: ${String(Boolean(accessibility?.reduce_motion))} · WCAG live: ${String(Boolean(accessibility?.live_wcag_claimed))}`}</Muted>

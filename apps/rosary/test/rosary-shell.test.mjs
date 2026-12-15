@@ -984,6 +984,32 @@ test('Rosary location, contacts, and clipboard stay fail-closed', async () => {
   assert.match(clipboardRefused.error, /clipboard/);
 });
 
+test('Rosary biometric, advertising ID, and background fetch stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const biometric = await shell.openBiometric();
+  assert.equal(biometric.phase, 'empty');
+  assert.equal(biometric.nativeUx.biometric.live_identity_check, false);
+  const advertising = await shell.openAdvertisingId();
+  assert.equal(advertising.nativeUx.advertising.tracking, false);
+  const background = await shell.openBackgroundFetch();
+  assert.equal(background.nativeUx.background.live_push_sent, false);
+  const biometricRefused = await shell.refuseBiometric();
+  assert.equal(biometricRefused.phase, 'error');
+  assert.match(biometricRefused.error, /biometric/);
+  const advertisingRefused = await shell.refuseAdvertisingId();
+  assert.equal(advertisingRefused.phase, 'error');
+  assert.match(advertisingRefused.error, /advertising ID/);
+  const backgroundRefused = await shell.refuseBackgroundFetch();
+  assert.equal(backgroundRefused.phase, 'error');
+  assert.match(backgroundRefused.error, /background fetch/);
+});
+
 test('Rosary bilingual grant and live WCAG stay refused', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

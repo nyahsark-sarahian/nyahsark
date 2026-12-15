@@ -1,7 +1,10 @@
 import {Body, Muted, PrimaryButton} from './NativeChrome.js';
 import {
   ACCESSIBILITY_BANNER,
+  ADVERTISING_ID_BANNER,
+  BACKGROUND_FETCH_BANNER,
   BILINGUAL_GRANT_BANNER,
+  BIOMETRIC_BANNER,
   CAPTURE_CONSENT_BANNER,
   CATHOLIC_ONLY_BANNER,
   CLIPBOARD_BANNER,
@@ -225,6 +228,39 @@ export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{view.status || CLIPBOARD_BANNER}</Muted>
         <Muted>{`clipboard read: ${String(Boolean(view.nativeUx?.clipboard?.clipboard_read))} · clipboard write: ${String(Boolean(view.nativeUx?.clipboard?.clipboard_write))} · live sync: ${String(Boolean(view.nativeUx?.clipboard?.live_sync))}`}</Muted>
         <PrimaryButton label="Refuse clipboard" onPress={() => run(() => shell.refuseClipboard())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-biometric') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-biometric']}</Body>
+        <Muted>{view.status || BIOMETRIC_BANNER}</Muted>
+        <Muted>{`biometric: ${String(Boolean(view.nativeUx?.biometric?.biometric))} · passkey: ${String(Boolean(view.nativeUx?.biometric?.passkey))} · live identity: ${String(Boolean(view.nativeUx?.biometric?.live_identity_check))}`}</Muted>
+        <PrimaryButton label="Refuse biometric" onPress={() => run(() => shell.refuseBiometric())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-advertising') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-advertising']}</Body>
+        <Muted>{view.status || ADVERTISING_ID_BANNER}</Muted>
+        <Muted>{`advertising id: ${String(Boolean(view.nativeUx?.advertising?.advertising_id))} · fingerprint: ${String(Boolean(view.nativeUx?.advertising?.device_fingerprint))} · tracking: ${String(Boolean(view.nativeUx?.advertising?.tracking))}`}</Muted>
+        <PrimaryButton label="Refuse advertising ID" onPress={() => run(() => shell.refuseAdvertisingId())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-background') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-background']}</Body>
+        <Muted>{view.status || BACKGROUND_FETCH_BANNER}</Muted>
+        <Muted>{`background fetch: ${String(Boolean(view.nativeUx?.background?.background_fetch))} · background sync: ${String(Boolean(view.nativeUx?.background?.background_sync))} · live push: ${String(Boolean(view.nativeUx?.background?.live_push_sent))}`}</Muted>
+        <PrimaryButton label="Refuse background fetch" onPress={() => run(() => shell.refuseBackgroundFetch())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

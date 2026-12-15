@@ -67,6 +67,15 @@ export const CONTACTS_BANNER =
 export const CLIPBOARD_BANNER =
   'Clipboard stays on this phone. Live clipboard sync is refused. Nothing is uploaded.';
 
+export const BIOMETRIC_BANNER =
+  'Biometrics stay on this phone. Passkeys and live identity checks are refused. Nothing is uploaded.';
+
+export const ADVERTISING_ID_BANNER =
+  'Advertising identifiers are not collected. Device fingerprinting is refused. Nothing is uploaded.';
+
+export const BACKGROUND_FETCH_BANNER =
+  'Background fetch stays off. This native app does not wake to sync. Nothing is emailed or pushed.';
+
 export const SESSION_STUB_TTL_HOURS = 12;
 
 export const NATIVE_UX_EMPTY = Object.freeze({
@@ -88,7 +97,10 @@ export const NATIVE_UX_EMPTY = Object.freeze({
   'native-vault': VAULT_BYTES_BANNER,
   'native-location': LOCATION_BANNER,
   'native-contacts': CONTACTS_BANNER,
-  'native-clipboard': CLIPBOARD_BANNER
+  'native-clipboard': CLIPBOARD_BANNER,
+  'native-biometric': BIOMETRIC_BANNER,
+  'native-advertising': ADVERTISING_ID_BANNER,
+  'native-background': BACKGROUND_FETCH_BANNER
 });
 
 export function nativeAccessibilityClosed() {
@@ -285,6 +297,36 @@ export function nativeClipboardClosed() {
   };
 }
 
+export function nativeBiometricClosed() {
+  return {
+    items: [],
+    biometric: false,
+    passkey: false,
+    live_identity_check: false,
+    live_email: false
+  };
+}
+
+export function nativeAdvertisingIdClosed() {
+  return {
+    items: [],
+    advertising_id: false,
+    device_fingerprint: false,
+    tracking: false,
+    live_email: false
+  };
+}
+
+export function nativeBackgroundFetchClosed() {
+  return {
+    items: [],
+    background_fetch: false,
+    background_sync: false,
+    live_push_sent: false,
+    live_email: false
+  };
+}
+
 export function createNativeUxState() {
   return {
     accessibility: nativeAccessibilityClosed(),
@@ -305,7 +347,10 @@ export function createNativeUxState() {
     vault: nativeVaultBytesClosed(),
     location: nativeLocationClosed(),
     contacts: nativeContactsClosed(),
-    clipboard: nativeClipboardClosed()
+    clipboard: nativeClipboardClosed(),
+    biometric: nativeBiometricClosed(),
+    advertising: nativeAdvertisingIdClosed(),
+    background: nativeBackgroundFetchClosed()
   };
 }
 
@@ -330,7 +375,10 @@ export function nativeUxView(state) {
     vaultBytesBanner: VAULT_BYTES_BANNER,
     locationBanner: LOCATION_BANNER,
     contactsBanner: CONTACTS_BANNER,
-    clipboardBanner: CLIPBOARD_BANNER
+    clipboardBanner: CLIPBOARD_BANNER,
+    biometricBanner: BIOMETRIC_BANNER,
+    advertisingIdBanner: ADVERTISING_ID_BANNER,
+    backgroundFetchBanner: BACKGROUND_FETCH_BANNER
   };
 }
 
@@ -449,6 +497,24 @@ function refuseContacts(payload) {
 function refuseClipboard(payload) {
   if (payload.clipboard_read || payload.clipboard_write || payload.live_sync || payload.live_email) {
     throw new Error('Native app refused clipboard.');
+  }
+}
+
+function refuseBiometric(payload) {
+  if (payload.biometric || payload.passkey || payload.live_identity_check || payload.live_email) {
+    throw new Error('Native app refused biometric.');
+  }
+}
+
+function refuseAdvertisingId(payload) {
+  if (payload.advertising_id || payload.device_fingerprint || payload.tracking || payload.live_email) {
+    throw new Error('Native app refused advertising ID.');
+  }
+}
+
+function refuseBackgroundFetch(payload) {
+  if (payload.background_fetch || payload.background_sync || payload.live_push_sent || payload.live_email) {
+    throw new Error('Native app refused background fetch.');
   }
 }
 
@@ -625,6 +691,27 @@ export async function openClosedNativeUx(kind, client = {}) {
     refuseClipboard(payload);
     return {route: 'native-clipboard', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'native-biometric') {
+    const payload = client.inspectNativeBiometric
+      ? await client.inspectNativeBiometric()
+      : nativeBiometricClosed();
+    refuseBiometric(payload);
+    return {route: 'native-biometric', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-advertising') {
+    const payload = client.inspectNativeAdvertising
+      ? await client.inspectNativeAdvertising()
+      : nativeAdvertisingIdClosed();
+    refuseAdvertisingId(payload);
+    return {route: 'native-advertising', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-background') {
+    const payload = client.inspectNativeBackground
+      ? await client.inspectNativeBackground()
+      : nativeBackgroundFetchClosed();
+    refuseBackgroundFetch(payload);
+    return {route: 'native-background', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Native UX overlay is unknown.');
 }
 
@@ -705,6 +792,18 @@ export function applyNativeUxOpened(opened, state) {
     state.clipboard = opened.payload;
     return {phase: opened.empty ? 'empty' : 'success', status: CLIPBOARD_BANNER};
   }
+  if (opened.route === 'native-biometric' && opened.payload) {
+    state.biometric = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: BIOMETRIC_BANNER};
+  }
+  if (opened.route === 'native-advertising' && opened.payload) {
+    state.advertising = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: ADVERTISING_ID_BANNER};
+  }
+  if (opened.route === 'native-background' && opened.payload) {
+    state.background = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: BACKGROUND_FETCH_BANNER};
+  }
   return null;
 }
 
@@ -733,6 +832,9 @@ export function attachNativeUxShell({run, client = {}, apply}) {
     openLocation() { return open('native-location'); },
     openContacts() { return open('native-contacts'); },
     openClipboard() { return open('native-clipboard'); },
+    openBiometric() { return open('native-biometric'); },
+    openAdvertisingId() { return open('native-advertising'); },
+    openBackgroundFetch() { return open('native-background'); },
     refuseBilingualGrant() {
       return run(async () => {
         apply(await openClosedNativeUx('native-bilingual', client));
@@ -821,6 +923,24 @@ export function attachNativeUxShell({run, client = {}, apply}) {
       return run(async () => {
         apply(await openClosedNativeUx('native-clipboard', client));
         throw new Error('Native app refused clipboard.');
+      });
+    },
+    refuseBiometric() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-biometric', client));
+        throw new Error('Native app refused biometric.');
+      });
+    },
+    refuseAdvertisingId() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-advertising', client));
+        throw new Error('Native app refused advertising ID.');
+      });
+    },
+    refuseBackgroundFetch() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-background', client));
+        throw new Error('Native app refused background fetch.');
       });
     }
   };

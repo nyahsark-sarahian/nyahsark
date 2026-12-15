@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ACCESSIBILITY_BANNER,
+  ADVERTISING_ID_BANNER,
+  BACKGROUND_FETCH_BANNER,
   BILINGUAL_GRANT_BANNER,
+  BIOMETRIC_BANNER,
   CAPTURE_CONSENT_BANNER,
   CATHOLIC_ONLY_BANNER,
   CLIPBOARD_BANNER,
@@ -28,7 +31,10 @@ import {
   attachNativeUxShell,
   createNativeUxState,
   nativeAccessibilityClosed,
+  nativeAdvertisingIdClosed,
+  nativeBackgroundFetchClosed,
   nativeBilingualGrantClosed,
+  nativeBiometricClosed,
   nativeCaptureConsentClosed,
   nativeCatholicOnlyClosed,
   nativeClipboardClosed,
@@ -142,6 +148,15 @@ test('native UX overlays refuse live WCAG, sync, and unapproved copy', async () 
   await assert.rejects(openClosedNativeUx('native-clipboard', {
     inspectNativeClipboard: async () => ({...nativeClipboardClosed(), clipboard_read: true})
   }), /clipboard/);
+  await assert.rejects(openClosedNativeUx('native-biometric', {
+    inspectNativeBiometric: async () => ({...nativeBiometricClosed(), biometric: true})
+  }), /biometric/);
+  await assert.rejects(openClosedNativeUx('native-advertising', {
+    inspectNativeAdvertising: async () => ({...nativeAdvertisingIdClosed(), advertising_id: true})
+  }), /advertising ID/);
+  await assert.rejects(openClosedNativeUx('native-background', {
+    inspectNativeBackground: async () => ({...nativeBackgroundFetchClosed(), background_fetch: true})
+  }), /background fetch/);
   assert.throws(() => assertSettingsSaveClosed({hebrew_yiddish_approved: true}), /bilingual Hebrew\/Yiddish grant/);
   assert.throws(() => assertSettingsSaveClosed({skip_selector: true}), /skipping dual entry/);
   assert.throws(() => assertSettingsSaveClosed({live_wcag_claimed: true}), /live accessibility certification/);
@@ -253,6 +268,21 @@ test('native UX shell inspects locally without fetch', async () => {
   assert.equal(clipboard.phase, 'empty');
   assert.equal(state.clipboard.clipboard_read, false);
   assert.equal(NATIVE_UX_EMPTY['native-clipboard'], CLIPBOARD_BANNER);
+  const biometric = await shell.openBiometric();
+  assert.equal(biometric.route, 'native-biometric');
+  assert.equal(biometric.phase, 'empty');
+  assert.equal(state.biometric.passkey, false);
+  assert.equal(NATIVE_UX_EMPTY['native-biometric'], BIOMETRIC_BANNER);
+  const advertising = await shell.openAdvertisingId();
+  assert.equal(advertising.route, 'native-advertising');
+  assert.equal(advertising.phase, 'empty');
+  assert.equal(state.advertising.advertising_id, false);
+  assert.equal(NATIVE_UX_EMPTY['native-advertising'], ADVERTISING_ID_BANNER);
+  const background = await shell.openBackgroundFetch();
+  assert.equal(background.route, 'native-background');
+  assert.equal(background.phase, 'empty');
+  assert.equal(state.background.background_fetch, false);
+  assert.equal(NATIVE_UX_EMPTY['native-background'], BACKGROUND_FETCH_BANNER);
   await assert.rejects(shell.refuseBilingualGrant(), /bilingual Hebrew\/Yiddish grant/);
   await assert.rejects(shell.refuseLiveWcag(), /live WCAG certification/);
   await assert.rejects(shell.refuseJewishRoot(), /Hebrew\/Jewish root/);
@@ -268,4 +298,7 @@ test('native UX shell inspects locally without fetch', async () => {
   await assert.rejects(shell.refuseLiveLocation(), /live location/);
   await assert.rejects(shell.refuseContacts(), /contacts/);
   await assert.rejects(shell.refuseClipboard(), /clipboard/);
+  await assert.rejects(shell.refuseBiometric(), /biometric/);
+  await assert.rejects(shell.refuseAdvertisingId(), /advertising ID/);
+  await assert.rejects(shell.refuseBackgroundFetch(), /background fetch/);
 });

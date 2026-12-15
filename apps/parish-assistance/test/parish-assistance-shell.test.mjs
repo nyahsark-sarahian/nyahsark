@@ -966,6 +966,31 @@ test('Parish assistance location, contacts, and clipboard stay fail-closed', asy
   assert.match(clipboardRefused.error, /clipboard/);
 });
 
+test('Parish assistance biometric, advertising ID, and background fetch stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const biometric = await shell.openBiometric();
+  assert.equal(biometric.nativeUx.biometric.passkey, false);
+  const advertising = await shell.openAdvertisingId();
+  assert.equal(advertising.phase, 'empty');
+  const background = await shell.openBackgroundFetch();
+  assert.equal(background.nativeUx.background.background_sync, false);
+  const biometricRefused = await shell.refuseBiometric();
+  assert.equal(biometricRefused.phase, 'error');
+  assert.match(biometricRefused.error, /biometric/);
+  const advertisingRefused = await shell.refuseAdvertisingId();
+  assert.equal(advertisingRefused.phase, 'error');
+  assert.match(advertisingRefused.error, /advertising ID/);
+  const backgroundRefused = await shell.refuseBackgroundFetch();
+  assert.equal(backgroundRefused.phase, 'error');
+  assert.match(backgroundRefused.error, /background fetch/);
+});
+
 test('Parish assistance family media overlay shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

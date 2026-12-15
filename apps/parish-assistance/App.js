@@ -467,7 +467,7 @@ export default function App() {
             {view.selectedAssignment ? (
               <Card
                 title={`${view.selectedAssignment.responder_role} ${view.selectedAssignment.state}`}
-                meta={`${view.selectedAssignment.assignment_phase || view.selectedAssignment.state} · notes redacted · IN_SERVICE: false · live email: false`}
+                meta={`${view.selectedAssignment.reason ? `${view.selectedAssignment.reason} · ` : ''}${view.selectedAssignment.assignment_phase || view.selectedAssignment.state} · notes redacted · IN_SERVICE: false · live email: false`}
               />
             ) : null}
             {view.selectedAssignment?.assignment_id ? (

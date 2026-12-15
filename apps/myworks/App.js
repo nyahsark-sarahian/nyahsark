@@ -148,7 +148,7 @@ export default function App() {
               <Card
                 key={item.request_id}
                 title={item.category}
-                meta={`${item.status} · dispatch: false · ${item.summary}`}
+                meta={`${item.status}${item.urgency ? ` · ${item.urgency}` : ''} · dispatch: false · ${item.summary}`}
                 onPress={() => run(() => shell.openRequestDetail(item.request_id))}
                 accessibilityHint="Open pastoral request"
               />
@@ -424,7 +424,7 @@ export default function App() {
               <Card
                 key={item.request_id}
                 title={item.category}
-                meta={`${item.status} · availability promised: false`}
+                meta={`${item.status}${item.urgency ? ` · ${item.urgency}` : ''}${item.summary ? ` · ${item.summary}` : ''} · availability promised: false`}
                 onPress={() => run(() => shell.openRequestDetail(item.request_id))}
                 accessibilityHint="Open pastoral request"
               />
@@ -457,7 +457,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.selectedRequest?.status}
-              meta={`${view.selectedRequest?.summary} · dispatch: false`}
+              meta={`${view.selectedRequest?.urgency ? `${view.selectedRequest.urgency} · ` : ''}${view.selectedRequest?.summary || ''} · dispatch: false`}
             />
             {view.selectedRequest?.request_id ? (
               <PrimaryButton
@@ -824,7 +824,7 @@ export default function App() {
             {view.selectedEvent ? (
               <Card
                 title={view.selectedEvent.title}
-                meta={`${view.selectedEvent.post_type} · ${view.selectedEvent.body || ''}${view.selectedEvent.event_date ? ` · ${view.selectedEvent.event_date}` : ''}${view.selectedEvent.start_minute == null ? '' : ` · minute ${view.selectedEvent.start_minute}`} · live email: false`}
+                meta={`${view.selectedEvent.post_type} · ${view.selectedEvent.body || ''}${view.selectedEvent.event_date ? ` · ${view.selectedEvent.event_date}` : ''}${view.selectedEvent.start_minute == null ? '' : ` · minute ${view.selectedEvent.start_minute}`} · ${view.selectedEvent.subscribed ? 'in-app subscribed' : 'not subscribed'} · live email: false`}
               />
             ) : null}
             {view.selectedEvent?.event_id ? (
@@ -983,7 +983,7 @@ export default function App() {
               <Card
                 key={item.charity_id || item.intent_id}
                 title={item.donor_reference || item.charity_id}
-                meta={`${item.visibility || 'NAMED'} · charged: false`}
+                meta={`${item.visibility || 'NAMED'} · ${(Number(item.amount_cents || 0) / 100).toFixed(2)} ${item.currency_code || 'USD'} · charged: false`}
                 onPress={() => run(() => shell.openCharityIntent(item.charity_id || item.intent_id))}
                 accessibilityHint="Open charity handoff"
               />
@@ -1001,7 +1001,7 @@ export default function App() {
             {view.selectedCharity ? (
               <Card
                 title={view.selectedCharity.donor_reference || view.selectedCharity.charity_id}
-                meta={`${view.selectedCharity.visibility || 'NAMED'} · charged: false · dispatch: false`}
+                meta={`${view.selectedCharity.visibility || 'NAMED'} · ${(Number(view.selectedCharity.amount_cents || 0) / 100).toFixed(2)} ${view.selectedCharity.currency_code || 'USD'} · charged: false · dispatch: false`}
               />
             ) : null}
             {view.selectedCharity?.charity_id || view.selectedCharity?.intent_id ? (

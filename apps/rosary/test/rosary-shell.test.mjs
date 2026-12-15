@@ -792,6 +792,10 @@ test('Rosary memorial handoff records an uncharged Offertory intent', async () =
     assert.equal(recorded.selectedMemorial.dedication_visibility, 'PRIVATE');
     const reloaded = await shell.openMemorial(recorded.selectedMemorial.memorial_id);
     assert.equal(reloaded.selectedMemorial.memorial_id, recorded.selectedMemorial.memorial_id);
+    assert.equal(reloaded.selectedMemorial.amount_cents, recorded.selectedMemorial.amount_cents);
+    assert.ok(Number(reloaded.selectedMemorial.amount_cents) >= 100);
+    assert.equal(reloaded.selectedMemorial.currency_code, 'USD');
+    assert.equal(reloaded.selectedMemorial.dedication_visibility, 'PRIVATE');
     const blank = await shell.openMemorial('');
     assert.equal(blank.phase, 'empty');
     const settings = await shell.openSettings();

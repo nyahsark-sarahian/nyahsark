@@ -627,7 +627,7 @@ export default function App() {
             {view.selectedMemorial ? (
               <Card
                 title={view.selectedMemorial.donor_reference || view.selectedMemorial.memorial_id}
-                meta={`Charged: ${String(Boolean(view.selectedMemorial.charged))} · handoff: true`}
+                meta={`${(Number(view.selectedMemorial.amount_cents || 0) / 100).toFixed(2)} ${view.selectedMemorial.currency_code || 'USD'} · dedication: ${view.selectedMemorial.dedication_visibility || 'PRIVATE'} · charged: ${String(Boolean(view.selectedMemorial.charged))} · handoff: true`}
               />
             ) : null}
             {view.selectedMemorial?.memorial_id || view.selectedMemorial?.intent_id ? (

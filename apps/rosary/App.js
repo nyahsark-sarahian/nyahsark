@@ -82,8 +82,10 @@ export default function App() {
               <Card
                 title={view.prayer.status === 'COMPLETED' ? 'Last prayer completed' : `${view.mystery} prayer`}
                 meta={`Bead ${view.bead} of ${view.totalBeads}${view.beadGuide?.prayerName ? ` · ${view.beadGuide.prayerName}` : ''} · hardware: false`}
-                onPress={view.canResume ? () => setView({...shell.resumePray()}) : undefined}
-                accessibilityHint="Open the prayer in progress"
+                onPress={view.canResume
+                  ? () => setView({...shell.resumePray()})
+                  : () => run(() => shell.reloadPray(view.prayer.session_id))}
+                accessibilityHint={view.canResume ? 'Resume the prayer in progress' : 'Open the completed prayer session'}
               />
             ) : null}
             {(view.devices || []).map((item) => (

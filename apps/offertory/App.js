@@ -551,6 +551,8 @@ export default function App() {
               <Card
                 title={`Daily set-aside ${((view.budget?.daily_set_aside_cents || 0) / 100).toFixed(2)} USD`}
                 meta={`Money held: false · charged: false`}
+                onPress={view.budget?.budget_id ? () => run(() => shell.openBudgetRecord(view.budget.budget_id)) : undefined}
+                accessibilityHint="Open uncharged budget record"
               />
             ) : null}
             {view.budget?.budget_id ? (

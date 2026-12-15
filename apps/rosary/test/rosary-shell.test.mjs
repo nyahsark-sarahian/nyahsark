@@ -367,6 +367,16 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(completed.phase, 'success');
     assert.equal(completed.prayer.status, 'COMPLETED');
     assert.equal(completed.prayerComplete, true);
+    const homeDone = shell.openHome();
+    assert.equal(homeDone.route, 'home');
+    assert.equal(homeDone.canResume, false);
+    assert.equal(homeDone.prayer.status, 'COMPLETED');
+    const openedCompleted = await shell.reloadPray(homeDone.prayer.session_id);
+    assert.equal(openedCompleted.route, 'pray');
+    assert.equal(openedCompleted.prayer.status, 'COMPLETED');
+    assert.equal(openedCompleted.prayer.session_id, completed.prayer.session_id);
+    assert.equal(openedCompleted.prayer.illuminated, false);
+    assert.equal(openedCompleted.prayer.hardware, false);
     assert.equal(completed.canAdvance, false);
     assert.equal(completed.canComplete, false);
     assert.equal(completed.hardware.lighting, false);

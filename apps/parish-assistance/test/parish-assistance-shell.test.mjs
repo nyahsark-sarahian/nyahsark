@@ -154,6 +154,7 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(openedAppointment.route, 'appointment');
     assert.equal(openedAppointment.appointment.state, 'CONFIRMED');
     assert.equal(openedAppointment.live_email, false);
+    assert.equal(openedAppointment.appointment.timezone, 'America/New_York');
     const rescheduled = await shell.rescheduleAppointment();
     assert.equal(rescheduled.route, 'appointment');
     assert.equal(rescheduled.appointment.state, 'PROPOSED');

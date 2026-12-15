@@ -522,7 +522,7 @@ export default function App() {
             {view.selectedPlan ? (
               <Card
                 title={`${view.selectedPlan.cadence} · ${(view.selectedPlan.amount_cents / 100).toFixed(2)}`}
-                meta={`${view.selectedPlan.status} · last payment: ${view.selectedPlan.last_payment_status || 'none'} · extra charged: false · scheduled charge: ${String(Boolean(view.selectedPlan.scheduled_charge_enabled))} · charged: false`}
+                meta={`${view.selectedPlan.status} · timezone ${view.selectedPlan.timezone || 'America/New_York'} · last payment: ${view.selectedPlan.last_payment_status || 'none'} · extra charged: false · scheduled charge: ${String(Boolean(view.selectedPlan.scheduled_charge_enabled))} · charged: false`}
               />
             ) : null}
             {view.selectedPlan?.plan_id ? (

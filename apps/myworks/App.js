@@ -142,6 +142,7 @@ export default function App() {
             <PrimaryButton label="My requests" onPress={() => run(() => shell.openMyRequests())} />
             <PrimaryButton label="Churches" onPress={() => run(() => shell.openChurches())} />
             <PrimaryButton label="Testimonies" onPress={() => run(() => shell.openTestimonies())} />
+            <PrimaryButton label="Archive copies" onPress={() => run(() => shell.openArchives())} />
             <PrimaryButton label="Request priest assistance" onPress={() => setView({...shell.openRequest()})} />
             <PrimaryButton label="Prayer intentions" onPress={() => run(() => shell.openIntentions())} />
             <PrimaryButton label="Mercy opportunities" onPress={() => run(() => shell.openOpportunities())} />
@@ -696,12 +697,20 @@ export default function App() {
               />
             ) : null}
             {view.selectedTestimony?.testimony_id && !view.selectedTestimony?.withdrawn ? (
-              <PrimaryButton
-                label="Withdraw this testimony"
-                onPress={() => run(() => shell.withdrawTestimony(view.selectedTestimony.testimony_id))}
-                disabled={view.phase === 'loading'}
-              />
+              <>
+                <PrimaryButton
+                  label="Archive this testimony"
+                  onPress={() => run(() => shell.archiveTestimony(view.selectedTestimony.testimony_id))}
+                  disabled={view.phase === 'loading'}
+                />
+                <PrimaryButton
+                  label="Withdraw this testimony"
+                  onPress={() => run(() => shell.withdrawTestimony(view.selectedTestimony.testimony_id))}
+                  disabled={view.phase === 'loading'}
+                />
+              </>
             ) : null}
+            <PrimaryButton label="Archive copies" onPress={() => run(() => shell.openArchives())} />
             <PrimaryButton label="All testimonies" onPress={() => run(() => shell.openTestimonies())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
@@ -877,6 +886,47 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All interview drafts" onPress={() => run(() => shell.openInterviews())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'archives' ? (
+          <>
+            <Body>Consented archive copies. Preserve for future generations. Not dispatched.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.archives || []).map((item) => (
+              <Card
+                key={item.archive_id}
+                title={item.title || item.archive_id}
+                meta={`consented: ${String(Boolean(item.consented_archive))} · published: false`}
+                onPress={() => run(() => shell.openArchive(item.archive_id))}
+                accessibilityHint="Open archive copy"
+              />
+            ))}
+            <PrimaryButton label="Reload archive copies" onPress={() => run(() => shell.openArchives())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="All testimonies" onPress={() => run(() => shell.openTestimonies())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'archive' ? (
+          <>
+            <Body>Consented archive copy. Preserve for future generations. Not dispatched.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedArchive ? (
+              <Card
+                title={view.selectedArchive.title || view.selectedArchive.archive_id}
+                meta={`consented: ${String(Boolean(view.selectedArchive.consented_archive))} · published: false`}
+              />
+            ) : null}
+            {view.selectedArchive?.archive_id ? (
+              <PrimaryButton
+                label="Reload archive copy"
+                onPress={() => run(() => shell.openArchive(view.selectedArchive.archive_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All archive copies" onPress={() => run(() => shell.openArchives())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}

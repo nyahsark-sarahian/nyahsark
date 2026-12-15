@@ -67,6 +67,7 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /openPlan/);
   assert.match(app, /openIntent/);
   assert.match(app, /Reload named intent/);
+  assert.match(app, /timezone /);
   assert.match(app, /Reload plan/);
   assert.match(app, /reloadPlan/);
   assert.match(app, /Pause plan/);
@@ -209,6 +210,9 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /Reload opportunity/);
   assert.match(myworks, /Reload resource/);
   assert.match(myworks, /Reload testimony/);
+  assert.match(myworks, /Archive this testimony/);
+  assert.match(myworks, /archiveTestimony/);
+  assert.match(myworks, /Reload archive copy/);
   assert.match(myworks, /Withdraw this testimony/);
   assert.match(myworks, /Open pastoral request/);
   assert.match(myworks, /Open participating church/);

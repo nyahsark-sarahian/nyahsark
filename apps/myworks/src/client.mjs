@@ -125,6 +125,24 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
         })
       });
     },
+    archiveTestimony({requestId, testimonyId}) {
+      return json(`/api/myworks/testimonies/${encodeURIComponent(testimonyId)}/archive`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          consented_archive: true,
+          published: false,
+          dispatch: false,
+          live_email: false
+        })
+      });
+    },
+    listArchives() {
+      return json('/api/myworks/archives');
+    },
+    getArchive(archiveId) {
+      return json(`/api/myworks/archives/${encodeURIComponent(archiveId)}`);
+    },
     listEvents() {
       return json('/api/myworks/events');
     },

@@ -81,6 +81,16 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(testimonyDetail.route, 'testimony');
     assert.equal(testimonyDetail.selectedTestimony.public_slug, 'local-sandbox-mercy-story');
     assert.equal(testimonyDetail.dispatch, false);
+    const archived = await shell.archiveTestimony(story.testimony_id);
+    assert.equal(archived.route, 'archive');
+    assert.equal(archived.selectedArchive.consented_archive, true);
+    assert.equal(archived.selectedArchive.preserve_for_future, true);
+    assert.equal(archived.selectedArchive.published, false);
+    assert.equal(archived.dispatch, false);
+    const reloadedArchive = await shell.openArchive(archived.selectedArchive.archive_id);
+    assert.equal(reloadedArchive.selectedArchive.archive_id, archived.selectedArchive.archive_id);
+    const emptyArchive = await shell.openArchive('');
+    assert.equal(emptyArchive.phase, 'empty');
     const withdrawn = await shell.withdrawTestimony(story.testimony_id);
     assert.equal(withdrawn.selectedTestimony.withdrawn, true);
     assert.equal(withdrawn.selectedTestimony.published, false);

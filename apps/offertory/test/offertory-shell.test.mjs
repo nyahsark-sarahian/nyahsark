@@ -202,6 +202,7 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(statement.statement.charged, false);
     assert.equal(statement.statement.is_payment_receipt, false);
     assert.equal(statement.statement.is_tax_substantiation, false);
+    assert.equal(statement.statement.policy_version, 'offertory-sandbox-v1');
     assert.ok(statement.statement.intent_count >= 1);
     const downloaded = await shell.downloadStatement();
     assert.equal(downloaded.statement.downloaded, true);
@@ -239,6 +240,7 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(named.selectedIntent.visibility, 'NAMED');
     assert.equal(named.selectedIntent.charged, false);
     assert.equal(named.selectedIntent.payment_attempted, false);
+    assert.equal(named.selectedIntent.policy_version, 'offertory-sandbox-v1');
     assert.equal(named.intents[0].visibility, 'NAMED');
     assert.equal(named.intents[0].charged, false);
     assert.equal(named.intents[0].payment_attempted, false);
@@ -477,6 +479,9 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(weekly.route, 'plan');
     assert.equal(weekly.selectedPlan.cadence, 'WEEKLY');
     assert.equal(weekly.selectedPlan.scheduled_charge_enabled, false);
+    assert.equal(weekly.selectedPlan.timezone, 'America/New_York');
+    assert.equal(weekly.selectedPlan.dst_observed, true);
+    assert.equal(weekly.selectedPlan.policy_version, 'offertory-sandbox-v1');
     const weeklyPlan = weekly.plans.find((item) => item.cadence === 'WEEKLY');
     assert.ok(weeklyPlan && weeklyPlan.scheduled_charge_enabled === false);
     const weekday = await shell.changePlanWeekday(weeklyPlan.plan_id, weeklyPlan.version, 3);

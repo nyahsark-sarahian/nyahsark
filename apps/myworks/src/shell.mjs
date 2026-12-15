@@ -72,6 +72,8 @@ export function createMyWorksShell({
   let selectedQuestion = null;
   let interviews = [];
   let selectedInterview = null;
+  let archives = [];
+  let selectedArchive = null;
   let testimonyDraftState = testimonyDraft.getState();
   let intentionDraftState = intentionDraft.getState();
   let workspaceState = workspaceAccess.startSession({subject: initialSession?.subject});
@@ -121,6 +123,8 @@ export function createMyWorksShell({
       case 'question': return 'Submit a safeguarded theological question first.';
       case 'interviews': return 'No consented interview draft yet.';
       case 'interview': return 'Consent to a private interview draft first.';
+      case 'archives': return 'No consented archive copy yet.';
+      case 'archive': return 'Archive a published testimony first.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -159,6 +163,8 @@ export function createMyWorksShell({
     selectedQuestion = null;
     interviews = [];
     selectedInterview = null;
+    archives = [];
+    selectedArchive = null;
     testimonyDraftState = testimonyDraft.reset();
     intentionDraftState = intentionDraft.reset();
     if (resetWorkspace) workspaceState = workspaceAccess.reset();
@@ -217,6 +223,8 @@ export function createMyWorksShell({
       selectedQuestion,
       interviews,
       selectedInterview,
+      archives,
+      selectedArchive,
       testimonyDraft: testimonyDraftState,
       testimonyAudiences: TESTIMONY_AUDIENCES,
       intentionDraft: intentionDraftState,
@@ -1178,6 +1186,69 @@ export function createMyWorksShell({
         route = 'testimony';
         phase = 'success';
         status = 'Testimony withdrawn for this account. Not dispatched.';
+      });
+    },
+    async archiveTestimony(testimonyId) {
+      return run(async () => {
+        route = 'archive';
+        const value = testimonyId == null
+          ? String(selectedTestimony?.testimony_id || '').trim()
+          : String(testimonyId || '').trim();
+        if (!value) throw new Error('Choose a published testimony first.');
+        const archived = await client.archiveTestimony({
+          requestId: newRequestId('myw'),
+          testimonyId: value
+        });
+        if (archived.dispatch || archived.live_email || archived.published) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
+        if (archived.consented_archive !== true) {
+          throw new Error('MyWorks app refused an archive without consent.');
+        }
+        selectedTestimony = await client.getTestimony(value);
+        const listed = await client.listArchives();
+        archives = Array.isArray(listed.items) ? listed.items : [];
+        selectedArchive = await client.getArchive(archived.archive_id);
+        route = 'archive';
+        phase = 'success';
+        status = 'Consented archive copy. Preserve for future generations. Not dispatched.';
+      });
+    },
+    async openArchives() {
+      return run(async () => {
+        route = 'archives';
+        const listed = await client.listArchives();
+        archives = Array.isArray(listed.items) ? listed.items : [];
+        if (listed.dispatch || listed.live_email || listed.published) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
+        phase = archives.length ? 'success' : 'empty';
+        status = archives.length
+          ? 'Consented archive copies. Preserve for future generations. Not dispatched.'
+          : 'No consented archive copy yet.';
+      });
+    },
+    async openArchive(archiveId) {
+      return run(async () => {
+        route = 'archive';
+        const value = archiveId == null
+          ? String(selectedArchive?.archive_id || '').trim()
+          : String(archiveId || '').trim();
+        if (!value) {
+          selectedArchive = null;
+          phase = 'empty';
+          status = 'Archive a published testimony first.';
+          return;
+        }
+        selectedArchive = await client.getArchive(value);
+        if (selectedArchive.dispatch || selectedArchive.published) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
+        route = 'archive';
+        phase = selectedArchive?.archive_id ? 'success' : 'empty';
+        status = selectedArchive?.archive_id
+          ? 'Consented archive copy. Preserve for future generations. Not dispatched.'
+          : 'Archive a published testimony first.';
       });
     },
     async openEvents() {

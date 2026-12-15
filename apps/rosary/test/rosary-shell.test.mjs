@@ -478,6 +478,8 @@ test('Rosary memorial handoff records an uncharged Offertory intent', async () =
     assert.equal(recorded.phase, 'success');
     assert.equal(recorded.selectedMemorial.charged, false);
     assert.equal(recorded.selectedMemorial.memorial_handoff, true);
+    assert.equal(recorded.selectedMemorial.dedication_consent_recorded, true);
+    assert.equal(recorded.selectedMemorial.dedication_visibility, 'PRIVATE');
     const reloaded = await shell.openMemorial(recorded.selectedMemorial.memorial_id);
     assert.equal(reloaded.selectedMemorial.memorial_id, recorded.selectedMemorial.memorial_id);
     const blank = await shell.openMemorial('');

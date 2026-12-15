@@ -485,7 +485,7 @@ export default function App() {
               <Card
                 key={plan.plan_id}
                 title={`${plan.cadence} · ${(plan.amount_cents / 100).toFixed(2)}`}
-                meta={`${plan.status} · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))}`}
+                meta={`${plan.status} · last payment: ${plan.last_payment_status || 'none'} · extra charged: false · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))}`}
                 onPress={() => run(() => shell.openPlan(plan.plan_id))}
                 accessibilityHint="Open uncharged plan"
               />

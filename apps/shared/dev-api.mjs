@@ -1260,7 +1260,18 @@ async function handleOffertory(DB, request, url, stores = {}) {
   }
   if (request.method === 'GET' && url.pathname === '/api/offertory/recurring-plans') {
     const actor = memberActor(request);
-    return json(await listOffertoryRecurringPlans(DB, actor.subject), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+    const listed = await listOffertoryRecurringPlans(DB, actor.subject);
+    return json({
+      ...listed,
+      items: (listed.items || []).map((item) => ({
+        ...item,
+        last_payment_status: stores.offertoryPlanFailureStore?.get(item.plan_id)?.last_payment_status || null,
+        charged_extra: false,
+        charged: false,
+        payment_attempted: false,
+        scheduled_charge_enabled: false
+      }))
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const planGet = /^\/api\/offertory\/recurring-plans\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && planGet) {

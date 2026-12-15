@@ -83,6 +83,7 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Reload statement/);
   assert.match(app, /Download private statement/);
   assert.match(app, /Record failed payment/);
+  assert.match(app, /last payment:/);
   assert.match(app, /Refuse unsupported-country gift/);
   assert.match(app, /Label event canceled/);
   assert.match(app, /refuseTravelGive/);

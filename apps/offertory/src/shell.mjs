@@ -872,7 +872,9 @@ export function createOffertoryShell({client, session} = {}) {
         plans = Array.isArray(listed.items) ? listed.items : [];
         phase = plans.length ? 'success' : 'empty';
         status = plans.length
-          ? 'Recorded plans only. No scheduled charge is enabled.'
+          ? plans.some((plan) => plan.last_payment_status === 'FAILED')
+            ? 'Recorded plans only. Failed payments are shown and nothing extra is charged.'
+            : 'Recorded plans only. No scheduled charge is enabled.'
           : 'No uncharged recurring plan yet.';
       });
     },

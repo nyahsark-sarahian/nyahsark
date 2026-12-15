@@ -451,6 +451,9 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(failedPayment.selectedPlan.last_payment_status, 'FAILED');
     assert.equal(failedPayment.selectedPlan.charged_extra, false);
     assert.equal(failedPayment.selectedPlan.scheduled_charge_enabled, false);
+    const listedFailed = await shell.openPlans();
+    assert.ok(listedFailed.plans.some((plan) => plan.last_payment_status === 'FAILED' && plan.charged_extra !== true));
+    assert.match(listedFailed.status, /Failed payments are shown/i);
     shell.setAmountText('40.00');
     const changed = await shell.changeFirstPlanAmount();
     assert.equal(changed.plans[0].amount_cents, 4000);

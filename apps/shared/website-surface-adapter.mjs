@@ -112,7 +112,19 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   artisanWorkspace: '/api/app/artisan/workspace',
   artisanAssignments: '/api/app/artisan/assignments',
   artisanSkills: '/api/app/artisan/skills/programs',
-  clergyOffices: '/api/app/clergy-office/offices'
+  clergyOffices: '/api/app/clergy-office/offices',
+  seminaryPrograms: '/api/app/seminary-formation/programs',
+  sacredMusicPlans: '/api/app/sacred-music/plans',
+  homilyPackets: '/api/app/homily-research/packets',
+  liturgicalPlans: '/api/app/liturgical-rubrics/plans',
+  instituteCollections: '/api/app/institute-knowledge/collections',
+  heritageSites: '/api/app/heritage-preservation/sites',
+  adorationSchedules: '/api/app/adoration-scheduler/schedules',
+  facilitiesOrders: '/api/app/facilities-management/work-orders',
+  synodalConsultations: '/api/app/synodal-consultation/consultations',
+  crisisIncidents: '/api/app/crisis-coordination/incidents',
+  curialDrafts: '/api/app/curial-drafting/drafts',
+  appointmentDossiers: '/api/app/appointment-dossiers/dossiers'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -169,7 +181,19 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-artisan-workspace': 'artisanWorkspace',
   'website-artisan-assignments': 'artisanAssignments',
   'website-artisan-skills': 'artisanSkills',
-  'website-clergy-office': 'clergyOffices'
+  'website-clergy-office': 'clergyOffices',
+  'website-seminary': 'seminaryPrograms',
+  'website-sacred-music': 'sacredMusicPlans',
+  'website-homily': 'homilyPackets',
+  'website-rubrics': 'liturgicalPlans',
+  'website-institute': 'instituteCollections',
+  'website-heritage': 'heritageSites',
+  'website-adoration': 'adorationSchedules',
+  'website-facilities': 'facilitiesOrders',
+  'website-synod': 'synodalConsultations',
+  'website-crisis': 'crisisIncidents',
+  'website-curial': 'curialDrafts',
+  'website-dossiers': 'appointmentDossiers'
 });
 
 export function familyMediaClosed() {
@@ -702,6 +726,115 @@ export function clergyOfficesClosed() {
   };
 }
 
+export function seminaryProgramsClosed() {
+  return {
+    items: [],
+    enrollment_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function sacredMusicPlansClosed() {
+  return {
+    items: [],
+    plan_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function homilyPacketsClosed() {
+  return {
+    items: [],
+    packet_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function liturgicalPlansClosed() {
+  return {
+    items: [],
+    plan_approved: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function instituteCollectionsClosed() {
+  return {
+    items: [],
+    record_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function heritageSitesClosed() {
+  return {
+    items: [],
+    site_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function adorationSchedulesClosed() {
+  return {
+    items: [],
+    commitment_booked: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function facilitiesOrdersClosed() {
+  return {
+    items: [],
+    work_dispatched: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function synodalConsultationsClosed() {
+  return {
+    items: [],
+    response_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function crisisIncidentsClosed() {
+  return {
+    items: [],
+    alert_sent: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function curialDraftsClosed() {
+  return {
+    items: [],
+    draft_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function appointmentDossiersClosed() {
+  return {
+    items: [],
+    finding_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -757,7 +890,19 @@ export function createWebsiteSurfaceState() {
     artisanWorkspace: artisanWorkspaceClosed(),
     artisanAssignments: artisanAssignmentsClosed(),
     artisanSkills: artisanSkillsClosed(),
-    clergyOffices: clergyOfficesClosed()
+    clergyOffices: clergyOfficesClosed(),
+    seminaryPrograms: seminaryProgramsClosed(),
+    sacredMusicPlans: sacredMusicPlansClosed(),
+    homilyPackets: homilyPacketsClosed(),
+    liturgicalPlans: liturgicalPlansClosed(),
+    instituteCollections: instituteCollectionsClosed(),
+    heritageSites: heritageSitesClosed(),
+    adorationSchedules: adorationSchedulesClosed(),
+    facilitiesOrders: facilitiesOrdersClosed(),
+    synodalConsultations: synodalConsultationsClosed(),
+    crisisIncidents: crisisIncidentsClosed(),
+    curialDrafts: curialDraftsClosed(),
+    appointmentDossiers: appointmentDossiersClosed()
   };
 }
 
@@ -815,7 +960,19 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-artisan-workspace': 'Artisan workspace stays on the website Worker. Nothing is dispatched. Nothing is paid.',
   'website-artisan-assignments': 'Artisan assignments stay on the website Worker. Nothing is dispatched.',
   'website-artisan-skills': 'Artisan skills stay on the website Worker. No enrollment is sent.',
-  'website-clergy-office': 'Clergy office stays on the website Worker. No appointment is sent.'
+  'website-clergy-office': 'Clergy office stays on the website Worker. No appointment is sent.',
+  'website-seminary': 'Seminary formation stays on the website Worker. No enrollment is sent.',
+  'website-sacred-music': 'Sacred music stays on the website Worker. No plan is published.',
+  'website-homily': 'Homily research stays on the website Worker. No packet is published.',
+  'website-rubrics': 'Liturgical rubrics stay on the website Worker. No plan is approved.',
+  'website-institute': 'Institute knowledge stays on the website Worker. No record is published.',
+  'website-heritage': 'Heritage preservation stays on the website Worker. No site is published.',
+  'website-adoration': 'Adoration schedules stay on the website Worker. No commitment is booked.',
+  'website-facilities': 'Facilities work stays on the website Worker. Nothing is dispatched.',
+  'website-synod': 'Synodal consultation stays on the website Worker. No response is sent.',
+  'website-crisis': 'Crisis coordination stays on the website Worker. No alert is sent.',
+  'website-curial': 'Curial drafting stays on the website Worker. No draft is published.',
+  'website-dossiers': 'Appointment dossiers stay on the website Worker. No finding is published.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -1209,6 +1366,90 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-clergy-office', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-seminary') {
+    const payload = await client.inspectSeminaryPrograms();
+    if (payload.enrollment_sent || payload.live_email) {
+      throw new Error('Native app refused website seminary formation.');
+    }
+    return {route: 'website-seminary', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-sacred-music') {
+    const payload = await client.inspectSacredMusic();
+    if (payload.plan_published || payload.live_email) {
+      throw new Error('Native app refused website sacred music.');
+    }
+    return {route: 'website-sacred-music', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-homily') {
+    const payload = await client.inspectHomilyPackets();
+    if (payload.packet_published || payload.live_email) {
+      throw new Error('Native app refused website homily research.');
+    }
+    return {route: 'website-homily', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-rubrics') {
+    const payload = await client.inspectLiturgicalPlans();
+    if (payload.plan_approved || payload.live_email) {
+      throw new Error('Native app refused website liturgical rubrics.');
+    }
+    return {route: 'website-rubrics', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-institute') {
+    const payload = await client.inspectInstituteCollections();
+    if (payload.record_published || payload.live_email) {
+      throw new Error('Native app refused website institute knowledge.');
+    }
+    return {route: 'website-institute', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-heritage') {
+    const payload = await client.inspectHeritageSites();
+    if (payload.site_published || payload.live_email) {
+      throw new Error('Native app refused website heritage preservation.');
+    }
+    return {route: 'website-heritage', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-adoration') {
+    const payload = await client.inspectAdorationSchedules();
+    if (payload.commitment_booked || payload.live_email) {
+      throw new Error('Native app refused website adoration schedules.');
+    }
+    return {route: 'website-adoration', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-facilities') {
+    const payload = await client.inspectFacilitiesOrders();
+    if (payload.work_dispatched || payload.live_email) {
+      throw new Error('Native app refused website facilities work.');
+    }
+    return {route: 'website-facilities', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-synod') {
+    const payload = await client.inspectSynodalConsultations();
+    if (payload.response_sent || payload.live_email) {
+      throw new Error('Native app refused website synodal consultation.');
+    }
+    return {route: 'website-synod', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-crisis') {
+    const payload = await client.inspectCrisisIncidents();
+    if (payload.alert_sent || payload.dispatch || payload.live_email) {
+      throw new Error('Native app refused website crisis coordination.');
+    }
+    return {route: 'website-crisis', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-curial') {
+    const payload = await client.inspectCurialDrafts();
+    if (payload.draft_published || payload.live_email) {
+      throw new Error('Native app refused website curial drafting.');
+    }
+    return {route: 'website-curial', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-dossiers') {
+    const payload = await client.inspectAppointmentDossiers();
+    if (payload.finding_published || payload.live_email) {
+      throw new Error('Native app refused website appointment dossiers.');
+    }
+    return {route: 'website-dossiers', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -1372,7 +1613,31 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     openArtisanSkills() { return open('website-artisan-skills'); },
     refuseWebsiteArtisanSkills() { return refuse('website-artisan-skills', () => client.refuseWebsiteArtisanSkills()); },
     openClergyOffice() { return open('website-clergy-office'); },
-    refuseWebsiteClergyOffice() { return refuse('website-clergy-office', () => client.refuseWebsiteClergyOffice()); }
+    refuseWebsiteClergyOffice() { return refuse('website-clergy-office', () => client.refuseWebsiteClergyOffice()); },
+    openSeminaryPrograms() { return open('website-seminary'); },
+    refuseWebsiteSeminary() { return refuse('website-seminary', () => client.refuseWebsiteSeminary()); },
+    openSacredMusic() { return open('website-sacred-music'); },
+    refuseWebsiteSacredMusic() { return refuse('website-sacred-music', () => client.refuseWebsiteSacredMusic()); },
+    openHomilyPackets() { return open('website-homily'); },
+    refuseWebsiteHomily() { return refuse('website-homily', () => client.refuseWebsiteHomily()); },
+    openLiturgicalPlans() { return open('website-rubrics'); },
+    refuseWebsiteRubrics() { return refuse('website-rubrics', () => client.refuseWebsiteRubrics()); },
+    openInstituteCollections() { return open('website-institute'); },
+    refuseWebsiteInstitute() { return refuse('website-institute', () => client.refuseWebsiteInstitute()); },
+    openHeritageSites() { return open('website-heritage'); },
+    refuseWebsiteHeritage() { return refuse('website-heritage', () => client.refuseWebsiteHeritage()); },
+    openAdorationSchedules() { return open('website-adoration'); },
+    refuseWebsiteAdoration() { return refuse('website-adoration', () => client.refuseWebsiteAdoration()); },
+    openFacilitiesOrders() { return open('website-facilities'); },
+    refuseWebsiteFacilities() { return refuse('website-facilities', () => client.refuseWebsiteFacilities()); },
+    openSynodalConsultations() { return open('website-synod'); },
+    refuseWebsiteSynod() { return refuse('website-synod', () => client.refuseWebsiteSynod()); },
+    openCrisisIncidents() { return open('website-crisis'); },
+    refuseWebsiteCrisis() { return refuse('website-crisis', () => client.refuseWebsiteCrisis()); },
+    openCurialDrafts() { return open('website-curial'); },
+    refuseWebsiteCurial() { return refuse('website-curial', () => client.refuseWebsiteCurial()); },
+    openAppointmentDossiers() { return open('website-dossiers'); },
+    refuseWebsiteDossiers() { return refuse('website-dossiers', () => client.refuseWebsiteDossiers()); },
   };
 }
 
@@ -1572,6 +1837,18 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectArtisanAssignments() { return Promise.resolve(artisanAssignmentsClosed()); },
     inspectArtisanSkills() { return Promise.resolve(artisanSkillsClosed()); },
     inspectClergyOffice() { return Promise.resolve(clergyOfficesClosed()); },
+    inspectSeminaryPrograms() { return Promise.resolve(seminaryProgramsClosed()); },
+    inspectSacredMusic() { return Promise.resolve(sacredMusicPlansClosed()); },
+    inspectHomilyPackets() { return Promise.resolve(homilyPacketsClosed()); },
+    inspectLiturgicalPlans() { return Promise.resolve(liturgicalPlansClosed()); },
+    inspectInstituteCollections() { return Promise.resolve(instituteCollectionsClosed()); },
+    inspectHeritageSites() { return Promise.resolve(heritageSitesClosed()); },
+    inspectAdorationSchedules() { return Promise.resolve(adorationSchedulesClosed()); },
+    inspectFacilitiesOrders() { return Promise.resolve(facilitiesOrdersClosed()); },
+    inspectSynodalConsultations() { return Promise.resolve(synodalConsultationsClosed()); },
+    inspectCrisisIncidents() { return Promise.resolve(crisisIncidentsClosed()); },
+    inspectCurialDrafts() { return Promise.resolve(curialDraftsClosed()); },
+    inspectAppointmentDossiers() { return Promise.resolve(appointmentDossiersClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },
@@ -1616,6 +1893,18 @@ export function attachWebsiteSurfaceAdapter(json) {
     refuseWebsiteArtisanWorkspace() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanWorkspace); },
     refuseWebsiteArtisanAssignments() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanAssignments); },
     refuseWebsiteArtisanSkills() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanSkills); },
-    refuseWebsiteClergyOffice() { return refuseGet(json, WEBSITE_SURFACE_PATHS.clergyOffices); }
+    refuseWebsiteClergyOffice() { return refuseGet(json, WEBSITE_SURFACE_PATHS.clergyOffices); },
+    refuseWebsiteSeminary() { return refuseGet(json, WEBSITE_SURFACE_PATHS.seminaryPrograms); },
+    refuseWebsiteSacredMusic() { return refuseGet(json, WEBSITE_SURFACE_PATHS.sacredMusicPlans); },
+    refuseWebsiteHomily() { return refuseGet(json, WEBSITE_SURFACE_PATHS.homilyPackets); },
+    refuseWebsiteRubrics() { return refuseGet(json, WEBSITE_SURFACE_PATHS.liturgicalPlans); },
+    refuseWebsiteInstitute() { return refuseGet(json, WEBSITE_SURFACE_PATHS.instituteCollections); },
+    refuseWebsiteHeritage() { return refuseGet(json, WEBSITE_SURFACE_PATHS.heritageSites); },
+    refuseWebsiteAdoration() { return refuseGet(json, WEBSITE_SURFACE_PATHS.adorationSchedules); },
+    refuseWebsiteFacilities() { return refuseGet(json, WEBSITE_SURFACE_PATHS.facilitiesOrders); },
+    refuseWebsiteSynod() { return refuseGet(json, WEBSITE_SURFACE_PATHS.synodalConsultations); },
+    refuseWebsiteCrisis() { return refuseGet(json, WEBSITE_SURFACE_PATHS.crisisIncidents); },
+    refuseWebsiteCurial() { return refuseGet(json, WEBSITE_SURFACE_PATHS.curialDrafts); },
+    refuseWebsiteDossiers() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appointmentDossiers); },
   };
 }

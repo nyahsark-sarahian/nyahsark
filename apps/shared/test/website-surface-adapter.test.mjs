@@ -38,6 +38,18 @@ import {
   artisanSkillsClosed,
   artisanWorkspaceClosed,
   clergyOfficesClosed,
+  seminaryProgramsClosed,
+  sacredMusicPlansClosed,
+  homilyPacketsClosed,
+  liturgicalPlansClosed,
+  instituteCollectionsClosed,
+  heritageSitesClosed,
+  adorationSchedulesClosed,
+  facilitiesOrdersClosed,
+  synodalConsultationsClosed,
+  crisisIncidentsClosed,
+  curialDraftsClosed,
+  appointmentDossiersClosed,
   familyPeopleClosed,
   vaultDocumentsClosed,
   familyTimelinesClosed,
@@ -277,6 +289,42 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-clergy-office', {
     inspectClergyOffice: async () => ({...clergyOfficesClosed(), appointment_sent: true})
   }), /website clergy office/);
+  await assert.rejects(openClosedWebsiteSurface('website-seminary', {
+    inspectSeminaryPrograms: async () => ({...seminaryProgramsClosed(), enrollment_sent: true})
+  }), /seminary formation./);
+  await assert.rejects(openClosedWebsiteSurface('website-sacred-music', {
+    inspectSacredMusic: async () => ({...sacredMusicPlansClosed(), plan_published: true})
+  }), /sacred music./);
+  await assert.rejects(openClosedWebsiteSurface('website-homily', {
+    inspectHomilyPackets: async () => ({...homilyPacketsClosed(), packet_published: true})
+  }), /homily research./);
+  await assert.rejects(openClosedWebsiteSurface('website-rubrics', {
+    inspectLiturgicalPlans: async () => ({...liturgicalPlansClosed(), plan_approved: true})
+  }), /liturgical rubrics./);
+  await assert.rejects(openClosedWebsiteSurface('website-institute', {
+    inspectInstituteCollections: async () => ({...instituteCollectionsClosed(), record_published: true})
+  }), /institute knowledge./);
+  await assert.rejects(openClosedWebsiteSurface('website-heritage', {
+    inspectHeritageSites: async () => ({...heritageSitesClosed(), site_published: true})
+  }), /heritage preservation./);
+  await assert.rejects(openClosedWebsiteSurface('website-adoration', {
+    inspectAdorationSchedules: async () => ({...adorationSchedulesClosed(), commitment_booked: true})
+  }), /adoration schedules./);
+  await assert.rejects(openClosedWebsiteSurface('website-facilities', {
+    inspectFacilitiesOrders: async () => ({...facilitiesOrdersClosed(), work_dispatched: true})
+  }), /facilities work./);
+  await assert.rejects(openClosedWebsiteSurface('website-synod', {
+    inspectSynodalConsultations: async () => ({...synodalConsultationsClosed(), response_sent: true})
+  }), /synodal consultation./);
+  await assert.rejects(openClosedWebsiteSurface('website-crisis', {
+    inspectCrisisIncidents: async () => ({...crisisIncidentsClosed(), alert_sent: true})
+  }), /crisis coordination./);
+  await assert.rejects(openClosedWebsiteSurface('website-curial', {
+    inspectCurialDrafts: async () => ({...curialDraftsClosed(), draft_published: true})
+  }), /curial drafting./);
+  await assert.rejects(openClosedWebsiteSurface('website-dossiers', {
+    inspectAppointmentDossiers: async () => ({...appointmentDossiersClosed(), finding_published: true})
+  }), /appointment dossiers./);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -458,6 +506,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await client.inspectArtisanAssignments()).assignment_dispatched, false);
   assert.equal((await client.inspectArtisanSkills()).enrollment_sent, false);
   assert.equal((await client.inspectClergyOffice()).appointment_sent, false);
+  assert.equal((await client.inspectSeminaryPrograms()).enrollment_sent, false);
+  assert.equal((await client.inspectSacredMusic()).plan_published, false);
+  assert.equal((await client.inspectHomilyPackets()).packet_published, false);
+  assert.equal((await client.inspectLiturgicalPlans()).plan_approved, false);
+  assert.equal((await client.inspectInstituteCollections()).record_published, false);
+  assert.equal((await client.inspectHeritageSites()).site_published, false);
+  assert.equal((await client.inspectAdorationSchedules()).commitment_booked, false);
+  assert.equal((await client.inspectFacilitiesOrders()).work_dispatched, false);
+  assert.equal((await client.inspectSynodalConsultations()).response_sent, false);
+  assert.equal((await client.inspectCrisisIncidents()).alert_sent, false);
+  assert.equal((await client.inspectCurialDrafts()).draft_published, false);
+  assert.equal((await client.inspectAppointmentDossiers()).finding_published, false);
   assert.equal((await openClosedWebsiteSurface('website-charities', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-cyber-coach', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-parish-accessibility', client)).empty, true);
@@ -491,6 +551,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await openClosedWebsiteSurface('website-artisan-assignments', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-artisan-skills', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-clergy-office', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-seminary', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-sacred-music', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-homily', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-rubrics', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-institute', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-heritage', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-adoration', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-facilities', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-synod', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-crisis', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-curial', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-dossiers', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);
@@ -545,6 +617,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   await assert.rejects(client.refuseWebsiteArtisanAssignments(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteArtisanSkills(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteClergyOffice(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSeminary(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSacredMusic(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteHomily(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteRubrics(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteInstitute(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteHeritage(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAdoration(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFacilities(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSynod(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCrisis(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCurial(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteDossiers(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.deepEqual(leftover, [
     '/api/app/offertory/saved-parishes',

@@ -220,6 +220,11 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(created.phase, 'success');
     assert.equal(created.route, 'group');
     assert.equal(created.selectedGroup.group_kind, 'PRIVATE');
+    const invited = await shell.inviteToGroup(created.selectedGroup.group_id);
+    assert.equal(invited.groupInvites.length >= 1, true);
+    assert.equal(invited.groupInvites[0].live_email, false);
+    assert.equal(invited.groupInvites[0].status, 'IN_APP_QUEUED');
+    assert.match(invited.status, /no live email/i);
     assert.ok(created.groups.some((item) => item.group_kind === 'PRIVATE'));
     assert.equal(created.hardware.available, false);
     const organization = await shell.createOrganizationGroup();

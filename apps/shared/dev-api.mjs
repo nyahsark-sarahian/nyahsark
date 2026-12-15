@@ -438,6 +438,7 @@ export async function createLocalNativeApi() {
   const parishPreferenceStore = new Map();
   const myworksSettingsStore = new Map();
   const myworksEventSubscribeStore = new Map();
+  const rosaryInviteStore = new Map();
 
   async function handle(request) {
     const url = new URL(request.url);
@@ -445,7 +446,7 @@ export async function createLocalNativeApi() {
       if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
       const offertory = await handleOffertory(DB, request, url);
       if (offertory) return offertory;
-      const rosary = await handleRosary(DB, request, url);
+      const rosary = await handleRosary(DB, request, url, {rosaryInviteStore});
       if (rosary) return rosary;
       const myworks = await handleMyWorks(DB, request, url, {
         myworksSettingsStore,
@@ -1154,7 +1155,7 @@ async function handleOffertory(DB, request, url) {
   return null;
 }
 
-async function handleRosary(DB, request, url) {
+async function handleRosary(DB, request, url, stores = {}) {
   if (request.method === 'POST' && url.pathname === '/api/rosary/accounts') {
     const actor = memberActor(request);
     const body = await readObject(request);
@@ -1430,6 +1431,52 @@ async function handleRosary(DB, request, url) {
       hardware: false,
       faith_scope: 'CATHOLIC'
     });
+  }
+  const groupInvitesGet = /^\/api\/rosary\/groups\/([^/]+)\/invites$/.exec(url.pathname);
+  if (request.method === 'GET' && groupInvitesGet) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const groupId = decodeURIComponent(groupInvitesGet[1]);
+    const membership = await DB.prepare(
+      `SELECT status FROM rosary_group_memberships WHERE group_id=? AND account_id=?`
+    ).bind(groupId, account.account_id).first();
+    if (!membership || membership.status !== 'ACTIVE') {
+      throw new HttpError(404, 'Prayer group was not found');
+    }
+    const items = stores.rosaryInviteStore?.get(groupId) || [];
+    return json({
+      group_id: groupId,
+      items,
+      live_email: false,
+      hardware: false
+    });
+  }
+  if (request.method === 'POST' && groupInvitesGet) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const groupId = decodeURIComponent(groupInvitesGet[1]);
+    const membership = await DB.prepare(
+      `SELECT status FROM rosary_group_memberships WHERE group_id=? AND account_id=?`
+    ).bind(groupId, account.account_id).first();
+    if (!membership || membership.status !== 'ACTIVE') {
+      throw new HttpError(404, 'Active prayer group membership was not found');
+    }
+    const invitedLabel = String(body.invited_label || 'Local sandbox member').trim() || 'Local sandbox member';
+    const invite = {
+      invite_id: `ros-invite-${String(body.request_id || Date.now()).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 80),
+      group_id: groupId,
+      invited_label: invitedLabel,
+      status: 'IN_APP_QUEUED',
+      live_email: false,
+      hardware: false
+    };
+    const existing = stores.rosaryInviteStore?.get(groupId) || [];
+    stores.rosaryInviteStore?.set(groupId, [...existing, invite]);
+    return json({
+      ...invite,
+      items: stores.rosaryInviteStore?.get(groupId) || [invite]
+    }, 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/rosary/capabilities') {
     memberActor(request);

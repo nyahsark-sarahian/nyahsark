@@ -103,6 +103,7 @@ export function createRosaryShell({session, client} = {}) {
   let groups = [];
   let openGroups = [];
   let selectedGroup = null;
+  let groupInvites = [];
   let liveSessions = [];
   let selectedLiveSession = null;
   let joinedLiveIds = [];
@@ -153,6 +154,7 @@ export function createRosaryShell({session, client} = {}) {
     groups = [];
     openGroups = [];
     selectedGroup = null;
+    groupInvites = [];
     liveSessions = [];
     selectedLiveSession = null;
     joinedLiveIds = [];
@@ -199,6 +201,7 @@ export function createRosaryShell({session, client} = {}) {
       groups,
       openGroups,
       selectedGroup,
+      groupInvites,
       liveSessions,
       selectedLiveSession,
       joinedLiveIds,
@@ -610,6 +613,33 @@ export function createRosaryShell({session, client} = {}) {
         route = 'group';
         phase = 'success';
         status = 'Left this prayer group. Hardware stays unavailable.';
+      });
+    },
+    async inviteToGroup(groupId) {
+      return run(async () => {
+        route = 'group';
+        const value = groupId == null
+          ? String(selectedGroup?.group_id || '').trim()
+          : String(groupId || '').trim();
+        if (!value) throw new Error('Choose a prayer group first.');
+        const created = await client.createGroupInvite({
+          requestId: newRequestId('ros'),
+          groupId: value,
+          invitedLabel: groupName || 'Local sandbox member'
+        });
+        if (created.live_email || created.hardware) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        const listed = await client.listGroupInvites(value);
+        if (listed.live_email || listed.hardware) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        groupInvites = Array.isArray(listed.items) ? listed.items : [];
+        selectedGroup = await client.getGroup(value);
+        if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        route = 'group';
+        phase = 'success';
+        status = 'In-app group invite queued. No live email. Hardware stays unavailable.';
       });
     },
     async openLiveSessions() {

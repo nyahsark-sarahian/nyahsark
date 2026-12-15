@@ -152,6 +152,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Reload device/);
   assert.match(rosary, /Recorded diagnostic/);
   assert.match(rosary, /Leave this prayer group/);
+  assert.match(rosary, /Queue in-app group invite/);
   assert.match(rosary, /Disconnect device/);
   assert.match(rosary, /Create coordinated prayer/);
   assert.match(rosary, /Leave coordinated prayer/);

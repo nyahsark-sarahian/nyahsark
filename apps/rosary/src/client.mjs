@@ -94,6 +94,18 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         body: JSON.stringify({request_id: requestId})
       });
     },
+    listGroupInvites(groupId) {
+      return json(`/api/rosary/groups/${encodeURIComponent(groupId)}/invites`);
+    },
+    createGroupInvite({requestId, groupId, invitedLabel}) {
+      return json(`/api/rosary/groups/${encodeURIComponent(groupId)}/invites`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          invited_label: invitedLabel
+        })
+      });
+    },
     listCapabilities() {
       return json('/api/rosary/capabilities');
     },

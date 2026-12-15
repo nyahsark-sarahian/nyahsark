@@ -228,6 +228,20 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedGroup?.group_id && view.selectedGroup?.membership_status === 'ACTIVE' ? (
+              <PrimaryButton
+                label="Queue in-app group invite"
+                onPress={() => run(() => shell.inviteToGroup(view.selectedGroup.group_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {(view.groupInvites || []).map((item) => (
+              <Card
+                key={item.invite_id}
+                title={item.invited_label}
+                meta={`${item.status} · live email: false`}
+              />
+            ))}
             <PrimaryButton label="All groups" onPress={() => run(() => shell.openGroups())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>

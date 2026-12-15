@@ -937,14 +937,20 @@ export function createMyWorksShell({
           ? String(selectedRequest?.request_id || '').trim()
           : String(assistanceRequestId || '').trim();
         if (!value) throw new Error('Choose a pastoral request first.');
-        await client.cancelRequest({
+        const cancelled = await client.cancelRequest({
           requestId: newRequestId('myw'),
           assistanceRequestId: value
         });
+        if (cancelled.dispatch || cancelled.live_email || cancelled.immediate_availability_promised) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         const listed = await client.listRequests();
+        if (listed.dispatch || listed.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         requests = Array.isArray(listed.items) ? listed.items : [];
         selectedRequest = await client.getRequest(value);
-        if (selectedRequest.dispatch || selectedRequest.immediate_availability_promised) {
+        if (selectedRequest.dispatch || selectedRequest.live_email || selectedRequest.immediate_availability_promised) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedRequest = {
@@ -1811,9 +1817,12 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused an interview without consent.');
         }
         const listed = await client.listInterviews();
+        if (listed.dispatch || listed.live_email || listed.published) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
         interviews = Array.isArray(listed.items) ? listed.items : [];
         selectedInterview = await client.getInterview(created.interview_id);
-        if (selectedInterview.dispatch || selectedInterview.published) {
+        if (selectedInterview.dispatch || selectedInterview.live_email || selectedInterview.published) {
           throw new Error('MyWorks app refused a published interview.');
         }
         route = 'interview';

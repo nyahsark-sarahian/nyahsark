@@ -2202,6 +2202,57 @@ test('Parish assignment, appointment, and status saves show loading then error',
   const statusDone = await completed;
   assert.equal(statusDone.phase, 'error');
   assert.match(statusDone.error, /automated aid/i);
+
+  const confirmPending = deferred();
+  const confirmShell = createParishAssistanceShell({
+    session,
+    client: {
+      async confirmAppointment() {
+        return {appointment_id: 'appt-aaaaaaaa', live_email: false, aid_promised: false};
+      },
+      async getRequest() {
+        return {request_id: 'request-aaaaaaaa', live_email: false, notices: [], status_events: [], appointments: []};
+      },
+      async getAppointment() { return confirmPending.promise; }
+    }
+  });
+  const confirming = confirmShell.confirmAppointment('appt-aaaaaaaa', 'request-aaaaaaaa');
+  assert.equal(confirmShell.getView().phase, 'loading');
+  confirmPending.resolve({appointment_id: 'appt-aaaaaaaa', live_email: false, aid_promised: true, state: 'CONFIRMED'});
+  const confirmDone = await confirming;
+  assert.equal(confirmDone.phase, 'error');
+  assert.match(confirmDone.error, /live email/i);
+
+  const eventShell = createParishAssistanceShell({
+    session,
+    client: {
+      async getRequest() {
+        return {
+          request_id: 'request-aaaaaaaa',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          status: 'SUBMITTED',
+          notices: [],
+          appointments: [],
+          status_events: []
+        };
+      },
+      async listMine() { return {items: []}; },
+      async recordStatus() {
+        return {event_id: 'status-event-bbbbbbbb', to_status: 'COMPLETED', live_email: false, emergency: false, aid_promised: false};
+      },
+      async getStatusEvent(id) {
+        return {event_id: id, to_status: 'COMPLETED', live_email: false, emergency: false, aid_promised: false};
+      }
+    }
+  });
+  await eventShell.openNotices('request-aaaaaaaa');
+  const openedEvent = await eventShell.completeRequest();
+  assert.equal(openedEvent.route, 'status-event');
+  assert.equal(openedEvent.selectedStatusEvent.event_id, 'status-event-bbbbbbbb');
+  assert.equal(openedEvent.selectedStatusEvent.aid_promised, false);
 });
 
 test('Parish assistance schedule conflict screen shows loading then empty', async () => {

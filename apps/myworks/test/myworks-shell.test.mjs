@@ -1686,6 +1686,24 @@ test('MyWorks confirmed signup refuses live email on the saved row', async () =>
   assert.match(done.error, /dispatch/i);
 });
 
+test('MyWorks cancelled request refuses live email on the write', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelRequest() {
+        return {request_id: 'request-aaaaaaaa', dispatch: false, live_email: true, status: 'CANCELLED'};
+      }
+    }
+  });
+  const opened = shell.cancelRequest('request-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch/i);
+});
+
 test('MyWorks donation screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

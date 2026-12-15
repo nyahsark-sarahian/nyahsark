@@ -2148,6 +2148,32 @@ test('Rosary invite, notice, and reminder saves show loading then error', async 
       async getReminder() { return reminderPending.promise; }
     }
   });
+  let reminderReads = 0;
+  const writeShell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          live_email: true,
+          enabled: false,
+          channel: 'NONE',
+          delivery_guaranteed: false
+        };
+      },
+      async getReminder() {
+        reminderReads += 1;
+        return {preference_id: 'rosary-rem-aaaaaaaa', live_email: false, enabled: false, channel: 'NONE', delivery_guaranteed: false};
+      }
+    }
+  });
+  const refusedWrite = writeShell.saveRemindersOff();
+  assert.equal(writeShell.getView().phase, 'loading');
+  const writeDone = await refusedWrite;
+  assert.equal(writeDone.phase, 'error');
+  assert.match(writeDone.error, /live reminder/i);
+  assert.equal(reminderReads, 0);
+
   const saved = reminderShell.saveRemindersOff();
   assert.equal(reminderShell.getView().phase, 'loading');
   reminderPending.resolve({

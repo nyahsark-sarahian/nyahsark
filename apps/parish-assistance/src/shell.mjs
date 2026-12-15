@@ -426,20 +426,24 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async cancelRequest(assistanceRequestId) {
       return run(async () => {
-        await client.recordStatus({
+        const recorded = await client.recordStatus({
           requestId: newRequestId('pas'),
           assistanceRequestId,
           toStatus: 'CANCELLED',
           note: 'Requester cancelled before assignment. No availability promise.'
         });
+        if (recorded.live_email || recorded.emergency || recorded.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         const mine = await client.listMine();
         requests = Array.isArray(mine.items) ? mine.items : [];
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
         selected = {...selected, public_directory: false, live_email: false};
         const cancelledEvent = [...(selected.status_events || [])].reverse().find((item) => item.to_status === 'CANCELLED');
-        if (cancelledEvent?.event_id) {
-          selectedStatusEvent = await client.getStatusEvent(cancelledEvent.event_id);
+        const eventId = String(recorded.event_id || cancelledEvent?.event_id || '').trim();
+        if (eventId && typeof client.getStatusEvent === 'function') {
+          selectedStatusEvent = await client.getStatusEvent(eventId);
           if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised) {
             throw new Error('Parish assistance app refused automated aid.');
           }
@@ -843,11 +847,14 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async rejectAssignment(assignmentId) {
       return run(async () => {
-        await client.decide({
+        const decided = await client.decide({
           requestId: newRequestId('pas'),
           assignmentId,
           decision: 'REJECTED'
         });
+        if (decided.live_email || decided.emergency || decided.in_service || decided.full_notes) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         queue = await client.ministerQueue();
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         selectedAssignment = await client.getAssignment(assignmentId);
@@ -876,7 +883,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         selected = await client.getRequest(assistanceRequestId);
         appointment = await client.getAppointment(created.appointment_id);
-        if (appointment.live_email) throw new Error('Parish assistance app refused live email.');
+        if (appointment.live_email || appointment.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'appointment';
         phase = 'success';
         status = mode === 'VIDEO'
@@ -928,7 +937,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         selected = await client.getRequest(assistanceRequestId);
         appointment = await client.getAppointment(created.appointment_id);
-        if (appointment.live_email) throw new Error('Parish assistance app refused live email.');
+        if (appointment.live_email || appointment.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'appointment';
         phase = 'success';
         status = `${appointment.contact_mode} appointment rescheduled as ${appointment.state}. No live email.`;
@@ -937,18 +948,23 @@ export function createParishAssistanceShell({session, client} = {}) {
     async completeRequest() {
       return run(async () => {
         if (!selected?.request_id) throw new Error('Open a request first.');
-        await client.recordStatus({
+        const recorded = await client.recordStatus({
           requestId: newRequestId('pas'),
           assistanceRequestId: selected.request_id,
           toStatus: 'COMPLETED',
           note: 'Human minister recorded completion. No availability promise.'
         });
+        if (recorded.live_email || recorded.emergency || recorded.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(selected.request_id);
+        assertRequestClosed(selected);
         const mine = await client.listMine();
         requests = Array.isArray(mine.items) ? mine.items : [];
         const completedEvent = [...(selected.status_events || [])].reverse().find((item) => item.to_status === 'COMPLETED');
-        if (completedEvent?.event_id) {
-          selectedStatusEvent = await client.getStatusEvent(completedEvent.event_id);
+        const eventId = String(recorded.event_id || completedEvent?.event_id || '').trim();
+        if (eventId && typeof client.getStatusEvent === 'function') {
+          selectedStatusEvent = await client.getStatusEvent(eventId);
           if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised) {
             throw new Error('Parish assistance app refused automated aid.');
           }
@@ -962,13 +978,18 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async confirmAppointment(appointmentId, assistanceRequestId) {
       return run(async () => {
-        await client.confirmAppointment({
+        const confirmed = await client.confirmAppointment({
           requestId: newRequestId('pas'),
           appointmentId
         });
+        if (confirmed.live_email || confirmed.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(assistanceRequestId);
         appointment = await client.getAppointment(appointmentId);
-        if (appointment.live_email) throw new Error('Parish assistance app refused live email.');
+        if (appointment.live_email || appointment.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'appointment';
         phase = 'success';
         status = 'Appointment confirmed in-app. No live email.';
@@ -1136,6 +1157,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           triageRequestId: triage.triage_request_id,
           rationale: 'Human coordinator recorded a triage decision. No aid promised.'
         });
+        if (decision.aid_promised || decision.emergency || decision.live_email) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         triage = {
           ...await client.getTriage(triage.triage_request_id),
           decision

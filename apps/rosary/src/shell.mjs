@@ -31,6 +31,13 @@ const MYSTERY_SET = {
 };
 export const TOTAL_BEADS = 59;
 
+function rejectLiveReminder(saved) {
+  if (saved?.live_email || saved?.enabled || saved?.delivery_guaranteed || saved?.hardware || (saved?.channel && saved.channel !== 'NONE')) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  return saved;
+}
+
 export const DECADE_TITLES = {
   Joyful: [
     'The Annunciation',
@@ -527,10 +534,8 @@ export function createRosaryShell({session, client} = {}) {
           timezone: 'America/New_York',
           channel: 'NONE'
         });
-        reminders = saved?.preference_id ? await client.getReminder(saved.preference_id) : saved;
-        if (reminders.live_email || reminders.enabled || reminders.delivery_guaranteed || reminders.channel !== 'NONE') {
-          throw new Error('Rosary app refused a live reminder channel.');
-        }
+        rejectLiveReminder(saved);
+        reminders = saved?.preference_id ? rejectLiveReminder(await client.getReminder(saved.preference_id)) : saved;
         route = 'reminder';
         phase = reminders?.preference_id ? 'success' : 'empty';
         status = 'Preferences saved with delivery off.';
@@ -546,10 +551,8 @@ export function createRosaryShell({session, client} = {}) {
           quietHoursStart: 22,
           quietHoursEnd: 6
         });
-        reminders = saved?.preference_id ? await client.getReminder(saved.preference_id) : saved;
-        if (reminders.live_email || reminders.enabled || reminders.delivery_guaranteed || reminders.channel !== 'NONE') {
-          throw new Error('Rosary app refused a live reminder channel.');
-        }
+        rejectLiveReminder(saved);
+        reminders = saved?.preference_id ? rejectLiveReminder(await client.getReminder(saved.preference_id)) : saved;
         route = 'reminder';
         phase = reminders?.preference_id ? 'success' : 'empty';
         status = 'Quiet hours saved with delivery off.';
@@ -564,10 +567,8 @@ export function createRosaryShell({session, client} = {}) {
           channel: 'NONE',
           cadence: reminderCadence === 'CUSTOM_OFF' ? 'WEEKLY' : reminderCadence
         });
-        reminders = saved?.preference_id ? await client.getReminder(saved.preference_id) : saved;
-        if (reminders.live_email || reminders.enabled || reminders.delivery_guaranteed || reminders.channel !== 'NONE') {
-          throw new Error('Rosary app refused a live reminder channel.');
-        }
+        rejectLiveReminder(saved);
+        reminders = saved?.preference_id ? rejectLiveReminder(await client.getReminder(saved.preference_id)) : saved;
         reminderCadence = reminders.cadence || reminderCadence;
         route = 'reminder';
         phase = 'success';

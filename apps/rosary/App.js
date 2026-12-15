@@ -534,7 +534,7 @@ export default function App() {
             {view.settings ? (
               <Card
                 title={`Language: ${view.settings.preferred_language || 'en'}`}
-                meta={`Channel: ${view.settings.reminders?.channel || 'NONE'} · large text: ${String(Boolean(view.settings.large_text))} · high contrast: ${String(Boolean(view.settings.high_contrast))} · live email: false · Hebrew/Yiddish approved: false`}
+                meta={`Channel: ${view.settings.reminders?.channel || 'NONE'} · large text: ${String(Boolean(view.settings.large_text))} · high contrast: ${String(Boolean(view.settings.high_contrast))} · reduce motion: ${String(Boolean(view.settings.reduce_motion))} · live email: false · Hebrew/Yiddish approved: false`}
               />
             ) : null}
             <PrimaryButton label="Save delivery-off settings" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />

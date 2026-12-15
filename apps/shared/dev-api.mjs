@@ -511,6 +511,7 @@ export async function createLocalNativeApi() {
   const offertoryPreferenceStore = new Map();
   const offertoryPlanFailureStore = new Map();
   const offertoryCanceledPostStore = new Map();
+  const offertoryHistoryStore = new Map();
   const rosaryReconcileStore = new Map();
   const myworksTestimonyWithdrawStore = new Map();
   const parishContactStore = new Map();
@@ -525,7 +526,8 @@ export async function createLocalNativeApi() {
         offertoryStatementDownloadStore,
         offertoryPreferenceStore,
         offertoryPlanFailureStore,
-        offertoryCanceledPostStore
+        offertoryCanceledPostStore,
+        offertoryHistoryStore
       });
       if (offertory) return offertory;
       const rosary = await handleRosary(DB, request, url, {
@@ -705,10 +707,27 @@ function overlayQuestion(row) {
 
 function withDailySetAside(payload, actor, year, store) {
   const saved = store?.get(`${actor.subject}:${Number(year)}`) || {};
+  const annual = Number.isInteger(payload.annual_budget_cents) ? payload.annual_budget_cents : 0;
+  const planned = Number.isInteger(payload.planned_total_cents) ? payload.planned_total_cents : 0;
   return {
     ...payload,
     daily_set_aside_cents: Number.isInteger(saved.daily_set_aside_cents) ? saved.daily_set_aside_cents : 0,
-    money_held: false
+    money_held: false,
+    settled_cents: 0,
+    remaining_cents: Number.isInteger(payload.remaining_cents) ? payload.remaining_cents : annual - planned
+  };
+}
+
+function decorateIntentHistory(item, actor, store) {
+  const overlay = store?.get(`${actor.subject}:${item.intent_id}`) || {};
+  const displayStatus = overlay.display_status || (item.status === 'INTENT_RECORDED' ? 'PENDING' : item.status);
+  return {
+    ...item,
+    charged: false,
+    display_status: displayStatus,
+    failed: displayStatus === 'FAILED',
+    refunded: displayStatus === 'REFUNDED',
+    pending: displayStatus === 'PENDING'
   };
 }
 
@@ -1353,7 +1372,34 @@ async function handleOffertory(DB, request, url, stores = {}) {
   }
   if (request.method === 'GET' && url.pathname === '/api/offertory/intents') {
     const actor = memberActor(request);
-    return json(await listOffertoryDonationIntents(DB, actor.subject), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+    const listed = await listOffertoryDonationIntents(DB, actor.subject);
+    return json({
+      ...listed,
+      items: (listed.items || []).map((item) => decorateIntentHistory(item, actor, stores.offertoryHistoryStore))
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const intentHistory = /^\/api\/offertory\/intents\/([^/]+)\/history-status$/.exec(url.pathname);
+  if (request.method === 'POST' && intentHistory) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.charged || body.payment_attempted || body.live_email) {
+      throw new HttpError(400, 'History status cannot charge or email');
+    }
+    const displayStatus = String(body.display_status || '').toUpperCase();
+    if (!['PENDING', 'FAILED', 'REFUNDED'].includes(displayStatus)) {
+      throw new HttpError(400, 'History status is invalid');
+    }
+    const intentId = decodeURIComponent(intentHistory[1]);
+    const row = await DB.prepare(
+      'SELECT id FROM offertory_donation_intents WHERE id=? AND donor_subject=?'
+    ).bind(intentId, actor.subject).first();
+    if (!row) throw new HttpError(404, 'Donation intent not found');
+    stores.offertoryHistoryStore?.set(`${actor.subject}:${intentId}`, {display_status: displayStatus});
+    const listed = await listOffertoryDonationIntents(DB, actor.subject);
+    const current = (listed.items || []).find((item) => item.intent_id === intentId) || {intent_id: intentId};
+    return json(decorateIntentHistory(current, actor, stores.offertoryHistoryStore), 200, {
+      'X-Offertory-Scope': 'CATHOLIC'
+    });
   }
   const intentGet = /^\/api\/offertory\/intents\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && intentGet) {
@@ -1364,7 +1410,7 @@ async function handleOffertory(DB, request, url, stores = {}) {
        FROM offertory_donation_intents WHERE id=? AND donor_subject=?`
     ).bind(decodeURIComponent(intentGet[1]), actor.subject).first();
     if (!row) throw new HttpError(404, 'Donation intent not found');
-    return json({
+    return json(decorateIntentHistory({
       intent_id: row.id,
       parish_id: row.parish_id,
       fund_id: row.fund_id,
@@ -1378,6 +1424,25 @@ async function handleOffertory(DB, request, url, stores = {}) {
       charged: false,
       commerce_checkout: Number(row.commerce_checkout) === 1,
       created_at: Number(row.created_at)
+    }, actor, stores.offertoryHistoryStore), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/payment-methods') {
+    memberActor(request);
+    const body = await readObject(request);
+    if (body.pan || body.cvv || body.card_number || body.payment_account_number) {
+      throw new HttpError(400, 'Payment method cannot persist PAN or CVV');
+    }
+    const method = String(body.method || '').trim().toUpperCase();
+    const supported = method === 'HOSTED_CHECKOUT';
+    return json({
+      method: method || 'UNKNOWN',
+      supported,
+      blocked: !supported,
+      pan_stored: false,
+      charged: false,
+      payment_attempted: false,
+      hosted_charge: false,
+      hosted_checkout_pending: supported
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/intents') {
@@ -3073,6 +3138,7 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
       notification_channel: 'IN_APP_QUEUED',
       large_text: saved.large_text === true,
       high_contrast: saved.high_contrast === true,
+      reduce_motion: saved.reduce_motion === true,
       live_email: false,
       emergency: false,
       aid_promised: false,
@@ -3096,7 +3162,8 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
       language: 'en',
       notification_channel: 'IN_APP_QUEUED',
       large_text: body.large_text === true,
-      high_contrast: body.high_contrast === true
+      high_contrast: body.high_contrast === true,
+      reduce_motion: body.reduce_motion === true
     });
     const mine = await listMineAssistance(DB, actor.subject);
     return json({
@@ -3105,6 +3172,7 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
       notification_channel: 'IN_APP_QUEUED',
       large_text: body.large_text === true,
       high_contrast: body.high_contrast === true,
+      reduce_motion: body.reduce_motion === true,
       live_email: false,
       emergency: false,
       aid_promised: false,

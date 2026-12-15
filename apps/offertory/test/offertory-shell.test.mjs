@@ -231,6 +231,17 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(named.intents[0].visibility, 'NAMED');
     assert.equal(named.intents[0].charged, false);
     assert.equal(named.intents[0].payment_attempted, false);
+    assert.equal(named.selectedIntent.display_status, 'PENDING');
+    const failedGift = await shell.markHistoryFailed(named.selectedIntent.intent_id);
+    assert.equal(failedGift.selectedIntent.display_status, 'FAILED');
+    assert.equal(failedGift.selectedIntent.failed, true);
+    assert.equal(failedGift.selectedIntent.charged, false);
+    const refundedGift = await shell.markHistoryRefunded(named.selectedIntent.intent_id);
+    assert.equal(refundedGift.selectedIntent.display_status, 'REFUNDED');
+    assert.equal(refundedGift.selectedIntent.refunded, true);
+    assert.equal(refundedGift.selectedIntent.charged, false);
+    const blockedMethod = await shell.refuseUnsupportedPayment();
+    assert.match(blockedMethod.status, /unsupported payment method/i);
     const openedIntent = await shell.openIntent(named.selectedIntent.intent_id);
     assert.equal(openedIntent.route, 'intent');
     assert.equal(openedIntent.selectedIntent.intent_id, named.selectedIntent.intent_id);
@@ -371,6 +382,12 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     const budget = await shell.saveBudget();
     assert.equal(budget.phase, 'success');
     assert.equal(budget.budget.charged, false);
+    assert.equal(budget.budget.settled_cents, 0);
+    assert.equal(budget.budget.money_held, false);
+    assert.equal(
+      budget.budget.remaining_cents,
+      budget.budget.annual_budget_cents - budget.budget.planned_total_cents
+    );
     shell.setSetAsideText('5.00');
     const earmark = await shell.saveDailySetAside();
     assert.equal(earmark.budget.daily_set_aside_cents, 500);

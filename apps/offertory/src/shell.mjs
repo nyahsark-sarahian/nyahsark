@@ -707,7 +707,7 @@ export function createOffertoryShell({client, session} = {}) {
         status = budget.charged
           ? 'Budget refused because it claimed a charge.'
           : year === 2026
-            ? 'Annual budget compares recorded intents, not payments.'
+            ? 'Annual budget compares recorded intents, not payments. Remaining is planned minus settled 0.00.'
             : `No uncharged budget is recorded for ${year}.`;
         if (budget.charged) throw new Error('Offertory app refused a charged budget.');
       });
@@ -718,15 +718,16 @@ export function createOffertoryShell({client, session} = {}) {
         const annualBudgetCents = parseAmountToCents(budgetText);
         if (annualBudgetCents == null) throw new Error('Enter a budget of at least $1.00.');
         const current = await client.getBudget(year);
-        budget = rejectCharged(await client.setBudget({
+        rejectCharged(await client.setBudget({
           requestId: newRequestId('ofr'),
           budgetYear: year,
           annualBudgetCents,
           expectedVersion: current.budget_id ? Number(current.version || 0) : 0
         }));
+        budget = rejectCharged(await client.getBudget(year));
         route = 'budget';
         phase = 'success';
-        status = `Budget saved for ${year}. Nothing was charged.`;
+        status = `Budget saved for ${year}. Remaining is planned minus settled 0.00. Nothing was charged.`;
       });
     },
     async saveDailySetAside() {
@@ -1110,7 +1111,7 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'history';
         phase = confirmation || intents.length ? 'success' : 'empty';
         status = confirmation || intents.length
-          ? 'Giving history. Uncharged intents and in-app confirmation. Not a payment receipt.'
+          ? 'Giving history. Pending, failed, and refunded records stay uncharged. Not a payment receipt.'
           : 'No recorded give-intent or named intent yet.';
       });
     },
@@ -1170,8 +1171,62 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'intent';
         phase = selectedIntent?.intent_id ? 'success' : 'empty';
         status = selectedIntent?.intent_id
-          ? 'Named uncharged intent. Anonymous give-intents stay separate. Nothing was charged.'
+          ? `Named uncharged intent labeled ${selectedIntent.display_status || selectedIntent.status}. Anonymous give-intents stay separate. Nothing was charged.`
           : 'Choose a named uncharged intent first.';
+      });
+    },
+    async markHistoryFailed(intentId) {
+      return run(async () => {
+        route = 'intent';
+        const value = intentId == null
+          ? String(selectedIntent?.intent_id || '').trim()
+          : String(intentId || '').trim();
+        if (!value) throw new Error('Choose a named uncharged intent first.');
+        rejectCharged(await client.setHistoryStatus({
+          requestId: newRequestId('ofr'),
+          intentId: value,
+          displayStatus: 'FAILED'
+        }));
+        selectedIntent = rejectCharged(await client.getIntent(value));
+        const listed = await client.listIntents();
+        intents = Array.isArray(listed.items) ? listed.items : [];
+        route = 'intent';
+        phase = 'success';
+        status = 'This gift is labeled failed. Nothing extra was charged.';
+      });
+    },
+    async markHistoryRefunded(intentId) {
+      return run(async () => {
+        route = 'intent';
+        const value = intentId == null
+          ? String(selectedIntent?.intent_id || '').trim()
+          : String(intentId || '').trim();
+        if (!value) throw new Error('Choose a named uncharged intent first.');
+        rejectCharged(await client.setHistoryStatus({
+          requestId: newRequestId('ofr'),
+          intentId: value,
+          displayStatus: 'REFUNDED'
+        }));
+        selectedIntent = rejectCharged(await client.getIntent(value));
+        const listed = await client.listIntents();
+        intents = Array.isArray(listed.items) ? listed.items : [];
+        route = 'intent';
+        phase = 'success';
+        status = 'This gift is labeled refunded. Nothing extra was charged.';
+      });
+    },
+    async refuseUnsupportedPayment() {
+      return run(async () => {
+        route = selectedParish?.giving_eligible ? 'give' : 'parish';
+        const payload = rejectCharged(await client.refusePaymentMethod({
+          requestId: newRequestId('ofr'),
+          method: 'CARD_ON_FILE'
+        }));
+        if (payload.pan_stored || payload.supported) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        phase = 'success';
+        status = 'Unsupported payment method blocked. No PAN is stored. Nothing was charged.';
       });
     },
     async submitNamedIntent() {
@@ -1193,7 +1248,9 @@ export function createOffertoryShell({client, session} = {}) {
         selectedIntent = rejectCharged(await client.getIntent(created.intent_id));
         route = 'intent';
         phase = 'success';
-        status = 'Named uncharged intent recorded. Named intents stay separate from anonymous give-intents.';
+        status = selectedIntent.display_status
+          ? `Named uncharged intent recorded as ${selectedIntent.display_status}. Named intents stay separate from anonymous give-intents.`
+          : 'Named uncharged intent recorded. Named intents stay separate from anonymous give-intents.';
       });
     },
     backToGive() {

@@ -426,6 +426,7 @@ test('MyWorks events list published parish activities', async () => {
     assert.equal(savedSettings.settings.privacy_level, 'PRIVATE');
     assert.equal(savedSettings.settings.large_text, true);
     assert.equal(savedSettings.settings.high_contrast, true);
+    assert.equal(savedSettings.settings.reduce_motion, true);
     assert.equal(savedSettings.settings.pwa_installed, false);
     assert.equal(savedSettings.settings.live_email, false);
     assert.equal(savedSettings.dispatch, false);

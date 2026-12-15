@@ -87,6 +87,12 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Label event canceled/);
   assert.match(app, /refuseTravelGive/);
   assert.match(app, /cancelCalendarEvent/);
+  assert.match(app, /Refuse unsupported payment method/);
+  assert.match(app, /Label gift failed/);
+  assert.match(app, /Label gift refunded/);
+  assert.match(app, /refuseUnsupportedPayment/);
+  assert.match(app, /markHistoryFailed/);
+  assert.match(app, /remaining /);
   assert.match(app, /Open recorded intent/);
   assert.match(app, /Open published announcement/);
   assert.match(app, /openService/);
@@ -180,6 +186,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /openSettings/);
   assert.match(rosary, /Save delivery-off settings/);
   assert.match(rosary, /high contrast/);
+  assert.match(rosary, /reduce motion/);
   assert.match(rosary, /Reload account settings/);
   assert.match(rosary, /Create parish group/);
   assert.match(rosary, /createParishGroup/);
@@ -215,6 +222,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /Unsubscribe in-app/);
   assert.match(myworks, /Save English private profile/);
   assert.match(myworks, /high contrast/);
+  assert.match(myworks, /reduce motion/);
   assert.match(myworks, /Account settings/);
   assert.match(myworks, /Charity programs/);
   assert.match(myworks, /openCharityIntent/);
@@ -261,6 +269,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Reload notification settings/);
   assert.match(parish, /large text/);
   assert.match(parish, /high contrast/);
+  assert.match(parish, /reduce motion/);
   assert.equal(parish.includes('shell.openHome()'), false);
   assert.match(parish, /Propose appointment/);
   assert.match(parish, /Reschedule appointment/);

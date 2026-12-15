@@ -32,7 +32,7 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     getPreferences() {
       return json('/api/parish-assistance/preferences');
     },
-    savePreferences({requestId, language = 'en', largeText = false, highContrast = false} = {}) {
+    savePreferences({requestId, language = 'en', largeText = false, highContrast = false, reduceMotion = false} = {}) {
       return json('/api/parish-assistance/preferences', {
         method: 'POST',
         body: JSON.stringify({
@@ -40,6 +40,7 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
           language,
           large_text: largeText,
           high_contrast: highContrast,
+          reduce_motion: reduceMotion,
           notification_channel: 'IN_APP_QUEUED',
           live_email: false,
           emergency: false,

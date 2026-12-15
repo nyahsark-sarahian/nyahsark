@@ -146,6 +146,7 @@ export default function App() {
                 <PrimaryButton label="Record uncharged monthly plan" onPress={() => run(() => shell.createRecurringPlan())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record uncharged weekly plan" onPress={() => run(() => shell.createWeeklyPlan())} disabled={view.phase === 'loading'} />
                 <PrimaryButton label="Record uncharged daily plan" onPress={() => run(() => shell.createDailyPlan())} disabled={view.phase === 'loading'} />
+                <PrimaryButton label="Refuse unsupported payment method" onPress={() => run(() => shell.refuseUnsupportedPayment())} disabled={view.phase === 'loading'} />
               </>
             ) : null}
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
@@ -445,7 +446,7 @@ export default function App() {
             {view.budget?.budget_id ? (
               <Card
                 title={`${(view.budget.annual_budget_cents / 100).toFixed(2)} USD`}
-                meta={`Planned intents ${(view.budget.planned_total_cents || 0) / 100} · charged: false`}
+                meta={`Planned intents ${((view.budget.planned_total_cents || 0) / 100).toFixed(2)} · remaining ${((view.budget.remaining_cents || 0) / 100).toFixed(2)} · settled 0.00 · charged: false`}
                 onPress={() => run(() => shell.openBudgetRecord(view.budget.budget_id))}
                 accessibilityHint="Open uncharged budget record"
               />
@@ -461,7 +462,7 @@ export default function App() {
             {view.budget?.budget_id ? (
               <Card
                 title={`${(view.budget.annual_budget_cents / 100).toFixed(2)} USD`}
-                meta={`Year ${view.budget.budget_year} · charged: false`}
+                meta={`Year ${view.budget.budget_year} · remaining ${((view.budget.remaining_cents || 0) / 100).toFixed(2)} · settled 0.00 · charged: false`}
               />
             ) : null}
             {view.budget?.budget_id ? (
@@ -597,13 +598,27 @@ export default function App() {
             {view.selectedIntent ? (
               <Card
                 title={view.selectedIntent.donor_reference}
-                meta={`${view.selectedIntent.visibility} · ${(Number(view.selectedIntent.amount_cents || 0) / 100).toFixed(2)} ${view.selectedIntent.currency_code || 'USD'} · charged: false`}
+                meta={`${view.selectedIntent.visibility} · ${(Number(view.selectedIntent.amount_cents || 0) / 100).toFixed(2)} ${view.selectedIntent.currency_code || 'USD'} · ${view.selectedIntent.display_status || view.selectedIntent.status || 'PENDING'} · charged: false`}
               />
             ) : null}
             {view.selectedIntent?.intent_id ? (
               <PrimaryButton
                 label="Reload named intent"
                 onPress={() => run(() => shell.openIntent(view.selectedIntent.intent_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedIntent?.intent_id ? (
+              <PrimaryButton
+                label="Label gift failed"
+                onPress={() => run(() => shell.markHistoryFailed(view.selectedIntent.intent_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedIntent?.intent_id ? (
+              <PrimaryButton
+                label="Label gift refunded"
+                onPress={() => run(() => shell.markHistoryRefunded(view.selectedIntent.intent_id))}
                 disabled={view.phase === 'loading'}
               />
             ) : null}
@@ -628,7 +643,7 @@ export default function App() {
               <Card
                 key={item.intent_id}
                 title={item.donor_reference}
-                meta={`${item.visibility} · ${(item.amount_cents / 100).toFixed(2)} · charged: ${String(Boolean(item.charged))}`}
+                meta={`${item.visibility} · ${(item.amount_cents / 100).toFixed(2)} · ${item.display_status || item.status || 'PENDING'} · charged: ${String(Boolean(item.charged))}`}
                 onPress={() => run(() => view.route === 'intents' ? shell.openIntent(item.intent_id) : shell.openHistoryItem(item))}
                 accessibilityHint={view.route === 'intents' ? 'Open named uncharged intent' : 'Open recorded intent'}
               />

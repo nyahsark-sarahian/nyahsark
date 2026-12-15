@@ -218,7 +218,7 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     getSettings() {
       return json('/api/rosary/settings');
     },
-    saveSettings({requestId, localHour = 8, timezone = 'America/New_York', largeText = false, highContrast = false}) {
+    saveSettings({requestId, localHour = 8, timezone = 'America/New_York', largeText = false, highContrast = false, reduceMotion = false}) {
       return json('/api/rosary/settings', {
         method: 'POST',
         body: JSON.stringify({
@@ -229,6 +229,7 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
           preferred_language: 'en',
           large_text: largeText,
           high_contrast: highContrast,
+          reduce_motion: reduceMotion,
           hebrew_yiddish_approved: false
         })
       });

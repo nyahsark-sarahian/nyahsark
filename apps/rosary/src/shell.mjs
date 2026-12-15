@@ -1156,7 +1156,7 @@ export function createRosaryShell({session, client} = {}) {
     async saveSettings() {
       return run(async () => {
         route = 'settings';
-        const saved = await client.saveSettings({requestId: newRequestId('ros'), largeText: true, highContrast: true});
+        const saved = await client.saveSettings({requestId: newRequestId('ros'), largeText: true, highContrast: true, reduceMotion: true});
         if (saved.live_email || saved.delivery_guaranteed || saved.hardware || saved.reminders?.channel !== 'NONE' || saved.hebrew_yiddish_approved) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
@@ -1167,7 +1167,7 @@ export function createRosaryShell({session, client} = {}) {
         reminders = settings.reminders || reminders;
         route = 'settings';
         phase = 'success';
-        status = `Language ${settings.preferred_language || 'en'} saved with delivery off. Large text on. High contrast on. No live email.`;
+        status = `Language ${settings.preferred_language || 'en'} saved with delivery off. Large text on. High contrast on. Reduce motion on. No live email.`;
       });
     },
     resumePray() {

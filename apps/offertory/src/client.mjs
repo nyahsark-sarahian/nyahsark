@@ -194,6 +194,25 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     getIntent(intentId) {
       return json(`/api/offertory/intents/${encodeURIComponent(intentId)}`);
     },
+    setHistoryStatus({requestId, intentId, displayStatus}) {
+      return json(`/api/offertory/intents/${encodeURIComponent(intentId)}/history-status`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          display_status: displayStatus,
+          charged: false
+        })
+      });
+    },
+    refusePaymentMethod({requestId, method}) {
+      return json('/api/offertory/payment-methods', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          method
+        })
+      });
+    },
     createNamedIntent({requestId, fundId, amountCents}) {
       return json('/api/offertory/intents', {
         method: 'POST',

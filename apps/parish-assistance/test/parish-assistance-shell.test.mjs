@@ -30,6 +30,14 @@ import {
   financialIntegrityClosed,
   formationJournalClosed,
   healthcareEthicsClosed,
+  familyArchiveClosed,
+  familyForumClosed,
+  familyHouseholdsClosed,
+  familyInvitationsClosed,
+  familyMemorialsClosed,
+  familyPeopleClosed,
+  familyTimelinesClosed,
+  familyTreeClosed,
   marketplaceListingsClosed,
   passwordChangeClosed,
   translationProjectsClosed,
@@ -1529,7 +1537,15 @@ test('Parish assistance 0168-0176 website overlays show loading then empty', asy
     ['inspectVocationInquiries', 'openVocationInquiries', 'website-vocation', vocationInquiriesClosed(), /Vocation inquiries stay on the website Worker/],
     ['inspectEvangelization', 'openEvangelization', 'website-evangelization', evangelizationReferralsClosed(), /Evangelization referrals stay on the website Worker/],
     ['inspectFinancialIntegrity', 'openFinancialIntegrity', 'website-financial', financialIntegrityClosed(), /Financial integrity stays on the website Worker/],
-    ['inspectMarketplaceListings', 'openMarketplaceListings', 'website-marketplace', marketplaceListingsClosed(), /Marketplace listings stay on the website Worker/]
+    ['inspectMarketplaceListings', 'openMarketplaceListings', 'website-marketplace', marketplaceListingsClosed(), /Marketplace listings stay on the website Worker/],
+    ['inspectFamilyInvitations', 'openFamilyInvitations', 'website-family-invitations', familyInvitationsClosed(), /Family invitations stay on the website Worker/],
+    ['inspectFamilyHouseholds', 'openFamilyHouseholds', 'website-family-households', familyHouseholdsClosed(), /Family households stay on the website Worker/],
+    ['inspectFamilyMemorials', 'openFamilyMemorials', 'website-family-memorials', familyMemorialsClosed(), /Family memorials stay on the website Worker/],
+    ['inspectFamilyArchive', 'openFamilyArchive', 'website-family-archive', familyArchiveClosed(), /Family archive stays on the website Worker/],
+    ['inspectFamilyForum', 'openFamilyForum', 'website-family-forum', familyForumClosed(), /Family forum stays on the website Worker/],
+    ['inspectFamilyTimelines', 'openFamilyTimelines', 'website-family-timelines', familyTimelinesClosed(), /Family timelines stay on the website Worker/],
+    ['inspectFamilyTree', 'openFamilyTree', 'website-family-tree', familyTreeClosed(), /Family tree stays on the website Worker/],
+    ['inspectFamilyPeople', 'openFamilyPeople', 'website-family-people', familyPeopleClosed(), /Family people stay on the website Worker/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();

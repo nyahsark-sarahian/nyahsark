@@ -29,6 +29,14 @@ import {
   financialIntegrityClosed,
   formationJournalClosed,
   healthcareEthicsClosed,
+  familyArchiveClosed,
+  familyForumClosed,
+  familyHouseholdsClosed,
+  familyInvitationsClosed,
+  familyMemorialsClosed,
+  familyPeopleClosed,
+  familyTimelinesClosed,
+  familyTreeClosed,
   marketplaceListingsClosed,
   passwordChangeClosed,
   translationProjectsClosed,
@@ -225,6 +233,30 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-marketplace', {
     inspectMarketplaceListings: async () => ({...marketplaceListingsClosed(), listing_published: true})
   }), /website marketplace listings/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-invitations', {
+    inspectFamilyInvitations: async () => ({...familyInvitationsClosed(), invitation_sent: true})
+  }), /website family invitations/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-households', {
+    inspectFamilyHouseholds: async () => ({...familyHouseholdsClosed(), membership_changed: true})
+  }), /website family households/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-memorials', {
+    inspectFamilyMemorials: async () => ({...familyMemorialsClosed(), memorial_published: true})
+  }), /website family memorials/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-archive', {
+    inspectFamilyArchive: async () => ({...familyArchiveClosed(), record_released: true})
+  }), /website family archive/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-forum', {
+    inspectFamilyForum: async () => ({...familyForumClosed(), post_published: true})
+  }), /website family forum/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-timelines', {
+    inspectFamilyTimelines: async () => ({...familyTimelinesClosed(), timeline_published: true})
+  }), /website family timelines/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-tree', {
+    inspectFamilyTree: async () => ({...familyTreeClosed(), relationship_changed: true})
+  }), /website family tree/);
+  await assert.rejects(openClosedWebsiteSurface('website-family-people', {
+    inspectFamilyPeople: async () => ({...familyPeopleClosed(), person_published: true})
+  }), /website family people/);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -391,6 +423,14 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await client.inspectMarketplaceListings()).listing_published, false);
   assert.equal((await client.inspectMarketplaceListings()).native_apps_listed, false);
   assert.equal((await client.inspectMarketplaceListings()).hebrew_goods_invented, false);
+  assert.equal((await client.inspectFamilyInvitations()).invitation_sent, false);
+  assert.equal((await client.inspectFamilyHouseholds()).membership_changed, false);
+  assert.equal((await client.inspectFamilyMemorials()).memorial_published, false);
+  assert.equal((await client.inspectFamilyArchive()).record_released, false);
+  assert.equal((await client.inspectFamilyForum()).post_published, false);
+  assert.equal((await client.inspectFamilyTimelines()).timeline_published, false);
+  assert.equal((await client.inspectFamilyTree()).relationship_changed, false);
+  assert.equal((await client.inspectFamilyPeople()).person_published, false);
   assert.equal((await openClosedWebsiteSurface('website-charities', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-cyber-coach', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-parish-accessibility', client)).empty, true);
@@ -411,6 +451,14 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await openClosedWebsiteSurface('website-evangelization', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-financial', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-marketplace', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-invitations', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-households', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-memorials', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-archive', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-forum', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-timelines', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-tree', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-family-people', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);
@@ -452,6 +500,14 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   await assert.rejects(client.refuseWebsiteEvangelization(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteFinancialIntegrity(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteMarketplace(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyInvitations(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyHouseholds(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyMemorials(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyArchive(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyForum(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyTimelines(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyTree(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyPeople(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.deepEqual(leftover, [
     '/api/app/offertory/saved-parishes',

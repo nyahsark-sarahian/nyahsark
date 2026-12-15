@@ -99,7 +99,15 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   vocationInquiries: '/api/app/vocation-resources/inquiries',
   evangelizationReferrals: '/api/app/evangelization/referrals',
   financialIntegrity: '/api/app/financial-integrity/batches',
-  marketplaceListings: '/api/app/marketplace/listings'
+  marketplaceListings: '/api/app/marketplace/listings',
+  familyInvitations: '/api/app/family/invitations',
+  familyHouseholds: '/api/app/family/households',
+  familyMemorials: '/api/app/family/memorials',
+  familyArchive: '/api/app/family/archive',
+  familyForum: '/api/app/family/forum',
+  familyTimelines: '/api/app/family/timelines',
+  familyTree: '/api/app/family/tree',
+  familyPeople: '/api/app/family/people'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -143,7 +151,15 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-vocation': 'vocationInquiries',
   'website-evangelization': 'evangelizationReferrals',
   'website-financial': 'financialIntegrity',
-  'website-marketplace': 'marketplaceListings'
+  'website-marketplace': 'marketplaceListings',
+  'website-family-invitations': 'familyInvitations',
+  'website-family-households': 'familyHouseholds',
+  'website-family-memorials': 'familyMemorials',
+  'website-family-archive': 'familyArchive',
+  'website-family-forum': 'familyForum',
+  'website-family-timelines': 'familyTimelines',
+  'website-family-tree': 'familyTree',
+  'website-family-people': 'familyPeople'
 });
 
 export function familyMediaClosed() {
@@ -555,6 +571,78 @@ export function marketplaceListingsClosed() {
   };
 }
 
+export function familyInvitationsClosed() {
+  return {
+    items: [],
+    invitation_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyHouseholdsClosed() {
+  return {
+    items: [],
+    membership_changed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyMemorialsClosed() {
+  return {
+    items: [],
+    memorial_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyArchiveClosed() {
+  return {
+    items: [],
+    record_released: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyForumClosed() {
+  return {
+    items: [],
+    post_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyTimelinesClosed() {
+  return {
+    items: [],
+    timeline_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyTreeClosed() {
+  return {
+    items: [],
+    relationship_changed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyPeopleClosed() {
+  return {
+    items: [],
+    person_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -597,7 +685,15 @@ export function createWebsiteSurfaceState() {
     vocationInquiries: vocationInquiriesClosed(),
     evangelizationReferrals: evangelizationReferralsClosed(),
     financialIntegrity: financialIntegrityClosed(),
-    marketplaceListings: marketplaceListingsClosed()
+    marketplaceListings: marketplaceListingsClosed(),
+    familyInvitations: familyInvitationsClosed(),
+    familyHouseholds: familyHouseholdsClosed(),
+    familyMemorials: familyMemorialsClosed(),
+    familyArchive: familyArchiveClosed(),
+    familyForum: familyForumClosed(),
+    familyTimelines: familyTimelinesClosed(),
+    familyTree: familyTreeClosed(),
+    familyPeople: familyPeopleClosed()
   };
 }
 
@@ -642,7 +738,15 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-vocation': 'Vocation inquiries stay on the website Worker. No inquiry is sent. No live email.',
   'website-evangelization': 'Evangelization referrals stay on the website Worker. No referral is sent. No live email.',
   'website-financial': 'Financial integrity stays on the website Worker. No report is published. Nothing is charged.',
-  'website-marketplace': 'Marketplace listings stay on the website Worker. Nothing is listed. Nothing is charged.'
+  'website-marketplace': 'Marketplace listings stay on the website Worker. Nothing is listed. Nothing is charged.',
+  'website-family-invitations': 'Family invitations stay on the website Worker. No invitation is sent.',
+  'website-family-households': 'Family households stay on the website Worker. Membership is not changed here.',
+  'website-family-memorials': 'Family memorials stay on the website Worker. No memorial is published.',
+  'website-family-archive': 'Family archive stays on the website Worker. No record is released.',
+  'website-family-forum': 'Family forum stays on the website Worker. No post is published.',
+  'website-family-timelines': 'Family timelines stay on the website Worker. No timeline is published.',
+  'website-family-tree': 'Family tree stays on the website Worker. No relationship is changed.',
+  'website-family-people': 'Family people stay on the website Worker. No person record is published.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -945,6 +1049,62 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-marketplace', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-family-invitations') {
+    const payload = await client.inspectFamilyInvitations();
+    if (payload.invitation_sent || payload.live_email) {
+      throw new Error('Native app refused website family invitations.');
+    }
+    return {route: 'website-family-invitations', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-households') {
+    const payload = await client.inspectFamilyHouseholds();
+    if (payload.membership_changed || payload.live_email) {
+      throw new Error('Native app refused website family households.');
+    }
+    return {route: 'website-family-households', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-memorials') {
+    const payload = await client.inspectFamilyMemorials();
+    if (payload.memorial_published || payload.live_email) {
+      throw new Error('Native app refused website family memorials.');
+    }
+    return {route: 'website-family-memorials', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-archive') {
+    const payload = await client.inspectFamilyArchive();
+    if (payload.record_released || payload.live_email) {
+      throw new Error('Native app refused website family archive.');
+    }
+    return {route: 'website-family-archive', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-forum') {
+    const payload = await client.inspectFamilyForum();
+    if (payload.post_published || payload.live_email) {
+      throw new Error('Native app refused website family forum.');
+    }
+    return {route: 'website-family-forum', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-timelines') {
+    const payload = await client.inspectFamilyTimelines();
+    if (payload.timeline_published || payload.live_email) {
+      throw new Error('Native app refused website family timelines.');
+    }
+    return {route: 'website-family-timelines', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-tree') {
+    const payload = await client.inspectFamilyTree();
+    if (payload.relationship_changed || payload.live_email) {
+      throw new Error('Native app refused website family tree.');
+    }
+    return {route: 'website-family-tree', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-people') {
+    const payload = await client.inspectFamilyPeople();
+    if (payload.person_published || payload.live_email) {
+      throw new Error('Native app refused website family people.');
+    }
+    return {route: 'website-family-people', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -1082,7 +1242,23 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     openFinancialIntegrity() { return open('website-financial'); },
     refuseWebsiteFinancialIntegrity() { return refuse('website-financial', () => client.refuseWebsiteFinancialIntegrity()); },
     openMarketplaceListings() { return open('website-marketplace'); },
-    refuseWebsiteMarketplace() { return refuse('website-marketplace', () => client.refuseWebsiteMarketplace()); }
+    refuseWebsiteMarketplace() { return refuse('website-marketplace', () => client.refuseWebsiteMarketplace()); },
+    openFamilyInvitations() { return open('website-family-invitations'); },
+    refuseWebsiteFamilyInvitations() { return refuse('website-family-invitations', () => client.refuseWebsiteFamilyInvitations()); },
+    openFamilyHouseholds() { return open('website-family-households'); },
+    refuseWebsiteFamilyHouseholds() { return refuse('website-family-households', () => client.refuseWebsiteFamilyHouseholds()); },
+    openFamilyMemorials() { return open('website-family-memorials'); },
+    refuseWebsiteFamilyMemorials() { return refuse('website-family-memorials', () => client.refuseWebsiteFamilyMemorials()); },
+    openFamilyArchive() { return open('website-family-archive'); },
+    refuseWebsiteFamilyArchive() { return refuse('website-family-archive', () => client.refuseWebsiteFamilyArchive()); },
+    openFamilyForum() { return open('website-family-forum'); },
+    refuseWebsiteFamilyForum() { return refuse('website-family-forum', () => client.refuseWebsiteFamilyForum()); },
+    openFamilyTimelines() { return open('website-family-timelines'); },
+    refuseWebsiteFamilyTimelines() { return refuse('website-family-timelines', () => client.refuseWebsiteFamilyTimelines()); },
+    openFamilyTree() { return open('website-family-tree'); },
+    refuseWebsiteFamilyTree() { return refuse('website-family-tree', () => client.refuseWebsiteFamilyTree()); },
+    openFamilyPeople() { return open('website-family-people'); },
+    refuseWebsiteFamilyPeople() { return refuse('website-family-people', () => client.refuseWebsiteFamilyPeople()); }
   };
 }
 
@@ -1269,6 +1445,14 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectEvangelization() { return Promise.resolve(evangelizationReferralsClosed()); },
     inspectFinancialIntegrity() { return Promise.resolve(financialIntegrityClosed()); },
     inspectMarketplaceListings() { return Promise.resolve(marketplaceListingsClosed()); },
+    inspectFamilyInvitations() { return Promise.resolve(familyInvitationsClosed()); },
+    inspectFamilyHouseholds() { return Promise.resolve(familyHouseholdsClosed()); },
+    inspectFamilyMemorials() { return Promise.resolve(familyMemorialsClosed()); },
+    inspectFamilyArchive() { return Promise.resolve(familyArchiveClosed()); },
+    inspectFamilyForum() { return Promise.resolve(familyForumClosed()); },
+    inspectFamilyTimelines() { return Promise.resolve(familyTimelinesClosed()); },
+    inspectFamilyTree() { return Promise.resolve(familyTreeClosed()); },
+    inspectFamilyPeople() { return Promise.resolve(familyPeopleClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },
@@ -1300,6 +1484,14 @@ export function attachWebsiteSurfaceAdapter(json) {
     refuseWebsiteVocation() { return refuseGet(json, WEBSITE_SURFACE_PATHS.vocationInquiries); },
     refuseWebsiteEvangelization() { return refuseGet(json, WEBSITE_SURFACE_PATHS.evangelizationReferrals); },
     refuseWebsiteFinancialIntegrity() { return refuseGet(json, WEBSITE_SURFACE_PATHS.financialIntegrity); },
-    refuseWebsiteMarketplace() { return refuseGet(json, WEBSITE_SURFACE_PATHS.marketplaceListings); }
+    refuseWebsiteMarketplace() { return refuseGet(json, WEBSITE_SURFACE_PATHS.marketplaceListings); },
+    refuseWebsiteFamilyInvitations() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyInvitations); },
+    refuseWebsiteFamilyHouseholds() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyHouseholds); },
+    refuseWebsiteFamilyMemorials() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyMemorials); },
+    refuseWebsiteFamilyArchive() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyArchive); },
+    refuseWebsiteFamilyForum() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyForum); },
+    refuseWebsiteFamilyTimelines() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyTimelines); },
+    refuseWebsiteFamilyTree() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyTree); },
+    refuseWebsiteFamilyPeople() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyPeople); }
   };
 }

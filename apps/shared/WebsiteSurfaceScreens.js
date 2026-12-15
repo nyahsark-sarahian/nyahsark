@@ -275,7 +275,15 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
     ['website-vocation', `inquiry sent: ${String(Boolean(view.vocationInquiries?.inquiry_sent))} · live email: ${String(Boolean(view.vocationInquiries?.live_email))}`, 'Refuse website vocation inquiries', () => shell.refuseWebsiteVocation()],
     ['website-evangelization', `referral sent: ${String(Boolean(view.evangelizationReferrals?.referral_sent))} · live email: ${String(Boolean(view.evangelizationReferrals?.live_email))}`, 'Refuse website evangelization', () => shell.refuseWebsiteEvangelization()],
     ['website-financial', `report published: ${String(Boolean(view.financialIntegrity?.report_published))} · charged: ${String(Boolean(view.financialIntegrity?.live_payment_executed))}`, 'Refuse website financial integrity', () => shell.refuseWebsiteFinancialIntegrity()],
-    ['website-marketplace', `listed: ${String(Boolean(view.marketplaceListings?.listing_published))} · charged: ${String(Boolean(view.marketplaceListings?.live_payment_executed))} · native listed: ${String(Boolean(view.marketplaceListings?.native_apps_listed))}`, 'Refuse website marketplace', () => shell.refuseWebsiteMarketplace()]
+    ['website-marketplace', `listed: ${String(Boolean(view.marketplaceListings?.listing_published))} · charged: ${String(Boolean(view.marketplaceListings?.live_payment_executed))} · native listed: ${String(Boolean(view.marketplaceListings?.native_apps_listed))}`, 'Refuse website marketplace', () => shell.refuseWebsiteMarketplace()],
+    ['website-family-invitations', `invitation sent: ${String(Boolean(view.familyInvitations?.invitation_sent))} · live email: ${String(Boolean(view.familyInvitations?.live_email))}`, 'Refuse website family invitations', () => shell.refuseWebsiteFamilyInvitations()],
+    ['website-family-households', `membership changed: ${String(Boolean(view.familyHouseholds?.membership_changed))} · live email: ${String(Boolean(view.familyHouseholds?.live_email))}`, 'Refuse website family households', () => shell.refuseWebsiteFamilyHouseholds()],
+    ['website-family-memorials', `memorial published: ${String(Boolean(view.familyMemorials?.memorial_published))} · live email: ${String(Boolean(view.familyMemorials?.live_email))}`, 'Refuse website family memorials', () => shell.refuseWebsiteFamilyMemorials()],
+    ['website-family-archive', `record released: ${String(Boolean(view.familyArchive?.record_released))} · live email: ${String(Boolean(view.familyArchive?.live_email))}`, 'Refuse website family archive', () => shell.refuseWebsiteFamilyArchive()],
+    ['website-family-forum', `post published: ${String(Boolean(view.familyForum?.post_published))} · live email: ${String(Boolean(view.familyForum?.live_email))}`, 'Refuse website family forum', () => shell.refuseWebsiteFamilyForum()],
+    ['website-family-timelines', `timeline published: ${String(Boolean(view.familyTimelines?.timeline_published))} · live email: ${String(Boolean(view.familyTimelines?.live_email))}`, 'Refuse website family timelines', () => shell.refuseWebsiteFamilyTimelines()],
+    ['website-family-tree', `relationship changed: ${String(Boolean(view.familyTree?.relationship_changed))} · live email: ${String(Boolean(view.familyTree?.live_email))}`, 'Refuse website family tree', () => shell.refuseWebsiteFamilyTree()],
+    ['website-family-people', `person published: ${String(Boolean(view.familyPeople?.person_published))} · live email: ${String(Boolean(view.familyPeople?.live_email))}`, 'Refuse website family people', () => shell.refuseWebsiteFamilyPeople()]
   ];
   for (const [route, detail, refuseLabel, refuse] of closedInspects) {
     if (view.route !== route) continue;
@@ -337,6 +345,14 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect evangelization referrals" onPress={() => run(() => shell.openEvangelization())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect financial integrity" onPress={() => run(() => shell.openFinancialIntegrity())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect marketplace listings" onPress={() => run(() => shell.openMarketplaceListings())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family invitations" onPress={() => run(() => shell.openFamilyInvitations())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family households" onPress={() => run(() => shell.openFamilyHouseholds())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family memorials" onPress={() => run(() => shell.openFamilyMemorials())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family archive" onPress={() => run(() => shell.openFamilyArchive())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family forum" onPress={() => run(() => shell.openFamilyForum())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family timelines" onPress={() => run(() => shell.openFamilyTimelines())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family tree" onPress={() => run(() => shell.openFamilyTree())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family people" onPress={() => run(() => shell.openFamilyPeople())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

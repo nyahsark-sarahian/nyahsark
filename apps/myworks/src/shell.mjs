@@ -79,6 +79,7 @@ export function createMyWorksShell({
   let events = [];
   let selectedEvent = null;
   let settings = null;
+  let adminMyworks = null;
   let charityIntents = [];
   let selectedCharity = null;
   let questionText = '';
@@ -141,6 +142,7 @@ export function createMyWorksShell({
       case 'interview': return 'Consent to a private interview draft first.';
       case 'archives': return 'No consented archive copy yet.';
       case 'archive': return 'Archive a published testimony first.';
+      case 'admin-myworks': return 'MyWorks admin requires a separate grant. Verification, duty, and routing stay human.';
       default: return WEBSITE_SURFACE_EMPTY[route] || NATIVE_UX_EMPTY[route] || 'Nothing to show yet.';
     }
   }
@@ -172,6 +174,7 @@ export function createMyWorksShell({
     events = [];
     selectedEvent = null;
     settings = null;
+    adminMyworks = null;
     charityIntents = [];
     selectedCharity = null;
     questionText = '';
@@ -234,6 +237,7 @@ export function createMyWorksShell({
       events,
       selectedEvent,
       settings,
+      adminMyworks,
       charityIntents,
       selectedCharity,
       questionText,
@@ -1552,6 +1556,37 @@ export function createMyWorksShell({
       return run(async () => {
         route = 'opportunities';
         await client.refuseWebsiteOpportunities();
+      });
+    },
+    async openMyworksAdmin() {
+      return run(async () => {
+        route = 'admin-myworks';
+        adminMyworks = await client.getMyworksAdmin();
+        if (adminMyworks.module_admin_grant || adminMyworks.dispatch || adminMyworks.live_email) {
+          throw new Error('MyWorks app refused a module-administrator grant.');
+        }
+        adminMyworks = {
+          ...adminMyworks,
+          verification: Array.isArray(adminMyworks.verification) ? adminMyworks.verification : [],
+          duty: Array.isArray(adminMyworks.duty) ? adminMyworks.duty : [],
+          routing: Array.isArray(adminMyworks.routing) ? adminMyworks.routing : [],
+          review: Array.isArray(adminMyworks.review) ? adminMyworks.review : [],
+          module_admin_grant: false,
+          dispatch: false,
+          live_email: false
+        };
+        const hasWork = adminMyworks.verification.length
+          || adminMyworks.duty.length
+          || adminMyworks.routing.length
+          || adminMyworks.review.length;
+        phase = hasWork ? 'success' : 'empty';
+        status = 'MyWorks admin overlay. Verification, duty, and routing stay human. Dispatch stays refused.';
+      });
+    },
+    async refuseMyworksAdmin() {
+      return run(async () => {
+        route = 'admin-myworks';
+        await client.refuseMyworksAdmin({requestId: newRequestId('myw')});
       });
     },
     ...attachWebsiteSurfaceShell({

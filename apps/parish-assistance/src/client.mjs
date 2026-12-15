@@ -33,12 +33,30 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     getPreferences() {
       return json('/api/parish-assistance/preferences');
     },
+    getAdminConfig() {
+      return json('/api/parish-assistance/admin-config');
+    },
     refuseAdminConfig({requestId}) {
       return json('/api/parish-assistance/admin-config', {
         method: 'POST',
         body: JSON.stringify({
           request_id: requestId,
-          module_admin_grant: true
+          module_admin_grant: true,
+          production_active: true
+        })
+      });
+    },
+    getAdminSchedule() {
+      return json('/api/parish-assistance/admin-schedule');
+    },
+    refuseScheduleBook({requestId}) {
+      return json('/api/parish-assistance/admin-schedule', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          book: true,
+          full_notes: true,
+          live_email: false
         })
       });
     },

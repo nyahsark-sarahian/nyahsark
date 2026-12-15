@@ -131,6 +131,7 @@ export function createRosaryShell({session, client} = {}) {
   let memorials = [];
   let selectedMemorial = null;
   let settings = null;
+  let adminRosary = null;
   let phonePreview = defaultPhonePreview();
   let websiteSurfaces = createWebsiteSurfaceState();
   let nativeUx = createNativeUxState();
@@ -156,6 +157,7 @@ export function createRosaryShell({session, client} = {}) {
       case 'memorials': return 'No Offertory memorial handoff is recorded yet.';
       case 'memorial': return 'Record an uncharged memorial handoff first.';
       case 'settings': return 'Sign in to load language and reminder preferences. Delivery stays off.';
+      case 'admin-rosary': return 'Rosary admin requires a separate owner or module-administrator grant.';
       case 'phone-preview': return 'Phone-only light preview. No physical rosary is connected.';
       default: return WEBSITE_SURFACE_EMPTY[route] || NATIVE_UX_EMPTY[route] || 'Nothing to show yet.';
     }
@@ -183,6 +185,7 @@ export function createRosaryShell({session, client} = {}) {
     memorials = [];
     selectedMemorial = null;
     settings = null;
+    adminRosary = null;
     websiteSurfaces = createWebsiteSurfaceState();
     nativeUx = createNativeUxState();
   }
@@ -234,6 +237,7 @@ export function createRosaryShell({session, client} = {}) {
       memorials,
       selectedMemorial,
       settings,
+      adminRosary,
       phonePreview: projectPhonePreview(phonePreview),
       ...websiteSurfaces,
       ...nativeUxView(nativeUx),
@@ -1228,6 +1232,33 @@ export function createRosaryShell({session, client} = {}) {
       return run(async () => {
         route = 'settings';
         await client.refuseOrganizationFinance();
+      });
+    },
+    async openRosaryAdmin() {
+      return run(async () => {
+        route = 'admin-rosary';
+        adminRosary = await client.getRosaryAdmin();
+        if (adminRosary.module_admin_grant || adminRosary.live_email || adminRosary.hardware) {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        adminRosary = {
+          ...adminRosary,
+          capabilities: Array.isArray(adminRosary.capabilities) ? adminRosary.capabilities : [],
+          content: Array.isArray(adminRosary.content) ? adminRosary.content : [],
+          audit: Array.isArray(adminRosary.audit) ? adminRosary.audit : [],
+          module_admin_grant: false,
+          live_email: false,
+          hardware: false
+        };
+        const hasWork = adminRosary.capabilities.length || adminRosary.content.length || adminRosary.audit.length;
+        phase = hasWork ? 'success' : 'empty';
+        status = 'Rosary admin overlay. Capability registry stays on the lay matrix. Owner grant stays ungranted.';
+      });
+    },
+    async refuseRosaryAdmin() {
+      return run(async () => {
+        route = 'admin-rosary';
+        await client.refuseRosaryAdmin({requestId: newRequestId('ros')});
       });
     },
     ...attachWebsiteSurfaceShell({

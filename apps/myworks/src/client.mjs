@@ -80,6 +80,19 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     refuseWebsiteOpportunities() {
       return json('/api/app/myworks/opportunities');
     },
+    getMyworksAdmin() {
+      return json('/api/myworks/admin');
+    },
+    refuseMyworksAdmin({requestId}) {
+      return json('/api/myworks/admin', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          module_admin_grant: true,
+          dispatch: true
+        })
+      });
+    },
     listOpportunities({workCategory = ''} = {}) {
       const value = String(workCategory || '').trim();
       const suffix = value ? `?work_category=${encodeURIComponent(value)}` : '';

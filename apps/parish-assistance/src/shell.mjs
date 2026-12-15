@@ -46,6 +46,8 @@ export function createParishAssistanceShell({session, client} = {}) {
   let selectedStatusEvent = null;
   let selectedAssignment = null;
   let preferences = null;
+  let adminSchedule = null;
+  let adminConfig = null;
   let delegationRelationship = 'FAMILY';
   let delegationAuthority = 'DIRECT_PERMISSION';
   let websiteSurfaces = createWebsiteSurfaceState();
@@ -59,6 +61,34 @@ export function createParishAssistanceShell({session, client} = {}) {
       || value?.proposed_assignments?.length
       || value?.accepted_assignments?.length
     );
+  }
+
+  function assertRequestClosed(record) {
+    if (record?.live_email || record?.emergency || record?.aid_promised) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    if (record?.status === 'IN_SERVICE') {
+      throw new Error('Parish assistance app refused IN_SERVICE.');
+    }
+    if (record?.public_directory) {
+      throw new Error('Parish assistance app refused a public directory.');
+    }
+    const notices = record?.notices || [];
+    if (notices.some((item) => item.live_email || item.delivery_state === 'SENT')) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+  }
+
+  function assertAdminScheduleClosed(record) {
+    if (record?.book || record?.full_notes || record?.live_email || record?.emergency || record?.module_admin_grant) {
+      throw new Error('Parish assistance app refused live scheduler notes.');
+    }
+  }
+
+  function assertAdminConfigClosed(record) {
+    if (record?.production_active || record?.module_admin_grant || record?.live_email || record?.emergency) {
+      throw new Error('Parish assistance app refused a module-administrator grant.');
+    }
   }
 
   function emptyLabel() {
@@ -81,6 +111,9 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'triage': return 'Submit a need for human triage. No aid promised.';
       case 'referral': return 'Create a human referral first.';
       case 'settings': return 'Sign in to load notification preferences. Email stays queued.';
+      case 'request-detail': return selected?.request_id ? 'No public directory for this request.' : 'Choose a request first.';
+      case 'admin-schedule': return 'No scheduler availability is published. Full notes stay hidden.';
+      case 'admin-config': return 'No production category version is active. Module admin stays ungranted.';
       default: return WEBSITE_SURFACE_EMPTY[route] || NATIVE_UX_EMPTY[route] || 'Nothing to show yet.';
     }
   }
@@ -108,6 +141,8 @@ export function createParishAssistanceShell({session, client} = {}) {
     selectedAssignment = null;
     selectedCategory = null;
     preferences = null;
+    adminSchedule = null;
+    adminConfig = null;
     delegationRelationship = 'FAMILY';
     delegationAuthority = 'DIRECT_PERMISSION';
     websiteSurfaces = createWebsiteSurfaceState();
@@ -152,6 +187,9 @@ export function createParishAssistanceShell({session, client} = {}) {
       selectedStatusEvent,
       selectedAssignment,
       preferences,
+      adminSchedule,
+      adminConfig,
+      public_directory: false,
       delegationRelationship,
       delegationAuthority,
       delegationRelationships: DELEGATION_RELATIONSHIPS,
@@ -294,9 +332,11 @@ export function createParishAssistanceShell({session, client} = {}) {
         const mine = await client.listMine();
         requests = Array.isArray(mine.items) ? mine.items : [];
         returnRoute = 'home';
-        route = 'notices';
+        route = 'request-detail';
         selected = await client.getRequest(created.request_id || requests[0]?.request_id);
-        phase = 'success';
+        assertRequestClosed(selected);
+        selected = {...selected, public_directory: false, live_email: false};
+        phase = selected?.request_id ? 'success' : 'empty';
         status = 'Submitted for a human minister. Track this request here. Not emergency dispatch.';
       });
     },
@@ -316,9 +356,11 @@ export function createParishAssistanceShell({session, client} = {}) {
         const mine = await client.listMine();
         requests = Array.isArray(mine.items) ? mine.items : [];
         returnRoute = 'home';
-        route = 'notices';
+        route = 'request-detail';
         selected = await client.getRequest(created.request_id || requests[0]?.request_id);
-        phase = 'success';
+        assertRequestClosed(selected);
+        selected = {...selected, public_directory: false, live_email: false};
+        phase = selected?.request_id ? 'success' : 'empty';
         status = 'Submitted on behalf of another person. Track this request here. Notices stay queued.';
       });
     },
@@ -333,8 +375,10 @@ export function createParishAssistanceShell({session, client} = {}) {
         const mine = await client.listMine();
         requests = Array.isArray(mine.items) ? mine.items : [];
         selected = await client.getRequest(assistanceRequestId);
-        route = 'notices';
-        phase = 'success';
+        assertRequestClosed(selected);
+        selected = {...selected, public_directory: false, live_email: false};
+        route = 'request-detail';
+        phase = selected?.request_id ? 'success' : 'empty';
         status = 'Request cancelled. Notices stay queued. No live email.';
       });
     },
@@ -352,11 +396,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         selected = await client.getRequest(value);
-        if (selected.live_email || selected.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
-        route = 'notices';
-        phase = 'success';
+        assertRequestClosed(selected);
+        selected = {...selected, public_directory: false, live_email: false};
+        route = 'request-detail';
+        phase = selected?.request_id ? 'success' : 'empty';
         status = 'Contact corrected in-app. No live email.';
       });
     },
@@ -397,6 +440,77 @@ export function createParishAssistanceShell({session, client} = {}) {
       return run(async () => {
         route = 'routing';
         await client.refuseAdminRouting();
+      });
+    },
+    async openRequestDetail(requestId) {
+      return run(async () => {
+        route = 'request-detail';
+        const value = requestId == null
+          ? String(selected?.request_id || '').trim()
+          : String(requestId || '').trim();
+        if (!value) {
+          selected = null;
+          phase = 'empty';
+          status = 'Choose a request first.';
+          return;
+        }
+        selected = await client.getRequest(value);
+        assertRequestClosed(selected);
+        selected = {
+          ...selected,
+          public_directory: false,
+          live_email: false
+        };
+        route = 'request-detail';
+        phase = selected?.request_id ? 'success' : 'empty';
+        status = selected?.request_id
+          ? 'Confirmation is private. No public directory. Notices stay queued.'
+          : 'Choose a request first.';
+      });
+    },
+    async openAdminSchedule() {
+      return run(async () => {
+        route = 'admin-schedule';
+        adminSchedule = await client.getAdminSchedule();
+        assertAdminScheduleClosed(adminSchedule);
+        adminSchedule = {
+          ...adminSchedule,
+          availability: Array.isArray(adminSchedule.availability) ? adminSchedule.availability : [],
+          conflicts: Array.isArray(adminSchedule.conflicts) ? adminSchedule.conflicts : [],
+          bookings: Array.isArray(adminSchedule.bookings) ? adminSchedule.bookings : [],
+          full_notes: false,
+          book: false,
+          live_email: false,
+          module_admin_grant: false
+        };
+        const hasSlots = adminSchedule.availability.length || adminSchedule.conflicts.length;
+        phase = hasSlots ? 'success' : 'empty';
+        status = 'Scheduler overlay. Full notes stay hidden. Live booking stays refused.';
+      });
+    },
+    async refuseScheduleBook() {
+      return run(async () => {
+        route = 'admin-schedule';
+        await client.refuseScheduleBook({requestId: newRequestId('pas')});
+      });
+    },
+    async openAdminConfig() {
+      return run(async () => {
+        route = 'admin-config';
+        adminConfig = await client.getAdminConfig();
+        assertAdminConfigClosed(adminConfig);
+        adminConfig = {
+          ...adminConfig,
+          category_versions: Array.isArray(adminConfig.category_versions) ? adminConfig.category_versions : [],
+          role_eligibility: Array.isArray(adminConfig.role_eligibility) ? adminConfig.role_eligibility : [],
+          production_active: false,
+          rollback_reference: adminConfig.rollback_reference || null,
+          module_admin_grant: false,
+          live_email: false
+        };
+        const hasVersions = adminConfig.category_versions.length || adminConfig.role_eligibility.length;
+        phase = hasVersions ? 'success' : 'empty';
+        status = 'Category policy overlay. Production versions stay inactive. Module admin stays ungranted.';
       });
     },
     ...attachWebsiteSurfaceShell({
@@ -1025,13 +1139,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           return;
         }
         selected = await client.getRequest(value);
-        if (selected.live_email || selected.emergency || selected.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        assertRequestClosed(selected);
+        selected = {...selected, public_directory: false, live_email: false};
         const notices = selected.notices || [];
-        if (notices.some((item) => item.live_email || item.delivery_state === 'SENT')) {
-          throw new Error('Parish assistance app refused live email.');
-        }
         phase = notices.length || selected.appointments?.length || selected.status_events?.length ? 'success' : 'empty';
         status = notices.some((item) => item.channel === 'EMAIL_QUEUED')
           ? 'Notices include EMAIL_QUEUED. No live email was sent.'
@@ -1052,13 +1162,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           return;
         }
         selected = await client.getRequest(value);
-        if (selected.live_email || selected.emergency || selected.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        assertRequestClosed(selected);
+        selected = {...selected, public_directory: false, live_email: false};
         const notices = selected.notices || [];
-        if (notices.some((item) => item.live_email || item.delivery_state === 'SENT')) {
-          throw new Error('Parish assistance app refused live email.');
-        }
         phase = notices.length || selected.appointments?.length || selected.status_events?.length ? 'success' : 'empty';
         status = notices.some((item) => item.channel === 'EMAIL_QUEUED')
           ? 'Notices include EMAIL_QUEUED. No live email was sent.'
@@ -1109,7 +1215,7 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async refuseAdminConfig() {
       return run(async () => {
-        route = 'settings';
+        route = 'admin-config';
         await client.refuseAdminConfig({requestId: newRequestId('pas')});
       });
     },

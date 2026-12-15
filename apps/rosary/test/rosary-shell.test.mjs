@@ -512,6 +512,15 @@ test('Rosary memorial handoff records an uncharged Offertory intent', async () =
     const orgFinance = await shell.refuseOrganizationFinance();
     assert.equal(orgFinance.phase, 'error');
     assert.match(orgFinance.error, /0158-0176/);
+    const admin = await shell.openRosaryAdmin();
+    assert.equal(admin.route, 'admin-rosary');
+    assert.equal(admin.phase, 'empty');
+    assert.equal(admin.adminRosary.module_admin_grant, false);
+    assert.equal(admin.adminRosary.hardware, false);
+    assert.equal(admin.adminRosary.live_email, false);
+    const refusedAdmin = await shell.refuseRosaryAdmin();
+    assert.equal(refusedAdmin.phase, 'error');
+    assert.match(refusedAdmin.error, /module-administrator/i);
   } finally {
     api.close();
   }
@@ -786,6 +795,25 @@ test('Rosary memorials screen shows loading then empty', async () => {
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /memorial handoff is recorded/i);
+});
+
+test('Rosary admin screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getRosaryAdmin() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openRosaryAdmin();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-rosary');
+  pending.resolve({capabilities: [], content: [], audit: [], module_admin_grant: false, live_email: false, hardware: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /separate owner or module-administrator/i);
 });
 
 test('Rosary settings screen shows loading then empty', async () => {

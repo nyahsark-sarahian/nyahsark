@@ -161,6 +161,7 @@ export default function App() {
             <PrimaryButton label="Charity programs" onPress={() => run(() => shell.openDonate())} />
             <PrimaryButton label="Account and workspaces" onPress={() => setView({...shell.openAccount()})} />
             <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
+            <PrimaryButton label="Admin MyWorks" onPress={() => run(() => shell.openMyworksAdmin())} />
             <PrimaryButton label="FamilyTies media overlay" onPress={() => run(() => shell.openFamilyMedia())} />
             <PrimaryButton label="Artisan independent selling" onPress={() => run(() => shell.openArtisanSelling())} />
             <PrimaryButton label="Catholic cart and stock" onPress={() => run(() => shell.openCartControls())} />
@@ -856,6 +857,22 @@ export default function App() {
             <PrimaryButton label="Save English private profile" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse clergy shopping grant" onPress={() => run(() => shell.refuseClergyProfile())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse website MyWorks opportunities" onPress={() => run(() => shell.refuseWebsiteOpportunities())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Admin MyWorks" onPress={() => run(() => shell.openMyworksAdmin())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-myworks' ? (
+          <>
+            <Body>MyWorks admin overlay. Verification, duty, routing, and review stay empty until a separate grant. Dispatch stays refused.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title="Module grant ungranted"
+              meta={`verification: ${view.adminMyworks?.verification?.length || 0} · duty: ${view.adminMyworks?.duty?.length || 0} · routing: ${view.adminMyworks?.routing?.length || 0} · review: ${view.adminMyworks?.review?.length || 0} · dispatch: false · live email: false`}
+            />
+            <PrimaryButton label="Reload admin MyWorks" onPress={() => run(() => shell.openMyworksAdmin())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse MyWorks module-admin grant" onPress={() => run(() => shell.refuseMyworksAdmin())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}

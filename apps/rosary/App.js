@@ -99,6 +99,7 @@ export default function App() {
             <PrimaryButton label="Devices" onPress={() => run(() => shell.openDevices())} />
             <PrimaryButton label="Memorial handoff" onPress={() => run(() => shell.openMemorials())} />
             <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
+            <PrimaryButton label="Admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} />
             <PrimaryButton label="Phone light preview" onPress={() => setView({...shell.openPhonePreview()})} />
             <PrimaryButton label="FamilyTies media overlay" onPress={() => run(() => shell.openFamilyMedia())} />
             <PrimaryButton label="Artisan independent selling" onPress={() => run(() => shell.openArtisanSelling())} />
@@ -618,8 +619,24 @@ export default function App() {
             ) : null}
             <PrimaryButton label="Refuse memorial checkout" onPress={() => run(() => shell.refuseMemorialCheckout())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse organization finance" onPress={() => run(() => shell.refuseOrganizationFinance())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save delivery-off settings" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload account settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-rosary' ? (
+          <>
+            <Body>Rosary admin overlay. Capability registry, content, and audit stay empty until a separate owner grant. Hardware stays unavailable.</Body>
+            <Muted>{view.status}</Muted>
+            <Card
+              title="Owner grant ungranted"
+              meta={`capabilities: ${view.adminRosary?.capabilities?.length || 0} · content: ${view.adminRosary?.content?.length || 0} · audit: ${view.adminRosary?.audit?.length || 0} · hardware: false · live email: false`}
+            />
+            <PrimaryButton label="Reload admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse rosary module-admin grant" onPress={() => run(() => shell.refuseRosaryAdmin())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

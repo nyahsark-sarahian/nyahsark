@@ -78,15 +78,17 @@ export default function App() {
               <Card
                 key={item.request_id}
                 title={item.status}
-                meta={`${item.category_id || 'Request'} · ${item.summary}`}
-                onPress={() => run(() => shell.openNotices(item.request_id))}
-                accessibilityHint="Open request notices"
+                meta={`${item.category_id || 'Request'} · ${item.summary} · public directory: false`}
+                onPress={() => run(() => shell.openRequestDetail(item.request_id))}
+                accessibilityHint="Open assistance request"
               />
             ))}
             <PrimaryButton label="Refresh my requests" onPress={() => run(() => shell.openMine())} />
             <PrimaryButton label="New assistance request" onPress={() => setView({...shell.openRequest()})} />
             <PrimaryButton label="Minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
             <PrimaryButton label="Fail-closed routing queue" onPress={() => run(() => shell.openRoutingQueue())} />
+            <PrimaryButton label="Admin schedule" onPress={() => run(() => shell.openAdminSchedule())} />
+            <PrimaryButton label="Admin category policy" onPress={() => run(() => shell.openAdminConfig())} />
             <PrimaryButton label="Accessibility" onPress={() => run(() => shell.openAccessibility())} />
             <PrimaryButton label="Human triage" onPress={() => setView({...shell.openTriage()})} />
             <PrimaryButton label="Notification settings" onPress={() => run(() => shell.openSettings())} />
@@ -275,6 +277,7 @@ export default function App() {
             ))}
             <PrimaryButton label="Refresh queue" onPress={() => run(() => shell.openMinisterQueue())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Fail-closed routing queue" onPress={() => run(() => shell.openRoutingQueue())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Admin schedule" onPress={() => run(() => shell.openAdminSchedule())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
@@ -293,6 +296,77 @@ export default function App() {
             <PrimaryButton label="Reload routing queue" onPress={() => run(() => shell.openRoutingQueue())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse admin routing API" onPress={() => run(() => shell.refuseAdminRouting())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'request-detail' ? (
+          <>
+            <Body>Assistance request confirmation. No public directory. Notices stay queued.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selected?.request_id ? (
+              <Card
+                title={view.selected.status}
+                meta={`${view.selected.summary || ''} · contact: ${view.selected.preferred_contact || 'IN_APP'} · public directory: false · live email: false`}
+              />
+            ) : null}
+            {(view.selected?.assignments || []).map((item) => (
+              <Card
+                key={item.assignment_id}
+                title={`${item.responder_role || 'Minister'} · ${item.state}`}
+                meta={item.reason || 'Human assignment. No availability promise.'}
+                onPress={() => run(() => shell.openAssignment(item.assignment_id))}
+                accessibilityHint="Open assignment"
+              />
+            ))}
+            {(view.selected?.status_events || []).map((item) => (
+              <Card
+                key={item.event_id}
+                title={`${item.from_status} → ${item.to_status}`}
+                meta={item.note}
+                onPress={() => run(() => shell.openStatusEvent(item.event_id))}
+                accessibilityHint="Open recorded status event"
+              />
+            ))}
+            {(view.selected?.notices || []).map((item) => (
+              <Card
+                key={item.delivery_id}
+                title={`${item.channel} · ${item.delivery_state}`}
+                meta={item.safe_copy}
+                onPress={() => run(() => shell.openNotice(item.delivery_id))}
+                accessibilityHint="Open request notices"
+              />
+            ))}
+            {(view.selected?.appointments || []).map((item) => (
+              <Card
+                key={item.appointment_id}
+                title={`${item.state} · ${item.contact_mode}`}
+                meta="Tap to open appointment"
+                onPress={() => run(() => shell.openAppointment(item.appointment_id))}
+                accessibilityHint="Open appointment"
+              />
+            ))}
+            {view.selected?.request_id ? (
+              <PrimaryButton
+                label="Reload request"
+                onPress={() => run(() => shell.openRequestDetail(view.selected.request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selected?.request_id ? (
+              <PrimaryButton
+                label="Correct contact in-app"
+                onPress={() => run(() => shell.correctContact(view.selected.request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selected?.request_id ? (
+              <PrimaryButton
+                label="Open queued notices"
+                onPress={() => run(() => shell.openNotices(view.selected.request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}
@@ -717,8 +791,56 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Refuse module-admin category policy" onPress={() => run(() => shell.refuseAdminConfig())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Admin category policy" onPress={() => run(() => shell.openAdminConfig())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save queued notification settings" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload notification settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-schedule' ? (
+          <>
+            <Body>Scheduler overlay. Availability and conflicts stay empty until a module-admin grant. Full notes stay hidden. Live booking stays refused.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.adminSchedule?.availability || []).map((item) => (
+              <Card
+                key={item.slot_id || item.starts_at}
+                title={item.starts_at || 'Availability'}
+                meta="Full notes: false"
+              />
+            ))}
+            {(view.adminSchedule?.conflicts || []).map((item) => (
+              <Card
+                key={item.conflict_id || item.starts_at}
+                title={item.summary || 'Conflict'}
+                meta="Full notes: false"
+              />
+            ))}
+            <PrimaryButton label="Reload admin schedule" onPress={() => run(() => shell.openAdminSchedule())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse live scheduler booking" onPress={() => run(() => shell.refuseScheduleBook())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Back to minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-config' ? (
+          <>
+            <Body>Category versions and role eligibility stay inactive. Production activation requires a module-administrator grant.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.adminConfig?.category_versions || []).map((item) => (
+              <Card
+                key={item.version_id || item.label}
+                title={item.label || 'Category version'}
+                meta={`production active: ${String(Boolean(item.production_active))}`}
+              />
+            ))}
+            <Card
+              title="Production versions inactive"
+              meta={`module admin: ${String(Boolean(view.adminConfig?.module_admin_grant))} · rollback: ${view.adminConfig?.rollback_reference || 'none'} · live email: false`}
+            />
+            <PrimaryButton label="Reload admin category policy" onPress={() => run(() => shell.openAdminConfig())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse module-admin category policy" onPress={() => run(() => shell.refuseAdminConfig())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Notification settings" onPress={() => run(() => shell.openSettings())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}

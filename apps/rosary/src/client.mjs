@@ -234,6 +234,18 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     refuseOrganizationFinance() {
       return json('/api/rosary/organizations/finance-summary');
     },
+    getRosaryAdmin() {
+      return json('/api/rosary/admin');
+    },
+    refuseRosaryAdmin({requestId}) {
+      return json('/api/rosary/admin', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          module_admin_grant: true
+        })
+      });
+    },
     getSettings() {
       return json('/api/rosary/settings');
     },

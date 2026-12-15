@@ -2225,6 +2225,21 @@ async function handleRosary(DB, request, url, stores = {}) {
     });
     return json(await rosarySettingsBundle(DB, actor, stores.rosarySettingsStore?.get(actor.subject) || {}), 200);
   }
+  if (request.method === 'GET' && url.pathname === '/api/rosary/admin') {
+    memberActor(request);
+    return json({
+      capabilities: [],
+      content: [],
+      audit: [],
+      module_admin_grant: false,
+      live_email: false,
+      hardware: false
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/rosary/admin') {
+    memberActor(request);
+    throw new HttpError(400, 'Rosary admin requires a separate owner or module-administrator grant.');
+  }
   if (request.method === 'GET' && url.pathname === '/api/rosary/groups') {
     const actor = memberActor(request);
     const account = await getRosaryAccount(DB, actor.subject);
@@ -3306,6 +3321,22 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       shopping_grant: false
     });
   }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/admin') {
+    memberActor(request);
+    return json({
+      verification: [],
+      duty: [],
+      routing: [],
+      review: [],
+      module_admin_grant: false,
+      dispatch: false,
+      live_email: false
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/myworks/admin') {
+    memberActor(request);
+    throw new HttpError(400, 'MyWorks admin requires a separate grant. Verification, duty, and routing stay human.');
+  }
   if (request.method === 'POST' && url.pathname === '/api/myworks/clergy-profiles') {
     memberActor(request);
     throw new HttpError(400, 'Clergy profiles require a separate grant. Shopping never infers clergy access.');
@@ -3635,9 +3666,38 @@ async function handleParish(
       request_count: mine.items.length
     });
   }
+  if (request.method === 'GET' && url.pathname === '/api/parish-assistance/admin-config') {
+    memberActor(request);
+    return json({
+      category_versions: [],
+      role_eligibility: [],
+      production_active: false,
+      rollback_reference: null,
+      module_admin_grant: false,
+      live_email: false,
+      emergency: false
+    });
+  }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/admin-config') {
     memberActor(request);
     throw new HttpError(400, 'Category routing policy requires a module-administrator grant.');
+  }
+  if (request.method === 'GET' && url.pathname === '/api/parish-assistance/admin-schedule') {
+    memberActor(request);
+    return json({
+      availability: [],
+      conflicts: [],
+      bookings: [],
+      full_notes: false,
+      book: false,
+      live_email: false,
+      emergency: false,
+      module_admin_grant: false
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/admin-schedule') {
+    memberActor(request);
+    throw new HttpError(400, 'Live scheduler booking requires a module-administrator grant. Full notes stay hidden.');
   }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/preferences') {
     const actor = memberActor(request);
@@ -4165,6 +4225,7 @@ async function handleParish(
       appointments,
       preferred_contact: contact.preferred_contact || 'IN_APP',
       contact_corrected: contact.contact_corrected === true,
+      public_directory: false,
       live_email: false
     });
   }

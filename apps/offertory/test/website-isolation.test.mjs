@@ -469,6 +469,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /refuseMemorialCheckout/);
   assert.match(rosary, /Refuse organization finance/);
   assert.match(rosary, /refuseOrganizationFinance/);
+  assert.match(rosary, /Admin rosary/);
+  assert.match(rosary, /openRosaryAdmin/);
+  assert.match(rosary, /Refuse rosary module-admin grant/);
+  assert.match(rosary, /refuseRosaryAdmin/);
   assert.match(rosary, /Reload memorial handoff/);
   assert.match(rosary, /Account settings/);
   assert.match(rosary, /openSettings/);
@@ -601,6 +605,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /reviewQuestion/);
   assert.match(myworks, /Refuse clergy shopping grant/);
   assert.match(myworks, /refuseClergyProfile/);
+  assert.match(myworks, /Admin MyWorks/);
+  assert.match(myworks, /openMyworksAdmin/);
+  assert.match(myworks, /Refuse MyWorks module-admin grant/);
+  assert.match(myworks, /refuseMyworksAdmin/);
   assert.match(myworks, /Refuse website MyWorks opportunities/);
   assert.match(myworks, /refuseWebsiteOpportunities/);
   assert.match(myworks, /FamilyTies media overlay/);
@@ -683,6 +691,14 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Mark request completed/);
   assert.match(parish, /requestCompleted/);
   assert.match(parish, /Open request notices/);
+  assert.match(parish, /openRequestDetail/);
+  assert.match(parish, /Open assistance request/);
+  assert.match(parish, /Admin schedule/);
+  assert.match(parish, /openAdminSchedule/);
+  assert.match(parish, /Refuse live scheduler booking/);
+  assert.match(parish, /refuseScheduleBook/);
+  assert.match(parish, /Admin category policy/);
+  assert.match(parish, /openAdminConfig/);
   assert.match(parish, /Confirm proposed appointment/);
   assert.match(parish, /Select appointment contact/);
   assert.match(parish, /Select assistance category/);

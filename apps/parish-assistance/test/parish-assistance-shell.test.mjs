@@ -72,10 +72,21 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     shell.setNotes('Homebound Communion when a minister is available.');
     const submitted = await shell.submitRequest();
     assert.equal(submitted.phase, 'success');
-    assert.equal(submitted.route, 'notices');
+    assert.equal(submitted.route, 'request-detail');
     assert.equal(submitted.selected.request_id, submitted.requests[0].request_id);
     assert.equal(submitted.requests[0].status, 'SUBMITTED');
+    assert.equal(submitted.selected.public_directory, false);
+    assert.equal(submitted.live_email, false);
+    const emptyDetail = await shell.openRequestDetail('');
+    assert.equal(emptyDetail.route, 'request-detail');
+    assert.equal(emptyDetail.phase, 'empty');
+    assert.match(emptyDetail.emptyLabel, /request first/i);
+    const detail = await shell.openRequestDetail(submitted.selected.request_id);
+    assert.equal(detail.route, 'request-detail');
+    assert.equal(detail.phase, 'success');
+    assert.equal(detail.selected.public_directory, false);
     const corrected = await shell.correctContact(submitted.selected.request_id);
+    assert.equal(corrected.route, 'request-detail');
     assert.equal(corrected.selected.preferred_contact, 'IN_APP');
     assert.equal(corrected.selected.contact_corrected, true);
     assert.equal(corrected.selected.live_email, false);
@@ -458,6 +469,63 @@ test('Parish assistance appointment screen shows loading then empty', async () =
   assert.match(done.emptyLabel, /appointment first/i);
 });
 
+test('Parish assistance request-detail screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getRequest() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openRequestDetail('request-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'request-detail');
+  pending.resolve({request_id: '', notices: [], live_email: false, public_directory: false, emergency: false, aid_promised: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /request first/i);
+});
+
+test('Parish assistance admin-schedule screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getAdminSchedule() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAdminSchedule();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-schedule');
+  pending.resolve({availability: [], conflicts: [], bookings: [], full_notes: false, book: false, live_email: false, module_admin_grant: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /scheduler availability/i);
+});
+
+test('Parish assistance admin-config screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getAdminConfig() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAdminConfig();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-config');
+  pending.resolve({category_versions: [], role_eligibility: [], production_active: false, module_admin_grant: false, live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /production category version/i);
+});
+
 test('Parish assistance notices screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});
@@ -527,7 +595,23 @@ test('Parish assistance settings load queued notification preferences', async ()
     assert.match(saved.status, /IN_APP_QUEUED/);
     const adminConfig = await shell.refuseAdminConfig();
     assert.equal(adminConfig.phase, 'error');
+    assert.equal(adminConfig.route, 'admin-config');
     assert.match(adminConfig.error, /module-administrator/i);
+    const inspectedConfig = await shell.openAdminConfig();
+    assert.equal(inspectedConfig.route, 'admin-config');
+    assert.equal(inspectedConfig.phase, 'empty');
+    assert.equal(inspectedConfig.adminConfig.production_active, false);
+    assert.equal(inspectedConfig.adminConfig.module_admin_grant, false);
+    assert.equal(inspectedConfig.adminConfig.live_email, false);
+    const schedule = await shell.openAdminSchedule();
+    assert.equal(schedule.route, 'admin-schedule');
+    assert.equal(schedule.phase, 'empty');
+    assert.equal(schedule.adminSchedule.full_notes, false);
+    assert.equal(schedule.adminSchedule.book, false);
+    assert.equal(schedule.adminSchedule.live_email, false);
+    const booked = await shell.refuseScheduleBook();
+    assert.equal(booked.phase, 'error');
+    assert.match(booked.error, /scheduler booking/i);
   } finally {
     api.close();
   }

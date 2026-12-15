@@ -459,6 +459,15 @@ test('MyWorks events list published parish activities', async () => {
     const clergyRefused = await shell.refuseClergyProfile();
     assert.equal(clergyRefused.phase, 'error');
     assert.match(clergyRefused.error, /separate grant/i);
+    const admin = await shell.openMyworksAdmin();
+    assert.equal(admin.route, 'admin-myworks');
+    assert.equal(admin.phase, 'empty');
+    assert.equal(admin.adminMyworks.module_admin_grant, false);
+    assert.equal(admin.adminMyworks.dispatch, false);
+    assert.equal(admin.adminMyworks.live_email, false);
+    const refusedAdmin = await shell.refuseMyworksAdmin();
+    assert.equal(refusedAdmin.phase, 'error');
+    assert.match(refusedAdmin.error, /separate grant/i);
     const savedSettings = await shell.saveSettings();
     assert.equal(savedSettings.settings.preferred_language, 'en');
     assert.equal(savedSettings.settings.privacy_level, 'PRIVATE');
@@ -825,6 +834,25 @@ test('MyWorks event screen shows loading then empty', async () => {
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /parish activity first/i);
+});
+
+test('MyWorks admin screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getMyworksAdmin() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openMyworksAdmin();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-myworks');
+  pending.resolve({verification: [], duty: [], routing: [], review: [], module_admin_grant: false, dispatch: false, live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /separate grant/i);
 });
 
 test('MyWorks settings screen shows loading then empty', async () => {

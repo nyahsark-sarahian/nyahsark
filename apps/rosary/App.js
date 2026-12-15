@@ -165,6 +165,13 @@ export default function App() {
                 onPress={() => setView({...shell.checkpointOffline()})}
               />
             ) : null}
+            {view.prayer?.session_id && view.offlineCheckpoint ? (
+              <PrimaryButton
+                label="Reconcile offline checkpoint"
+                onPress={() => run(() => shell.reconcileOffline())}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshAccount())} />
           </>
         ) : null}

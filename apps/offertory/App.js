@@ -509,7 +509,14 @@ export default function App() {
             {view.selectedPlan ? (
               <Card
                 title={`${view.selectedPlan.cadence} · ${(view.selectedPlan.amount_cents / 100).toFixed(2)}`}
-                meta={`${view.selectedPlan.status} · scheduled charge: ${String(Boolean(view.selectedPlan.scheduled_charge_enabled))} · charged: false`}
+                meta={`${view.selectedPlan.status} · last payment: ${view.selectedPlan.last_payment_status || 'none'} · extra charged: false · scheduled charge: ${String(Boolean(view.selectedPlan.scheduled_charge_enabled))} · charged: false`}
+              />
+            ) : null}
+            {view.selectedPlan?.plan_id ? (
+              <PrimaryButton
+                label="Record failed payment"
+                onPress={() => run(() => shell.recordFailedPayment(view.selectedPlan.plan_id))}
+                disabled={view.phase === 'loading'}
               />
             ) : null}
             {view.selectedPlan?.status === 'ACTIVE' ? (
@@ -646,6 +653,13 @@ export default function App() {
               <PrimaryButton
                 label="Reload statement"
                 onPress={() => run(() => shell.openStatement(view.statement.donor_reference))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.statement?.donor_reference ? (
+              <PrimaryButton
+                label="Download private statement"
+                onPress={() => run(() => shell.downloadStatement(view.statement.donor_reference))}
                 disabled={view.phase === 'loading'}
               />
             ) : null}
@@ -796,7 +810,7 @@ export default function App() {
             {view.preferences ? (
               <Card
                 title={view.preferences.parish_name || 'No home parish'}
-                meta={`Privacy: ${view.preferences.privacy_visibility} · canonical: false · live email: false`}
+                meta={`Privacy: ${view.preferences.privacy_visibility} · channel: ${view.preferences.notification_channel || 'IN_APP'} · anonymity: ${String(view.preferences.anonymity !== false)} · canonical: false · live email: false`}
               />
             ) : null}
             <PrimaryButton label="Save PRIVATE preferences" onPress={() => run(() => shell.savePreferences())} disabled={view.phase === 'loading'} />

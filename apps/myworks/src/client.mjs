@@ -108,6 +108,17 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     getTestimony(testimonyId) {
       return json(`/api/myworks/testimonies/${encodeURIComponent(testimonyId)}`);
     },
+    withdrawTestimony({requestId, testimonyId}) {
+      return json(`/api/myworks/testimonies/${encodeURIComponent(testimonyId)}/withdraw`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          published: false,
+          dispatch: false,
+          live_email: false
+        })
+      });
+    },
     listEvents() {
       return json('/api/myworks/events');
     },

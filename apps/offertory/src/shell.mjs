@@ -10,7 +10,7 @@ const PASTORAL_CATEGORY = {
 };
 
 function rejectCharged(payload) {
-  if (payload?.charged || payload?.payment_attempted || payload?.hosted_charge || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled || payload?.money_held || payload?.parish_facing_name) {
+  if (payload?.charged || payload?.payment_attempted || payload?.hosted_charge || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled || payload?.money_held || payload?.parish_facing_name || payload?.charged_extra) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return payload;
@@ -879,6 +879,26 @@ export function createOffertoryShell({client, session} = {}) {
         status = statement.disclaimer || 'Recorded intents only. Not a payment receipt.';
       });
     },
+    async downloadStatement(reference) {
+      return run(async () => {
+        route = 'statement';
+        const value = reference == null
+          ? String(confirmation?.donor_reference || statement?.donor_reference || intents[0]?.donor_reference || '').trim()
+          : String(reference || '').trim();
+        if (!value) throw new Error('Record a give-intent to see this statement.');
+        statement = rejectCharged(await client.downloadStatement({
+          requestId: newRequestId('ofr'),
+          reference: value,
+          year: 2026
+        }));
+        if (statement.is_payment_receipt || statement.is_tax_substantiation || statement.live_email) {
+          throw new Error('Offertory app refused a payment receipt or tax substantiation.');
+        }
+        route = 'statement';
+        phase = statement.empty || !statement.intent_count ? 'empty' : 'success';
+        status = 'Private statement downloaded on this phone. Not a tax claim. No live email.';
+      });
+    },
     async clearHomeParish() {
       return run(async () => {
         await client.clearHomeParish({requestId: newRequestId('ofr')});
@@ -926,6 +946,19 @@ export function createOffertoryShell({client, session} = {}) {
           effectiveFrom
         }));
         await refreshPlanList(planId, 'Plan resumed. Scheduled charge stays disabled.');
+      });
+    },
+    async recordFailedPayment(planId) {
+      return run(async () => {
+        const value = planId == null
+          ? String(selectedPlan?.plan_id || '').trim()
+          : String(planId || '').trim();
+        if (!value) throw new Error('Choose a recorded plan first.');
+        rejectCharged(await client.recordFailedPayment({
+          requestId: newRequestId('ofr'),
+          planId: value
+        }));
+        await refreshPlanList(value, 'Last provider payment failed. Nothing extra was charged.');
       });
     },
     async changePlanAmount(planId, expectedVersion, amountCents) {
@@ -1271,12 +1304,13 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           parishId
         });
+        rejectCharged(await client.savePreferences({requestId: newRequestId('ofr')}));
         preferences = rejectPublicHomeParish(rejectCharged(await client.getPreferences()));
         homeParish = rejectPublicHomeParish(await client.getHomeParish());
         if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');
         route = 'preferences';
         phase = preferences.home_parish_id ? 'success' : 'empty';
-        status = 'Privacy stays PRIVATE. Home parish is a preference, not canonical registration. No live email.';
+        status = 'Privacy stays PRIVATE. Channel stays IN_APP. Anonymity on. No live email.';
       });
     },
     async revokePreferences() {

@@ -243,6 +243,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selected?.request_id ? (
+              <PrimaryButton
+                label="Correct contact in-app"
+                onPress={() => run(() => shell.correctContact(view.selected.request_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             {accepted && !requestCompleted && !requestCancelled ? (
               <>
                 <Body>Appointment contact</Body>

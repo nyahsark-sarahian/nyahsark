@@ -1114,8 +1114,33 @@ export function createMyWorksShell({
         route = 'testimony';
         phase = selectedTestimony?.testimony_id ? 'success' : 'empty';
         status = selectedTestimony?.testimony_id
-          ? 'Published lay testimony. Not dispatched.'
+          ? (selectedTestimony.withdrawn
+            ? 'Testimony withdrawn for this account. Not dispatched.'
+            : 'Published lay testimony. Not dispatched.')
           : 'Choose a published testimony first.';
+      });
+    },
+    async withdrawTestimony(testimonyId) {
+      return run(async () => {
+        route = 'testimony';
+        const value = testimonyId == null
+          ? String(selectedTestimony?.testimony_id || '').trim()
+          : String(testimonyId || '').trim();
+        if (!value) throw new Error('Choose a published testimony first.');
+        const withdrawn = await client.withdrawTestimony({
+          requestId: newRequestId('myw'),
+          testimonyId: value
+        });
+        if (withdrawn.dispatch || withdrawn.live_email || withdrawn.published) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        selectedTestimony = await client.getTestimony(value);
+        if (selectedTestimony.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        const payload = await client.searchTestimonies(String(testimonyQuery || '').trim() || 'mercy');
+        testimonies = Array.isArray(payload.items) ? payload.items : [];
+        route = 'testimony';
+        phase = 'success';
+        status = 'Testimony withdrawn for this account. Not dispatched.';
       });
     },
     async openEvents() {

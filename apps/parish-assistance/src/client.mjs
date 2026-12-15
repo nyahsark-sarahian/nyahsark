@@ -99,6 +99,16 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     getRequest(id) {
       return json(`/api/parish-assistance/requests/${encodeURIComponent(id)}`);
     },
+    correctContact({requestId, assistanceRequestId}) {
+      return json(`/api/parish-assistance/requests/${encodeURIComponent(assistanceRequestId)}/contact`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          preferred_contact: 'IN_APP',
+          live_email: false
+        })
+      });
+    },
     listAccessibility(parishId) {
       const suffix = parishId ? `?parish_id=${encodeURIComponent(parishId)}` : '';
       return json(`/api/parish-assistance/accessibility${suffix}`);

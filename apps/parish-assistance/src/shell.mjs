@@ -314,6 +314,28 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Request cancelled. Notices stay queued. No live email.';
       });
     },
+    async correctContact(assistanceRequestId) {
+      return run(async () => {
+        const value = assistanceRequestId == null
+          ? String(selected?.request_id || '').trim()
+          : String(assistanceRequestId || '').trim();
+        if (!value) throw new Error('Open a request first.');
+        const corrected = await client.correctContact({
+          requestId: newRequestId('pas'),
+          assistanceRequestId: value
+        });
+        if (corrected.live_email || corrected.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        selected = await client.getRequest(value);
+        if (selected.live_email || selected.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        route = 'notices';
+        phase = 'success';
+        status = 'Contact corrected in-app. No live email.';
+      });
+    },
     async openMine() {
       return run(async () => {
         const mine = await client.listMine();

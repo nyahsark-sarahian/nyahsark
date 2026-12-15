@@ -68,6 +68,10 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(submitted.route, 'notices');
     assert.equal(submitted.selected.request_id, submitted.requests[0].request_id);
     assert.equal(submitted.requests[0].status, 'SUBMITTED');
+    const corrected = await shell.correctContact(submitted.selected.request_id);
+    assert.equal(corrected.selected.preferred_contact, 'IN_APP');
+    assert.equal(corrected.selected.contact_corrected, true);
+    assert.equal(corrected.selected.live_email, false);
     const emptyQueueBeforeAssign = await shell.openMinisterQueue();
     assert.ok(emptyQueueBeforeAssign.queue.open_requests.length >= 1);
     const queuedDetail = await shell.openQueueRequest(emptyQueueBeforeAssign.queue.open_requests[0].request_id);

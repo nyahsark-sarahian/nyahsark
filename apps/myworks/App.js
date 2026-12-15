@@ -687,6 +687,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedTestimony?.testimony_id && !view.selectedTestimony?.withdrawn ? (
+              <PrimaryButton
+                label="Withdraw this testimony"
+                onPress={() => run(() => shell.withdrawTestimony(view.selectedTestimony.testimony_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All testimonies" onPress={() => run(() => shell.openTestimonies())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>

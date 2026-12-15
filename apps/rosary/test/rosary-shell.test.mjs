@@ -539,6 +539,10 @@ test('Rosary phone preview and offline checkpoint stay local and hardware-off', 
     assert.equal(checkpoint.offlineCheckpoint, true);
     assert.equal(checkpoint.prayer.illuminated, false);
     assert.equal(checkpoint.live_email, false);
+    const reconciled = await shell.reconcileOffline();
+    assert.equal(reconciled.prayer.reconciled_offline, true);
+    assert.equal(reconciled.prayer.hardware, false);
+    assert.equal(reconciled.prayer.illuminated, false);
   } finally {
     api.close();
   }

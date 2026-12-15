@@ -81,6 +81,12 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(testimonyDetail.route, 'testimony');
     assert.equal(testimonyDetail.selectedTestimony.public_slug, 'local-sandbox-mercy-story');
     assert.equal(testimonyDetail.dispatch, false);
+    const withdrawn = await shell.withdrawTestimony(story.testimony_id);
+    assert.equal(withdrawn.selectedTestimony.withdrawn, true);
+    assert.equal(withdrawn.selectedTestimony.published, false);
+    assert.equal(withdrawn.dispatch, false);
+    const afterWithdraw = await shell.openTestimonies();
+    assert.equal(afterWithdraw.testimonies.some((item) => item.testimony_id === story.testimony_id), false);
     const emptyTestimonyDetail = await shell.openTestimony('');
     assert.equal(emptyTestimonyDetail.route, 'testimony');
     assert.equal(emptyTestimonyDetail.phase, 'empty');

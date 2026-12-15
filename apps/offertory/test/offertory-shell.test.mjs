@@ -171,6 +171,10 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(statement.statement.is_payment_receipt, false);
     assert.equal(statement.statement.is_tax_substantiation, false);
     assert.ok(statement.statement.intent_count >= 1);
+    const downloaded = await shell.downloadStatement();
+    assert.equal(downloaded.statement.downloaded, true);
+    assert.equal(downloaded.statement.is_tax_substantiation, false);
+    assert.equal(downloaded.statement.live_email, false);
     const emptyStatement = await shell.openStatement('');
     assert.equal(emptyStatement.route, 'statement');
     assert.equal(emptyStatement.phase, 'empty');
@@ -295,6 +299,9 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     const savedPrefs = await shell.savePreferences();
     assert.equal(savedPrefs.route, 'preferences');
     assert.equal(savedPrefs.preferences.privacy_visibility, 'PRIVATE');
+    assert.equal(savedPrefs.preferences.notification_channel, 'IN_APP');
+    assert.equal(savedPrefs.preferences.anonymity, true);
+    assert.equal(savedPrefs.preferences.live_email, false);
     assert.ok(savedPrefs.preferences.home_parish_id);
     const revoked = await shell.revokePreferences();
     assert.equal(revoked.route, 'preferences');
@@ -383,6 +390,10 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     const resumed = await shell.resumePlan(paused.plans[0].plan_id, paused.plans[0].version);
     assert.equal(resumed.plans[0].status, 'ACTIVE');
     assert.equal(resumed.plans[0].scheduled_charge_enabled, false);
+    const failedPayment = await shell.recordFailedPayment(resumed.selectedPlan.plan_id);
+    assert.equal(failedPayment.selectedPlan.last_payment_status, 'FAILED');
+    assert.equal(failedPayment.selectedPlan.charged_extra, false);
+    assert.equal(failedPayment.selectedPlan.scheduled_charge_enabled, false);
     shell.setAmountText('40.00');
     const changed = await shell.changeFirstPlanAmount();
     assert.equal(changed.plans[0].amount_cents, 4000);

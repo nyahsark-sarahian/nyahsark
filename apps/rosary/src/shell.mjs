@@ -1189,6 +1189,30 @@ export function createRosaryShell({session, client} = {}) {
       status = 'Offline checkpoint saved on this phone. No hardware. Nothing was emailed.';
       return view();
     },
+    async reconcileOffline() {
+      return run(async () => {
+        if (!prayer?.session_id) throw new Error('Start a prayer session first.');
+        route = 'pray';
+        const reconciled = await client.reconcilePrayer({
+          requestId: newRequestId('ros'),
+          sessionId: prayer.session_id
+        });
+        if (reconciled.hardware || reconciled.illuminated || reconciled.live_email) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        prayer = {
+          ...prayer,
+          ...reconciled,
+          offline_checkpoint: true,
+          reconciled_offline: true,
+          hardware: false,
+          illuminated: false
+        };
+        route = 'pray';
+        phase = 'success';
+        status = 'Offline checkpoint reconciled. No hardware. Nothing was emailed.';
+      });
+    },
     openPhonePreview() {
       route = 'phone-preview';
       phase = 'success';

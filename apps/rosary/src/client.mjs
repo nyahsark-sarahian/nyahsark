@@ -40,6 +40,17 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     getPrayer(sessionId) {
       return json(`/api/rosary/prayer-sessions/${encodeURIComponent(sessionId)}`);
     },
+    reconcilePrayer({requestId, sessionId}) {
+      return json(`/api/rosary/prayer-sessions/${encodeURIComponent(sessionId)}/reconcile`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        })
+      });
+    },
     getReminders() {
       return json('/api/rosary/reminders');
     },

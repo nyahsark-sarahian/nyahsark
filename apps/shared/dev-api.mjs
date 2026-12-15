@@ -464,21 +464,39 @@ export async function createLocalNativeApi() {
   const rosaryDeviceNoticeStore = new Map();
   const offertoryPostSubscribeStore = new Map();
   const offertoryEarmarkStore = new Map();
+  const offertoryStatementDownloadStore = new Map();
+  const offertoryPreferenceStore = new Map();
+  const offertoryPlanFailureStore = new Map();
+  const rosaryReconcileStore = new Map();
+  const myworksTestimonyWithdrawStore = new Map();
+  const parishContactStore = new Map();
 
   async function handle(request) {
     const url = new URL(request.url);
     try {
       if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
-      const offertory = await handleOffertory(DB, request, url, {offertoryPostSubscribeStore, offertoryEarmarkStore});
+      const offertory = await handleOffertory(DB, request, url, {
+        offertoryPostSubscribeStore,
+        offertoryEarmarkStore,
+        offertoryStatementDownloadStore,
+        offertoryPreferenceStore,
+        offertoryPlanFailureStore
+      });
       if (offertory) return offertory;
-      const rosary = await handleRosary(DB, request, url, {rosaryInviteStore, rosarySettingsStore, rosaryDeviceNoticeStore});
+      const rosary = await handleRosary(DB, request, url, {
+        rosaryInviteStore,
+        rosarySettingsStore,
+        rosaryDeviceNoticeStore,
+        rosaryReconcileStore
+      });
       if (rosary) return rosary;
       const myworks = await handleMyWorks(DB, request, url, {
         myworksSettingsStore,
-        myworksEventSubscribeStore
+        myworksEventSubscribeStore,
+        myworksTestimonyWithdrawStore
       });
       if (myworks) return myworks;
-      const parish = await handleParish(DB, request, url, seedData, parishPreferenceStore);
+      const parish = await handleParish(DB, request, url, seedData, parishPreferenceStore, parishContactStore);
       if (parish) return parish;
       throw new HttpError(404, 'Not found');
     } catch (error) {
@@ -1026,7 +1044,37 @@ async function handleOffertory(DB, request, url, stores = {}) {
       payment_attempted: false,
       payment_method_attached: false,
       scheduled_charge_enabled: false,
+      last_payment_status: stores.offertoryPlanFailureStore?.get(row.id)?.last_payment_status || null,
+      charged_extra: false,
       faith_scope: 'CATHOLIC'
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const planFailed = /^\/api\/offertory\/recurring-plans\/([^/]+)\/failed-payment$/.exec(url.pathname);
+  if (request.method === 'POST' && planFailed) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.charged || body.charged_extra || body.scheduled_charge_enabled || body.live_email) {
+      throw new HttpError(400, 'Failed payment cannot charge extra');
+    }
+    const planId = decodeURIComponent(planFailed[1]);
+    const row = await DB.prepare(
+      `SELECT id FROM offertory_recurring_plans WHERE id=? AND donor_subject=?`
+    ).bind(planId, actor.subject).first();
+    if (!row) throw new HttpError(404, 'Recurring plan not found');
+    stores.offertoryPlanFailureStore?.set(planId, {
+      last_payment_status: 'FAILED',
+      charged_extra: false
+    });
+    const listed = await listOffertoryRecurringPlans(DB, actor.subject);
+    const current = (listed.items || []).find((item) => item.plan_id === planId) || {};
+    return json({
+      ...current,
+      plan_id: planId,
+      charged: false,
+      payment_attempted: false,
+      scheduled_charge_enabled: false,
+      last_payment_status: 'FAILED',
+      charged_extra: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/recurring-plans') {
@@ -1120,16 +1168,51 @@ async function handleOffertory(DB, request, url, stores = {}) {
       'X-Offertory-Scope': 'CATHOLIC'
     });
   }
+  const statementDownload = /^\/api\/offertory\/statements\/([^/]+)\/download$/.exec(url.pathname);
+  if (request.method === 'POST' && statementDownload) {
+    memberActor(request);
+    const body = await readObject(request);
+    if (body.live_email || body.email_sent || body.is_tax_substantiation || body.is_payment_receipt) {
+      throw new HttpError(400, 'Statement download cannot email or claim tax substantiation');
+    }
+    const reference = decodeURIComponent(statementDownload[1]);
+    stores.offertoryStatementDownloadStore?.set(reference, {downloaded: true});
+    const year = Number(body.year || 2026);
+    let payload = {empty: true, charged: false, is_payment_receipt: false, is_tax_substantiation: false, items: []};
+    try {
+      payload = await getAnnualContributionStatement(DB, reference, year);
+    } catch (error) {
+      if (error.status !== 404) throw error;
+    }
+    return json({
+      ...payload,
+      downloaded: true,
+      is_payment_receipt: false,
+      is_tax_substantiation: false,
+      email_sent: false,
+      live_email: false,
+      charged: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
   const statementMatch = /^\/api\/offertory\/statements\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && statementMatch) {
     const year = Number(url.searchParams.get('year') || 2026);
+    const reference = decodeURIComponent(statementMatch[1]);
     try {
-      return json(await getAnnualContributionStatement(DB, decodeURIComponent(statementMatch[1]), year), 200, {
+      const payload = await getAnnualContributionStatement(DB, reference, year);
+      return json({
+        ...payload,
+        downloaded: stores.offertoryStatementDownloadStore?.get(reference)?.downloaded === true,
+        is_payment_receipt: false,
+        is_tax_substantiation: false,
+        email_sent: false,
+        live_email: false
+      }, 200, {
         'X-Offertory-Scope': 'CATHOLIC'
       });
     } catch (error) {
       if (error.status === 404) {
-        return json({empty: true, charged: false, is_payment_receipt: false, is_tax_substantiation: false, items: []}, 200);
+        return json({empty: true, charged: false, is_payment_receipt: false, is_tax_substantiation: false, downloaded: false, items: []}, 200);
       }
       throw error;
     }
@@ -1137,10 +1220,33 @@ async function handleOffertory(DB, request, url, stores = {}) {
   if (request.method === 'GET' && url.pathname === '/api/offertory/preferences') {
     const actor = memberActor(request);
     const prefs = await getOffertoryHomeParish(DB, actor.subject);
+    const overlay = stores.offertoryPreferenceStore?.get(actor.subject) || {};
+    return json({
+      ...prefs,
+      live_email: false,
+      notification_channel: overlay.notification_channel || 'IN_APP',
+      anonymity: overlay.anonymity !== false,
+      grants_staff_access: false,
+      canonical_registration: false,
+      charged: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/preferences') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.live_email || body.notification_channel === 'EMAIL' || body.channel === 'EMAIL') {
+      throw new HttpError(400, 'Offertory preferences refuse live email');
+    }
+    stores.offertoryPreferenceStore?.set(actor.subject, {
+      notification_channel: 'IN_APP',
+      anonymity: true
+    });
+    const prefs = await getOffertoryHomeParish(DB, actor.subject);
     return json({
       ...prefs,
       live_email: false,
       notification_channel: 'IN_APP',
+      anonymity: true,
       grants_staff_access: false,
       canonical_registration: false,
       charged: false
@@ -1371,6 +1477,36 @@ async function handleRosary(DB, request, url, stores = {}) {
       illuminated: false,
       hardware: false,
       offline_checkpoint: Number(row.offline_checkpoint) === 1,
+      reconciled_offline: stores.rosaryReconcileStore?.get(row.id)?.reconciled === true,
+      content_version: Number(row.content_version)
+    });
+  }
+  const reconcile = /^\/api\/rosary\/prayer-sessions\/([^/]+)\/reconcile$/.exec(url.pathname);
+  if (request.method === 'POST' && reconcile) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const sessionId = decodeURIComponent(reconcile[1]);
+    const body = await readObject(request);
+    if (body.hardware || body.illuminated || body.live_email) {
+      throw new HttpError(400, 'Rosary app refused a hardware lighting claim.');
+    }
+    const row = await DB.prepare(
+      `SELECT id,account_id,mystery_set,status,bead_index,illuminated,offline_checkpoint,content_version
+       FROM rosary_prayer_sessions WHERE id=? AND account_id=?`
+    ).bind(sessionId, account.account_id).first();
+    if (!row) throw new HttpError(404, 'Prayer session not found');
+    stores.rosaryReconcileStore?.set(sessionId, {reconciled: true});
+    return json({
+      session_id: row.id,
+      account_id: row.account_id,
+      mystery_set: row.mystery_set,
+      status: row.status,
+      bead_index: Number(row.bead_index),
+      illuminated: false,
+      hardware: false,
+      offline_checkpoint: true,
+      reconciled_offline: true,
+      live_email: false,
       content_version: Number(row.content_version)
     });
   }
@@ -2138,8 +2274,19 @@ async function handleMyWorks(DB, request, url, stores = {}) {
     return json(await getPublicMyWorksChurch(DB, decodeURIComponent(churchMatch[1])));
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/testimonies') {
+    const actor = memberActor(request);
     const query = url.searchParams.get('q') || 'mercy';
-    return json(await searchMyWorksTestimonies(DB, query));
+    const listed = await searchMyWorksTestimonies(DB, query);
+    const withdrawn = stores.myworksTestimonyWithdrawStore?.get(actor.subject) || new Set();
+    return json({
+      ...listed,
+      items: (listed.items || []).filter((item) => !withdrawn.has(item.testimony_id)).map((item) => ({
+        ...item,
+        withdrawn: false,
+        dispatch: false
+      })),
+      dispatch: false
+    });
   }
   if (request.method === 'POST' && url.pathname === '/api/myworks/requests') {
     const actor = memberActor(request);
@@ -2584,14 +2731,22 @@ async function handleMyWorks(DB, request, url, stores = {}) {
     if (!row) throw new HttpError(404, 'Theological question not found');
     return json(overlayQuestion(row));
   }
-  const testimonyGet = /^\/api\/myworks\/testimonies\/([^/]+)$/.exec(url.pathname);
-  if (request.method === 'GET' && testimonyGet) {
-    memberActor(request);
+  const testimonyWithdraw = /^\/api\/myworks\/testimonies\/([^/]+)\/withdraw$/.exec(url.pathname);
+  if (request.method === 'POST' && testimonyWithdraw) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.dispatch || body.live_email || body.published === true) {
+      throw new HttpError(400, 'MyWorks app refused a dispatch promise.');
+    }
+    const testimonyId = decodeURIComponent(testimonyWithdraw[1]);
     const row = await DB.prepare(
       `SELECT id,public_slug,title,subject_tags,speaker_role,media_ref FROM myworks_testimonies
        WHERE id=? AND status='PUBLISHED' AND faith_scope='CATHOLIC'`
-    ).bind(decodeURIComponent(testimonyGet[1])).first();
+    ).bind(testimonyId).first();
     if (!row) throw new HttpError(404, 'Testimony not found');
+    const withdrawn = stores.myworksTestimonyWithdrawStore?.get(actor.subject) || new Set();
+    withdrawn.add(testimonyId);
+    stores.myworksTestimonyWithdrawStore?.set(actor.subject, withdrawn);
     return json({
       testimony_id: row.id,
       public_slug: row.public_slug,
@@ -2599,13 +2754,38 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       subject_tags: typeof row.subject_tags === 'string' ? JSON.parse(row.subject_tags) : row.subject_tags,
       speaker_role: row.speaker_role,
       media_ref: row.media_ref,
+      withdrawn: true,
+      published: false,
+      dispatch: false,
+      live_email: false
+    });
+  }
+  const testimonyGet = /^\/api\/myworks\/testimonies\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && testimonyGet) {
+    const actor = memberActor(request);
+    const row = await DB.prepare(
+      `SELECT id,public_slug,title,subject_tags,speaker_role,media_ref FROM myworks_testimonies
+       WHERE id=? AND status='PUBLISHED' AND faith_scope='CATHOLIC'`
+    ).bind(decodeURIComponent(testimonyGet[1])).first();
+    if (!row) throw new HttpError(404, 'Testimony not found');
+    const withdrawn = stores.myworksTestimonyWithdrawStore?.get(actor.subject) || new Set();
+    const isWithdrawn = withdrawn.has(row.id);
+    return json({
+      testimony_id: row.id,
+      public_slug: row.public_slug,
+      title: row.title,
+      subject_tags: typeof row.subject_tags === 'string' ? JSON.parse(row.subject_tags) : row.subject_tags,
+      speaker_role: row.speaker_role,
+      media_ref: row.media_ref,
+      withdrawn: isWithdrawn,
+      published: !isWithdrawn,
       dispatch: false
     });
   }
   return null;
 }
 
-async function handleParish(DB, request, url, seedData, parishPreferenceStore = new Map()) {
+async function handleParish(DB, request, url, seedData, parishPreferenceStore = new Map(), parishContactStore = new Map()) {
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/categories') {
     const listed = await listParishServiceCategories(DB);
     return json({
@@ -3060,6 +3240,31 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
     memberActor(request);
     return json(await getAccessibleMedia(DB, decodeURIComponent(accessibleMediaMatch[1])));
   }
+  const requestContact = /^\/api\/parish-assistance\/requests\/([^/]+)\/contact$/.exec(url.pathname);
+  if (request.method === 'POST' && requestContact) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.live_email || body.channel === 'EMAIL' || body.aid_promised) {
+      throw new HttpError(400, 'Live email, emergency dispatch, and SENT delivery are refused.');
+    }
+    const id = decodeURIComponent(requestContact[1]);
+    const record = await getParishAssistanceRequest(DB, id, LOCAL_OWNER);
+    if (actor.subject !== record.requester_subject && actor.subject !== LOCAL_OWNER.subject) {
+      throw new HttpError(403, 'Parish assistance request authorization required');
+    }
+    parishContactStore.set(id, {
+      preferred_contact: 'IN_APP',
+      contact_corrected: true,
+      live_email: false
+    });
+    return json({
+      ...record,
+      preferred_contact: 'IN_APP',
+      contact_corrected: true,
+      live_email: false,
+      aid_promised: false
+    });
+  }
   const requestMatch = /^\/api\/parish-assistance\/requests\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && requestMatch) {
     const actor = memberActor(request);
@@ -3073,12 +3278,15 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
     const notices = await listParishNotificationDeliveries(DB, id, LOCAL_OWNER);
     const statusEvents = await listParishRequestStatusEvents(DB, id, LOCAL_OWNER);
     const appointments = await listAppointmentsForRequest(DB, id);
+    const contact = parishContactStore.get(id) || {};
     return json({
       ...record,
       assignments: assignments.items,
       notices: notices.items,
       status_events: statusEvents.items || statusEvents.events || [],
       appointments,
+      preferred_contact: contact.preferred_contact || 'IN_APP',
+      contact_corrected: contact.contact_corrected === true,
       live_email: false
     });
   }

@@ -195,8 +195,40 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     getStatement(reference, year = 2026) {
       return json(`/api/offertory/statements/${encodeURIComponent(reference)}?year=${encodeURIComponent(String(year))}`);
     },
+    downloadStatement({requestId, reference, year = 2026}) {
+      return json(`/api/offertory/statements/${encodeURIComponent(reference)}/download`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          year,
+          live_email: false,
+          is_tax_substantiation: false
+        })
+      });
+    },
     getPreferences() {
       return json('/api/offertory/preferences');
+    },
+    savePreferences({requestId}) {
+      return json('/api/offertory/preferences', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          notification_channel: 'IN_APP',
+          anonymity: true,
+          live_email: false
+        })
+      });
+    },
+    recordFailedPayment({requestId, planId}) {
+      return json(`/api/offertory/recurring-plans/${encodeURIComponent(planId)}/failed-payment`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          charged_extra: false,
+          scheduled_charge_enabled: false
+        })
+      });
     },
     listPastoralRequests() {
       return json('/api/offertory/pastoral/requests');

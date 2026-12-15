@@ -37,6 +37,12 @@ function rejectPlanList(listed) {
   return listed;
 }
 
+function rejectIntentList(listed) {
+  rejectCharged(listed);
+  (Array.isArray(listed?.items) ? listed.items : []).forEach((item) => rejectCharged(item));
+  return listed;
+}
+
 function rejectParishWrite(row) {
   if (row?.grants_staff_access || row?.canonical_registration || row?.charged || row?.live_email) {
     throw new Error('Offertory app refused a canonical registration claim.');
@@ -798,7 +804,7 @@ export function createOffertoryShell({client, session} = {}) {
           campaignId: selectedCampaign.campaign_id,
           amountCents
         }));
-        const listed = await client.listIntents();
+        const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
         selectedIntent = rejectCharged(await client.getIntent(created.intent_id));
         selectedCampaign = rejectCharged(await client.getCampaign(selectedCampaign.campaign_id));
@@ -1396,7 +1402,7 @@ export function createOffertoryShell({client, session} = {}) {
           displayStatus: 'FAILED'
         }));
         selectedIntent = rejectCharged(await client.getIntent(value));
-        const listed = await client.listIntents();
+        const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
         route = 'intent';
         phase = 'success';
@@ -1416,7 +1422,7 @@ export function createOffertoryShell({client, session} = {}) {
           displayStatus: 'REFUNDED'
         }));
         selectedIntent = rejectCharged(await client.getIntent(value));
-        const listed = await client.listIntents();
+        const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
         route = 'intent';
         phase = 'success';
@@ -1448,11 +1454,8 @@ export function createOffertoryShell({client, session} = {}) {
           fundId: selectedFundId,
           amountCents
         }));
-        const listed = await client.listIntents();
+        const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
-        if (intents.some((item) => item.charged || item.payment_attempted)) {
-          throw new Error('Offertory app refused a charged or emailed response');
-        }
         selectedIntent = rejectCharged(await client.getIntent(created.intent_id));
         route = 'intent';
         phase = 'success';

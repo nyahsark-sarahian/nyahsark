@@ -1138,6 +1138,49 @@ test('Rosary group screen shows loading then error on a live invite', async () =
   assert.match(done.error, /live reminder/i);
 });
 
+test('Rosary device pairing refuses hardware on the write', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async listCapabilities() {
+        return {
+          items: [{capability_id: 'rosary-cap-aaaaaaaa', pairing_supported: true, lighting_supported: false}],
+          hardware: false,
+          lighting: false,
+          illuminated: false
+        };
+      },
+      async registerDevice() {
+        return {
+          device_id: 'rosary-dev-aaaaaaaa',
+          hardware: true,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false
+        };
+      },
+      async listDevices() {
+        reads += 1;
+        return {items: [], hardware: false, lighting: false, illuminated: false};
+      },
+      async getDevice() {
+        reads += 1;
+        return {device_id: 'rosary-dev-aaaaaaaa', hardware: false, lighting: false, illuminated: false, hardware_claim_verified: false};
+      }
+    }
+  });
+  const paired = shell.pairDevice();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await paired;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary group join refuses hardware on the write', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

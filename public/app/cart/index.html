@@ -58,6 +58,76 @@
       <h2>Storefront switch</h2>
       <p id="switch-notice">Switching storefronts preserves the other cart and never merges or discards it.</p>
     </section>
+    <section id="control-list" class="panel" hidden>
+      <h2>Shared stock and reconciliation</h2>
+      <p id="control-list-copy">Catholic shared stock stays store-scoped. Hebrew/Jewish goods are not invented. Carts never merge.</p>
+      <ul id="control-items"></ul>
+    </section>
+    <form id="control-stock-form" class="panel" hidden>
+      <h2>Seed Catholic SKU</h2>
+      <p>Sandbox on-hand units only. Live payment stays off.</p>
+      <label>SKU code <input name="sku_code" maxlength="40" required></label>
+      <label>On-hand units <input name="on_hand_units" type="number" min="1" max="1000000" required value="1"></label>
+      <button class="button light" type="submit">Seed Catholic SKU</button>
+    </form>
+    <form id="control-reserve-form" class="panel" hidden>
+      <h2>Reserve shared stock</h2>
+      <p>Parallel reservations cannot oversell. Hebrew reservation is refused.</p>
+      <label>SKU id <input name="sku_id" maxlength="80" required></label>
+      <label>Quantity <input name="quantity" type="number" min="1" max="1000000" required value="1"></label>
+      <button class="button light" type="submit">Reserve Catholic stock</button>
+    </form>
+    <form id="control-quote-form" class="panel" hidden>
+      <h2>Configuration quote</h2>
+      <p>Sandbox tax and shipping. No live payment.</p>
+      <label>SKU id <input name="sku_id" maxlength="80" required></label>
+      <label>Configuration <input name="configuration_label" maxlength="120" required value="Unframed"></label>
+      <label>Merchandise cents <input name="merchandise_cents" type="number" min="0" max="100000000" required value="10000"></label>
+      <button class="button light" type="submit">Quote Catholic configuration</button>
+    </form>
+    <form id="control-event-form" class="panel" hidden>
+      <h2>Provider event</h2>
+      <p>Timeout, duplicate, and out-of-order events stay sandbox-only.</p>
+      <label>Reservation id <input name="reservation_id" maxlength="80" required></label>
+      <label>Kind
+        <select name="kind">
+          <option value="TIMEOUT">TIMEOUT</option>
+          <option value="DUPLICATE">DUPLICATE</option>
+          <option value="OUT_OF_ORDER">OUT_OF_ORDER</option>
+          <option value="COMMIT">COMMIT</option>
+        </select>
+      </label>
+      <label>Provider event key <input name="provider_event_key" maxlength="80" required></label>
+      <button class="button light" type="submit">Record provider event</button>
+    </form>
+    <form id="control-recovery-form" class="panel" hidden>
+      <h2>Recovery</h2>
+      <p>Cancellation releases stock. Failed shipment records no invented tracking.</p>
+      <label>Reservation id <input name="reservation_id" maxlength="80" required></label>
+      <label>Kind
+        <select name="kind">
+          <option value="CANCELLATION">CANCELLATION</option>
+          <option value="FAILED_SHIPMENT">FAILED_SHIPMENT</option>
+        </select>
+      </label>
+      <label>Provider event key <input name="provider_event_key" maxlength="80" required></label>
+      <button class="button light" type="submit">Record recovery</button>
+    </form>
+    <form id="control-reconcile-form" class="panel" hidden>
+      <h2>Per-store reconciliation</h2>
+      <p>Hebrew reconciliation stays empty and does not invent goods. Live refund stays off.</p>
+      <label>Storefront
+        <select name="storefront_key">
+          <option value="CATHOLIC_CHRISTIAN">Catholic/Christian</option>
+          <option value="HEBREW_JEWISH">Hebrew/Jewish empty</option>
+        </select>
+      </label>
+      <button class="button light" type="submit">Run reconciliation</button>
+    </form>
+    <section id="control-detail" class="panel" data-state="empty">
+      <h2>Stock control</h2>
+      <p id="control-detail-copy" data-surface-copy>No shared-stock control is open. Hebrew/Jewish goods are not invented here.</p>
+    </section>
     <section id="line-detail" class="panel" data-state="empty">
       <h2>Cart line</h2>
       <p id="cart-quantity-recovery">If a quantity change cannot be confirmed, choose the same quantity button again on this open page. The same in-memory request is retried.</p>

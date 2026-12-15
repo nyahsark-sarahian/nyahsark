@@ -86,6 +86,7 @@ import {
   getMemberArtisanSubmission,
   getMemberArtisanTimeEntry,
   getMemberArtisanWorkspace,
+  getMemberCartControl,
   getMemberCartSwitchPolicy,
   getMemberCatholicCart,
   getMemberCatholicCartLine,
@@ -161,6 +162,13 @@ import {
   proposeMemberFamilyReunionLocation,
   recordMemberFamilyReunionExpense,
   quoteMemberCatholicCart,
+  quoteMemberCatholicConfiguration,
+  listMemberCartControls,
+  recordMemberCartControlEvent,
+  recordMemberCartControlRecovery,
+  reserveMemberCatholicSharedStock,
+  runMemberStorefrontReconciliation,
+  seedMemberCatholicSharedSku,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   rsvpMemberFamilyReunion,
@@ -881,6 +889,13 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/lines/remove',
   '/api/app/cart/quote',
   '/api/app/cart/switch',
+  '/api/app/cart/controls',
+  '/api/app/cart/controls/item',
+  '/api/app/cart/controls/reserve',
+  '/api/app/cart/controls/quote',
+  '/api/app/cart/controls/event',
+  '/api/app/cart/controls/recovery',
+  '/api/app/cart/controls/reconcile',
   '/api/app/catalog',
   '/api/app/catalog/item',
   '/api/app/checkouts',
@@ -1488,6 +1503,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cart',
   '/api/app/cart/quote',
   '/api/app/cart/lines',
+  '/api/app/cart/controls/item',
   '/api/app/artisan/submission',
   '/api/app/artisan/assignment',
   '/api/app/artisan/assignments',
@@ -3515,6 +3531,110 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/cart/switch') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberCartSwitchPolicy(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/controls') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCartControls(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/controls/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCartControl(
+      env.DB,
+      principal,
+      url.searchParams.get('control_id')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/controls') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await seedMemberCatholicSharedSku(env.DB, principal, {
+      requestId: body.request_id,
+      skuCode: body.sku_code,
+      onHandUnits: body.on_hand_units,
+      livePaymentExecuted: body.live_payment_executed,
+      liveRefundExecuted: body.live_refund_executed,
+      liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/controls/reserve') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reserveMemberCatholicSharedStock(env.DB, principal, {
+      requestId: body.request_id,
+      skuId: body.sku_id,
+      quantity: body.quantity,
+      livePaymentExecuted: body.live_payment_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/controls/quote') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await quoteMemberCatholicConfiguration(env.DB, principal, {
+      requestId: body.request_id,
+      skuId: body.sku_id,
+      configurationLabel: body.configuration_label,
+      merchandiseCents: body.merchandise_cents,
+      livePaymentExecuted: body.live_payment_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/controls/event') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberCartControlEvent(env.DB, principal, {
+      requestId: body.request_id,
+      reservationId: body.reservation_id,
+      kind: body.kind,
+      providerEventKey: body.provider_event_key,
+      livePaymentExecuted: body.live_payment_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/controls/recovery') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberCartControlRecovery(env.DB, principal, {
+      requestId: body.request_id,
+      reservationId: body.reservation_id,
+      kind: body.kind,
+      providerEventKey: body.provider_event_key,
+      livePaymentExecuted: body.live_payment_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/controls/reconcile') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await runMemberStorefrontReconciliation(env.DB, principal, {
+      requestId: body.request_id,
+      storefrontKey: body.storefront_key || body.storefront,
+      livePaymentExecuted: body.live_payment_executed,
+      liveRefundExecuted: body.live_refund_executed
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }

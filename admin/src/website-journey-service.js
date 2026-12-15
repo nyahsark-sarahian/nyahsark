@@ -40,6 +40,16 @@ import {
   listArtisanIndependentArrangements
 } from './artisan-independent-selling-service.js';
 import {
+  getCartControl,
+  listCartControls,
+  quoteCatholicConfiguration,
+  recordCartControlEvent,
+  recordCartControlRecovery,
+  reserveCatholicSharedStock,
+  runStorefrontReconciliation,
+  seedCatholicSharedSku
+} from './storefront-cart-control-service.js';
+import {
   addArtisanSkillsModule,
   enrollArtisanSkillsParticipant,
   publishArtisanSkillsProgram,
@@ -2673,6 +2683,99 @@ export async function getMemberCartSwitchPolicy(database, principal) {
     charged: false,
     notice: 'Switching storefronts preserves the other cart and never merges or discards it. Hebrew/Jewish goods are not invented here.'
   };
+}
+
+export async function listMemberCartControls(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return listCartControls(database, memberActor(principal));
+}
+
+export async function getMemberCartControl(database, principal, controlId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return getCartControl(database, idValue(controlId, 'Cart control'), memberActor(principal));
+}
+
+export async function seedMemberCatholicSharedSku(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  return seedCatholicSharedSku(database, {
+    requestId: requestId(input?.requestId),
+    skuCode: input?.skuCode,
+    onHandUnits: input?.onHandUnits,
+    livePaymentExecuted: input?.livePaymentExecuted,
+    liveRefundExecuted: input?.liveRefundExecuted,
+    liveEmailSent: input?.liveEmailSent,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+}
+
+export async function reserveMemberCatholicSharedStock(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  return reserveCatholicSharedStock(database, {
+    requestId: requestId(input?.requestId),
+    skuId: idValue(input?.skuId, 'SKU'),
+    quantity: input?.quantity,
+    livePaymentExecuted: input?.livePaymentExecuted,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+}
+
+export async function quoteMemberCatholicConfiguration(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  return quoteCatholicConfiguration(database, {
+    requestId: requestId(input?.requestId),
+    skuId: idValue(input?.skuId, 'SKU'),
+    configurationLabel: input?.configurationLabel,
+    merchandiseCents: input?.merchandiseCents,
+    livePaymentExecuted: input?.livePaymentExecuted,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+}
+
+export async function recordMemberCartControlEvent(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  return recordCartControlEvent(database, {
+    requestId: requestId(input?.requestId),
+    reservationId: idValue(input?.reservationId, 'Reservation'),
+    kind: input?.kind,
+    providerEventKey: input?.providerEventKey,
+    livePaymentExecuted: input?.livePaymentExecuted,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+}
+
+export async function recordMemberCartControlRecovery(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  return recordCartControlRecovery(database, {
+    requestId: requestId(input?.requestId),
+    reservationId: idValue(input?.reservationId, 'Reservation'),
+    kind: input?.kind,
+    providerEventKey: input?.providerEventKey,
+    livePaymentExecuted: input?.livePaymentExecuted,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+}
+
+export async function runMemberStorefrontReconciliation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return runStorefrontReconciliation(database, {
+    requestId: requestId(input?.requestId),
+    storefrontKey: input?.storefrontKey || input?.storefront_key || 'CATHOLIC_CHRISTIAN',
+    livePaymentExecuted: input?.livePaymentExecuted,
+    liveRefundExecuted: input?.liveRefundExecuted
+  }, memberActor(principal));
 }
 
 export async function getMemberArtisanProfile(database, principal) {

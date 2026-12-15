@@ -30,7 +30,7 @@
 | 0172 | Catholic snapshot shipments | LOCAL_TESTED |
 | 0173 | FamilyTies media + in-app occasion notices | LOCAL_TESTED |
 | 0174 | Inclusive Artisan independent selling | LOCAL_TESTED |
-| 0175+ | COM-30 Catholic cart/stock/reconciliation | IN_PROGRESS |
+| 0175 | COM-30 Catholic cart/stock/reconciliation | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

@@ -394,6 +394,130 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(switched.payload.merge_performed, false);
   assert.equal(switched.payload.discard_performed, false);
   assert.equal((await call(env, '/api/app/cart/switch', {token: maker.token})).response.status, 403);
+  const emptyControls = await call(env, '/api/app/cart/controls', {token: buyer.token});
+  assert.equal(emptyControls.response.status, 200);
+  assert.equal(emptyControls.payload.merge_performed, false);
+  assert.equal(emptyControls.payload.hebrew_goods_invented, false);
+  const hebrewSeed = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-seed-hebrew',
+      sku_code: 'ROSARY-HTTP-001',
+      on_hand_units: 1,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrewSeed.response.status, 403);
+  const seeded = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-seed-0001', sku_code: 'ROSARY-HTTP-001', on_hand_units: 1}
+  });
+  assert.equal(seeded.response.status, 201);
+  assert.equal(seeded.payload.available_units, 1);
+  assert.equal(seeded.payload.live_payment_executed, false);
+  const reserved = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-rsv-0001', sku_id: seeded.payload.sku_id, quantity: 1}
+  });
+  assert.equal(reserved.response.status, 201);
+  assert.equal(reserved.payload.available_units, 0);
+  const oversell = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-rsv-oversell', sku_id: seeded.payload.sku_id, quantity: 1}
+  });
+  assert.equal(oversell.response.status, 409);
+  const quoted = await call(env, '/api/app/cart/controls/quote', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-quote-0001',
+      sku_id: seeded.payload.sku_id,
+      configuration_label: 'Unframed 8x10',
+      merchandise_cents: 10000
+    }
+  });
+  assert.equal(quoted.response.status, 201);
+  assert.equal(quoted.payload.total_cents, 12300);
+  const timeout = await call(env, '/api/app/cart/controls/event', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-event-timeout',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'TIMEOUT',
+      provider_event_key: 'http-prov-timeout-0001'
+    }
+  });
+  assert.equal(timeout.response.status, 201);
+  assert.equal(timeout.payload.live_payment_executed, false);
+  const cancelled = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-cancel-0001',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'CANCELLATION',
+      provider_event_key: 'http-prov-cancel-0001'
+    }
+  });
+  assert.equal(cancelled.response.status, 201);
+  assert.equal(cancelled.payload.reservation_status, 'RELEASED');
+  const outOfOrder = await call(env, '/api/app/cart/controls/event', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-event-ooo',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'COMMIT',
+      provider_event_key: 'http-prov-commit-late-01'
+    }
+  });
+  assert.equal(outOfOrder.response.status, 409);
+  const reservedAgain = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-rsv-0002', sku_id: seeded.payload.sku_id, quantity: 1}
+  });
+  assert.equal(reservedAgain.response.status, 201);
+  const failedShip = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-fail-ship',
+      reservation_id: reservedAgain.payload.reservation_id,
+      kind: 'FAILED_SHIPMENT',
+      provider_event_key: 'http-prov-fail-ship-0001'
+    }
+  });
+  assert.equal(failedShip.response.status, 201);
+  assert.equal(failedShip.payload.tracking_invented, false);
+  const catholicRecon = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-recon-cath', storefront_key: 'CATHOLIC_CHRISTIAN'}
+  });
+  assert.equal(catholicRecon.response.status, 201);
+  assert.equal(catholicRecon.payload.status, 'BALANCED');
+  const hebrewRecon = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-recon-hebr', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrewRecon.response.status, 201);
+  assert.equal(hebrewRecon.payload.sku_count, 0);
+  assert.equal(hebrewRecon.payload.hebrew_goods_invented, false);
+  const controlItem = await call(
+    env,
+    `/api/app/cart/controls/item?control_id=${seeded.payload.sku_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(controlItem.response.status, 200);
+  assert.equal((await call(env, '/api/app/cart/controls/item?control_id=cstock-missing-control-0001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls', {token: maker.token})).response.status, 403);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

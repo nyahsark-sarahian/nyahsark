@@ -494,6 +494,13 @@ function publicRoute(pathname, method) {
       '/api/app/cart/lines/remove': ['POST'],
       '/api/app/cart/quote': ['GET', 'POST'],
       '/api/app/cart/switch': ['GET'],
+      '/api/app/cart/controls': ['GET', 'POST'],
+      '/api/app/cart/controls/item': ['GET'],
+      '/api/app/cart/controls/reserve': ['POST'],
+      '/api/app/cart/controls/quote': ['POST'],
+      '/api/app/cart/controls/event': ['POST'],
+      '/api/app/cart/controls/recovery': ['POST'],
+      '/api/app/cart/controls/reconcile': ['POST'],
       '/api/app/catalog': ['GET'],
       '/api/app/catalog/item': ['GET'],
       '/api/app/checkouts': ['GET'],
@@ -1123,6 +1130,13 @@ function publicRoute(pathname, method) {
           ? {maximumBody: 256, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/cart/lines/remove' && method === 'POST'
           ? {maximumBody: 256, expectedScope: 'CATHOLIC_CHRISTIAN'}
+        : ((pathname === '/api/app/cart/controls'
+          || pathname === '/api/app/cart/controls/reserve'
+          || pathname === '/api/app/cart/controls/quote'
+          || pathname === '/api/app/cart/controls/event'
+          || pathname === '/api/app/cart/controls/recovery'
+          || pathname === '/api/app/cart/controls/reconcile') && method === 'POST')
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/checkout' && method === 'POST'
           ? {maximumBody: 256, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/return-reviews' && method === 'POST'
@@ -2156,6 +2170,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!arrangementId || params.getAll('arrangement_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(arrangementId)) return null;
     return `?arrangement_id=${encodeURIComponent(arrangementId)}`;
+  }
+  if (url.pathname === '/api/app/cart/controls/item') {
+    const controlId = params.get('control_id');
+    if (!controlId || params.getAll('control_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(controlId)) return null;
+    return `?control_id=${encodeURIComponent(controlId)}`;
   }
   if (url.pathname === '/api/app/contractor/application') {
     const applicationId = params.get('application_id');

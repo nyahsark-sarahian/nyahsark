@@ -1,12 +1,109 @@
 import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {createSandboxCartAddClient} from './sandbox-cart-add.js';
+import {createSandboxCheckoutClient} from './sandbox-checkout.js';
+import {createSandboxCartQuantityClient} from './sandbox-cart-quantity.js';
+import {createSandboxCartRemoveClient} from './sandbox-cart-remove.js';
 
 const checkoutForm = document.getElementById('checkout-form');
 const quoteForm = document.getElementById('quote-form');
 const catalogPanel = document.getElementById('catalog-panel');
 const checkoutHistory = document.getElementById('checkout-history');
 const switchPanel = document.getElementById('switch-panel');
+const controlList = document.getElementById('control-list');
+const controlStockForm = document.getElementById('control-stock-form');
+const controlReserveForm = document.getElementById('control-reserve-form');
+const controlQuoteForm = document.getElementById('control-quote-form');
+const controlEventForm = document.getElementById('control-event-form');
+const controlRecoveryForm = document.getElementById('control-recovery-form');
+const controlReconcileForm = document.getElementById('control-reconcile-form');
+const sandboxCartAddClient = createSandboxCartAddClient({request: authorizedJson});
+const sandboxCheckoutClient = createSandboxCheckoutClient({request: authorizedJson});
+const sandboxCartQuantityClient = createSandboxCartQuantityClient({request: authorizedJson});
+const sandboxCartRemoveClient = createSandboxCartRemoveClient({request: authorizedJson});
+const CART_ADD_RECOVERY_MESSAGE = 'The cart addition could not be confirmed. Choose Add to Catholic cart again for that same item on this open page to recover the original request safely.';
+const CART_ADD_REFRESH_MESSAGE = 'The cart addition was confirmed, but the cart workspace could not be refreshed. The confirmed line is shown below; reload this page to refresh the workspace.';
+const CHECKOUT_RECOVERY_MESSAGE = 'The sandbox checkout could not be confirmed. Choose Record sandbox checkout again on this open page to recover the original request safely. No payment is taken.';
+const CHECKOUT_REFRESH_MESSAGE = 'The sandbox checkout was confirmed, but the cart workspace could not be refreshed. The receipt below remains authoritative; reload this page to refresh the workspace.';
+const CART_QUANTITY_RECOVERY_MESSAGE = 'The cart quantity change could not be confirmed. Choose the same quantity button again on this open page to recover the original request safely.';
+const CART_QUANTITY_REFRESH_MESSAGE = 'The cart quantity change was confirmed, but the cart workspace could not be refreshed. The confirmed line is shown below; reload this page to refresh the workspace.';
+const CART_REMOVE_RECOVERY_MESSAGE = 'The cart removal could not be confirmed. Choose Remove from cart again on this open page to recover the same request safely.';
+const CART_REMOVE_REFRESH_MESSAGE = 'The cart line is confirmed absent, but the cart workspace could not be refreshed. Reload this page to refresh the workspace.';
 
-function lineList(lines) {
+async function changeQuantity(button, lineId, quantity) {
+  button.disabled = true;
+  try {
+    const outcome = await sandboxCartQuantityClient.submit(lineId, quantity);
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      renderJourneyState('error', 'The cart line or requested quantity is invalid. Reload the cart and try again.');
+      return;
+    }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      renderJourneyState('error', outcome.payload?.error || 'The cart quantity could not be updated.');
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(document.getElementById('line-detail'), 'error', CART_QUANTITY_RECOVERY_MESSAGE);
+      renderJourneyState('error', CART_QUANTITY_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = `${outcome.receipt.title} × ${outcome.receipt.quantity}. Charged no. Live payment no. Hebrew inventory no.`;
+    paintSurface(document.getElementById('line-detail'), 'ready', confirmed);
+    try {
+      await loadCart();
+      await openLine(outcome.receipt.line_id);
+    } catch {
+      paintSurface(document.getElementById('line-detail'), 'ready', confirmed);
+      renderJourneyState('error', CART_QUANTITY_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(document.getElementById('line-detail'), 'error', CART_QUANTITY_RECOVERY_MESSAGE);
+    renderJourneyState('error', CART_QUANTITY_RECOVERY_MESSAGE);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function removeCartLine(button, lineId, cartId) {
+  button.disabled = true;
+  try {
+    const outcome = await sandboxCartRemoveClient.submit(lineId, cartId);
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      renderJourneyState('error', 'The cart or line identity is invalid. Reload the cart and try again.');
+      return;
+    }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      renderJourneyState('error', outcome.payload?.error || 'The cart line could not be removed.');
+      return;
+    }
+    if (outcome.state !== 'confirmed' && outcome.state !== 'confirmed_absent') {
+      paintSurface(document.getElementById('line-detail'), 'error', CART_REMOVE_RECOVERY_MESSAGE);
+      renderJourneyState('error', CART_REMOVE_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = outcome.state === 'confirmed'
+      ? `Removed ${outcome.receipt.line_id} from the Catholic cart. Hebrew inventory was not changed.`
+      : `Cart line ${outcome.line_id} is confirmed absent from the Catholic cart. Hebrew inventory was not changed.`;
+    paintSurface(document.getElementById('line-detail'), 'ready', confirmed);
+    try {
+      await loadCart();
+      paintSurface(document.getElementById('line-detail'), 'ready', confirmed);
+    } catch {
+      paintSurface(document.getElementById('line-detail'), 'ready', confirmed);
+      renderJourneyState('error', CART_REMOVE_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(document.getElementById('line-detail'), 'error', CART_REMOVE_RECOVERY_MESSAGE);
+    renderJourneyState('error', CART_REMOVE_RECOVERY_MESSAGE);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function lineList(lines, cartId) {
   const list = document.createElement('ul');
   for (const line of lines) {
     const item = document.createElement('li');
@@ -26,28 +123,9 @@ function lineList(lines) {
         lower.type = 'button';
         lower.className = 'button light';
         lower.textContent = 'Decrease quantity';
-        lower.addEventListener('click', async () => {
-          lower.disabled = true;
-          try {
-            const {response, payload} = await authorizedJson('/api/app/cart/lines/quantity', {
-              method: 'POST',
-              body: JSON.stringify({
-                request_id: requestId('member-line-qty-down'),
-                line_id: line.line_id,
-                quantity: quantity - 1
-              })
-            });
-            if (!requireSession(response, payload)) return;
-            if (!response.ok) {
-              renderJourneyState('error', payload?.error || 'The cart quantity could not be updated.');
-              return;
-            }
-            await loadCart();
-            if (payload.line_id) await openLine(payload.line_id);
-          } finally {
-            lower.disabled = false;
-          }
-        });
+        lower.setAttribute('aria-describedby', 'cart-quantity-recovery');
+        lower.setAttribute('aria-controls', 'line-detail');
+        lower.addEventListener('click', () => changeQuantity(lower, line.line_id, quantity - 1));
         item.append(lower);
       }
       if (quantity < 99) {
@@ -55,54 +133,18 @@ function lineList(lines) {
         raise.type = 'button';
         raise.className = 'button light';
         raise.textContent = 'Increase quantity';
-        raise.addEventListener('click', async () => {
-          raise.disabled = true;
-          try {
-            const {response, payload} = await authorizedJson('/api/app/cart/lines/quantity', {
-              method: 'POST',
-              body: JSON.stringify({
-                request_id: requestId('member-line-qty'),
-                line_id: line.line_id,
-                quantity: quantity + 1
-              })
-            });
-            if (!requireSession(response, payload)) return;
-            if (!response.ok) {
-              renderJourneyState('error', payload?.error || 'The cart quantity could not be updated.');
-              return;
-            }
-            await loadCart();
-            if (payload.line_id) await openLine(payload.line_id);
-          } finally {
-            raise.disabled = false;
-          }
-        });
+        raise.setAttribute('aria-describedby', 'cart-quantity-recovery');
+        raise.setAttribute('aria-controls', 'line-detail');
+        raise.addEventListener('click', () => changeQuantity(raise, line.line_id, quantity + 1));
         item.append(raise);
       }
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'button light';
       remove.textContent = 'Remove from cart';
-      remove.addEventListener('click', async () => {
-        remove.disabled = true;
-        try {
-          const {response, payload} = await authorizedJson('/api/app/cart/lines/remove', {
-            method: 'POST',
-            body: JSON.stringify({
-              request_id: requestId('member-line-rm'),
-              line_id: line.line_id
-            })
-          });
-          if (!requireSession(response, payload)) return;
-          if (!response.ok) {
-            renderJourneyState('error', payload?.error || 'The cart line could not be removed.');
-            return;
-          }
-          await loadCart();
-        } finally {
-          remove.disabled = false;
-        }
-      });
+      remove.setAttribute('aria-describedby', 'cart-remove-recovery');
+      remove.setAttribute('aria-controls', 'line-detail');
+      remove.addEventListener('click', () => removeCartLine(remove, line.line_id, cartId));
       item.append(remove);
     }
     list.append(item);
@@ -141,23 +183,39 @@ async function loadSidePanels() {
         add.type = 'button';
         add.className = 'button';
         add.textContent = 'Add to Catholic cart';
+        add.setAttribute('aria-describedby', 'cart-line-recovery');
+        add.setAttribute('aria-controls', 'line-detail');
         add.addEventListener('click', async () => {
           add.disabled = true;
           try {
-            const added = await authorizedJson('/api/app/cart/lines', {
-              method: 'POST',
-              body: JSON.stringify({
-                request_id: requestId('member-line-add'),
-                membership_id: item.membership_id
-              })
-            });
-            if (!requireSession(added.response, added.payload)) return;
-            if (!added.response.ok) {
-              renderJourneyState('error', added.payload?.error || 'The catalog item could not be added.');
+            const outcome = await sandboxCartAddClient.submit(item.membership_id);
+            if (outcome.state === 'stale') return;
+            if (outcome.state === 'correction') {
+              renderJourneyState('error', 'The catalog item identity is invalid. Refresh the catalog and try again.');
               return;
             }
-            await loadCart();
-            if (added.payload.line_id) await openLine(added.payload.line_id);
+            if (outcome.state === 'rejected') {
+              if (!requireSession(outcome.response, outcome.payload)) return;
+              renderJourneyState('error', outcome.payload?.error || 'The catalog item could not be added.');
+              return;
+            }
+            if (outcome.state !== 'confirmed') {
+              paintSurface(document.getElementById('line-detail'), 'error', CART_ADD_RECOVERY_MESSAGE);
+              renderJourneyState('error', CART_ADD_RECOVERY_MESSAGE);
+              return;
+            }
+            const confirmed = `${outcome.receipt.title} × ${outcome.receipt.quantity}. Charged no. Live payment no. Hebrew inventory no.`;
+            paintSurface(document.getElementById('line-detail'), 'ready', confirmed);
+            try {
+              await loadCart();
+              await openLine(outcome.receipt.line_id);
+            } catch {
+              paintSurface(document.getElementById('line-detail'), 'ready', confirmed);
+              renderJourneyState('error', CART_ADD_REFRESH_MESSAGE);
+            }
+          } catch {
+            paintSurface(document.getElementById('line-detail'), 'error', CART_ADD_RECOVERY_MESSAGE);
+            renderJourneyState('error', CART_ADD_RECOVERY_MESSAGE);
           } finally {
             add.disabled = false;
           }
@@ -173,6 +231,7 @@ async function loadSidePanels() {
     const notice = document.getElementById('switch-notice');
     if (notice) notice.textContent = switched.payload.notice;
   }
+  await loadControls();
   const history = await authorizedJson('/api/app/checkouts');
   if (history.response.ok && checkoutHistory) {
     checkoutHistory.hidden = false;
@@ -200,6 +259,82 @@ function receiptCopy(payload) {
   const titles = (payload.lines || []).map((line) => line.title || line.membership_id).filter(Boolean).join(', ');
   const recorded = payload.recorded_at ? new Date(payload.recorded_at * 1000).toLocaleString() : 'recorded';
   return `${payload.status} · charged no · live payment no · Hebrew inventory no · ${payload.checkout_ready ? 'ready' : 'empty cart'} · ${payload.line_count} lines · ${recorded}. ${titles || 'No catalog titles recorded.'}`;
+}
+
+function controlCopy(item) {
+  if (item.sku_code) {
+    return `${item.sku_code} · on hand ${item.on_hand_units} · reserved ${item.reserved_units} · Hebrew goods no`;
+  }
+  if (item.reservation_id && item.status) {
+    return `Reservation ${item.status} × ${item.quantity}. Live payment no.`;
+  }
+  if (item.quote_id) {
+    return `${item.configuration_label} · ${item.total_cents} cents · charged no`;
+  }
+  if (item.kind) {
+    return `${item.kind} · tracking invented no · live payment no`;
+  }
+  if (item.run_id) {
+    return `${item.storefront_key} ${item.status} · reserved ${item.reserved_units} · Hebrew goods no`;
+  }
+  return item.control_id;
+}
+
+async function openControl(controlId) {
+  const panel = document.getElementById('control-detail');
+  paintSurface(panel, 'loading', 'Loading stock control…');
+  const detail = await authorizedJson(
+    `/api/app/cart/controls/item?control_id=${encodeURIComponent(controlId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Stock control could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', controlCopy(detail.payload));
+}
+
+async function loadControls() {
+  const listed = await authorizedJson('/api/app/cart/controls');
+  if (!listed.response.ok) return;
+  [
+    controlStockForm,
+    controlReserveForm,
+    controlQuoteForm,
+    controlEventForm,
+    controlRecoveryForm,
+    controlReconcileForm
+  ].forEach((form) => { if (form) form.hidden = false; });
+  if (controlList) {
+    controlList.hidden = false;
+    const copy = document.getElementById('control-list-copy');
+    if (copy) {
+      copy.textContent = listed.payload.merge_performed
+        ? 'Unexpected merge.'
+        : 'Catholic and Hebrew cart contexts are preserved separately. Hebrew/Jewish goods are not invented.';
+    }
+    fillList(
+      document.getElementById('control-items'),
+      [
+        ...(listed.payload.skus || []),
+        ...(listed.payload.reservations || []),
+        ...(listed.payload.quotes || []),
+        ...(listed.payload.events || []),
+        ...(listed.payload.reconciliations || [])
+      ],
+      'No shared-stock controls recorded.',
+      (item) => {
+        const row = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button light';
+        button.textContent = controlCopy(item);
+        button.addEventListener('click', () => openControl(item.control_id));
+        row.append(button);
+        return row;
+      }
+    );
+  }
 }
 
 async function loadQuote() {
@@ -302,7 +437,7 @@ async function loadCart() {
   renderJourneyState('ready', 'Catholic cart loaded.', (node) => {
     const heading = document.createElement('h2');
     heading.textContent = 'Catholic cart';
-    node.append(heading, lineList(payload.lines || []));
+    node.append(heading, lineList(payload.lines || [], payload.cart_id));
   });
   const params = new URLSearchParams(location.search);
   if (params.get('line_id')) await openLine(params.get('line_id'));
@@ -340,21 +475,189 @@ checkoutForm?.addEventListener('submit', async (event) => {
   button.disabled = true;
   renderJourneyState('loading', 'Recording sandbox checkout…');
   try {
-    const {response, payload} = await authorizedJson('/api/app/checkout', {
+    const outcome = await sandboxCheckoutClient.submit();
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      const message = outcome.payload?.error || 'Sandbox checkout was not recorded.';
+      paintSurface(document.getElementById('checkout-receipt'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(document.getElementById('checkout-receipt'), 'error', CHECKOUT_RECOVERY_MESSAGE);
+      renderJourneyState('error', CHECKOUT_RECOVERY_MESSAGE);
+      return;
+    }
+    const receiptPanel = document.getElementById('checkout-receipt');
+    paintSurface(receiptPanel, 'ready', receiptCopy(outcome.receipt));
+    try {
+      await loadCart();
+      paintSurface(receiptPanel, 'ready', receiptCopy(outcome.receipt));
+    } catch {
+      renderJourneyState('error', CHECKOUT_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(document.getElementById('checkout-receipt'), 'error', CHECKOUT_RECOVERY_MESSAGE);
+    renderJourneyState('error', CHECKOUT_RECOVERY_MESSAGE);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+controlStockForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = controlStockForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const data = new FormData(controlStockForm);
+    const {response, payload} = await authorizedJson('/api/app/cart/controls', {
       method: 'POST',
-      body: JSON.stringify({request_id: requestId('member-checkout')})
+      body: JSON.stringify({
+        request_id: requestId('member-cctrl-seed'),
+        sku_code: String(data.get('sku_code') || ''),
+        on_hand_units: Number(data.get('on_hand_units'))
+      })
     });
     if (!requireSession(response, payload)) return;
     if (!response.ok) {
-      paintSurface(document.getElementById('checkout-receipt'), 'error', payload?.error || 'Sandbox checkout was not recorded.');
-      renderJourneyState('error', payload?.error || 'Sandbox checkout was not recorded.');
+      paintSurface(document.getElementById('control-detail'), 'error', payload?.error || 'SKU could not be seeded.');
       return;
     }
-    await loadCart();
-    if (payload.checkout_id) await openReceipt(payload.checkout_id);
-  } catch {
-    paintSurface(document.getElementById('checkout-receipt'), 'error', 'Sandbox checkout was not recorded.');
-    renderJourneyState('error', 'Sandbox checkout was not recorded.');
+    paintSurface(document.getElementById('control-detail'), 'ready', controlCopy(payload));
+    await loadControls();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+controlReserveForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = controlReserveForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const data = new FormData(controlReserveForm);
+    const {response, payload} = await authorizedJson('/api/app/cart/controls/reserve', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('member-cctrl-rsv'),
+        sku_id: String(data.get('sku_id') || ''),
+        quantity: Number(data.get('quantity'))
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('control-detail'), 'error', payload?.error || 'Stock could not be reserved.');
+      return;
+    }
+    paintSurface(document.getElementById('control-detail'), 'ready', controlCopy(payload));
+    await loadControls();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+controlQuoteForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = controlQuoteForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const data = new FormData(controlQuoteForm);
+    const {response, payload} = await authorizedJson('/api/app/cart/controls/quote', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('member-cctrl-quote'),
+        sku_id: String(data.get('sku_id') || ''),
+        configuration_label: String(data.get('configuration_label') || ''),
+        merchandise_cents: Number(data.get('merchandise_cents'))
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('control-detail'), 'error', payload?.error || 'Configuration quote was not created.');
+      return;
+    }
+    paintSurface(document.getElementById('control-detail'), 'ready', controlCopy(payload));
+    await loadControls();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+controlEventForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = controlEventForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const data = new FormData(controlEventForm);
+    const {response, payload} = await authorizedJson('/api/app/cart/controls/event', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('member-cctrl-event'),
+        reservation_id: String(data.get('reservation_id') || ''),
+        kind: String(data.get('kind') || ''),
+        provider_event_key: String(data.get('provider_event_key') || '')
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('control-detail'), 'error', payload?.error || 'Provider event was not recorded.');
+      return;
+    }
+    paintSurface(document.getElementById('control-detail'), 'ready', controlCopy(payload));
+    await loadControls();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+controlRecoveryForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = controlRecoveryForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const data = new FormData(controlRecoveryForm);
+    const {response, payload} = await authorizedJson('/api/app/cart/controls/recovery', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('member-cctrl-recov'),
+        reservation_id: String(data.get('reservation_id') || ''),
+        kind: String(data.get('kind') || ''),
+        provider_event_key: String(data.get('provider_event_key') || '')
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('control-detail'), 'error', payload?.error || 'Recovery was not recorded.');
+      return;
+    }
+    paintSurface(document.getElementById('control-detail'), 'ready', controlCopy(payload));
+    await loadControls();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+controlReconcileForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = controlReconcileForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const data = new FormData(controlReconcileForm);
+    const {response, payload} = await authorizedJson('/api/app/cart/controls/reconcile', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('member-cctrl-recon'),
+        storefront_key: String(data.get('storefront_key') || 'CATHOLIC_CHRISTIAN')
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('control-detail'), 'error', payload?.error || 'Reconciliation did not run.');
+      return;
+    }
+    paintSurface(document.getElementById('control-detail'), 'ready', controlCopy(payload));
+    await loadControls();
   } finally {
     button.disabled = false;
   }

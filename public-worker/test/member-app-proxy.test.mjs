@@ -409,6 +409,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /data-state="empty"/);
   assert.match(cart, /checkout_id/);
   assert.match(cart, /line_id/);
+  assert.match(cart, /control-stock-form/);
+  assert.match(cart, /control-list/);
+  assert.match(cart, /\/api\/app\/cart\/controls/);
+  assert.match(cart, /\/api\/app\/cart\/controls\/reserve/);
+  assert.match(cart, /\/api\/app\/cart\/controls\/reconcile/);
+  assert.match(cart, /Shared stock and reconciliation/);
   assert.match(family, /\/app\/family/);
   assert.match(family, /id="family-picker"/);
   assert.match(family, /\/api\/app\/family\/people/);
@@ -1238,7 +1244,9 @@ test('member listing, folder, and submission searches fail closed except exact T
         '/api/app/healthcare-ethics/projects', '/api/app/ecumenical-research/projects',
         '/api/app/ai-literacy/attempts', '/api/app/formation-journal/seal',
         '/api/app/formation-journal/progress', '/api/app/formation-journal/status',
-        '/api/app/formation-journal/checkins', '/api/app/formation-journal/reading']
+        '/api/app/formation-journal/checkins', '/api/app/formation-journal/reading',
+        '/api/app/cart/controls', '/api/app/cart/controls/reserve', '/api/app/cart/controls/quote',
+        '/api/app/cart/controls/event', '/api/app/cart/controls/recovery', '/api/app/cart/controls/reconcile']
         .includes(new URL(req.url).pathname);
     return Response.json({ok: true}, {
       headers: scopedContractorApplication
@@ -1603,6 +1611,56 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(independentCatalogPost.status, 200);
+  const cartControls = await proxyPublicRequest(request('/api/app/cart/controls'), env);
+  assert.equal(cartControls.status, 200);
+  const cartControlItem = await proxyPublicRequest(
+    request('/api/app/cart/controls/item?control_id=cstock-control-000000000001'),
+    env
+  );
+  assert.equal(cartControlItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?control_id=cstock-control-000000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/controls/item?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/controls?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const cartControlPost = await proxyPublicRequest(request('/api/app/cart/controls', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(cartControlPost.status, 200);
+  const cartReservePost = await proxyPublicRequest(request('/api/app/cart/controls/reserve', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(cartReservePost.status, 200);
+  const cartQuotePost = await proxyPublicRequest(request('/api/app/cart/controls/quote', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(cartQuotePost.status, 200);
+  const cartEventPost = await proxyPublicRequest(request('/api/app/cart/controls/event', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(cartEventPost.status, 200);
+  const cartRecoveryPost = await proxyPublicRequest(request('/api/app/cart/controls/recovery', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(cartRecoveryPost.status, 200);
+  const cartReconcilePost = await proxyPublicRequest(request('/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(cartReconcilePost.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/applications?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

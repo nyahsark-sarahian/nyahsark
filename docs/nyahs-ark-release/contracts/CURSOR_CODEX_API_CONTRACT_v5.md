@@ -50,6 +50,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic snapshot shipments | `GET /api/app/orders/shipment`, `POST /api/admin/commerce/order-shipments/snapshot` | LOCAL_TESTED (0172) |
 | FamilyTies media + occasion notices | `GET\|POST /api/app/family/media`, `GET /api/app/family/media/item`, `GET\|POST /api/app/family/occasions`, `GET /api/app/family/occasions/item` | LOCAL_TESTED (0173) |
 | Inclusive Artisan independent selling | `GET\|POST /api/app/artisan/independent-agreements`, `GET /api/app/artisan/independent-agreement`, `POST /api/app/artisan/independent-agreements/catalog` | LOCAL_TESTED (0174) |
+| COM-30 Catholic cart/stock/reconciliation | `GET\|POST /api/app/cart/controls`, `GET /api/app/cart/controls/item`, `POST /api/app/cart/controls/reserve`, `POST /api/app/cart/controls/quote`, `POST /api/app/cart/controls/event`, `POST /api/app/cart/controls/recovery`, `POST /api/app/cart/controls/reconcile` | LOCAL_TESTED (0175) |
 
 ### Rosary reminder delivery (0149)
 
@@ -188,6 +189,15 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - `classification=EMPLOYMENT` → 400; `live_payment_executed` true → 400; Hebrew `storefront_key` → 403
 - Member `POST /api/app/artisan/independent-agreements/catalog` body: `request_id`, `arrangement_id` assigns `CATHOLIC_CHRISTIAN`; `classification_changed:false`; does not mix employment earnings
 - Member `GET /api/app/artisan/independent-agreements` and `GET /api/app/artisan/independent-agreement?arrangement_id=` return sandbox status only
+
+### COM-30 Catholic cart/stock/reconciliation (0175)
+
+- Member `POST /api/app/cart/controls` seeds a Catholic shared SKU and both unmerged cart contexts
+- Parallel `POST /api/app/cart/controls/reserve` cannot oversell; Hebrew storefront_key → 403
+- `POST /api/app/cart/controls/quote` computes sandbox tax/shipping; live payment stays off
+- Provider `TIMEOUT`/`DUPLICATE` replay; `COMMIT` after `CANCELLATION` → 409 out-of-order
+- `FAILED_SHIPMENT` records no invented tracking; cancellation releases reserved units
+- Per-store `POST /api/app/cart/controls/reconcile`: Catholic BALANCED against reserved units; Hebrew empty with `hebrew_goods_invented:false`
 
 ## Fixture package for Codex
 

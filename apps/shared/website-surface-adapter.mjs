@@ -275,7 +275,18 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   seminaryFormationResources: '/api/app/seminary-formation/resources',
   seminaryReviews: '/api/app/seminary-formation/reviews',
   seminarySubmissions: '/api/app/seminary-formation/submissions',
-  supportToolkitResources: '/api/app/support-toolkit/resources'
+  supportToolkitResources: '/api/app/support-toolkit/resources',
+  synodalGrants: '/api/app/synodal-consultation/grants',
+  synodalMaterials: '/api/app/synodal-consultation/materials',
+  synodalConsultationProgress: '/api/app/synodal-consultation/progress',
+  synodalSynthesis: '/api/app/synodal-consultation/synthesis',
+  translationIssues: '/api/app/translation/issues',
+  translationSources: '/api/app/translation/sources',
+  tribunalCaseEvents: '/api/app/tribunal/events',
+  tribunalGrants: '/api/app/tribunal/grants',
+  vaultIpRecords: '/api/app/vault/ip/records',
+  vocationCommunities: '/api/app/vocation-resources/communities',
+  vocationDirectors: '/api/app/vocation-resources/directors'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -495,7 +506,18 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-seminary-resources': 'seminaryFormationResources',
   'website-seminary-reviews': 'seminaryReviews',
   'website-seminary-submissions': 'seminarySubmissions',
-  'website-support-resources': 'supportToolkitResources'
+  'website-support-resources': 'supportToolkitResources',
+  'website-synodal-grants': 'synodalGrants',
+  'website-synodal-materials': 'synodalMaterials',
+  'website-synodal-progress': 'synodalConsultationProgress',
+  'website-synodal-synthesis': 'synodalSynthesis',
+  'website-translation-issues': 'translationIssues',
+  'website-translation-sources': 'translationSources',
+  'website-tribunal-events': 'tribunalCaseEvents',
+  'website-tribunal-grants': 'tribunalGrants',
+  'website-vault-ip-records': 'vaultIpRecords',
+  'website-vocation-communities': 'vocationCommunities',
+  'website-vocation-directors': 'vocationDirectors'
 });
 
 export function familyMediaClosed() {
@@ -2603,6 +2625,115 @@ export function supportToolkitResourcesClosed() {
   };
 }
 
+export function synodalGrantsClosed() {
+  return {
+    items: [],
+    grant_sent: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function synodalMaterialsClosed() {
+  return {
+    items: [],
+    material_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function synodalConsultationProgressClosed() {
+  return {
+    items: [],
+    progress_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function synodalSynthesisClosed() {
+  return {
+    items: [],
+    synthesis_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function translationIssuesClosed() {
+  return {
+    items: [],
+    issue_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function translationSourcesClosed() {
+  return {
+    items: [],
+    source_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function tribunalCaseEventsClosed() {
+  return {
+    items: [],
+    event_recorded: false,
+    notice_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function tribunalGrantsClosed() {
+  return {
+    items: [],
+    grant_sent: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function vaultIpRecordsClosed() {
+  return {
+    items: [],
+    record_listed: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function vocationCommunitiesClosed() {
+  return {
+    items: [],
+    community_published: false,
+    inquiry_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function vocationDirectorsClosed() {
+  return {
+    items: [],
+    inquiry_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -2821,7 +2952,18 @@ export function createWebsiteSurfaceState() {
     seminaryFormationResources: seminaryFormationResourcesClosed(),
     seminaryReviews: seminaryReviewsClosed(),
     seminarySubmissions: seminarySubmissionsClosed(),
-    supportToolkitResources: supportToolkitResourcesClosed()
+    supportToolkitResources: supportToolkitResourcesClosed(),
+    synodalGrants: synodalGrantsClosed(),
+    synodalMaterials: synodalMaterialsClosed(),
+    synodalConsultationProgress: synodalConsultationProgressClosed(),
+    synodalSynthesis: synodalSynthesisClosed(),
+    translationIssues: translationIssuesClosed(),
+    translationSources: translationSourcesClosed(),
+    tribunalCaseEvents: tribunalCaseEventsClosed(),
+    tribunalGrants: tribunalGrantsClosed(),
+    vaultIpRecords: vaultIpRecordsClosed(),
+    vocationCommunities: vocationCommunitiesClosed(),
+    vocationDirectors: vocationDirectorsClosed()
   };
 }
 
@@ -3042,7 +3184,18 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-seminary-resources': 'Seminary resources stay on the website Worker. No file bytes. No resource is published.',
   'website-seminary-reviews': 'Seminary reviews stay on the website Worker. No review is published.',
   'website-seminary-submissions': 'Seminary submissions stay on the website Worker. No submission is sent.',
-  'website-support-resources': 'Support resources stay on the website Worker. No request is sent.'
+  'website-support-resources': 'Support resources stay on the website Worker. No request is sent.',
+  'website-synodal-grants': 'Synodal grants stay on the website Worker. No grant is sent. Nothing is paid.',
+  'website-synodal-materials': 'Synodal materials stay on the website Worker. No file bytes. No material is published.',
+  'website-synodal-progress': 'Synodal progress stays on the website Worker. No progress is published.',
+  'website-synodal-synthesis': 'Synodal synthesis stays on the website Worker. No synthesis is published.',
+  'website-translation-issues': 'Translation issues stay on the website Worker. No issue is published.',
+  'website-translation-sources': 'Translation sources stay on the website Worker. No source is published.',
+  'website-tribunal-events': 'Tribunal events stay on the website Worker. No event is recorded. No notice is sent.',
+  'website-tribunal-grants': 'Tribunal grants stay on the website Worker. No grant is sent. Nothing is paid.',
+  'website-vault-ip-records': 'Vault IP records stay on the website Worker. No file bytes. No record is listed.',
+  'website-vocation-communities': 'Vocation communities stay on the website Worker. No community is published. No inquiry is sent.',
+  'website-vocation-directors': 'Vocation directors stay on the website Worker. No inquiry is sent.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -4577,6 +4730,83 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-support-resources', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-synodal-grants') {
+    const payload = await client.inspectSynodalGrants();
+    if (payload.grant_sent || payload.live_payment_executed || payload.live_email) {
+      throw new Error('Native app refused website synodal grants.');
+    }
+    return {route: 'website-synodal-grants', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-synodal-materials') {
+    const payload = await client.inspectSynodalMaterials();
+    if (payload.material_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    return {route: 'website-synodal-materials', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-synodal-progress') {
+    const payload = await client.inspectSynodalConsultationProgress();
+    if (payload.progress_published || payload.live_email) {
+      throw new Error('Native app refused website synodal progress.');
+    }
+    return {route: 'website-synodal-progress', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-synodal-synthesis') {
+    const payload = await client.inspectSynodalSynthesis();
+    if (payload.synthesis_published || payload.live_email) {
+      throw new Error('Native app refused website synodal synthesis.');
+    }
+    return {route: 'website-synodal-synthesis', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-translation-issues') {
+    const payload = await client.inspectTranslationIssues();
+    if (payload.issue_published || payload.live_email) {
+      throw new Error('Native app refused website translation issues.');
+    }
+    return {route: 'website-translation-issues', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-translation-sources') {
+    const payload = await client.inspectTranslationSources();
+    if (payload.source_published || payload.live_email) {
+      throw new Error('Native app refused website translation sources.');
+    }
+    return {route: 'website-translation-sources', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-tribunal-events') {
+    const payload = await client.inspectTribunalCaseEvents();
+    if (payload.event_recorded || payload.notice_sent || payload.live_email) {
+      throw new Error('Native app refused website tribunal events.');
+    }
+    return {route: 'website-tribunal-events', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-tribunal-grants') {
+    const payload = await client.inspectTribunalGrants();
+    if (payload.grant_sent || payload.live_payment_executed || payload.live_email) {
+      throw new Error('Native app refused website tribunal grants.');
+    }
+    return {route: 'website-tribunal-grants', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-vault-ip-records') {
+    const payload = await client.inspectVaultIpRecords();
+    if (payload.record_listed || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    return {route: 'website-vault-ip-records', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-vocation-communities') {
+    const payload = await client.inspectVocationCommunities();
+    if (payload.community_published || payload.inquiry_sent || payload.live_email) {
+      throw new Error('Native app refused website vocation communities.');
+    }
+    return {route: 'website-vocation-communities', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-vocation-directors') {
+    const payload = await client.inspectVocationDirectors();
+    if (payload.inquiry_sent || payload.live_email) {
+      throw new Error('Native app refused website vocation directors.');
+    }
+    return {route: 'website-vocation-directors', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -5067,6 +5297,28 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     refuseWebsiteSeminarySubmissions() { return refuse('website-seminary-submissions', () => client.refuseWebsiteSeminarySubmissions()); },
     openSupportToolkitResources() { return open('website-support-resources'); },
     refuseWebsiteSupportResources() { return refuse('website-support-resources', () => client.refuseWebsiteSupportResources()); },
+    openSynodalGrants() { return open('website-synodal-grants'); },
+    refuseWebsiteSynodalGrants() { return refuse('website-synodal-grants', () => client.refuseWebsiteSynodalGrants()); },
+    openSynodalMaterials() { return open('website-synodal-materials'); },
+    refuseWebsiteSynodalMaterials() { return refuse('website-synodal-materials', () => client.refuseWebsiteSynodalMaterials()); },
+    openSynodalConsultationProgress() { return open('website-synodal-progress'); },
+    refuseWebsiteSynodalProgress() { return refuse('website-synodal-progress', () => client.refuseWebsiteSynodalProgress()); },
+    openSynodalSynthesis() { return open('website-synodal-synthesis'); },
+    refuseWebsiteSynodalSynthesis() { return refuse('website-synodal-synthesis', () => client.refuseWebsiteSynodalSynthesis()); },
+    openTranslationIssues() { return open('website-translation-issues'); },
+    refuseWebsiteTranslationIssues() { return refuse('website-translation-issues', () => client.refuseWebsiteTranslationIssues()); },
+    openTranslationSources() { return open('website-translation-sources'); },
+    refuseWebsiteTranslationSources() { return refuse('website-translation-sources', () => client.refuseWebsiteTranslationSources()); },
+    openTribunalCaseEvents() { return open('website-tribunal-events'); },
+    refuseWebsiteTribunalEvents() { return refuse('website-tribunal-events', () => client.refuseWebsiteTribunalEvents()); },
+    openTribunalGrants() { return open('website-tribunal-grants'); },
+    refuseWebsiteTribunalGrants() { return refuse('website-tribunal-grants', () => client.refuseWebsiteTribunalGrants()); },
+    openVaultIpRecords() { return open('website-vault-ip-records'); },
+    refuseWebsiteVaultIpRecords() { return refuse('website-vault-ip-records', () => client.refuseWebsiteVaultIpRecords()); },
+    openVocationCommunities() { return open('website-vocation-communities'); },
+    refuseWebsiteVocationCommunities() { return refuse('website-vocation-communities', () => client.refuseWebsiteVocationCommunities()); },
+    openVocationDirectors() { return open('website-vocation-directors'); },
+    refuseWebsiteVocationDirectors() { return refuse('website-vocation-directors', () => client.refuseWebsiteVocationDirectors()); },
   };
 }
 
@@ -5429,6 +5681,17 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectSeminaryReviews() { return Promise.resolve(seminaryReviewsClosed()); },
     inspectSeminarySubmissions() { return Promise.resolve(seminarySubmissionsClosed()); },
     inspectSupportToolkitResources() { return Promise.resolve(supportToolkitResourcesClosed()); },
+    inspectSynodalGrants() { return Promise.resolve(synodalGrantsClosed()); },
+    inspectSynodalMaterials() { return Promise.resolve(synodalMaterialsClosed()); },
+    inspectSynodalConsultationProgress() { return Promise.resolve(synodalConsultationProgressClosed()); },
+    inspectSynodalSynthesis() { return Promise.resolve(synodalSynthesisClosed()); },
+    inspectTranslationIssues() { return Promise.resolve(translationIssuesClosed()); },
+    inspectTranslationSources() { return Promise.resolve(translationSourcesClosed()); },
+    inspectTribunalCaseEvents() { return Promise.resolve(tribunalCaseEventsClosed()); },
+    inspectTribunalGrants() { return Promise.resolve(tribunalGrantsClosed()); },
+    inspectVaultIpRecords() { return Promise.resolve(vaultIpRecordsClosed()); },
+    inspectVocationCommunities() { return Promise.resolve(vocationCommunitiesClosed()); },
+    inspectVocationDirectors() { return Promise.resolve(vocationDirectorsClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },
@@ -5637,5 +5900,16 @@ export function attachWebsiteSurfaceAdapter(json) {
     refuseWebsiteSeminaryReviews() { return refuseGet(json, WEBSITE_SURFACE_PATHS.seminaryReviews); },
     refuseWebsiteSeminarySubmissions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.seminarySubmissions); },
     refuseWebsiteSupportResources() { return refuseGet(json, WEBSITE_SURFACE_PATHS.supportToolkitResources); },
+    refuseWebsiteSynodalGrants() { return refuseGet(json, WEBSITE_SURFACE_PATHS.synodalGrants); },
+    refuseWebsiteSynodalMaterials() { return refuseGet(json, WEBSITE_SURFACE_PATHS.synodalMaterials); },
+    refuseWebsiteSynodalProgress() { return refuseGet(json, WEBSITE_SURFACE_PATHS.synodalConsultationProgress); },
+    refuseWebsiteSynodalSynthesis() { return refuseGet(json, WEBSITE_SURFACE_PATHS.synodalSynthesis); },
+    refuseWebsiteTranslationIssues() { return refuseGet(json, WEBSITE_SURFACE_PATHS.translationIssues); },
+    refuseWebsiteTranslationSources() { return refuseGet(json, WEBSITE_SURFACE_PATHS.translationSources); },
+    refuseWebsiteTribunalEvents() { return refuseGet(json, WEBSITE_SURFACE_PATHS.tribunalCaseEvents); },
+    refuseWebsiteTribunalGrants() { return refuseGet(json, WEBSITE_SURFACE_PATHS.tribunalGrants); },
+    refuseWebsiteVaultIpRecords() { return refuseGet(json, WEBSITE_SURFACE_PATHS.vaultIpRecords); },
+    refuseWebsiteVocationCommunities() { return refuseGet(json, WEBSITE_SURFACE_PATHS.vocationCommunities); },
+    refuseWebsiteVocationDirectors() { return refuseGet(json, WEBSITE_SURFACE_PATHS.vocationDirectors); },
   };
 }

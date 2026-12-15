@@ -202,6 +202,17 @@ import {
   seminaryReviewsClosed,
   seminarySubmissionsClosed,
   supportToolkitResourcesClosed,
+  synodalGrantsClosed,
+  synodalMaterialsClosed,
+  synodalConsultationProgressClosed,
+  synodalSynthesisClosed,
+  translationIssuesClosed,
+  translationSourcesClosed,
+  tribunalCaseEventsClosed,
+  tribunalGrantsClosed,
+  vaultIpRecordsClosed,
+  vocationCommunitiesClosed,
+  vocationDirectorsClosed,
   familyPeopleClosed,
   vaultDocumentsClosed,
   familyTimelinesClosed,
@@ -1845,7 +1856,18 @@ test('MyWorks 0168-0176 website overlays show loading then empty', async () => {
     ['inspectSeminaryFormationResources', 'openSeminaryFormationResources', 'website-seminary-resources', seminaryFormationResourcesClosed(), /Seminary resources stay on the website Worker/],
     ['inspectSeminaryReviews', 'openSeminaryReviews', 'website-seminary-reviews', seminaryReviewsClosed(), /Seminary reviews stay on the website Worker/],
     ['inspectSeminarySubmissions', 'openSeminarySubmissions', 'website-seminary-submissions', seminarySubmissionsClosed(), /Seminary submissions stay on the website Worker/],
-    ['inspectSupportToolkitResources', 'openSupportToolkitResources', 'website-support-resources', supportToolkitResourcesClosed(), /Support resources stay on the website Worker/]
+    ['inspectSupportToolkitResources', 'openSupportToolkitResources', 'website-support-resources', supportToolkitResourcesClosed(), /Support resources stay on the website Worker/],
+    ['inspectSynodalGrants', 'openSynodalGrants', 'website-synodal-grants', synodalGrantsClosed(), /Synodal grants stay on the website Worker/],
+    ['inspectSynodalMaterials', 'openSynodalMaterials', 'website-synodal-materials', synodalMaterialsClosed(), /Synodal materials stay on the website Worker/],
+    ['inspectSynodalConsultationProgress', 'openSynodalConsultationProgress', 'website-synodal-progress', synodalConsultationProgressClosed(), /Synodal progress stays on the website Worker/],
+    ['inspectSynodalSynthesis', 'openSynodalSynthesis', 'website-synodal-synthesis', synodalSynthesisClosed(), /Synodal synthesis stays on the website Worker/],
+    ['inspectTranslationIssues', 'openTranslationIssues', 'website-translation-issues', translationIssuesClosed(), /Translation issues stay on the website Worker/],
+    ['inspectTranslationSources', 'openTranslationSources', 'website-translation-sources', translationSourcesClosed(), /Translation sources stay on the website Worker/],
+    ['inspectTribunalCaseEvents', 'openTribunalCaseEvents', 'website-tribunal-events', tribunalCaseEventsClosed(), /Tribunal events stay on the website Worker/],
+    ['inspectTribunalGrants', 'openTribunalGrants', 'website-tribunal-grants', tribunalGrantsClosed(), /Tribunal grants stay on the website Worker/],
+    ['inspectVaultIpRecords', 'openVaultIpRecords', 'website-vault-ip-records', vaultIpRecordsClosed(), /Vault IP records stay on the website Worker/],
+    ['inspectVocationCommunities', 'openVocationCommunities', 'website-vocation-communities', vocationCommunitiesClosed(), /Vocation communities stay on the website Worker/],
+    ['inspectVocationDirectors', 'openVocationDirectors', 'website-vocation-directors', vocationDirectorsClosed(), /Vocation directors stay on the website Worker/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();

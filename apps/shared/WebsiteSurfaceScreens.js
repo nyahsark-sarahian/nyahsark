@@ -451,7 +451,18 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
     ['website-seminary-resources', `resource published: ${String(Boolean(view.seminaryFormationResources?.resource_published))} · live email: ${String(Boolean(view.seminaryFormationResources?.live_email))}`, 'Refuse website seminary resources', () => shell.refuseWebsiteSeminaryResources()],
     ['website-seminary-reviews', `review published: ${String(Boolean(view.seminaryReviews?.review_published))} · live email: ${String(Boolean(view.seminaryReviews?.live_email))}`, 'Refuse website seminary reviews', () => shell.refuseWebsiteSeminaryReviews()],
     ['website-seminary-submissions', `submission sent: ${String(Boolean(view.seminarySubmissions?.submission_sent))} · live email: ${String(Boolean(view.seminarySubmissions?.live_email))}`, 'Refuse website seminary submissions', () => shell.refuseWebsiteSeminarySubmissions()],
-    ['website-support-resources', `request sent: ${String(Boolean(view.supportToolkitResources?.request_sent))} · live email: ${String(Boolean(view.supportToolkitResources?.live_email))}`, 'Refuse website support resources', () => shell.refuseWebsiteSupportResources()]
+    ['website-support-resources', `request sent: ${String(Boolean(view.supportToolkitResources?.request_sent))} · live email: ${String(Boolean(view.supportToolkitResources?.live_email))}`, 'Refuse website support resources', () => shell.refuseWebsiteSupportResources()],
+    ['website-synodal-grants', `grant sent: ${String(Boolean(view.synodalGrants?.grant_sent))} · live email: ${String(Boolean(view.synodalGrants?.live_email))}`, 'Refuse website synodal grants', () => shell.refuseWebsiteSynodalGrants()],
+    ['website-synodal-materials', `material published: ${String(Boolean(view.synodalMaterials?.material_published))} · live email: ${String(Boolean(view.synodalMaterials?.live_email))}`, 'Refuse website synodal materials', () => shell.refuseWebsiteSynodalMaterials()],
+    ['website-synodal-progress', `progress published: ${String(Boolean(view.synodalConsultationProgress?.progress_published))} · live email: ${String(Boolean(view.synodalConsultationProgress?.live_email))}`, 'Refuse website synodal progress', () => shell.refuseWebsiteSynodalProgress()],
+    ['website-synodal-synthesis', `synthesis published: ${String(Boolean(view.synodalSynthesis?.synthesis_published))} · live email: ${String(Boolean(view.synodalSynthesis?.live_email))}`, 'Refuse website synodal synthesis', () => shell.refuseWebsiteSynodalSynthesis()],
+    ['website-translation-issues', `issue published: ${String(Boolean(view.translationIssues?.issue_published))} · live email: ${String(Boolean(view.translationIssues?.live_email))}`, 'Refuse website translation issues', () => shell.refuseWebsiteTranslationIssues()],
+    ['website-translation-sources', `source published: ${String(Boolean(view.translationSources?.source_published))} · live email: ${String(Boolean(view.translationSources?.live_email))}`, 'Refuse website translation sources', () => shell.refuseWebsiteTranslationSources()],
+    ['website-tribunal-events', `event recorded: ${String(Boolean(view.tribunalCaseEvents?.event_recorded))} · live email: ${String(Boolean(view.tribunalCaseEvents?.live_email))}`, 'Refuse website tribunal events', () => shell.refuseWebsiteTribunalEvents()],
+    ['website-tribunal-grants', `grant sent: ${String(Boolean(view.tribunalGrants?.grant_sent))} · live email: ${String(Boolean(view.tribunalGrants?.live_email))}`, 'Refuse website tribunal grants', () => shell.refuseWebsiteTribunalGrants()],
+    ['website-vault-ip-records', `record listed: ${String(Boolean(view.vaultIpRecords?.record_listed))} · live email: ${String(Boolean(view.vaultIpRecords?.live_email))}`, 'Refuse website vault IP records', () => shell.refuseWebsiteVaultIpRecords()],
+    ['website-vocation-communities', `community published: ${String(Boolean(view.vocationCommunities?.community_published))} · live email: ${String(Boolean(view.vocationCommunities?.live_email))}`, 'Refuse website vocation communities', () => shell.refuseWebsiteVocationCommunities()],
+    ['website-vocation-directors', `inquiry sent: ${String(Boolean(view.vocationDirectors?.inquiry_sent))} · live email: ${String(Boolean(view.vocationDirectors?.live_email))}`, 'Refuse website vocation directors', () => shell.refuseWebsiteVocationDirectors()]
   ];
   for (const [route, detail, refuseLabel, refuse] of closedInspects) {
     if (view.route !== route) continue;
@@ -689,6 +700,17 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect seminary reviews" onPress={() => run(() => shell.openSeminaryReviews())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect seminary submissions" onPress={() => run(() => shell.openSeminarySubmissions())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect support resources" onPress={() => run(() => shell.openSupportToolkitResources())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect synodal grants" onPress={() => run(() => shell.openSynodalGrants())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect synodal materials" onPress={() => run(() => shell.openSynodalMaterials())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect synodal progress" onPress={() => run(() => shell.openSynodalConsultationProgress())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect synodal synthesis" onPress={() => run(() => shell.openSynodalSynthesis())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect translation issues" onPress={() => run(() => shell.openTranslationIssues())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect translation sources" onPress={() => run(() => shell.openTranslationSources())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect tribunal events" onPress={() => run(() => shell.openTribunalCaseEvents())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect tribunal grants" onPress={() => run(() => shell.openTribunalGrants())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect vault IP records" onPress={() => run(() => shell.openVaultIpRecords())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect vocation communities" onPress={() => run(() => shell.openVocationCommunities())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect vocation directors" onPress={() => run(() => shell.openVocationDirectors())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

@@ -201,6 +201,17 @@ import {
   seminaryReviewsClosed,
   seminarySubmissionsClosed,
   supportToolkitResourcesClosed,
+  synodalGrantsClosed,
+  synodalMaterialsClosed,
+  synodalConsultationProgressClosed,
+  synodalSynthesisClosed,
+  translationIssuesClosed,
+  translationSourcesClosed,
+  tribunalCaseEventsClosed,
+  tribunalGrantsClosed,
+  vaultIpRecordsClosed,
+  vocationCommunitiesClosed,
+  vocationDirectorsClosed,
   familyPeopleClosed,
   vaultDocumentsClosed,
   familyTimelinesClosed,
@@ -929,6 +940,39 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-support-resources', {
     inspectSupportToolkitResources: async () => ({...supportToolkitResourcesClosed(), request_sent: true})
   }), /support resources./);
+  await assert.rejects(openClosedWebsiteSurface('website-synodal-grants', {
+    inspectSynodalGrants: async () => ({...synodalGrantsClosed(), grant_sent: true})
+  }), /synodal grants./);
+  await assert.rejects(openClosedWebsiteSurface('website-synodal-materials', {
+    inspectSynodalMaterials: async () => ({...synodalMaterialsClosed(), material_published: true})
+  }), /synodal materials./);
+  await assert.rejects(openClosedWebsiteSurface('website-synodal-progress', {
+    inspectSynodalConsultationProgress: async () => ({...synodalConsultationProgressClosed(), progress_published: true})
+  }), /synodal progress./);
+  await assert.rejects(openClosedWebsiteSurface('website-synodal-synthesis', {
+    inspectSynodalSynthesis: async () => ({...synodalSynthesisClosed(), synthesis_published: true})
+  }), /synodal synthesis./);
+  await assert.rejects(openClosedWebsiteSurface('website-translation-issues', {
+    inspectTranslationIssues: async () => ({...translationIssuesClosed(), issue_published: true})
+  }), /translation issues./);
+  await assert.rejects(openClosedWebsiteSurface('website-translation-sources', {
+    inspectTranslationSources: async () => ({...translationSourcesClosed(), source_published: true})
+  }), /translation sources./);
+  await assert.rejects(openClosedWebsiteSurface('website-tribunal-events', {
+    inspectTribunalCaseEvents: async () => ({...tribunalCaseEventsClosed(), event_recorded: true})
+  }), /tribunal events./);
+  await assert.rejects(openClosedWebsiteSurface('website-tribunal-grants', {
+    inspectTribunalGrants: async () => ({...tribunalGrantsClosed(), grant_sent: true})
+  }), /tribunal grants./);
+  await assert.rejects(openClosedWebsiteSurface('website-vault-ip-records', {
+    inspectVaultIpRecords: async () => ({...vaultIpRecordsClosed(), record_listed: true})
+  }), /vault IP records./);
+  await assert.rejects(openClosedWebsiteSurface('website-vocation-communities', {
+    inspectVocationCommunities: async () => ({...vocationCommunitiesClosed(), community_published: true})
+  }), /vocation communities./);
+  await assert.rejects(openClosedWebsiteSurface('website-vocation-directors', {
+    inspectVocationDirectors: async () => ({...vocationDirectorsClosed(), inquiry_sent: true})
+  }), /vocation directors./);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -1273,6 +1317,23 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await client.inspectSeminaryReviews()).review_published, false);
   assert.equal((await client.inspectSeminarySubmissions()).submission_sent, false);
   assert.equal((await client.inspectSupportToolkitResources()).request_sent, false);
+  assert.equal((await client.inspectSynodalGrants()).grant_sent, false);
+  assert.equal((await client.inspectSynodalMaterials()).material_published, false);
+  assert.equal((await client.inspectSynodalConsultationProgress()).progress_published, false);
+  assert.equal((await client.inspectSynodalSynthesis()).synthesis_published, false);
+  assert.equal((await client.inspectTranslationIssues()).issue_published, false);
+  assert.equal((await client.inspectTranslationSources()).source_published, false);
+  assert.equal((await client.inspectTribunalCaseEvents()).event_recorded, false);
+  assert.equal((await client.inspectTribunalGrants()).grant_sent, false);
+  assert.equal((await client.inspectVaultIpRecords()).record_listed, false);
+  assert.equal((await client.inspectVocationCommunities()).community_published, false);
+  assert.equal((await client.inspectVocationDirectors()).inquiry_sent, false);
+  assert.equal((await client.inspectSynodalGrants()).live_payment_executed, false);
+  assert.equal((await client.inspectSynodalMaterials()).file_bytes_stored, 0);
+  assert.equal((await client.inspectTribunalGrants()).live_payment_executed, false);
+  assert.equal((await client.inspectVaultIpRecords()).file_bytes_stored, 0);
+  assert.equal((await client.inspectVaultIpRecords()).bytes_downloaded, false);
+  assert.equal((await client.inspectVocationCommunities()).inquiry_sent, false);
   assert.equal((await client.inspectOciaTopics()).inquiry_sent, false);
   assert.equal((await client.inspectWebsiteParishStatusEvents()).notice_sent, false);
   assert.equal((await client.inspectSacredMusicResources()).file_bytes_stored, 0);
@@ -1523,6 +1584,17 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await openClosedWebsiteSurface('website-seminary-reviews', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-seminary-submissions', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-support-resources', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-synodal-grants', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-synodal-materials', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-synodal-progress', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-synodal-synthesis', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-translation-issues', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-translation-sources', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-tribunal-events', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-tribunal-grants', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-vault-ip-records', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-vocation-communities', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-vocation-directors', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);
@@ -1740,6 +1812,17 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   await assert.rejects(client.refuseWebsiteSeminaryReviews(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteSeminarySubmissions(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteSupportResources(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSynodalGrants(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSynodalMaterials(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSynodalProgress(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSynodalSynthesis(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteTranslationIssues(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteTranslationSources(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteTribunalEvents(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteTribunalGrants(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVaultIpRecords(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVocationCommunities(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVocationDirectors(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.deepEqual(leftover, [
     '/api/app/offertory/saved-parishes',

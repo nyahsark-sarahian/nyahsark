@@ -312,7 +312,19 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
     ['website-volunteer-completions', `completion sent: ${String(Boolean(view.volunteerCompletions?.completion_sent))} · live email: ${String(Boolean(view.volunteerCompletions?.live_email))}`, 'Refuse website volunteer completions', () => shell.refuseWebsiteVolunteerCompletions()],
     ['website-announcements', `announcement sent: ${String(Boolean(view.verifiedAnnouncements?.announcement_sent))} · live email: ${String(Boolean(view.verifiedAnnouncements?.live_email))}`, 'Refuse website verified announcements', () => shell.refuseWebsiteAnnouncements()],
     ['website-support-guides', `request sent: ${String(Boolean(view.supportGuides?.request_sent))} · live email: ${String(Boolean(view.supportGuides?.live_email))}`, 'Refuse website support guides', () => shell.refuseWebsiteSupportGuides()],
-    ['website-ocia-programs', `inquiry sent: ${String(Boolean(view.ociaPrograms?.inquiry_sent))} · live email: ${String(Boolean(view.ociaPrograms?.live_email))}`, 'Refuse website OCIA programs', () => shell.refuseWebsiteOciaPrograms()]
+    ['website-ocia-programs', `inquiry sent: ${String(Boolean(view.ociaPrograms?.inquiry_sent))} · live email: ${String(Boolean(view.ociaPrograms?.live_email))}`, 'Refuse website OCIA programs', () => shell.refuseWebsiteOciaPrograms()],
+    ['website-language', `publication sent: ${String(Boolean(view.languageResources?.publication_sent))} · live email: ${String(Boolean(view.languageResources?.live_email))}`, 'Refuse website language resources', () => shell.refuseWebsiteLanguage()],
+    ['website-manuscripts', `transcription published: ${String(Boolean(view.manuscriptWorks?.transcription_published))} · live email: ${String(Boolean(view.manuscriptWorks?.live_email))}`, 'Refuse website manuscript works', () => shell.refuseWebsiteManuscripts()],
+    ['website-sacred-works', `work published: ${String(Boolean(view.sacredWorks?.work_published))} · live email: ${String(Boolean(view.sacredWorks?.live_email))}`, 'Refuse website sacred music works', () => shell.refuseWebsiteSacredWorks()],
+    ['website-homily-works', `work published: ${String(Boolean(view.homilyWorks?.work_published))} · live email: ${String(Boolean(view.homilyWorks?.live_email))}`, 'Refuse website homily works', () => shell.refuseWebsiteHomilyWorks()],
+    ['website-safeguarding-resources', `referral sent: ${String(Boolean(view.safeguardingResources?.referral_sent))} · live email: ${String(Boolean(view.safeguardingResources?.live_email))}`, 'Refuse website safeguarding resources', () => shell.refuseWebsiteSafeguardingResources()],
+    ['website-verified-reviews', `review published: ${String(Boolean(view.verifiedReviews?.review_published))} · live email: ${String(Boolean(view.verifiedReviews?.live_email))}`, 'Refuse website verified reviews', () => shell.refuseWebsiteVerifiedReviews()],
+    ['website-charity-comparisons', `comparison published: ${String(Boolean(view.charityComparisons?.comparison_published))} · live email: ${String(Boolean(view.charityComparisons?.live_email))}`, 'Refuse website charity comparisons', () => shell.refuseWebsiteCharityComparisons()],
+    ['website-ethics-documents', `document published: ${String(Boolean(view.ethicsDocuments?.document_published))} · live email: ${String(Boolean(view.ethicsDocuments?.live_email))}`, 'Refuse website ethics documents', () => shell.refuseWebsiteEthicsDocuments()],
+    ['website-fact-sources', `verdict published: ${String(Boolean(view.factSources?.verdict_published))} · live email: ${String(Boolean(view.factSources?.live_email))}`, 'Refuse website fact-checker sources', () => shell.refuseWebsiteFactSources()],
+    ['website-tribunal-documents', `filing sent: ${String(Boolean(view.tribunalDocuments?.filing_sent))} · live email: ${String(Boolean(view.tribunalDocuments?.live_email))}`, 'Refuse website tribunal documents', () => shell.refuseWebsiteTribunalDocuments()],
+    ['website-heritage-artifacts', `artifact published: ${String(Boolean(view.heritageArtifacts?.artifact_published))} · live email: ${String(Boolean(view.heritageArtifacts?.live_email))}`, 'Refuse website heritage artifacts', () => shell.refuseWebsiteHeritageArtifacts()],
+    ['website-institute-records', `record published: ${String(Boolean(view.instituteRecords?.record_published))} · live email: ${String(Boolean(view.instituteRecords?.live_email))}`, 'Refuse website institute records', () => shell.refuseWebsiteInstituteRecords()]
   ];
   for (const [route, detail, refuseLabel, refuse] of closedInspects) {
     if (view.route !== route) continue;
@@ -411,6 +423,18 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect verified announcements" onPress={() => run(() => shell.openVerifiedAnnouncements())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect support guides" onPress={() => run(() => shell.openSupportGuides())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect OCIA programs" onPress={() => run(() => shell.openOciaPrograms())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect language resources" onPress={() => run(() => shell.openLanguageResources())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect manuscript works" onPress={() => run(() => shell.openManuscriptWorks())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect sacred music works" onPress={() => run(() => shell.openSacredWorks())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect homily works" onPress={() => run(() => shell.openHomilyWorks())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect safeguarding resources" onPress={() => run(() => shell.openSafeguardingResources())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect verified reviews" onPress={() => run(() => shell.openVerifiedReviews())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect charity comparisons" onPress={() => run(() => shell.openCharityComparisons())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect ethics documents" onPress={() => run(() => shell.openEthicsDocuments())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect fact-checker sources" onPress={() => run(() => shell.openFactSources())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect tribunal documents" onPress={() => run(() => shell.openTribunalDocuments())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect heritage artifacts" onPress={() => run(() => shell.openHeritageArtifacts())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect institute records" onPress={() => run(() => shell.openInstituteRecords())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

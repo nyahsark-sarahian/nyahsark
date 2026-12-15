@@ -680,6 +680,9 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(onParish.route, 'give');
     assert.ok(onParish.campaigns.some((item) => item.public_code === 'sandbox-roof'));
     assert.equal(onParish.campaigns.find((item) => item.public_code === 'sandbox-roof').received_cents, 0);
+    assert.ok((onParish.schedule?.items || []).some((item) => item.kind === 'MASS'));
+    assert.ok(onParish.posts.some((item) => item.event_date === '2026-12-20'));
+    assert.equal(onParish.posts.every((item) => item.live_email !== true), true);
     const campaigns = await shell.openCampaigns();
     assert.equal(campaigns.phase, 'success');
     assert.ok(campaigns.campaigns.some((item) => item.public_code === 'sandbox-roof'));

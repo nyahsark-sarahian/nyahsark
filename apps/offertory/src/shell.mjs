@@ -482,10 +482,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
         const stay = selectedParish.giving_eligible ? 'give' : 'parish';
         route = stay;
-        if (typeof client.getCampaigns !== 'function') {
-          phase = 'success';
-          return;
-        }
+        if (typeof client.getCampaigns === 'function') {
         const payload = await client.getCampaigns(selectedParish.public_slug);
         let items = Array.isArray(payload.items) ? payload.items : [];
         if (payload.payments_processed) {
@@ -508,6 +505,43 @@ export function createOffertoryShell({client, session} = {}) {
           items = hydrated;
         }
         campaigns = items;
+        }
+        if (typeof client.getSchedule === 'function') {
+          const listed = await client.getSchedule(selectedParish.public_slug);
+          let times = Array.isArray(listed.items) ? listed.items : [];
+          if (typeof client.getServiceTime === 'function') {
+            const hydrated = [];
+            for (const item of times) {
+              const serviceTimeId = String(item?.service_time_id || '').trim();
+              if (!serviceTimeId) {
+                hydrated.push(item);
+                continue;
+              }
+              const row = await client.getServiceTime(serviceTimeId);
+              if (row?.parish_confirmed) throw new Error('Offertory app refused a parish-confirmed schedule claim.');
+              hydrated.push(row);
+            }
+            times = hydrated;
+          }
+          schedule = {...listed, items: times};
+        }
+        if (typeof client.getPosts === 'function') {
+          const payload = await client.getPosts(selectedParish.public_slug, '');
+          let notices = Array.isArray(payload.items) ? payload.items : [];
+          if (typeof client.getPost === 'function') {
+            const hydrated = [];
+            for (const item of notices) {
+              const postId = String(item?.post_id || '').trim();
+              if (!postId) {
+                hydrated.push(item);
+                continue;
+              }
+              hydrated.push(rejectCharged(await client.getPost(postId)));
+            }
+            notices = hydrated;
+          }
+          posts = notices;
+        }
         route = stay;
         phase = 'success';
         status = selectedParish.giving_eligible
@@ -518,7 +552,7 @@ export function createOffertoryShell({client, session} = {}) {
     async openParishWithCampaigns(slug) {
       const opened = await this.openParish(slug);
       if (opened.phase === 'error' || !opened.selectedParish?.public_slug) return opened;
-      if (typeof client.getCampaigns !== 'function') return opened;
+      if (typeof client.getCampaigns !== 'function' && typeof client.getSchedule !== 'function' && typeof client.getPosts !== 'function') return opened;
       return this.attachParishCampaigns();
     },
     async openSchedule() {

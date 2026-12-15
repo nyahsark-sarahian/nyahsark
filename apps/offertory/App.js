@@ -201,6 +201,24 @@ export default function App() {
                 accessibilityHint="Open uncharged campaign"
               />
             ))}
+            {(view.schedule?.items || []).map((item) => (
+              <Card
+                key={item.service_time_id}
+                title={item.kind}
+                meta={`Weekday ${item.weekday} · minute ${item.start_minute}${item.duration_minutes == null ? '' : ` · ${item.duration_minutes} min`} · ${item.language_code}${item.location_note ? ` · ${item.location_note}` : ''} · stale or unknown`}
+                onPress={() => run(() => shell.openService(item.service_time_id))}
+                accessibilityHint="Open Mass or confession time"
+              />
+            ))}
+            {view.posts.map((post) => (
+              <Card
+                key={post.post_id}
+                title={post.title}
+                meta={`${post.body}${post.event_date ? ` · ${post.event_date}` : ''}${post.start_minute == null ? '' : ` · minute ${post.start_minute}`}${post.canceled ? ' · Canceled' : ''}${post.subscribed ? ' · in-app subscribed' : ''}`}
+                onPress={() => run(() => shell.openPost(post.post_id))}
+                accessibilityHint="Open published announcement"
+              />
+            ))}
             <PrimaryButton label="Save as home parish" onPress={() => run(() => shell.saveCurrentParish())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save as travel parish" onPress={() => run(() => shell.saveTravelParish())} disabled={view.phase === 'loading'} />
             {view.route === 'give' ? (

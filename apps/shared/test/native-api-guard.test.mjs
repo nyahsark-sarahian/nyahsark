@@ -200,7 +200,19 @@ const refused = [
   '/api/app/healthcare-ethics/directives',
   '/api/app/safeguarding/referrals',
   '/api/app/seminary-formation/assignments',
-  '/api/app/vocation-resources/paths'
+  '/api/app/vocation-resources/paths',
+  '/api/app/adoration-scheduler/offers',
+  '/api/app/adoration-scheduler/reminders',
+  '/api/app/archive-rights/licenses',
+  '/api/app/artisan/assessments',
+  '/api/app/assistance-triage/referrals',
+  '/api/app/catholic-charities/inquiries',
+  '/api/app/contractor/artists',
+  '/api/app/crisis-coordination/reports',
+  '/api/app/facilities-management/readings',
+  '/api/app/family/comments',
+  '/api/app/financial-integrity/reports',
+  '/api/app/ocia/inquiries'
 ];
 
 test('native API guard allows the four app prefixes and refuses 0158-0176 website paths', () => {

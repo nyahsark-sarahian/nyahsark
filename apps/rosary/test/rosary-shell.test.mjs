@@ -1906,3 +1906,96 @@ test('Rosary invite and notice inspects stay empty until a closed row is chosen'
   assert.equal(notice.selectedDeviceNotice.delivery_guaranteed, false);
   assert.equal(notice.selectedDeviceNotice.live_email, false);
 });
+
+test('Rosary invite, notice, and reminder saves show loading then error', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const invitePending = deferred();
+  const inviteShell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {invite_id: 'ros-invite-aaaaaaaa', live_email: false, hardware: false, channel: 'IN_APP_QUEUED'};
+      },
+      async listGroupInvites() { return invitePending.promise; }
+    }
+  });
+  const invited = inviteShell.inviteToGroup('rosary-grp-aaaaaaaa');
+  assert.equal(inviteShell.getView().phase, 'loading');
+  invitePending.resolve({live_email: true, hardware: false, items: []});
+  const inviteDone = await invited;
+  assert.equal(inviteDone.phase, 'error');
+  assert.match(inviteDone.error, /live reminder/i);
+
+  let deviceReads = 0;
+  const noticePending = deferred();
+  const noticeShell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        deviceReads += 1;
+        if (deviceReads === 1) {
+          return {
+            device_id: 'rosary-dev-aaaaaaaa',
+            hardware: false,
+            lighting: false,
+            illuminated: false,
+            hardware_claim_verified: false,
+            live_email: false,
+            maintenance_notices: []
+          };
+        }
+        return noticePending.promise;
+      },
+      async queueDeviceNotice() {
+        return {notice_id: 'ros-notice-aaaaaaaa', channel: 'IN_APP_QUEUED', live_email: false, delivery_guaranteed: false};
+      }
+    }
+  });
+  await noticeShell.openDevice('rosary-dev-aaaaaaaa');
+  const diagnostic = noticeShell.openDeviceDiagnostic('rosary-dev-aaaaaaaa');
+  assert.equal(noticeShell.getView().phase, 'loading');
+  noticePending.resolve({
+    device_id: 'rosary-dev-aaaaaaaa',
+    hardware: false,
+    lighting: false,
+    illuminated: false,
+    hardware_claim_verified: false,
+    live_email: false,
+    connection_status: 'UNKNOWN',
+    maintenance_notices: [{
+      notice_id: 'ros-notice-aaaaaaaa',
+      live_email: true,
+      hardware: false,
+      delivery_guaranteed: false,
+      channel: 'IN_APP_QUEUED',
+      status: 'QUEUED'
+    }]
+  });
+  const noticeDone = await diagnostic;
+  assert.equal(noticeDone.phase, 'error');
+  assert.match(noticeDone.error, /live reminder/i);
+
+  const reminderPending = deferred();
+  const reminderShell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {preference_id: 'rosary-rem-aaaaaaaa', channel: 'NONE', enabled: false, live_email: false, delivery_guaranteed: false};
+      },
+      async getReminder() { return reminderPending.promise; }
+    }
+  });
+  const saved = reminderShell.saveRemindersOff();
+  assert.equal(reminderShell.getView().phase, 'loading');
+  reminderPending.resolve({
+    preference_id: 'rosary-rem-aaaaaaaa',
+    channel: 'EMAIL',
+    enabled: true,
+    live_email: true,
+    delivery_guaranteed: false
+  });
+  const reminderDone = await saved;
+  assert.equal(reminderDone.phase, 'error');
+  assert.match(reminderDone.error, /live reminder/i);
+});

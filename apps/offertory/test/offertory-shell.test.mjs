@@ -2401,3 +2401,67 @@ test('Offertory saved parish screen shows loading then empty', async () => {
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /saved parish first/i);
 });
+
+test('Offertory pledge, saved parish, and budget saves show loading then error', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const intentPending = deferred();
+  const pledgeShell = createOffertoryShell({
+    session,
+    client: {
+      async getCampaign() {
+        return {campaign_id: 'campaign-aaaaaaaa', payments_processed: false, received_cents: 0, charged: false, status: 'OPEN'};
+      },
+      async createCampaignGift() { return {intent_id: 'intent-aaaaaaaa', charged: false}; },
+      async listIntents() { return {items: []}; },
+      async getIntent() { return intentPending.promise; }
+    }
+  });
+  await pledgeShell.openCampaign('campaign-aaaaaaaa');
+  pledgeShell.setAmountText('25.00');
+  const pledged = pledgeShell.submitCampaignGift();
+  assert.equal(pledgeShell.getView().phase, 'loading');
+  intentPending.resolve({intent_id: 'intent-aaaaaaaa', charged: true});
+  const pledgeDone = await pledged;
+  assert.equal(pledgeDone.phase, 'error');
+  assert.match(pledgeDone.error, /charged or emailed/i);
+
+  const savedPending = deferred();
+  const parishShell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() { return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false}; },
+      async saveParish() { return {parish_id: 'parish-aaaaaaaa'}; },
+      async setHomeParish() { return {home_parish_id: 'parish-aaaaaaaa'}; },
+      async getHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', grants_staff_access: false, canonical_registration: false};
+      },
+      async listSavedParishes() { return {items: []}; },
+      async getSavedParish() { return savedPending.promise; }
+    }
+  });
+  await parishShell.openParish('local-sandbox');
+  const savedParish = parishShell.saveCurrentParish();
+  assert.equal(parishShell.getView().phase, 'loading');
+  savedPending.resolve({parish_id: 'parish-aaaaaaaa', grants_staff_access: false, canonical_registration: true});
+  const savedDone = await savedParish;
+  assert.equal(savedDone.phase, 'error');
+  assert.match(savedDone.error, /canonical registration/i);
+
+  const budgetPending = deferred();
+  const budgetShell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() { return {budget_id: 'budget-aaaaaaaa', version: 1, charged: false, empty: false}; },
+      async setBudget() { return {budget_id: 'budget-aaaaaaaa', charged: false}; },
+      async getBudgetRecord() { return budgetPending.promise; }
+    }
+  });
+  budgetShell.setBudgetText('1000.00');
+  const budgeted = budgetShell.saveBudget();
+  assert.equal(budgetShell.getView().phase, 'loading');
+  budgetPending.resolve({budget_id: 'budget-aaaaaaaa', charged: true});
+  const budgetDone = await budgeted;
+  assert.equal(budgetDone.phase, 'error');
+  assert.match(budgetDone.error, /charged/i);
+});

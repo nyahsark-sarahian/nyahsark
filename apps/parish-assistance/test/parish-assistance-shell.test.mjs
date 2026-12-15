@@ -2037,3 +2037,83 @@ test('Parish assistance routing inspect refuses an exposed narrative', async () 
   assert.equal(refused.phase, 'error');
   assert.match(refused.error, /live routing/i);
 });
+
+test('Parish assignment, appointment, and status saves show loading then error', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const assignmentPending = deferred();
+  const assignShell = createParishAssistanceShell({
+    session,
+    client: {
+      async assign() { return {assignment_id: 'assign-aaaaaaaa', live_email: false}; },
+      async ministerQueue() { return {open_requests: [], proposed_assignments: [], accepted_assignments: []}; },
+      async getAssignment() { return assignmentPending.promise; }
+    }
+  });
+  const assigned = assignShell.assignOpen('request-aaaaaaaa');
+  assert.equal(assignShell.getView().phase, 'loading');
+  assignmentPending.resolve({
+    assignment_id: 'assign-aaaaaaaa',
+    live_email: true,
+    emergency: false,
+    in_service: false,
+    full_notes: false
+  });
+  const assignDone = await assigned;
+  assert.equal(assignDone.phase, 'error');
+  assert.match(assignDone.error, /live email/i);
+
+  const appointmentPending = deferred();
+  const appointmentShell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() { return {appointment_id: 'appt-aaaaaaaa', live_email: false, aid_promised: false}; },
+      async getRequest() {
+        return {request_id: 'request-aaaaaaaa', live_email: false, notices: [], status_events: [], appointments: []};
+      },
+      async getAppointment() { return appointmentPending.promise; }
+    }
+  });
+  const proposed = appointmentShell.proposeAppointment('request-aaaaaaaa', 'assign-aaaaaaaa', 'IN_PERSON');
+  assert.equal(appointmentShell.getView().phase, 'loading');
+  appointmentPending.resolve({appointment_id: 'appt-aaaaaaaa', live_email: true});
+  const appointmentDone = await proposed;
+  assert.equal(appointmentDone.phase, 'error');
+  assert.match(appointmentDone.error, /live email/i);
+
+  const statusPending = deferred();
+  const statusShell = createParishAssistanceShell({
+    session,
+    client: {
+      async getRequest() {
+        return {
+          request_id: 'request-aaaaaaaa',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          status: 'SUBMITTED',
+          notices: [],
+          appointments: [],
+          status_events: [{event_id: 'status-event-aaaaaaaa', to_status: 'COMPLETED'}]
+        };
+      },
+      async listMine() { return {items: []}; },
+      async recordStatus() { return {}; },
+      async getStatusEvent() { return statusPending.promise; }
+    }
+  });
+  await statusShell.openNotices('request-aaaaaaaa');
+  const completed = statusShell.completeRequest();
+  assert.equal(statusShell.getView().phase, 'loading');
+  statusPending.resolve({
+    event_id: 'status-event-aaaaaaaa',
+    to_status: 'COMPLETED',
+    live_email: true,
+    emergency: false,
+    aid_promised: false
+  });
+  const statusDone = await completed;
+  assert.equal(statusDone.phase, 'error');
+  assert.match(statusDone.error, /automated aid/i);
+});

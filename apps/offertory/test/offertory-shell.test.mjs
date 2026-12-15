@@ -735,6 +735,12 @@ test('Offertory resources and preferences GET existing parish records', async ()
     const staffFunds = await shell.refuseStaffFunds();
     assert.equal(staffFunds.phase, 'error');
     assert.match(staffFunds.error, /staff fund/i);
+    await shell.openPreferences();
+    assert.equal(shell.getView().preferences.platform_admin, false);
+    assert.equal(shell.getView().preferences.dual_approval_required, true);
+    const platformAdmin = await shell.refusePlatformAdmin();
+    assert.equal(platformAdmin.phase, 'error');
+    assert.match(platformAdmin.error, /dual approval/i);
     const memorials = await shell.openMemorials();
     assert.equal(memorials.route, 'memorials');
     const recorded = await shell.submitMemorial();

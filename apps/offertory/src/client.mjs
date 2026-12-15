@@ -106,6 +106,15 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
         })
       });
     },
+    refusePlatformAdmin({requestId}) {
+      return json('/api/offertory/platform-admin', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          platform_admin: true
+        })
+      });
+    },
     cancelPost({requestId, postId}) {
       return json(`/api/offertory/posts/${encodeURIComponent(postId)}/cancel`, {
         method: 'POST',

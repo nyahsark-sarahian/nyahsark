@@ -1741,9 +1741,15 @@ async function handleOffertory(DB, request, url, stores = {}) {
       grants_staff_access: false,
       parish_admin_grant: false,
       staff_fund_admin: false,
+      platform_admin: false,
+      dual_approval_required: true,
       canonical_registration: false,
       charged: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/platform-admin') {
+    memberActor(request);
+    throw new HttpError(400, 'Platform admin verification requires dual approval. Not inferred from a donor session.');
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/parish-admin') {
     memberActor(request);
@@ -1772,6 +1778,8 @@ async function handleOffertory(DB, request, url, stores = {}) {
       grants_staff_access: false,
       parish_admin_grant: false,
       staff_fund_admin: false,
+      platform_admin: false,
+      dual_approval_required: true,
       canonical_registration: false,
       charged: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});

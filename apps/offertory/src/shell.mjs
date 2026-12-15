@@ -1501,7 +1501,7 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'preferences';
         preferences = rejectPublicHomeParish(rejectCharged(await client.getPreferences()));
         if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');
-        if (preferences.parish_admin_grant || preferences.staff_fund_admin || preferences.grants_staff_access) {
+        if (preferences.parish_admin_grant || preferences.staff_fund_admin || preferences.grants_staff_access || preferences.platform_admin) {
           throw new Error('Offertory app refused a parish-admin grant.');
         }
         phase = preferences.home_parish_id ? 'success' : 'empty';
@@ -1584,6 +1584,12 @@ export function createOffertoryShell({client, session} = {}) {
       return run(async () => {
         route = 'preferences';
         await client.refuseStaffFunds({requestId: newRequestId('ofr')});
+      });
+    },
+    async refusePlatformAdmin() {
+      return run(async () => {
+        route = 'preferences';
+        await client.refusePlatformAdmin({requestId: newRequestId('ofr')});
       });
     },
     async refuseTravelGive() {

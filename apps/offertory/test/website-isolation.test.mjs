@@ -120,6 +120,8 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /refuseParishAdmin/);
   assert.match(app, /Refuse staff fund admin/);
   assert.match(app, /refuseStaffFunds/);
+  assert.match(app, /Refuse platform-admin verification/);
+  assert.match(app, /refusePlatformAdmin/);
   assert.match(app, /Memorial contributions/);
   assert.match(app, /openMemorial/);
   assert.match(app, /Reload memorial contribution/);

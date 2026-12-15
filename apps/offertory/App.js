@@ -855,6 +855,7 @@ export default function App() {
             <PrimaryButton label="Revoke home parish preference" onPress={() => run(() => shell.revokePreferences())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse parish-admin grant" onPress={() => run(() => shell.refuseParishAdmin())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse staff fund admin" onPress={() => run(() => shell.refuseStaffFunds())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse platform-admin verification" onPress={() => run(() => shell.refusePlatformAdmin())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload privacy preferences" onPress={() => run(() => shell.openPreferences())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>

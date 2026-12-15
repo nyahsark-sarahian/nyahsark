@@ -848,11 +848,13 @@ export default function App() {
             {view.preferences ? (
               <Card
                 title={view.preferences.parish_name || 'No home parish'}
-                meta={`Privacy: ${view.preferences.privacy_visibility} · channel: ${view.preferences.notification_channel || 'IN_APP'} · anonymity: ${String(view.preferences.anonymity !== false)} · canonical: false · live email: false`}
+                meta={`Privacy: ${view.preferences.privacy_visibility} · channel: ${view.preferences.notification_channel || 'IN_APP'} · anonymity: ${String(view.preferences.anonymity !== false)} · canonical: false · parish admin: false · live email: false`}
               />
             ) : null}
             <PrimaryButton label="Save PRIVATE preferences" onPress={() => run(() => shell.savePreferences())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Revoke home parish preference" onPress={() => run(() => shell.revokePreferences())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse parish-admin grant" onPress={() => run(() => shell.refuseParishAdmin())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse staff fund admin" onPress={() => run(() => shell.refuseStaffFunds())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload privacy preferences" onPress={() => run(() => shell.openPreferences())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>

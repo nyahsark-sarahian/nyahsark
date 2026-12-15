@@ -1501,6 +1501,9 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'preferences';
         preferences = rejectPublicHomeParish(rejectCharged(await client.getPreferences()));
         if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');
+        if (preferences.parish_admin_grant || preferences.staff_fund_admin || preferences.grants_staff_access) {
+          throw new Error('Offertory app refused a parish-admin grant.');
+        }
         phase = preferences.home_parish_id ? 'success' : 'empty';
         status = preferences.home_parish_id
           ? 'Privacy stays PRIVATE. Home parish is a preference, not canonical registration. No live email.'
@@ -1569,6 +1572,18 @@ export function createOffertoryShell({client, session} = {}) {
       return run(async () => {
         route = 'directory';
         await client.refuseJewishService({requestId: newRequestId('ofr')});
+      });
+    },
+    async refuseParishAdmin() {
+      return run(async () => {
+        route = 'preferences';
+        await client.refuseParishAdmin({requestId: newRequestId('ofr')});
+      });
+    },
+    async refuseStaffFunds() {
+      return run(async () => {
+        route = 'preferences';
+        await client.refuseStaffFunds({requestId: newRequestId('ofr')});
       });
     },
     async refuseTravelGive() {

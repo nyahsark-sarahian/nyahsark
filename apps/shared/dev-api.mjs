@@ -1739,9 +1739,19 @@ async function handleOffertory(DB, request, url, stores = {}) {
       notification_channel: overlay.notification_channel || 'IN_APP',
       anonymity: overlay.anonymity !== false,
       grants_staff_access: false,
+      parish_admin_grant: false,
+      staff_fund_admin: false,
       canonical_registration: false,
       charged: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/parish-admin') {
+    memberActor(request);
+    throw new HttpError(400, 'Parish-admin requires a separate grant. Home parish never infers staff access.');
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/staff-funds') {
+    memberActor(request);
+    throw new HttpError(400, 'Staff fund and campaign admin require a separate grant.');
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/preferences') {
     const actor = memberActor(request);
@@ -1760,6 +1770,8 @@ async function handleOffertory(DB, request, url, stores = {}) {
       notification_channel: 'IN_APP',
       anonymity: true,
       grants_staff_access: false,
+      parish_admin_grant: false,
+      staff_fund_admin: false,
       canonical_registration: false,
       charged: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});

@@ -727,6 +727,14 @@ test('Offertory resources and preferences GET existing parish records', async ()
     assert.equal(prefs.preferences.privacy_visibility, 'PRIVATE');
     assert.equal(prefs.preferences.live_email, false);
     assert.equal(prefs.preferences.canonical_registration, false);
+    assert.equal(prefs.preferences.parish_admin_grant, false);
+    assert.equal(prefs.preferences.staff_fund_admin, false);
+    const parishAdmin = await shell.refuseParishAdmin();
+    assert.equal(parishAdmin.phase, 'error');
+    assert.match(parishAdmin.error, /separate grant/i);
+    const staffFunds = await shell.refuseStaffFunds();
+    assert.equal(staffFunds.phase, 'error');
+    assert.match(staffFunds.error, /staff fund/i);
     const memorials = await shell.openMemorials();
     assert.equal(memorials.route, 'memorials');
     const recorded = await shell.submitMemorial();

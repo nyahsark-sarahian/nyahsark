@@ -88,6 +88,24 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
         })
       });
     },
+    refuseParishAdmin({requestId}) {
+      return json('/api/offertory/parish-admin', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          parish_admin_grant: true
+        })
+      });
+    },
+    refuseStaffFunds({requestId}) {
+      return json('/api/offertory/staff-funds', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          staff_fund_admin: true
+        })
+      });
+    },
     cancelPost({requestId, postId}) {
       return json(`/api/offertory/posts/${encodeURIComponent(postId)}/cancel`, {
         method: 'POST',

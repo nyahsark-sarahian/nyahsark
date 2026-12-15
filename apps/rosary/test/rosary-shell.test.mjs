@@ -617,3 +617,192 @@ test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () 
   assert.equal(reconcile.phase, 'error');
   assert.match(reconcile.error, /0158-0175/);
 });
+
+test('Rosary live sessions screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async listLiveSessions() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openLiveSessions();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'live');
+  pending.resolve({items: [], worldwide_participant_count: 0});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /coordinated prayer session/i);
+});
+
+test('Rosary live-session screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getLiveSession() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openLiveSession('rosary-live-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'live-session');
+  pending.resolve({session_id: '', hardware: false, individual_enumeration: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /coordinated prayer session first/i);
+});
+
+test('Rosary devices screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async listDevices() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openDevices();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'devices');
+  pending.resolve({items: [], hardware: false, lighting: false, illuminated: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /hardware matrix/i);
+});
+
+test('Rosary device screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getDevice() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openDevice('rosary-dev-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'device');
+  pending.resolve({device_id: '', hardware: false, lighting: false, illuminated: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /recorded device first/i);
+});
+
+test('Rosary group screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getGroup() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'group');
+  pending.resolve({group_id: '', hardware: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /prayer group first/i);
+});
+
+test('Rosary memorials screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async listMemorials() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openMemorials();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'memorials');
+  pending.resolve({items: [], charged: false, live_email: false, hardware: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /memorial handoff is recorded/i);
+});
+
+test('Rosary settings screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getSettings() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'settings');
+  pending.resolve({live_email: false, delivery_guaranteed: false, hardware: false, hebrew_yiddish_approved: false, reminders: {channel: 'NONE'}});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /language and reminder preferences/i);
+});
+
+test('Rosary artisan overlay shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async inspectArtisanSelling() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openArtisanSelling();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], classification: 'INDEPENDENT', employment_mixed: false, classification_changed: false, live_payment_executed: false});
+  const done = await opened;
+  assert.equal(done.route, 'artisan-selling');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /Independent artisan selling is not on this native app/);
+});
+
+test('Rosary cart overlay shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async inspectCartControls() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openCartControls();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], merge_performed: false, hebrew_goods_invented: false, live_payment_executed: false, reserved_units: 0});
+  const done = await opened;
+  assert.equal(done.route, 'cart-controls');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /Catholic cart and stock controls stay on the website Worker/);
+});
+
+test('Rosary devices screen shows loading then error on hardware claim', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async listDevices() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openDevices();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], hardware: true, lighting: true, illuminated: true});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});

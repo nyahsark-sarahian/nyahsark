@@ -880,3 +880,334 @@ test('Offertory home parish screen refuses public privacy', async () => {
   assert.equal(refused.phase, 'error');
   assert.match(refused.error, /public home-parish/i);
 });
+
+test('Offertory artisan overlay shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async inspectArtisanSelling() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openArtisanSelling();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], classification: 'INDEPENDENT', employment_mixed: false, classification_changed: false, live_payment_executed: false});
+  const done = await opened;
+  assert.equal(done.route, 'artisan-selling');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /Independent artisan selling is not on this native app/);
+});
+
+test('Offertory cart overlay shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async inspectCartControls() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openCartControls();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], merge_performed: false, hebrew_goods_invented: false, live_payment_executed: false, reserved_units: 0});
+  const done = await opened;
+  assert.equal(done.route, 'cart-controls');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /Catholic cart and stock controls stay on the website Worker/);
+});
+
+test('Offertory plans screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async listRecurringPlans() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openPlans();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'plans');
+  pending.resolve({items: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /uncharged recurring plan/i);
+});
+
+test('Offertory named intents screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async listIntents() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openIntents();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'intents');
+  pending.resolve({items: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /named uncharged intent/i);
+});
+
+test('Offertory history screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async listIntents() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openHistory();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'history');
+  pending.resolve({items: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /give-intent or named intent/i);
+});
+
+test('Offertory resources screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async listResources() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openResources();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'resources');
+  pending.resolve({items: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /informational parish notice/i);
+});
+
+test('Offertory memorials screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async listMemorials() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openMemorials();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'memorials');
+  pending.resolve({items: [], charged: false, live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /uncharged memorial contribution/i);
+});
+
+test('Offertory memorial screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getMemorial() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openMemorial('memorial-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'memorial');
+  pending.resolve({memorial_id: '', charged: false, live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /uncharged memorial contribution first/i);
+});
+
+test('Offertory donor support screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async listSupport() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openSupport();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'support');
+  pending.resolve({items: [], live_email: false, charged: false, card_on_file: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /donor support request first/i);
+});
+
+test('Offertory saved parishes screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getHomeParish() { return {home_parish_id: null, canonical_registration: false, grants_staff_access: false}; },
+    async listSavedParishes() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openSaved();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'saved');
+  pending.resolve({items: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /saved parish/i);
+});
+
+test('Offertory preferences screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getPreferences() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openPreferences();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'preferences');
+  pending.resolve({home_parish_id: null, privacy_visibility: 'PRIVATE', live_email: false, charged: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /home parish first/i);
+});
+
+test('Offertory post screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getPost() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openPost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'post');
+  pending.resolve({post_id: '', live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /announcement first/i);
+});
+
+test('Offertory campaign screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getCampaign() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openCampaign('campaign-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'campaign');
+  pending.resolve({campaign_id: '', charged: false, payments_processed: false, received_cents: 0});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /campaign first/i);
+});
+
+test('Offertory service time screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getServiceTime() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openService('service-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'service');
+  pending.resolve({service_time_id: '', parish_confirmed: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /mass or confession/i);
+});
+
+test('Offertory resource screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getResource() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openResource('resource-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'resource');
+  pending.resolve({resource_id: '', live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /informational parish notice first/i);
+});
+
+test('Offertory campaigns screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getParish() { return {public_slug: 'local-sandbox-parish', giving_eligible: false}; },
+    async getCampaigns() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  await shell.openParish('local-sandbox-parish');
+  const opened = shell.openCampaigns();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'campaigns');
+  pending.resolve({items: [], payments_processed: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /active campaign/i);
+});
+
+test('Offertory schedule screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getParish() { return {public_slug: 'local-sandbox-parish', giving_eligible: false}; },
+    async getSchedule() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  await shell.openParish('local-sandbox-parish');
+  const opened = shell.openSchedule();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'schedule');
+  pending.resolve({items: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /mass or confession times/i);
+});
+
+test('Offertory posts screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getParish() { return {public_slug: 'local-sandbox-parish', giving_eligible: false}; },
+    async getPosts() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  await shell.openParish('local-sandbox-parish');
+  const opened = shell.openPosts();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'posts');
+  pending.resolve({items: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /announcements or events/i);
+});
+
+test('Offertory campaign listing shows loading then error when payments processed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {
+    async getParish() { return {public_slug: 'local-sandbox-parish', giving_eligible: false}; },
+    async getCampaigns() { return pending.promise; }
+  };
+  const shell = createOffertoryShell({client, session});
+  await shell.openParish('local-sandbox-parish');
+  const opened = shell.openCampaigns();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], payments_processed: true});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged campaign/i);
+});

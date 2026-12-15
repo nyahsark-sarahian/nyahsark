@@ -597,3 +597,212 @@ test('Parish assistance notices screen refuses live email', async () => {
   assert.equal(refused.phase, 'error');
   assert.match(refused.error, /live email/i);
 });
+
+test('Parish assistance minister queue shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async ministerQueue() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openMinisterQueue();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'queue');
+  pending.resolve({open_requests: [], proposed_assignments: [], accepted_assignments: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /open requests, proposed assignments, or accepted work/i);
+});
+
+test('Parish assistance category screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getCategory() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openCategory('parish-cat-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'category');
+  pending.resolve({category_id: '', emergency: false, aid_promised: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /assistance category first/i);
+});
+
+test('Parish assistance accessibility screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async listAccessibility() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAccessibility();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'accessibility');
+  pending.resolve({items: []});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /accessibility fact is published/i);
+});
+
+test('Parish assistance accessibility-fact screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getAccessibilityFact() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAccessibilityFact('fact-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'accessibility-fact');
+  pending.resolve({fact_id: '', availability_promised: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /accessibility fact first/i);
+});
+
+test('Parish assistance accommodation screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getAccommodation() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAccommodation('acc-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'accommodation');
+  pending.resolve({accommodation_id: '', availability_promised: false, live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /accommodation request first/i);
+});
+
+test('Parish assistance notice screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getNotice() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openNotice('delivery-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'notice');
+  pending.resolve({delivery_id: '', live_email: false, sensitive_payload: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /queued notice first/i);
+});
+
+test('Parish assistance captioned media screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getAccessibleMedia() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAccessibleMedia('acc-pub-media-0001');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'media');
+  pending.resolve({live_email: false, aid_promised: false, live_recording: false, live_stream: false});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /captioned media first/i);
+});
+
+test('Parish assistance settings screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getPreferences() { return pending.promise; },
+    async listMine() { return {items: []}; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'settings');
+  pending.resolve({live_email: false, emergency: false, aid_promised: false, notification_channel: 'IN_APP_QUEUED'});
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /notification preferences/i);
+});
+
+test('Parish assistance family media overlay shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async inspectFamilyMedia() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openFamilyMedia();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], file_bytes_stored: 0, live_storage: false, live_email: false, live_push_sent: false, listing_status_public: false});
+  const done = await opened;
+  assert.equal(done.route, 'family-media');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /FamilyTies media is not on this native app/);
+});
+
+test('Parish assistance artisan overlay shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async inspectArtisanSelling() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openArtisanSelling();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], classification: 'INDEPENDENT', employment_mixed: false, classification_changed: false, live_payment_executed: false});
+  const done = await opened;
+  assert.equal(done.route, 'artisan-selling');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /Independent artisan selling is not on this native app/);
+});
+
+test('Parish assistance notice screen shows loading then error on live email', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getNotice() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openNotice('delivery-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({delivery_id: 'delivery-aaaaaaaa', live_email: true, sensitive_payload: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});

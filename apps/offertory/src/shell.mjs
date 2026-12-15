@@ -4,13 +4,14 @@ import {SESSION_EXPIRED, isAuthFailure} from '../../shared/session-guard.mjs';
 
 export const PASTORAL_KINDS = ['PASTORAL', 'SACRAMENTAL'];
 export const RESOURCE_KINDS = ['FUNERAL', 'MEMORIAL', 'LEGACY', 'BEQUESTS', 'CEMETERY'];
+export const SUPPORT_CATEGORIES = ['RECEIPT', 'PRIVACY', 'STATEMENT', 'OTHER'];
 const PASTORAL_CATEGORY = {
   PASTORAL: 'PRIEST_ASSISTANCE',
   SACRAMENTAL: 'HOMEBOUND_COMMUNION'
 };
 
 function rejectCharged(payload) {
-  if (payload?.charged || payload?.payment_attempted || payload?.hosted_charge || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled || payload?.money_held || payload?.parish_facing_name || payload?.charged_extra) {
+  if (payload?.charged || payload?.payment_attempted || payload?.hosted_charge || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled || payload?.money_held || payload?.parish_facing_name || payload?.charged_extra || payload?.card_on_file) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return payload;
@@ -90,6 +91,10 @@ export function createOffertoryShell({client, session} = {}) {
   let selectedMemorial = null;
   let travelGift = null;
   let quote = null;
+  let supportCategory = 'RECEIPT';
+  let supportNotes = '';
+  let supportCases = [];
+  let selectedSupport = null;
   let error = null;
   let status = APP_NOTICE;
 
@@ -126,6 +131,8 @@ export function createOffertoryShell({client, session} = {}) {
       case 'memorials': return 'No uncharged memorial contribution is recorded yet.';
       case 'memorial': return 'Record an uncharged memorial contribution first.';
       case 'travel': return 'Enter a country to find parishes while traveling.';
+      case 'support': return 'Describe an in-app donor support request first.';
+      case 'support-case': return 'Open an in-app donor support case first.';
       default: return 'Nothing to show yet.';
     }
   }
@@ -184,6 +191,9 @@ export function createOffertoryShell({client, session} = {}) {
     selectedMemorial = null;
     travelGift = null;
     quote = null;
+    supportNotes = '';
+    supportCases = [];
+    selectedSupport = null;
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -247,6 +257,11 @@ export function createOffertoryShell({client, session} = {}) {
       selectedMemorial,
       travelGift,
       quote,
+      supportCategory,
+      supportCategories: SUPPORT_CATEGORIES,
+      supportNotes,
+      supportCases,
+      selectedSupport,
       canOpenLastConfirmation: Boolean(confirmation?.donor_reference),
       emptyLabel: emptyLabel(),
       error,
@@ -346,6 +361,15 @@ export function createOffertoryShell({client, session} = {}) {
     setResourceKind(value) {
       if (!RESOURCE_KINDS.includes(value)) throw new Error('Resource kind is invalid.');
       resourceKind = value;
+      return view();
+    },
+    setSupportCategory(value) {
+      if (!SUPPORT_CATEGORIES.includes(value)) throw new Error('Donor support category is invalid.');
+      supportCategory = value;
+      return view();
+    },
+    setSupportNotes(value) {
+      supportNotes = value;
       return view();
     },
     selectFund(fundId) {
@@ -1418,6 +1442,58 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'resource';
         phase = 'success';
         status = 'Human follow-up queued. No legal determination. No automatic commitment. No live email.';
+      });
+    },
+    async openSupport() {
+      return run(async () => {
+        route = 'support';
+        const listed = await client.listSupport();
+        if (listed.live_email || listed.charged || listed.card_on_file) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        supportCases = Array.isArray(listed.items) ? listed.items.map((item) => rejectCharged(item)) : [];
+        phase = supportCases.length || supportNotes.trim() ? 'success' : 'empty';
+        status = 'In-app donor support. Human handling only. No stored card. No live email.';
+      });
+    },
+    async submitSupport() {
+      return run(async () => {
+        const text = String(supportNotes || '').trim();
+        if (!text) throw new Error('Describe the donor support request.');
+        if (!SUPPORT_CATEGORIES.includes(supportCategory)) throw new Error('Donor support category is invalid.');
+        route = 'support-case';
+        const created = rejectCharged(await client.createSupport({
+          requestId: newRequestId('ofr'),
+          category: supportCategory,
+          summary: text
+        }));
+        supportNotes = '';
+        const listed = await client.listSupport();
+        supportCases = Array.isArray(listed.items) ? listed.items.map((item) => rejectCharged(item)) : [created];
+        selectedSupport = rejectCharged(await client.getSupport(created.case_id));
+        route = 'support-case';
+        phase = 'success';
+        status = 'Donor support case opened for human handling. No stored card. No live email.';
+      });
+    },
+    async openSupportCase(caseId) {
+      return run(async () => {
+        route = 'support-case';
+        const value = caseId == null
+          ? String(selectedSupport?.case_id || '').trim()
+          : String(caseId || '').trim();
+        if (!value) {
+          selectedSupport = null;
+          phase = 'empty';
+          status = 'Open an in-app donor support case first.';
+          return;
+        }
+        selectedSupport = rejectCharged(await client.getSupport(value));
+        route = 'support-case';
+        phase = selectedSupport?.case_id ? 'success' : 'empty';
+        status = selectedSupport?.case_id
+          ? 'Donor support case. Human handling only. No stored card. No live email.'
+          : 'Open an in-app donor support case first.';
       });
     },
     async openPreferences() {

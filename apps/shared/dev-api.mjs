@@ -526,7 +526,9 @@ export async function createLocalNativeApi() {
   const myworksTestimonyArchiveStore = new Map();
   const myworksQuestionReviewStore = new Map();
   const offertoryResourceContactStore = new Map();
+  const offertorySupportStore = new Map();
   const parishContactStore = new Map();
+  const parishAssignmentStore = new Map();
 
   async function handle(request) {
     const url = new URL(request.url);
@@ -540,7 +542,8 @@ export async function createLocalNativeApi() {
         offertoryPlanFailureStore,
         offertoryCanceledPostStore,
         offertoryHistoryStore,
-        offertoryResourceContactStore
+        offertoryResourceContactStore,
+        offertorySupportStore
       });
       if (offertory) return offertory;
       const rosary = await handleRosary(DB, request, url, {
@@ -559,7 +562,15 @@ export async function createLocalNativeApi() {
         myworksQuestionReviewStore
       });
       if (myworks) return myworks;
-      const parish = await handleParish(DB, request, url, seedData, parishPreferenceStore, parishContactStore);
+      const parish = await handleParish(
+        DB,
+        request,
+        url,
+        seedData,
+        parishPreferenceStore,
+        parishContactStore,
+        parishAssignmentStore
+      );
       if (parish) return parish;
       throw new HttpError(404, 'Not found');
     } catch (error) {
@@ -774,6 +785,49 @@ function overlayLegalResource(item) {
     professional_referral: true,
     live_email: false,
     charged: false
+  };
+}
+
+function overlayAssignment(row, store) {
+  const id = row.assignment_id || row.id;
+  const overlay = store?.get(id) || {};
+  const accepted = row.state === 'ACCEPTED' || overlay.scheduler_active === true;
+  return {
+    ...row,
+    assignment_id: id,
+    assignment_phase: accepted ? 'ACTIVE' : (row.state || 'PROPOSED'),
+    scheduler_active: accepted,
+    in_service: false,
+    full_notes: false,
+    restricted_notes: true,
+    notes_redacted: true,
+    live_email: false,
+    emergency: false
+  };
+}
+
+function overlayAccessibleMedia(row) {
+  return {
+    ...row,
+    live_recording: false,
+    live_stream: false,
+    live_storage: false,
+    file_uploaded: false,
+    published_captions_only: true,
+    live_email: false,
+    aid_promised: false
+  };
+}
+
+function overlaySupportCase(row) {
+  return {
+    ...row,
+    live_email: false,
+    charged: false,
+    card_on_file: false,
+    hosted_charge: false,
+    human_handling: true,
+    automated_resolution: false
   };
 }
 
@@ -1804,6 +1858,55 @@ async function handleOffertory(DB, request, url, stores = {}) {
       start_minute: row.start_minute == null ? null : Number(row.start_minute),
       human_follow_up_queued: stores.offertoryResourceContactStore?.get(row.id) === true
     }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/support') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.live_email || body.charged || body.card_on_file || body.hosted_charge) {
+      throw new HttpError(400, 'Donor support stays in-app. Live email, charge, and stored cards are refused.');
+    }
+    const category = String(body.category || 'RECEIPT').trim().toUpperCase();
+    if (!['RECEIPT', 'PRIVACY', 'STATEMENT', 'OTHER'].includes(category)) {
+      throw new HttpError(400, 'Donor support category is invalid.');
+    }
+    const summary = String(body.summary || '').trim();
+    if (!summary) throw new HttpError(400, 'Describe the donor support request.');
+    const caseId = String(body.request_id || '').trim();
+    if (!caseId) throw new HttpError(400, 'Request is invalid');
+    const created = overlaySupportCase({
+      case_id: caseId,
+      owner_subject: actor.subject,
+      category,
+      summary,
+      state: 'OPEN',
+      created_at: Date.now()
+    });
+    stores.offertorySupportStore?.set(caseId, created);
+    return json(created, 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/offertory/support') {
+    const actor = memberActor(request);
+    const items = [...(stores.offertorySupportStore?.values() || [])]
+      .filter((item) => item.owner_subject === actor.subject)
+      .map((item) => overlaySupportCase(item));
+    return json({
+      items,
+      live_email: false,
+      charged: false,
+      card_on_file: false,
+      human_handling: true
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const supportGet = /^\/api\/offertory\/support\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && supportGet) {
+    const actor = memberActor(request);
+    const caseId = decodeURIComponent(supportGet[1]);
+    const row = stores.offertorySupportStore?.get(caseId);
+    if (!row) throw new HttpError(404, 'Donor support case not found');
+    if (row.owner_subject !== actor.subject) {
+      throw new HttpError(403, 'Donor support authorization required');
+    }
+    return json(overlaySupportCase(row), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/memorial-intents') {
     const actor = memberActor(request);
@@ -3395,7 +3498,15 @@ async function handleMyWorks(DB, request, url, stores = {}) {
   return null;
 }
 
-async function handleParish(DB, request, url, seedData, parishPreferenceStore = new Map(), parishContactStore = new Map()) {
+async function handleParish(
+  DB,
+  request,
+  url,
+  seedData,
+  parishPreferenceStore = new Map(),
+  parishContactStore = new Map(),
+  parishAssignmentStore = new Map()
+) {
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/categories') {
     const listed = await listParishServiceCategories(DB);
     return json({
@@ -3502,7 +3613,12 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
   }
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/queue') {
     memberActor(request);
-    return json(await listMinisterQueue(DB));
+    const listed = await listMinisterQueue(DB);
+    return json({
+      ...listed,
+      proposed_assignments: listed.proposed_assignments.map((item) => overlayAssignment(item, parishAssignmentStore)),
+      accepted_assignments: listed.accepted_assignments.map((item) => overlayAssignment(item, parishAssignmentStore))
+    });
   }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/assign') {
     memberActor(request);
@@ -3554,17 +3670,47 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
     if (actor.subject !== row.responder_subject && actor.subject !== row.requester_subject) {
       throw new HttpError(403, 'Parish assignment authorization required');
     }
-    return json({
+    return json(overlayAssignment({
       assignment_id: row.id,
       request_id: row.request_id,
       responder_subject: row.responder_subject,
       responder_role: row.responder_role,
       state: row.state,
       reason: row.reason,
-      created_at: Number(row.created_at),
-      live_email: false,
-      emergency: false
-    });
+      created_at: Number(row.created_at)
+    }, parishAssignmentStore));
+  }
+  const assignmentActivate = /^\/api\/parish-assistance\/assignments\/([^/]+)\/activate$/.exec(url.pathname);
+  if (request.method === 'POST' && assignmentActivate) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.in_service || body.full_notes || body.live_email) {
+      throw new HttpError(400, 'IN_SERVICE, full notes, and live email are refused.');
+    }
+    const assignmentId = decodeURIComponent(assignmentActivate[1]);
+    const row = await DB.prepare(
+      `SELECT a.id,a.request_id,a.responder_subject,a.responder_role,a.state,a.reason,a.created_at,r.requester_subject
+       FROM parish_request_assignments a
+       JOIN parish_assistance_requests r ON r.id=a.request_id
+       WHERE a.id=?`
+    ).bind(assignmentId).first();
+    if (!row) throw new HttpError(404, 'Parish assignment not found');
+    if (actor.subject !== row.responder_subject && actor.subject !== row.requester_subject) {
+      throw new HttpError(403, 'Parish assignment authorization required');
+    }
+    if (row.state !== 'ACCEPTED') {
+      throw new HttpError(409, 'Activate only after ACCEPTED. IN_SERVICE is not recorded.');
+    }
+    parishAssignmentStore.set(row.id, {scheduler_active: true, assignment_phase: 'ACTIVE'});
+    return json(overlayAssignment({
+      assignment_id: row.id,
+      request_id: row.request_id,
+      responder_subject: row.responder_subject,
+      responder_role: row.responder_role,
+      state: row.state,
+      reason: row.reason,
+      created_at: Number(row.created_at)
+    }, parishAssignmentStore));
   }
   const decide = /^\/api\/parish-assistance\/assignments\/([^/]+)\/decide$/.exec(url.pathname);
   if (request.method === 'POST' && decide) {
@@ -3888,7 +4034,7 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
   const accessibleMediaMatch = /^\/api\/parish-assistance\/accessible-media\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && accessibleMediaMatch) {
     memberActor(request);
-    return json(await getAccessibleMedia(DB, decodeURIComponent(accessibleMediaMatch[1])));
+    return json(overlayAccessibleMedia(await getAccessibleMedia(DB, decodeURIComponent(accessibleMediaMatch[1]))));
   }
   const requestContact = /^\/api\/parish-assistance\/requests\/([^/]+)\/contact$/.exec(url.pathname);
   if (request.method === 'POST' && requestContact) {
@@ -3931,7 +4077,7 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
     const contact = parishContactStore.get(id) || {};
     return json({
       ...record,
-      assignments: assignments.items,
+      assignments: (assignments.items || []).map((item) => overlayAssignment(item, parishAssignmentStore)),
       notices: (notices.items || []).map((item) => overlayParishNotice(item)),
       status_events: statusEvents.items || statusEvents.events || [],
       appointments,

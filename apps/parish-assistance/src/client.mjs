@@ -70,6 +70,17 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     getAssignment(assignmentId) {
       return json(`/api/parish-assistance/assignments/${encodeURIComponent(assignmentId)}`);
     },
+    activateAssignment({requestId, assignmentId}) {
+      return json(`/api/parish-assistance/assignments/${encodeURIComponent(assignmentId)}/activate`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          in_service: false,
+          full_notes: false,
+          live_email: false
+        })
+      });
+    },
     getStatusEvent(eventId) {
       return json(`/api/parish-assistance/status-events/${encodeURIComponent(eventId)}`);
     },

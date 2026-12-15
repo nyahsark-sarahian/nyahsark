@@ -400,14 +400,41 @@ export function createParishAssistanceShell({session, client} = {}) {
           return;
         }
         selectedAssignment = await client.getAssignment(value);
-        if (selectedAssignment.live_email || selectedAssignment.emergency) {
+        if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes) {
           throw new Error('Parish assistance app refused live email.');
         }
         route = 'assignment';
         phase = selectedAssignment?.assignment_id ? 'success' : 'empty';
         status = selectedAssignment?.assignment_id
-          ? 'Human assignment. Email stays queued. Not 911.'
+          ? selectedAssignment.assignment_phase === 'ACTIVE'
+            ? 'Scheduler-active assignment. Restricted notes only. IN_SERVICE is not recorded.'
+            : 'Human assignment. Email stays queued. Not 911.'
           : 'Choose an assignment first.';
+      });
+    },
+    async activateAssignment(assignmentId) {
+      return run(async () => {
+        route = 'assignment';
+        const value = assignmentId == null
+          ? String(selectedAssignment?.assignment_id || '').trim()
+          : String(assignmentId || '').trim();
+        if (!value) throw new Error('Choose an assignment first.');
+        const activated = await client.activateAssignment({
+          requestId: newRequestId('pas'),
+          assignmentId: value
+        });
+        if (activated.in_service || activated.full_notes || activated.live_email) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        selectedAssignment = await client.getAssignment(value);
+        if (selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.live_email) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        queue = await client.ministerQueue();
+        if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        route = 'assignment';
+        phase = 'success';
+        status = 'Scheduler-active assignment. Restricted notes only. IN_SERVICE is not recorded.';
       });
     },
     async acceptAndOpen(assignmentId) {
@@ -837,7 +864,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           return;
         }
         accessibleMedia = await client.getAccessibleMedia(value);
-        if (accessibleMedia.live_email || accessibleMedia.aid_promised) {
+        if (accessibleMedia.live_email || accessibleMedia.aid_promised || accessibleMedia.live_recording || accessibleMedia.live_stream) {
           throw new Error('Parish assistance app refused live email.');
         }
         route = 'media';

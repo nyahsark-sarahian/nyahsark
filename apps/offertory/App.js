@@ -73,6 +73,7 @@ export default function App() {
             <PrimaryButton label="Recurring plans" onPress={() => run(() => shell.openPlans())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Named intents" onPress={() => run(() => shell.openIntents())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Giving history" onPress={() => run(() => shell.openHistory())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Donor support" onPress={() => run(() => shell.openSupport())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Pastoral intake" onPress={() => setView({...shell.openPastoral()})} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Parish resources" onPress={() => run(() => shell.openResources())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Privacy preferences" onPress={() => run(() => shell.openPreferences())} disabled={view.phase === 'loading'} />
@@ -892,6 +893,62 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="All memorial contributions" onPress={() => run(() => shell.openMemorials())} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'support' ? (
+          <>
+            <Body>In-app donor support. Human handling only. No stored card. No live email.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.supportCategories || []).map((category) => (
+              <Card
+                key={category}
+                title={category}
+                meta={category === view.supportCategory ? 'Selected' : 'Tap to select'}
+                onPress={() => setView({...shell.setSupportCategory(category)})}
+                accessibilityHint="Select donor support category"
+              />
+            ))}
+            <Field
+              label="Support notes"
+              value={view.supportNotes}
+              onChangeText={(value) => setView({...shell.setSupportNotes(value)})}
+              placeholder="Receipt, privacy, or statement question. No card data."
+            />
+            <PrimaryButton label="Open in-app support case" onPress={() => run(() => shell.submitSupport())} disabled={view.phase === 'loading'} />
+            {(view.supportCases || []).map((item) => (
+              <Card
+                key={item.case_id}
+                title={item.category}
+                meta={`${item.state} · card on file: false · email: false`}
+                onPress={() => run(() => shell.openSupportCase(item.case_id))}
+                accessibilityHint="Open donor support case"
+              />
+            ))}
+            <PrimaryButton label="Reload donor support" onPress={() => run(() => shell.openSupport())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
+          </>
+        ) : null}
+
+        {view.route === 'support-case' ? (
+          <>
+            <Body>Donor support case. Human handling only. No stored card. No live email.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedSupport ? (
+              <Card
+                title={view.selectedSupport.category}
+                meta={`${view.selectedSupport.state} · human: true · card on file: false · charged: false`}
+              />
+            ) : null}
+            {view.selectedSupport?.case_id ? (
+              <PrimaryButton
+                label="Reload donor support case"
+                onPress={() => run(() => shell.openSupportCase(view.selectedSupport.case_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            <PrimaryButton label="All donor support" onPress={() => run(() => shell.openSupport())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}

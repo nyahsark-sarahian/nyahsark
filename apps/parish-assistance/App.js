@@ -297,13 +297,20 @@ export default function App() {
             {view.selectedAssignment ? (
               <Card
                 title={`${view.selectedAssignment.responder_role} ${view.selectedAssignment.state}`}
-                meta={`${view.selectedAssignment.reason || ''} · live email: false`}
+                meta={`${view.selectedAssignment.assignment_phase || view.selectedAssignment.state} · notes redacted · IN_SERVICE: false · live email: false`}
               />
             ) : null}
             {view.selectedAssignment?.assignment_id ? (
               <PrimaryButton
                 label="Reload assignment"
                 onPress={() => run(() => shell.openAssignment(view.selectedAssignment.assignment_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedAssignment?.state === 'ACCEPTED' && view.selectedAssignment?.assignment_id ? (
+              <PrimaryButton
+                label="Mark assignment ACTIVE for scheduler"
+                onPress={() => run(() => shell.activateAssignment(view.selectedAssignment.assignment_id))}
                 disabled={view.phase === 'loading'}
               />
             ) : null}
@@ -478,7 +485,7 @@ export default function App() {
             {view.accessibleMedia?.title ? (
               <Card
                 title={view.accessibleMedia.title}
-                meta={`Captions: ${view.accessibleMedia.caption_status} · transcript: ${view.accessibleMedia.transcript_status}`}
+                meta={`Captions: ${view.accessibleMedia.caption_status} · transcript: ${view.accessibleMedia.transcript_status} · live recording: false`}
               />
             ) : null}
             {view.accessibleMedia?.media_public_id ? (

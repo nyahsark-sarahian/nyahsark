@@ -312,6 +312,26 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
         })
       });
     },
+    listSupport() {
+      return json('/api/offertory/support');
+    },
+    getSupport(caseId) {
+      return json(`/api/offertory/support/${encodeURIComponent(caseId)}`);
+    },
+    createSupport({requestId, category, summary}) {
+      return json('/api/offertory/support', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          category,
+          summary,
+          live_email: false,
+          charged: false,
+          card_on_file: false,
+          hosted_charge: false
+        })
+      });
+    },
     listMemorials() {
       return json('/api/offertory/memorial-intents');
     },

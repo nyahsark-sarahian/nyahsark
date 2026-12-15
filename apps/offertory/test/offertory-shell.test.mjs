@@ -731,6 +731,22 @@ test('Offertory resources and preferences GET existing parish records', async ()
     assert.equal(reloadedMemorial.selectedMemorial.memorial_id, recorded.selectedMemorial.memorial_id);
     const emptyMemorial = await shell.openMemorial('');
     assert.equal(emptyMemorial.phase, 'empty');
+    const support = await shell.openSupport();
+    assert.equal(support.route, 'support');
+    assert.equal(support.live_email, false);
+    shell.setSupportNotes('Need a copy of the last uncharged confirmation.');
+    const openedCase = await shell.submitSupport();
+    assert.equal(openedCase.route, 'support-case');
+    assert.equal(openedCase.selectedSupport.state, 'OPEN');
+    assert.equal(openedCase.selectedSupport.card_on_file, false);
+    assert.equal(openedCase.selectedSupport.hosted_charge, false);
+    assert.equal(openedCase.selectedSupport.live_email, false);
+    assert.equal(openedCase.selectedSupport.human_handling, true);
+    const reloadedCase = await shell.openSupportCase(openedCase.selectedSupport.case_id);
+    assert.equal(reloadedCase.selectedSupport.case_id, openedCase.selectedSupport.case_id);
+    assert.equal(reloadedCase.selectedSupport.automated_resolution, false);
+    const emptyCase = await shell.openSupportCase('');
+    assert.equal(emptyCase.phase, 'empty');
   } finally {
     api.close();
   }

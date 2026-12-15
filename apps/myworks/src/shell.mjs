@@ -724,14 +724,14 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           displayName
         });
-        if (created.dispatch || created.storefront_inferred) {
+        if (created.dispatch || created.live_email || created.storefront_inferred) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (created.privacy_level && created.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
         profile = created.profile_id ? await client.getProfile(created.profile_id) : created;
-        if (profile.storefront_inferred || profile.dispatch) {
+        if (profile.storefront_inferred || profile.dispatch || profile.live_email) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
@@ -1049,12 +1049,15 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           intentionText: text
         });
-        if (created.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        if (created.dispatch || created.live_email) throw new Error('MyWorks app refused a dispatch promise.');
         intentionText = '';
         const payload = await client.listIntentions();
+        if (payload.dispatch || payload.live_email) throw new Error('MyWorks app refused a dispatch promise.');
         intentions = Array.isArray(payload.items) ? payload.items : [];
         selectedIntention = await client.getIntention(created.intention_id);
-        if (selectedIntention.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        if (selectedIntention.dispatch || selectedIntention.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (selectedIntention.privacy_scope && selectedIntention.privacy_scope !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public prayer intention.');
         }
@@ -1559,14 +1562,17 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           questionText: text
         });
-        if (created.autonomous_answer || created.dispatch || !created.human_review) {
+        if (created.autonomous_answer || created.dispatch || created.live_email || !created.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         questionText = '';
         const listed = await client.listQuestions();
+        if (listed.autonomous_answer || listed.dispatch || listed.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         questions = Array.isArray(listed.items) ? listed.items : [];
         selectedQuestion = await client.getQuestion(created.question_id || created.intention_id);
-        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch) {
+        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'question';
@@ -1610,11 +1616,11 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           questionId: value
         });
-        if (reviewed.autonomous_answer || reviewed.dispatch || !reviewed.human_review) {
+        if (reviewed.autonomous_answer || reviewed.dispatch || reviewed.live_email || !reviewed.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedQuestion = await client.getQuestion(value);
-        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch) {
+        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'question';

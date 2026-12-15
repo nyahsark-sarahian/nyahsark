@@ -388,8 +388,14 @@ export function createParishAssistanceShell({session, client} = {}) {
           categoryId,
           summary: text
         });
+        if (created.live_email || created.emergency || created.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         notes = '';
         const mine = await client.listMine();
+        if (mine.live_email || mine.emergency || mine.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         requests = Array.isArray(mine.items) ? mine.items : [];
         returnRoute = 'home';
         route = 'request-detail';
@@ -412,8 +418,14 @@ export function createParishAssistanceShell({session, client} = {}) {
           forSelf: false,
           authorityNote: `${delegationRelationship} with ${delegationAuthority}. Requesting for another person with their consent. No live email. Not dispatched.`
         });
+        if (created.live_email || created.emergency || created.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         notes = '';
         const mine = await client.listMine();
+        if (mine.live_email || mine.emergency || mine.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         requests = Array.isArray(mine.items) ? mine.items : [];
         returnRoute = 'home';
         route = 'request-detail';
@@ -740,6 +752,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           assistanceRequestId,
           reason: 'Human coordinator assigned a verified priest. No availability promise.'
         });
+        if (created.live_email || created.emergency || created.in_service || created.full_notes) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         queue = await client.ministerQueue();
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         selectedAssignment = await client.getAssignment(created.assignment_id);
@@ -754,11 +769,14 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async acceptAssignment(assignmentId) {
       return run(async () => {
-        await client.decide({
+        const decided = await client.decide({
           requestId: newRequestId('pas'),
           assignmentId,
           decision: 'ACCEPTED'
         });
+        if (decided.live_email || decided.emergency || decided.in_service || decided.full_notes) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         queue = await client.ministerQueue();
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         selectedAssignment = await client.getAssignment(assignmentId);
@@ -1223,11 +1241,11 @@ export function createParishAssistanceShell({session, client} = {}) {
           referralId: referral.referral_id,
           decision: 'APPROVED'
         });
-        if (decided.aid_promised || decided.emergency) {
+        if (decided.aid_promised || decided.emergency || decided.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         referral = await client.getReferral(referral.referral_id);
-        if (referral.aid_promised || referral.emergency) {
+        if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         route = 'referral';
@@ -1243,11 +1261,11 @@ export function createParishAssistanceShell({session, client} = {}) {
           referralId: referral.referral_id,
           decision: 'DECLINED'
         });
-        if (decided.aid_promised || decided.emergency) {
+        if (decided.aid_promised || decided.emergency || decided.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         referral = await client.getReferral(referral.referral_id);
-        if (referral.aid_promised || referral.emergency) {
+        if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         route = 'referral';
@@ -1263,11 +1281,11 @@ export function createParishAssistanceShell({session, client} = {}) {
           referralId: referral.referral_id,
           decision: 'WITHDRAWN'
         });
-        if (decided.aid_promised || decided.emergency) {
+        if (decided.aid_promised || decided.emergency || decided.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         referral = await client.getReferral(referral.referral_id);
-        if (referral.aid_promised || referral.emergency) {
+        if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         route = 'referral';

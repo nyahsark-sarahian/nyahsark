@@ -1674,6 +1674,39 @@ test('Rosary prayer start shows loading then error on hardware claim', async () 
   assert.match(done.error, /hardware lighting/i);
 });
 
+test('Rosary bead advance refuses a lighting claim on the write', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let prayerReads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false};
+      },
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', illuminated: false, hardware: false, live_email: false};
+      },
+      async getPrayer() {
+        prayerReads += 1;
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', bead_index: 0, illuminated: false, hardware: false, live_email: false};
+      },
+      async advancePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', illuminated: true, hardware: false, live_email: false, bead_index: 1};
+      }
+    }
+  });
+  await shell.signIn();
+  await shell.startPray();
+  assert.equal(prayerReads, 1);
+  const advanced = shell.advanceBead();
+  assert.equal(shell.getView().phase, 'loading');
+  const advancedDone = await advanced;
+  assert.equal(advancedDone.phase, 'error');
+  assert.match(advancedDone.error, /hardware lighting/i);
+  assert.equal(prayerReads, 1);
+});
+
 test('Rosary shipped screens show loading then error on live flags', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

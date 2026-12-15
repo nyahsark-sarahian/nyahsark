@@ -38,6 +38,13 @@ function rejectLiveReminder(saved) {
   return saved;
 }
 
+function rejectPrayerHardware(row) {
+  if (row?.illuminated || row?.hardware || row?.live_email) {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
+  return row;
+}
+
 export const DECADE_TITLES = {
   Joyful: [
     'The Annunciation',
@@ -425,9 +432,8 @@ export function createRosaryShell({session, client} = {}) {
           requestId: newRequestId('ros'),
           mysterySet: MYSTERY_SET[mystery]
         });
-        if (started.illuminated) throw new Error('Rosary app refused a hardware lighting claim.');
-        prayer = await client.getPrayer(started.session_id);
-        if (prayer.illuminated || prayer.hardware) throw new Error('Rosary app refused a hardware lighting claim.');
+        rejectPrayerHardware(started);
+        prayer = rejectPrayerHardware(await client.getPrayer(started.session_id));
         route = 'pray';
         phase = 'success';
         const startedGuide = describeBead(prayer.bead_index, mystery);
@@ -439,12 +445,11 @@ export function createRosaryShell({session, client} = {}) {
         if (!prayer?.session_id) throw new Error('Start a prayer session first.');
         if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');
         if (Number(prayer.bead_index) >= TOTAL_BEADS) throw new Error('Final bead reached. Complete this session.');
-        const advanced = await client.advancePrayer({
+        const advanced = rejectPrayerHardware(await client.advancePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayer.session_id
-        });
-        prayer = await client.getPrayer(advanced.session_id || prayer.session_id);
-        if (prayer.illuminated || prayer.hardware) throw new Error('Rosary app refused a hardware lighting claim.');
+        }));
+        prayer = rejectPrayerHardware(await client.getPrayer(advanced.session_id || prayer.session_id));
         route = 'pray';
         phase = 'success';
         const guide = describeBead(prayer.bead_index, mystery);
@@ -457,12 +462,11 @@ export function createRosaryShell({session, client} = {}) {
       return run(async () => {
         if (!prayer?.session_id) throw new Error('Start a prayer session first.');
         if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');
-        const completed = await client.completePrayer({
+        const completed = rejectPrayerHardware(await client.completePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayer.session_id
-        });
-        prayer = await client.getPrayer(completed.session_id || prayer.session_id);
-        if (prayer.illuminated || prayer.hardware) throw new Error('Rosary app refused a hardware lighting claim.');
+        }));
+        prayer = rejectPrayerHardware(await client.getPrayer(completed.session_id || prayer.session_id));
         route = 'pray';
         phase = prayer.status === 'COMPLETED' ? 'success' : 'error';
         status = 'Prayer completed. Hardware stays off. Nothing was emailed.';

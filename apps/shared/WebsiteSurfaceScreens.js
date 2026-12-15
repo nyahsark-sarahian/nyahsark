@@ -300,7 +300,19 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
     ['website-synod', `response sent: ${String(Boolean(view.synodalConsultations?.response_sent))} · live email: ${String(Boolean(view.synodalConsultations?.live_email))}`, 'Refuse website synodal consultation', () => shell.refuseWebsiteSynod()],
     ['website-crisis', `alert sent: ${String(Boolean(view.crisisIncidents?.alert_sent))} · live email: ${String(Boolean(view.crisisIncidents?.live_email))}`, 'Refuse website crisis coordination', () => shell.refuseWebsiteCrisis()],
     ['website-curial', `draft published: ${String(Boolean(view.curialDrafts?.draft_published))} · live email: ${String(Boolean(view.curialDrafts?.live_email))}`, 'Refuse website curial drafting', () => shell.refuseWebsiteCurial()],
-    ['website-dossiers', `finding published: ${String(Boolean(view.appointmentDossiers?.finding_published))} · live email: ${String(Boolean(view.appointmentDossiers?.live_email))}`, 'Refuse website appointment dossiers', () => shell.refuseWebsiteDossiers()]
+    ['website-dossiers', `finding published: ${String(Boolean(view.appointmentDossiers?.finding_published))} · live email: ${String(Boolean(view.appointmentDossiers?.live_email))}`, 'Refuse website appointment dossiers', () => shell.refuseWebsiteDossiers()],
+    ['website-vault-folders', `upload accepted: ${String(Boolean(view.vaultFolders?.upload_accepted))} · live email: ${String(Boolean(view.vaultFolders?.live_email))}`, 'Refuse website vault folders', () => shell.refuseWebsiteVaultFolders()],
+    ['website-artisan-abilities', `ability used: ${String(Boolean(view.artisanAbilities?.ability_used))} · live email: ${String(Boolean(view.artisanAbilities?.live_email))}`, 'Refuse website artisan abilities', () => shell.refuseWebsiteArtisanAbilities()],
+    ['website-artisan-helps', `help sent: ${String(Boolean(view.artisanHelps?.help_sent))} · live email: ${String(Boolean(view.artisanHelps?.live_email))}`, 'Refuse website artisan helps', () => shell.refuseWebsiteArtisanHelps()],
+    ['website-artisan-schedules', `schedule changed: ${String(Boolean(view.artisanSchedules?.schedule_changed))} · live email: ${String(Boolean(view.artisanSchedules?.live_email))}`, 'Refuse website artisan schedules', () => shell.refuseWebsiteArtisanSchedules()],
+    ['website-artisan-submissions', `submission sent: ${String(Boolean(view.artisanSubmissions?.submission_sent))} · live email: ${String(Boolean(view.artisanSubmissions?.live_email))}`, 'Refuse website artisan submissions', () => shell.refuseWebsiteArtisanSubmissions()],
+    ['website-artisan-times', `time submitted: ${String(Boolean(view.artisanTimes?.time_submitted))} · live email: ${String(Boolean(view.artisanTimes?.live_email))}`, 'Refuse website artisan times', () => shell.refuseWebsiteArtisanTimes()],
+    ['website-charity-programs', `inquiry sent: ${String(Boolean(view.charityPrograms?.inquiry_sent))} · live email: ${String(Boolean(view.charityPrograms?.live_email))}`, 'Refuse website charity programs', () => shell.refuseWebsiteCharityPrograms()],
+    ['website-accessibility-facts', `live WCAG: ${String(Boolean(view.websiteAccessibilityFacts?.live_wcag_claimed))} · live email: ${String(Boolean(view.websiteAccessibilityFacts?.live_email))}`, 'Refuse website accessibility facts', () => shell.refuseWebsiteAccessibilityFacts()],
+    ['website-volunteer-completions', `completion sent: ${String(Boolean(view.volunteerCompletions?.completion_sent))} · live email: ${String(Boolean(view.volunteerCompletions?.live_email))}`, 'Refuse website volunteer completions', () => shell.refuseWebsiteVolunteerCompletions()],
+    ['website-announcements', `announcement sent: ${String(Boolean(view.verifiedAnnouncements?.announcement_sent))} · live email: ${String(Boolean(view.verifiedAnnouncements?.live_email))}`, 'Refuse website verified announcements', () => shell.refuseWebsiteAnnouncements()],
+    ['website-support-guides', `request sent: ${String(Boolean(view.supportGuides?.request_sent))} · live email: ${String(Boolean(view.supportGuides?.live_email))}`, 'Refuse website support guides', () => shell.refuseWebsiteSupportGuides()],
+    ['website-ocia-programs', `inquiry sent: ${String(Boolean(view.ociaPrograms?.inquiry_sent))} · live email: ${String(Boolean(view.ociaPrograms?.live_email))}`, 'Refuse website OCIA programs', () => shell.refuseWebsiteOciaPrograms()]
   ];
   for (const [route, detail, refuseLabel, refuse] of closedInspects) {
     if (view.route !== route) continue;
@@ -387,6 +399,18 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect crisis coordination" onPress={() => run(() => shell.openCrisisIncidents())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect curial drafts" onPress={() => run(() => shell.openCurialDrafts())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect appointment dossiers" onPress={() => run(() => shell.openAppointmentDossiers())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect vault folders" onPress={() => run(() => shell.openVaultFolders())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan abilities" onPress={() => run(() => shell.openArtisanAbilities())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan helps" onPress={() => run(() => shell.openArtisanHelps())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan schedules" onPress={() => run(() => shell.openArtisanSchedules())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan submissions" onPress={() => run(() => shell.openArtisanSubmissions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan times" onPress={() => run(() => shell.openArtisanTimes())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect charity programs" onPress={() => run(() => shell.openCharityPrograms())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect accessibility facts" onPress={() => run(() => shell.openAccessibilityFacts())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect volunteer completions" onPress={() => run(() => shell.openVolunteerCompletions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect verified announcements" onPress={() => run(() => shell.openVerifiedAnnouncements())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect support guides" onPress={() => run(() => shell.openSupportGuides())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect OCIA programs" onPress={() => run(() => shell.openOciaPrograms())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

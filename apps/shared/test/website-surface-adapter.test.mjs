@@ -50,6 +50,18 @@ import {
   crisisIncidentsClosed,
   curialDraftsClosed,
   appointmentDossiersClosed,
+  vaultFoldersClosed,
+  artisanAbilitiesClosed,
+  artisanHelpsClosed,
+  artisanSchedulesClosed,
+  artisanSubmissionsClosed,
+  artisanTimesClosed,
+  charityProgramsClosed,
+  accessibilityFactsClosed,
+  volunteerCompletionsClosed,
+  verifiedAnnouncementsClosed,
+  supportGuidesClosed,
+  ociaProgramsClosed,
   familyPeopleClosed,
   vaultDocumentsClosed,
   familyTimelinesClosed,
@@ -325,6 +337,42 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-dossiers', {
     inspectAppointmentDossiers: async () => ({...appointmentDossiersClosed(), finding_published: true})
   }), /appointment dossiers./);
+  await assert.rejects(openClosedWebsiteSurface('website-vault-folders', {
+    inspectVaultFolders: async () => ({...vaultFoldersClosed(), upload_accepted: true})
+  }), /vault folders./);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-abilities', {
+    inspectArtisanAbilities: async () => ({...artisanAbilitiesClosed(), ability_used: true})
+  }), /artisan abilities./);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-helps', {
+    inspectArtisanHelps: async () => ({...artisanHelpsClosed(), help_sent: true})
+  }), /artisan helps./);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-schedules', {
+    inspectArtisanSchedules: async () => ({...artisanSchedulesClosed(), schedule_changed: true})
+  }), /artisan schedules./);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-submissions', {
+    inspectArtisanSubmissions: async () => ({...artisanSubmissionsClosed(), submission_sent: true})
+  }), /artisan submissions./);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-times', {
+    inspectArtisanTimes: async () => ({...artisanTimesClosed(), time_submitted: true})
+  }), /artisan times./);
+  await assert.rejects(openClosedWebsiteSurface('website-charity-programs', {
+    inspectCharityPrograms: async () => ({...charityProgramsClosed(), inquiry_sent: true})
+  }), /charity programs./);
+  await assert.rejects(openClosedWebsiteSurface('website-accessibility-facts', {
+    inspectAccessibilityFacts: async () => ({...accessibilityFactsClosed(), live_wcag_claimed: true})
+  }), /accessibility facts./);
+  await assert.rejects(openClosedWebsiteSurface('website-volunteer-completions', {
+    inspectVolunteerCompletions: async () => ({...volunteerCompletionsClosed(), completion_sent: true})
+  }), /volunteer completions./);
+  await assert.rejects(openClosedWebsiteSurface('website-announcements', {
+    inspectVerifiedAnnouncements: async () => ({...verifiedAnnouncementsClosed(), announcement_sent: true})
+  }), /verified announcements./);
+  await assert.rejects(openClosedWebsiteSurface('website-support-guides', {
+    inspectSupportGuides: async () => ({...supportGuidesClosed(), request_sent: true})
+  }), /support guides./);
+  await assert.rejects(openClosedWebsiteSurface('website-ocia-programs', {
+    inspectOciaPrograms: async () => ({...ociaProgramsClosed(), inquiry_sent: true})
+  }), /OCIA programs./);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -518,6 +566,19 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await client.inspectCrisisIncidents()).alert_sent, false);
   assert.equal((await client.inspectCurialDrafts()).draft_published, false);
   assert.equal((await client.inspectAppointmentDossiers()).finding_published, false);
+  assert.equal((await client.inspectVaultFolders()).upload_accepted, false);
+  assert.equal((await client.inspectArtisanAbilities()).ability_used, false);
+  assert.equal((await client.inspectArtisanHelps()).help_sent, false);
+  assert.equal((await client.inspectArtisanSchedules()).schedule_changed, false);
+  assert.equal((await client.inspectArtisanSubmissions()).submission_sent, false);
+  assert.equal((await client.inspectArtisanTimes()).time_submitted, false);
+  assert.equal((await client.inspectCharityPrograms()).inquiry_sent, false);
+  assert.equal((await client.inspectAccessibilityFacts()).live_wcag_claimed, false);
+  assert.equal((await client.inspectVolunteerCompletions()).completion_sent, false);
+  assert.equal((await client.inspectVerifiedAnnouncements()).announcement_sent, false);
+  assert.equal((await client.inspectSupportGuides()).request_sent, false);
+  assert.equal((await client.inspectOciaPrograms()).inquiry_sent, false);
+  assert.equal((await client.inspectVaultFolders()).file_bytes_stored, 0);
   assert.equal((await openClosedWebsiteSurface('website-charities', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-cyber-coach', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-parish-accessibility', client)).empty, true);
@@ -563,6 +624,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await openClosedWebsiteSurface('website-crisis', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-curial', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-dossiers', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-vault-folders', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-abilities', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-helps', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-schedules', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-submissions', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-times', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-charity-programs', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-accessibility-facts', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-volunteer-completions', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-announcements', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-support-guides', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-ocia-programs', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);
@@ -629,6 +702,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   await assert.rejects(client.refuseWebsiteCrisis(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteCurial(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteDossiers(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVaultFolders(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanAbilities(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanHelps(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanSchedules(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanSubmissions(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanTimes(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCharityPrograms(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAccessibilityFacts(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVolunteerCompletions(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAnnouncements(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSupportGuides(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteOciaPrograms(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.deepEqual(leftover, [
     '/api/app/offertory/saved-parishes',

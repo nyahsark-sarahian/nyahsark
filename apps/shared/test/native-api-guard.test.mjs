@@ -236,7 +236,19 @@ const refused = [
   '/api/app/crisis-coordination/tasks',
   '/api/app/ecumenical-research/sources',
   '/api/app/ethics/comparisons',
-  '/api/app/family/relationships'
+  '/api/app/family/relationships',
+  '/api/app/curial-drafting/findings',
+  '/api/app/evangelization/packets',
+  '/api/app/facilities-management/reports',
+  '/api/app/heritage-preservation/needs',
+  '/api/app/homily-research/passages',
+  '/api/app/institute-knowledge/contributions',
+  '/api/app/liturgical-rubrics/norms',
+  '/api/app/sacramental-scheduling/offerings',
+  '/api/app/sacred-music/ensembles',
+  '/api/app/seminary-formation/modules',
+  '/api/app/synodal-consultation/responses',
+  '/api/app/translation/terms'
 ];
 
 test('native API guard allows the four app prefixes and refuses 0158-0176 website paths', () => {

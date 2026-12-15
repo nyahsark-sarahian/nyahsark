@@ -804,7 +804,7 @@ export default function App() {
               <Card
                 key={item.event_id}
                 title={item.title}
-                meta={`${item.post_type} · dispatch: false`}
+                meta={`${item.post_type} · ${item.subscribed ? 'in-app subscribed' : 'not subscribed'} · dispatch: false`}
                 onPress={() => run(() => shell.openEvent(item.event_id))}
                 accessibilityHint="Open parish activity"
               />

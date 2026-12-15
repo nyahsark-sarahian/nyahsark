@@ -518,6 +518,18 @@ export function createOffertoryShell({client, session} = {}) {
         postsFrom = from;
         const payload = await client.getPosts(selectedParish.public_slug, from);
         posts = Array.isArray(payload.items) ? payload.items : [];
+        if (typeof client.getPost === 'function') {
+          const hydrated = [];
+          for (const item of posts) {
+            const postId = String(item?.post_id || '').trim();
+            if (!postId) {
+              hydrated.push(item);
+              continue;
+            }
+            hydrated.push(rejectCharged(await client.getPost(postId)));
+          }
+          posts = hydrated;
+        }
         phase = posts.length ? 'success' : 'empty';
         status = from
           ? 'Published posts on or after the selected date. Events before that date are hidden.'

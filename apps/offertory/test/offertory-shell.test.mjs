@@ -507,6 +507,8 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     const subscribedPost = await shell.subscribePost(openedPost.selectedPost.post_id);
     assert.equal(subscribedPost.selectedPost.subscribed, true);
     assert.equal(subscribedPost.selectedPost.live_email, false);
+    const listedSubscribed = await shell.openPosts();
+    assert.equal(listedSubscribed.posts.find((item) => item.post_id === openedPost.selectedPost.post_id).subscribed, true);
     const unsubscribedPost = await shell.unsubscribePost(openedPost.selectedPost.post_id);
     assert.equal(unsubscribedPost.selectedPost.subscribed, false);
     assert.equal(unsubscribedPost.selectedPost.live_email, false);

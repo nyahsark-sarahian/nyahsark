@@ -310,7 +310,7 @@ export default function App() {
               <Card
                 key={post.post_id}
                 title={post.title}
-                meta={`${post.body}${post.canceled ? ' · Canceled' : ''}`}
+                meta={`${post.body}${post.canceled ? ' · Canceled' : ''}${post.subscribed ? ' · in-app subscribed' : ''}`}
                 onPress={() => run(() => shell.openPost(post.post_id))}
                 accessibilityHint="Open published announcement"
               />

@@ -738,6 +738,9 @@ test('MyWorks events list published parish activities', async () => {
     assert.equal(subscribed.selectedEvent.subscribed, true);
     assert.equal(subscribed.selectedEvent.live_email, false);
     assert.equal(subscribed.dispatch, false);
+    const listedSubscribed = await shell.openEvents();
+    assert.equal(listedSubscribed.events.find((item) => item.event_id === opened.selectedEvent.event_id).subscribed, true);
+    assert.equal(listedSubscribed.dispatch, false);
     const unsubscribed = await shell.unsubscribeEvent(opened.selectedEvent.event_id);
     assert.equal(unsubscribed.selectedEvent.subscribed, false);
     assert.equal(unsubscribed.selectedEvent.live_email, false);

@@ -184,6 +184,14 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /refuseIdentityRefresh/);
   assert.match(app, /Refuse mixed catalog/);
   assert.match(app, /refuseMixedCatalog/);
+  assert.match(app, /Queued notice overlay/);
+  assert.match(app, /openQueuedNotice/);
+  assert.match(app, /Keyboard focus overlay/);
+  assert.match(app, /openKeyboardFocus/);
+  assert.match(app, /Refuse live push/);
+  assert.match(app, /refuseLivePush/);
+  assert.match(app, /Refuse live keyboard capture/);
+  assert.match(app, /refuseLiveKeyboardCapture/);
   assert.match(app, /NativeUxBanners/);
   assert.match(read('apps/shared/NativeChrome.js'), /Skip to main content/);
   assert.match(read('apps/shared/native-ux-overlay.mjs'), /Sarahian Rosary/);
@@ -207,6 +215,10 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(nativeUxScreens, /refusePublicPrivacy/);
   assert.match(nativeUxScreens, /refuseIdentityRefresh/);
   assert.match(nativeUxScreens, /refuseMixedCatalog/);
+  assert.match(nativeUxScreens, /native-notices/);
+  assert.match(nativeUxScreens, /native-keyboard/);
+  assert.match(nativeUxScreens, /refuseLivePush/);
+  assert.match(nativeUxScreens, /refuseLiveKeyboardCapture/);
   assert.match(read('apps/shared/native-ux-overlay.mjs'), /This app is Catholic only/);
   assert.match(read('apps/shared/native-ux-overlay.mjs'), /local session stub/);
   assert.match(read('apps/shared/native-ux-overlay.mjs'), /Privacy stays PRIVATE/);
@@ -370,6 +382,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /refusePublicPrivacy/);
   assert.match(rosary, /refuseIdentityRefresh/);
   assert.match(rosary, /refuseMixedCatalog/);
+  assert.match(rosary, /openQueuedNotice/);
+  assert.match(rosary, /openKeyboardFocus/);
+  assert.match(rosary, /refuseLivePush/);
+  assert.match(rosary, /refuseLiveKeyboardCapture/);
   assert.match(rosary, /NativeUxBanners/);
   assert.match(rosary, /Sarahian Rosary/);
   assert.match(myworks, /openProfile/);
@@ -455,6 +471,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /refusePublicPrivacy/);
   assert.match(myworks, /refuseIdentityRefresh/);
   assert.match(myworks, /refuseMixedCatalog/);
+  assert.match(myworks, /openQueuedNotice/);
+  assert.match(myworks, /openKeyboardFocus/);
+  assert.match(myworks, /refuseLivePush/);
+  assert.match(myworks, /refuseLiveKeyboardCapture/);
   assert.match(myworks, /NativeUxBanners/);
   assert.match(myworks, /Reload theological question/);
   assert.equal(myworks.includes('shell.openHome()'), false);
@@ -533,6 +553,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /refusePublicPrivacy/);
   assert.match(parish, /refuseIdentityRefresh/);
   assert.match(parish, /refuseMixedCatalog/);
+  assert.match(parish, /openQueuedNotice/);
+  assert.match(parish, /openKeyboardFocus/);
+  assert.match(parish, /refuseLivePush/);
+  assert.match(parish, /refuseLiveKeyboardCapture/);
   assert.match(parish, /NativeUxBanners/);
   assert.match(parish, /Reload notification settings/);
   assert.match(parish, /Refuse module-admin category policy/);

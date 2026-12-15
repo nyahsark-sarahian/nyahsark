@@ -116,6 +116,10 @@ export default function App() {
             <PrimaryButton label="Refuse public privacy listing" onPress={() => run(() => shell.refusePublicPrivacy())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse website identity refresh" onPress={() => run(() => shell.refuseIdentityRefresh())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse mixed catalog" onPress={() => run(() => shell.refuseMixedCatalog())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Queued notice overlay" onPress={() => run(() => shell.openQueuedNotice())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Keyboard focus overlay" onPress={() => run(() => shell.openKeyboardFocus())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse live push" onPress={() => run(() => shell.refuseLivePush())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse live keyboard capture" onPress={() => run(() => shell.refuseLiveKeyboardCapture())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"

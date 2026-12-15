@@ -43,6 +43,12 @@ export const SESSION_TIMEOUT_BANNER =
 export const MIXED_CATALOG_BANNER =
   'Browse is Catholic only. Mixed Catholic and Hebrew/Jewish catalogs are refused.';
 
+export const QUEUED_NOTICE_BANNER =
+  'Notices stay IN_APP_QUEUED on this phone. Nothing is pushed or emailed. Delivery is never SENT.';
+
+export const KEYBOARD_FOCUS_BANNER =
+  'Keyboard focus and skip links stay on this phone. Live keyboard capture is refused.';
+
 export const SESSION_STUB_TTL_HOURS = 12;
 
 export const NATIVE_UX_EMPTY = Object.freeze({
@@ -56,7 +62,9 @@ export const NATIVE_UX_EMPTY = Object.freeze({
   'native-session': LOCAL_SESSION_BANNER,
   'native-privacy': PRIVACY_PREFERENCE_BANNER,
   'native-timeout': SESSION_TIMEOUT_BANNER,
-  'native-catalog': MIXED_CATALOG_BANNER
+  'native-catalog': MIXED_CATALOG_BANNER,
+  'native-notices': QUEUED_NOTICE_BANNER,
+  'native-keyboard': KEYBOARD_FOCUS_BANNER
 });
 
 export function nativeAccessibilityClosed() {
@@ -169,6 +177,27 @@ export function nativeMixedCatalogClosed() {
   };
 }
 
+export function nativeQueuedNoticeClosed() {
+  return {
+    items: [],
+    notification_channel: 'IN_APP_QUEUED',
+    delivery_state: 'QUEUED',
+    live_push_sent: false,
+    live_email: false,
+    sent: false
+  };
+}
+
+export function nativeKeyboardFocusClosed() {
+  return {
+    items: [],
+    keyboard_focus: true,
+    skip_link_local: true,
+    live_keyboard_capture: false,
+    live_email: false
+  };
+}
+
 export function createNativeUxState() {
   return {
     accessibility: nativeAccessibilityClosed(),
@@ -181,7 +210,9 @@ export function createNativeUxState() {
     session: nativeLocalSessionClosed(),
     privacy: nativePrivacyPreferenceClosed(),
     timeout: nativeSessionTimeoutClosed(),
-    catalog: nativeMixedCatalogClosed()
+    catalog: nativeMixedCatalogClosed(),
+    notices: nativeQueuedNoticeClosed(),
+    keyboard: nativeKeyboardFocusClosed()
   };
 }
 
@@ -198,7 +229,9 @@ export function nativeUxView(state) {
     localSessionBanner: LOCAL_SESSION_BANNER,
     privacyPreferenceBanner: PRIVACY_PREFERENCE_BANNER,
     sessionTimeoutBanner: SESSION_TIMEOUT_BANNER,
-    mixedCatalogBanner: MIXED_CATALOG_BANNER
+    mixedCatalogBanner: MIXED_CATALOG_BANNER,
+    queuedNoticeBanner: QUEUED_NOTICE_BANNER,
+    keyboardFocusBanner: KEYBOARD_FOCUS_BANNER
   };
 }
 
@@ -269,6 +302,18 @@ function refuseIdentityRefresh(payload) {
 function refuseMixedCatalog(payload) {
   if (payload.mixed_catalog || payload.jewish_service || payload.hebrew_root || payload.faith_scope !== 'CATHOLIC' || payload.live_email) {
     throw new Error('Native app refused a mixed catalog.');
+  }
+}
+
+function refuseLivePush(payload) {
+  if (payload.live_push_sent || payload.live_email || payload.sent || payload.delivery_state === 'SENT' || payload.notification_channel === 'EMAIL') {
+    throw new Error('Native app refused live push.');
+  }
+}
+
+function refuseLiveKeyboardCapture(payload) {
+  if (payload.live_keyboard_capture || payload.live_email || payload.skip_link_local === false || payload.keyboard_focus === false) {
+    throw new Error('Native app refused live keyboard capture.');
   }
 }
 
@@ -389,6 +434,20 @@ export async function openClosedNativeUx(kind, client = {}) {
     refuseMixedCatalog(payload);
     return {route: 'native-catalog', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'native-notices') {
+    const payload = client.inspectNativeNotices
+      ? await client.inspectNativeNotices()
+      : nativeQueuedNoticeClosed();
+    refuseLivePush(payload);
+    return {route: 'native-notices', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-keyboard') {
+    const payload = client.inspectNativeKeyboard
+      ? await client.inspectNativeKeyboard()
+      : nativeKeyboardFocusClosed();
+    refuseLiveKeyboardCapture(payload);
+    return {route: 'native-keyboard', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Native UX overlay is unknown.');
 }
 
@@ -437,6 +496,14 @@ export function applyNativeUxOpened(opened, state) {
     state.catalog = opened.payload;
     return {phase: opened.empty ? 'empty' : 'success', status: MIXED_CATALOG_BANNER};
   }
+  if (opened.route === 'native-notices' && opened.payload) {
+    state.notices = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: QUEUED_NOTICE_BANNER};
+  }
+  if (opened.route === 'native-keyboard' && opened.payload) {
+    state.keyboard = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: KEYBOARD_FOCUS_BANNER};
+  }
   return null;
 }
 
@@ -457,6 +524,8 @@ export function attachNativeUxShell({run, client = {}, apply}) {
     openPrivacyPreference() { return open('native-privacy'); },
     openSessionTimeout() { return open('native-timeout'); },
     openCatholicCatalog() { return open('native-catalog'); },
+    openQueuedNotice() { return open('native-notices'); },
+    openKeyboardFocus() { return open('native-keyboard'); },
     refuseBilingualGrant() {
       return run(async () => {
         apply(await openClosedNativeUx('native-bilingual', client));
@@ -497,6 +566,18 @@ export function attachNativeUxShell({run, client = {}, apply}) {
       return run(async () => {
         apply(await openClosedNativeUx('native-catalog', client));
         throw new Error('Native app refused a mixed catalog.');
+      });
+    },
+    refuseLivePush() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-notices', client));
+        throw new Error('Native app refused live push.');
+      });
+    },
+    refuseLiveKeyboardCapture() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-keyboard', client));
+        throw new Error('Native app refused live keyboard capture.');
       });
     }
   };

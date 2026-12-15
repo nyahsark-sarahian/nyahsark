@@ -911,6 +911,27 @@ test('Rosary privacy, session timeout, and mixed catalog stay fail-closed', asyn
   assert.match(mixed.error, /mixed catalog/);
 });
 
+test('Rosary queued notices and keyboard focus stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const notices = await shell.openQueuedNotice();
+  assert.equal(notices.phase, 'empty');
+  assert.equal(notices.nativeUx.notices.live_push_sent, false);
+  const keyboard = await shell.openKeyboardFocus();
+  assert.equal(keyboard.nativeUx.keyboard.keyboard_focus, true);
+  const push = await shell.refuseLivePush();
+  assert.equal(push.phase, 'error');
+  assert.match(push.error, /live push/);
+  const capture = await shell.refuseLiveKeyboardCapture();
+  assert.equal(capture.phase, 'error');
+  assert.match(capture.error, /live keyboard capture/);
+});
+
 test('Rosary bilingual grant and live WCAG stay refused', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

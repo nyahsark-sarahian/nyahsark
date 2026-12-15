@@ -7,10 +7,12 @@ import {
   ENGLISH_COPY_BANNER,
   LIVE_WCAG_BANNER,
   LOCAL_SESSION_BANNER,
+  KEYBOARD_FOCUS_BANNER,
   MIXED_CATALOG_BANNER,
   NATIVE_UX_EMPTY,
   OFFLINE_BANNER,
   PRIVACY_PREFERENCE_BANNER,
+  QUEUED_NOTICE_BANNER,
   SESSION_TIMEOUT_BANNER
 } from './native-ux-overlay.mjs';
 
@@ -129,6 +131,28 @@ export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{view.status || MIXED_CATALOG_BANNER}</Muted>
         <Muted>{`faith: ${view.nativeUx?.catalog?.faith_scope || 'CATHOLIC'} · mixed catalog: ${String(Boolean(view.nativeUx?.catalog?.mixed_catalog))} · Jewish service: ${String(Boolean(view.nativeUx?.catalog?.jewish_service))}`}</Muted>
         <PrimaryButton label="Refuse mixed catalog" onPress={() => run(() => shell.refuseMixedCatalog())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-notices') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-notices']}</Body>
+        <Muted>{view.status || QUEUED_NOTICE_BANNER}</Muted>
+        <Muted>{`channel: ${view.nativeUx?.notices?.notification_channel || 'IN_APP_QUEUED'} · delivery: ${view.nativeUx?.notices?.delivery_state || 'QUEUED'} · live push: ${String(Boolean(view.nativeUx?.notices?.live_push_sent))}`}</Muted>
+        <PrimaryButton label="Refuse live push" onPress={() => run(() => shell.refuseLivePush())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-keyboard') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-keyboard']}</Body>
+        <Muted>{view.status || KEYBOARD_FOCUS_BANNER}</Muted>
+        <Muted>{`keyboard focus: ${String(Boolean(view.nativeUx?.keyboard?.keyboard_focus))} · skip link: ${String(Boolean(view.nativeUx?.keyboard?.skip_link_local))} · live capture: ${String(Boolean(view.nativeUx?.keyboard?.live_keyboard_capture))}`}</Muted>
+        <PrimaryButton label="Refuse live keyboard capture" onPress={() => run(() => shell.refuseLiveKeyboardCapture())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

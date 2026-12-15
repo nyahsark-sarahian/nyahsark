@@ -1390,6 +1390,25 @@ test('Offertory privacy, session timeout, and mixed catalog stay fail-closed', a
   assert.match(mixed.error, /mixed catalog/);
 });
 
+test('Offertory queued notices and keyboard focus stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({client: {}, session});
+  const notices = await shell.openQueuedNotice();
+  assert.equal(notices.route, 'native-notices');
+  assert.equal(notices.phase, 'empty');
+  assert.equal(notices.nativeUx.notices.notification_channel, 'IN_APP_QUEUED');
+  const keyboard = await shell.openKeyboardFocus();
+  assert.equal(keyboard.phase, 'empty');
+  assert.equal(keyboard.nativeUx.keyboard.skip_link_local, true);
+  const push = await shell.refuseLivePush();
+  assert.equal(push.phase, 'error');
+  assert.match(push.error, /live push/);
+  const capture = await shell.refuseLiveKeyboardCapture();
+  assert.equal(capture.phase, 'error');
+  assert.match(capture.error, /live keyboard capture/);
+});
+
 test('Offertory post screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

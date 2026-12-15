@@ -939,6 +939,26 @@ test('MyWorks privacy, session timeout, and mixed catalog stay fail-closed', asy
   assert.match(mixed.error, /mixed catalog/);
 });
 
+test('MyWorks queued notices and keyboard focus stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const notices = await shell.openQueuedNotice();
+  assert.equal(notices.phase, 'empty');
+  const keyboard = await shell.openKeyboardFocus();
+  assert.equal(keyboard.nativeUx.keyboard.live_keyboard_capture, false);
+  const push = await shell.refuseLivePush();
+  assert.equal(push.phase, 'error');
+  assert.match(push.error, /live push/);
+  const capture = await shell.refuseLiveKeyboardCapture();
+  assert.equal(capture.phase, 'error');
+  assert.match(capture.error, /live keyboard capture/);
+});
+
 test('MyWorks donate screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

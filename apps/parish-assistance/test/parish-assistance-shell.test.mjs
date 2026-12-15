@@ -896,6 +896,26 @@ test('Parish assistance privacy, session timeout, and mixed catalog stay fail-cl
   assert.match(mixed.error, /mixed catalog/);
 });
 
+test('Parish assistance queued notices and keyboard focus stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const notices = await shell.openQueuedNotice();
+  assert.equal(notices.nativeUx.notices.delivery_state, 'QUEUED');
+  const keyboard = await shell.openKeyboardFocus();
+  assert.equal(keyboard.phase, 'empty');
+  const push = await shell.refuseLivePush();
+  assert.equal(push.phase, 'error');
+  assert.match(push.error, /live push/);
+  const capture = await shell.refuseLiveKeyboardCapture();
+  assert.equal(capture.phase, 'error');
+  assert.match(capture.error, /live keyboard capture/);
+});
+
 test('Parish assistance family media overlay shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

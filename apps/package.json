@@ -2,7 +2,7 @@
   "name": "nyahsark-native-apps",
   "private": true,
   "scripts": {
-    "test": "node --test offertory/test/offertory-shell.test.mjs offertory/test/website-isolation.test.mjs rosary/test/rosary-shell.test.mjs myworks/test/myworks-shell.test.mjs parish-assistance/test/parish-assistance-shell.test.mjs",
+    "test": "node --test shared/test/native-api-guard.test.mjs offertory/test/offertory-shell.test.mjs offertory/test/website-isolation.test.mjs rosary/test/rosary-shell.test.mjs myworks/test/myworks-shell.test.mjs parish-assistance/test/parish-assistance-shell.test.mjs",
     "start:offertory": "npm start --prefix offertory",
     "start:rosary": "npm start --prefix rosary",
     "start:myworks": "npm start --prefix myworks",

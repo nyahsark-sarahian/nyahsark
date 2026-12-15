@@ -1592,6 +1592,24 @@ export function createOffertoryShell({client, session} = {}) {
         await client.refusePlatformAdmin({requestId: newRequestId('ofr')});
       });
     },
+    async refuseWebsiteCart() {
+      return run(async () => {
+        route = 'directory';
+        await client.refuseWebsiteCart();
+      });
+    },
+    async refuseWebsiteCheckout() {
+      return run(async () => {
+        route = 'directory';
+        await client.refuseWebsiteCheckout({requestId: newRequestId('ofr')});
+      });
+    },
+    async refuseWebsiteReturnReview() {
+      return run(async () => {
+        route = 'directory';
+        await client.refuseWebsiteReturnReview({requestId: newRequestId('ofr')});
+      });
+    },
     async refuseTravelGive() {
       return run(async () => {
         route = 'travel';

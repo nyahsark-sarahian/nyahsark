@@ -60,6 +60,12 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     ministerQueue() {
       return json('/api/parish-assistance/queue');
     },
+    routingQueue() {
+      return json('/api/parish-assistance/routing/queue');
+    },
+    refuseAdminRouting() {
+      return json('/api/admin/parish-assistance/routing/queue');
+    },
     assign({requestId, assistanceRequestId, reason}) {
       return json('/api/parish-assistance/assign', {
         method: 'POST',

@@ -983,7 +983,13 @@ export function createMyWorksShell({
       return run(async () => {
         route = 'opportunities';
         const payload = await client.listOpportunities({workCategory});
+        if (payload.volunteer_subjects_exposed || payload.accommodation_notes_exposed || payload.live_payment_executed || payload.ai_eligibility) {
+          throw new Error('MyWorks app refused a public opportunity leak.');
+        }
         opportunities = Array.isArray(payload.items) ? payload.items : [];
+        if (opportunities.some((item) => item.volunteer_subjects_exposed || item.live_payment_executed)) {
+          throw new Error('MyWorks app refused a public opportunity leak.');
+        }
         route = 'opportunities';
         phase = opportunities.length ? 'success' : 'empty';
         status = opportunities.length
@@ -1005,6 +1011,9 @@ export function createMyWorksShell({
         }
         selectedOpportunity = await client.getOpportunity(value);
         if (selectedOpportunity.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
+        if (selectedOpportunity.volunteer_subjects_exposed || selectedOpportunity.live_payment_executed || selectedOpportunity.ai_eligibility) {
+          throw new Error('MyWorks app refused a public opportunity leak.');
+        }
         route = 'opportunity';
         phase = selectedOpportunity?.opportunity_id ? 'success' : 'empty';
         status = selectedOpportunity?.opportunity_id
@@ -1512,6 +1521,12 @@ export function createMyWorksShell({
       return run(async () => {
         route = 'settings';
         await client.refuseClergyProfile({requestId: newRequestId('myw')});
+      });
+    },
+    async refuseWebsiteOpportunities() {
+      return run(async () => {
+        route = 'opportunities';
+        await client.refuseWebsiteOpportunities();
       });
     },
     async refreshProfile() {

@@ -115,6 +115,21 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
         })
       });
     },
+    refuseWebsiteCart() {
+      return json('/api/app/cart');
+    },
+    refuseWebsiteCheckout({requestId}) {
+      return json('/api/app/checkout', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
+    refuseWebsiteReturnReview({requestId}) {
+      return json('/api/app/orders/return-reviews', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     cancelPost({requestId, postId}) {
       return json(`/api/offertory/posts/${encodeURIComponent(postId)}/cancel`, {
         method: 'POST',

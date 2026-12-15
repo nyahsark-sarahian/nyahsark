@@ -1193,6 +1193,18 @@ export function createRosaryShell({session, client} = {}) {
         status = `Language ${settings.preferred_language || 'en'} saved with delivery off. Large text on. High contrast on. Reduce motion on. No live email.`;
       });
     },
+    async refuseMemorialCheckout() {
+      return run(async () => {
+        route = 'settings';
+        await client.refuseMemorialCheckout({requestId: newRequestId('ros')});
+      });
+    },
+    async refuseOrganizationFinance() {
+      return run(async () => {
+        route = 'settings';
+        await client.refuseOrganizationFinance();
+      });
+    },
     resumePray() {
       if (!prayer?.session_id) throw new Error('Start a prayer session first.');
       if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');

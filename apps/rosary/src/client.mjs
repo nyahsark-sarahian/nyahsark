@@ -221,6 +221,18 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         body: JSON.stringify({request_id: requestId, amount_cents: amountCents})
       });
     },
+    refuseMemorialCheckout({requestId}) {
+      return json('/api/rosary/memorial/checkout', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          charge_for_prayer: true
+        })
+      });
+    },
+    refuseOrganizationFinance() {
+      return json('/api/rosary/organizations/finance-summary');
+    },
     getSettings() {
       return json('/api/rosary/settings');
     },

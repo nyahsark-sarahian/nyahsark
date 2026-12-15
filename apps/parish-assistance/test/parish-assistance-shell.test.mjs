@@ -74,6 +74,14 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(corrected.selected.live_email, false);
     const emptyQueueBeforeAssign = await shell.openMinisterQueue();
     assert.ok(emptyQueueBeforeAssign.queue.open_requests.length >= 1);
+    const routingBefore = await shell.openRoutingQueue();
+    assert.equal(routingBefore.route, 'routing');
+    assert.equal(routingBefore.routing.automatic_assignment, false);
+    assert.equal(routingBefore.routing.live_routing_enabled, false);
+    assert.equal(routingBefore.routing.sensitive_narrative_exposed, false);
+    const adminRouting = await shell.refuseAdminRouting();
+    assert.equal(adminRouting.phase, 'error');
+    assert.match(adminRouting.error, /0158-0175/);
     const queuedDetail = await shell.openQueueRequest(emptyQueueBeforeAssign.queue.open_requests[0].request_id);
     assert.equal(queuedDetail.route, 'notices');
     assert.equal(queuedDetail.returnRoute, 'queue');

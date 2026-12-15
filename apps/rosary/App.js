@@ -544,6 +544,8 @@ export default function App() {
                 meta={`Channel: ${view.settings.reminders?.channel || 'NONE'} · large text: ${String(Boolean(view.settings.large_text))} · high contrast: ${String(Boolean(view.settings.high_contrast))} · reduce motion: ${String(Boolean(view.settings.reduce_motion))} · live email: false · Hebrew/Yiddish approved: false`}
               />
             ) : null}
+            <PrimaryButton label="Refuse memorial checkout" onPress={() => run(() => shell.refuseMemorialCheckout())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse organization finance" onPress={() => run(() => shell.refuseOrganizationFinance())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save delivery-off settings" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload account settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />

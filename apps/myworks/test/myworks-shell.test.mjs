@@ -246,6 +246,13 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     assert.equal(openedOpportunity.route, 'opportunity');
     assert.equal(openedOpportunity.selectedOpportunity.opportunity_id, opportunities.opportunities[0].opportunity_id);
     assert.equal(openedOpportunity.dispatch, false);
+    assert.equal(openedOpportunity.selectedOpportunity.volunteer_subjects_exposed, false);
+    assert.equal(openedOpportunity.selectedOpportunity.accommodation_notes_exposed, false);
+    assert.equal(openedOpportunity.selectedOpportunity.live_payment_executed, false);
+    assert.equal(openedOpportunity.selectedOpportunity.ai_eligibility, false);
+    const websiteOpportunities = await shell.refuseWebsiteOpportunities();
+    assert.equal(websiteOpportunities.phase, 'error');
+    assert.match(websiteOpportunities.error, /0158-0175/);
     const emptyOpportunity = await shell.openOpportunity('');
     assert.equal(emptyOpportunity.route, 'opportunity');
     assert.equal(emptyOpportunity.phase, 'empty');

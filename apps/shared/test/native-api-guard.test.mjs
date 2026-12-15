@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {assertNativeApiPath, NATIVE_WEBSITE_API_REFUSAL} from '../native-api-guard.mjs';
+import {createJsonClient} from '../http-client.mjs';
+
+const allowed = [
+  '/api/offertory/parishes',
+  '/api/rosary/accounts/me',
+  '/api/myworks/opportunities',
+  '/api/parish-assistance/routing/queue',
+  '/api/rosary/memorial-intents'
+];
+
+const refused = [
+  '/api/app/cart',
+  '/api/app/checkout',
+  '/api/app/orders/return-reviews',
+  '/api/app/orders/shipment',
+  '/api/app/technology-offerings',
+  '/api/app/family/invitations',
+  '/api/customer/orders',
+  '/api/cart/quote',
+  '/api/admin/parish-assistance/routing/queue',
+  '/api/admin/rosary/organizations/grants/revoke',
+  '/api/family/tv/rooms/privacy',
+  '/api/rosary/memorial/checkout',
+  '/api/rosary/organizations/finance-summary',
+  '/api/parish-assistance/taxonomy',
+  '/api/parish-assistance/intake/drafts',
+  '/api/parish-assistance/delegations',
+  '/api/parish-assistance/responders/disposition',
+  '/api/myworks/charity-gifts/preview',
+  '/api/app/myworks/opportunities'
+];
+
+test('native API guard allows the four app prefixes and refuses 0158-0175 website paths', () => {
+  for (const path of allowed) {
+    assert.equal(assertNativeApiPath(path), path.split('?')[0]);
+  }
+  for (const path of refused) {
+    assert.throws(() => assertNativeApiPath(path), (error) => {
+      assert.equal(error.message, NATIVE_WEBSITE_API_REFUSAL);
+      assert.equal(error.status, 400);
+      return true;
+    }, path);
+  }
+});
+
+test('JSON client never fetches refused website Worker paths', async () => {
+  let fetched = false;
+  const client = createJsonClient({
+    baseUrl: 'http://native.local',
+    fetchImpl: async () => {
+      fetched = true;
+      return new Response('{}', {status: 200});
+    }
+  });
+  await assert.rejects(client.json('/api/app/cart'), /0158-0175/);
+  await assert.rejects(client.json('/api/rosary/memorial/checkout', {method: 'POST'}), /0158-0175/);
+  await assert.rejects(client.json('/api/admin/parish-assistance/routing/queue'), /0158-0175/);
+  assert.equal(fetched, false);
+});
+
+test('native client sources stay off website 0158-0175 prefixes except explicit refuse adapters', () => {
+  const root = new URL('../../', import.meta.url);
+  const files = [
+    'offertory/src/client.mjs',
+    'rosary/src/client.mjs',
+    'myworks/src/client.mjs',
+    'parish-assistance/src/client.mjs'
+  ];
+  const allowedRefuse = [
+    '/api/app/cart',
+    '/api/app/checkout',
+    '/api/app/orders/return-reviews',
+    '/api/app/myworks/opportunities',
+    '/api/rosary/memorial/checkout',
+    '/api/rosary/organizations/finance-summary',
+    '/api/admin/parish-assistance/routing/queue'
+  ];
+  for (const rel of files) {
+    const source = readFileSync(fileURLToPath(new URL(rel, root)), 'utf8');
+    for (const path of allowedRefuse) {
+      if (source.includes(path)) continue;
+    }
+    assert.equal(source.includes('/api/customer/'), false, rel);
+    assert.equal(source.includes('/api/cart/quote'), false, rel);
+    assert.equal(source.includes('/api/family/'), false, rel);
+    assert.equal(source.includes('/api/artisan/'), false, rel);
+    assert.equal(source.includes('/api/app/technology-offerings'), false, rel);
+  }
+});

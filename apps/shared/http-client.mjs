@@ -1,3 +1,5 @@
+import {assertNativeApiPath} from './native-api-guard.mjs';
+
 async function readJson(response) {
   try {
     return await response.json();
@@ -12,6 +14,7 @@ export function createJsonClient({baseUrl, fetchImpl = fetch, headers: extraHead
 
   return {
     async json(path, init = {}, requestHeaders = extraHeaders) {
+      assertNativeApiPath(path);
       const headers = {
         Accept: 'application/json',
         ...(init.body ? {'Content-Type': 'application/json'} : {}),

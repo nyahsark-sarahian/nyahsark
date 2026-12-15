@@ -78,6 +78,7 @@ export default function App() {
             <PrimaryButton label="Refresh my requests" onPress={() => run(() => shell.openMine())} />
             <PrimaryButton label="New assistance request" onPress={() => setView({...shell.openRequest()})} />
             <PrimaryButton label="Minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
+            <PrimaryButton label="Fail-closed routing queue" onPress={() => run(() => shell.openRoutingQueue())} />
             <PrimaryButton label="Accessibility" onPress={() => run(() => shell.openAccessibility())} />
             <PrimaryButton label="Human triage" onPress={() => setView({...shell.openTriage()})} />
             <PrimaryButton label="Notification settings" onPress={() => run(() => shell.openSettings())} />
@@ -201,6 +202,25 @@ export default function App() {
               />
             ))}
             <PrimaryButton label="Refresh queue" onPress={() => run(() => shell.openMinisterQueue())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Fail-closed routing queue" onPress={() => run(() => shell.openRoutingQueue())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'routing' ? (
+          <>
+            <Body>Fail-closed routing queue. Automatic assignment stays off. Sensitive narrative stays hidden.</Body>
+            <Muted>{view.status}</Muted>
+            {(view.routing?.items || []).map((item) => (
+              <Card
+                key={item.assignment_id || item.intake_request_id}
+                title={item.assignment_status || 'PROPOSED'}
+                meta={`${item.summary_preview || ''} · auto-assign: false · narrative hidden`}
+              />
+            ))}
+            <PrimaryButton label="Reload routing queue" onPress={() => run(() => shell.openRoutingQueue())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse admin routing API" onPress={() => run(() => shell.refuseAdminRouting())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Back to minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}

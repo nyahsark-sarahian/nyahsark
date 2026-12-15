@@ -499,6 +499,12 @@ test('Rosary memorial handoff records an uncharged Offertory intent', async () =
     assert.equal(saved.settings.hebrew_yiddish_approved, false);
     const reloadedSettings = await shell.openSettings();
     assert.equal(reloadedSettings.settings.account_id, saved.settings.account_id);
+    const memorialCheckout = await shell.refuseMemorialCheckout();
+    assert.equal(memorialCheckout.phase, 'error');
+    assert.match(memorialCheckout.error, /0158-0175/);
+    const orgFinance = await shell.refuseOrganizationFinance();
+    assert.equal(orgFinance.phase, 'error');
+    assert.match(orgFinance.error, /0158-0175/);
   } finally {
     api.close();
   }

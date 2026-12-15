@@ -783,6 +783,7 @@ export default function App() {
             <PrimaryButton label="Reload account settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save English private profile" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse clergy shopping grant" onPress={() => run(() => shell.refuseClergyProfile())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse website MyWorks opportunities" onPress={() => run(() => shell.refuseWebsiteOpportunities())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}

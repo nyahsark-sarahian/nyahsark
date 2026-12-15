@@ -716,6 +716,21 @@ async function cancelMyWorksPastoralRequest(database, actor, assistanceRequestId
 
 const OFFERTORY_POLICY_VERSION = 'offertory-sandbox-v1';
 
+function overlayPublicOpportunity(item) {
+  const capacity = Number(item.capacity || 0);
+  const signupCount = Number(item.signup_count || 0);
+  return {
+    ...item,
+    seats_remaining: Math.max(0, capacity - signupCount),
+    volunteer_subjects_exposed: false,
+    accommodation_notes_exposed: false,
+    live_payment_executed: false,
+    ai_eligibility: false,
+    faith_scope: 'CATHOLIC',
+    dispatch: false
+  };
+}
+
 function overlayVolunteerSignup(row) {
   const status = row.status || 'REQUESTED';
   return {
@@ -2999,9 +3014,17 @@ async function handleMyWorks(DB, request, url, stores = {}) {
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/opportunities') {
     memberActor(request);
-    return json(await listMyWorksMercyOpportunities(DB, {
+    const listed = await listMyWorksMercyOpportunities(DB, {
       workCategory: url.searchParams.get('work_category') || undefined
-    }));
+    });
+    return json({
+      ...listed,
+      volunteer_subjects_exposed: false,
+      accommodation_notes_exposed: false,
+      live_payment_executed: false,
+      ai_eligibility: false,
+      items: (listed.items || []).map((item) => overlayPublicOpportunity(item))
+    });
   }
   const opportunityGet = /^\/api\/myworks\/opportunities\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && opportunityGet) {
@@ -3011,7 +3034,7 @@ async function handleMyWorks(DB, request, url, stores = {}) {
        FROM myworks_mercy_opportunities WHERE id=? AND status='OPEN'`
     ).bind(decodeURIComponent(opportunityGet[1])).first();
     if (!row) throw new HttpError(404, 'Opportunity not found');
-    return json({
+    return json(overlayPublicOpportunity({
       opportunity_id: row.id,
       public_slug: row.public_slug,
       title: row.title,
@@ -3019,10 +3042,8 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       summary: row.summary,
       status: row.status,
       capacity: Number(row.capacity),
-      signup_count: Number(row.signup_count),
-      dispatch: false,
-      faith_scope: 'CATHOLIC'
-    });
+      signup_count: Number(row.signup_count)
+    }));
   }
   const signup = /^\/api\/myworks\/opportunities\/([^/]+)\/signup$/.exec(url.pathname);
   if (request.method === 'POST' && signup) {
@@ -3661,6 +3682,24 @@ async function handleParish(
       ...listed,
       proposed_assignments: listed.proposed_assignments.map((item) => overlayAssignment(item, parishAssignmentStore)),
       accepted_assignments: listed.accepted_assignments.map((item) => overlayAssignment(item, parishAssignmentStore))
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/parish-assistance/routing/queue') {
+    memberActor(request);
+    const listed = await listMinisterQueue(DB);
+    return json({
+      items: listed.proposed_assignments.map((item) => ({
+        intake_request_id: item.request_id,
+        assignment_id: item.assignment_id,
+        assignment_status: item.state,
+        summary_preview: String(item.reason || '').slice(0, 80),
+        sensitive_narrative_exposed: false
+      })),
+      automatic_assignment: false,
+      live_routing_enabled: false,
+      sensitive_narrative_exposed: false,
+      live_email: false,
+      emergency: false
     });
   }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/assign') {

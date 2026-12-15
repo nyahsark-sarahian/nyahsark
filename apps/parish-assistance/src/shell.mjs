@@ -17,6 +17,7 @@ export function createParishAssistanceShell({session, client} = {}) {
   let notes = '';
   let requests = [];
   let queue = {open_requests: [], proposed_assignments: [], accepted_assignments: []};
+  let routing = {items: [], automatic_assignment: false, live_routing_enabled: false};
   let returnRoute = 'home';
   let appointmentMode = 'IN_PERSON';
   let selected = null;
@@ -51,6 +52,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'request': return 'Describe the request before submitting.';
       case 'category': return 'Choose an assistance category first.';
       case 'queue': return 'No open requests, proposed assignments, or accepted work.';
+      case 'routing': return 'No fail-closed routing proposals yet.';
       case 'notices': return selected?.request_id ? 'No queued notices yet.' : 'Choose a request first.';
       case 'appointment': return 'Choose an appointment first.';
       case 'accessibility': return 'No accessibility fact is published yet.';
@@ -74,6 +76,7 @@ export function createParishAssistanceShell({session, client} = {}) {
     notes = '';
     requests = [];
     queue = {open_requests: [], proposed_assignments: [], accepted_assignments: []};
+    routing = {items: [], automatic_assignment: false, live_routing_enabled: false};
     returnRoute = 'home';
     appointmentMode = 'IN_PERSON';
     selected = null;
@@ -115,6 +118,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       notes,
       requests,
       queue,
+      routing,
       returnRoute,
       appointmentMode,
       contactModes: ['IN_PERSON', 'PHONE', 'VIDEO'],
@@ -355,6 +359,24 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         phase = queueHasWork() ? 'success' : 'empty';
         status = 'Minister queue. Assignment is human. Email stays EMAIL_QUEUED.';
+      });
+    },
+    async openRoutingQueue() {
+      return run(async () => {
+        route = 'routing';
+        routing = await client.routingQueue();
+        if (routing.automatic_assignment || routing.live_routing_enabled || routing.sensitive_narrative_exposed || routing.live_email) {
+          throw new Error('Parish assistance app refused live routing.');
+        }
+        if (!Array.isArray(routing.items)) routing.items = [];
+        phase = routing.items.length ? 'success' : 'empty';
+        status = 'Fail-closed routing queue. Automatic assignment stays off. Sensitive narrative stays hidden.';
+      });
+    },
+    async refuseAdminRouting() {
+      return run(async () => {
+        route = 'routing';
+        await client.refuseAdminRouting();
       });
     },
     async assignOpen(assistanceRequestId) {

@@ -132,6 +132,10 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /refuseMerchandise/);
   assert.match(app, /Refuse Jewish Offertory service/);
   assert.match(app, /refuseJewishService/);
+  assert.match(app, /Refuse website cart/);
+  assert.match(app, /refuseWebsiteCart/);
+  assert.match(app, /Refuse website checkout/);
+  assert.match(app, /refuseWebsiteReturnReview/);
   assert.match(app, /Save as travel parish/);
   assert.match(app, /Record uncharged campaign pledge/);
   assert.match(app, /Save PRIVATE preferences/);
@@ -203,6 +207,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Leave coordinated prayer/);
   assert.match(rosary, /Memorial handoff/);
   assert.match(rosary, /openMemorial/);
+  assert.match(rosary, /Refuse memorial checkout/);
+  assert.match(rosary, /refuseMemorialCheckout/);
+  assert.match(rosary, /Refuse organization finance/);
+  assert.match(rosary, /refuseOrganizationFinance/);
   assert.match(rosary, /Reload memorial handoff/);
   assert.match(rosary, /Account settings/);
   assert.match(rosary, /openSettings/);
@@ -263,6 +271,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /reviewQuestion/);
   assert.match(myworks, /Refuse clergy shopping grant/);
   assert.match(myworks, /refuseClergyProfile/);
+  assert.match(myworks, /Refuse website MyWorks opportunities/);
+  assert.match(myworks, /refuseWebsiteOpportunities/);
   assert.match(myworks, /Reload theological question/);
   assert.equal(myworks.includes('shell.openHome()'), false);
   assert.match(parish, /Decline first proposed assignment/);
@@ -306,6 +316,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Open queued notice/);
   assert.match(parish, /Notification settings/);
   assert.match(parish, /openSettings/);
+  assert.match(parish, /Fail-closed routing queue/);
+  assert.match(parish, /openRoutingQueue/);
+  assert.match(parish, /Refuse admin routing API/);
+  assert.match(parish, /refuseAdminRouting/);
   assert.match(parish, /Reload notification settings/);
   assert.match(parish, /Refuse module-admin category policy/);
   assert.match(parish, /refuseAdminConfig/);

@@ -62,6 +62,15 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     const jewish = await shell.refuseJewishService();
     assert.equal(jewish.phase, 'error');
     assert.match(jewish.error, /jewish service/i);
+    const websiteCart = await shell.refuseWebsiteCart();
+    assert.equal(websiteCart.phase, 'error');
+    assert.match(websiteCart.error, /0158-0175/);
+    const websiteCheckout = await shell.refuseWebsiteCheckout();
+    assert.equal(websiteCheckout.phase, 'error');
+    assert.match(websiteCheckout.error, /0158-0175/);
+    const websiteReturn = await shell.refuseWebsiteReturnReview();
+    assert.equal(websiteReturn.phase, 'error');
+    assert.match(websiteReturn.error, /0158-0175/);
     const listed = await shell.openParish('local-sandbox-listed');
     assert.equal(listed.route, 'parish');
     assert.equal(listed.selectedParish.giving_eligible, false);

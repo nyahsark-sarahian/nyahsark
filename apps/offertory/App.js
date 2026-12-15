@@ -81,6 +81,9 @@ export default function App() {
             <PrimaryButton label="Travel parishes" onPress={() => run(() => shell.openTravel())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse merchandise checkout" onPress={() => run(() => shell.refuseMerchandise())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse Jewish Offertory service" onPress={() => run(() => shell.refuseJewishService())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse website cart" onPress={() => run(() => shell.refuseWebsiteCart())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse website checkout" onPress={() => run(() => shell.refuseWebsiteCheckout())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse website return review" onPress={() => run(() => shell.refuseWebsiteReturnReview())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"

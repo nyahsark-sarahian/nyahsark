@@ -629,7 +629,7 @@ export default function App() {
               <Card
                 key={item.opportunity_id}
                 title={item.title}
-                meta={`${item.work_category} · ${item.signup_count}/${item.capacity} · tap to open`}
+                meta={`${item.work_category} · ${item.summary || ''} · ${item.signup_count}/${item.capacity}${item.seats_remaining == null ? '' : ` · ${item.seats_remaining} seats left`} · tap to open`}
                 onPress={() => run(() => shell.openOpportunity(item.opportunity_id))}
                 accessibilityHint="Open mercy opportunity"
               />
@@ -678,7 +678,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.selectedOpportunity?.title || 'Opportunity'}
-              meta={`${view.selectedOpportunity?.work_category || ''} · ${view.selectedOpportunity?.signup_count || 0}/${view.selectedOpportunity?.capacity || 0} · dispatch: false`}
+              meta={`${view.selectedOpportunity?.work_category || ''} · ${view.selectedOpportunity?.summary || ''} · ${view.selectedOpportunity?.signup_count || 0}/${view.selectedOpportunity?.capacity || 0}${view.selectedOpportunity?.seats_remaining == null ? '' : ` · ${view.selectedOpportunity.seats_remaining} seats left`} · dispatch: false`}
             />
             {view.selectedOpportunity?.opportunity_id ? (
               <>

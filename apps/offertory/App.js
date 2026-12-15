@@ -878,7 +878,7 @@ export default function App() {
               <Card
                 key={item.resource_id || item.post_id}
                 title={item.title}
-                meta={`${item.post_type} · legal: false`}
+                meta={`${item.post_type}${item.body ? ` · ${item.body}` : ''}${item.event_date ? ` · ${item.event_date}` : ''}${item.start_minute == null ? '' : ` · minute ${item.start_minute}`}${item.human_follow_up_queued ? ' · follow-up queued' : ''} · legal: false`}
                 onPress={() => run(() => shell.openResource(item.resource_id || item.post_id))}
                 accessibilityHint="Open informational parish notice"
               />
@@ -895,7 +895,7 @@ export default function App() {
             {view.selectedResource ? (
               <Card
                 title={view.selectedResource.title}
-                meta={`${view.selectedResource.post_type} · ${view.selectedResource.body || ''} · cemetery reservation: false · legal determination: false · human follow-up: ${String(Boolean(view.selectedResource.human_follow_up))}`}
+                meta={`${view.selectedResource.post_type} · ${view.selectedResource.body || ''}${view.selectedResource.event_date ? ` · ${view.selectedResource.event_date}` : ''}${view.selectedResource.start_minute == null ? '' : ` · minute ${view.selectedResource.start_minute}`}${view.selectedResource.human_follow_up_queued ? ' · follow-up queued' : ''} · cemetery reservation: false · legal determination: false · human follow-up: ${String(Boolean(view.selectedResource.human_follow_up))}`}
               />
             ) : null}
             {view.selectedResource?.resource_id || view.selectedResource?.post_id ? (

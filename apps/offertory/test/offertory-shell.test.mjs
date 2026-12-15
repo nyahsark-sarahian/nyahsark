@@ -1097,6 +1097,10 @@ test('Offertory resources and preferences GET existing parish records', async ()
     assert.equal(resources.resources[0].legal_determination, false);
     assert.equal(resources.resources[0].automatic_commitment, false);
     assert.equal(resources.resources[0].human_follow_up, true);
+    const datedResource = resources.resources.find((item) => item.event_date);
+    assert.equal(datedResource.event_date, '2026-12-20');
+    assert.equal(datedResource.start_minute, 600);
+    assert.ok(datedResource.body);
     const opened = await shell.openResource(resources.resources[0].post_id);
     assert.equal(opened.route, 'resource');
     assert.equal(opened.selectedResource.cemetery_reservation, false);
@@ -1104,6 +1108,8 @@ test('Offertory resources and preferences GET existing parish records', async ()
     const followUp = await shell.requestResourceFollowUp(opened.selectedResource.post_id);
     assert.equal(followUp.selectedResource.human_follow_up_queued, true);
     assert.equal(followUp.selectedResource.live_email, false);
+    const listedQueued = await shell.openResources();
+    assert.equal(listedQueued.resources.find((item) => item.post_id === opened.selectedResource.post_id).human_follow_up_queued, true);
     assert.equal(followUp.selectedResource.automatic_commitment, false);
     const emptyResource = await shell.openResource('');
     assert.equal(emptyResource.phase, 'empty');

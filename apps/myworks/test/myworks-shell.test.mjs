@@ -472,6 +472,9 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     const spiritual = await shell.openOpportunities();
     assert.equal(spiritual.phase, 'success');
     assert.equal(spiritual.opportunities[0].work_category, 'SPIRITUAL');
+    assert.equal(spiritual.opportunities[0].summary, 'Local fixture. Instruct the ignorant. Volunteer signup is requested, not dispatched.');
+    assert.equal(spiritual.opportunities[0].capacity, 8);
+    assert.equal(spiritual.opportunities[0].seats_remaining, 8);
     await shell.openOpportunity(spiritual.opportunities[0].opportunity_id);
     const spiritualSigned = await shell.signupOpportunity(spiritual.opportunities[0].opportunity_id);
     assert.equal(spiritualSigned.selectedSignup.status, 'REQUESTED');
@@ -491,6 +494,9 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     assert.equal(openedOpportunity.selectedOpportunity.volunteer_subjects_exposed, false);
     assert.equal(openedOpportunity.selectedOpportunity.accommodation_notes_exposed, false);
     assert.equal(openedOpportunity.selectedOpportunity.live_payment_executed, false);
+    assert.equal(openedOpportunity.selectedOpportunity.summary, 'Local fixture. Volunteer signup is requested, not dispatched.');
+    assert.equal(openedOpportunity.selectedOpportunity.capacity, 10);
+    assert.equal(openedOpportunity.selectedOpportunity.seats_remaining, 10);
     assert.equal(openedOpportunity.selectedOpportunity.ai_eligibility, false);
     const websiteOpportunities = await shell.refuseWebsiteOpportunities();
     assert.equal(websiteOpportunities.phase, 'error');

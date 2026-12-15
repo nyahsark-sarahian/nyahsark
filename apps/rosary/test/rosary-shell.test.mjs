@@ -474,6 +474,9 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(created.selectedGroup.group_kind, 'PRIVATE');
     const invited = await shell.inviteToGroup(created.selectedGroup.group_id);
     assert.equal(invited.groupInvites.length >= 1, true);
+    const reopenedGroup = await shell.openGroup(created.selectedGroup.group_id);
+    assert.equal(reopenedGroup.route, 'group');
+    assert.ok(reopenedGroup.groupInvites.some((item) => item.invite_id === invited.groupInvites[0].invite_id));
     assert.equal(invited.groupInvites[0].live_email, false);
     assert.equal(invited.groupInvites[0].status, 'IN_APP_QUEUED');
     assert.match(invited.status, /no live email/i);
@@ -1030,6 +1033,30 @@ test('Rosary device screen shows loading then empty', async () => {
   const done = await opened;
   assert.equal(done.phase, 'empty');
   assert.match(done.emptyLabel, /recorded device first/i);
+});
+
+test('Rosary group screen shows loading then error on a live invite', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getGroup() { return {group_id: 'rosary-grp-aaaaaaaa', hardware: false, membership_status: 'ACTIVE'}; },
+    async listGroupInvites() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'group');
+  pending.resolve({
+    live_email: false,
+    hardware: false,
+    items: [{invite_id: 'ros-invite-aaaaaaaa', live_email: true, hardware: false, channel: 'EMAIL'}]
+  });
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
 });
 
 test('Rosary group screen shows loading then empty', async () => {
@@ -2046,14 +2073,27 @@ test('Rosary invite, notice, and reminder saves show loading then error', async 
   assert.match(reminderDone.error, /live reminder/i);
 
   const inviteInspectPending = deferred();
+  let inviteReads = 0;
   const inviteInspectShell = createRosaryShell({
     session,
     client: {
       async getGroup() { return {group_id: 'rosary-grp-aaaaaaaa', hardware: false, membership_status: 'ACTIVE'}; },
-      async listGroupInvites() { return inviteInspectPending.promise; }
+      async listGroupInvites() {
+        inviteReads += 1;
+        if (inviteReads === 1) {
+          return {
+            live_email: false,
+            hardware: false,
+            items: [{invite_id: 'ros-invite-aaaaaaaa', live_email: false, hardware: false, channel: 'IN_APP_QUEUED'}]
+          };
+        }
+        return inviteInspectPending.promise;
+      }
     }
   });
-  await inviteInspectShell.openGroup('rosary-grp-aaaaaaaa');
+  const openedGroup = await inviteInspectShell.openGroup('rosary-grp-aaaaaaaa');
+  assert.equal(openedGroup.route, 'group');
+  assert.equal(openedGroup.groupInvites.length, 1);
   const inviteInspect = inviteInspectShell.openGroupInvite('ros-invite-aaaaaaaa');
   assert.equal(inviteInspectShell.getView().phase, 'loading');
   assert.equal(inviteInspectShell.getView().route, 'group-invite');

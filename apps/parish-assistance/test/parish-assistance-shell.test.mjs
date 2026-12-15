@@ -626,13 +626,35 @@ test('Parish assistance accessibility and human triage never promise aid', async
   }
 });
 
+test('Parish assistance sign-in lists saved requests', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  const client = {
+    async listCategories() { return {items: []}; },
+    async listMine() {
+      return {items: [{request_id: 'req-aaaaaaaa', status: 'SUBMITTED', summary: 'Visit', category_id: 'homebound'}]};
+    }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  shell.setDisplayName('Pat');
+  const home = await shell.signIn();
+  assert.equal(home.route, 'home');
+  assert.equal(home.phase, 'success');
+  assert.equal(home.requests[0].request_id, 'req-aaaaaaaa');
+  assert.equal(home.requests[0].status, 'SUBMITTED');
+});
+
 test('Parish assistance mine screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});
   const pending = deferred();
+  let mineReads = 0;
   const client = {
     async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
-    async listMine() { return pending.promise; }
+    async listMine() {
+      mineReads += 1;
+      if (mineReads === 1) return {items: []};
+      return pending.promise;
+    }
   };
   const shell = createParishAssistanceShell({session, client});
   await shell.signIn();

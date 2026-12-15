@@ -320,8 +320,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         const payload = await client.listCategories();
         categories = Array.isArray(payload.items) ? payload.items : [];
         categoryId = categories[0]?.category_id || '';
+        if (typeof client.listMine === 'function') {
+          const mine = await client.listMine();
+          requests = Array.isArray(mine.items) ? mine.items : [];
+        }
         route = 'home';
-        phase = categories.length ? 'success' : 'empty';
+        phase = categories.length || requests.length ? 'success' : 'empty';
         status = 'Local session stub. This is not 911. Notices stay queued.';
       }, {allowUnsigned: true});
     },

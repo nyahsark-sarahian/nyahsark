@@ -35,7 +35,12 @@ import {
   familyHouseholdsClosed,
   familyInvitationsClosed,
   familyMemorialsClosed,
+  artisanAssignmentsClosed,
+  artisanSkillsClosed,
+  artisanWorkspaceClosed,
+  clergyOfficesClosed,
   familyPeopleClosed,
+  vaultDocumentsClosed,
   familyTimelinesClosed,
   familyTreeClosed,
   marketplaceListingsClosed,
@@ -1509,7 +1514,12 @@ test('MyWorks 0168-0176 website overlays show loading then empty', async () => {
     ['inspectFamilyForum', 'openFamilyForum', 'website-family-forum', familyForumClosed(), /Family forum stays on the website Worker/],
     ['inspectFamilyTimelines', 'openFamilyTimelines', 'website-family-timelines', familyTimelinesClosed(), /Family timelines stay on the website Worker/],
     ['inspectFamilyTree', 'openFamilyTree', 'website-family-tree', familyTreeClosed(), /Family tree stays on the website Worker/],
-    ['inspectFamilyPeople', 'openFamilyPeople', 'website-family-people', familyPeopleClosed(), /Family people stay on the website Worker/]
+    ['inspectFamilyPeople', 'openFamilyPeople', 'website-family-people', familyPeopleClosed(), /Family people stay on the website Worker/],
+    ['inspectVaultDocuments', 'openVaultDocuments', 'website-vault-documents', vaultDocumentsClosed(), /Vault document lists stay on the website Worker/],
+    ['inspectArtisanWorkspace', 'openArtisanWorkspace', 'website-artisan-workspace', artisanWorkspaceClosed(), /Artisan workspace stays on the website Worker/],
+    ['inspectArtisanAssignments', 'openArtisanAssignments', 'website-artisan-assignments', artisanAssignmentsClosed(), /Artisan assignments stay on the website Worker/],
+    ['inspectArtisanSkills', 'openArtisanSkills', 'website-artisan-skills', artisanSkillsClosed(), /Artisan skills stay on the website Worker/],
+    ['inspectClergyOffice', 'openClergyOffice', 'website-clergy-office', clergyOfficesClosed(), /Clergy office stays on the website Worker/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();

@@ -283,7 +283,12 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
     ['website-family-forum', `post published: ${String(Boolean(view.familyForum?.post_published))} · live email: ${String(Boolean(view.familyForum?.live_email))}`, 'Refuse website family forum', () => shell.refuseWebsiteFamilyForum()],
     ['website-family-timelines', `timeline published: ${String(Boolean(view.familyTimelines?.timeline_published))} · live email: ${String(Boolean(view.familyTimelines?.live_email))}`, 'Refuse website family timelines', () => shell.refuseWebsiteFamilyTimelines()],
     ['website-family-tree', `relationship changed: ${String(Boolean(view.familyTree?.relationship_changed))} · live email: ${String(Boolean(view.familyTree?.live_email))}`, 'Refuse website family tree', () => shell.refuseWebsiteFamilyTree()],
-    ['website-family-people', `person published: ${String(Boolean(view.familyPeople?.person_published))} · live email: ${String(Boolean(view.familyPeople?.live_email))}`, 'Refuse website family people', () => shell.refuseWebsiteFamilyPeople()]
+    ['website-family-people', `person published: ${String(Boolean(view.familyPeople?.person_published))} · live email: ${String(Boolean(view.familyPeople?.live_email))}`, 'Refuse website family people', () => shell.refuseWebsiteFamilyPeople()],
+    ['website-vault-documents', `bytes: ${String(view.vaultDocuments?.file_bytes_stored || 0)} · upload: ${String(Boolean(view.vaultDocuments?.upload_accepted))} · download: ${String(Boolean(view.vaultDocuments?.bytes_downloaded))}`, 'Refuse website vault documents', () => shell.refuseWebsiteVaultDocuments()],
+    ['website-artisan-workspace', `dispatched: ${String(Boolean(view.artisanWorkspace?.assignment_dispatched))} · paid: ${String(Boolean(view.artisanWorkspace?.live_payment_executed))}`, 'Refuse website artisan workspace', () => shell.refuseWebsiteArtisanWorkspace()],
+    ['website-artisan-assignments', `dispatched: ${String(Boolean(view.artisanAssignments?.assignment_dispatched))} · live email: ${String(Boolean(view.artisanAssignments?.live_email))}`, 'Refuse website artisan assignments', () => shell.refuseWebsiteArtisanAssignments()],
+    ['website-artisan-skills', `enrollment sent: ${String(Boolean(view.artisanSkills?.enrollment_sent))} · live email: ${String(Boolean(view.artisanSkills?.live_email))}`, 'Refuse website artisan skills', () => shell.refuseWebsiteArtisanSkills()],
+    ['website-clergy-office', `appointment sent: ${String(Boolean(view.clergyOffices?.appointment_sent))} · live email: ${String(Boolean(view.clergyOffices?.live_email))}`, 'Refuse website clergy office', () => shell.refuseWebsiteClergyOffice()]
   ];
   for (const [route, detail, refuseLabel, refuse] of closedInspects) {
     if (view.route !== route) continue;
@@ -353,6 +358,11 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect family timelines" onPress={() => run(() => shell.openFamilyTimelines())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect family tree" onPress={() => run(() => shell.openFamilyTree())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect family people" onPress={() => run(() => shell.openFamilyPeople())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect vault documents" onPress={() => run(() => shell.openVaultDocuments())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan workspace" onPress={() => run(() => shell.openArtisanWorkspace())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan assignments" onPress={() => run(() => shell.openArtisanAssignments())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect artisan skills" onPress={() => run(() => shell.openArtisanSkills())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect clergy office" onPress={() => run(() => shell.openClergyOffice())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

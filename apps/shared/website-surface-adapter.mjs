@@ -107,7 +107,12 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   familyForum: '/api/app/family/forum',
   familyTimelines: '/api/app/family/timelines',
   familyTree: '/api/app/family/tree',
-  familyPeople: '/api/app/family/people'
+  familyPeople: '/api/app/family/people',
+  vaultDocuments: '/api/app/vault/documents',
+  artisanWorkspace: '/api/app/artisan/workspace',
+  artisanAssignments: '/api/app/artisan/assignments',
+  artisanSkills: '/api/app/artisan/skills/programs',
+  clergyOffices: '/api/app/clergy-office/offices'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -159,7 +164,12 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-family-forum': 'familyForum',
   'website-family-timelines': 'familyTimelines',
   'website-family-tree': 'familyTree',
-  'website-family-people': 'familyPeople'
+  'website-family-people': 'familyPeople',
+  'website-vault-documents': 'vaultDocuments',
+  'website-artisan-workspace': 'artisanWorkspace',
+  'website-artisan-assignments': 'artisanAssignments',
+  'website-artisan-skills': 'artisanSkills',
+  'website-clergy-office': 'clergyOffices'
 });
 
 export function familyMediaClosed() {
@@ -643,6 +653,55 @@ export function familyPeopleClosed() {
   };
 }
 
+export function vaultDocumentsClosed() {
+  return {
+    items: [],
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_storage: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function artisanWorkspaceClosed() {
+  return {
+    items: [],
+    assignment_dispatched: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function artisanAssignmentsClosed() {
+  return {
+    items: [],
+    assignment_dispatched: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function artisanSkillsClosed() {
+  return {
+    items: [],
+    enrollment_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function clergyOfficesClosed() {
+  return {
+    items: [],
+    appointment_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -693,7 +752,12 @@ export function createWebsiteSurfaceState() {
     familyForum: familyForumClosed(),
     familyTimelines: familyTimelinesClosed(),
     familyTree: familyTreeClosed(),
-    familyPeople: familyPeopleClosed()
+    familyPeople: familyPeopleClosed(),
+    vaultDocuments: vaultDocumentsClosed(),
+    artisanWorkspace: artisanWorkspaceClosed(),
+    artisanAssignments: artisanAssignmentsClosed(),
+    artisanSkills: artisanSkillsClosed(),
+    clergyOffices: clergyOfficesClosed()
   };
 }
 
@@ -746,7 +810,12 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-family-forum': 'Family forum stays on the website Worker. No post is published.',
   'website-family-timelines': 'Family timelines stay on the website Worker. No timeline is published.',
   'website-family-tree': 'Family tree stays on the website Worker. No relationship is changed.',
-  'website-family-people': 'Family people stay on the website Worker. No person record is published.'
+  'website-family-people': 'Family people stay on the website Worker. No person record is published.',
+  'website-vault-documents': 'Vault document lists stay on the website Worker. No file bytes. No upload.',
+  'website-artisan-workspace': 'Artisan workspace stays on the website Worker. Nothing is dispatched. Nothing is paid.',
+  'website-artisan-assignments': 'Artisan assignments stay on the website Worker. Nothing is dispatched.',
+  'website-artisan-skills': 'Artisan skills stay on the website Worker. No enrollment is sent.',
+  'website-clergy-office': 'Clergy office stays on the website Worker. No appointment is sent.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -1105,6 +1174,41 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-family-people', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-vault-documents') {
+    const payload = await client.inspectVaultDocuments();
+    if (payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_storage || payload.live_email) {
+      throw new Error('Native app refused website vault documents.');
+    }
+    return {route: 'website-vault-documents', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-artisan-workspace') {
+    const payload = await client.inspectArtisanWorkspace();
+    if (payload.assignment_dispatched || payload.live_payment_executed || payload.live_email) {
+      throw new Error('Native app refused website artisan workspace.');
+    }
+    return {route: 'website-artisan-workspace', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-artisan-assignments') {
+    const payload = await client.inspectArtisanAssignments();
+    if (payload.assignment_dispatched || payload.live_email) {
+      throw new Error('Native app refused website artisan assignments.');
+    }
+    return {route: 'website-artisan-assignments', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-artisan-skills') {
+    const payload = await client.inspectArtisanSkills();
+    if (payload.enrollment_sent || payload.live_email) {
+      throw new Error('Native app refused website artisan skills.');
+    }
+    return {route: 'website-artisan-skills', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-clergy-office') {
+    const payload = await client.inspectClergyOffice();
+    if (payload.appointment_sent || payload.live_email) {
+      throw new Error('Native app refused website clergy office.');
+    }
+    return {route: 'website-clergy-office', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -1258,7 +1362,17 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     openFamilyTree() { return open('website-family-tree'); },
     refuseWebsiteFamilyTree() { return refuse('website-family-tree', () => client.refuseWebsiteFamilyTree()); },
     openFamilyPeople() { return open('website-family-people'); },
-    refuseWebsiteFamilyPeople() { return refuse('website-family-people', () => client.refuseWebsiteFamilyPeople()); }
+    refuseWebsiteFamilyPeople() { return refuse('website-family-people', () => client.refuseWebsiteFamilyPeople()); },
+    openVaultDocuments() { return open('website-vault-documents'); },
+    refuseWebsiteVaultDocuments() { return refuse('website-vault-documents', () => client.refuseWebsiteVaultDocuments()); },
+    openArtisanWorkspace() { return open('website-artisan-workspace'); },
+    refuseWebsiteArtisanWorkspace() { return refuse('website-artisan-workspace', () => client.refuseWebsiteArtisanWorkspace()); },
+    openArtisanAssignments() { return open('website-artisan-assignments'); },
+    refuseWebsiteArtisanAssignments() { return refuse('website-artisan-assignments', () => client.refuseWebsiteArtisanAssignments()); },
+    openArtisanSkills() { return open('website-artisan-skills'); },
+    refuseWebsiteArtisanSkills() { return refuse('website-artisan-skills', () => client.refuseWebsiteArtisanSkills()); },
+    openClergyOffice() { return open('website-clergy-office'); },
+    refuseWebsiteClergyOffice() { return refuse('website-clergy-office', () => client.refuseWebsiteClergyOffice()); }
   };
 }
 
@@ -1453,6 +1567,11 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectFamilyTimelines() { return Promise.resolve(familyTimelinesClosed()); },
     inspectFamilyTree() { return Promise.resolve(familyTreeClosed()); },
     inspectFamilyPeople() { return Promise.resolve(familyPeopleClosed()); },
+    inspectVaultDocuments() { return Promise.resolve(vaultDocumentsClosed()); },
+    inspectArtisanWorkspace() { return Promise.resolve(artisanWorkspaceClosed()); },
+    inspectArtisanAssignments() { return Promise.resolve(artisanAssignmentsClosed()); },
+    inspectArtisanSkills() { return Promise.resolve(artisanSkillsClosed()); },
+    inspectClergyOffice() { return Promise.resolve(clergyOfficesClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },
@@ -1492,6 +1611,11 @@ export function attachWebsiteSurfaceAdapter(json) {
     refuseWebsiteFamilyForum() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyForum); },
     refuseWebsiteFamilyTimelines() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyTimelines); },
     refuseWebsiteFamilyTree() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyTree); },
-    refuseWebsiteFamilyPeople() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyPeople); }
+    refuseWebsiteFamilyPeople() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyPeople); },
+    refuseWebsiteVaultDocuments() { return refuseGet(json, WEBSITE_SURFACE_PATHS.vaultDocuments); },
+    refuseWebsiteArtisanWorkspace() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanWorkspace); },
+    refuseWebsiteArtisanAssignments() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanAssignments); },
+    refuseWebsiteArtisanSkills() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanSkills); },
+    refuseWebsiteClergyOffice() { return refuseGet(json, WEBSITE_SURFACE_PATHS.clergyOffices); }
   };
 }

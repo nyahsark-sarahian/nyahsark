@@ -34,7 +34,12 @@ import {
   familyHouseholdsClosed,
   familyInvitationsClosed,
   familyMemorialsClosed,
+  artisanAssignmentsClosed,
+  artisanSkillsClosed,
+  artisanWorkspaceClosed,
+  clergyOfficesClosed,
   familyPeopleClosed,
+  vaultDocumentsClosed,
   familyTimelinesClosed,
   familyTreeClosed,
   marketplaceListingsClosed,
@@ -257,6 +262,21 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-family-people', {
     inspectFamilyPeople: async () => ({...familyPeopleClosed(), person_published: true})
   }), /website family people/);
+  await assert.rejects(openClosedWebsiteSurface('website-vault-documents', {
+    inspectVaultDocuments: async () => ({...vaultDocumentsClosed(), upload_accepted: true, file_bytes_stored: 12})
+  }), /website vault documents/);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-workspace', {
+    inspectArtisanWorkspace: async () => ({...artisanWorkspaceClosed(), assignment_dispatched: true})
+  }), /website artisan workspace/);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-assignments', {
+    inspectArtisanAssignments: async () => ({...artisanAssignmentsClosed(), assignment_dispatched: true})
+  }), /website artisan assignments/);
+  await assert.rejects(openClosedWebsiteSurface('website-artisan-skills', {
+    inspectArtisanSkills: async () => ({...artisanSkillsClosed(), enrollment_sent: true})
+  }), /website artisan skills/);
+  await assert.rejects(openClosedWebsiteSurface('website-clergy-office', {
+    inspectClergyOffice: async () => ({...clergyOfficesClosed(), appointment_sent: true})
+  }), /website clergy office/);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -431,6 +451,13 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await client.inspectFamilyTimelines()).timeline_published, false);
   assert.equal((await client.inspectFamilyTree()).relationship_changed, false);
   assert.equal((await client.inspectFamilyPeople()).person_published, false);
+  assert.equal((await client.inspectVaultDocuments()).file_bytes_stored, 0);
+  assert.equal((await client.inspectVaultDocuments()).upload_accepted, false);
+  assert.equal((await client.inspectVaultDocuments()).bytes_downloaded, false);
+  assert.equal((await client.inspectArtisanWorkspace()).assignment_dispatched, false);
+  assert.equal((await client.inspectArtisanAssignments()).assignment_dispatched, false);
+  assert.equal((await client.inspectArtisanSkills()).enrollment_sent, false);
+  assert.equal((await client.inspectClergyOffice()).appointment_sent, false);
   assert.equal((await openClosedWebsiteSurface('website-charities', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-cyber-coach', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-parish-accessibility', client)).empty, true);
@@ -459,6 +486,11 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await openClosedWebsiteSurface('website-family-timelines', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-family-tree', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-family-people', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-vault-documents', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-workspace', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-assignments', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-artisan-skills', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-clergy-office', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);
@@ -508,6 +540,11 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   await assert.rejects(client.refuseWebsiteFamilyTimelines(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteFamilyTree(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteFamilyPeople(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVaultDocuments(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanWorkspace(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanAssignments(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanSkills(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteClergyOffice(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.deepEqual(leftover, [
     '/api/app/offertory/saved-parishes',

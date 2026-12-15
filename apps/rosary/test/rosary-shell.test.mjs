@@ -1263,6 +1263,38 @@ test('Rosary group invite refuses live email on the saved group', async () => {
   assert.equal(done.route, 'group');
 });
 
+test('Rosary claim-proof refusal refuses live email on the write', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async refuseClaimProof() {
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          hardware_claim_verified: false,
+          proof_accepted: false,
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          live_email: true
+        };
+      },
+      async getDevice() {
+        reads += 1;
+        return {device_id: 'ros-device-aaaaaaaa', hardware: false, lighting: false, illuminated: false, live_email: false};
+      }
+    }
+  });
+  const refused = shell.refuseClaimProof('ros-device-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await refused;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary device pairing refuses hardware on the write', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

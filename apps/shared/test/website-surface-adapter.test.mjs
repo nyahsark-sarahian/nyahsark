@@ -74,6 +74,13 @@ import {
   tribunalDocumentsClosed,
   heritageArtifactsClosed,
   instituteRecordsClosed,
+  adorationPreferencesClosed,
+  facilitiesMetersClosed,
+  formationGoalsClosed,
+  healthcareFindingsClosed,
+  archiveRightsWorksClosed,
+  volunteerNotificationsClosed,
+  contractorListingsClosed,
   familyPeopleClosed,
   vaultDocumentsClosed,
   familyTimelinesClosed,
@@ -421,6 +428,27 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-institute-records', {
     inspectInstituteRecords: async () => ({...instituteRecordsClosed(), record_published: true})
   }), /institute records./);
+  await assert.rejects(openClosedWebsiteSurface('website-adoration-preferences', {
+    inspectAdorationPreferences: async () => ({...adorationPreferencesClosed(), commitment_booked: true})
+  }), /adoration preferences./);
+  await assert.rejects(openClosedWebsiteSurface('website-facilities-meters', {
+    inspectFacilitiesMeters: async () => ({...facilitiesMetersClosed(), reading_submitted: true})
+  }), /facilities meters./);
+  await assert.rejects(openClosedWebsiteSurface('website-formation-goals', {
+    inspectFormationGoals: async () => ({...formationGoalsClosed(), goal_sealed: true})
+  }), /formation goals./);
+  await assert.rejects(openClosedWebsiteSurface('website-healthcare-findings', {
+    inspectHealthcareFindings: async () => ({...healthcareFindingsClosed(), finding_published: true})
+  }), /healthcare findings./);
+  await assert.rejects(openClosedWebsiteSurface('website-archive-rights', {
+    inspectArchiveRightsWorks: async () => ({...archiveRightsWorksClosed(), license_granted: true})
+  }), /archive-rights works./);
+  await assert.rejects(openClosedWebsiteSurface('website-volunteer-notices', {
+    inspectVolunteerNotifications: async () => ({...volunteerNotificationsClosed(), notice_sent: true})
+  }), /volunteer notifications./);
+  await assert.rejects(openClosedWebsiteSurface('website-contractor-listings', {
+    inspectContractorListings: async () => ({...contractorListingsClosed(), listing_published: true})
+  }), /contractor listings./);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -638,6 +666,16 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await client.inspectTribunalDocuments()).filing_sent, false);
   assert.equal((await client.inspectHeritageArtifacts()).artifact_published, false);
   assert.equal((await client.inspectInstituteRecords()).record_published, false);
+  assert.equal((await client.inspectAdorationPreferences()).commitment_booked, false);
+  assert.equal((await client.inspectFacilitiesMeters()).reading_submitted, false);
+  assert.equal((await client.inspectFormationGoals()).goal_sealed, false);
+  assert.equal((await client.inspectHealthcareFindings()).finding_published, false);
+  assert.equal((await client.inspectArchiveRightsWorks()).license_granted, false);
+  assert.equal((await client.inspectVolunteerNotifications()).notice_sent, false);
+  assert.equal((await client.inspectContractorListings()).listing_published, false);
+  assert.equal((await client.inspectArchiveRightsWorks()).file_bytes_stored, 0);
+  assert.equal((await client.inspectContractorListings()).kyc_executed, false);
+  assert.equal((await client.inspectContractorListings()).native_apps_listed, false);
   assert.equal((await client.inspectManuscriptWorks()).file_bytes_stored, 0);
   assert.equal((await client.inspectHeritageArtifacts()).file_bytes_stored, 0);
   assert.equal((await client.inspectVaultFolders()).file_bytes_stored, 0);
@@ -710,6 +748,13 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await openClosedWebsiteSurface('website-tribunal-documents', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-heritage-artifacts', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-institute-records', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-adoration-preferences', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-facilities-meters', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-formation-goals', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-healthcare-findings', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-archive-rights', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-volunteer-notices', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-contractor-listings', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);
@@ -800,6 +845,13 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   await assert.rejects(client.refuseWebsiteTribunalDocuments(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteHeritageArtifacts(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteInstituteRecords(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAdorationPreferences(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFacilitiesMeters(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFormationGoals(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteHealthcareFindings(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArchiveRights(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVolunteerNotifications(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteContractorListings(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.deepEqual(leftover, [
     '/api/app/offertory/saved-parishes',

@@ -75,6 +75,13 @@ import {
   tribunalDocumentsClosed,
   heritageArtifactsClosed,
   instituteRecordsClosed,
+  adorationPreferencesClosed,
+  facilitiesMetersClosed,
+  formationGoalsClosed,
+  healthcareFindingsClosed,
+  archiveRightsWorksClosed,
+  volunteerNotificationsClosed,
+  contractorListingsClosed,
   familyPeopleClosed,
   vaultDocumentsClosed,
   familyTimelinesClosed,
@@ -1627,7 +1634,14 @@ test('Parish assistance 0168-0176 website overlays show loading then empty', asy
     ['inspectFactSources', 'openFactSources', 'website-fact-sources', factSourcesClosed(), /Fact-checker sources stay on the website Worker/],
     ['inspectTribunalDocuments', 'openTribunalDocuments', 'website-tribunal-documents', tribunalDocumentsClosed(), /Tribunal documents stay on the website Worker/],
     ['inspectHeritageArtifacts', 'openHeritageArtifacts', 'website-heritage-artifacts', heritageArtifactsClosed(), /Heritage artifacts stay on the website Worker/],
-    ['inspectInstituteRecords', 'openInstituteRecords', 'website-institute-records', instituteRecordsClosed(), /Institute records stay on the website Worker/]
+    ['inspectInstituteRecords', 'openInstituteRecords', 'website-institute-records', instituteRecordsClosed(), /Institute records stay on the website Worker/],
+    ['inspectAdorationPreferences', 'openAdorationPreferences', 'website-adoration-preferences', adorationPreferencesClosed(), /Adoration preferences stay on the website Worker/],
+    ['inspectFacilitiesMeters', 'openFacilitiesMeters', 'website-facilities-meters', facilitiesMetersClosed(), /Facilities meters stay on the website Worker/],
+    ['inspectFormationGoals', 'openFormationGoals', 'website-formation-goals', formationGoalsClosed(), /Formation goals stay on the website Worker/],
+    ['inspectHealthcareFindings', 'openHealthcareFindings', 'website-healthcare-findings', healthcareFindingsClosed(), /Healthcare findings stay on the website Worker/],
+    ['inspectArchiveRightsWorks', 'openArchiveRightsWorks', 'website-archive-rights', archiveRightsWorksClosed(), /Archive-rights works stay on the website Worker/],
+    ['inspectVolunteerNotifications', 'openVolunteerNotifications', 'website-volunteer-notices', volunteerNotificationsClosed(), /Volunteer notifications stay on the website Worker/],
+    ['inspectContractorListings', 'openContractorListings', 'website-contractor-listings', contractorListingsClosed(), /Contractor listings stay on the website Worker/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();

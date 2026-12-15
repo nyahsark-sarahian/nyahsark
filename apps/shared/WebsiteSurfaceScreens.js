@@ -324,7 +324,14 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
     ['website-fact-sources', `verdict published: ${String(Boolean(view.factSources?.verdict_published))} · live email: ${String(Boolean(view.factSources?.live_email))}`, 'Refuse website fact-checker sources', () => shell.refuseWebsiteFactSources()],
     ['website-tribunal-documents', `filing sent: ${String(Boolean(view.tribunalDocuments?.filing_sent))} · live email: ${String(Boolean(view.tribunalDocuments?.live_email))}`, 'Refuse website tribunal documents', () => shell.refuseWebsiteTribunalDocuments()],
     ['website-heritage-artifacts', `artifact published: ${String(Boolean(view.heritageArtifacts?.artifact_published))} · live email: ${String(Boolean(view.heritageArtifacts?.live_email))}`, 'Refuse website heritage artifacts', () => shell.refuseWebsiteHeritageArtifacts()],
-    ['website-institute-records', `record published: ${String(Boolean(view.instituteRecords?.record_published))} · live email: ${String(Boolean(view.instituteRecords?.live_email))}`, 'Refuse website institute records', () => shell.refuseWebsiteInstituteRecords()]
+    ['website-institute-records', `record published: ${String(Boolean(view.instituteRecords?.record_published))} · live email: ${String(Boolean(view.instituteRecords?.live_email))}`, 'Refuse website institute records', () => shell.refuseWebsiteInstituteRecords()],
+    ['website-adoration-preferences', `commitment booked: ${String(Boolean(view.adorationPreferences?.commitment_booked))} · live email: ${String(Boolean(view.adorationPreferences?.live_email))}`, 'Refuse website adoration preferences', () => shell.refuseWebsiteAdorationPreferences()],
+    ['website-facilities-meters', `reading submitted: ${String(Boolean(view.facilitiesMeters?.reading_submitted))} · live email: ${String(Boolean(view.facilitiesMeters?.live_email))}`, 'Refuse website facilities meters', () => shell.refuseWebsiteFacilitiesMeters()],
+    ['website-formation-goals', `goal sealed: ${String(Boolean(view.formationGoals?.goal_sealed))} · live email: ${String(Boolean(view.formationGoals?.live_email))}`, 'Refuse website formation goals', () => shell.refuseWebsiteFormationGoals()],
+    ['website-healthcare-findings', `finding published: ${String(Boolean(view.healthcareFindings?.finding_published))} · live email: ${String(Boolean(view.healthcareFindings?.live_email))}`, 'Refuse website healthcare findings', () => shell.refuseWebsiteHealthcareFindings()],
+    ['website-archive-rights', `license granted: ${String(Boolean(view.archiveRightsWorks?.license_granted))} · live email: ${String(Boolean(view.archiveRightsWorks?.live_email))}`, 'Refuse website archive-rights works', () => shell.refuseWebsiteArchiveRights()],
+    ['website-volunteer-notices', `notice sent: ${String(Boolean(view.volunteerNotifications?.notice_sent))} · live email: ${String(Boolean(view.volunteerNotifications?.live_email))}`, 'Refuse website volunteer notifications', () => shell.refuseWebsiteVolunteerNotifications()],
+    ['website-contractor-listings', `listing published: ${String(Boolean(view.contractorListings?.listing_published))} · live email: ${String(Boolean(view.contractorListings?.live_email))}`, 'Refuse website contractor listings', () => shell.refuseWebsiteContractorListings()]
   ];
   for (const [route, detail, refuseLabel, refuse] of closedInspects) {
     if (view.route !== route) continue;
@@ -435,6 +442,13 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect tribunal documents" onPress={() => run(() => shell.openTribunalDocuments())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect heritage artifacts" onPress={() => run(() => shell.openHeritageArtifacts())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect institute records" onPress={() => run(() => shell.openInstituteRecords())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect adoration preferences" onPress={() => run(() => shell.openAdorationPreferences())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect facilities meters" onPress={() => run(() => shell.openFacilitiesMeters())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect formation goals" onPress={() => run(() => shell.openFormationGoals())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect healthcare findings" onPress={() => run(() => shell.openHealthcareFindings())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect archive-rights works" onPress={() => run(() => shell.openArchiveRightsWorks())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect volunteer notifications" onPress={() => run(() => shell.openVolunteerNotifications())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect contractor listings" onPress={() => run(() => shell.openContractorListings())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

@@ -148,7 +148,14 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   factSources: '/api/app/fact-checker/sources',
   tribunalDocuments: '/api/app/tribunal/documents',
   heritageArtifacts: '/api/app/heritage-preservation/artifacts',
-  instituteRecords: '/api/app/institute-knowledge/records'
+  instituteRecords: '/api/app/institute-knowledge/records',
+  adorationPreferences: '/api/app/adoration-scheduler/preferences',
+  facilitiesMeters: '/api/app/facilities-management/meters',
+  formationGoals: '/api/app/formation-journal/goals',
+  healthcareFindings: '/api/app/healthcare-ethics/findings',
+  archiveRightsWorks: '/api/app/archive-rights/works',
+  volunteerNotifications: '/api/app/volunteer/notifications',
+  contractorListings: '/api/app/contractor/listings'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -241,7 +248,14 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-fact-sources': 'factSources',
   'website-tribunal-documents': 'tribunalDocuments',
   'website-heritage-artifacts': 'heritageArtifacts',
-  'website-institute-records': 'instituteRecords'
+  'website-institute-records': 'instituteRecords',
+  'website-adoration-preferences': 'adorationPreferences',
+  'website-facilities-meters': 'facilitiesMeters',
+  'website-formation-goals': 'formationGoals',
+  'website-healthcare-findings': 'healthcareFindings',
+  'website-archive-rights': 'archiveRightsWorks',
+  'website-volunteer-notices': 'volunteerNotifications',
+  'website-contractor-listings': 'contractorListings'
 });
 
 export function familyMediaClosed() {
@@ -1106,6 +1120,76 @@ export function instituteRecordsClosed() {
   };
 }
 
+export function adorationPreferencesClosed() {
+  return {
+    items: [],
+    commitment_booked: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function facilitiesMetersClosed() {
+  return {
+    items: [],
+    reading_submitted: false,
+    work_dispatched: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function formationGoalsClosed() {
+  return {
+    items: [],
+    goal_sealed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function healthcareFindingsClosed() {
+  return {
+    items: [],
+    finding_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function archiveRightsWorksClosed() {
+  return {
+    items: [],
+    license_granted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function volunteerNotificationsClosed() {
+  return {
+    items: [],
+    notice_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function contractorListingsClosed() {
+  return {
+    items: [],
+    listing_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -1197,7 +1281,14 @@ export function createWebsiteSurfaceState() {
     factSources: factSourcesClosed(),
     tribunalDocuments: tribunalDocumentsClosed(),
     heritageArtifacts: heritageArtifactsClosed(),
-    instituteRecords: instituteRecordsClosed()
+    instituteRecords: instituteRecordsClosed(),
+    adorationPreferences: adorationPreferencesClosed(),
+    facilitiesMeters: facilitiesMetersClosed(),
+    formationGoals: formationGoalsClosed(),
+    healthcareFindings: healthcareFindingsClosed(),
+    archiveRightsWorks: archiveRightsWorksClosed(),
+    volunteerNotifications: volunteerNotificationsClosed(),
+    contractorListings: contractorListingsClosed()
   };
 }
 
@@ -1291,7 +1382,14 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-fact-sources': 'Fact-checker sources stay on the website Worker. No verdict is published.',
   'website-tribunal-documents': 'Tribunal documents stay on the website Worker. No filing is sent.',
   'website-heritage-artifacts': 'Heritage artifacts stay on the website Worker. No file bytes. No artifact is published.',
-  'website-institute-records': 'Institute records stay on the website Worker. No record is published.'
+  'website-institute-records': 'Institute records stay on the website Worker. No record is published.',
+  'website-adoration-preferences': 'Adoration preferences stay on the website Worker. No commitment is booked.',
+  'website-facilities-meters': 'Facilities meters stay on the website Worker. No reading is submitted.',
+  'website-formation-goals': 'Formation goals stay on the website Worker. No goal is sealed.',
+  'website-healthcare-findings': 'Healthcare findings stay on the website Worker. No finding is published.',
+  'website-archive-rights': 'Archive-rights works stay on the website Worker. No file bytes. No license is granted.',
+  'website-volunteer-notices': 'Volunteer notifications stay on the website Worker. No notice is sent.',
+  'website-contractor-listings': 'Contractor listings stay on the website Worker. Nothing is listed. No live identity check.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -1937,6 +2035,55 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-institute-records', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-adoration-preferences') {
+    const payload = await client.inspectAdorationPreferences();
+    if (payload.commitment_booked || payload.live_email) {
+      throw new Error('Native app refused website adoration preferences.');
+    }
+    return {route: 'website-adoration-preferences', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-facilities-meters') {
+    const payload = await client.inspectFacilitiesMeters();
+    if (payload.reading_submitted || payload.work_dispatched || payload.live_email) {
+      throw new Error('Native app refused website facilities meters.');
+    }
+    return {route: 'website-facilities-meters', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-formation-goals') {
+    const payload = await client.inspectFormationGoals();
+    if (payload.goal_sealed || payload.live_email) {
+      throw new Error('Native app refused website formation goals.');
+    }
+    return {route: 'website-formation-goals', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-healthcare-findings') {
+    const payload = await client.inspectHealthcareFindings();
+    if (payload.finding_published || payload.live_email) {
+      throw new Error('Native app refused website healthcare findings.');
+    }
+    return {route: 'website-healthcare-findings', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-archive-rights') {
+    const payload = await client.inspectArchiveRightsWorks();
+    if (payload.license_granted || payload.file_bytes_stored || payload.upload_accepted || payload.live_email) {
+      throw new Error('Native app refused website archive-rights works.');
+    }
+    return {route: 'website-archive-rights', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-volunteer-notices') {
+    const payload = await client.inspectVolunteerNotifications();
+    if (payload.notice_sent || payload.live_email) {
+      throw new Error('Native app refused website volunteer notifications.');
+    }
+    return {route: 'website-volunteer-notices', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-contractor-listings') {
+    const payload = await client.inspectContractorListings();
+    if (payload.listing_published || payload.kyc_executed || payload.live_payment_executed || payload.native_apps_listed || payload.hebrew_goods_invented || payload.live_email) {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    return {route: 'website-contractor-listings', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -2173,6 +2320,20 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     refuseWebsiteHeritageArtifacts() { return refuse('website-heritage-artifacts', () => client.refuseWebsiteHeritageArtifacts()); },
     openInstituteRecords() { return open('website-institute-records'); },
     refuseWebsiteInstituteRecords() { return refuse('website-institute-records', () => client.refuseWebsiteInstituteRecords()); },
+    openAdorationPreferences() { return open('website-adoration-preferences'); },
+    refuseWebsiteAdorationPreferences() { return refuse('website-adoration-preferences', () => client.refuseWebsiteAdorationPreferences()); },
+    openFacilitiesMeters() { return open('website-facilities-meters'); },
+    refuseWebsiteFacilitiesMeters() { return refuse('website-facilities-meters', () => client.refuseWebsiteFacilitiesMeters()); },
+    openFormationGoals() { return open('website-formation-goals'); },
+    refuseWebsiteFormationGoals() { return refuse('website-formation-goals', () => client.refuseWebsiteFormationGoals()); },
+    openHealthcareFindings() { return open('website-healthcare-findings'); },
+    refuseWebsiteHealthcareFindings() { return refuse('website-healthcare-findings', () => client.refuseWebsiteHealthcareFindings()); },
+    openArchiveRightsWorks() { return open('website-archive-rights'); },
+    refuseWebsiteArchiveRights() { return refuse('website-archive-rights', () => client.refuseWebsiteArchiveRights()); },
+    openVolunteerNotifications() { return open('website-volunteer-notices'); },
+    refuseWebsiteVolunteerNotifications() { return refuse('website-volunteer-notices', () => client.refuseWebsiteVolunteerNotifications()); },
+    openContractorListings() { return open('website-contractor-listings'); },
+    refuseWebsiteContractorListings() { return refuse('website-contractor-listings', () => client.refuseWebsiteContractorListings()); },
   };
 }
 
@@ -2408,6 +2569,13 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectTribunalDocuments() { return Promise.resolve(tribunalDocumentsClosed()); },
     inspectHeritageArtifacts() { return Promise.resolve(heritageArtifactsClosed()); },
     inspectInstituteRecords() { return Promise.resolve(instituteRecordsClosed()); },
+    inspectAdorationPreferences() { return Promise.resolve(adorationPreferencesClosed()); },
+    inspectFacilitiesMeters() { return Promise.resolve(facilitiesMetersClosed()); },
+    inspectFormationGoals() { return Promise.resolve(formationGoalsClosed()); },
+    inspectHealthcareFindings() { return Promise.resolve(healthcareFindingsClosed()); },
+    inspectArchiveRightsWorks() { return Promise.resolve(archiveRightsWorksClosed()); },
+    inspectVolunteerNotifications() { return Promise.resolve(volunteerNotificationsClosed()); },
+    inspectContractorListings() { return Promise.resolve(contractorListingsClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },
@@ -2489,5 +2657,12 @@ export function attachWebsiteSurfaceAdapter(json) {
     refuseWebsiteTribunalDocuments() { return refuseGet(json, WEBSITE_SURFACE_PATHS.tribunalDocuments); },
     refuseWebsiteHeritageArtifacts() { return refuseGet(json, WEBSITE_SURFACE_PATHS.heritageArtifacts); },
     refuseWebsiteInstituteRecords() { return refuseGet(json, WEBSITE_SURFACE_PATHS.instituteRecords); },
+    refuseWebsiteAdorationPreferences() { return refuseGet(json, WEBSITE_SURFACE_PATHS.adorationPreferences); },
+    refuseWebsiteFacilitiesMeters() { return refuseGet(json, WEBSITE_SURFACE_PATHS.facilitiesMeters); },
+    refuseWebsiteFormationGoals() { return refuseGet(json, WEBSITE_SURFACE_PATHS.formationGoals); },
+    refuseWebsiteHealthcareFindings() { return refuseGet(json, WEBSITE_SURFACE_PATHS.healthcareFindings); },
+    refuseWebsiteArchiveRights() { return refuseGet(json, WEBSITE_SURFACE_PATHS.archiveRightsWorks); },
+    refuseWebsiteVolunteerNotifications() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerNotifications); },
+    refuseWebsiteContractorListings() { return refuseGet(json, WEBSITE_SURFACE_PATHS.contractorListings); },
   };
 }

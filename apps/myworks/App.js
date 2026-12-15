@@ -180,6 +180,24 @@ export default function App() {
                 accessibilityHint="Open parish activity"
               />
             ))}
+            {(view.churches || []).map((church) => (
+              <Card
+                key={church.church_id}
+                title={church.display_name}
+                meta={`${church.city}, ${church.region}${church.country_code ? ` · ${church.country_code}` : ''} · ${church.source_label}`}
+                onPress={() => run(() => shell.openChurch(church.public_slug))}
+                accessibilityHint="Open participating church"
+              />
+            ))}
+            {(view.testimonies || []).map((item) => (
+              <Card
+                key={item.testimony_id}
+                title={item.title}
+                meta={`${item.speaker_role} · ${(item.subject_tags || []).join(', ')}`}
+                onPress={() => run(() => shell.openTestimony(item.testimony_id))}
+                accessibilityHint="Open published testimony"
+              />
+            ))}
             <PrimaryButton label="My requests" onPress={() => run(() => shell.openMyRequests())} />
             <PrimaryButton label="Churches" onPress={() => run(() => shell.openChurches())} />
             <PrimaryButton label="Testimonies" onPress={() => run(() => shell.openTestimonies())} />

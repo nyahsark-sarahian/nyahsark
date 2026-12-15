@@ -1868,6 +1868,27 @@ export function createMyWorksShell({
             throw new Error('MyWorks app refused a dispatch promise.');
           }
         }
+        if (typeof client.listChurches === 'function') {
+          const payload = await client.listChurches({city, region, country});
+          if (payload.dispatch || payload.live_email) {
+            throw new Error('MyWorks app refused a dispatch promise.');
+          }
+          churches = Array.isArray(payload.items) ? payload.items : [];
+          if (churches.some((item) => item.dispatch || item.live_email)) {
+            throw new Error('MyWorks app refused a dispatch promise.');
+          }
+        }
+        if (typeof client.searchTestimonies === 'function') {
+          const query = String(testimonyQuery || '').trim() || 'mercy';
+          const payload = await client.searchTestimonies(query);
+          if (payload.dispatch || payload.live_email) {
+            throw new Error('MyWorks app refused a dispatch promise.');
+          }
+          testimonies = Array.isArray(payload.items) ? payload.items : [];
+          if (testimonies.some((item) => item.dispatch || item.live_email)) {
+            throw new Error('MyWorks app refused a dispatch promise.');
+          }
+        }
         route = 'home';
         phase = 'success';
         status = 'Lay Catholic profile. Priest routing stays human. No dispatch.';

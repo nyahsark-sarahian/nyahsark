@@ -1471,12 +1471,12 @@ export function createParishAssistanceShell({session, client} = {}) {
       return run(async () => {
         route = 'settings';
         const saved = await client.savePreferences({requestId: newRequestId('pas'), language: 'en', largeText: true, highContrast: true, reduceMotion: true});
-        if (saved.live_email || saved.emergency || saved.aid_promised || saved.notification_channel !== 'IN_APP_QUEUED' || saved.hebrew_yiddish_approved) {
+        if (saved.live_email || saved.emergency || saved.aid_promised || saved.notification_channel !== 'IN_APP_QUEUED' || saved.hebrew_yiddish_approved || saved.module_admin_grant) {
           throw new Error('Parish assistance app refused live email.');
         }
         assertSettingsSaveClosed(saved);
         preferences = await client.getPreferences();
-        if (preferences.live_email || preferences.emergency || preferences.aid_promised) {
+        if (preferences.live_email || preferences.emergency || preferences.aid_promised || preferences.notification_channel !== 'IN_APP_QUEUED' || preferences.hebrew_yiddish_approved || preferences.module_admin_grant) {
           throw new Error('Parish assistance app refused live email.');
         }
         assertSettingsSaveClosed(preferences);

@@ -1332,6 +1332,45 @@ test('Parish assistance settings screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /notification preferences/i);
 });
 
+test('Parish assistance settings save refuses a live channel on the reload', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async savePreferences() {
+        return {
+          account_subject: 'ada',
+          language: 'en',
+          notification_channel: 'IN_APP_QUEUED',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          hebrew_yiddish_approved: false,
+          module_admin_grant: false
+        };
+      },
+      async getPreferences() {
+        return {
+          account_subject: 'ada',
+          language: 'en',
+          notification_channel: 'EMAIL',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          hebrew_yiddish_approved: false,
+          module_admin_grant: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
 test('Parish assistance settings save shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

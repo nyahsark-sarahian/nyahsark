@@ -1251,6 +1251,47 @@ test('MyWorks settings screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /lay profile first/i);
 });
 
+test('MyWorks settings save refuses a clergy profile on the reload', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async saveSettings() {
+        return {
+          profile_id: 'profile-aaaaaaaa',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          live_email: false,
+          dispatch: false,
+          hebrew_yiddish_approved: false,
+          pwa_installed: false,
+          clergy_profile_inferred: false,
+          shopping_grant: false
+        };
+      },
+      async getSettings() {
+        return {
+          profile_id: 'profile-aaaaaaaa',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          live_email: false,
+          dispatch: false,
+          hebrew_yiddish_approved: false,
+          pwa_installed: false,
+          clergy_profile_inferred: true,
+          shopping_grant: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
 test('MyWorks settings save shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

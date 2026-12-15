@@ -1517,7 +1517,7 @@ export function createMyWorksShell({
         assertSettingsSaveClosed(saved);
         settings = await client.getSettings();
         profile = settings;
-        if (settings.dispatch || settings.live_email || settings.hebrew_yiddish_approved) {
+        if (settings.dispatch || settings.live_email || settings.hebrew_yiddish_approved || settings.pwa_installed || settings.clergy_profile_inferred || settings.shopping_grant) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (settings.privacy_level && settings.privacy_level !== 'PRIVATE') {

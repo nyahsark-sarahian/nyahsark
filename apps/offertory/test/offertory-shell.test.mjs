@@ -2205,6 +2205,36 @@ test('Offertory budget screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /uncharged budget is recorded/i);
 });
 
+test('Offertory budget reload shows loading then error when the saved record is charged', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const yearPending = deferred();
+  let reads = 0;
+  const client = {
+    async getBudget() {
+      return {budget_id: 'budget-aaaaaaaa', charged: false, empty: false};
+    },
+    async getBudgetRecord() {
+      reads += 1;
+      return reads === 1 ? pending.promise : yearPending.promise;
+    }
+  };
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openBudget();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({budget_id: 'budget-aaaaaaaa', charged: true, empty: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged/i);
+  const openedYear = shell.openBudgetYear(2026);
+  assert.equal(shell.getView().phase, 'loading');
+  yearPending.resolve({budget_id: 'budget-aaaaaaaa', charged: true, empty: false});
+  const yearDone = await openedYear;
+  assert.equal(yearDone.phase, 'error');
+  assert.match(yearDone.error, /charged/i);
+});
+
 test('Offertory budget screen shows loading then error when charged', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

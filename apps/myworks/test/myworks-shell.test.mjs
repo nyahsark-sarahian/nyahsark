@@ -607,6 +607,35 @@ test('MyWorks profile screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /lay profile first/i);
 });
 
+test('MyWorks profile reload shows loading then error on dispatch', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  const pending = deferred();
+  const client = {
+    async createProfile() {
+      return {display_name: 'Pat', privacy_level: 'PRIVATE', dispatch: false, storefront_inferred: false};
+    },
+    async me() {
+      return {profile_id: 'myw-prof-aaaaaaaa', privacy_level: 'PRIVATE', dispatch: false, storefront_inferred: false};
+    },
+    async getProfile() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  shell.setDisplayName('Pat');
+  const signed = await shell.signIn();
+  assert.equal(signed.route, 'home');
+  const opened = shell.refreshProfile();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({
+    profile_id: 'myw-prof-aaaaaaaa',
+    dispatch: true,
+    storefront_inferred: false,
+    privacy_level: 'PRIVATE'
+  });
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch/i);
+});
+
 test('MyWorks profile create shows loading then error on dispatch', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   const pending = deferred();

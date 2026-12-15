@@ -1506,6 +1506,30 @@ test('Rosary devices screen shows loading then error on hardware claim', async (
   assert.match(done.error, /hardware lighting/i);
 });
 
+test('Rosary account reload shows loading then error on a hardware claim', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  const pending = deferred();
+  const client = {
+    async createAccount() {
+      return {storefront_inferred: false, hardware: false, illuminated: false};
+    },
+    async me() {
+      return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false};
+    },
+    async getAccount() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  shell.setDisplayName('Maria');
+  const signed = await shell.signIn();
+  assert.equal(signed.route, 'home');
+  const opened = shell.refreshAccount();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: true, illuminated: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
 test('Rosary reminders screen shows loading then error on live email', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

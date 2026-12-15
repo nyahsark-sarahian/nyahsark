@@ -421,7 +421,7 @@ export default function App() {
               <Card
                 key={item.session_id}
                 title={item.title}
-                meta={`${item.mystery_set} · ${item.participant_count} joined · ${(view.joinedLiveIds || []).includes(item.session_id) ? 'joined' : 'not joined'} · tap to open · individuals not listed`}
+                meta={`${item.mystery_set} · ${item.status || 'SCHEDULED'} · starts ${item.starts_at} · ${item.participant_count} joined · ${(view.joinedLiveIds || []).includes(item.session_id) ? 'joined' : 'not joined'} · tap to open · individuals not listed`}
                 onPress={() => run(() => shell.openLiveSession(item.session_id))}
                 accessibilityHint="Open coordinated prayer"
               />
@@ -438,7 +438,7 @@ export default function App() {
             {view.selectedLiveSession ? (
               <Card
                 title={view.selectedLiveSession.title}
-                meta={`${view.selectedLiveSession.mystery_set} · ${view.selectedLiveSession.participant_count} joined · individuals not listed · hardware: false`}
+                meta={`${view.selectedLiveSession.mystery_set} · ${view.selectedLiveSession.status || 'SCHEDULED'} · starts ${view.selectedLiveSession.starts_at} · ${view.selectedLiveSession.participation_status || 'NONE'} · ${view.selectedLiveSession.participant_count} joined · individuals not listed · hardware: false`}
               />
             ) : null}
             {view.selectedLiveSession?.session_id && !(view.joinedLiveIds || []).includes(view.selectedLiveSession.session_id) ? (

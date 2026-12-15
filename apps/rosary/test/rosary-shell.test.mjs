@@ -573,7 +573,10 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     const liveListed = await shell.openLiveSessions();
     assert.equal(liveListed.route, 'live');
     assert.equal(liveListed.phase, 'success');
-    assert.ok(liveListed.liveSessions.some((item) => item.public_slug === 'local-sandbox-live'));
+    const sandboxLive = liveListed.liveSessions.find((item) => item.public_slug === 'local-sandbox-live');
+    assert.equal(sandboxLive.mystery_set, 'JOYFUL');
+    assert.equal(sandboxLive.status, 'LIVE');
+    assert.equal(sandboxLive.starts_at, 1900000000);
     assert.equal(liveListed.liveSessions[0].individual_enumeration, false);
     assert.equal(typeof liveListed.worldwideParticipantCount, 'number');
     assert.equal(liveListed.hardware.crucifix_counts, false);
@@ -582,11 +585,16 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(peekedLive.route, 'live-session');
     assert.equal(peekedLive.selectedLiveSession.session_id, liveListed.liveSessions[0].session_id);
     assert.equal(peekedLive.joinedLiveIds.includes(liveListed.liveSessions[0].session_id), false);
+    assert.equal(peekedLive.selectedLiveSession.starts_at, 1900000000);
+    assert.equal(peekedLive.selectedLiveSession.status, 'LIVE');
+    assert.equal(peekedLive.selectedLiveSession.participation_status, 'NONE');
     const joinedLive = await shell.joinLiveSession(liveListed.liveSessions[0].session_id);
     assert.equal(joinedLive.phase, 'success');
     assert.equal(joinedLive.route, 'live-session');
     assert.equal(joinedLive.selectedLiveSession.session_id, liveListed.liveSessions[0].session_id);
     assert.ok(joinedLive.selectedLiveSession.participant_count >= 1);
+    assert.equal(joinedLive.selectedLiveSession.participation_status, 'JOINED');
+    assert.equal(joinedLive.selectedLiveSession.starts_at, 1900000000);
     assert.ok(joinedLive.liveSessions[0].participant_count >= 1);
     assert.equal(joinedLive.hardware.available, false);
     assert.ok(joinedLive.joinedLiveIds.includes(liveListed.liveSessions[0].session_id));

@@ -345,7 +345,7 @@ export default function App() {
               <Card
                 key={item.appointment_id}
                 title={`${item.state} · ${item.contact_mode}`}
-                meta="Tap to open appointment"
+                meta={`${item.starts_at == null ? '' : `starts ${item.starts_at}`}${item.ends_at == null ? '' : ` · ends ${item.ends_at}`}${item.timezone ? ` · ${item.timezone}` : ''} · tap to open`}
                 onPress={() => run(() => shell.openAppointment(item.appointment_id))}
                 accessibilityHint="Open appointment"
               />
@@ -401,7 +401,7 @@ export default function App() {
               <Card
                 key={item.appointment_id}
                 title={`${item.state} · ${item.contact_mode}`}
-                meta="Tap to open appointment"
+                meta={`${item.starts_at == null ? '' : `starts ${item.starts_at}`}${item.ends_at == null ? '' : ` · ends ${item.ends_at}`}${item.timezone ? ` · ${item.timezone}` : ''} · tap to open`}
                 onPress={() => run(() => shell.openAppointment(item.appointment_id))}
                 accessibilityHint="Open appointment"
               />
@@ -537,7 +537,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={`${view.appointment?.state || 'Appointment'} · ${view.appointment?.contact_mode || view.appointmentMode}`}
-              meta={`Timezone ${view.appointment?.timezone || 'America/New_York'} · live email: false`}
+              meta={`${view.appointment?.starts_at == null ? '' : `starts ${view.appointment.starts_at}`}${view.appointment?.ends_at == null ? '' : ` · ends ${view.appointment.ends_at}`} · ${view.appointment?.timezone || 'America/New_York'} · live email: false`}
             />
             {view.appointment?.appointment_id ? (
               <PrimaryButton

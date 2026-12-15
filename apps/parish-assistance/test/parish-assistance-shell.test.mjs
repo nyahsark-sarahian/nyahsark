@@ -412,6 +412,10 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(proposed.appointment.state, 'PROPOSED');
     assert.equal(proposed.appointment.live_email, false);
     assert.equal(proposed.selected.appointments[0].state, 'PROPOSED');
+    assert.equal(proposed.appointment.starts_at, 1900000000);
+    assert.equal(proposed.appointment.ends_at, 1900003600);
+    assert.equal(proposed.selected.appointments[0].starts_at, 1900000000);
+    assert.equal(proposed.selected.appointments[0].ends_at, 1900003600);
     const confirmed = await shell.confirmAppointment(
       proposed.selected.appointments[0].appointment_id,
       notices.selected.request_id
@@ -449,7 +453,7 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
       1_900_010_000,
       1_900_013_600
     );
-    assert.ok(video.selected.appointments.some((item) => item.contact_mode === 'VIDEO' && item.state === 'PROPOSED'));
+    assert.ok(video.selected.appointments.some((item) => item.contact_mode === 'VIDEO' && item.state === 'PROPOSED' && item.starts_at === 1900010000 && item.ends_at === 1900013600));
     assert.equal(video.live_email, false);
     const phone = await shell.proposeAppointment(
       notices.selected.request_id,

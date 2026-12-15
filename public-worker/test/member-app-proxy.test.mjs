@@ -381,8 +381,11 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/item/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
+  assert.match(orders, /\/api\/app\/orders\/support-case/);
+  assert.match(orders, /\/api\/app\/orders\/support-cases/);
   assert.match(orders, /Payment pending — not paid/);
   assert.match(orders, /Live refund no/);
+  assert.match(orders, /Live email no/);
   assert.doesNotMatch(orders, /\/api\/customer\//);
   assert.match(cart, /\/api\/app\/cart/);
   assert.match(cart, /\/api\/app\/checkout/);
@@ -4161,4 +4164,33 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     request('/api/customer/orders/DEMO-ORDER-0001', {headers}),
     env
   )).status, 404);
+  const support = await proxyPublicRequest(
+    request('/api/app/orders/support-case?order_ref=DEMO-ORDER-0001', {headers}),
+    env
+  );
+  assert.equal(support.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/support-case');
+  assert.equal(new URL(observed.url).search, '?order_ref=DEMO-ORDER-0001');
+  assert.equal((await proxyPublicRequest(
+    request('/api/app/orders/support-case?order_ref=DEMO-ORDER-0001&foo=1', {headers}),
+    env
+  )).status, 404);
+  const opened = await proxyPublicRequest(request('/api/app/orders/support-cases', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      request_id: 'csup-proxy-open-0001',
+      order_ref: 'DEMO-ORDER-0001',
+      subject_summary: 'Where is my order',
+      body_summary: 'The shipment has not moved.'
+    })
+  }), env);
+  assert.equal(opened.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/support-cases');
+  assert.equal(new URL(observed.url).search, '');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/support-cases?foo=1', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
 });

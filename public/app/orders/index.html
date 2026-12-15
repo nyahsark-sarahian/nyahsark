@@ -25,7 +25,7 @@
   <main id="workspace" class="wrap app-shell">
     <p class="eyebrow">Concept 05 · Catholic only</p>
     <h1>Catholic orders</h1>
-    <p class="help">Look up an order that belongs to this signed-in account. Payment pending is not paid. Return review requests human review only and never refunds, emails, or changes a shipment.</p>
+    <p class="help">Look up an order that belongs to this signed-in account. Payment pending is not paid. Return review and in-app support stay on this page. They never refund, email, or change a shipment.</p>
     <p id="app-status" class="catalog-status" data-state="empty" role="status" aria-live="polite">Enter an order reference to load the authorized Catholic snapshot.</p>
     <div id="app-loading" class="state-panel" hidden data-app-state="loading">Loading the authorized Catholic order…</div>
     <div id="app-empty" class="state-panel" data-app-state="empty">
@@ -75,6 +75,23 @@
       <h2>Review operation</h2>
       <p id="operation-result-copy" data-surface-copy>No return-review operation is open. Live refund no. Live email no.</p>
       <button id="operation-check" class="button light" type="button" hidden>Check the same operation</button>
+    </section>
+
+    <section id="support-thread" class="panel" hidden>
+      <h2>In-app customer service</h2>
+      <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>
+      <ul id="support-messages" hidden></ul>
+      <form id="support-form">
+        <label id="support-subject-label">Subject
+          <input id="support-subject" name="subject_summary" type="text" minlength="4" maxlength="160" autocomplete="off">
+        </label>
+        <label>Message
+          <textarea name="body_summary" required minlength="1" maxlength="400" rows="3"></textarea>
+        </label>
+        <p id="support-recovery">If confirmation is lost, send the same in-memory message again on this open page. No email is sent.</p>
+        <p id="support-validation" class="help" role="status" aria-live="polite"></p>
+        <button id="support-submit" class="button" type="submit" aria-describedby="support-recovery">Send in-app message</button>
+      </form>
     </section>
   </main>
   <script type="module" src="/app/orders/orders.js"></script>

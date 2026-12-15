@@ -19,8 +19,8 @@
 |---|---|
 | `admin/migrations/**`, `admin/src/**` (except UI), `admin/test/**`, Worker bindings, D1 schema | Cursor |
 | `docs/nyahs-ark-release/**` release ledger/evidence/contracts | Cursor (backend evidence) |
-| `public/**`, `admin/ui/**`, native app UI under native-apps | Codex |
-| Shared OpenAPI/fixtures under `docs/nyahs-ark-release/contracts/**` | Cursor publishes; Codex generates clients |
+| `public/**`, `admin/ui/**`, native app UI under native-apps | Cursor temporary sole writer (2026-12-14 owner override: Codex stalled) |
+| Shared OpenAPI/fixtures under `docs/nyahs-ark-release/contracts/**` | Cursor publishes; clients consume |
 
 ## Commerce preference (not a gate)
 
@@ -43,5 +43,13 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0155 | Rosary memorial donation sandbox | `rosary-memorial-donation` 1/1 |
 | 0156 | FamilyTies TV synthetic media grants | `familyties-tv-media` 1/1 |
 | 0157 | Parish responder credentials + disposition | `parish-assistance-responder` 1/1 |
+| 0158 | Parish coordinator routing | `parish-assistance-routing` 1/1 |
+| 0159 | Parish taxonomy scheduling + local notices | `parish-assistance-scheduling` 1/1 |
+| 0160 | Rosary organization role grants | `rosary-organization-role` 1/1 |
+| 0161 | FamilyTies TV captions / recording privacy | `familyties-tv-privacy` 1/1 |
+| 0162 | Dual-storefront list-shell projections | `storefront-list-shell` 1/1 |
+| 0163 | MyWorks public opportunity list | `myworks-opportunity-public` 1/1 |
+| 0167 | Catholic customer return reviews | `storefront-customer-order` 9/9 |
+| 0168 | Catholic member support thread | `storefront-member-support-thread` 2/2 |
 
-Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Not committed/deployed unless requested.
+Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

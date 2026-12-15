@@ -817,6 +817,11 @@ import {
   getCatholicCustomerOrder,
   requestCatholicReturnReview
 } from './storefront-customer-order-service.js';
+import {
+  addCatholicMemberSupportMessage,
+  getCatholicMemberSupportCase,
+  openCatholicMemberSupportCase
+} from './storefront-order-support-service.js';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const MEMBER_PATHS = new Set([
@@ -870,6 +875,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/item',
   '/api/app/orders/return-reviews',
   '/api/app/orders/operation',
+  '/api/app/orders/support-case',
+  '/api/app/orders/support-cases',
+  '/api/app/orders/support-cases/messages',
   '/api/app/family',
   '/api/app/family/invitations',
   '/api/app/family/invitation',
@@ -1444,6 +1452,9 @@ const SEARCH_PATHS = new Set([
   '/api/app/checkout',
   '/api/app/orders/item',
   '/api/app/orders/operation',
+  '/api/app/orders/support-case',
+  '/api/app/orders/support-cases',
+  '/api/app/orders/support-cases/messages',
   '/api/app/cart',
   '/api/app/cart/quote',
   '/api/app/cart/lines',
@@ -2925,6 +2936,53 @@ async function dispatchMember(request, env, url) {
       subject: principal.subject,
       ownerSubject: env.ownerSubject || env.SARAH_AUTH_SUB
     }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/support-case') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getCatholicMemberSupportCase(env.DB, url.searchParams.get('order_ref'), {
+      subject: principal.subject
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/support-cases') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support case body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'subject_summary', 'body_summary',
+      'live_email_sent', 'live_refund_executed', 'execute_refund'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support case field is not allowed');
+    const result = await openCatholicMemberSupportCase(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      subjectSummary: body.subject_summary,
+      bodySummary: body.body_summary,
+      liveEmailSent: body.live_email_sent,
+      liveRefundExecuted: body.live_refund_executed,
+      executeRefund: body.execute_refund
+    }, {subject: principal.subject});
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/support-cases/messages') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support message body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'body_summary',
+      'live_email_sent', 'live_refund_executed', 'execute_refund'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support message field is not allowed');
+    const result = await addCatholicMemberSupportMessage(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      bodySummary: body.body_summary,
+      liveEmailSent: body.live_email_sent,
+      liveRefundExecuted: body.live_refund_executed,
+      executeRefund: body.execute_refund
+    }, {subject: principal.subject});
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/invitations') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

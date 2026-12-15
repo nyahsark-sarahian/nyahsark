@@ -496,6 +496,9 @@ function publicRoute(pathname, method) {
       '/api/app/orders/item': ['GET'],
       '/api/app/orders/return-reviews': ['POST'],
       '/api/app/orders/operation': ['GET'],
+      '/api/app/orders/support-case': ['GET'],
+      '/api/app/orders/support-cases': ['POST'],
+      '/api/app/orders/support-cases/messages': ['POST'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
       '/api/app/offertory/saved-parishes/remove': ['POST'],
@@ -1108,6 +1111,10 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/checkout' && method === 'POST'
           ? {maximumBody: 256, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/return-reviews' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/support-cases' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/support-cases/messages' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
       ...((pathname.startsWith('/api/app/parish-assistance/')
@@ -2036,6 +2043,16 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       : null;
   }
   if (url.pathname === '/api/app/orders/return-reviews') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/support-case') {
+    if ([...params].length !== 1 || !params.has('order_ref') || params.getAll('order_ref').length !== 1) return null;
+    const orderRef = params.get('order_ref');
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)
+      ? `?order_ref=${encodeURIComponent(orderRef)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/support-cases' || url.pathname === '/api/app/orders/support-cases/messages') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/vault/document') {

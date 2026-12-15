@@ -9,11 +9,15 @@ import {
 
 const lookupForm = document.getElementById('order-lookup');
 const returnForm = document.getElementById('return-form');
+const supportForm = document.getElementById('support-form');
 const LOOKUP_RECOVERY_MESSAGE = 'The order lookup could not be confirmed. Submit the same reference again on this open page. No payment is taken.';
 const REVIEW_RECOVERY_MESSAGE = 'The return review could not be confirmed. Choose Request human review again on this open page to recover the original request safely. No refund is taken.';
+const SUPPORT_RECOVERY_MESSAGE = 'The in-app support message could not be confirmed. Send the same message again on this open page. No email is sent.';
 const ENDED_MESSAGE = 'Access has ended. The order is unavailable or your authorization is not active. No private details are displayed.';
 const returnAttempt = {signature: null, key: null, reference: null, state: 'idle', requestId: ''};
+const supportAttempt = {requestId: '', state: 'idle'};
 let currentOrder = null;
+let currentSupport = null;
 
 function money(cents, currency) {
   if (!Number.isSafeInteger(cents)) return 'Not yet available';
@@ -29,9 +33,16 @@ function resetReturnAttempt() {
   returnAttempt.requestId = '';
 }
 
+function resetSupportAttempt() {
+  supportAttempt.requestId = '';
+  supportAttempt.state = 'idle';
+  currentSupport = null;
+}
+
 function clearOrder() {
   currentOrder = null;
   resetReturnAttempt();
+  resetSupportAttempt();
   const facts = document.getElementById('order-facts');
   const lines = document.getElementById('order-lines');
   if (facts) {
@@ -47,6 +58,13 @@ function clearOrder() {
   if (unavailable) unavailable.hidden = true;
   const check = document.getElementById('operation-check');
   if (check) check.hidden = true;
+  const thread = document.getElementById('support-thread');
+  if (thread) thread.hidden = true;
+  const messages = document.getElementById('support-messages');
+  if (messages) {
+    messages.hidden = true;
+    messages.replaceChildren();
+  }
   paintSurface(
     document.getElementById('operation-result'),
     'empty',
@@ -129,6 +147,8 @@ function showOrder(order) {
   if (returnForm) returnForm.hidden = !order.return_eligible;
   const unavailable = document.getElementById('return-unavailable');
   if (unavailable) unavailable.hidden = order.return_eligible;
+  const thread = document.getElementById('support-thread');
+  if (thread) thread.hidden = false;
   renderJourneyState('ready', 'Catholic order loaded.', (node) => {
     const heading = document.createElement('h2');
     heading.textContent = 'Catholic order';
@@ -136,6 +156,7 @@ function showOrder(order) {
     copy.textContent = summary;
     node.append(heading, copy);
   });
+  void loadSupportCase(order.order_reference);
 }
 
 async function loadOrder(orderRef) {
@@ -320,4 +341,122 @@ returnForm?.addEventListener('submit', async (event) => {
 
 document.getElementById('operation-check')?.addEventListener('click', () => {
   void checkOperation();
+});
+
+function renderSupportCase(payload) {
+  currentSupport = payload && typeof payload === 'object' ? payload : null;
+  const copy = document.getElementById('support-thread-copy');
+  const messages = document.getElementById('support-messages');
+  const subjectLabel = document.getElementById('support-subject-label');
+  const subjectInput = document.getElementById('support-subject');
+  const submit = document.getElementById('support-submit');
+  const closed = currentSupport && (currentSupport.status === 'RESOLVED' || currentSupport.status === 'CLOSED');
+  const open = currentSupport && currentSupport.status && currentSupport.status !== 'NONE';
+  if (copy) {
+    copy.textContent = !currentSupport || currentSupport.status === 'NONE'
+      ? 'No Catholic support case is open for this order. Live email no. Live refund no.'
+      : `Case ${currentSupport.status.toLowerCase().replaceAll('_', ' ')}. Live email no. Live refund no.`;
+  }
+  if (messages) {
+    const items = Array.isArray(currentSupport?.messages) ? currentSupport.messages : [];
+    messages.replaceChildren(...items.map((item) => {
+      const row = document.createElement('li');
+      row.textContent = `${item.author_role === 'STAFF' ? 'Staff' : 'You'} · ${item.body_summary || ''}`;
+      return row;
+    }));
+    messages.hidden = items.length === 0;
+  }
+  if (subjectLabel) subjectLabel.hidden = Boolean(open);
+  if (subjectInput) {
+    subjectInput.required = !open;
+    subjectInput.disabled = Boolean(open);
+  }
+  if (submit) submit.disabled = Boolean(closed);
+}
+
+async function loadSupportCase(orderRef) {
+  const thread = document.getElementById('support-thread');
+  if (!thread) return;
+  const detail = await authorizedJson(
+    `/api/app/orders/support-case?order_ref=${encodeURIComponent(orderRef)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if ([403, 404, 410].includes(detail.response.status)) {
+    endedAccess();
+    return;
+  }
+  if (!detail.response.ok) {
+    renderSupportCase({status: 'NONE', messages: []});
+    return;
+  }
+  renderSupportCase(detail.payload);
+}
+
+async function submitSupport(form) {
+  if (!currentOrder || supportAttempt.state === 'processing') return;
+  const values = new FormData(form);
+  const bodySummary = String(values.get('body_summary') || '').trim();
+  const subjectSummary = String(values.get('subject_summary') || '').trim();
+  const validation = document.getElementById('support-validation');
+  const open = currentSupport && currentSupport.status && currentSupport.status !== 'NONE';
+  if (!bodySummary || (!open && subjectSummary.length < 4)) {
+    if (validation) validation.textContent = 'Enter a subject and message. Nothing was submitted.';
+    return;
+  }
+  if (validation) validation.textContent = '';
+  if (!supportAttempt.requestId) supportAttempt.requestId = requestId(open ? 'csupmsg' : 'csupcase');
+  supportAttempt.state = 'processing';
+  const submit = document.getElementById('support-submit');
+  if (submit) submit.disabled = true;
+  try {
+    const path = open ? '/api/app/orders/support-cases/messages' : '/api/app/orders/support-cases';
+    const body = open
+      ? {request_id: supportAttempt.requestId, order_ref: currentOrder.order_reference, body_summary: bodySummary}
+      : {
+        request_id: supportAttempt.requestId,
+        order_ref: currentOrder.order_reference,
+        subject_summary: subjectSummary,
+        body_summary: bodySummary
+      };
+    const outcome = await authorizedJson(path, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    });
+    if (!requireSession(outcome.response, outcome.payload)) return;
+    if ([403, 404, 410].includes(outcome.response.status)) {
+      endedAccess();
+      return;
+    }
+    if (outcome.response.status === 409) {
+      supportAttempt.state = 'conflict';
+      if (validation) validation.textContent = outcome.payload?.error || 'This case cannot accept another message.';
+      return;
+    }
+    if (outcome.response.status === 400) {
+      supportAttempt.state = 'correction';
+      supportAttempt.requestId = '';
+      if (validation) validation.textContent = outcome.payload?.error || 'Check the support message. Nothing was submitted.';
+      return;
+    }
+    if (!outcome.response.ok) {
+      supportAttempt.state = 'unknown';
+      if (validation) validation.textContent = SUPPORT_RECOVERY_MESSAGE;
+      return;
+    }
+    supportAttempt.state = 'received';
+    supportAttempt.requestId = '';
+    form.reset();
+    await loadSupportCase(currentOrder.order_reference);
+  } catch {
+    supportAttempt.state = 'unknown';
+    if (validation) validation.textContent = SUPPORT_RECOVERY_MESSAGE;
+  } finally {
+    if (submit && supportAttempt.state !== 'processing') submit.disabled = false;
+  }
+}
+
+supportForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  await submitSupport(supportForm);
 });

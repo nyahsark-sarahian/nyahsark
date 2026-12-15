@@ -158,6 +158,7 @@ import adminPasswordResetSchema from '../migrations/0164_admin_password_resets.s
 import reconciliationReadinessSchema from '../migrations/0165_reconciliation_readiness.sql';
 import sensitiveDataReadinessSchema from '../migrations/0166_sensitive_data_reconciliation_readiness.sql';
 import customerReturnReviewSchema from '../migrations/0167_commerce_customer_return_reviews.sql';
+import customerSupportThreadSchema from '../migrations/0168_commerce_member_support_thread.sql';
 import {handleMemberAppRequest} from './member-identity-http.js';
 import {memberAppEnvironment} from './member-managed-auth.js';
 import {expireAbandonedStorefrontCarts} from './storefront-cart-retention-service.js';
@@ -500,18 +501,23 @@ import {
 } from './storefront-stock-mto-service.js';
 import {bindApprovedQuoteProofToCheckout} from './storefront-quote-proof-checkout-service.js';
 import {
+  addCatholicMemberSupportMessage,
   addSupportCaseMessage,
   approveOrderRefund,
   createOrderShipment,
+  getCatholicAdminSupportCase,
   getCatholicOrderShipmentStatus,
   getPublicSupportCase,
+  listCatholicSupportCases,
+  openCatholicMemberSupportCase,
   openPublicSupportCaseIntake,
   publicSupportIntakeContract,
   publicShipmentStatusContract,
   listCatholicOrderShipments,
   openSupportCase,
   queueOrderConfirmation,
-  requestOrderRefund
+  requestOrderRefund,
+  resolveCatholicSupportCase
 } from './storefront-order-support-service.js';
 import {
   assertArtisanPublicationTarget,
@@ -1379,7 +1385,8 @@ async function ready(env) {
         myworksOpportunityPublicSchema,
         reconciliationReadinessSchema,
         sensitiveDataReadinessSchema,
-        customerReturnReviewSchema
+        customerReturnReviewSchema,
+        customerSupportThreadSchema
       );
       await ensureAdminPasswordResetSchema(env.DB, adminPasswordResetSchema, schemaReadinessProof);
       const calibration = calibrationMode(env);
@@ -12321,6 +12328,40 @@ async function adminApi(request, env, url) {
       reviewId: body.review_id,
       decision: body.decision,
       decisionNote: body.decision_note,
+      executeRefund: body.execute_refund,
+      liveRefundExecuted: body.live_refund_executed
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/admin/commerce/support-cases') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    return json(await listCatholicSupportCases(env.DB, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/admin/commerce/support-cases/item') {
+    if ([...url.searchParams.keys()].length !== 1 || !url.searchParams.has('case_id')) throw new HttpError(404, 'Not found');
+    return json(await getCatholicAdminSupportCase(env.DB, url.searchParams.get('case_id'), {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/commerce/support-cases/resolve') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support resolve body must be a JSON object');
+    const allowed = new Set(['request_id', 'case_id', 'resolution_note', 'live_email_sent', 'execute_refund', 'live_refund_executed']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support resolve field is not allowed');
+    const result = await resolveCatholicSupportCase(env.DB, {
+      requestId: body.request_id,
+      caseId: body.case_id,
+      resolutionNote: body.resolution_note,
+      liveEmailSent: body.live_email_sent,
       executeRefund: body.execute_refund,
       liveRefundExecuted: body.live_refund_executed
     }, {

@@ -1993,6 +1993,7 @@ async function loadOrders() {
   try { renderOrders(await api(`/api/admin/orders?page=${state.ordersPage}`)); }
   catch (error) { announce(`Orders unavailable: ${error.message}`, true); }
   await loadReturnReviews();
+  await loadSupportCases();
 }
 
 function renderReturnReviews(data) {
@@ -2057,6 +2058,87 @@ async function decideReturnReview(reviewId, decision, button) {
     });
     announce('Return review decision recorded. No refund was executed.');
     await loadReturnReviews();
+  } catch (error) {
+    announce(error.message, true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function renderSupportCases(data) {
+  const source = data && typeof data === 'object' ? data : {};
+  const items = Array.isArray(source.items) ? source.items : [];
+  const list = $('#support-case-queue-list');
+  const status = $('#support-case-queue-status');
+  if (!list || !status) return;
+  replace(list);
+  if (source.live_refund_executed === true || source.live_email_sent === true) {
+    status.textContent = 'Support cases are unavailable because a live side effect was claimed.';
+    return;
+  }
+  if (!items.length) {
+    status.textContent = 'No Catholic support cases are recorded. Live email no. Live refund no.';
+    return;
+  }
+  status.textContent = `${items.length} Catholic support case${items.length === 1 ? '' : 's'} · in-app only · live email no`;
+  for (const item of items) {
+    const row = el('li', null, {class: 'return-review-queue-item'});
+    const pending = item.pending_not_paid === true ? 'Payment pending — not paid' : item.financial_state || 'Payment unknown';
+    row.append(
+      el('p', `${item.order_ref || 'Unknown order'} · ${item.status || 'UNKNOWN'} · ${item.subject_summary || 'Support'}`),
+      el('p', `${pending}. ${item.fulfillment_state || 'Fulfillment unknown'}. Live email no.`, {class: 'help'})
+    );
+    if (!['RESOLVED', 'CLOSED'].includes(String(item.status || ''))) {
+      const actions = el('div', null, {class: 'return-review-queue-actions'});
+      const reply = el('button', 'Record in-app reply', {type: 'button', class: 'secondary'});
+      reply.addEventListener('click', () => void replySupportCase(item.case_id, reply));
+      const resolve = el('button', 'Record resolved', {type: 'button', class: 'secondary'});
+      resolve.addEventListener('click', () => void resolveSupportCase(item.case_id, resolve));
+      actions.append(reply, resolve);
+      row.append(actions);
+    }
+    list.append(row);
+  }
+}
+
+async function loadSupportCases() {
+  const status = $('#support-case-queue-status');
+  if (!status) return;
+  try {
+    renderSupportCases(await api('/api/admin/commerce/support-cases'));
+  } catch (error) {
+    status.textContent = `Support cases unavailable: ${error.message}`;
+  }
+}
+
+async function replySupportCase(caseId, button) {
+  if (button) button.disabled = true;
+  try {
+    await sendJSON('/api/admin/commerce/support-cases/messages', 'POST', {
+      request_id: uuid(),
+      case_id: caseId,
+      author_role: 'STAFF',
+      body_summary: 'Staff reply recorded in-app. No email was sent.'
+    });
+    announce('Support reply recorded. No email was sent.');
+    await loadSupportCases();
+  } catch (error) {
+    announce(error.message, true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function resolveSupportCase(caseId, button) {
+  if (button) button.disabled = true;
+  try {
+    await sendJSON('/api/admin/commerce/support-cases/resolve', 'POST', {
+      request_id: uuid(),
+      case_id: caseId,
+      resolution_note: 'Resolved in-app. No refund or email was executed.'
+    });
+    announce('Support case resolved. No refund was executed.');
+    await loadSupportCases();
   } catch (error) {
     announce(error.message, true);
   } finally {
@@ -3392,6 +3474,7 @@ $('#add-packing-profile').addEventListener('click', () => { state.packingProfile
 $('#previous-orders').addEventListener('click', () => { state.ordersPage--; void loadOrders(); });
 $('#next-orders').addEventListener('click', () => { state.ordersPage++; void loadOrders(); });
 $('#return-review-refresh')?.addEventListener('click', () => { void loadReturnReviews(); });
+$('#support-case-refresh')?.addEventListener('click', () => { void loadSupportCases(); });
 $('#order-review-close').addEventListener('click', closeOrderReview);
 $('#order-review-back').addEventListener('click', closeOrderReview);
 $('#order-review-intent-form').addEventListener('submit', (event) => {

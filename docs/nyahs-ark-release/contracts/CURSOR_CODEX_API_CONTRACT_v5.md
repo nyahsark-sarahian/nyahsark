@@ -43,6 +43,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Dual-storefront list shells | `POST /api/admin/storefronts/{catholic-christian\|hebrew-jewish}/list-shell/publish\|withdraw`, `GET /api/storefronts/{slug}/list-shell` | LOCAL_TESTED (0162) |
 | MyWorks public opportunities | `POST /api/admin/myworks/opportunities/publish-public\|withdraw-public`, `GET /api/myworks/opportunities`, `GET /api/myworks/opportunities/:slug` | LOCAL_TESTED (0163) |
 | Catholic customer return reviews | `GET /api/app/orders/item`, `POST /api/app/orders/return-reviews`, `GET /api/app/orders/operation`, `POST /api/admin/commerce/customer-orders`, `GET /api/admin/commerce/return-reviews`, `POST …/decide` | LOCAL_TESTED (0167) |
+| Catholic member support thread | `GET /api/app/orders/support-case`, `POST /api/app/orders/support-cases`, `POST /api/app/orders/support-cases/messages`, `GET /api/admin/commerce/support-cases`, `GET …/item`, `POST …/resolve` | LOCAL_TESTED (0168) |
 
 ### Rosary reminder delivery (0149)
 
@@ -128,6 +129,14 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - Member `GET /api/app/orders/operation?operation_reference=` returns `{status,operation_reference,state,live_refund_executed:false,live_email_sent:false}`
 - Admin `GET /api/admin/commerce/return-reviews`; `POST …/decide` body: `request_id`, `review_id`, `decision`, `decision_note?`; `execute_refund:true` → 400
 - Unauthenticated public-edge `/api/customer/*` remains 404; `/order.html` stays shipment-only
+
+### Catholic member support thread (0168)
+
+- Member `GET /api/app/orders/support-case?order_ref=` returns `{status:NONE|OPEN|ASSIGNED|AWAITING_CUSTOMER|RESOLVED|CLOSED,messages[],live_email_sent:false}`; other buyer → 404
+- Member `POST /api/app/orders/support-cases` body: `request_id`, `order_ref`, `subject_summary`, `body_summary`; opens one in-app case with the first customer message; extra query → 404; `live_email_sent` / `execute_refund` → 400; Hebrew `storefront_key` → 403; second open case → 409
+- Member `POST /api/app/orders/support-cases/messages` body: `request_id`, `order_ref`, `body_summary`; closed/resolved → 409
+- Admin `GET /api/admin/commerce/support-cases`; `GET …/item?case_id=`; staff `POST …/messages`; `POST …/resolve` body: `request_id`, `case_id`, `resolution_note?`; `execute_refund:true` → 400
+- Public unauthenticated GET `/api/orders/support-cases` remains the shipment-proof contract and stays edge-closed without member session
 
 ## Fixture package for Codex
 

@@ -124,3 +124,16 @@ test('Catholic return-review queue is human review only and never executes a ref
   assert.doesNotMatch(javascript, /execute_refund:\s*true/);
   assert.doesNotMatch(html, /execute refund|issue refund/i);
 });
+
+test('Catholic support-case queue is in-app only and never emails or refunds', () => {
+  const html = readFileSync(new URL('./admin.html', import.meta.url), 'utf8');
+  const javascript = readFileSync(new URL('./admin.js', import.meta.url), 'utf8');
+  assert.match(html, /id="support-case-queue"/);
+  assert.match(html, /In-app thread only/);
+  assert.match(javascript, /\/api\/admin\/commerce\/support-cases/);
+  assert.match(javascript, /\/api\/admin\/commerce\/support-cases\/messages/);
+  assert.match(javascript, /\/api\/admin\/commerce\/support-cases\/resolve/);
+  assert.match(javascript, /No email was sent/);
+  assert.doesNotMatch(javascript, /live_email_sent:\s*true/);
+  assert.doesNotMatch(html, /send email|issue refund/i);
+});

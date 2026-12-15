@@ -3609,8 +3609,14 @@ async function handleParish(
       emergency: false,
       aid_promised: false,
       hebrew_yiddish_approved: false,
+      module_admin_grant: false,
+      other_parish: false,
       request_count: mine.items.length
     });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/parish-assistance/admin-config') {
+    memberActor(request);
+    throw new HttpError(400, 'Category routing policy requires a module-administrator grant.');
   }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/preferences') {
     const actor = memberActor(request);
@@ -3643,6 +3649,8 @@ async function handleParish(
       emergency: false,
       aid_promised: false,
       hebrew_yiddish_approved: false,
+      module_admin_grant: false,
+      other_parish: false,
       request_count: mine.items.length
     });
   }

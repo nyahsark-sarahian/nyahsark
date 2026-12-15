@@ -307,6 +307,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Notification settings/);
   assert.match(parish, /openSettings/);
   assert.match(parish, /Reload notification settings/);
+  assert.match(parish, /Refuse module-admin category policy/);
+  assert.match(parish, /refuseAdminConfig/);
   assert.match(parish, /large text/);
   assert.match(parish, /high contrast/);
   assert.match(parish, /reduce motion/);

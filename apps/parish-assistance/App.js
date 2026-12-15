@@ -624,6 +624,7 @@ export default function App() {
                 meta={`Live email: ${String(Boolean(view.preferences.live_email))} · large text: ${String(Boolean(view.preferences.large_text))} · high contrast: ${String(Boolean(view.preferences.high_contrast))} · reduce motion: ${String(Boolean(view.preferences.reduce_motion))} · requests: ${view.preferences.request_count ?? 0} · not 911`}
               />
             ) : null}
+            <PrimaryButton label="Refuse module-admin category policy" onPress={() => run(() => shell.refuseAdminConfig())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save queued notification settings" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload notification settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />

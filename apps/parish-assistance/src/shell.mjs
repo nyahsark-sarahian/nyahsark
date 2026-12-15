@@ -1006,6 +1006,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (preferences.live_email || preferences.emergency || preferences.aid_promised) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (preferences.module_admin_grant || preferences.other_parish) {
+          throw new Error('Parish assistance app refused a module-administrator grant.');
+        }
         if (preferences.notification_channel && preferences.notification_channel !== 'IN_APP_QUEUED') {
           throw new Error('Parish assistance app refused live email.');
         }
@@ -1031,6 +1034,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         route = 'settings';
         phase = 'success';
         status = 'Notification channel is IN_APP_QUEUED. Language stays English. Large text on. High contrast on. Reduce motion on. No live email. Not 911.';
+      });
+    },
+    async refuseAdminConfig() {
+      return run(async () => {
+        route = 'settings';
+        await client.refuseAdminConfig({requestId: newRequestId('pas')});
       });
     },
     openTriage() {

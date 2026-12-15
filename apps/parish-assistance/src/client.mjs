@@ -32,6 +32,15 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     getPreferences() {
       return json('/api/parish-assistance/preferences');
     },
+    refuseAdminConfig({requestId}) {
+      return json('/api/parish-assistance/admin-config', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          module_admin_grant: true
+        })
+      });
+    },
     savePreferences({requestId, language = 'en', largeText = false, highContrast = false, reduceMotion = false} = {}) {
       return json('/api/parish-assistance/preferences', {
         method: 'POST',

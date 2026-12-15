@@ -507,7 +507,12 @@ test('Parish assistance settings load queued notification preferences', async ()
     assert.equal(saved.preferences.high_contrast, true);
     assert.equal(saved.preferences.reduce_motion, true);
     assert.equal(saved.preferences.hebrew_yiddish_approved, false);
+    assert.equal(saved.preferences.module_admin_grant, false);
+    assert.equal(saved.preferences.other_parish, false);
     assert.match(saved.status, /IN_APP_QUEUED/);
+    const adminConfig = await shell.refuseAdminConfig();
+    assert.equal(adminConfig.phase, 'error');
+    assert.match(adminConfig.error, /module-administrator/i);
   } finally {
     api.close();
   }

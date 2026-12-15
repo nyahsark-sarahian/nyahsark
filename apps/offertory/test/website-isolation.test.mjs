@@ -59,6 +59,7 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /statement\?\.items/);
   assert.match(app, /Last confirmation/);
   assert.match(app, /Hosted checkout pending/);
+  assert.match(app, /Parish-facing name: hidden/);
   assert.match(app, /Give again/);
   assert.match(app, /openPlan/);
   assert.match(app, /openIntent/);
@@ -155,6 +156,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /openDevice/);
   assert.match(rosary, /Reload device/);
   assert.match(rosary, /Recorded diagnostic/);
+  assert.match(rosary, /deviceNotices/);
   assert.match(rosary, /Leave this prayer group/);
   assert.match(rosary, /Queue in-app group invite/);
   assert.match(rosary, /Accept in-app invite/);

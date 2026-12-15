@@ -439,6 +439,13 @@ export default function App() {
                 meta={`Status: ${view.selectedDevice.connection_status || 'UNKNOWN'} · paired: ${String(Boolean(view.selectedDevice.paired))} · lighting: false · hardware claims: refused`}
               />
             ) : null}
+            {(view.deviceNotices || []).map((item) => (
+              <Card
+                key={item.notice_id}
+                title={`${item.kind || 'MAINTENANCE'} notice`}
+                meta={`${item.channel || 'IN_APP_QUEUED'} · ${item.status || 'QUEUED'} · live email: false`}
+              />
+            ))}
             {view.selectedDevice?.device_id ? (
               <PrimaryButton
                 label="Reload device"

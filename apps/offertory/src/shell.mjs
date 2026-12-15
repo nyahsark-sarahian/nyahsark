@@ -10,7 +10,7 @@ const PASTORAL_CATEGORY = {
 };
 
 function rejectCharged(payload) {
-  if (payload?.charged || payload?.payment_attempted || payload?.hosted_charge || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled || payload?.money_held) {
+  if (payload?.charged || payload?.payment_attempted || payload?.hosted_charge || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled || payload?.money_held || payload?.parish_facing_name) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return payload;

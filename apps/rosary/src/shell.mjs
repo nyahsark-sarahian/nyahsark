@@ -212,6 +212,7 @@ export function createRosaryShell({session, client} = {}) {
       capabilities,
       selectedCapability,
       selectedDevice,
+      deviceNotices: Array.isArray(selectedDevice?.maintenance_notices) ? selectedDevice.maintenance_notices : [],
       memorials,
       selectedMemorial,
       settings,
@@ -881,9 +882,20 @@ export function createRosaryShell({session, client} = {}) {
         if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        const queued = await client.queueDeviceNotice({
+          requestId: newRequestId('ros'),
+          deviceId: value
+        });
+        if (queued.live_email || queued.channel !== 'IN_APP_QUEUED' || queued.delivery_guaranteed) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        selectedDevice = await client.getDevice(value);
+        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware || selectedDevice.live_email) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         route = 'device';
         phase = 'success';
-        status = `Recorded diagnostic: ${selectedDevice.connection_status || 'UNKNOWN'}. Lighting unavailable. No live email.`;
+        status = `Recorded diagnostic: ${selectedDevice.connection_status || 'UNKNOWN'}. Lighting unavailable. Maintenance notice queued in-app. No live email.`;
       });
     },
     async disconnectDevice(deviceId) {

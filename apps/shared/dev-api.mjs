@@ -461,6 +461,7 @@ export async function createLocalNativeApi() {
   const myworksEventSubscribeStore = new Map();
   const rosaryInviteStore = new Map();
   const rosarySettingsStore = new Map();
+  const rosaryDeviceNoticeStore = new Map();
   const offertoryPostSubscribeStore = new Map();
   const offertoryEarmarkStore = new Map();
 
@@ -470,7 +471,7 @@ export async function createLocalNativeApi() {
       if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
       const offertory = await handleOffertory(DB, request, url, {offertoryPostSubscribeStore, offertoryEarmarkStore});
       if (offertory) return offertory;
-      const rosary = await handleRosary(DB, request, url, {rosaryInviteStore, rosarySettingsStore});
+      const rosary = await handleRosary(DB, request, url, {rosaryInviteStore, rosarySettingsStore, rosaryDeviceNoticeStore});
       if (rosary) return rosary;
       const myworks = await handleMyWorks(DB, request, url, {
         myworksSettingsStore,
@@ -878,6 +879,9 @@ async function handleOffertory(DB, request, url, stores = {}) {
       payment_attempted: false,
       email_sent: false,
       live_email: false,
+      parish_facing_name: null,
+      anonymous_identifier: confirmation.donor_reference,
+      visibility: confirmation.visibility || 'ANONYMOUS',
       fee_cents: 0,
       fee_covered: false,
       gross_cents: Number(confirmation.amount_cents || 0),
@@ -1760,8 +1764,40 @@ async function handleRosary(DB, request, url, stores = {}) {
       hardware: false,
       lighting: false,
       illuminated: false,
+      live_email: false,
+      maintenance_notices: stores.rosaryDeviceNoticeStore?.get(row.id) || [],
       created_at: Number(row.created_at)
     });
+  }
+  const deviceNotices = /^\/api\/rosary\/devices\/([^/]+)\/notices$/.exec(url.pathname);
+  if (request.method === 'POST' && deviceNotices) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const deviceId = decodeURIComponent(deviceNotices[1]);
+    const existing = await DB.prepare(
+      `SELECT id FROM rosary_devices WHERE id=? AND account_id=?`
+    ).bind(deviceId, account.account_id).first();
+    if (!existing) throw new HttpError(404, 'Recorded device not found');
+    const body = await readObject(request);
+    if (body.live_email || body.channel === 'EMAIL' || body.delivery_state === 'SENT') {
+      throw new HttpError(400, 'Rosary app refuses live reminder channels');
+    }
+    const notice = {
+      notice_id: `ros-notice-${String(body.request_id || Date.now()).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 80),
+      device_id: deviceId,
+      kind: 'MAINTENANCE',
+      channel: 'IN_APP_QUEUED',
+      status: 'QUEUED',
+      live_email: false,
+      delivery_guaranteed: false,
+      hardware: false
+    };
+    const prior = stores.rosaryDeviceNoticeStore?.get(deviceId) || [];
+    stores.rosaryDeviceNoticeStore?.set(deviceId, [...prior, notice]);
+    return json({
+      ...notice,
+      items: stores.rosaryDeviceNoticeStore?.get(deviceId) || [notice]
+    }, 201);
   }
   const disconnectDevice = /^\/api\/rosary\/devices\/([^/]+)\/disconnect$/.exec(url.pathname);
   if (request.method === 'POST' && disconnectDevice) {

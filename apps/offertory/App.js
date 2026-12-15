@@ -667,6 +667,7 @@ export default function App() {
                 `Channel: ${view.confirmation?.channel || 'IN_APP'}`,
                 `Hosted checkout pending: ${String(Boolean(view.confirmation?.hosted_checkout_pending))}`,
                 `Fee: ${((Number(view.confirmation?.fee_cents || 0)) / 100).toFixed(2)} · covered: ${String(Boolean(view.confirmation?.fee_covered))}`,
+                `Parish-facing name: hidden · identifier: ${view.confirmation?.anonymous_identifier || view.confirmation?.donor_reference || 'none'}`,
                 `Charged: ${String(Boolean(view.confirmation?.charged || view.confirmation?.hosted_charge))}`,
                 `Email sent: ${String(Boolean(view.confirmation?.email_sent || view.confirmation?.live_email))}`,
                 view.confirmation?.notice

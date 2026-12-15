@@ -153,6 +153,8 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(confirmation.confirmation.email_sent, false);
     assert.equal(confirmation.confirmation.fee_cents, 0);
     assert.equal(confirmation.confirmation.fee_covered, false);
+    assert.equal(confirmation.confirmation.parish_facing_name, null);
+    assert.equal(confirmation.confirmation.anonymous_identifier, confirmation.confirmation.donor_reference);
     assert.ok(confirmation.confirmationFundName);
     assert.equal(confirmation.canOpenLastConfirmation, true);
     const giveAgain = shell.backToGive();

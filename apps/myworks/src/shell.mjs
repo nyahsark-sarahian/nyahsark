@@ -1135,7 +1135,16 @@ export function createMyWorksShell({
         if (created.dispatch || created.live_email) throw new Error('MyWorks app refused a dispatch promise.');
         const payload = await client.listOpportunities({workCategory});
         if (payload.dispatch || payload.live_email) throw new Error('MyWorks app refused a dispatch promise.');
+        if (payload.volunteer_subjects_exposed || payload.accommodation_notes_exposed || payload.live_payment_executed || payload.ai_eligibility) {
+          throw new Error('MyWorks app refused a public opportunity leak.');
+        }
         opportunities = Array.isArray(payload.items) ? payload.items : [];
+        if (opportunities.some((item) => item?.dispatch || item?.live_email)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (opportunities.some((item) => item?.volunteer_subjects_exposed || item?.live_payment_executed)) {
+          throw new Error('MyWorks app refused a public opportunity leak.');
+        }
         selectedOpportunity = await client.getOpportunity(opportunityId);
         if (selectedOpportunity.dispatch || selectedOpportunity.live_email) {
           throw new Error('MyWorks app refused a dispatch promise.');
@@ -1303,7 +1312,11 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         const payload = await client.searchTestimonies(String(testimonyQuery || '').trim() || 'mercy');
+        if (payload.dispatch || payload.live_email) throw new Error('MyWorks app refused a dispatch promise.');
         testimonies = Array.isArray(payload.items) ? payload.items : [];
+        if (testimonies.some((item) => item?.dispatch || item?.live_email)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'testimony';
         phase = 'success';
         status = 'Testimony withdrawn for this account. Not dispatched.';
@@ -1335,6 +1348,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a published archive.');
         }
         archives = Array.isArray(listed.items) ? listed.items : [];
+        if (archives.some((item) => item?.dispatch || item?.live_email || item?.published)) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
         selectedArchive = await client.getArchive(archived.archive_id);
         if (selectedArchive.dispatch || selectedArchive.live_email || selectedArchive.published) {
           throw new Error('MyWorks app refused a published archive.');
@@ -1854,6 +1870,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a published interview.');
         }
         interviews = Array.isArray(listed.items) ? listed.items : [];
+        if (interviews.some((item) => item?.dispatch || item?.live_email || item?.published)) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
         selectedInterview = await client.getInterview(created.interview_id);
         if (selectedInterview.dispatch || selectedInterview.live_email || selectedInterview.published) {
           throw new Error('MyWorks app refused a published interview.');

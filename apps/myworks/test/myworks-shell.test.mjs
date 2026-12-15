@@ -1664,6 +1664,75 @@ test('MyWorks question screen shows loading then error on dispatch', async () =>
   assert.match(done.error, /dispatch/i);
 });
 
+test('MyWorks signup refuses live email on the opportunity list', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {signup_id: 'signup-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async listOpportunities() {
+        return {
+          dispatch: false,
+          live_email: false,
+          volunteer_subjects_exposed: false,
+          live_payment_executed: false,
+          items: [{opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: true}]
+        };
+      },
+      async getOpportunity() {
+        reads += 1;
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', dispatch: false, live_email: false};
+      }
+    }
+  });
+  const saved = shell.signupOpportunity('opp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks interview save refuses a published interview list', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createInterview() {
+        return {interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: false, consent_recorded: true};
+      },
+      async listInterviews() {
+        return {
+          dispatch: false,
+          live_email: false,
+          published: false,
+          items: [{interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: true}]
+        };
+      },
+      async getInterview() {
+        reads += 1;
+        return {interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: false};
+      }
+    }
+  });
+  const saved = shell.submitInterview();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+  assert.equal(reads, 0);
+});
+
 test('MyWorks request save refuses live email on the write', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

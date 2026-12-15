@@ -147,6 +147,22 @@
       <h2>Family record</h2>
       <p id="archive-result-copy" data-surface-copy>No family record is open. Metadata only. No file is uploaded.</p>
     </section>
+    <section id="media-list" class="panel" data-state="empty">
+      <h2>Family media</h2>
+      <p id="media-list-copy" data-surface-copy>No family photograph, video, or YouTube embed is listed. Metadata only. No file is uploaded. Public YouTube listings are refused.</p>
+    </section>
+    <section id="media-result" class="panel" data-state="empty">
+      <h2>Family media item</h2>
+      <p id="media-result-copy" data-surface-copy>No family media item is open. Metadata only. No file is uploaded.</p>
+    </section>
+    <section id="occasion-list" class="panel" data-state="empty">
+      <h2>Birthday and anniversary notices</h2>
+      <p id="occasion-list-copy" data-surface-copy>No birthday or anniversary notice is listed. In-app only. Live email is off.</p>
+    </section>
+    <section id="occasion-result" class="panel" data-state="empty">
+      <h2>Occasion notice</h2>
+      <p id="occasion-result-copy" data-surface-copy>No occasion notice is open. In-app only. Live email is off.</p>
+    </section>
     <section id="timeline-list" class="panel" data-state="empty">
       <h2>Life-event timelines</h2>
       <p id="timeline-list-copy" data-surface-copy>No life-event timeline is listed. Metadata only. No file is uploaded.</p>
@@ -293,6 +309,38 @@
       <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
       <label>Note<textarea name="note" required minlength="1" maxlength="400" rows="3"></textarea></label>
       <button class="button" type="submit">Save family record</button>
+    </form>
+    <form id="media-form" class="panel" hidden>
+      <h2>Record family media</h2>
+      <p>Photograph and video captions are metadata only. No file is uploaded. YouTube accepts a private or unlisted 11-character id. Public listings are refused. Faith is never inferred.</p>
+      <input type="hidden" name="family_id">
+      <label>Kind
+        <select name="media_kind" required>
+          <option value="PHOTO">Photograph caption</option>
+          <option value="VIDEO">Video caption</option>
+          <option value="YOUTUBE_UNLISTED">Unlisted YouTube</option>
+          <option value="YOUTUBE_PRIVATE">Private YouTube</option>
+        </select>
+      </label>
+      <label>Person<select name="person_id"></select></label>
+      <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
+      <label>Note<textarea name="note" required minlength="1" maxlength="400" rows="3"></textarea></label>
+      <label>YouTube id or URL<input name="youtube_video_id" type="text" maxlength="80" autocomplete="off"></label>
+      <button class="button" type="submit">Save family media</button>
+    </form>
+    <form id="occasion-form" class="panel" hidden>
+      <h2>Queue a birthday or anniversary notice</h2>
+      <p>In-app notice only. Live email and push stay off. Faith is never inferred.</p>
+      <input type="hidden" name="family_id">
+      <label>Kind
+        <select name="occasion_kind" required>
+          <option value="BIRTHDAY">Birthday</option>
+          <option value="ANNIVERSARY">Anniversary</option>
+        </select>
+      </label>
+      <label>Person<select name="person_id" required></select></label>
+      <label>Occurs on<input name="occurs_on" type="date" required></label>
+      <button class="button" type="submit">Queue in-app notice</button>
     </form>
     <form id="timeline-form" class="panel" hidden>
       <h2>Add a life event</h2>

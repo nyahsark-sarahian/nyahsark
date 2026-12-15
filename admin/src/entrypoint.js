@@ -163,6 +163,7 @@ import technologyOfferingSchema from '../migrations/0169_commerce_technology_off
 import staffOrderAdminSchema from '../migrations/0170_commerce_staff_order_admin.sql';
 import snapshotConfirmationSchema from '../migrations/0171_commerce_snapshot_order_confirmations.sql';
 import snapshotShipmentSchema from '../migrations/0172_commerce_snapshot_order_shipments.sql';
+import familyMediaSchema from '../migrations/0173_family_media_metadata.sql';
 import {handleMemberAppRequest} from './member-identity-http.js';
 import {memberAppEnvironment} from './member-managed-auth.js';
 import {expireAbandonedStorefrontCarts} from './storefront-cart-retention-service.js';
@@ -1410,7 +1411,8 @@ async function ready(env) {
         technologyOfferingSchema,
         staffOrderAdminSchema,
         snapshotConfirmationSchema,
-        snapshotShipmentSchema
+        snapshotShipmentSchema,
+        familyMediaSchema
       );
       await ensureAdminPasswordResetSchema(env.DB, adminPasswordResetSchema, schemaReadinessProof);
       const calibration = calibrationMode(env);

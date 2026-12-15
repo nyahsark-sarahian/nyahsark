@@ -14,6 +14,8 @@ const proposalForm = document.getElementById('proposal-form');
 const ballotForm = document.getElementById('ballot-form');
 const ballotVoteForm = document.getElementById('ballot-vote-form');
 const archiveForm = document.getElementById('archive-form');
+const mediaForm = document.getElementById('media-form');
+const occasionForm = document.getElementById('occasion-form');
 const timelineForm = document.getElementById('timeline-form');
 const familyPicker = document.getElementById('family-picker');
 let selectedFamilyId = '';
@@ -32,7 +34,7 @@ function fillSelect(select, items, valueKey, labelKey) {
 
 function setFamilyId(familyId) {
   selectedFamilyId = familyId || '';
-  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm, proposalForm, ballotForm, ballotVoteForm, archiveForm, timelineForm]) {
+  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm, proposalForm, ballotForm, ballotVoteForm, archiveForm, mediaForm, occasionForm, timelineForm]) {
     if (!form) continue;
     form.hidden = !familyId;
     if (form.elements.family_id) form.elements.family_id.value = familyId || '';
@@ -102,6 +104,8 @@ async function openFamilyRecord(kind, id) {
     expense: document.getElementById('expense-result'),
     familyProposal: document.getElementById('proposal-result'),
     archive: document.getElementById('archive-result'),
+    media: document.getElementById('media-result'),
+    occasion: document.getElementById('occasion-result'),
     memorial: document.getElementById('memorial-result'),
     timeline: document.getElementById('timeline-result'),
     ballot: document.getElementById('ballot-result'),
@@ -125,6 +129,8 @@ async function openFamilyRecord(kind, id) {
     expense: `/api/app/family/reunions/expense?expense_id=${encodeURIComponent(id)}`,
     familyProposal: `/api/app/family/proposal?proposal_id=${encodeURIComponent(id)}`,
     archive: `/api/app/family/archive/record?record_id=${encodeURIComponent(id)}`,
+    media: `/api/app/family/media/item?media_id=${encodeURIComponent(id)}`,
+    occasion: `/api/app/family/occasions/item?notice_id=${encodeURIComponent(id)}`,
     memorial: `/api/app/family/memorial?person_id=${encodeURIComponent(id)}`,
     timeline: `/api/app/family/timeline?person_id=${encodeURIComponent(id)}`,
     ballot: `/api/app/family/ballot?ballot_id=${encodeURIComponent(id)}`,
@@ -250,6 +256,25 @@ async function openFamilyRecord(kind, id) {
     );
     return;
   }
+  if (kind === 'media') {
+    const youtube = detail.payload.youtube_video_id
+      ? ` YouTube ${detail.payload.listing_status} ${detail.payload.youtube_video_id}.`
+      : '';
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.media_kind} · ${detail.payload.title}: ${detail.payload.note}.${youtube} Metadata only. No file is uploaded. Public YouTube listings are refused.`
+    );
+    return;
+  }
+  if (kind === 'occasion') {
+    paintSurface(
+      panel,
+      'ready',
+      `${detail.payload.occasion_kind} · ${detail.payload.person_name || 'family member'} on ${detail.payload.occurs_on}. In-app only. Live email is off.`
+    );
+    return;
+  }
   if (kind === 'memorial') {
     paintSurface(
       panel,
@@ -302,6 +327,8 @@ async function renderMemberSurfaces(familyId, node) {
   const reunions = await authorizedJson(`/api/app/family/reunions?family_id=${encodeURIComponent(familyId)}`);
   const proposals = await authorizedJson(`/api/app/family/proposals?family_id=${encodeURIComponent(familyId)}`);
   const archive = await authorizedJson(`/api/app/family/archive?family_id=${encodeURIComponent(familyId)}`);
+  const media = await authorizedJson(`/api/app/family/media?family_id=${encodeURIComponent(familyId)}`);
+  const occasions = await authorizedJson(`/api/app/family/occasions?family_id=${encodeURIComponent(familyId)}`);
   const memorials = await authorizedJson(`/api/app/family/memorials?family_id=${encodeURIComponent(familyId)}`);
   const timelines = await authorizedJson(`/api/app/family/timelines?family_id=${encodeURIComponent(familyId)}`);
   const ballots = await authorizedJson(`/api/app/family/ballots?family_id=${encodeURIComponent(familyId)}`);
@@ -312,6 +339,8 @@ async function renderMemberSurfaces(familyId, node) {
   fillSelect(reunionRsvpForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   fillSelect(expenseForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   fillSelect(archiveForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
+  fillSelect(mediaForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
+  fillSelect(occasionForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(timelineForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
   const openProposals = (proposals.payload?.items || []).filter((item) => item.status === 'OPEN');
   fillSelect(ballotForm?.elements.proposal_id, openProposals, 'proposal_id', 'title');
@@ -391,6 +420,32 @@ async function renderMemberSurfaces(familyId, node) {
         : kind === 'error'
           ? (archive.payload?.error || 'Family records could not be loaded.')
           : 'No family record is listed. Metadata only. No file is uploaded.'
+    );
+  }
+  const mediaList = document.getElementById('media-list');
+  if (mediaList) {
+    const kind = media.payload?.state === 'empty' || !media.response.ok ? (media.response.ok ? 'empty' : 'error') : 'ready';
+    paintSurface(
+      mediaList,
+      kind,
+      kind === 'ready'
+        ? `${(media.payload.items || []).map((item) => `${item.media_kind} ${item.title}`).join(', ')}. Metadata only. No file is uploaded.`
+        : kind === 'error'
+          ? (media.payload?.error || 'Family media could not be loaded.')
+          : 'No family photograph, video, or YouTube embed is listed. Metadata only. No file is uploaded. Public YouTube listings are refused.'
+    );
+  }
+  const occasionList = document.getElementById('occasion-list');
+  if (occasionList) {
+    const kind = occasions.payload?.state === 'empty' || !occasions.response.ok ? (occasions.response.ok ? 'empty' : 'error') : 'ready';
+    paintSurface(
+      occasionList,
+      kind,
+      kind === 'ready'
+        ? `${(occasions.payload.items || []).map((item) => `${item.occasion_kind} ${item.occurs_on}`).join(', ')}. In-app only. Live email is off.`
+        : kind === 'error'
+          ? (occasions.payload?.error || 'Family occasion notices could not be loaded.')
+          : 'No birthday or anniversary notice is listed. In-app only. Live email is off.'
     );
   }
   const memorialList = document.getElementById('memorial-list');
@@ -690,7 +745,47 @@ async function renderMemberSurfaces(familyId, node) {
     row.textContent = 'No family records yet.';
     archiveItems.append(row);
   }
-  node.append(peopleHeading, people, relationshipHeading, relationships, calendarHeading, events, forumHeading, posts, reunionHeading, reunionItems, proposalHeading, proposalItems, archiveHeading, archiveItems);
+  const mediaHeading = document.createElement('h3');
+  mediaHeading.textContent = 'Media';
+  const mediaItems = document.createElement('ul');
+  for (const item of media.payload?.items || []) {
+    const row = document.createElement('li');
+    const title = document.createElement('p');
+    title.textContent = `${item.media_kind} · ${item.title}`;
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'button light';
+    open.textContent = 'Open media';
+    open.addEventListener('click', () => openFamilyRecord('media', item.media_id));
+    row.append(title, open);
+    mediaItems.append(row);
+  }
+  if (!mediaItems.children.length) {
+    const row = document.createElement('li');
+    row.textContent = 'No family media yet.';
+    mediaItems.append(row);
+  }
+  const occasionHeading = document.createElement('h3');
+  occasionHeading.textContent = 'Occasions';
+  const occasionItems = document.createElement('ul');
+  for (const item of occasions.payload?.items || []) {
+    const row = document.createElement('li');
+    const title = document.createElement('p');
+    title.textContent = `${item.occasion_kind} · ${item.occurs_on}`;
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'button light';
+    open.textContent = 'Open notice';
+    open.addEventListener('click', () => openFamilyRecord('occasion', item.notice_id));
+    row.append(title, open);
+    occasionItems.append(row);
+  }
+  if (!occasionItems.children.length) {
+    const row = document.createElement('li');
+    row.textContent = 'No birthday or anniversary notices yet.';
+    occasionItems.append(row);
+  }
+  node.append(peopleHeading, people, relationshipHeading, relationships, calendarHeading, events, forumHeading, posts, reunionHeading, reunionItems, proposalHeading, proposalItems, archiveHeading, archiveItems, mediaHeading, mediaItems, occasionHeading, occasionItems);
 }
 
 function renderSpaces(payload, kind) {
@@ -1246,6 +1341,65 @@ archiveForm?.addEventListener('submit', async (event) => {
     archiveForm.elements.note.value = '';
     await loadFamily();
     if (payload.record_id) await openFamilyRecord('archive', payload.record_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+mediaForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = mediaForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/media', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-media'),
+        family_id: mediaForm.elements.family_id.value,
+        person_id: mediaForm.elements.person_id.value || null,
+        media_kind: mediaForm.elements.media_kind.value,
+        title: mediaForm.elements.title.value,
+        note: mediaForm.elements.note.value,
+        youtube_video_id: mediaForm.elements.youtube_video_id.value || null
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('media-result'), 'error', payload?.error || 'The family media item could not be saved.');
+      return;
+    }
+    mediaForm.elements.title.value = '';
+    mediaForm.elements.note.value = '';
+    mediaForm.elements.youtube_video_id.value = '';
+    await loadFamily();
+    if (payload.media_id) await openFamilyRecord('media', payload.media_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+occasionForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = occasionForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/occasions', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-occasion'),
+        family_id: occasionForm.elements.family_id.value,
+        person_id: occasionForm.elements.person_id.value,
+        occasion_kind: occasionForm.elements.occasion_kind.value,
+        occurs_on: occasionForm.elements.occurs_on.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('occasion-result'), 'error', payload?.error || 'The occasion notice could not be queued.');
+      return;
+    }
+    await loadFamily();
+    if (payload.notice_id) await openFamilyRecord('occasion', payload.notice_id);
   } finally {
     button.disabled = false;
   }

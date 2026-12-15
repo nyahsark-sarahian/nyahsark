@@ -28,7 +28,8 @@
 | 0170 | Catholic staff order administration | LOCAL_TESTED |
 | 0171 | Catholic snapshot order confirmations | LOCAL_TESTED |
 | 0172 | Catholic snapshot shipments | LOCAL_TESTED |
-| 0173+ | Next unfinished BE slices | IN_PROGRESS |
+| 0173 | FamilyTies media + in-app occasion notices | LOCAL_TESTED |
+| 0174+ | Remaining 06/07/09 then COM-30 | IN_PROGRESS |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

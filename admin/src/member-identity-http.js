@@ -45,6 +45,12 @@ import {
   createMemberArtisanTimeEntry,
   createMemberFamilyInvitation,
   createMemberFamilyArchiveRecord,
+  createMemberFamilyMedia,
+  enqueueMemberFamilyOccasionNotice,
+  getMemberFamilyMedia,
+  getMemberFamilyOccasionNotice,
+  listMemberFamilyMedia,
+  listMemberFamilyOccasionNotices,
   createMemberFamilyCalendarEvent,
   createMemberFamilyHouseholdCalendarEvent,
   createMemberFamilyHouseholdMemory,
@@ -921,6 +927,10 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/proposal',
   '/api/app/family/archive',
   '/api/app/family/archive/record',
+  '/api/app/family/media',
+  '/api/app/family/media/item',
+  '/api/app/family/occasions',
+  '/api/app/family/occasions/item',
   '/api/app/family/memorials',
   '/api/app/family/memorial',
   '/api/app/family/timelines',
@@ -1441,6 +1451,10 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/proposal',
   '/api/app/family/archive',
   '/api/app/family/archive/record',
+  '/api/app/family/media',
+  '/api/app/family/media/item',
+  '/api/app/family/occasions',
+  '/api/app/family/occasions/item',
   '/api/app/family/memorials',
   '/api/app/family/memorial',
   '/api/app/family/timelines',
@@ -3373,6 +3387,57 @@ async function dispatchMember(request, env, url) {
       recordType: body.record_type,
       title: body.title,
       note: body.note
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/media') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyMedia(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/media/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyMedia(env.DB, principal, url.searchParams.get('media_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/media') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberFamilyMedia(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      personId: body.person_id,
+      mediaKind: body.media_kind,
+      title: body.title,
+      note: body.note,
+      youtubeVideoId: body.youtube_video_id || body.youtube_url,
+      listingStatus: body.listing_status,
+      storefrontKey: body.storefront_key || body.storefront,
+      file: body.file,
+      bytes: body.bytes,
+      liveStorage: body.live_storage
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/occasions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyOccasionNotices(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/occasions/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyOccasionNotice(env.DB, principal, url.searchParams.get('notice_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/occasions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await enqueueMemberFamilyOccasionNotice(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      personId: body.person_id,
+      occasionKind: body.occasion_kind,
+      occursOn: body.occurs_on,
+      channel: body.channel,
+      liveEmailSent: body.live_email_sent,
+      livePushSent: body.live_push_sent,
+      storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);
   }

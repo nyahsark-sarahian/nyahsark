@@ -66,8 +66,8 @@ async function fixture() {
   };
 }
 
-async function call(env, path, {method = 'GET', body, token, bootstrap, headers = {}} = {}) {
-  const requestHeaders = {Origin: ORIGIN, ...headers};
+async function call(env, path, {method = 'GET', body, token, bootstrap, headers = {}, origin = true} = {}) {
+  const requestHeaders = {...(origin ? {Origin: ORIGIN} : {}), ...headers};
   if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
   if (token) requestHeaders.Authorization = `Bearer ${token}`;
   if (bootstrap) requestHeaders['X-Nyahsark-Bootstrap'] = bootstrap;
@@ -976,6 +976,257 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(diplomaDetail.response.status, 200);
   assert.equal(diplomaDetail.payload.title, 'HTTP diploma note');
+  const householdList = await call(
+    env,
+    `/api/app/family/households?family_id=${family.family_id}&page=1&page_size=50`,
+    {token: contributor.token}
+  );
+  assert.equal(householdList.response.status, 200);
+  assert.equal(householdList.payload.household_contract_available, true);
+  assert.equal(householdList.payload.scope_kind, 'HOUSEHOLD');
+  assert.equal(householdList.payload.pagination.total, 1);
+  assert.equal(householdList.payload.pagination.has_more, false);
+  assert.equal(householdList.payload.items.length, 1);
+  const householdId = householdList.payload.items[0].household_id;
+  assert.match(householdId, /^household-[a-f0-9]{32}$/);
+  const repeatedHouseholdList = await call(
+    env,
+    `/api/app/family/households?family_id=${family.family_id}&page=1&page_size=50`,
+    {token: contributor.token}
+  );
+  assert.equal(repeatedHouseholdList.payload.items[0].household_id, householdId);
+  const householdQuery = `family_id=${family.family_id}&household_id=${householdId}`;
+  const householdDetail = await call(env, `/api/app/family/household?${householdQuery}`, {
+    token: contributor.token
+  });
+  assert.equal(householdDetail.response.status, 200);
+  assert.equal(householdDetail.payload.family.membership_id, accepted.payload.membership_id);
+  assert.equal(householdDetail.payload.family.family_id, family.family_id);
+  assert.equal('account_subject' in householdDetail.payload.family, false);
+  const householdEventBody = {
+    request_id: 'http-family-household-event-0001',
+    family_id: family.family_id,
+    household_id: householdId,
+    title: 'Private household supper',
+    starts_at: Math.floor(Date.now() / 1000) + 259200,
+    timezone: 'America/New_York'
+  };
+  const householdEvent = await call(env, '/api/app/family/household/calendar', {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: householdEventBody
+  });
+  assert.equal(householdEvent.response.status, 201);
+  assert.equal(householdEvent.payload.family_id, family.family_id);
+  assert.equal(householdEvent.payload.household_id, householdId);
+  assert.equal(householdEvent.payload.scope_kind, 'HOUSEHOLD');
+  assert.equal(householdEvent.payload.privacy_visibility, 'PRIVATE');
+  assert.equal(householdEvent.payload.visibility, 'FAMILY_ONLY');
+  assert.equal(householdEvent.payload.public, false);
+  assert.equal(householdEvent.payload.notification_sent, false);
+  assert.equal(householdEvent.payload.invitation_sent, false);
+  assert.equal(householdEvent.payload.rsvp_count, 0);
+  assert.equal(householdEvent.payload.idempotent, false);
+  assert.equal('content_hash' in householdEvent.payload, false);
+  assert.equal(JSON.stringify(householdEvent.payload).includes(contributorSubject), false);
+  const householdEventReplay = await call(env, '/api/app/family/household/calendar', {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: householdEventBody
+  });
+  assert.equal(householdEventReplay.response.status, 200);
+  assert.equal(householdEventReplay.payload.event_id, householdEvent.payload.event_id);
+  assert.equal(householdEventReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/family/household/calendar', {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: {...householdEventBody, title: 'Conflicting household event'}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/family/household/calendar', {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: {...householdEventBody, request_id: 'http-family-household-event-wrong', household_id: 'household-not-authorized-0000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar', {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: {...householdEventBody, request_id: 'http-family-household-event-extra', account_subject: contributorSubject}
+  })).response.status, 400);
+  assert.equal((await call(env, `/api/app/family/household/calendar?${householdQuery}`, {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: {...householdEventBody, request_id: 'http-family-household-event-query'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar', {
+    method: 'POST',
+    token: invitee.token,
+    origin: false,
+    body: {...householdEventBody, request_id: 'http-family-household-event-other'}
+  })).response.status, 404);
+  const householdCalendar = await call(
+    env,
+    `/api/app/family/household/calendar?${householdQuery}&page=1&page_size=100`,
+    {token: contributor.token}
+  );
+  assert.equal(householdCalendar.response.status, 200);
+  assert.equal(householdCalendar.payload.items[0].rsvp_count, 1);
+  assert.equal('rsvps' in householdCalendar.payload.items[0], false);
+  assert.equal(JSON.stringify(householdCalendar.payload).includes(contributorSubject), false);
+  const householdMembers = await call(
+    env,
+    `/api/app/family/household/members?${householdQuery}&page=1&page_size=100`,
+    {token: contributor.token}
+  );
+  assert.equal(householdMembers.response.status, 200);
+  assert.equal(householdMembers.payload.items.length, 2);
+  assert.equal(householdMembers.payload.relationships.length, 1);
+  assert.equal('linked_account_subject' in householdMembers.payload.items[0], false);
+  assert.equal('notes' in householdMembers.payload.items[0], false);
+  assert.equal(JSON.stringify(householdMembers.payload).includes(contributorSubject), false);
+  const householdMemories = await call(
+    env,
+    `/api/app/family/household/memories?${householdQuery}&page=1&page_size=1`,
+    {token: contributor.token}
+  );
+  assert.equal(householdMemories.response.status, 200);
+  assert.equal(householdMemories.payload.items.length, 1);
+  assert.equal(householdMemories.payload.pagination.total, 2);
+  assert.equal(householdMemories.payload.pagination.has_more, true);
+  assert.equal('uploaded_by_subject' in householdMemories.payload.items[0], false);
+  assert.equal('object_key' in householdMemories.payload.items[0], false);
+  const householdMemoriesPageTwo = await call(
+    env,
+    `/api/app/family/household/memories?${householdQuery}&page=2&page_size=1`,
+    {token: contributor.token}
+  );
+  assert.equal(householdMemoriesPageTwo.response.status, 200);
+  assert.equal(householdMemoriesPageTwo.payload.pagination.has_more, false);
+  assert.notEqual(
+    householdMemories.payload.items[0].record_id,
+    householdMemoriesPageTwo.payload.items[0].record_id
+  );
+  const householdMemoryBody = {
+    request_id: 'http-family-household-memory-0001',
+    family_id: family.family_id,
+    household_id: householdId,
+    title: 'Graduation day',
+    note: 'We celebrated together after the ceremony.'
+  };
+  const createdHouseholdMemory = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: householdMemoryBody
+  });
+  assert.equal(createdHouseholdMemory.response.status, 201);
+  assert.equal(createdHouseholdMemory.payload.family_id, family.family_id);
+  assert.equal(createdHouseholdMemory.payload.household_id, householdId);
+  assert.equal(createdHouseholdMemory.payload.record_type, 'ACCOMPLISHMENT');
+  assert.equal(createdHouseholdMemory.payload.person_id, null);
+  assert.equal(createdHouseholdMemory.payload.person_name, null);
+  assert.equal(createdHouseholdMemory.payload.self, true);
+  assert.equal(createdHouseholdMemory.payload.metadata_only, true);
+  assert.equal(createdHouseholdMemory.payload.privacy_visibility, 'PRIVATE');
+  assert.equal(createdHouseholdMemory.payload.public, false);
+  assert.equal(createdHouseholdMemory.payload.file_uploaded, false);
+  assert.equal(createdHouseholdMemory.payload.live_storage, false);
+  assert.equal(createdHouseholdMemory.payload.notification_sent, false);
+  assert.equal(createdHouseholdMemory.payload.invitation_sent, false);
+  assert.equal(createdHouseholdMemory.payload.faith_inferred, false);
+  assert.equal(createdHouseholdMemory.payload.idempotent, false);
+  assert.equal('uploaded_by_subject' in createdHouseholdMemory.payload, false);
+  assert.equal('object_key' in createdHouseholdMemory.payload, false);
+  assert.equal('content_hash' in createdHouseholdMemory.payload, false);
+  assert.equal(JSON.stringify(createdHouseholdMemory.payload).includes(contributorSubject), false);
+  const replayedHouseholdMemory = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: householdMemoryBody
+  });
+  assert.equal(replayedHouseholdMemory.response.status, 200);
+  assert.equal(replayedHouseholdMemory.payload.record_id, createdHouseholdMemory.payload.record_id);
+  assert.equal(replayedHouseholdMemory.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: {...householdMemoryBody, note: 'Conflicting retry.'}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: {
+      ...householdMemoryBody,
+      request_id: 'http-family-household-memory-wrong',
+      household_id: 'household-not-authorized-0000000001'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: {
+      ...householdMemoryBody,
+      request_id: 'http-family-household-memory-extra',
+      record_type: 'PHOTO'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, `/api/app/family/household/memories?${householdQuery}`, {
+    method: 'POST',
+    token: contributor.token,
+    origin: false,
+    body: {...householdMemoryBody, request_id: 'http-family-household-memory-query'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: invitee.token,
+    origin: false,
+    body: {...householdMemoryBody, request_id: 'http-family-household-memory-other'}
+  })).response.status, 404);
+  const householdMemoriesAfterCreate = await call(
+    env,
+    `/api/app/family/household/memories?${householdQuery}&page=1&page_size=100`,
+    {token: contributor.token}
+  );
+  assert.equal(householdMemoriesAfterCreate.response.status, 200);
+  assert.equal(householdMemoriesAfterCreate.payload.pagination.total, 3);
+  assert.equal(householdMemoriesAfterCreate.payload.items.some((item) => (
+    item.record_id === createdHouseholdMemory.payload.record_id
+      && item.record_type === 'ACCOMPLISHMENT'
+      && item.metadata_only === true
+  )), true);
+  assert.equal((await call(
+    env,
+    `/api/app/family/household?family_id=${family.family_id}&household_id=household-not-authorized-0000000001`,
+    {token: contributor.token}
+  )).response.status, 404);
+  assert.equal((await call(
+    env,
+    `/api/app/family/households?family_id=${family.family_id}`,
+    {token: invitee.token}
+  )).response.status, 404);
+  assert.equal((await call(
+    env,
+    `/api/app/family/household/calendar?${householdQuery}`
+  )).response.status, 401);
+  assert.equal((await call(
+    env,
+    `/api/app/family/households?family_id=${family.family_id}&page=0`,
+    {token: contributor.token}
+  )).response.status, 400);
+  assert.equal((await call(
+    env,
+    `/api/app/family/household?${householdQuery}&subject=another-account`,
+    {token: contributor.token}
+  )).response.status, 404);
   assert.equal((await call(env, '/api/app/family/archive', {
     method: 'POST',
     token: contributor.token,
@@ -987,6 +1238,134 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       note: 'Would require file bytes.'
     }
   })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/media', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/media/item', {token: contributor.token})).response.status, 400);
+  const emptyMedia = await call(env, `/api/app/family/media?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(emptyMedia.response.status, 200);
+  assert.equal(emptyMedia.payload.state, 'empty');
+  const photoMedia = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-media-photo',
+      family_id: family.family_id,
+      media_kind: 'PHOTO',
+      title: 'HTTP photograph caption',
+      note: 'Metadata only. No file is uploaded.'
+    }
+  });
+  assert.equal(photoMedia.response.status, 201);
+  assert.equal(photoMedia.payload.media_kind, 'PHOTO');
+  assert.equal(photoMedia.payload.file_uploaded, false);
+  assert.equal(photoMedia.payload.live_storage, false);
+  assert.equal('object_key' in photoMedia.payload, false);
+  assert.equal((await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-media-bytes',
+      family_id: family.family_id,
+      media_kind: 'PHOTO',
+      title: 'HTTP photo bytes',
+      note: 'Would require file bytes.',
+      file: 'binary'
+    }
+  })).response.status, 400);
+  const youtubeMedia = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-media-youtube',
+      family_id: family.family_id,
+      media_kind: 'YOUTUBE_UNLISTED',
+      title: 'HTTP unlisted film',
+      note: 'Private or unlisted id only.',
+      youtube_video_id: 'UnlstVid_01'
+    }
+  });
+  assert.equal(youtubeMedia.response.status, 201);
+  assert.equal(youtubeMedia.payload.youtube_video_id, 'UnlstVid_01');
+  assert.equal(youtubeMedia.payload.listing_status, 'UNLISTED');
+  assert.equal(youtubeMedia.payload.embed_src, 'https://www.youtube-nocookie.com/embed/UnlstVid_01');
+  const youtubeDetail = await call(
+    env,
+    `/api/app/family/media/item?media_id=${youtubeMedia.payload.media_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(youtubeDetail.response.status, 200);
+  assert.equal(youtubeDetail.payload.title, 'HTTP unlisted film');
+  assert.equal((await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-media-public',
+      family_id: family.family_id,
+      media_kind: 'YOUTUBE_UNLISTED',
+      title: 'HTTP public film',
+      note: 'Refused',
+      youtube_video_id: 'UnlstVid_02',
+      listing_status: 'PUBLIC'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-media-hebrew',
+      family_id: family.family_id,
+      media_kind: 'PHOTO',
+      title: 'HTTP hebrew media',
+      note: 'Refused',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/media/item?media_id=fam-media-missing-item-00000001', {
+    token: contributor.token
+  })).response.status, 404);
+  const emptyOccasions = await call(env, `/api/app/family/occasions?family_id=${family.family_id}`, {
+    token: contributor.token
+  });
+  assert.equal(emptyOccasions.response.status, 200);
+  assert.equal(emptyOccasions.payload.state, 'empty');
+  const birthday = await call(env, '/api/app/family/occasions', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-occ-bday',
+      family_id: family.family_id,
+      person_id: person.payload.person_id,
+      occasion_kind: 'BIRTHDAY',
+      occurs_on: '2026-04-12'
+    }
+  });
+  assert.equal(birthday.response.status, 201);
+  assert.equal(birthday.payload.occasion_kind, 'BIRTHDAY');
+  assert.equal(birthday.payload.channel, 'IN_APP');
+  assert.equal(birthday.payload.live_email_sent, false);
+  assert.equal(birthday.payload.live_push_sent, false);
+  const birthdayDetail = await call(
+    env,
+    `/api/app/family/occasions/item?notice_id=${birthday.payload.notice_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(birthdayDetail.response.status, 200);
+  assert.equal(birthdayDetail.payload.occurs_on, '2026-04-12');
+  assert.equal((await call(env, '/api/app/family/occasions', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-occ-email',
+      family_id: family.family_id,
+      person_id: person.payload.person_id,
+      occasion_kind: 'ANNIVERSARY',
+      occurs_on: '2026-06-01',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/occasions', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/occasions/item', {token: contributor.token})).response.status, 400);
   const emptyMemorials = await call(env, `/api/app/family/memorials?family_id=${family.family_id}`, {
     token: contributor.token
   });
@@ -3047,7 +3426,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(vacantContractor.payload.state, 'empty');
   assert.equal(vacantContractor.payload.kyc_live, false);
   assert.equal(vacantContractor.payload.payments_enabled, false);
-  assert.equal(vacantContractor.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(vacantContractor.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal((await call(env, '/api/app/contractor/applications', {token: contributor.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/contractor/applications', {
     method: 'POST',
@@ -3083,7 +3462,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(contractorApplied.payload.status, 'APPLIED');
   assert.equal(contractorApplied.payload.kyc_live, false);
   assert.equal(contractorApplied.payload.payments_enabled, false);
-  assert.equal(contractorApplied.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(contractorApplied.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal(contractorApplied.payload.self, true);
   assert.equal('account_subject' in contractorApplied.payload, false);
   assert.equal(contractorApplied.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
@@ -3154,7 +3533,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(vacantStorefronts.payload.published, false);
   assert.equal(vacantStorefronts.payload.kyc_live, false);
   assert.equal(vacantStorefronts.payload.payments_enabled, false);
-  assert.equal(vacantStorefronts.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(vacantStorefronts.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal((await call(env, '/api/app/contractor/storefronts', {token: contributor.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/contractor/storefronts', {
     method: 'POST',
@@ -3192,7 +3571,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(contractorStorefront.payload.published, false);
   assert.equal(contractorStorefront.payload.kyc_live, false);
   assert.equal(contractorStorefront.payload.payments_enabled, false);
-  assert.equal(contractorStorefront.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(contractorStorefront.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal(contractorStorefront.payload.self, true);
   assert.equal('account_subject' in contractorStorefront.payload, false);
   assert.equal(contractorStorefront.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
@@ -3252,7 +3631,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(vacantListings.payload.price_set, false);
   assert.equal(vacantListings.payload.kyc_live, false);
   assert.equal(vacantListings.payload.payments_enabled, false);
-  assert.equal(vacantListings.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(vacantListings.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal((await call(env, '/api/app/contractor/listings', {token: contributor.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/contractor/listings', {
     method: 'POST',
@@ -3304,7 +3683,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(contractorListing.payload.file_uploaded, false);
   assert.equal(contractorListing.payload.kyc_live, false);
   assert.equal(contractorListing.payload.payments_enabled, false);
-  assert.equal(contractorListing.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(contractorListing.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal(contractorListing.payload.self, true);
   assert.equal('price' in contractorListing.payload, false);
   assert.equal('object_key' in contractorListing.payload, false);
@@ -3365,7 +3744,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(vacantCustomizations.payload.price_set, false);
   assert.equal(vacantCustomizations.payload.kyc_live, false);
   assert.equal(vacantCustomizations.payload.payments_enabled, false);
-  assert.equal(vacantCustomizations.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(vacantCustomizations.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal((await call(env, '/api/app/contractor/customizations', {token: contributor.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/contractor/customizations', {
     method: 'POST',
@@ -3415,7 +3794,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(contractorCustomization.payload.file_uploaded, false);
   assert.equal(contractorCustomization.payload.kyc_live, false);
   assert.equal(contractorCustomization.payload.payments_enabled, false);
-  assert.equal(contractorCustomization.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(contractorCustomization.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal(contractorCustomization.payload.self, true);
   assert.equal('price' in contractorCustomization.payload, false);
   assert.equal('object_key' in contractorCustomization.payload, false);
@@ -3474,7 +3853,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(vacantAvailability.payload.price_set, false);
   assert.equal(vacantAvailability.payload.kyc_live, false);
   assert.equal(vacantAvailability.payload.payments_enabled, false);
-  assert.equal(vacantAvailability.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(vacantAvailability.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal((await call(env, '/api/app/contractor/availabilities', {token: contributor.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/contractor/availabilities', {
     method: 'POST',
@@ -3523,7 +3902,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(contractorAvailability.payload.price_set, false);
   assert.equal(contractorAvailability.payload.kyc_live, false);
   assert.equal(contractorAvailability.payload.payments_enabled, false);
-  assert.equal(contractorAvailability.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(contractorAvailability.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal(contractorAvailability.payload.self, true);
   assert.equal('price' in contractorAvailability.payload, false);
   assert.equal(contractorAvailability.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
@@ -3604,8 +3983,8 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(catalog.payload.price_set, false);
   assert.equal(catalog.payload.kyc_live, false);
   assert.equal(catalog.payload.payments_enabled, false);
-  assert.equal(catalog.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
-  assert.equal(catalog.payload.buyer_protections, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(catalog.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
+  assert.equal(catalog.payload.buyer_protections, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal('account_subject' in catalog.payload.items[0], false);
   assert.equal('account_subject' in catalog.payload.items[0].seller, false);
   assert.equal((await call(env, '/api/app/contractor/catalog', {token: contributor.token})).response.status, 403);
@@ -3630,7 +4009,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(seller.payload.display_name, 'HTTP Artist Studio');
   assert.equal(seller.payload.seller_type, 'ARTIST');
   assert.equal('account_subject' in seller.payload, false);
-  assert.equal(seller.payload.buyer_protections, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(seller.payload.buyer_protections, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   const artists = await call(env, '/api/app/contractor/artists?q=Artist%20Studio', {token: buyer.token});
   assert.equal(artists.response.status, 200);
   assert.equal(artists.payload.state, 'ready');
@@ -3654,9 +4033,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal((await call(env, '/api/app/contractor/seller?storefront_id=ctr-sft-missing-storefront-00002', {token: buyer.token})).response.status, 404);
   const protections = await call(env, '/api/app/contractor/protections', {token: buyer.token});
   assert.equal(protections.response.status, 200);
-  assert.equal(protections.payload.buyer_protections, 'COUNSEL_COPY_PLACEHOLDER');
-  assert.equal(protections.payload.customer_service, 'COUNSEL_COPY_PLACEHOLDER');
-  assert.equal(protections.payload.counsel_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(protections.payload.buyer_protections, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
+  assert.equal(protections.payload.customer_service, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
+  assert.equal(protections.payload.counsel_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal(protections.payload.kyc_live, false);
   assert.equal(protections.payload.payments_enabled, false);
   assert.equal(protections.payload.live, false);
@@ -4187,7 +4566,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(vacantReports.payload.state, 'empty');
   assert.equal(vacantReports.payload.emergency_response, false);
   assert.equal(vacantReports.payload.ai_triage, false);
-  assert.equal(vacantReports.payload.emergency_notice, 'EMERGENCY_NOTICE_PLACEHOLDER');
+  assert.equal(vacantReports.payload.emergency_notice, 'If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.');
   const report = await call(env, '/api/app/safeguarding/reports', {
     method: 'POST',
     token: buyer.token,
@@ -4322,7 +4701,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(resource.response.status, 201);
-  assert.equal(resource.payload.legal_copy, 'COUNSEL_COPY_PLACEHOLDER');
+  assert.equal(resource.payload.legal_copy, 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.');
   assert.equal('content_hash' in resource.payload, false);
   const resourceDetail = await call(
     env,
@@ -12101,7 +12480,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       display_name: 'Buyer office',
       contact_channel: 'IN_APP parish office',
       verified: true,
-      nonemergency_warning: 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+      nonemergency_warning: 'This is not emergency dispatch. If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.'
     }
   })).response.status, 403);
   const evangelContactHttp = await call(env, '/api/app/evangelization/contacts', {
@@ -12113,7 +12492,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       display_name: 'Parish office',
       contact_channel: 'IN_APP parish office',
       verified: true,
-      nonemergency_warning: 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+      nonemergency_warning: 'This is not emergency dispatch. If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.'
     }
   });
   assert.equal(evangelContactHttp.response.status, 201);
@@ -12127,7 +12506,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       display_name: 'Parish office',
       contact_channel: 'IN_APP parish office',
       verified: true,
-      nonemergency_warning: 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+      nonemergency_warning: 'This is not emergency dispatch. If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.'
     }
   });
   assert.equal(evangelContactReplay.response.status, 200);
@@ -12135,7 +12514,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     env,
     `/api/app/evangelization/contact?contact_id=${evangelContactHttp.payload.contact_id}`,
     {token: buyer.token}
-  )).payload.nonemergency_warning, 'This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER');
+  )).payload.nonemergency_warning, 'This is not emergency dispatch. If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.');
   assert.equal('nonemergency_warning' in (await call(env, '/api/app/evangelization/contacts', {token: buyer.token})).payload.items[0], false);
   assert.equal((await call(env, '/api/app/evangelization/referrals', {
     method: 'POST',
@@ -12421,7 +12800,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       consented_summary: 'I would like to learn more.',
       consent_given: true,
       promise_made: true,
-      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.'
     }
   })).response.status, 400);
   const vocationInquiryHttp = await call(env, '/api/app/vocation-resources/inquiries', {
@@ -12432,7 +12811,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       director_id: vocationDirectorHttp.payload.director_id,
       consented_summary: 'I would like to learn more.',
       consent_given: true,
-      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.'
     }
   });
   assert.equal(vocationInquiryHttp.response.status, 201);
@@ -12445,7 +12824,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       director_id: vocationDirectorHttp.payload.director_id,
       consented_summary: 'I would like to learn more.',
       consent_given: true,
-      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.'
     }
   });
   assert.equal(vocationInquiryReplay.response.status, 200);
@@ -12551,7 +12930,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       director_id: vocationDirectorHttp.payload.director_id,
       consented_summary: 'Extra query is refused.',
       consent_given: true,
-      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+      safeguarding_note: 'Adult inquiry only. This is not emergency dispatch. If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.'
     }
   })).response.status, 404);
   const vacantAdorationHttp = await call(env, '/api/app/adoration-scheduler/schedules', {token: buyer.token});
@@ -12862,7 +13241,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       category_label: 'Plumbing',
       description_text: 'Visible drip near valve',
       urgency_label: 'High',
-      safety_notice: 'Human triage required. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+      safety_notice: 'Human triage required. This is not emergency dispatch. If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.'
     }
   });
   assert.equal(facilitiesReportHttp.response.status, 201);
@@ -12880,7 +13259,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       category_label: 'Plumbing',
       description_text: 'Visible drip near valve',
       urgency_label: 'High',
-      safety_notice: 'Human triage required. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER'
+      safety_notice: 'Human triage required. This is not emergency dispatch. If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.'
     }
   });
   assert.equal(facilitiesReportReplay.response.status, 200);

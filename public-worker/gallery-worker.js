@@ -562,6 +562,10 @@ function publicRoute(pathname, method) {
       '/api/app/family/proposal': ['GET'],
       '/api/app/family/archive': ['GET', 'POST'],
       '/api/app/family/archive/record': ['GET'],
+      '/api/app/family/media': ['GET', 'POST'],
+      '/api/app/family/media/item': ['GET'],
+      '/api/app/family/occasions': ['GET', 'POST'],
+      '/api/app/family/occasions/item': ['GET'],
       '/api/app/family/memorials': ['GET'],
       '/api/app/family/memorial': ['GET'],
       '/api/app/family/timelines': ['GET'],
@@ -1983,7 +1987,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     ].includes(url.pathname)) {
     return null;
   }
-  if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum', '/api/app/family/reunions', '/api/app/family/proposals', '/api/app/family/archive', '/api/app/family/memorials', '/api/app/family/timelines', '/api/app/family/ballots'].includes(url.pathname)) {
+  if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum', '/api/app/family/reunions', '/api/app/family/proposals', '/api/app/family/archive', '/api/app/family/media', '/api/app/family/occasions', '/api/app/family/memorials', '/api/app/family/timelines', '/api/app/family/ballots'].includes(url.pathname)) {
     const familyId = params.get('family_id');
     if (!familyId || params.getAll('family_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
@@ -4467,6 +4471,18 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!recordId || params.getAll('record_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(recordId)) return null;
     return `?record_id=${encodeURIComponent(recordId)}`;
+  }
+  if (url.pathname === '/api/app/family/media/item') {
+    const mediaId = params.get('media_id');
+    if (!mediaId || params.getAll('media_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(mediaId)) return null;
+    return `?media_id=${encodeURIComponent(mediaId)}`;
+  }
+  if (url.pathname === '/api/app/family/occasions/item') {
+    const noticeId = params.get('notice_id');
+    if (!noticeId || params.getAll('notice_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(noticeId)) return null;
+    return `?notice_id=${encodeURIComponent(noticeId)}`;
   }
   if (url.pathname === '/api/app/family/proposal') {
     const proposalId = params.get('proposal_id');

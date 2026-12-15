@@ -454,6 +454,17 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /expense-result/);
   assert.match(family, /proposal-result/);
   assert.match(family, /archive-result/);
+  assert.match(family, /media-form/);
+  assert.match(family, /media-list/);
+  assert.match(family, /media-result/);
+  assert.match(family, /\/api\/app\/family\/media/);
+  assert.match(family, /\/api\/app\/family\/media\/item/);
+  assert.match(family, /YOUTUBE_UNLISTED/);
+  assert.match(family, /occasion-form/);
+  assert.match(family, /occasion-list/);
+  assert.match(family, /occasion-result/);
+  assert.match(family, /\/api\/app\/family\/occasions/);
+  assert.match(family, /Live email is off/);
   assert.match(family, /memorial-result/);
   assert.match(family, /memorial-list/);
   assert.match(family, /value="DECEASED"/);
@@ -3884,6 +3895,49 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(archivePost.status, 200);
+  const mediaList = await proxyPublicRequest(
+    request('/api/app/family/media?family_id=family-space-000000000001'),
+    env
+  );
+  assert.equal(mediaList.status, 200);
+  assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const mediaItem = await proxyPublicRequest(
+    request('/api/app/family/media/item?media_id=fam-media-item-000000000001'),
+    env
+  );
+  assert.equal(mediaItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?media_id=fam-media-item-000000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/media?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/media?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const mediaPost = await proxyPublicRequest(request('/api/app/family/media', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(mediaPost.status, 200);
+  const occasionList = await proxyPublicRequest(
+    request('/api/app/family/occasions?family_id=family-space-000000000001'),
+    env
+  );
+  assert.equal(occasionList.status, 200);
+  assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const occasionItem = await proxyPublicRequest(
+    request('/api/app/family/occasions/item?notice_id=fam-occ-notice-00000000001'),
+    env
+  );
+  assert.equal(occasionItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?notice_id=fam-occ-notice-00000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/occasions?foo=1'), env)).status, 404);
+  const occasionPost = await proxyPublicRequest(request('/api/app/family/occasions', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(occasionPost.status, 200);
   const memorialList = await proxyPublicRequest(
     request('/api/app/family/memorials?family_id=family-space-000000000001'),
     env

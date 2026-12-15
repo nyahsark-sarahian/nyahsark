@@ -48,6 +48,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic staff order administration | `GET /api/admin/commerce/staff-orders`, `GET …/item`, `GET …/audit`, `POST …/fulfillment`, `POST …/export` | LOCAL_TESTED (0170) |
 | Catholic snapshot order confirmations | `GET /api/app/orders/confirmation`, `POST /api/admin/commerce/order-confirmations/snapshot`, `POST …/retry` | LOCAL_TESTED (0171) |
 | Catholic snapshot shipments | `GET /api/app/orders/shipment`, `POST /api/admin/commerce/order-shipments/snapshot` | LOCAL_TESTED (0172) |
+| FamilyTies media + occasion notices | `GET\|POST /api/app/family/media`, `GET /api/app/family/media/item`, `GET\|POST /api/app/family/occasions`, `GET /api/app/family/occasions/item` | LOCAL_TESTED (0173) |
 
 ### Rosary reminder delivery (0149)
 
@@ -171,6 +172,14 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - Owner `POST /api/admin/commerce/order-shipments/snapshot` body: `request_id`, `order_ref`, `carrier_code`, `tracking_reference` records a 0167 snapshot shipment
 - Invented tracking (`UNKNOWN`, `TBD`, zeros) → 400; Hebrew → 403; `live_carrier_tracking` / `carrier_api_called` true → 400
 - Member `GET /api/app/orders/shipment?order_ref=` returns masked tracking or `status:NONE`; other buyer → 404; extra query → 404; never invents a tracking number
+
+### FamilyTies media and in-app occasion notices (0173)
+
+- Member `POST /api/app/family/media` body: `request_id`, `family_id`, `media_kind` (`PHOTO`\|`VIDEO`\|`YOUTUBE_UNLISTED`\|`YOUTUBE_PRIVATE`), `title`, `note`, optional `person_id`, optional `youtube_video_id`/`youtube_url`
+- PHOTO/VIDEO: metadata only; `file`/`bytes`/`live_storage` → 400; `file_uploaded` and `live_storage` stay false
+- YouTube: 11-character id or watch/youtu.be/embed URL; `listing_status=PUBLIC` → 400; embed URL is `youtube-nocookie.com`; no live player, no file bytes
+- Member `POST /api/app/family/occasions` body: `request_id`, `family_id`, `person_id`, `occasion_kind` (`BIRTHDAY`\|`ANNIVERSARY`), `occurs_on`; channel is `IN_APP`; `live_email_sent`/`live_push_sent` true → 400
+- Hebrew `storefront_key` → 403; extra query on POST → 404; replay same `request_id` returns the original id
 
 ## Fixture package for Codex
 

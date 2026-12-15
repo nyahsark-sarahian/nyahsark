@@ -20,6 +20,12 @@ import {
 } from './family-reunion-expense-service.js';
 import {castFamilyBallotVote, openFamilyBallot, submitFamilyProposal} from './family-governance-service.js';
 import {createFamilyArchiveRecord} from './family-archive-service.js';
+import {
+  createFamilyMediaItem,
+  enqueueFamilyOccasionNotice,
+  listFamilyMediaItems,
+  listFamilyOccasionNotices
+} from './family-media-service.js';
 import {linkArtisanAssignmentAbility, listArtisanAssignments} from './artisan-assignment-service.js';
 import {createArtisanSubmission} from './artisan-submission-service.js';
 import {createArtisanTimeEntry} from './artisan-time-service.js';
@@ -1930,6 +1936,156 @@ export async function getMemberFamilyTimeline(database, principal, personId) {
     living_status: person.living_status,
     items
   };
+}
+
+function familyMediaPayload(row, space, principalSubject) {
+  return {
+    state: 'ready',
+    faith_inferred: false,
+    file_uploaded: false,
+    file_bytes_stored: false,
+    live_storage: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    media_id: row.media_id,
+    person_id: row.person_id || null,
+    media_kind: row.media_kind,
+    listing_status: row.listing_status,
+    title: row.title,
+    note: row.note,
+    youtube_video_id: row.youtube_video_id || null,
+    embed_src: row.embed_src || null,
+    recorded_at: Number(row.created_at),
+    self: row.uploaded_by_subject === principalSubject
+  };
+}
+
+export async function listMemberFamilyMedia(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const space = await getMemberFamilySpace(database, principal, familyId);
+  const listed = await listFamilyMediaItems(database, space.family_id, memberActor(principal));
+  const items = (listed.items || []).map((row) => familyMediaPayload(row, space, principal.subject));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    file_uploaded: false,
+    file_bytes_stored: false,
+    live_storage: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    items
+  };
+}
+
+export async function getMemberFamilyMedia(database, principal, mediaId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(mediaId, 'Family media');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const media = await listMemberFamilyMedia(database, principal, space.family_id);
+    const found = (media.items || []).find((item) => item.media_id === wanted);
+    if (!found) continue;
+    return found;
+  }
+  fail(404, 'Family media not found');
+}
+
+export async function createMemberFamilyMedia(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const created = await createFamilyMediaItem(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    personId: input?.personId || null,
+    mediaKind: input?.mediaKind,
+    title: titleValue(input?.title),
+    note: bodyValue(input?.note, 'Note', 400),
+    youtubeVideoId: input?.youtubeVideoId || input?.youtubeUrl,
+    listingStatus: input?.listingStatus,
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    file: input?.file,
+    bytes: input?.bytes,
+    liveStorage: input?.liveStorage
+  }, memberActor(principal));
+  const detail = await getMemberFamilyMedia(database, principal, created.media_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+function familyOccasionPayload(row, space, principalSubject, personName) {
+  return {
+    state: 'ready',
+    faith_inferred: false,
+    live_email_sent: false,
+    live_push_sent: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    notice_id: row.notice_id,
+    person_id: row.person_id,
+    person_name: personName || null,
+    occasion_kind: row.occasion_kind,
+    occurs_on: row.occurs_on,
+    channel: row.channel,
+    status: row.status,
+    recorded_at: Number(row.created_at),
+    self: row.created_by_subject === principalSubject
+  };
+}
+
+export async function listMemberFamilyOccasionNotices(database, principal, familyId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const space = await getMemberFamilySpace(database, principal, familyId);
+  const listed = await listFamilyOccasionNotices(database, space.family_id, memberActor(principal));
+  const tree = await getMemberFamilyTree(database, principal, space.family_id);
+  const names = new Map((tree.people || []).map((person) => [person.person_id, person.display_name]));
+  const items = (listed.items || []).map((row) => (
+    familyOccasionPayload(row, space, principal.subject, names.get(row.person_id))
+  ));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    faith_inferred: false,
+    live_email_sent: false,
+    live_push_sent: false,
+    family_id: space.family_id,
+    family_name: space.display_name,
+    items
+  };
+}
+
+export async function getMemberFamilyOccasionNotice(database, principal, noticeId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const wanted = idValue(noticeId, 'Family occasion');
+  const listed = await listMemberFamily(database, principal);
+  for (const space of listed.items || []) {
+    const notices = await listMemberFamilyOccasionNotices(database, principal, space.family_id);
+    const found = (notices.items || []).find((item) => item.notice_id === wanted);
+    if (!found) continue;
+    return found;
+  }
+  fail(404, 'Family occasion not found');
+}
+
+export async function enqueueMemberFamilyOccasionNotice(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const created = await enqueueFamilyOccasionNotice(database, {
+    requestId: requestId(input?.requestId),
+    familyId: familyIdValue(input?.familyId),
+    personId: input?.personId,
+    occasionKind: input?.occasionKind,
+    occursOn: input?.occursOn,
+    channel: input?.channel,
+    liveEmailSent: input?.liveEmailSent,
+    livePushSent: input?.livePushSent,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+  const detail = await getMemberFamilyOccasionNotice(database, principal, created.notice_id);
+  return {...detail, idempotent: created.idempotent};
 }
 
 export async function createMemberFamilyTimelineEvent(database, principal, input) {

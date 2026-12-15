@@ -445,11 +445,13 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(listed.phase, 'success');
     assert.equal(listed.groups.length, 0);
     assert.match(listed.emptyLabel, /prayer group/i);
-    assert.ok(listed.openGroups.some((item) => item.public_slug === 'local-sandbox-circle'));
+    assert.ok(listed.openGroups.some((item) => item.public_slug === 'local-sandbox-circle' && item.group_kind === 'PARISH'));
     const joined = await shell.joinOpenGroup(listed.openGroups[0].group_id);
     assert.ok(joined.groups.some((item) => item.public_slug === 'local-sandbox-circle'));
     assert.equal(joined.route, 'group');
     assert.equal(joined.selectedGroup.public_slug, 'local-sandbox-circle');
+    assert.equal(joined.selectedGroup.role, 'MEMBER');
+    assert.equal(joined.selectedGroup.membership_status, 'ACTIVE');
     assert.equal(joined.hardware.available, false);
     const openedGroup = await shell.openGroup(joined.selectedGroup.group_id);
     assert.equal(openedGroup.route, 'group');
@@ -472,6 +474,8 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(created.phase, 'success');
     assert.equal(created.route, 'group');
     assert.equal(created.selectedGroup.group_kind, 'PRIVATE');
+    assert.equal(created.selectedGroup.role, 'OWNER');
+    assert.equal(created.selectedGroup.membership_status, 'ACTIVE');
     const invited = await shell.inviteToGroup(created.selectedGroup.group_id);
     assert.equal(invited.groupInvites.length >= 1, true);
     const reopenedGroup = await shell.openGroup(created.selectedGroup.group_id);

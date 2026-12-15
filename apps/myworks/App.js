@@ -317,7 +317,7 @@ export default function App() {
               <Card
                 key={church.church_id}
                 title={church.display_name}
-                meta={`${church.city}, ${church.region} · ${church.source_label}`}
+                meta={`${church.city}, ${church.region}${church.country_code ? ` · ${church.country_code}` : ''} · ${church.source_label}`}
                 onPress={() => run(() => shell.openChurch(church.public_slug))}
                 accessibilityHint="Open participating church"
               />
@@ -330,7 +330,10 @@ export default function App() {
           <>
             <Body>{view.selectedChurch?.display_name}</Body>
             <Muted>{view.status}</Muted>
-            <Card title={view.selectedChurch?.city} meta={view.selectedChurch?.source_label} />
+            <Card
+              title={view.selectedChurch?.display_name || view.selectedChurch?.city || 'Church'}
+              meta={`${view.selectedChurch?.city || ''}${view.selectedChurch?.region ? `, ${view.selectedChurch.region}` : ''}${view.selectedChurch?.country_code ? ` · ${view.selectedChurch.country_code}` : ''}${view.selectedChurch?.directory_status ? ` · ${view.selectedChurch.directory_status}` : ''} · ${view.selectedChurch?.source_label || ''}`}
+            />
             {view.selectedChurch?.public_slug ? (
               <PrimaryButton
                 label="Reload church"

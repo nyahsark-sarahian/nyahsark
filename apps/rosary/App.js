@@ -267,7 +267,7 @@ export default function App() {
               <Card
                 key={group.group_id}
                 title={group.display_name}
-                meta="Parish group · tap to join"
+                meta={`${group.group_kind || 'PARISH'} · tap to join`}
                 onPress={() => run(() => shell.joinOpenGroup(group.group_id))}
                 accessibilityHint="Join parish prayer group"
               />
@@ -301,7 +301,7 @@ export default function App() {
             <Muted>{view.status}</Muted>
             <Card
               title={view.selectedGroup?.display_name || 'Prayer group'}
-              meta={`${view.selectedGroup?.group_kind || 'PRIVATE'} · hardware: false`}
+              meta={`${view.selectedGroup?.group_kind || 'PRIVATE'}${view.selectedGroup?.role ? ` · ${view.selectedGroup.role}` : ''}${view.selectedGroup?.membership_status ? ` · ${view.selectedGroup.membership_status}` : ''} · hardware: false`}
             />
             {view.selectedGroup?.group_id ? (
               <PrimaryButton

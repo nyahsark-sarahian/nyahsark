@@ -817,6 +817,10 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(plan.selectedPlan.charged, false);
     assert.equal(plan.selectedPlan.scheduled_charge_enabled, false);
     assert.equal(plan.selectedPlan.payment_attempted, false);
+    assert.equal(plan.selectedPlan.next_due_date, '2026-12-01');
+    assert.equal(plan.selectedPlan.month_day, 1);
+    assert.equal(plan.plans[0].next_due_date, '2026-12-01');
+    assert.equal(plan.plans[0].month_day, 1);
     assert.equal(plan.plans[0].charged, false);
     assert.equal(plan.plans[0].scheduled_charge_enabled, false);
     assert.equal(plan.plans[0].payment_attempted, false);

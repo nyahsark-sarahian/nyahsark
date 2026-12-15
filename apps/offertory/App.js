@@ -568,7 +568,7 @@ export default function App() {
               <Card
                 key={plan.plan_id}
                 title={`${plan.cadence} · ${(plan.amount_cents / 100).toFixed(2)}`}
-                meta={`${plan.status} · last payment: ${plan.last_payment_status || 'none'} · extra charged: false · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))}`}
+                meta={`${plan.status}${plan.next_due_date ? ` · due ${plan.next_due_date}` : ''}${plan.month_day == null ? '' : ` · day ${plan.month_day}`}${plan.weekday == null ? '' : ` · weekday ${plan.weekday}`} · last payment: ${plan.last_payment_status || 'none'} · extra charged: false · scheduled charge: ${String(Boolean(plan.scheduled_charge_enabled))}`}
                 onPress={() => run(() => shell.openPlan(plan.plan_id))}
                 accessibilityHint="Open uncharged plan"
               />
@@ -601,7 +601,7 @@ export default function App() {
             {view.selectedPlan ? (
               <Card
                 title={`${view.selectedPlan.cadence} · ${(view.selectedPlan.amount_cents / 100).toFixed(2)}`}
-                meta={`${view.selectedPlan.status} · timezone ${view.selectedPlan.timezone || 'America/New_York'} · last payment: ${view.selectedPlan.last_payment_status || 'none'} · extra charged: false · scheduled charge: ${String(Boolean(view.selectedPlan.scheduled_charge_enabled))} · charged: false`}
+                meta={`${view.selectedPlan.status}${view.selectedPlan.next_due_date ? ` · due ${view.selectedPlan.next_due_date}` : ''}${view.selectedPlan.month_day == null ? '' : ` · day ${view.selectedPlan.month_day}`}${view.selectedPlan.weekday == null ? '' : ` · weekday ${view.selectedPlan.weekday}`} · timezone ${view.selectedPlan.timezone || 'America/New_York'} · last payment: ${view.selectedPlan.last_payment_status || 'none'} · extra charged: false · scheduled charge: ${String(Boolean(view.selectedPlan.scheduled_charge_enabled))} · charged: false`}
               />
             ) : null}
             {view.selectedPlan?.plan_id ? (

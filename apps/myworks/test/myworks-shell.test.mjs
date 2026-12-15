@@ -281,10 +281,16 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(refreshed.dispatch, false);
     const churches = await shell.openChurches();
     assert.equal(churches.phase, 'success');
-    assert.ok(churches.churches.some((item) => item.public_slug === 'local-sandbox-church'));
+    const sandboxChurch = churches.churches.find((item) => item.public_slug === 'local-sandbox-church');
+    assert.equal(sandboxChurch.city, 'Brooklyn');
+    assert.equal(sandboxChurch.region, 'NY');
+    assert.equal(sandboxChurch.country_code, 'US');
     const church = await shell.openChurch('local-sandbox-church');
     assert.equal(church.route, 'church');
     assert.equal(church.selectedChurch.public_slug, 'local-sandbox-church');
+    assert.equal(church.selectedChurch.city, 'Brooklyn');
+    assert.equal(church.selectedChurch.region, 'NY');
+    assert.equal(church.selectedChurch.country_code, 'US');
     assert.equal(church.selectedChurch.directory_status, 'DIRECTORY_VERIFIED');
     const fromChurch = shell.openRequestFromChurch();
     assert.equal(fromChurch.route, 'request');

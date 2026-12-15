@@ -374,6 +374,10 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(openedCapability.selectedCapability.capability_id, lightingOff.capability_id);
     assert.equal(openedCapability.selectedCapability.hardware, false);
     assert.equal(openedCapability.selectedCapability.illuminated, false);
+    assert.equal(lightingOff.model_code, 'sandbox-bead');
+    assert.equal(lightingOff.offline_prayer_supported, true);
+    assert.equal(openedCapability.selectedCapability.model_code, 'sandbox-bead');
+    assert.equal(openedCapability.selectedCapability.offline_prayer_supported, true);
     const emptyCapability = await shell.openCapability('');
     assert.equal(emptyCapability.route, 'capability');
     assert.equal(emptyCapability.phase, 'empty');
@@ -396,6 +400,8 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(openedDevice.phase, 'success');
     assert.equal(openedDevice.selectedDevice.hardware_claim_verified, false);
     assert.equal(openedDevice.selectedDevice.lighting, false);
+    assert.equal(openedDevice.selectedDevice.model_code, 'sandbox-bead');
+    assert.equal(paired.devices[0].model_code, 'sandbox-bead');
     const diagnostic = await shell.openDeviceDiagnostic(paired.selectedDevice.device_id);
     assert.equal(diagnostic.route, 'device-notice');
     assert.equal(diagnostic.selectedDeviceNotice.live_email, false);

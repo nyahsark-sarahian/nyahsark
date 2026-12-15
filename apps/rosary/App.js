@@ -475,7 +475,7 @@ export default function App() {
               <Card
                 key={item.device_id}
                 title={item.display_name || item.public_label || item.device_id}
-                meta={`Paired: ${String(Boolean(item.paired))} · hardware claims: refused`}
+                meta={`Paired: ${String(Boolean(item.paired))}${item.model_code ? ` · ${item.model_code}` : ''} · hardware claims: refused`}
                 onPress={() => run(() => shell.openDevice(item.device_id))}
                 accessibilityHint="Open recorded lighting-off device"
               />
@@ -495,7 +495,7 @@ export default function App() {
               <Card
                 key={item.capability_id}
                 title={item.display_name || item.model_code}
-                meta={`Pairing: ${String(Boolean(item.pairing_supported))} · lighting: ${String(Boolean(item.lighting_supported))} · illuminated: ${String(Boolean(item.illuminated))}`}
+                meta={`${item.model_code || ''} · Pairing: ${String(Boolean(item.pairing_supported))} · lighting: ${String(Boolean(item.lighting_supported))} · offline prayer: ${String(Boolean(item.offline_prayer_supported))} · illuminated: ${String(Boolean(item.illuminated))}`}
                 onPress={() => run(() => shell.openCapability(item.capability_id))}
                 accessibilityHint="Open recorded capability"
               />
@@ -512,7 +512,7 @@ export default function App() {
             {view.selectedCapability ? (
               <Card
                 title={view.selectedCapability.display_name || view.selectedCapability.model_code}
-                meta={`Pairing: ${String(Boolean(view.selectedCapability.pairing_supported))} · lighting: ${String(Boolean(view.selectedCapability.lighting_supported))} · illuminated: false · hardware: false`}
+                meta={`${view.selectedCapability.model_code || ''} · Pairing: ${String(Boolean(view.selectedCapability.pairing_supported))} · lighting: ${String(Boolean(view.selectedCapability.lighting_supported))} · offline prayer: ${String(Boolean(view.selectedCapability.offline_prayer_supported))} · illuminated: ${String(Boolean(view.selectedCapability.illuminated))} · hardware: false`}
               />
             ) : null}
             {view.selectedCapability?.capability_id ? (
@@ -549,7 +549,7 @@ export default function App() {
             {view.selectedDevice ? (
               <Card
                 title={view.selectedDevice.display_name || view.selectedDevice.public_label || view.selectedDevice.device_id}
-                meta={`Status: ${view.selectedDevice.connection_status || 'UNKNOWN'} · paired: ${String(Boolean(view.selectedDevice.paired))} · lighting: false · hardware claims: refused`}
+                meta={`Status: ${view.selectedDevice.connection_status || 'UNKNOWN'}${view.selectedDevice.model_code ? ` · ${view.selectedDevice.model_code}` : ''} · paired: ${String(Boolean(view.selectedDevice.paired))} · lighting: false · hardware claims: refused`}
               />
             ) : null}
             {(view.deviceNotices || []).map((item) => (

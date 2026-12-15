@@ -460,15 +460,17 @@ export async function createLocalNativeApi() {
   const myworksSettingsStore = new Map();
   const myworksEventSubscribeStore = new Map();
   const rosaryInviteStore = new Map();
+  const rosarySettingsStore = new Map();
   const offertoryPostSubscribeStore = new Map();
+  const offertoryEarmarkStore = new Map();
 
   async function handle(request) {
     const url = new URL(request.url);
     try {
       if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
-      const offertory = await handleOffertory(DB, request, url, {offertoryPostSubscribeStore});
+      const offertory = await handleOffertory(DB, request, url, {offertoryPostSubscribeStore, offertoryEarmarkStore});
       if (offertory) return offertory;
-      const rosary = await handleRosary(DB, request, url, {rosaryInviteStore});
+      const rosary = await handleRosary(DB, request, url, {rosaryInviteStore, rosarySettingsStore});
       if (rosary) return rosary;
       const myworks = await handleMyWorks(DB, request, url, {
         myworksSettingsStore,
@@ -637,7 +639,16 @@ function overlayQuestion(row) {
   };
 }
 
-async function rosarySettingsBundle(database, actor) {
+function withDailySetAside(payload, actor, year, store) {
+  const saved = store?.get(`${actor.subject}:${Number(year)}`) || {};
+  return {
+    ...payload,
+    daily_set_aside_cents: Number.isInteger(saved.daily_set_aside_cents) ? saved.daily_set_aside_cents : 0,
+    money_held: false
+  };
+}
+
+async function rosarySettingsBundle(database, actor, overlay = {}) {
   const account = await getRosaryAccount(database, actor.subject);
   const reminders = await getRosaryReminderPreferences(database, account.account_id);
   return {
@@ -651,6 +662,9 @@ async function rosarySettingsBundle(database, actor) {
       channel: reminders.channel || 'NONE',
       enabled: false
     },
+    large_text: overlay.large_text === true,
+    high_contrast: overlay.high_contrast === true,
+    reduce_motion: overlay.reduce_motion === true,
     live_email: false,
     delivery_guaranteed: false,
     hardware: false,
@@ -845,6 +859,7 @@ async function handleOffertory(DB, request, url, stores = {}) {
       payment_attempted: false,
       email_sent: false,
       live_email: false,
+      money_held: false,
       fee_cents: 0,
       fee_covered: false,
       gross_cents: Number(payload.amount_cents || 0),
@@ -924,9 +939,12 @@ async function handleOffertory(DB, request, url, stores = {}) {
     const actor = memberActor(request);
     const year = Number(url.searchParams.get('year') || 2026);
     try {
-      return json(await getOffertoryGivingBudget(DB, actor.subject, year, actor), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+      const payload = await getOffertoryGivingBudget(DB, actor.subject, year, actor);
+      return json(withDailySetAside(payload, actor, year, stores.offertoryEarmarkStore), 200, {'X-Offertory-Scope': 'CATHOLIC'});
     } catch (error) {
-      if (error.status === 404) return json({empty: true, charged: false, budget_year: year, items: []}, 200);
+      if (error.status === 404) {
+        return json(withDailySetAside({empty: true, charged: false, budget_year: year, items: []}, actor, year, stores.offertoryEarmarkStore), 200);
+      }
       throw error;
     }
   }
@@ -938,17 +956,41 @@ async function handleOffertory(DB, request, url, stores = {}) {
     ).bind(decodeURIComponent(budgetGet[1]), actor.subject).first();
     if (!row) throw new HttpError(404, 'Giving budget not found');
     const payload = await getOffertoryGivingBudget(DB, actor.subject, Number(row.budget_year), actor);
-    return json({...payload, charged: false}, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+    return json(withDailySetAside({...payload, charged: false}, actor, Number(row.budget_year), stores.offertoryEarmarkStore), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/budget') {
     const actor = memberActor(request);
     const body = await readObject(request);
-    return json(await setOffertoryGivingBudget(DB, {
+    const saved = await setOffertoryGivingBudget(DB, {
       requestId: body.request_id,
       budgetYear: body.budget_year,
       annualBudgetCents: body.annual_budget_cents,
       expectedVersion: body.expected_version
-    }, actor), 201, {'X-Offertory-Scope': 'CATHOLIC'});
+    }, actor);
+    return json(withDailySetAside(saved, actor, body.budget_year, stores.offertoryEarmarkStore), 201, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/offertory/budget/set-aside') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.money_held || body.charged || body.live_email) {
+      throw new HttpError(400, 'Daily set-aside cannot hold money or charge');
+    }
+    const year = Number(body.budget_year || 2026);
+    const cents = Number(body.daily_set_aside_cents);
+    if (!Number.isInteger(cents) || cents < 100) throw new HttpError(400, 'Daily set-aside must be at least $1.00');
+    stores.offertoryEarmarkStore?.set(`${actor.subject}:${year}`, {
+      daily_set_aside_cents: cents,
+      money_held: false
+    });
+    let payload = {empty: true, charged: false, budget_year: year, items: []};
+    try {
+      payload = await getOffertoryGivingBudget(DB, actor.subject, year, actor);
+    } catch (error) {
+      if (error.status !== 404) throw error;
+    }
+    return json(withDailySetAside({...payload, charged: false}, actor, year, stores.offertoryEarmarkStore), 200, {
+      'X-Offertory-Scope': 'CATHOLIC'
+    });
   }
   if (request.method === 'GET' && url.pathname === '/api/offertory/recurring-plans') {
     const actor = memberActor(request);
@@ -1402,12 +1444,15 @@ async function handleRosary(DB, request, url, stores = {}) {
   }
   if (request.method === 'GET' && url.pathname === '/api/rosary/settings') {
     const actor = memberActor(request);
-    return json(await rosarySettingsBundle(DB, actor));
+    return json(await rosarySettingsBundle(DB, actor, stores.rosarySettingsStore?.get(actor.subject) || {}));
   }
   if (request.method === 'POST' && url.pathname === '/api/rosary/settings') {
     const actor = memberActor(request);
     const body = await readObject(request);
     if (body.channel && body.channel !== 'NONE') throw new HttpError(400, 'Rosary app refuses live reminder channels');
+    if (body.preferred_language && body.preferred_language !== 'en') {
+      throw new HttpError(400, 'Hebrew and Yiddish stay unapproved until a later grant');
+    }
     const account = await getRosaryAccount(DB, actor.subject);
     await upsertRosaryReminderPreferences(DB, {
       requestId: body.request_id,
@@ -1420,7 +1465,13 @@ async function handleRosary(DB, request, url, stores = {}) {
       ...(Number.isInteger(body.quiet_hours_start) ? {quietHoursStart: body.quiet_hours_start} : {}),
       ...(Number.isInteger(body.quiet_hours_end) ? {quietHoursEnd: body.quiet_hours_end} : {})
     }, actor);
-    return json(await rosarySettingsBundle(DB, actor), 200);
+    stores.rosarySettingsStore?.set(actor.subject, {
+      large_text: body.large_text === true,
+      high_contrast: body.high_contrast === true,
+      reduce_motion: body.reduce_motion === true,
+      hebrew_yiddish_approved: false
+    });
+    return json(await rosarySettingsBundle(DB, actor, stores.rosarySettingsStore?.get(actor.subject) || {}), 200);
   }
   if (request.method === 'GET' && url.pathname === '/api/rosary/groups') {
     const actor = memberActor(request);
@@ -1572,6 +1623,34 @@ async function handleRosary(DB, request, url, stores = {}) {
       items: stores.rosaryInviteStore?.get(groupId) || [invite]
     }, 201);
   }
+  const inviteAct = /^\/api\/rosary\/groups\/([^/]+)\/invites\/([^/]+)\/(accept|decline)$/.exec(url.pathname);
+  if (request.method === 'POST' && inviteAct) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const groupId = decodeURIComponent(inviteAct[1]);
+    const inviteId = decodeURIComponent(inviteAct[2]);
+    const action = inviteAct[3];
+    const membership = await DB.prepare(
+      `SELECT status FROM rosary_group_memberships WHERE group_id=? AND account_id=?`
+    ).bind(groupId, account.account_id).first();
+    if (!membership || membership.status !== 'ACTIVE') {
+      throw new HttpError(404, 'Active prayer group membership was not found');
+    }
+    const items = stores.rosaryInviteStore?.get(groupId) || [];
+    const current = items.find((item) => item.invite_id === inviteId);
+    if (!current) throw new HttpError(404, 'In-app invite not found');
+    const updated = {
+      ...current,
+      status: action === 'accept' ? 'ACCEPTED' : 'DECLINED',
+      live_email: false,
+      hardware: false
+    };
+    stores.rosaryInviteStore?.set(groupId, items.map((item) => (item.invite_id === inviteId ? updated : item)));
+    return json({
+      ...updated,
+      items: stores.rosaryInviteStore?.get(groupId) || [updated]
+    });
+  }
   if (request.method === 'GET' && url.pathname === '/api/rosary/capabilities') {
     memberActor(request);
     const rows = await DB.prepare(
@@ -1721,6 +1800,24 @@ async function handleRosary(DB, request, url, stores = {}) {
       lighting: false,
       illuminated: false,
       created_at: Number(row.created_at)
+    });
+  }
+  const lightingCommand = /^\/api\/rosary\/devices\/([^/]+)\/lighting$/.exec(url.pathname);
+  if (request.method === 'POST' && lightingCommand) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const deviceId = decodeURIComponent(lightingCommand[1]);
+    const row = await DB.prepare(
+      `SELECT d.id,d.connection_status FROM rosary_devices d WHERE d.id=? AND d.account_id=?`
+    ).bind(deviceId, account.account_id).first();
+    if (!row) throw new HttpError(404, 'Recorded device not found');
+    return json({
+      device_id: row.id,
+      connection_status: row.connection_status,
+      lighting: false,
+      lighting_command_accepted: false,
+      hardware: false,
+      illuminated: false
     });
   }
   if (request.method === 'POST' && url.pathname === '/api/rosary/live-sessions') {
@@ -2533,9 +2630,11 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
       account_subject: actor.subject,
       language: saved.language || 'en',
       notification_channel: 'IN_APP_QUEUED',
+      large_text: saved.large_text === true,
       live_email: false,
       emergency: false,
       aid_promised: false,
+      hebrew_yiddish_approved: false,
       request_count: mine.items.length
     });
   }
@@ -2548,18 +2647,24 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
     if (body.notification_channel && body.notification_channel !== 'IN_APP_QUEUED') {
       throw new HttpError(400, 'Live email, emergency dispatch, and SENT delivery are refused.');
     }
+    if (body.language && body.language !== 'en') {
+      throw new HttpError(400, 'Hebrew and Yiddish stay unapproved until a later grant');
+    }
     parishPreferenceStore.set(actor.subject, {
       language: 'en',
-      notification_channel: 'IN_APP_QUEUED'
+      notification_channel: 'IN_APP_QUEUED',
+      large_text: body.large_text === true
     });
     const mine = await listMineAssistance(DB, actor.subject);
     return json({
       account_subject: actor.subject,
       language: 'en',
       notification_channel: 'IN_APP_QUEUED',
+      large_text: body.large_text === true,
       live_email: false,
       emergency: false,
       aid_promised: false,
+      hebrew_yiddish_approved: false,
       request_count: mine.items.length
     });
   }

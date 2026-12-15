@@ -117,6 +117,17 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
         })
       });
     },
+    saveDailySetAside({requestId, budgetYear, dailySetAsideCents}) {
+      return json('/api/offertory/budget/set-aside', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          budget_year: budgetYear,
+          daily_set_aside_cents: dailySetAsideCents,
+          money_held: false
+        })
+      });
+    },
     listRecurringPlans() {
       return json('/api/offertory/recurring-plans');
     },

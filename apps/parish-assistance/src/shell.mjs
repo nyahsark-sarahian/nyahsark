@@ -944,8 +944,8 @@ export function createParishAssistanceShell({session, client} = {}) {
     async saveSettings() {
       return run(async () => {
         route = 'settings';
-        const saved = await client.savePreferences({requestId: newRequestId('pas'), language: 'en'});
-        if (saved.live_email || saved.emergency || saved.aid_promised || saved.notification_channel !== 'IN_APP_QUEUED') {
+        const saved = await client.savePreferences({requestId: newRequestId('pas'), language: 'en', largeText: true});
+        if (saved.live_email || saved.emergency || saved.aid_promised || saved.notification_channel !== 'IN_APP_QUEUED' || saved.hebrew_yiddish_approved) {
           throw new Error('Parish assistance app refused live email.');
         }
         preferences = await client.getPreferences();
@@ -954,7 +954,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         route = 'settings';
         phase = 'success';
-        status = 'Notification channel is IN_APP_QUEUED. Language stays English. No live email. Not 911.';
+        status = 'Notification channel is IN_APP_QUEUED. Language stays English. Large text on. No live email. Not 911.';
       });
     },
     openTriage() {

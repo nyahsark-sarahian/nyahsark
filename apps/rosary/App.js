@@ -242,6 +242,20 @@ export default function App() {
                 meta={`${item.status} · live email: false`}
               />
             ))}
+            {(view.groupInvites || []).some((item) => item.status === 'IN_APP_QUEUED') ? (
+              <>
+                <PrimaryButton
+                  label="Accept in-app invite"
+                  onPress={() => run(() => shell.acceptGroupInvite(view.selectedGroup.group_id))}
+                  disabled={view.phase === 'loading'}
+                />
+                <PrimaryButton
+                  label="Decline in-app invite"
+                  onPress={() => run(() => shell.declineGroupInvite(view.selectedGroup.group_id))}
+                  disabled={view.phase === 'loading'}
+                />
+              </>
+            ) : null}
             <PrimaryButton label="All groups" onPress={() => run(() => shell.openGroups())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
@@ -446,6 +460,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedDevice?.device_id ? (
+              <PrimaryButton
+                label="Refuse lighting command"
+                onPress={() => run(() => shell.requestLighting(view.selectedDevice.device_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All devices" onPress={() => run(() => shell.openDevices())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
@@ -499,7 +520,7 @@ export default function App() {
             {view.settings ? (
               <Card
                 title={`Language: ${view.settings.preferred_language || 'en'}`}
-                meta={`Channel: ${view.settings.reminders?.channel || 'NONE'} · live email: false · Hebrew/Yiddish approved: false`}
+                meta={`Channel: ${view.settings.reminders?.channel || 'NONE'} · large text: ${String(Boolean(view.settings.large_text))} · live email: false · Hebrew/Yiddish approved: false`}
               />
             ) : null}
             <PrimaryButton label="Save delivery-off settings" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />

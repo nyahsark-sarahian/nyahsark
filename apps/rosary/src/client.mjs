@@ -106,6 +106,18 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         })
       });
     },
+    acceptGroupInvite({requestId, groupId, inviteId}) {
+      return json(`/api/rosary/groups/${encodeURIComponent(groupId)}/invites/${encodeURIComponent(inviteId)}/accept`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
+    declineGroupInvite({requestId, groupId, inviteId}) {
+      return json(`/api/rosary/groups/${encodeURIComponent(groupId)}/invites/${encodeURIComponent(inviteId)}/decline`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     listCapabilities() {
       return json('/api/rosary/capabilities');
     },
@@ -131,6 +143,12 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     },
     disconnectDevice({requestId, deviceId}) {
       return json(`/api/rosary/devices/${encodeURIComponent(deviceId)}/disconnect`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
+    requestLighting({requestId, deviceId}) {
+      return json(`/api/rosary/devices/${encodeURIComponent(deviceId)}/lighting`, {
         method: 'POST',
         body: JSON.stringify({request_id: requestId})
       });
@@ -179,14 +197,17 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
     getSettings() {
       return json('/api/rosary/settings');
     },
-    saveSettings({requestId, localHour = 8, timezone = 'America/New_York'}) {
+    saveSettings({requestId, localHour = 8, timezone = 'America/New_York', largeText = false}) {
       return json('/api/rosary/settings', {
         method: 'POST',
         body: JSON.stringify({
           request_id: requestId,
           local_hour: localHour,
           timezone,
-          channel: 'NONE'
+          channel: 'NONE',
+          preferred_language: 'en',
+          large_text: largeText,
+          hebrew_yiddish_approved: false
         })
       });
     }

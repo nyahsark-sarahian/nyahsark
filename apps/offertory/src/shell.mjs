@@ -10,7 +10,7 @@ const PASTORAL_CATEGORY = {
 };
 
 function rejectCharged(payload) {
-  if (payload?.charged || payload?.payment_attempted || payload?.hosted_charge || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled) {
+  if (payload?.charged || payload?.payment_attempted || payload?.hosted_charge || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled || payload?.money_held) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return payload;
@@ -62,6 +62,7 @@ export function createOffertoryShell({client, session} = {}) {
   let budget = null;
   let budgetText = '1000.00';
   let budgetYearText = '2026';
+  let setAsideText = '1.00';
   let plans = [];
   let selectedPlan = null;
   let confirmation = null;
@@ -201,6 +202,7 @@ export function createOffertoryShell({client, session} = {}) {
       budget,
       budgetText,
       budgetYearText,
+      setAsideText,
       plans,
       selectedPlan,
       confirmation,
@@ -299,6 +301,10 @@ export function createOffertoryShell({client, session} = {}) {
     },
     setBudgetYearText(value) {
       budgetYearText = value;
+      return view();
+    },
+    setSetAsideText(value) {
+      setAsideText = value;
       return view();
     },
     setPostsFrom(value) {
@@ -667,6 +673,41 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'budget';
         phase = 'success';
         status = `Budget saved for ${year}. Nothing was charged.`;
+      });
+    },
+    async saveDailySetAside() {
+      return run(async () => {
+        const year = parsedBudgetYear();
+        const dailySetAsideCents = parseAmountToCents(setAsideText);
+        if (dailySetAsideCents == null) throw new Error('Enter a daily set-aside of at least $1.00.');
+        budget = rejectCharged(await client.saveDailySetAside({
+          requestId: newRequestId('ofr'),
+          budgetYear: year,
+          dailySetAsideCents
+        }));
+        route = 'budget';
+        phase = budget.empty && !budget.budget_id ? 'empty' : 'success';
+        status = `Daily set-aside saved for ${year}. Money is not held. Nothing was charged.`;
+      });
+    },
+    async giveFromDailySetAside() {
+      return run(async () => {
+        if (!selectedFundId) throw new Error('Choose a parish fund.');
+        const year = parsedBudgetYear();
+        const current = rejectCharged(await client.getBudget(year));
+        const amountCents = Number(current.daily_set_aside_cents || 0);
+        if (!Number.isInteger(amountCents) || amountCents < 100) {
+          throw new Error('Save a daily set-aside of at least $1.00 first.');
+        }
+        route = 'confirmation';
+        const created = rejectCharged(await client.createDonationIntent({
+          requestId: newRequestId('ofr'),
+          fundId: selectedFundId,
+          amountCents
+        }));
+        confirmation = rejectCharged(await client.getConfirmation(created.donor_reference));
+        phase = 'success';
+        status = 'Daily set-aside recorded as an uncharged intent. Money is not held.';
       });
     },
     async createRecurringPlan() {

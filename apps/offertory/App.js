@@ -420,6 +420,20 @@ export default function App() {
               keyboardType="decimal-pad"
             />
             <PrimaryButton label="Save uncharged budget" onPress={() => run(() => shell.saveBudget())} />
+            <Field
+              label="Daily set-aside in US dollars"
+              value={view.setAsideText}
+              onChangeText={(value) => setView({...shell.setSetAsideText(value)})}
+              keyboardType="decimal-pad"
+            />
+            <PrimaryButton label="Save daily set-aside" onPress={() => run(() => shell.saveDailySetAside())} />
+            <PrimaryButton label="Give from daily set-aside" onPress={() => run(() => shell.giveFromDailySetAside())} disabled={view.phase === 'loading'} />
+            {view.budget?.budget_id || Number(view.budget?.daily_set_aside_cents || 0) > 0 ? (
+              <Card
+                title={`Daily set-aside ${((view.budget?.daily_set_aside_cents || 0) / 100).toFixed(2)} USD`}
+                meta={`Money held: false · charged: false`}
+              />
+            ) : null}
             {view.budget?.budget_id ? (
               <Card
                 title={`${(view.budget.annual_budget_cents / 100).toFixed(2)} USD`}

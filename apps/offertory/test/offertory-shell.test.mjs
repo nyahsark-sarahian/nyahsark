@@ -322,6 +322,15 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     const budget = await shell.saveBudget();
     assert.equal(budget.phase, 'success');
     assert.equal(budget.budget.charged, false);
+    shell.setSetAsideText('5.00');
+    const earmark = await shell.saveDailySetAside();
+    assert.equal(earmark.budget.daily_set_aside_cents, 500);
+    assert.equal(earmark.budget.money_held, false);
+    assert.equal(earmark.budget.charged, false);
+    const fromSetAside = await shell.giveFromDailySetAside();
+    assert.equal(fromSetAside.route, 'confirmation');
+    assert.equal(fromSetAside.confirmation.charged, false);
+    assert.match(fromSetAside.status, /not held/i);
     const openedBudget = await shell.openBudgetRecord(budget.budget.budget_id);
     assert.equal(openedBudget.route, 'budget-record');
     assert.equal(openedBudget.phase, 'success');

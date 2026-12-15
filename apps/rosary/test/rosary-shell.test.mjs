@@ -171,6 +171,10 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.match(diagnostic.status, /diagnostic/i);
     assert.match(diagnostic.status, /lighting unavailable/i);
     assert.equal(diagnostic.hardware.lighting, false);
+    const lightingRefused = await shell.requestLighting(paired.selectedDevice.device_id);
+    assert.equal(lightingRefused.phase, 'success');
+    assert.equal(lightingRefused.selectedDevice.lighting, false);
+    assert.match(lightingRefused.status, /lighting command refused/i);
     const refusedLight = await shell.refuseLightingPair();
     assert.equal(refusedLight.phase, 'error');
     assert.match(refusedLight.error, /lighting/i);
@@ -225,6 +229,14 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(invited.groupInvites[0].live_email, false);
     assert.equal(invited.groupInvites[0].status, 'IN_APP_QUEUED');
     assert.match(invited.status, /no live email/i);
+    const acceptedInvite = await shell.acceptGroupInvite(created.selectedGroup.group_id, invited.groupInvites[0].invite_id);
+    assert.equal(acceptedInvite.groupInvites[0].status, 'ACCEPTED');
+    assert.equal(acceptedInvite.groupInvites[0].live_email, false);
+    const secondInvite = await shell.inviteToGroup(created.selectedGroup.group_id);
+    const queued = secondInvite.groupInvites.find((item) => item.status === 'IN_APP_QUEUED');
+    const declinedInvite = await shell.declineGroupInvite(created.selectedGroup.group_id, queued.invite_id);
+    assert.ok(declinedInvite.groupInvites.some((item) => item.status === 'DECLINED'));
+    assert.equal(declinedInvite.groupInvites.every((item) => item.live_email === false), true);
     assert.ok(created.groups.some((item) => item.group_kind === 'PRIVATE'));
     assert.equal(created.hardware.available, false);
     const organization = await shell.createOrganizationGroup();
@@ -472,6 +484,8 @@ test('Rosary memorial handoff records an uncharged Offertory intent', async () =
     assert.equal(saved.route, 'settings');
     assert.equal(saved.settings.reminders.channel, 'NONE');
     assert.equal(saved.settings.preferred_language, 'en');
+    assert.equal(saved.settings.large_text, true);
+    assert.equal(saved.settings.hebrew_yiddish_approved, false);
     const reloadedSettings = await shell.openSettings();
     assert.equal(reloadedSettings.settings.account_id, saved.settings.account_id);
   } finally {

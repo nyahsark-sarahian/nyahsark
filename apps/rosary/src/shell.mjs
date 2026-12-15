@@ -645,6 +645,66 @@ export function createRosaryShell({session, client} = {}) {
         status = 'In-app group invite queued. No live email. Hardware stays unavailable.';
       });
     },
+    async acceptGroupInvite(groupId, inviteId) {
+      return run(async () => {
+        route = 'group';
+        const value = groupId == null
+          ? String(selectedGroup?.group_id || '').trim()
+          : String(groupId || '').trim();
+        const invite = inviteId == null
+          ? String(groupInvites.find((item) => item.status === 'IN_APP_QUEUED')?.invite_id || '').trim()
+          : String(inviteId || '').trim();
+        if (!value || !invite) throw new Error('Choose an in-app invite first.');
+        const accepted = await client.acceptGroupInvite({
+          requestId: newRequestId('ros'),
+          groupId: value,
+          inviteId: invite
+        });
+        if (accepted.live_email || accepted.hardware) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        const listed = await client.listGroupInvites(value);
+        if (listed.live_email || listed.hardware) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        groupInvites = Array.isArray(listed.items) ? listed.items : [];
+        selectedGroup = await client.getGroup(value);
+        if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        route = 'group';
+        phase = 'success';
+        status = 'In-app group invite accepted. No live email. Hardware stays unavailable.';
+      });
+    },
+    async declineGroupInvite(groupId, inviteId) {
+      return run(async () => {
+        route = 'group';
+        const value = groupId == null
+          ? String(selectedGroup?.group_id || '').trim()
+          : String(groupId || '').trim();
+        const invite = inviteId == null
+          ? String(groupInvites.find((item) => item.status === 'IN_APP_QUEUED')?.invite_id || '').trim()
+          : String(inviteId || '').trim();
+        if (!value || !invite) throw new Error('Choose an in-app invite first.');
+        const declined = await client.declineGroupInvite({
+          requestId: newRequestId('ros'),
+          groupId: value,
+          inviteId: invite
+        });
+        if (declined.live_email || declined.hardware) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        const listed = await client.listGroupInvites(value);
+        if (listed.live_email || listed.hardware) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        groupInvites = Array.isArray(listed.items) ? listed.items : [];
+        selectedGroup = await client.getGroup(value);
+        if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        route = 'group';
+        phase = 'success';
+        status = 'In-app group invite declined. No live email. Hardware stays unavailable.';
+      });
+    },
     async openLiveSessions() {
       return run(async () => {
         route = 'live';
@@ -854,6 +914,29 @@ export function createRosaryShell({session, client} = {}) {
         }
       });
     },
+    async requestLighting(deviceId) {
+      return run(async () => {
+        route = 'device';
+        const value = deviceId == null
+          ? String(selectedDevice?.device_id || '').trim()
+          : String(deviceId || '').trim();
+        if (!value) throw new Error('Choose a recorded device first.');
+        const refused = await client.requestLighting({
+          requestId: newRequestId('ros'),
+          deviceId: value
+        });
+        if (refused.lighting || refused.lighting_command_accepted || refused.hardware || refused.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        selectedDevice = await client.getDevice(value);
+        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        route = 'device';
+        phase = 'success';
+        status = 'Lighting command refused. Hardware stays off.';
+      });
+    },
     async refreshAccount() {
       return run(async () => {
         account = await client.me();
@@ -1061,8 +1144,8 @@ export function createRosaryShell({session, client} = {}) {
     async saveSettings() {
       return run(async () => {
         route = 'settings';
-        const saved = await client.saveSettings({requestId: newRequestId('ros')});
-        if (saved.live_email || saved.delivery_guaranteed || saved.hardware || saved.reminders?.channel !== 'NONE') {
+        const saved = await client.saveSettings({requestId: newRequestId('ros'), largeText: true});
+        if (saved.live_email || saved.delivery_guaranteed || saved.hardware || saved.reminders?.channel !== 'NONE' || saved.hebrew_yiddish_approved) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         settings = await client.getSettings();
@@ -1072,7 +1155,7 @@ export function createRosaryShell({session, client} = {}) {
         reminders = settings.reminders || reminders;
         route = 'settings';
         phase = 'success';
-        status = `Language ${settings.preferred_language || 'en'} saved with delivery off. No live email.`;
+        status = `Language ${settings.preferred_language || 'en'} saved with delivery off. Large text on. No live email.`;
       });
     },
     resumePray() {

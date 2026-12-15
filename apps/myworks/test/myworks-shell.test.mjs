@@ -1664,6 +1664,70 @@ test('MyWorks question screen shows loading then error on dispatch', async () =>
   assert.match(done.error, /dispatch/i);
 });
 
+test('MyWorks charity save refuses a charged handoff list', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createCharityIntent() {
+        return {charity_id: 'charity-aaaaaaaa', charged: false, live_email: false, dispatch: false};
+      },
+      async listCharityIntents() {
+        return {
+          charged: false,
+          live_email: false,
+          dispatch: false,
+          items: [{charity_id: 'charity-aaaaaaaa', charged: true, live_email: false, dispatch: false}]
+        };
+      },
+      async getCharityIntent() {
+        reads += 1;
+        return {charity_id: 'charity-aaaaaaaa', charged: false, live_email: false, dispatch: false};
+      }
+    }
+  });
+  const saved = shell.submitCharityIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks intention save refuses live email on the intention list', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createIntention() {
+        return {intention_id: 'intention-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async listIntentions() {
+        return {
+          dispatch: false,
+          live_email: false,
+          items: [{intention_id: 'intention-aaaaaaaa', dispatch: false, live_email: true, privacy_scope: 'PRIVATE'}]
+        };
+      },
+      async getIntention() {
+        reads += 1;
+        return {intention_id: 'intention-aaaaaaaa', dispatch: false, live_email: false, privacy_scope: 'PRIVATE'};
+      }
+    }
+  });
+  shell.setIntentionText('For the parish.');
+  const saved = shell.submitIntention();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
 test('MyWorks confirmed signup refuses live email on the saved row', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

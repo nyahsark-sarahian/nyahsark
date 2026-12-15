@@ -1500,11 +1500,9 @@ export function createOffertoryShell({client, session} = {}) {
           summary: text
         }));
         pastoralNotes = '';
-        const listed = await client.listPastoralRequests();
+        const listed = rejectPastoralPromise(await client.listPastoralRequests());
         pastoralRequests = Array.isArray(listed.items) ? listed.items : [created];
-        if (listed.dispatch || listed.payment_fields || listed.donation_prerequisite) {
-          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
-        }
+        pastoralRequests.forEach((item) => rejectPastoralPromise(item));
         selectedPastoral = rejectPastoralPromise(await client.getPastoralRequest(created.request_id));
         route = 'pastoral-request';
         phase = 'success';
@@ -1527,11 +1525,9 @@ export function createOffertoryShell({client, session} = {}) {
         }));
         if (created.for_self) throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         pastoralNotes = '';
-        const listed = await client.listPastoralRequests();
+        const listed = rejectPastoralPromise(await client.listPastoralRequests());
         pastoralRequests = Array.isArray(listed.items) ? listed.items : [created];
-        if (listed.dispatch || listed.payment_fields || listed.donation_prerequisite) {
-          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
-        }
+        pastoralRequests.forEach((item) => rejectPastoralPromise(item));
         selectedPastoral = rejectPastoralPromise(await client.getPastoralRequest(created.request_id));
         if (selectedPastoral.for_self) throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         route = 'pastoral-request';
@@ -1650,7 +1646,7 @@ export function createOffertoryShell({client, session} = {}) {
           summary: text
         }));
         supportNotes = '';
-        const listed = await client.listSupport();
+        const listed = rejectCharged(await client.listSupport());
         supportCases = Array.isArray(listed.items) ? listed.items.map((item) => rejectCharged(item)) : [created];
         selectedSupport = rejectCharged(await client.getSupport(created.case_id));
         route = 'support-case';

@@ -1054,6 +1054,9 @@ export function createMyWorksShell({
         const payload = await client.listIntentions();
         if (payload.dispatch || payload.live_email) throw new Error('MyWorks app refused a dispatch promise.');
         intentions = Array.isArray(payload.items) ? payload.items : [];
+        if (intentions.some((item) => item?.dispatch || item?.live_email)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedIntention = await client.getIntention(created.intention_id);
         if (selectedIntention.dispatch || selectedIntention.live_email) {
           throw new Error('MyWorks app refused a dispatch promise.');
@@ -1520,7 +1523,13 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         const listed = await client.listCharityIntents();
+        if (listed.charged || listed.live_email || listed.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         charityIntents = Array.isArray(listed.items) ? listed.items : [];
+        if (charityIntents.some((item) => item?.charged || item?.live_email || item?.dispatch)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedCharity = await client.getCharityIntent(created.charity_id || created.intent_id);
         if (selectedCharity.charged || selectedCharity.live_email || selectedCharity.dispatch) {
           throw new Error('MyWorks app refused a dispatch promise.');
@@ -1571,6 +1580,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         questions = Array.isArray(listed.items) ? listed.items : [];
+        if (questions.some((item) => item?.autonomous_answer || item?.dispatch || item?.live_email)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedQuestion = await client.getQuestion(created.question_id || created.intention_id);
         if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email) {
           throw new Error('MyWorks app refused a dispatch promise.');

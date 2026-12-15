@@ -2607,6 +2607,69 @@ test('Offertory pledge, saved parish, and budget saves show loading then error',
   assert.match(travelDone.error, /canonical registration/i);
 });
 
+test('Offertory pastoral save refuses live email on the request list', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return {request_id: 'pastoral-aaaaaaaa', dispatch: false, live_email: false, charged: false, payment_fields: false, donation_prerequisite: false};
+      },
+      async listPastoralRequests() {
+        return {
+          dispatch: false,
+          live_email: true,
+          charged: false,
+          payment_fields: false,
+          donation_prerequisite: false,
+          items: []
+        };
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return {request_id: 'pastoral-aaaaaaaa', dispatch: false, live_email: false, charged: false};
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory support save refuses live email on the case list', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return {case_id: 'support-aaaaaaaa', charged: false, live_email: false, card_on_file: false};
+      },
+      async listSupport() {
+        return {items: [], live_email: true, charged: false, card_on_file: false};
+      },
+      async getSupport() {
+        reads += 1;
+        return {case_id: 'support-aaaaaaaa', charged: false, live_email: false};
+      }
+    }
+  });
+  shell.setSupportNotes('Need a receipt copy.');
+  const saved = shell.submitSupport();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
 test('Offertory memorial save refuses a charged memorial list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

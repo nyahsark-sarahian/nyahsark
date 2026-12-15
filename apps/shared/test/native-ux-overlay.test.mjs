@@ -8,9 +8,13 @@ import {
   ENGLISH_COPY_BANNER,
   LIVE_WCAG_BANNER,
   LOCAL_SESSION_BANNER,
+  MIXED_CATALOG_BANNER,
   NATIVE_ENGLISH_COPY,
   NATIVE_UX_EMPTY,
   OFFLINE_BANNER,
+  PRIVACY_PREFERENCE_BANNER,
+  SESSION_STUB_TTL_HOURS,
+  SESSION_TIMEOUT_BANNER,
   applyNativeUxOpened,
   assertSettingsSaveClosed,
   attachNativeUxShell,
@@ -20,7 +24,10 @@ import {
   nativeCatholicOnlyClosed,
   nativeDualEntryClosed,
   nativeLocalSessionClosed,
+  nativeMixedCatalogClosed,
   nativeOfflineClosed,
+  nativePrivacyPreferenceClosed,
+  nativeSessionTimeoutClosed,
   nativeUxView,
   nativeWcagClosed,
   openClosedNativeUx
@@ -86,11 +93,21 @@ test('native UX overlays refuse live WCAG, sync, and unapproved copy', async () 
   await assert.rejects(openClosedNativeUx('native-session', {
     inspectNativeSession: async () => ({...nativeLocalSessionClosed(), website_auth: true})
   }), /website identity/);
+  await assert.rejects(openClosedNativeUx('native-privacy', {
+    inspectNativePrivacy: async () => ({...nativePrivacyPreferenceClosed(), privacy_visibility: 'PUBLIC'})
+  }), /public privacy listing/);
+  await assert.rejects(openClosedNativeUx('native-timeout', {
+    inspectNativeTimeout: async () => ({...nativeSessionTimeoutClosed(), identity_refresh: true})
+  }), /website identity refresh/);
+  await assert.rejects(openClosedNativeUx('native-catalog', {
+    inspectNativeCatalog: async () => ({...nativeMixedCatalogClosed(), mixed_catalog: true})
+  }), /mixed catalog/);
   assert.throws(() => assertSettingsSaveClosed({hebrew_yiddish_approved: true}), /bilingual Hebrew\/Yiddish grant/);
   assert.throws(() => assertSettingsSaveClosed({skip_selector: true}), /skipping dual entry/);
   assert.throws(() => assertSettingsSaveClosed({live_wcag_claimed: true}), /live accessibility certification/);
   assert.throws(() => assertSettingsSaveClosed({faith_scope: 'JEWISH'}), /Hebrew\/Jewish root/);
-  assertSettingsSaveClosed({preferred_language: 'en', hebrew_yiddish_approved: false, skip_selector: false, live_wcag_claimed: false});
+  assert.throws(() => assertSettingsSaveClosed({privacy_visibility: 'PUBLIC'}), /public privacy listing/);
+  assertSettingsSaveClosed({preferred_language: 'en', hebrew_yiddish_approved: false, skip_selector: false, live_wcag_claimed: false, privacy_visibility: 'PRIVATE'});
 });
 
 test('native UX shell inspects locally without fetch', async () => {
@@ -140,8 +157,27 @@ test('native UX shell inspects locally without fetch', async () => {
   assert.equal(localSession.route, 'native-session');
   assert.equal(localSession.phase, 'empty');
   assert.equal(state.session.website_auth, false);
+  const privacy = await shell.openPrivacyPreference();
+  assert.equal(privacy.route, 'native-privacy');
+  assert.equal(privacy.phase, 'empty');
+  assert.equal(state.privacy.privacy_visibility, 'PRIVATE');
+  assert.equal(NATIVE_UX_EMPTY['native-privacy'], PRIVACY_PREFERENCE_BANNER);
+  const timeout = await shell.openSessionTimeout();
+  assert.equal(timeout.route, 'native-timeout');
+  assert.equal(timeout.phase, 'empty');
+  assert.equal(state.timeout.ttl_hours, SESSION_STUB_TTL_HOURS);
+  assert.equal(state.timeout.identity_refresh, false);
+  assert.equal(NATIVE_UX_EMPTY['native-timeout'], SESSION_TIMEOUT_BANNER);
+  const catalog = await shell.openCatholicCatalog();
+  assert.equal(catalog.route, 'native-catalog');
+  assert.equal(catalog.phase, 'empty');
+  assert.equal(state.catalog.mixed_catalog, false);
+  assert.equal(NATIVE_UX_EMPTY['native-catalog'], MIXED_CATALOG_BANNER);
   await assert.rejects(shell.refuseBilingualGrant(), /bilingual Hebrew\/Yiddish grant/);
   await assert.rejects(shell.refuseLiveWcag(), /live WCAG certification/);
   await assert.rejects(shell.refuseJewishRoot(), /Hebrew\/Jewish root/);
   await assert.rejects(shell.refuseWebsiteIdentity(), /website identity/);
+  await assert.rejects(shell.refusePublicPrivacy(), /public privacy listing/);
+  await assert.rejects(shell.refuseIdentityRefresh(), /website identity refresh/);
+  await assert.rejects(shell.refuseMixedCatalog(), /mixed catalog/);
 });

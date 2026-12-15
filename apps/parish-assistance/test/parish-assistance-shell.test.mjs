@@ -870,6 +870,32 @@ test('Parish assistance Catholic-only overlay and local session stub stay fail-c
   assert.equal(signedOut.session, null);
 });
 
+test('Parish assistance privacy, session timeout, and mixed catalog stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const privacy = await shell.openPrivacyPreference();
+  assert.equal(privacy.route, 'native-privacy');
+  assert.equal(privacy.phase, 'empty');
+  const timeout = await shell.openSessionTimeout();
+  assert.equal(timeout.nativeUx.timeout.identity_refresh, false);
+  const catalog = await shell.openCatholicCatalog();
+  assert.equal(catalog.nativeUx.catalog.jewish_service, false);
+  const publicPrivacy = await shell.refusePublicPrivacy();
+  assert.equal(publicPrivacy.phase, 'error');
+  assert.match(publicPrivacy.error, /public privacy listing/);
+  const refresh = await shell.refuseIdentityRefresh();
+  assert.equal(refresh.phase, 'error');
+  assert.match(refresh.error, /website identity refresh/);
+  const mixed = await shell.refuseMixedCatalog();
+  assert.equal(mixed.phase, 'error');
+  assert.match(mixed.error, /mixed catalog/);
+});
+
 test('Parish assistance family media overlay shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

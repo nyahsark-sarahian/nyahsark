@@ -110,6 +110,12 @@ export default function App() {
             <PrimaryButton label="Local session stub" onPress={() => run(() => shell.openLocalSession())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse Hebrew/Jewish root" onPress={() => run(() => shell.refuseJewishRoot())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse website identity" onPress={() => run(() => shell.refuseWebsiteIdentity())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Privacy preference overlay" onPress={() => run(() => shell.openPrivacyPreference())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Session stub timeout" onPress={() => run(() => shell.openSessionTimeout())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Catholic-only catalog" onPress={() => run(() => shell.openCatholicCatalog())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse public privacy listing" onPress={() => run(() => shell.refusePublicPrivacy())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse website identity refresh" onPress={() => run(() => shell.refuseIdentityRefresh())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse mixed catalog" onPress={() => run(() => shell.refuseMixedCatalog())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"

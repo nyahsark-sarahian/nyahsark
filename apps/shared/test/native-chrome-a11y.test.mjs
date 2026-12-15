@@ -30,6 +30,9 @@ test('shared native chrome exposes status, alert, header, and 44px targets', () 
   assert.match(chrome, /DUAL_ENTRY_BANNER/);
   assert.match(chrome, /CATHOLIC_ONLY_BANNER/);
   assert.match(chrome, /LOCAL_SESSION_BANNER/);
+  assert.match(chrome, /PRIVACY_PREFERENCE_BANNER/);
+  assert.match(chrome, /SESSION_TIMEOUT_BANNER/);
+  assert.match(chrome, /MIXED_CATALOG_BANNER/);
   const screens = readFileSync(new URL('../NativeUxScreens.js', import.meta.url), 'utf8');
   assert.match(screens, /BILINGUAL_GRANT_BANNER/);
   assert.match(screens, /LIVE_WCAG_BANNER/);

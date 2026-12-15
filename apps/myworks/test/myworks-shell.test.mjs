@@ -913,6 +913,32 @@ test('MyWorks Catholic-only overlay and local session stub stay fail-closed', as
   assert.equal(signedOut.session, null);
 });
 
+test('MyWorks privacy, session timeout, and mixed catalog stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const privacy = await shell.openPrivacyPreference();
+  assert.equal(privacy.route, 'native-privacy');
+  assert.equal(privacy.phase, 'empty');
+  const timeout = await shell.openSessionTimeout();
+  assert.equal(timeout.nativeUx.timeout.ttl_hours, 12);
+  const catalog = await shell.openCatholicCatalog();
+  assert.equal(catalog.nativeUx.catalog.mixed_catalog, false);
+  const publicPrivacy = await shell.refusePublicPrivacy();
+  assert.equal(publicPrivacy.phase, 'error');
+  assert.match(publicPrivacy.error, /public privacy listing/);
+  const refresh = await shell.refuseIdentityRefresh();
+  assert.equal(refresh.phase, 'error');
+  assert.match(refresh.error, /website identity refresh/);
+  const mixed = await shell.refuseMixedCatalog();
+  assert.equal(mixed.phase, 'error');
+  assert.match(mixed.error, /mixed catalog/);
+});
+
 test('MyWorks donate screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

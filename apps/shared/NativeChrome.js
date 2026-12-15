@@ -1,7 +1,7 @@
 import {createContext, useContext} from 'react';
 import {Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {theme} from './theme.mjs';
-import {ACCESSIBILITY_BANNER, CATHOLIC_ONLY_BANNER, DUAL_ENTRY_BANNER, ENGLISH_COPY_BANNER, LOCAL_SESSION_BANNER, OFFLINE_BANNER} from './native-ux-overlay.mjs';
+import {ACCESSIBILITY_BANNER, CATHOLIC_ONLY_BANNER, DUAL_ENTRY_BANNER, ENGLISH_COPY_BANNER, LOCAL_SESSION_BANNER, MIXED_CATALOG_BANNER, OFFLINE_BANNER, PRIVACY_PREFERENCE_BANNER, SESSION_TIMEOUT_BANNER} from './native-ux-overlay.mjs';
 
 const NativeUxContext = createContext({largeText: false, highContrast: false, reduceMotion: false});
 
@@ -35,6 +35,9 @@ export function NativeUxBanners({nativeUx, onSkip}) {
       <Notice>{ACCESSIBILITY_BANNER}</Notice>
       <Notice>{CATHOLIC_ONLY_BANNER}</Notice>
       <Notice>{DUAL_ENTRY_BANNER}</Notice>
+      <Notice>{PRIVACY_PREFERENCE_BANNER}</Notice>
+      <Notice>{SESSION_TIMEOUT_BANNER}</Notice>
+      <Notice>{MIXED_CATALOG_BANNER}</Notice>
       <Notice>{LOCAL_SESSION_BANNER}</Notice>
       <Notice>{OFFLINE_BANNER}</Notice>
       <Muted>{`A11y overlay · large text: ${String(Boolean(accessibility?.large_text))} · high contrast: ${String(Boolean(accessibility?.high_contrast))} · reduce motion: ${String(Boolean(accessibility?.reduce_motion))} · WCAG live: ${String(Boolean(accessibility?.live_wcag_claimed))}`}</Muted>

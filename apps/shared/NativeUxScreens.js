@@ -7,8 +7,11 @@ import {
   ENGLISH_COPY_BANNER,
   LIVE_WCAG_BANNER,
   LOCAL_SESSION_BANNER,
+  MIXED_CATALOG_BANNER,
   NATIVE_UX_EMPTY,
-  OFFLINE_BANNER
+  OFFLINE_BANNER,
+  PRIVACY_PREFERENCE_BANNER,
+  SESSION_TIMEOUT_BANNER
 } from './native-ux-overlay.mjs';
 
 export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
@@ -93,6 +96,39 @@ export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{view.status || LOCAL_SESSION_BANNER}</Muted>
         <Muted>{`stub: ${String(Boolean(view.nativeUx?.session?.stub))} · identity worker: ${String(Boolean(view.nativeUx?.session?.identity_worker))} · website auth: ${String(Boolean(view.nativeUx?.session?.website_auth))}`}</Muted>
         <PrimaryButton label="Refuse website identity" onPress={() => run(() => shell.refuseWebsiteIdentity())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-privacy') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-privacy']}</Body>
+        <Muted>{view.status || PRIVACY_PREFERENCE_BANNER}</Muted>
+        <Muted>{`privacy: ${view.nativeUx?.privacy?.privacy_visibility || 'PRIVATE'} · public listing: ${String(Boolean(view.nativeUx?.privacy?.public_listing))} · website privacy API: ${String(Boolean(view.nativeUx?.privacy?.website_privacy_api))}`}</Muted>
+        <PrimaryButton label="Refuse public privacy listing" onPress={() => run(() => shell.refusePublicPrivacy())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-timeout') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-timeout']}</Body>
+        <Muted>{view.status || SESSION_TIMEOUT_BANNER}</Muted>
+        <Muted>{`ttl hours: ${view.nativeUx?.timeout?.ttl_hours ?? 12} · identity refresh: ${String(Boolean(view.nativeUx?.timeout?.identity_refresh))} · website auth: ${String(Boolean(view.nativeUx?.timeout?.website_auth))}`}</Muted>
+        <PrimaryButton label="Refuse website identity refresh" onPress={() => run(() => shell.refuseIdentityRefresh())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-catalog') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-catalog']}</Body>
+        <Muted>{view.status || MIXED_CATALOG_BANNER}</Muted>
+        <Muted>{`faith: ${view.nativeUx?.catalog?.faith_scope || 'CATHOLIC'} · mixed catalog: ${String(Boolean(view.nativeUx?.catalog?.mixed_catalog))} · Jewish service: ${String(Boolean(view.nativeUx?.catalog?.jewish_service))}`}</Muted>
+        <PrimaryButton label="Refuse mixed catalog" onPress={() => run(() => shell.refuseMixedCatalog())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

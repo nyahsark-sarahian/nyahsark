@@ -883,6 +883,34 @@ test('Rosary Catholic-only overlay and local session stub stay fail-closed', asy
   assert.equal(signedOut.nativeUx.session.identity_worker, false);
 });
 
+test('Rosary privacy, session timeout, and mixed catalog stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const privacy = await shell.openPrivacyPreference();
+  assert.equal(privacy.route, 'native-privacy');
+  assert.equal(privacy.phase, 'empty');
+  assert.equal(privacy.nativeUx.privacy.privacy_level, 'PRIVATE');
+  const timeout = await shell.openSessionTimeout();
+  assert.equal(timeout.phase, 'empty');
+  assert.equal(timeout.nativeUx.timeout.identity_refresh, false);
+  const catalog = await shell.openCatholicCatalog();
+  assert.equal(catalog.nativeUx.catalog.faith_scope, 'CATHOLIC');
+  const publicPrivacy = await shell.refusePublicPrivacy();
+  assert.equal(publicPrivacy.phase, 'error');
+  assert.match(publicPrivacy.error, /public privacy listing/);
+  const refresh = await shell.refuseIdentityRefresh();
+  assert.equal(refresh.phase, 'error');
+  assert.match(refresh.error, /website identity refresh/);
+  const mixed = await shell.refuseMixedCatalog();
+  assert.equal(mixed.phase, 'error');
+  assert.match(mixed.error, /mixed catalog/);
+});
+
 test('Rosary bilingual grant and live WCAG stay refused', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

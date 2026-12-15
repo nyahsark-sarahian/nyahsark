@@ -1361,6 +1361,35 @@ test('Offertory Catholic-only overlay and local session stub stay fail-closed', 
   assert.equal(signedOut.nativeUx.session.website_auth, false);
 });
 
+test('Offertory privacy, session timeout, and mixed catalog stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({client: {}, session});
+  const privacy = await shell.openPrivacyPreference();
+  assert.equal(privacy.route, 'native-privacy');
+  assert.equal(privacy.phase, 'empty');
+  assert.equal(privacy.nativeUx.privacy.privacy_visibility, 'PRIVATE');
+  assert.equal(privacy.nativeUx.privacy.public_listing, false);
+  const timeout = await shell.openSessionTimeout();
+  assert.equal(timeout.route, 'native-timeout');
+  assert.equal(timeout.phase, 'empty');
+  assert.equal(timeout.nativeUx.timeout.ttl_hours, 12);
+  assert.equal(timeout.nativeUx.timeout.identity_refresh, false);
+  const catalog = await shell.openCatholicCatalog();
+  assert.equal(catalog.route, 'native-catalog');
+  assert.equal(catalog.phase, 'empty');
+  assert.equal(catalog.nativeUx.catalog.mixed_catalog, false);
+  const publicPrivacy = await shell.refusePublicPrivacy();
+  assert.equal(publicPrivacy.phase, 'error');
+  assert.match(publicPrivacy.error, /public privacy listing/);
+  const refresh = await shell.refuseIdentityRefresh();
+  assert.equal(refresh.phase, 'error');
+  assert.match(refresh.error, /website identity refresh/);
+  const mixed = await shell.refuseMixedCatalog();
+  assert.equal(mixed.phase, 'error');
+  assert.match(mixed.error, /mixed catalog/);
+});
+
 test('Offertory post screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

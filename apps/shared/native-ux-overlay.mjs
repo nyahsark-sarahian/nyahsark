@@ -34,6 +34,17 @@ export const CATHOLIC_ONLY_BANNER =
 export const LOCAL_SESSION_BANNER =
   'This is a local session stub. Website identity is not used. Nothing is emailed.';
 
+export const PRIVACY_PREFERENCE_BANNER =
+  'Privacy stays PRIVATE. Public listings and website privacy APIs are not used.';
+
+export const SESSION_TIMEOUT_BANNER =
+  'Local session stub expires after twelve hours. Website identity is not refreshed. Nothing is emailed.';
+
+export const MIXED_CATALOG_BANNER =
+  'Browse is Catholic only. Mixed Catholic and Hebrew/Jewish catalogs are refused.';
+
+export const SESSION_STUB_TTL_HOURS = 12;
+
 export const NATIVE_UX_EMPTY = Object.freeze({
   'native-accessibility': ACCESSIBILITY_BANNER,
   'native-offline': OFFLINE_BANNER,
@@ -42,7 +53,10 @@ export const NATIVE_UX_EMPTY = Object.freeze({
   'native-dual-entry': DUAL_ENTRY_BANNER,
   'native-wcag': LIVE_WCAG_BANNER,
   'native-catholic': CATHOLIC_ONLY_BANNER,
-  'native-session': LOCAL_SESSION_BANNER
+  'native-session': LOCAL_SESSION_BANNER,
+  'native-privacy': PRIVACY_PREFERENCE_BANNER,
+  'native-timeout': SESSION_TIMEOUT_BANNER,
+  'native-catalog': MIXED_CATALOG_BANNER
 });
 
 export function nativeAccessibilityClosed() {
@@ -121,6 +135,40 @@ export function nativeLocalSessionClosed() {
   };
 }
 
+export function nativePrivacyPreferenceClosed() {
+  return {
+    items: [],
+    privacy_visibility: 'PRIVATE',
+    privacy_level: 'PRIVATE',
+    public_listing: false,
+    website_privacy_api: false,
+    live_email: false
+  };
+}
+
+export function nativeSessionTimeoutClosed() {
+  return {
+    items: [],
+    stub: true,
+    ttl_hours: SESSION_STUB_TTL_HOURS,
+    identity_refresh: false,
+    website_auth: false,
+    live_email: false,
+    expired: false
+  };
+}
+
+export function nativeMixedCatalogClosed() {
+  return {
+    items: [],
+    faith_scope: 'CATHOLIC',
+    mixed_catalog: false,
+    jewish_service: false,
+    hebrew_root: false,
+    live_email: false
+  };
+}
+
 export function createNativeUxState() {
   return {
     accessibility: nativeAccessibilityClosed(),
@@ -130,7 +178,10 @@ export function createNativeUxState() {
     dualEntry: nativeDualEntryClosed(),
     wcag: nativeWcagClosed(),
     catholic: nativeCatholicOnlyClosed(),
-    session: nativeLocalSessionClosed()
+    session: nativeLocalSessionClosed(),
+    privacy: nativePrivacyPreferenceClosed(),
+    timeout: nativeSessionTimeoutClosed(),
+    catalog: nativeMixedCatalogClosed()
   };
 }
 
@@ -144,7 +195,10 @@ export function nativeUxView(state) {
     dualEntryBanner: DUAL_ENTRY_BANNER,
     liveWcagBanner: LIVE_WCAG_BANNER,
     catholicOnlyBanner: CATHOLIC_ONLY_BANNER,
-    localSessionBanner: LOCAL_SESSION_BANNER
+    localSessionBanner: LOCAL_SESSION_BANNER,
+    privacyPreferenceBanner: PRIVACY_PREFERENCE_BANNER,
+    sessionTimeoutBanner: SESSION_TIMEOUT_BANNER,
+    mixedCatalogBanner: MIXED_CATALOG_BANNER
   };
 }
 
@@ -199,6 +253,25 @@ function refuseWebsiteIdentity(payload) {
   }
 }
 
+function refusePublicPrivacy(payload) {
+  const visibility = payload.privacy_visibility || payload.privacy_level || 'PRIVATE';
+  if (visibility !== 'PRIVATE' || payload.public_listing || payload.website_privacy_api || payload.live_email) {
+    throw new Error('Native app refused a public privacy listing.');
+  }
+}
+
+function refuseIdentityRefresh(payload) {
+  if (payload.identity_refresh || payload.website_auth || payload.live_email || payload.stub === false || payload.ttl_hours !== SESSION_STUB_TTL_HOURS) {
+    throw new Error('Native app refused website identity refresh.');
+  }
+}
+
+function refuseMixedCatalog(payload) {
+  if (payload.mixed_catalog || payload.jewish_service || payload.hebrew_root || payload.faith_scope !== 'CATHOLIC' || payload.live_email) {
+    throw new Error('Native app refused a mixed catalog.');
+  }
+}
+
 export function assertSettingsSaveClosed(payload = {}) {
   refuseLiveAccessibility({
     live_wcag_claimed: payload.live_wcag_claimed,
@@ -223,6 +296,15 @@ export function assertSettingsSaveClosed(payload = {}) {
       skip_selector: payload.skip_selector,
       hebrew_yiddish_approved: payload.hebrew_yiddish_approved,
       faith_scope: payload.faith_scope,
+      live_email: payload.live_email
+    });
+  }
+  if (payload.privacy_visibility || payload.privacy_level || payload.public_listing) {
+    refusePublicPrivacy({
+      privacy_visibility: payload.privacy_visibility,
+      privacy_level: payload.privacy_level,
+      public_listing: payload.public_listing,
+      website_privacy_api: payload.website_privacy_api,
       live_email: payload.live_email
     });
   }
@@ -286,6 +368,27 @@ export async function openClosedNativeUx(kind, client = {}) {
     refuseWebsiteIdentity(payload);
     return {route: 'native-session', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'native-privacy') {
+    const payload = client.inspectNativePrivacy
+      ? await client.inspectNativePrivacy()
+      : nativePrivacyPreferenceClosed();
+    refusePublicPrivacy(payload);
+    return {route: 'native-privacy', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-timeout') {
+    const payload = client.inspectNativeTimeout
+      ? await client.inspectNativeTimeout()
+      : nativeSessionTimeoutClosed();
+    refuseIdentityRefresh(payload);
+    return {route: 'native-timeout', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-catalog') {
+    const payload = client.inspectNativeCatalog
+      ? await client.inspectNativeCatalog()
+      : nativeMixedCatalogClosed();
+    refuseMixedCatalog(payload);
+    return {route: 'native-catalog', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Native UX overlay is unknown.');
 }
 
@@ -322,6 +425,18 @@ export function applyNativeUxOpened(opened, state) {
     state.session = opened.payload;
     return {phase: opened.empty ? 'empty' : 'success', status: LOCAL_SESSION_BANNER};
   }
+  if (opened.route === 'native-privacy' && opened.payload) {
+    state.privacy = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: PRIVACY_PREFERENCE_BANNER};
+  }
+  if (opened.route === 'native-timeout' && opened.payload) {
+    state.timeout = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: SESSION_TIMEOUT_BANNER};
+  }
+  if (opened.route === 'native-catalog' && opened.payload) {
+    state.catalog = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: MIXED_CATALOG_BANNER};
+  }
   return null;
 }
 
@@ -339,6 +454,9 @@ export function attachNativeUxShell({run, client = {}, apply}) {
     openNativeWcag() { return open('native-wcag'); },
     openCatholicOnly() { return open('native-catholic'); },
     openLocalSession() { return open('native-session'); },
+    openPrivacyPreference() { return open('native-privacy'); },
+    openSessionTimeout() { return open('native-timeout'); },
+    openCatholicCatalog() { return open('native-catalog'); },
     refuseBilingualGrant() {
       return run(async () => {
         apply(await openClosedNativeUx('native-bilingual', client));
@@ -361,6 +479,24 @@ export function attachNativeUxShell({run, client = {}, apply}) {
       return run(async () => {
         apply(await openClosedNativeUx('native-session', client));
         throw new Error('Native app refused website identity.');
+      });
+    },
+    refusePublicPrivacy() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-privacy', client));
+        throw new Error('Native app refused a public privacy listing.');
+      });
+    },
+    refuseIdentityRefresh() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-timeout', client));
+        throw new Error('Native app refused website identity refresh.');
+      });
+    },
+    refuseMixedCatalog() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-catalog', client));
+        throw new Error('Native app refused a mixed catalog.');
       });
     }
   };

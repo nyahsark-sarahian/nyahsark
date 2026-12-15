@@ -1171,6 +1171,7 @@ export function createParishAssistanceShell({session, client} = {}) {
     async openReferral(referralId) {
       return run(async () => {
         route = 'referral';
+        await Promise.resolve();
         const value = referralId == null
           ? String(referral?.referral_id || '').trim()
           : String(referralId || '').trim();

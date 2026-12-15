@@ -1688,6 +1688,25 @@ test('Parish assistance triage screen shows loading then error when aid is promi
   assert.match(done.error, /automated aid/i);
 });
 
+test('Parish assistance referral screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; }
+    }
+  });
+  await shell.signIn();
+  const opened = shell.openReferral('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'referral');
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.equal(done.referral, null);
+  assert.match(done.emptyLabel, /human referral/i);
+});
+
 test('Parish assistance referral screen shows loading then error on live email', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});
@@ -2041,26 +2060,41 @@ test('Parish assistance dedicated inspects stay empty until a closed row is chos
   assert.equal(row.phase, 'success');
   assert.equal(row.selectedRoutingItem.automatic_assignment, false);
   assert.equal(row.selectedRoutingItem.sensitive_narrative_exposed, false);
-  const missingSlot = await shell.openScheduleSlot('');
-  assert.equal(missingSlot.phase, 'empty');
-  assert.match(missingSlot.emptyLabel, /scheduler slot first/i);
+  const missingSlot = shell.openScheduleSlot('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'schedule-slot');
+  const emptySlot = await missingSlot;
+  assert.equal(emptySlot.phase, 'empty');
+  assert.match(emptySlot.emptyLabel, /scheduler slot first/i);
   await shell.openAdminSchedule();
   const slot = await shell.openScheduleSlot('slot-aaaaaaaa');
   assert.equal(slot.route, 'schedule-slot');
   assert.equal(slot.phase, 'success');
   assert.equal(slot.selectedScheduleSlot.full_notes, false);
   assert.equal(slot.selectedScheduleSlot.book, false);
-  const missingBooking = await shell.openScheduleBooking('booking-missing');
-  assert.equal(missingBooking.phase, 'empty');
-  assert.match(missingBooking.emptyLabel, /scheduler booking first/i);
+  const missingBooking = shell.openScheduleBooking('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'schedule-booking');
+  const emptyBooking = await missingBooking;
+  assert.equal(emptyBooking.phase, 'empty');
+  assert.match(emptyBooking.emptyLabel, /scheduler booking first/i);
   await shell.openAdminConfig();
   const version = await shell.openCategoryVersion('ver-aaaaaaaa');
   assert.equal(version.route, 'category-version');
   assert.equal(version.phase, 'success');
   assert.equal(version.selectedCategoryVersion.production_active, false);
-  const missingRole = await shell.openRoleEligibility('');
-  assert.equal(missingRole.phase, 'empty');
-  assert.match(missingRole.emptyLabel, /role eligibility row first/i);
+  const missingVersion = shell.openCategoryVersion('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'category-version');
+  const emptyVersion = await missingVersion;
+  assert.equal(emptyVersion.phase, 'empty');
+  assert.match(emptyVersion.emptyLabel, /category version first/i);
+  const missingRole = shell.openRoleEligibility('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'role-eligibility');
+  const emptyRole = await missingRole;
+  assert.equal(emptyRole.phase, 'empty');
+  assert.match(emptyRole.emptyLabel, /role eligibility row first/i);
 });
 
 test('Parish assistance routing inspect refuses an exposed narrative', async () => {

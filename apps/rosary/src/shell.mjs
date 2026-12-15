@@ -1571,17 +1571,27 @@ export function createRosaryShell({session, client} = {}) {
         if (reconciled.hardware || reconciled.illuminated || reconciled.live_email) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
-        prayer = {
-          ...prayer,
-          ...reconciled,
-          offline_checkpoint: true,
-          reconciled_offline: true,
-          hardware: false,
-          illuminated: false
-        };
+        const sessionId = String(reconciled.session_id || prayer.session_id || '').trim();
+        if (sessionId && typeof client.getPrayer === 'function') {
+          prayer = await client.getPrayer(sessionId);
+        } else {
+          prayer = {
+            ...prayer,
+            ...reconciled,
+            offline_checkpoint: true,
+            reconciled_offline: true,
+            hardware: false,
+            illuminated: false
+          };
+        }
+        if (prayer.hardware || prayer.illuminated || prayer.live_email) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         route = 'pray';
-        phase = 'success';
-        status = 'Offline checkpoint reconciled. No hardware. Nothing was emailed.';
+        phase = prayer?.session_id ? 'success' : 'empty';
+        status = prayer?.session_id
+          ? 'Offline checkpoint reconciled. No hardware. Nothing was emailed.'
+          : 'Start a prayer session first.';
       });
     },
     openPhonePreview() {

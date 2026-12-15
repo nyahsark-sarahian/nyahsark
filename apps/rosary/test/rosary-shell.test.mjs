@@ -913,7 +913,9 @@ test('Rosary phone preview and offline checkpoint stay local and hardware-off', 
     assert.equal(checkpoint.prayer.illuminated, false);
     assert.equal(checkpoint.live_email, false);
     const reconciled = await shell.reconcileOffline();
+    assert.equal(reconciled.route, 'pray');
     assert.equal(reconciled.prayer.reconciled_offline, true);
+    assert.equal(reconciled.prayer.session_id, started.prayer.session_id);
     assert.equal(reconciled.prayer.hardware, false);
     assert.equal(reconciled.prayer.illuminated, false);
   } finally {
@@ -1967,11 +1969,18 @@ test('Rosary admin rows have a dedicated fail-closed inspect', async () => {
   assert.equal(row.phase, 'success');
   assert.equal(row.selectedAdminCapability.hardware, false);
   assert.equal(row.selectedAdminCapability.live_email, false);
-  const content = await shell.openAdminContent('');
-  assert.equal(content.phase, 'empty');
-  assert.match(content.emptyLabel, /content row first/i);
-  const audit = await shell.openAdminAudit('missing');
-  assert.equal(audit.phase, 'empty');
+  const content = shell.openAdminContent('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-content');
+  const emptyContent = await content;
+  assert.equal(emptyContent.phase, 'empty');
+  assert.match(emptyContent.emptyLabel, /content row first/i);
+  const audit = shell.openAdminAudit('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-audit');
+  const emptyAudit = await audit;
+  assert.equal(emptyAudit.phase, 'empty');
+  assert.match(emptyAudit.emptyLabel, /audit row first/i);
 });
 
 test('Rosary English accessibility and offline overlays show loading then empty', async () => {
@@ -2037,9 +2046,12 @@ test('Rosary invite and notice inspects stay empty until a closed row is chosen'
   assert.equal(invite.phase, 'success');
   assert.equal(invite.selectedGroupInvite.live_email, false);
   await shell.openDevice('rosary-dev-aaaaaaaa');
-  const blankNotice = await shell.openDeviceNotice('');
-  assert.equal(blankNotice.phase, 'empty');
-  assert.equal(blankNotice.selectedDeviceNotice, null);
+  const blankNotice = shell.openDeviceNotice('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'device-notice');
+  const emptyNotice = await blankNotice;
+  assert.equal(emptyNotice.phase, 'empty');
+  assert.equal(emptyNotice.selectedDeviceNotice, null);
   const notice = await shell.openDeviceNotice('ros-notice-aaaaaaaa');
   assert.equal(notice.route, 'device-notice');
   assert.equal(notice.phase, 'success');

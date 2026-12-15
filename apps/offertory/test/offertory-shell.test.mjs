@@ -1277,6 +1277,66 @@ test('Offertory preferences screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /home parish first/i);
 });
 
+test('Offertory preferences save shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  let prefsCalls = 0;
+  const client = {
+    async getPreferences() {
+      prefsCalls += 1;
+      if (prefsCalls === 1) {
+        return {
+          home_parish_id: 'parish-aaaaaaaa',
+          privacy_visibility: 'PRIVATE',
+          live_email: false,
+          charged: false,
+          hebrew_yiddish_approved: false
+        };
+      }
+      return pending.promise;
+    },
+    async setHomeParish() { return {home_parish_id: 'parish-aaaaaaaa', canonical_registration: false, grants_staff_access: false}; },
+    async savePreferences() {
+      return {
+        home_parish_id: 'parish-aaaaaaaa',
+        live_email: false,
+        charged: false,
+        hebrew_yiddish_approved: false,
+        skip_selector: false,
+        dual_entry_skipped: false,
+        live_wcag_claimed: false
+      };
+    },
+    async getHomeParish() { return {home_parish_id: null, canonical_registration: false, grants_staff_access: false}; }
+  };
+  const shell = createOffertoryShell({client, session});
+  await shell.openPreferences();
+  const opened = shell.savePreferences();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({home_parish_id: null, privacy_visibility: 'PRIVATE', live_email: false, charged: false, hebrew_yiddish_approved: false});
+  const done = await opened;
+  assert.equal(done.route, 'preferences');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /home parish first/i);
+});
+
+test('Offertory bilingual grant and live WCAG stay refused', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({client: {}, session});
+  const dual = await shell.openDualEntryReminder();
+  assert.equal(dual.route, 'native-dual-entry');
+  assert.equal(dual.phase, 'empty');
+  assert.equal(dual.nativeUx.dualEntry.skip_selector, false);
+  const bilingual = await shell.refuseBilingualGrant();
+  assert.equal(bilingual.phase, 'error');
+  assert.match(bilingual.error, /bilingual Hebrew\/Yiddish grant/);
+  const wcag = await shell.refuseLiveWcag();
+  assert.equal(wcag.phase, 'error');
+  assert.match(wcag.error, /live WCAG certification/);
+});
+
 test('Offertory post screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

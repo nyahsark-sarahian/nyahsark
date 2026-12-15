@@ -12,7 +12,8 @@ import {
   attachNativeUxShell,
   createNativeUxState,
   nativeUxView,
-  NATIVE_UX_EMPTY
+  NATIVE_UX_EMPTY,
+  assertSettingsSaveClosed
 } from '../../shared/native-ux-overlay.mjs';
 import {
   DELEGATION_AUTHORITY_BASES,
@@ -1092,13 +1093,18 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (saved.live_email || saved.emergency || saved.aid_promised || saved.notification_channel !== 'IN_APP_QUEUED' || saved.hebrew_yiddish_approved) {
           throw new Error('Parish assistance app refused live email.');
         }
+        assertSettingsSaveClosed(saved);
         preferences = await client.getPreferences();
         if (preferences.live_email || preferences.emergency || preferences.aid_promised) {
           throw new Error('Parish assistance app refused live email.');
         }
+        assertSettingsSaveClosed(preferences);
         route = 'settings';
-        phase = 'success';
-        status = 'Notification channel is IN_APP_QUEUED. Language stays English. Large text on. High contrast on. Reduce motion on. No live email. Not 911.';
+        const kept = Boolean(preferences?.account_subject);
+        phase = kept ? 'success' : 'empty';
+        status = kept
+          ? 'Notification channel is IN_APP_QUEUED. Language stays English. Large text on. High contrast on. Reduce motion on. Dual entry is never skipped. No live WCAG. No live email. Not 911.'
+          : 'Sign in to load notification preferences. Email stays queued.';
       });
     },
     async refuseAdminConfig() {

@@ -1,5 +1,13 @@
 import {Body, Muted, PrimaryButton} from './NativeChrome.js';
-import {ACCESSIBILITY_BANNER, ENGLISH_COPY_BANNER, NATIVE_UX_EMPTY, OFFLINE_BANNER} from './native-ux-overlay.mjs';
+import {
+  ACCESSIBILITY_BANNER,
+  BILINGUAL_GRANT_BANNER,
+  DUAL_ENTRY_BANNER,
+  ENGLISH_COPY_BANNER,
+  LIVE_WCAG_BANNER,
+  NATIVE_UX_EMPTY,
+  OFFLINE_BANNER
+} from './native-ux-overlay.mjs';
 
 export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
   if (view.route === 'native-accessibility') {
@@ -29,6 +37,38 @@ export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
         <Body>{NATIVE_UX_EMPTY['native-english']}</Body>
         <Muted>{view.status || ENGLISH_COPY_BANNER}</Muted>
         <Muted>{`language: ${view.nativeUx?.english?.language || 'en'} · Sarahian: ${view.nativeUx?.english?.rosary_name || 'Sarahian Rosary'} · Hebrew/Yiddish approved: ${String(Boolean(view.nativeUx?.english?.hebrew_yiddish_approved))}`}</Muted>
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-bilingual') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-bilingual']}</Body>
+        <Muted>{view.status || BILINGUAL_GRANT_BANNER}</Muted>
+        <Muted>{`language: ${view.nativeUx?.bilingual?.language || 'en'} · bilingual grant: ${String(Boolean(view.nativeUx?.bilingual?.bilingual_grant))} · Hebrew/Yiddish approved: ${String(Boolean(view.nativeUx?.bilingual?.hebrew_yiddish_approved))}`}</Muted>
+        <PrimaryButton label="Refuse bilingual Hebrew/Yiddish grant" onPress={() => run(() => shell.refuseBilingualGrant())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-dual-entry') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-dual-entry']}</Body>
+        <Muted>{view.status || DUAL_ENTRY_BANNER}</Muted>
+        <Muted>{`skip selector: ${String(Boolean(view.nativeUx?.dualEntry?.skip_selector))} · dual entry skipped: ${String(Boolean(view.nativeUx?.dualEntry?.dual_entry_skipped))} · Catholic-only root: ${String(Boolean(view.nativeUx?.dualEntry?.catholic_only_root))}`}</Muted>
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-wcag') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-wcag']}</Body>
+        <Muted>{view.status || LIVE_WCAG_BANNER}</Muted>
+        <Muted>{`live WCAG: ${String(Boolean(view.nativeUx?.wcag?.live_wcag_claimed))} · website privacy API: ${String(Boolean(view.nativeUx?.wcag?.website_privacy_api))}`}</Muted>
+        <PrimaryButton label="Refuse live WCAG certification" onPress={() => run(() => shell.refuseLiveWcag())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

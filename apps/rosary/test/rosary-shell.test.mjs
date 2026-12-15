@@ -807,6 +807,71 @@ test('Rosary settings screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /language and reminder preferences/i);
 });
 
+test('Rosary settings save shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    saveSettings() { return pending.promise; },
+    async getSettings() {
+      return {live_email: false, delivery_guaranteed: false, hardware: false, hebrew_yiddish_approved: false, reminders: {channel: 'NONE'}};
+    }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({live_email: false, delivery_guaranteed: false, hardware: false, hebrew_yiddish_approved: false, reminders: {channel: 'NONE'}});
+  const done = await opened;
+  assert.equal(done.route, 'settings');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /language and reminder preferences/i);
+});
+
+test('Rosary settings save refuses skipping dual entry', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async saveSettings() {
+      return {
+        live_email: false,
+        delivery_guaranteed: false,
+        hardware: false,
+        hebrew_yiddish_approved: false,
+        skip_selector: true,
+        reminders: {channel: 'NONE'}
+      };
+    }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const done = await shell.saveSettings();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /skipping dual entry/);
+});
+
+test('Rosary bilingual grant and live WCAG stay refused', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const dual = await shell.openDualEntryReminder();
+  assert.equal(dual.route, 'native-dual-entry');
+  assert.equal(dual.phase, 'empty');
+  assert.equal(dual.nativeUx.dualEntry.skip_selector, false);
+  const bilingual = await shell.refuseBilingualGrant();
+  assert.equal(bilingual.phase, 'error');
+  assert.match(bilingual.error, /bilingual Hebrew\/Yiddish grant/);
+  const wcag = await shell.refuseLiveWcag();
+  assert.equal(wcag.phase, 'error');
+  assert.match(wcag.error, /live WCAG certification/);
+});
+
 test('Rosary artisan overlay shows loading then empty', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -12,7 +12,8 @@ import {
   attachNativeUxShell,
   createNativeUxState,
   nativeUxView,
-  NATIVE_UX_EMPTY
+  NATIVE_UX_EMPTY,
+  assertSettingsSaveClosed
 } from '../../shared/native-ux-overlay.mjs';
 import {
   TESTIMONY_AUDIENCES,
@@ -1396,6 +1397,7 @@ export function createMyWorksShell({
         if (saved.live_email || saved.dispatch || saved.hebrew_yiddish_approved || saved.pwa_installed || saved.clergy_profile_inferred || saved.shopping_grant || saved.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        assertSettingsSaveClosed(saved);
         settings = await client.getSettings();
         profile = settings;
         if (settings.dispatch || settings.live_email || settings.hebrew_yiddish_approved) {
@@ -1404,9 +1406,13 @@ export function createMyWorksShell({
         if (settings.privacy_level && settings.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
+        assertSettingsSaveClosed(settings);
         route = 'settings';
-        phase = 'success';
-        status = `Language ${settings.preferred_language || 'en'} saved. Profile stays PRIVATE. Large text on. High contrast on. Reduce motion on. No live email.`;
+        const kept = Boolean(settings?.profile_id);
+        phase = kept ? 'success' : 'empty';
+        status = kept
+          ? `Language ${settings.preferred_language || 'en'} saved. Profile stays PRIVATE. Large text on. High contrast on. Reduce motion on. Dual entry is never skipped. No live WCAG. No live email.`
+          : 'Create a lay profile first.';
       });
     },
     async openDonate() {

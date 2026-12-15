@@ -803,6 +803,48 @@ test('Parish assistance settings screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /notification preferences/i);
 });
 
+test('Parish assistance settings save shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    savePreferences() { return pending.promise; },
+    async getPreferences() {
+      return {live_email: false, emergency: false, aid_promised: false, notification_channel: 'IN_APP_QUEUED', hebrew_yiddish_approved: false};
+    }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({live_email: false, emergency: false, aid_promised: false, notification_channel: 'IN_APP_QUEUED', hebrew_yiddish_approved: false});
+  const done = await opened;
+  assert.equal(done.route, 'settings');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /notification preferences/i);
+});
+
+test('Parish assistance bilingual grant and live WCAG stay refused', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const dual = await shell.openDualEntryReminder();
+  assert.equal(dual.route, 'native-dual-entry');
+  assert.equal(dual.phase, 'empty');
+  assert.equal(dual.nativeUx.dualEntry.skip_selector, false);
+  const bilingual = await shell.refuseBilingualGrant();
+  assert.equal(bilingual.phase, 'error');
+  assert.match(bilingual.error, /bilingual Hebrew\/Yiddish grant/);
+  const wcag = await shell.refuseLiveWcag();
+  assert.equal(wcag.phase, 'error');
+  assert.match(wcag.error, /live WCAG certification/);
+});
+
 test('Parish assistance family media overlay shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

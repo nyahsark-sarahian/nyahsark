@@ -2,16 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ACCESSIBILITY_BANNER,
+  BILINGUAL_GRANT_BANNER,
+  DUAL_ENTRY_BANNER,
   ENGLISH_COPY_BANNER,
+  LIVE_WCAG_BANNER,
   NATIVE_ENGLISH_COPY,
   NATIVE_UX_EMPTY,
   OFFLINE_BANNER,
   applyNativeUxOpened,
+  assertSettingsSaveClosed,
   attachNativeUxShell,
   createNativeUxState,
   nativeAccessibilityClosed,
+  nativeBilingualGrantClosed,
+  nativeDualEntryClosed,
   nativeOfflineClosed,
   nativeUxView,
+  nativeWcagClosed,
   openClosedNativeUx
 } from '../native-ux-overlay.mjs';
 
@@ -60,6 +67,19 @@ test('native UX overlays refuse live WCAG, sync, and unapproved copy', async () 
   await assert.rejects(openClosedNativeUx('native-english', {
     inspectNativeEnglish: async () => ({...NATIVE_ENGLISH_COPY, rosary_name: 'Sarian Rosary'})
   }), /Sarahian misspelling/);
+  await assert.rejects(openClosedNativeUx('native-bilingual', {
+    inspectNativeBilingual: async () => ({...nativeBilingualGrantClosed(), bilingual_grant: true})
+  }), /bilingual Hebrew\/Yiddish grant/);
+  await assert.rejects(openClosedNativeUx('native-dual-entry', {
+    inspectNativeDualEntry: async () => ({...nativeDualEntryClosed(), skip_selector: true})
+  }), /skipping dual entry/);
+  await assert.rejects(openClosedNativeUx('native-wcag', {
+    inspectNativeWcag: async () => ({...nativeWcagClosed(), live_wcag_claimed: true})
+  }), /live WCAG certification/);
+  assert.throws(() => assertSettingsSaveClosed({hebrew_yiddish_approved: true}), /bilingual Hebrew\/Yiddish grant/);
+  assert.throws(() => assertSettingsSaveClosed({skip_selector: true}), /skipping dual entry/);
+  assert.throws(() => assertSettingsSaveClosed({live_wcag_claimed: true}), /live accessibility certification/);
+  assertSettingsSaveClosed({preferred_language: 'en', hebrew_yiddish_approved: false, skip_selector: false, live_wcag_claimed: false});
 });
 
 test('native UX shell inspects locally without fetch', async () => {
@@ -92,4 +112,13 @@ test('native UX shell inspects locally without fetch', async () => {
   const english = await shell.openNativeEnglish();
   assert.equal(english.route, 'native-english');
   assert.equal(english.phase, 'success');
+  const dual = await shell.openDualEntryReminder();
+  assert.equal(dual.route, 'native-dual-entry');
+  assert.equal(dual.phase, 'empty');
+  assert.equal(state.dualEntry.skip_selector, false);
+  assert.equal(NATIVE_UX_EMPTY['native-dual-entry'], DUAL_ENTRY_BANNER);
+  assert.equal(NATIVE_UX_EMPTY['native-bilingual'], BILINGUAL_GRANT_BANNER);
+  assert.equal(NATIVE_UX_EMPTY['native-wcag'], LIVE_WCAG_BANNER);
+  await assert.rejects(shell.refuseBilingualGrant(), /bilingual Hebrew\/Yiddish grant/);
+  await assert.rejects(shell.refuseLiveWcag(), /live WCAG certification/);
 });

@@ -103,6 +103,9 @@ export default function App() {
             <PrimaryButton label="English accessibility overlay" onPress={() => run(() => shell.openNativeAccessibility())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Offline banner" onPress={() => run(() => shell.openNativeOffline())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="English copy overlay" onPress={() => run(() => shell.openNativeEnglish())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Dual-entry reminder" onPress={() => run(() => shell.openDualEntryReminder())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse bilingual Hebrew/Yiddish grant" onPress={() => run(() => shell.refuseBilingualGrant())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse live WCAG certification" onPress={() => run(() => shell.refuseLiveWcag())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"

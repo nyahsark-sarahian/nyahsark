@@ -54,7 +54,11 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
           notification_channel: 'IN_APP_QUEUED',
           live_email: false,
           emergency: false,
-          aid_promised: false
+          aid_promised: false,
+          hebrew_yiddish_approved: false,
+          skip_selector: false,
+          dual_entry_skipped: false,
+          live_wcag_claimed: false
         })
       });
     },

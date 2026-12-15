@@ -249,7 +249,10 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
           large_text: largeText,
           high_contrast: highContrast,
           reduce_motion: reduceMotion,
-          hebrew_yiddish_approved: false
+          hebrew_yiddish_approved: false,
+          skip_selector: false,
+          dual_entry_skipped: false,
+          live_wcag_claimed: false
         })
       });
     },

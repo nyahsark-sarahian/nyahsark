@@ -12,7 +12,8 @@ import {
   attachNativeUxShell,
   createNativeUxState,
   nativeUxView,
-  NATIVE_UX_EMPTY
+  NATIVE_UX_EMPTY,
+  assertSettingsSaveClosed
 } from '../../shared/native-ux-overlay.mjs';
 import {
   commitPhonePreview,
@@ -1202,14 +1203,19 @@ export function createRosaryShell({session, client} = {}) {
         if (saved.live_email || saved.delivery_guaranteed || saved.hardware || saved.reminders?.channel !== 'NONE' || saved.hebrew_yiddish_approved) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        assertSettingsSaveClosed(saved);
         settings = await client.getSettings();
         if (settings.live_email || settings.delivery_guaranteed || settings.hardware || settings.hebrew_yiddish_approved) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        assertSettingsSaveClosed(settings);
         reminders = settings.reminders || reminders;
         route = 'settings';
-        phase = 'success';
-        status = `Language ${settings.preferred_language || 'en'} saved with delivery off. Large text on. High contrast on. Reduce motion on. No live email.`;
+        const kept = Boolean(settings?.account_id || settings?.preferred_language);
+        phase = kept ? 'success' : 'empty';
+        status = kept
+          ? `Language ${settings.preferred_language || 'en'} saved with delivery off. Large text on. High contrast on. Reduce motion on. Dual entry is never skipped. No live WCAG. No live email.`
+          : 'Sign in to load language and reminder preferences. Delivery stays off.';
       });
     },
     async refuseMemorialCheckout() {

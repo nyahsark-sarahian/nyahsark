@@ -19,10 +19,22 @@ export const ACCESSIBILITY_BANNER =
 export const OFFLINE_BANNER =
   'Offline on this device. Nothing is emailed or pushed. Work stays queued until a local session is available.';
 
+export const BILINGUAL_GRANT_BANNER =
+  'Hebrew and Yiddish stay unapproved. This native app does not accept a bilingual grant.';
+
+export const DUAL_ENTRY_BANNER =
+  'The website dual-entry page is never skipped. Catholic and Hebrew/Jewish remain separate. This app is Catholic only.';
+
+export const LIVE_WCAG_BANNER =
+  'This is not a live WCAG certification. Accessibility stays on this phone.';
+
 export const NATIVE_UX_EMPTY = Object.freeze({
   'native-accessibility': ACCESSIBILITY_BANNER,
   'native-offline': OFFLINE_BANNER,
-  'native-english': ENGLISH_COPY_BANNER
+  'native-english': ENGLISH_COPY_BANNER,
+  'native-bilingual': BILINGUAL_GRANT_BANNER,
+  'native-dual-entry': DUAL_ENTRY_BANNER,
+  'native-wcag': LIVE_WCAG_BANNER
 });
 
 export function nativeAccessibilityClosed() {
@@ -50,11 +62,43 @@ export function nativeOfflineClosed() {
   };
 }
 
+export function nativeBilingualGrantClosed() {
+  return {
+    items: [],
+    language: 'en',
+    hebrew_yiddish_approved: false,
+    bilingual_grant: false,
+    website_copy_api: false
+  };
+}
+
+export function nativeDualEntryClosed() {
+  return {
+    items: [],
+    skip_selector: false,
+    dual_entry_skipped: false,
+    catholic_only_root: false,
+    live_email: false
+  };
+}
+
+export function nativeWcagClosed() {
+  return {
+    items: [],
+    live_wcag_claimed: false,
+    website_privacy_api: false,
+    live_email: false
+  };
+}
+
 export function createNativeUxState() {
   return {
     accessibility: nativeAccessibilityClosed(),
     offline: nativeOfflineClosed(),
-    english: {...NATIVE_ENGLISH_COPY}
+    english: {...NATIVE_ENGLISH_COPY},
+    bilingual: nativeBilingualGrantClosed(),
+    dualEntry: nativeDualEntryClosed(),
+    wcag: nativeWcagClosed()
   };
 }
 
@@ -63,7 +107,10 @@ export function nativeUxView(state) {
     nativeUx: state,
     accessibilityBanner: ACCESSIBILITY_BANNER,
     offlineBanner: OFFLINE_BANNER,
-    englishCopyBanner: ENGLISH_COPY_BANNER
+    englishCopyBanner: ENGLISH_COPY_BANNER,
+    bilingualGrantBanner: BILINGUAL_GRANT_BANNER,
+    dualEntryBanner: DUAL_ENTRY_BANNER,
+    liveWcagBanner: LIVE_WCAG_BANNER
   };
 }
 
@@ -88,6 +135,45 @@ function refuseUnapprovedCopy(payload) {
   }
 }
 
+function refuseBilingualGrant(payload) {
+  if (payload.hebrew_yiddish_approved || payload.bilingual_grant || payload.language !== 'en' || payload.website_copy_api) {
+    throw new Error('Native app refused a bilingual Hebrew/Yiddish grant.');
+  }
+}
+
+function refuseDualEntrySkip(payload) {
+  if (payload.skip_selector || payload.dual_entry_skipped || payload.catholic_only_root || payload.live_email) {
+    throw new Error('Native app refused skipping dual entry.');
+  }
+}
+
+function refuseLiveWcag(payload) {
+  if (payload.live_wcag_claimed || payload.website_privacy_api || payload.live_email) {
+    throw new Error('Native app refused live WCAG certification.');
+  }
+}
+
+export function assertSettingsSaveClosed(payload = {}) {
+  refuseLiveAccessibility({
+    live_wcag_claimed: payload.live_wcag_claimed,
+    live_email: payload.live_email,
+    website_privacy_api: payload.website_privacy_api
+  });
+  refuseBilingualGrant({
+    hebrew_yiddish_approved: payload.hebrew_yiddish_approved,
+    bilingual_grant: payload.bilingual_grant,
+    language: payload.preferred_language || payload.language || 'en',
+    website_copy_api: payload.website_copy_api
+  });
+  refuseDualEntrySkip({
+    skip_selector: payload.skip_selector,
+    dual_entry_skipped: payload.dual_entry_skipped,
+    catholic_only_root: payload.catholic_only_root,
+    live_email: payload.live_email
+  });
+  return payload;
+}
+
 export async function openClosedNativeUx(kind, client = {}) {
   if (kind === 'native-accessibility') {
     const payload = client.inspectNativeAccessibility
@@ -110,6 +196,27 @@ export async function openClosedNativeUx(kind, client = {}) {
     refuseUnapprovedCopy(payload);
     return {route: 'native-english', payload, empty: false};
   }
+  if (kind === 'native-bilingual') {
+    const payload = client.inspectNativeBilingual
+      ? await client.inspectNativeBilingual()
+      : nativeBilingualGrantClosed();
+    refuseBilingualGrant(payload);
+    return {route: 'native-bilingual', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-dual-entry') {
+    const payload = client.inspectNativeDualEntry
+      ? await client.inspectNativeDualEntry()
+      : nativeDualEntryClosed();
+    refuseDualEntrySkip(payload);
+    return {route: 'native-dual-entry', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-wcag') {
+    const payload = client.inspectNativeWcag
+      ? await client.inspectNativeWcag()
+      : nativeWcagClosed();
+    refuseLiveWcag(payload);
+    return {route: 'native-wcag', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Native UX overlay is unknown.');
 }
 
@@ -126,6 +233,18 @@ export function applyNativeUxOpened(opened, state) {
     state.english = opened.payload;
     return {phase: 'success', status: ENGLISH_COPY_BANNER};
   }
+  if (opened.route === 'native-bilingual' && opened.payload) {
+    state.bilingual = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: BILINGUAL_GRANT_BANNER};
+  }
+  if (opened.route === 'native-dual-entry' && opened.payload) {
+    state.dualEntry = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: DUAL_ENTRY_BANNER};
+  }
+  if (opened.route === 'native-wcag' && opened.payload) {
+    state.wcag = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: LIVE_WCAG_BANNER};
+  }
   return null;
 }
 
@@ -138,6 +257,20 @@ export function attachNativeUxShell({run, client = {}, apply}) {
   return {
     openNativeAccessibility() { return open('native-accessibility'); },
     openNativeOffline() { return open('native-offline'); },
-    openNativeEnglish() { return open('native-english'); }
+    openNativeEnglish() { return open('native-english'); },
+    openDualEntryReminder() { return open('native-dual-entry'); },
+    openNativeWcag() { return open('native-wcag'); },
+    refuseBilingualGrant() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-bilingual', client));
+        throw new Error('Native app refused a bilingual Hebrew/Yiddish grant.');
+      });
+    },
+    refuseLiveWcag() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-wcag', client));
+        throw new Error('Native app refused live WCAG certification.');
+      });
+    }
   };
 }

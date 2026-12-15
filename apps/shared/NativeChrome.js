@@ -1,7 +1,7 @@
 import {createContext, useContext} from 'react';
 import {Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {theme} from './theme.mjs';
-import {ACCESSIBILITY_BANNER, ENGLISH_COPY_BANNER, OFFLINE_BANNER} from './native-ux-overlay.mjs';
+import {ACCESSIBILITY_BANNER, DUAL_ENTRY_BANNER, ENGLISH_COPY_BANNER, OFFLINE_BANNER} from './native-ux-overlay.mjs';
 
 const NativeUxContext = createContext({largeText: false, highContrast: false, reduceMotion: false});
 
@@ -33,6 +33,7 @@ export function NativeUxBanners({nativeUx, onSkip}) {
       <SkipLink onPress={onSkip} />
       <Notice>{ENGLISH_COPY_BANNER}</Notice>
       <Notice>{ACCESSIBILITY_BANNER}</Notice>
+      <Notice>{DUAL_ENTRY_BANNER}</Notice>
       <Notice>{OFFLINE_BANNER}</Notice>
       <Muted>{`A11y overlay · large text: ${String(Boolean(accessibility?.large_text))} · high contrast: ${String(Boolean(accessibility?.high_contrast))} · reduce motion: ${String(Boolean(accessibility?.reduce_motion))} · WCAG live: ${String(Boolean(accessibility?.live_wcag_claimed))}`}</Muted>
       <Muted>{`Offline overlay · queued: ${String(Boolean(offline?.queued_only))} · push: ${String(Boolean(offline?.live_push_sent))} · email: ${String(Boolean(offline?.live_email))}`}</Muted>

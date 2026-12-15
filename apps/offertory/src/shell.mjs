@@ -12,7 +12,8 @@ import {
   attachNativeUxShell,
   createNativeUxState,
   nativeUxView,
-  NATIVE_UX_EMPTY
+  NATIVE_UX_EMPTY,
+  assertSettingsSaveClosed
 } from '../../shared/native-ux-overlay.mjs';
 
 export const PASTORAL_KINDS = ['PASTORAL', 'SACRAMENTAL'];
@@ -1542,13 +1543,17 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           parishId
         });
-        rejectCharged(await client.savePreferences({requestId: newRequestId('ofr')}));
+        const saved = rejectCharged(await client.savePreferences({requestId: newRequestId('ofr')}));
+        assertSettingsSaveClosed(saved);
         preferences = rejectPublicHomeParish(rejectCharged(await client.getPreferences()));
         homeParish = rejectPublicHomeParish(await client.getHomeParish());
         if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');
+        assertSettingsSaveClosed(preferences);
         route = 'preferences';
         phase = preferences.home_parish_id ? 'success' : 'empty';
-        status = 'Privacy stays PRIVATE. Channel stays IN_APP. Anonymity on. No live email.';
+        status = preferences.home_parish_id
+          ? 'Privacy stays PRIVATE. Channel stays IN_APP. Anonymity on. Dual entry is never skipped. No live WCAG. No live email.'
+          : 'Save a home parish first. Visibility stays PRIVATE.';
       });
     },
     async revokePreferences() {

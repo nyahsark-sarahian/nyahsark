@@ -320,7 +320,11 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
           request_id: requestId,
           notification_channel: 'IN_APP',
           anonymity: true,
-          live_email: false
+          live_email: false,
+          hebrew_yiddish_approved: false,
+          skip_selector: false,
+          dual_entry_skipped: false,
+          live_wcag_claimed: false
         })
       });
     },

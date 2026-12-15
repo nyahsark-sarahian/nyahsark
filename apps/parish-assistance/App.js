@@ -101,6 +101,9 @@ export default function App() {
             <PrimaryButton label="English accessibility overlay" onPress={() => run(() => shell.openNativeAccessibility())} />
             <PrimaryButton label="Offline banner" onPress={() => run(() => shell.openNativeOffline())} />
             <PrimaryButton label="English copy overlay" onPress={() => run(() => shell.openNativeEnglish())} />
+            <PrimaryButton label="Dual-entry reminder" onPress={() => run(() => shell.openDualEntryReminder())} />
+            <PrimaryButton label="Refuse bilingual Hebrew/Yiddish grant" onPress={() => run(() => shell.refuseBilingualGrant())} />
+            <PrimaryButton label="Refuse live WCAG certification" onPress={() => run(() => shell.refuseLiveWcag())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}

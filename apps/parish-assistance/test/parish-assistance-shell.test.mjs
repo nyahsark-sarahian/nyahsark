@@ -526,6 +526,166 @@ test('Parish assistance admin-config screen shows loading then empty', async () 
   assert.match(done.emptyLabel, /production category version/i);
 });
 
+test('Parish assistance request-detail screen shows loading then error on live email', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getRequest() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openRequestDetail('request-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'request-detail');
+  pending.resolve({request_id: 'request-aaaaaaaa', live_email: true, public_directory: false, notices: []});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish assistance request-detail screen shows loading then error on SENT notice', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getRequest() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openRequestDetail('request-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({
+    request_id: 'request-aaaaaaaa',
+    live_email: false,
+    public_directory: false,
+    notices: [{delivery_id: 'delivery-aaaaaaaa', channel: 'EMAIL', delivery_state: 'SENT'}]
+  });
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish assistance request-detail screen shows loading then error on public directory', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getRequest() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openRequestDetail('request-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({request_id: 'request-aaaaaaaa', live_email: false, public_directory: true, notices: []});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public directory/i);
+});
+
+test('Parish assistance request-detail screen shows loading then error on IN_SERVICE', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getRequest() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openRequestDetail('request-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({request_id: 'request-aaaaaaaa', status: 'IN_SERVICE', live_email: false, public_directory: false, notices: []});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /IN_SERVICE/);
+});
+
+test('Parish assistance admin-schedule screen shows loading then error on live booking', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getAdminSchedule() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAdminSchedule();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-schedule');
+  pending.resolve({availability: [], conflicts: [], bookings: [], full_notes: true, book: true, live_email: false, module_admin_grant: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /scheduler notes/i);
+});
+
+test('Parish assistance admin-config screen shows loading then error on module-admin grant', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async getAdminConfig() { return pending.promise; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.openAdminConfig();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-config');
+  pending.resolve({category_versions: [], role_eligibility: [], production_active: true, module_admin_grant: true, live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Parish assistance refuse schedule book shows loading then error', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async refuseScheduleBook() {
+      await pending.promise;
+      throw new Error('Live scheduler booking requires a module-administrator grant. Full notes stay hidden.');
+    }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.refuseScheduleBook();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-schedule');
+  pending.resolve();
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /scheduler booking/i);
+});
+
+test('Parish assistance refuse admin config shows loading then error', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async refuseAdminConfig() {
+      await pending.promise;
+      throw new Error('Category routing policy requires a module-administrator grant.');
+    }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const opened = shell.refuseAdminConfig();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-config');
+  pending.resolve();
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
 test('Parish assistance notices screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

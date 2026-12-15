@@ -816,6 +816,47 @@ test('Rosary admin screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /separate owner or module-administrator/i);
 });
 
+test('Rosary admin screen shows loading then error on module-admin grant', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getRosaryAdmin() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openRosaryAdmin();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-rosary');
+  pending.resolve({capabilities: [], content: [], audit: [], module_admin_grant: true, live_email: false, hardware: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary refuse admin grant shows loading then error', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async refuseRosaryAdmin() {
+      await pending.promise;
+      throw new Error('Rosary admin requires a separate owner or module-administrator grant.');
+    }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.refuseRosaryAdmin();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-rosary');
+  pending.resolve();
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
 test('Rosary settings screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

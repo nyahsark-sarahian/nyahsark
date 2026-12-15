@@ -855,6 +855,47 @@ test('MyWorks admin screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /separate grant/i);
 });
 
+test('MyWorks admin screen shows loading then error on dispatch', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getMyworksAdmin() { return pending.promise; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.openMyworksAdmin();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-myworks');
+  pending.resolve({verification: [], duty: [], routing: [], review: [], module_admin_grant: false, dispatch: true, live_email: false});
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('MyWorks refuse admin grant shows loading then error', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const pending = deferred();
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async refuseMyworksAdmin() {
+      await pending.promise;
+      throw new Error('MyWorks admin requires a separate grant. Verification, duty, and routing stay human.');
+    }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const opened = shell.refuseMyworksAdmin();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-myworks');
+  pending.resolve();
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /separate grant/i);
+});
+
 test('MyWorks settings screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

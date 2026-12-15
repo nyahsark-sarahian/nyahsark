@@ -251,7 +251,19 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   financialFunds: '/api/app/financial-integrity/funds',
   formationJournalStatus: '/api/app/formation-journal/status',
   heritageEntries: '/api/app/heritage-preservation/entries',
-  homilyEditions: '/api/app/homily-research/editions'
+  homilyEditions: '/api/app/homily-research/editions',
+  verificationSegments: '/api/app/archive-verification/segments',
+  heritageInventories: '/api/app/heritage-preservation/inventories',
+  patristicPassages: '/api/app/homily-research/patristic-passages',
+  instituteLists: '/api/app/institute-knowledge/institutes',
+  languageContributions: '/api/app/language-preservation/contributions',
+  languagePublications: '/api/app/language-preservation/publications',
+  languageReviews: '/api/app/language-preservation/reviews',
+  liturgicalItems: '/api/app/liturgical-rubrics/items',
+  liturgicalPassages: '/api/app/liturgical-rubrics/passages',
+  websiteMyworksChurches: '/api/app/myworks/churches',
+  websiteMyworksIntentions: '/api/app/myworks/intentions',
+  websiteMyworksOpportunities: '/api/app/myworks/opportunities'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -447,7 +459,19 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-financial-funds': 'financialFunds',
   'website-formation-status': 'formationJournalStatus',
   'website-heritage-entries': 'heritageEntries',
-  'website-homily-editions': 'homilyEditions'
+  'website-homily-editions': 'homilyEditions',
+  'website-verification-segments': 'verificationSegments',
+  'website-heritage-inventories': 'heritageInventories',
+  'website-patristic-passages': 'patristicPassages',
+  'website-institute-lists': 'instituteLists',
+  'website-language-contributions': 'languageContributions',
+  'website-language-publications': 'languagePublications',
+  'website-language-reviews': 'languageReviews',
+  'website-liturgical-items': 'liturgicalItems',
+  'website-liturgical-passages': 'liturgicalPassages',
+  'website-myworks-churches': 'websiteMyworksChurches',
+  'website-myworks-intentions': 'websiteMyworksIntentions',
+  'website-myworks-opportunities': 'websiteMyworksOpportunities'
 });
 
 export function familyMediaClosed() {
@@ -2319,6 +2343,126 @@ export function homilyEditionsClosed() {
   };
 }
 
+export function verificationSegmentsClosed() {
+  return {
+    items: [],
+    segment_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function heritageInventoriesClosed() {
+  return {
+    items: [],
+    inventory_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function patristicPassagesClosed() {
+  return {
+    items: [],
+    passage_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function instituteListsClosed() {
+  return {
+    items: [],
+    institute_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function languageContributionsClosed() {
+  return {
+    items: [],
+    contribution_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function languagePublicationsClosed() {
+  return {
+    items: [],
+    publication_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function languageReviewsClosed() {
+  return {
+    items: [],
+    review_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function liturgicalItemsClosed() {
+  return {
+    items: [],
+    item_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function liturgicalPassagesClosed() {
+  return {
+    items: [],
+    passage_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function websiteMyworksChurchesClosed() {
+  return {
+    items: [],
+    directory_published: false,
+    native_apps_listed: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function websiteMyworksIntentionsClosed() {
+  return {
+    items: [],
+    intention_submitted: false,
+    native_apps_listed: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function websiteMyworksOpportunitiesClosed() {
+  return {
+    items: [],
+    signup_sent: false,
+    native_apps_listed: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -2513,7 +2657,19 @@ export function createWebsiteSurfaceState() {
     financialFunds: financialFundsClosed(),
     formationJournalStatus: formationJournalStatusClosed(),
     heritageEntries: heritageEntriesClosed(),
-    homilyEditions: homilyEditionsClosed()
+    homilyEditions: homilyEditionsClosed(),
+    verificationSegments: verificationSegmentsClosed(),
+    heritageInventories: heritageInventoriesClosed(),
+    patristicPassages: patristicPassagesClosed(),
+    instituteLists: instituteListsClosed(),
+    languageContributions: languageContributionsClosed(),
+    languagePublications: languagePublicationsClosed(),
+    languageReviews: languageReviewsClosed(),
+    liturgicalItems: liturgicalItemsClosed(),
+    liturgicalPassages: liturgicalPassagesClosed(),
+    websiteMyworksChurches: websiteMyworksChurchesClosed(),
+    websiteMyworksIntentions: websiteMyworksIntentionsClosed(),
+    websiteMyworksOpportunities: websiteMyworksOpportunitiesClosed()
   };
 }
 
@@ -2710,7 +2866,19 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-financial-funds': 'Financial funds stay on the website Worker. No fund is changed. Nothing is paid.',
   'website-formation-status': 'Formation status stays on the website Worker. No status is published.',
   'website-heritage-entries': 'Heritage entries stay on the website Worker. No file bytes. No entry is published.',
-  'website-homily-editions': 'Homily editions stay on the website Worker. No edition is published.'
+  'website-homily-editions': 'Homily editions stay on the website Worker. No edition is published.',
+  'website-verification-segments': 'Archive verification segments stay on the website Worker. No file bytes. No segment is published.',
+  'website-heritage-inventories': 'Heritage inventories stay on the website Worker. No file bytes. No inventory is published.',
+  'website-patristic-passages': 'Patristic passages stay on the website Worker. No passage is published.',
+  'website-institute-lists': 'Institute lists stay on the website Worker. No institute is published.',
+  'website-language-contributions': 'Language contributions stay on the website Worker. No contribution is published.',
+  'website-language-publications': 'Language publications stay on the website Worker. No publication is sent.',
+  'website-language-reviews': 'Language reviews stay on the website Worker. No review is published.',
+  'website-liturgical-items': 'Liturgical items stay on the website Worker. No item is published.',
+  'website-liturgical-passages': 'Liturgical passages stay on the website Worker. No passage is published.',
+  'website-myworks-churches': 'Website MyWorks churches stay on the website Worker. The native app is not listed.',
+  'website-myworks-intentions': 'Website MyWorks intentions stay on the website Worker. The native app is not listed.',
+  'website-myworks-opportunities': 'Website MyWorks opportunities stay on the website Worker. The native app is not listed.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -4077,6 +4245,90 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-homily-editions', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-verification-segments') {
+    const payload = await client.inspectVerificationSegments();
+    if (payload.segment_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    return {route: 'website-verification-segments', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-heritage-inventories') {
+    const payload = await client.inspectHeritageInventories();
+    if (payload.inventory_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    return {route: 'website-heritage-inventories', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-patristic-passages') {
+    const payload = await client.inspectPatristicPassages();
+    if (payload.passage_published || payload.live_email) {
+      throw new Error('Native app refused website patristic passages.');
+    }
+    return {route: 'website-patristic-passages', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-institute-lists') {
+    const payload = await client.inspectInstituteLists();
+    if (payload.institute_published || payload.live_email) {
+      throw new Error('Native app refused website institute lists.');
+    }
+    return {route: 'website-institute-lists', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-language-contributions') {
+    const payload = await client.inspectLanguageContributions();
+    if (payload.contribution_published || payload.live_email) {
+      throw new Error('Native app refused website language contributions.');
+    }
+    return {route: 'website-language-contributions', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-language-publications') {
+    const payload = await client.inspectLanguagePublications();
+    if (payload.publication_sent || payload.live_email) {
+      throw new Error('Native app refused website language publications.');
+    }
+    return {route: 'website-language-publications', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-language-reviews') {
+    const payload = await client.inspectLanguageReviews();
+    if (payload.review_published || payload.live_email) {
+      throw new Error('Native app refused website language reviews.');
+    }
+    return {route: 'website-language-reviews', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-liturgical-items') {
+    const payload = await client.inspectLiturgicalItems();
+    if (payload.item_published || payload.live_email) {
+      throw new Error('Native app refused website liturgical items.');
+    }
+    return {route: 'website-liturgical-items', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-liturgical-passages') {
+    const payload = await client.inspectLiturgicalPassages();
+    if (payload.passage_published || payload.live_email) {
+      throw new Error('Native app refused website liturgical passages.');
+    }
+    return {route: 'website-liturgical-passages', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-myworks-churches') {
+    const payload = await client.inspectWebsiteMyworksChurches();
+    if (payload.directory_published || payload.native_apps_listed || payload.dispatch || payload.live_email) {
+      throw new Error('Native app refused website MyWorks churches.');
+    }
+    return {route: 'website-myworks-churches', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-myworks-intentions') {
+    const payload = await client.inspectWebsiteMyworksIntentions();
+    if (payload.intention_submitted || payload.native_apps_listed || payload.dispatch || payload.live_email) {
+      throw new Error('Native app refused website MyWorks intentions.');
+    }
+    return {route: 'website-myworks-intentions', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-myworks-opportunities') {
+    const payload = await client.inspectWebsiteMyworksOpportunities();
+    if (payload.signup_sent || payload.native_apps_listed || payload.dispatch || payload.live_email) {
+      throw new Error('Native app refused website MyWorks opportunities.');
+    }
+    return {route: 'website-myworks-opportunities', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -4519,6 +4771,30 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     refuseWebsiteHeritageEntries() { return refuse('website-heritage-entries', () => client.refuseWebsiteHeritageEntries()); },
     openHomilyEditions() { return open('website-homily-editions'); },
     refuseWebsiteHomilyEditions() { return refuse('website-homily-editions', () => client.refuseWebsiteHomilyEditions()); },
+    openVerificationSegments() { return open('website-verification-segments'); },
+    refuseWebsiteVerificationSegments() { return refuse('website-verification-segments', () => client.refuseWebsiteVerificationSegments()); },
+    openHeritageInventories() { return open('website-heritage-inventories'); },
+    refuseWebsiteHeritageInventories() { return refuse('website-heritage-inventories', () => client.refuseWebsiteHeritageInventories()); },
+    openPatristicPassages() { return open('website-patristic-passages'); },
+    refuseWebsitePatristicPassages() { return refuse('website-patristic-passages', () => client.refuseWebsitePatristicPassages()); },
+    openInstituteLists() { return open('website-institute-lists'); },
+    refuseWebsiteInstituteLists() { return refuse('website-institute-lists', () => client.refuseWebsiteInstituteLists()); },
+    openLanguageContributions() { return open('website-language-contributions'); },
+    refuseWebsiteLanguageContributions() { return refuse('website-language-contributions', () => client.refuseWebsiteLanguageContributions()); },
+    openLanguagePublications() { return open('website-language-publications'); },
+    refuseWebsiteLanguagePublications() { return refuse('website-language-publications', () => client.refuseWebsiteLanguagePublications()); },
+    openLanguageReviews() { return open('website-language-reviews'); },
+    refuseWebsiteLanguageReviews() { return refuse('website-language-reviews', () => client.refuseWebsiteLanguageReviews()); },
+    openLiturgicalItems() { return open('website-liturgical-items'); },
+    refuseWebsiteLiturgicalItems() { return refuse('website-liturgical-items', () => client.refuseWebsiteLiturgicalItems()); },
+    openLiturgicalPassages() { return open('website-liturgical-passages'); },
+    refuseWebsiteLiturgicalPassages() { return refuse('website-liturgical-passages', () => client.refuseWebsiteLiturgicalPassages()); },
+    openWebsiteMyworksChurches() { return open('website-myworks-churches'); },
+    refuseWebsiteMyworksChurches() { return refuse('website-myworks-churches', () => client.refuseWebsiteMyworksChurches()); },
+    openWebsiteMyworksIntentions() { return open('website-myworks-intentions'); },
+    refuseWebsiteMyworksIntentions() { return refuse('website-myworks-intentions', () => client.refuseWebsiteMyworksIntentions()); },
+    openWebsiteMyworksOpportunities() { return open('website-myworks-opportunities'); },
+    refuseWebsiteMyworksOpportunities() { return refuse('website-myworks-opportunities', () => client.refuseWebsiteMyworksOpportunities()); },
   };
 }
 
@@ -4857,6 +5133,18 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectFormationJournalStatus() { return Promise.resolve(formationJournalStatusClosed()); },
     inspectHeritageEntries() { return Promise.resolve(heritageEntriesClosed()); },
     inspectHomilyEditions() { return Promise.resolve(homilyEditionsClosed()); },
+    inspectVerificationSegments() { return Promise.resolve(verificationSegmentsClosed()); },
+    inspectHeritageInventories() { return Promise.resolve(heritageInventoriesClosed()); },
+    inspectPatristicPassages() { return Promise.resolve(patristicPassagesClosed()); },
+    inspectInstituteLists() { return Promise.resolve(instituteListsClosed()); },
+    inspectLanguageContributions() { return Promise.resolve(languageContributionsClosed()); },
+    inspectLanguagePublications() { return Promise.resolve(languagePublicationsClosed()); },
+    inspectLanguageReviews() { return Promise.resolve(languageReviewsClosed()); },
+    inspectLiturgicalItems() { return Promise.resolve(liturgicalItemsClosed()); },
+    inspectLiturgicalPassages() { return Promise.resolve(liturgicalPassagesClosed()); },
+    inspectWebsiteMyworksChurches() { return Promise.resolve(websiteMyworksChurchesClosed()); },
+    inspectWebsiteMyworksIntentions() { return Promise.resolve(websiteMyworksIntentionsClosed()); },
+    inspectWebsiteMyworksOpportunities() { return Promise.resolve(websiteMyworksOpportunitiesClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },
@@ -5041,5 +5329,17 @@ export function attachWebsiteSurfaceAdapter(json) {
     refuseWebsiteFormationStatus() { return refuseGet(json, WEBSITE_SURFACE_PATHS.formationJournalStatus); },
     refuseWebsiteHeritageEntries() { return refuseGet(json, WEBSITE_SURFACE_PATHS.heritageEntries); },
     refuseWebsiteHomilyEditions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.homilyEditions); },
+    refuseWebsiteVerificationSegments() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verificationSegments); },
+    refuseWebsiteHeritageInventories() { return refuseGet(json, WEBSITE_SURFACE_PATHS.heritageInventories); },
+    refuseWebsitePatristicPassages() { return refuseGet(json, WEBSITE_SURFACE_PATHS.patristicPassages); },
+    refuseWebsiteInstituteLists() { return refuseGet(json, WEBSITE_SURFACE_PATHS.instituteLists); },
+    refuseWebsiteLanguageContributions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.languageContributions); },
+    refuseWebsiteLanguagePublications() { return refuseGet(json, WEBSITE_SURFACE_PATHS.languagePublications); },
+    refuseWebsiteLanguageReviews() { return refuseGet(json, WEBSITE_SURFACE_PATHS.languageReviews); },
+    refuseWebsiteLiturgicalItems() { return refuseGet(json, WEBSITE_SURFACE_PATHS.liturgicalItems); },
+    refuseWebsiteLiturgicalPassages() { return refuseGet(json, WEBSITE_SURFACE_PATHS.liturgicalPassages); },
+    refuseWebsiteMyworksChurches() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteMyworksChurches); },
+    refuseWebsiteMyworksIntentions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteMyworksIntentions); },
+    refuseWebsiteMyworksOpportunities() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteMyworksOpportunities); },
   };
 }

@@ -427,7 +427,19 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
     ['website-financial-funds', `fund changed: ${String(Boolean(view.financialFunds?.fund_changed))} · live email: ${String(Boolean(view.financialFunds?.live_email))}`, 'Refuse website financial funds', () => shell.refuseWebsiteFinancialFunds()],
     ['website-formation-status', `status published: ${String(Boolean(view.formationJournalStatus?.status_published))} · live email: ${String(Boolean(view.formationJournalStatus?.live_email))}`, 'Refuse website formation status', () => shell.refuseWebsiteFormationStatus()],
     ['website-heritage-entries', `entry published: ${String(Boolean(view.heritageEntries?.entry_published))} · live email: ${String(Boolean(view.heritageEntries?.live_email))}`, 'Refuse website heritage entries', () => shell.refuseWebsiteHeritageEntries()],
-    ['website-homily-editions', `edition published: ${String(Boolean(view.homilyEditions?.edition_published))} · live email: ${String(Boolean(view.homilyEditions?.live_email))}`, 'Refuse website homily editions', () => shell.refuseWebsiteHomilyEditions()]
+    ['website-homily-editions', `edition published: ${String(Boolean(view.homilyEditions?.edition_published))} · live email: ${String(Boolean(view.homilyEditions?.live_email))}`, 'Refuse website homily editions', () => shell.refuseWebsiteHomilyEditions()],
+    ['website-verification-segments', `segment published: ${String(Boolean(view.verificationSegments?.segment_published))} · live email: ${String(Boolean(view.verificationSegments?.live_email))}`, 'Refuse website archive verification segments', () => shell.refuseWebsiteVerificationSegments()],
+    ['website-heritage-inventories', `inventory published: ${String(Boolean(view.heritageInventories?.inventory_published))} · live email: ${String(Boolean(view.heritageInventories?.live_email))}`, 'Refuse website heritage inventories', () => shell.refuseWebsiteHeritageInventories()],
+    ['website-patristic-passages', `passage published: ${String(Boolean(view.patristicPassages?.passage_published))} · live email: ${String(Boolean(view.patristicPassages?.live_email))}`, 'Refuse website patristic passages', () => shell.refuseWebsitePatristicPassages()],
+    ['website-institute-lists', `institute published: ${String(Boolean(view.instituteLists?.institute_published))} · live email: ${String(Boolean(view.instituteLists?.live_email))}`, 'Refuse website institute lists', () => shell.refuseWebsiteInstituteLists()],
+    ['website-language-contributions', `contribution published: ${String(Boolean(view.languageContributions?.contribution_published))} · live email: ${String(Boolean(view.languageContributions?.live_email))}`, 'Refuse website language contributions', () => shell.refuseWebsiteLanguageContributions()],
+    ['website-language-publications', `publication sent: ${String(Boolean(view.languagePublications?.publication_sent))} · live email: ${String(Boolean(view.languagePublications?.live_email))}`, 'Refuse website language publications', () => shell.refuseWebsiteLanguagePublications()],
+    ['website-language-reviews', `review published: ${String(Boolean(view.languageReviews?.review_published))} · live email: ${String(Boolean(view.languageReviews?.live_email))}`, 'Refuse website language reviews', () => shell.refuseWebsiteLanguageReviews()],
+    ['website-liturgical-items', `item published: ${String(Boolean(view.liturgicalItems?.item_published))} · live email: ${String(Boolean(view.liturgicalItems?.live_email))}`, 'Refuse website liturgical items', () => shell.refuseWebsiteLiturgicalItems()],
+    ['website-liturgical-passages', `passage published: ${String(Boolean(view.liturgicalPassages?.passage_published))} · live email: ${String(Boolean(view.liturgicalPassages?.live_email))}`, 'Refuse website liturgical passages', () => shell.refuseWebsiteLiturgicalPassages()],
+    ['website-myworks-churches', `directory published: ${String(Boolean(view.websiteMyworksChurches?.directory_published))} · live email: ${String(Boolean(view.websiteMyworksChurches?.live_email))}`, 'Refuse website MyWorks churches', () => shell.refuseWebsiteMyworksChurches()],
+    ['website-myworks-intentions', `intention submitted: ${String(Boolean(view.websiteMyworksIntentions?.intention_submitted))} · live email: ${String(Boolean(view.websiteMyworksIntentions?.live_email))}`, 'Refuse website MyWorks intentions', () => shell.refuseWebsiteMyworksIntentions()],
+    ['website-myworks-opportunities', `signup sent: ${String(Boolean(view.websiteMyworksOpportunities?.signup_sent))} · live email: ${String(Boolean(view.websiteMyworksOpportunities?.live_email))}`, 'Refuse website MyWorks opportunities', () => shell.refuseWebsiteMyworksOpportunities()]
   ];
   for (const [route, detail, refuseLabel, refuse] of closedInspects) {
     if (view.route !== route) continue;
@@ -641,6 +653,18 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect formation status" onPress={() => run(() => shell.openFormationJournalStatus())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect heritage entries" onPress={() => run(() => shell.openHeritageEntries())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect homily editions" onPress={() => run(() => shell.openHomilyEditions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect archive verification segments" onPress={() => run(() => shell.openVerificationSegments())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect heritage inventories" onPress={() => run(() => shell.openHeritageInventories())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect patristic passages" onPress={() => run(() => shell.openPatristicPassages())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect institute lists" onPress={() => run(() => shell.openInstituteLists())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect language contributions" onPress={() => run(() => shell.openLanguageContributions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect language publications" onPress={() => run(() => shell.openLanguagePublications())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect language reviews" onPress={() => run(() => shell.openLanguageReviews())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect liturgical items" onPress={() => run(() => shell.openLiturgicalItems())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect liturgical passages" onPress={() => run(() => shell.openLiturgicalPassages())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect website MyWorks churches" onPress={() => run(() => shell.openWebsiteMyworksChurches())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect website MyWorks intentions" onPress={() => run(() => shell.openWebsiteMyworksIntentions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect website MyWorks opportunities" onPress={() => run(() => shell.openWebsiteMyworksOpportunities())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

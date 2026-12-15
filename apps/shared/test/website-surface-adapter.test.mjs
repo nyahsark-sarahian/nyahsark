@@ -177,6 +177,18 @@ import {
   formationJournalStatusClosed,
   heritageEntriesClosed,
   homilyEditionsClosed,
+  verificationSegmentsClosed,
+  heritageInventoriesClosed,
+  patristicPassagesClosed,
+  instituteListsClosed,
+  languageContributionsClosed,
+  languagePublicationsClosed,
+  languageReviewsClosed,
+  liturgicalItemsClosed,
+  liturgicalPassagesClosed,
+  websiteMyworksChurchesClosed,
+  websiteMyworksIntentionsClosed,
+  websiteMyworksOpportunitiesClosed,
   familyPeopleClosed,
   vaultDocumentsClosed,
   familyTimelinesClosed,
@@ -833,6 +845,42 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('website-homily-editions', {
     inspectHomilyEditions: async () => ({...homilyEditionsClosed(), edition_published: true})
   }), /homily editions./);
+  await assert.rejects(openClosedWebsiteSurface('website-verification-segments', {
+    inspectVerificationSegments: async () => ({...verificationSegmentsClosed(), segment_published: true})
+  }), /archive verification segments./);
+  await assert.rejects(openClosedWebsiteSurface('website-heritage-inventories', {
+    inspectHeritageInventories: async () => ({...heritageInventoriesClosed(), inventory_published: true})
+  }), /heritage inventories./);
+  await assert.rejects(openClosedWebsiteSurface('website-patristic-passages', {
+    inspectPatristicPassages: async () => ({...patristicPassagesClosed(), passage_published: true})
+  }), /patristic passages./);
+  await assert.rejects(openClosedWebsiteSurface('website-institute-lists', {
+    inspectInstituteLists: async () => ({...instituteListsClosed(), institute_published: true})
+  }), /institute lists./);
+  await assert.rejects(openClosedWebsiteSurface('website-language-contributions', {
+    inspectLanguageContributions: async () => ({...languageContributionsClosed(), contribution_published: true})
+  }), /language contributions./);
+  await assert.rejects(openClosedWebsiteSurface('website-language-publications', {
+    inspectLanguagePublications: async () => ({...languagePublicationsClosed(), publication_sent: true})
+  }), /language publications./);
+  await assert.rejects(openClosedWebsiteSurface('website-language-reviews', {
+    inspectLanguageReviews: async () => ({...languageReviewsClosed(), review_published: true})
+  }), /language reviews./);
+  await assert.rejects(openClosedWebsiteSurface('website-liturgical-items', {
+    inspectLiturgicalItems: async () => ({...liturgicalItemsClosed(), item_published: true})
+  }), /liturgical items./);
+  await assert.rejects(openClosedWebsiteSurface('website-liturgical-passages', {
+    inspectLiturgicalPassages: async () => ({...liturgicalPassagesClosed(), passage_published: true})
+  }), /liturgical passages./);
+  await assert.rejects(openClosedWebsiteSurface('website-myworks-churches', {
+    inspectWebsiteMyworksChurches: async () => ({...websiteMyworksChurchesClosed(), directory_published: true})
+  }), /MyWorks churches./);
+  await assert.rejects(openClosedWebsiteSurface('website-myworks-intentions', {
+    inspectWebsiteMyworksIntentions: async () => ({...websiteMyworksIntentionsClosed(), intention_submitted: true})
+  }), /MyWorks intentions./);
+  await assert.rejects(openClosedWebsiteSurface('website-myworks-opportunities', {
+    inspectWebsiteMyworksOpportunities: async () => ({...websiteMyworksOpportunitiesClosed(), signup_sent: true})
+  }), /MyWorks opportunities./);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -1153,6 +1201,23 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await client.inspectFormationJournalStatus()).status_published, false);
   assert.equal((await client.inspectHeritageEntries()).entry_published, false);
   assert.equal((await client.inspectHomilyEditions()).edition_published, false);
+  assert.equal((await client.inspectVerificationSegments()).segment_published, false);
+  assert.equal((await client.inspectHeritageInventories()).inventory_published, false);
+  assert.equal((await client.inspectPatristicPassages()).passage_published, false);
+  assert.equal((await client.inspectInstituteLists()).institute_published, false);
+  assert.equal((await client.inspectLanguageContributions()).contribution_published, false);
+  assert.equal((await client.inspectLanguagePublications()).publication_sent, false);
+  assert.equal((await client.inspectLanguageReviews()).review_published, false);
+  assert.equal((await client.inspectLiturgicalItems()).item_published, false);
+  assert.equal((await client.inspectLiturgicalPassages()).passage_published, false);
+  assert.equal((await client.inspectWebsiteMyworksChurches()).directory_published, false);
+  assert.equal((await client.inspectWebsiteMyworksIntentions()).intention_submitted, false);
+  assert.equal((await client.inspectWebsiteMyworksOpportunities()).signup_sent, false);
+  assert.equal((await client.inspectVerificationSegments()).file_bytes_stored, 0);
+  assert.equal((await client.inspectHeritageInventories()).bytes_downloaded, false);
+  assert.equal((await client.inspectWebsiteMyworksChurches()).native_apps_listed, false);
+  assert.equal((await client.inspectWebsiteMyworksIntentions()).native_apps_listed, false);
+  assert.equal((await client.inspectWebsiteMyworksOpportunities()).dispatch, false);
   assert.equal((await client.inspectFacilitiesTransitions()).work_dispatched, false);
   assert.equal((await client.inspectFamilyMemories()).file_bytes_stored, 0);
   assert.equal((await client.inspectReunionExpenses()).live_payment_executed, false);
@@ -1370,6 +1435,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   assert.equal((await openClosedWebsiteSurface('website-formation-status', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-heritage-entries', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-homily-editions', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-verification-segments', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-heritage-inventories', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-patristic-passages', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-institute-lists', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-language-contributions', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-language-publications', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-language-reviews', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-liturgical-items', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-liturgical-passages', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-myworks-churches', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-myworks-intentions', client)).empty, true);
+  assert.equal((await openClosedWebsiteSurface('website-myworks-opportunities', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-scheduling', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-fact-checker', client)).empty, true);
   assert.equal((await openClosedWebsiteSurface('website-ethics', client)).empty, true);
@@ -1563,6 +1640,18 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   await assert.rejects(client.refuseWebsiteFormationStatus(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteHeritageEntries(), /0158-0176/);
   await assert.rejects(client.refuseWebsiteHomilyEditions(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVerificationSegments(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteHeritageInventories(), /0158-0176/);
+  await assert.rejects(client.refuseWebsitePatristicPassages(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteInstituteLists(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteLanguageContributions(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteLanguagePublications(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteLanguageReviews(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteLiturgicalItems(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteLiturgicalPassages(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteMyworksChurches(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteMyworksIntentions(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteMyworksOpportunities(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.deepEqual(leftover, [
     '/api/app/offertory/saved-parishes',

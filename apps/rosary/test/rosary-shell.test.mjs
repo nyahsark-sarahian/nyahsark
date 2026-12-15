@@ -1138,6 +1138,39 @@ test('Rosary group screen shows loading then error on a live invite', async () =
   assert.match(done.error, /live reminder/i);
 });
 
+test('Rosary group invite refuses live email on the write list', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {
+          invite_id: 'ros-invite-aaaaaaaa',
+          live_email: false,
+          hardware: false,
+          items: [{invite_id: 'ros-invite-aaaaaaaa', live_email: true, hardware: false, status: 'IN_APP_QUEUED'}]
+        };
+      },
+      async listGroupInvites() {
+        reads += 1;
+        return {items: [], live_email: false, hardware: false};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-group-aaaaaaaa', hardware: false};
+      }
+    }
+  });
+  const invited = shell.inviteToGroup('rosary-group-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await invited;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary device pairing refuses hardware on the write', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

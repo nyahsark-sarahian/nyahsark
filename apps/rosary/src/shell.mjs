@@ -56,6 +56,14 @@ function rejectGroupWrite(row) {
   return row;
 }
 
+function rejectInviteWrite(row) {
+  const items = Array.isArray(row?.items) ? row.items : [];
+  if (row?.live_email || row?.hardware || items.some((item) => item?.live_email || item?.hardware || item?.channel === 'EMAIL')) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  return row;
+}
+
 export const DECADE_TITLES = {
   Joyful: [
     'The Annunciation',
@@ -761,18 +769,12 @@ export function createRosaryShell({session, client} = {}) {
           ? String(selectedGroup?.group_id || '').trim()
           : String(groupId || '').trim();
         if (!value) throw new Error('Choose a prayer group first.');
-        const created = await client.createGroupInvite({
+        const created = rejectInviteWrite(await client.createGroupInvite({
           requestId: newRequestId('ros'),
           groupId: value,
           invitedLabel: groupName || 'Local sandbox member'
-        });
-        if (created.live_email || created.hardware) {
-          throw new Error('Rosary app refused a live reminder channel.');
-        }
-        const listed = await client.listGroupInvites(value);
-        if (listed.live_email || listed.hardware) {
-          throw new Error('Rosary app refused a live reminder channel.');
-        }
+        }));
+        const listed = rejectInviteWrite(await client.listGroupInvites(value));
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
@@ -793,18 +795,12 @@ export function createRosaryShell({session, client} = {}) {
           ? String(groupInvites.find((item) => item.status === 'IN_APP_QUEUED')?.invite_id || '').trim()
           : String(inviteId || '').trim();
         if (!value || !invite) throw new Error('Choose an in-app invite first.');
-        const accepted = await client.acceptGroupInvite({
+        const accepted = rejectInviteWrite(await client.acceptGroupInvite({
           requestId: newRequestId('ros'),
           groupId: value,
           inviteId: invite
-        });
-        if (accepted.live_email || accepted.hardware) {
-          throw new Error('Rosary app refused a live reminder channel.');
-        }
-        const listed = await client.listGroupInvites(value);
-        if (listed.live_email || listed.hardware) {
-          throw new Error('Rosary app refused a live reminder channel.');
-        }
+        }));
+        const listed = rejectInviteWrite(await client.listGroupInvites(value));
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
@@ -825,18 +821,12 @@ export function createRosaryShell({session, client} = {}) {
           ? String(groupInvites.find((item) => item.status === 'IN_APP_QUEUED')?.invite_id || '').trim()
           : String(inviteId || '').trim();
         if (!value || !invite) throw new Error('Choose an in-app invite first.');
-        const declined = await client.declineGroupInvite({
+        const declined = rejectInviteWrite(await client.declineGroupInvite({
           requestId: newRequestId('ros'),
           groupId: value,
           inviteId: invite
-        });
-        if (declined.live_email || declined.hardware) {
-          throw new Error('Rosary app refused a live reminder channel.');
-        }
-        const listed = await client.listGroupInvites(value);
-        if (listed.live_email || listed.hardware) {
-          throw new Error('Rosary app refused a live reminder channel.');
-        }
+        }));
+        const listed = rejectInviteWrite(await client.listGroupInvites(value));
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');

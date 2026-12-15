@@ -69,6 +69,17 @@ export function createParishAssistanceShell({session, client} = {}) {
     );
   }
 
+  function assertRequestListClosed(mine) {
+    if (mine?.live_email || mine?.emergency || mine?.aid_promised) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    const items = Array.isArray(mine?.items) ? mine.items : [];
+    if (items.some((item) => item?.live_email || item?.emergency || item?.aid_promised || item?.status === 'IN_SERVICE')) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    return mine;
+  }
+
   function assertRequestClosed(record) {
     if (record?.live_email || record?.emergency || record?.aid_promised) {
       throw new Error('Parish assistance app refused live email.');
@@ -392,10 +403,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         notes = '';
-        const mine = await client.listMine();
-        if (mine.live_email || mine.emergency || mine.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
         returnRoute = 'home';
         route = 'request-detail';
@@ -422,10 +430,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         notes = '';
-        const mine = await client.listMine();
-        if (mine.live_email || mine.emergency || mine.aid_promised) {
-          throw new Error('Parish assistance app refused live email.');
-        }
+        const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
         returnRoute = 'home';
         route = 'request-detail';
@@ -447,7 +452,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.live_email || recorded.emergency || recorded.aid_promised) {
           throw new Error('Parish assistance app refused live email.');
         }
-        const mine = await client.listMine();
+        const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
@@ -979,7 +984,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         selected = await client.getRequest(selected.request_id);
         assertRequestClosed(selected);
-        const mine = await client.listMine();
+        const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
         const completedEvent = [...(selected.status_events || [])].reverse().find((item) => item.to_status === 'COMPLETED');
         const eventId = String(recorded.event_id || completedEvent?.event_id || '').trim();

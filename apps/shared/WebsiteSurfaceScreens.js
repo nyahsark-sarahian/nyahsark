@@ -415,7 +415,19 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
     ['website-disability-profiles', `profile published: ${String(Boolean(view.disabilityProfiles?.profile_published))} · live email: ${String(Boolean(view.disabilityProfiles?.live_email))}`, 'Refuse website disability profiles', () => shell.refuseWebsiteDisabilityProfiles()],
     ['website-evangelization-contacts', `contact sent: ${String(Boolean(view.evangelizationContacts?.contact_sent))} · live email: ${String(Boolean(view.evangelizationContacts?.live_email))}`, 'Refuse website evangelization contacts', () => shell.refuseWebsiteEvangelizationContacts()],
     ['website-fact-reviews', `verdict published: ${String(Boolean(view.factReviews?.verdict_published))} · live email: ${String(Boolean(view.factReviews?.live_email))}`, 'Refuse website fact-checker reviews', () => shell.refuseWebsiteFactReviews()],
-    ['website-family-members', `membership changed: ${String(Boolean(view.familyHouseholdMembers?.membership_changed))} · live email: ${String(Boolean(view.familyHouseholdMembers?.live_email))}`, 'Refuse website family household members', () => shell.refuseWebsiteFamilyMembers()]
+    ['website-family-members', `membership changed: ${String(Boolean(view.familyHouseholdMembers?.membership_changed))} · live email: ${String(Boolean(view.familyHouseholdMembers?.live_email))}`, 'Refuse website family household members', () => shell.refuseWebsiteFamilyMembers()],
+    ['website-curial-precedents', `precedent published: ${String(Boolean(view.curialPrecedents?.precedent_published))} · live email: ${String(Boolean(view.curialPrecedents?.live_email))}`, 'Refuse website curial precedents', () => shell.refuseWebsiteCurialPrecedents()],
+    ['website-curial-revisions', `revision published: ${String(Boolean(view.curialRevisions?.revision_published))} · live email: ${String(Boolean(view.curialRevisions?.live_email))}`, 'Refuse website curial revisions', () => shell.refuseWebsiteCurialRevisions()],
+    ['website-evangelization-questions', `question sent: ${String(Boolean(view.evangelizationQuestions?.question_sent))} · live email: ${String(Boolean(view.evangelizationQuestions?.live_email))}`, 'Refuse website evangelization questions', () => shell.refuseWebsiteEvangelizationQuestions()],
+    ['website-facilities-transitions', `transition recorded: ${String(Boolean(view.facilitiesTransitions?.transition_recorded))} · live email: ${String(Boolean(view.facilitiesTransitions?.live_email))}`, 'Refuse website facilities transitions', () => shell.refuseWebsiteFacilitiesTransitions()],
+    ['website-family-memories', `memory published: ${String(Boolean(view.familyMemories?.memory_published))} · live email: ${String(Boolean(view.familyMemories?.live_email))}`, 'Refuse website family memories', () => shell.refuseWebsiteFamilyMemories()],
+    ['website-reunion-expenses', `expense recorded: ${String(Boolean(view.reunionExpenses?.expense_recorded))} · live email: ${String(Boolean(view.reunionExpenses?.live_email))}`, 'Refuse website reunion expenses', () => shell.refuseWebsiteReunionExpenses()],
+    ['website-reunion-locations', `location published: ${String(Boolean(view.reunionLocations?.location_published))} · live email: ${String(Boolean(view.reunionLocations?.live_email))}`, 'Refuse website reunion locations', () => shell.refuseWebsiteReunionLocations()],
+    ['website-financial-anomalies', `anomaly published: ${String(Boolean(view.financialAnomalies?.anomaly_published))} · live email: ${String(Boolean(view.financialAnomalies?.live_email))}`, 'Refuse website financial anomalies', () => shell.refuseWebsiteFinancialAnomalies()],
+    ['website-financial-funds', `fund changed: ${String(Boolean(view.financialFunds?.fund_changed))} · live email: ${String(Boolean(view.financialFunds?.live_email))}`, 'Refuse website financial funds', () => shell.refuseWebsiteFinancialFunds()],
+    ['website-formation-status', `status published: ${String(Boolean(view.formationJournalStatus?.status_published))} · live email: ${String(Boolean(view.formationJournalStatus?.live_email))}`, 'Refuse website formation status', () => shell.refuseWebsiteFormationStatus()],
+    ['website-heritage-entries', `entry published: ${String(Boolean(view.heritageEntries?.entry_published))} · live email: ${String(Boolean(view.heritageEntries?.live_email))}`, 'Refuse website heritage entries', () => shell.refuseWebsiteHeritageEntries()],
+    ['website-homily-editions', `edition published: ${String(Boolean(view.homilyEditions?.edition_published))} · live email: ${String(Boolean(view.homilyEditions?.live_email))}`, 'Refuse website homily editions', () => shell.refuseWebsiteHomilyEditions()]
   ];
   for (const [route, detail, refuseLabel, refuse] of closedInspects) {
     if (view.route !== route) continue;
@@ -617,6 +629,18 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Inspect evangelization contacts" onPress={() => run(() => shell.openEvangelizationContacts())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect fact-checker reviews" onPress={() => run(() => shell.openFactReviews())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Inspect family household members" onPress={() => run(() => shell.openFamilyHouseholdMembers())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect curial precedents" onPress={() => run(() => shell.openCurialPrecedents())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect curial revisions" onPress={() => run(() => shell.openCurialRevisions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect evangelization questions" onPress={() => run(() => shell.openEvangelizationQuestions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect facilities transitions" onPress={() => run(() => shell.openFacilitiesTransitions())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect family memories" onPress={() => run(() => shell.openFamilyMemories())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect reunion expenses" onPress={() => run(() => shell.openReunionExpenses())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect reunion locations" onPress={() => run(() => shell.openReunionLocations())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect financial anomalies" onPress={() => run(() => shell.openFinancialAnomalies())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect financial funds" onPress={() => run(() => shell.openFinancialFunds())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect formation status" onPress={() => run(() => shell.openFormationJournalStatus())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect heritage entries" onPress={() => run(() => shell.openHeritageEntries())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect homily editions" onPress={() => run(() => shell.openHomilyEditions())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

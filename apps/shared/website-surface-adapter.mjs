@@ -239,7 +239,19 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   disabilityProfiles: '/api/app/disability-accommodation/profiles',
   evangelizationContacts: '/api/app/evangelization/contacts',
   factReviews: '/api/app/fact-checker/reviews',
-  familyHouseholdMembers: '/api/app/family/household/members'
+  familyHouseholdMembers: '/api/app/family/household/members',
+  curialPrecedents: '/api/app/curial-drafting/precedents',
+  curialRevisions: '/api/app/curial-drafting/revisions',
+  evangelizationQuestions: '/api/app/evangelization/questions',
+  facilitiesTransitions: '/api/app/facilities-management/transitions',
+  familyMemories: '/api/app/family/household/memories',
+  reunionExpenses: '/api/app/family/reunions/expenses',
+  reunionLocations: '/api/app/family/reunions/locations',
+  financialAnomalies: '/api/app/financial-integrity/anomalies',
+  financialFunds: '/api/app/financial-integrity/funds',
+  formationJournalStatus: '/api/app/formation-journal/status',
+  heritageEntries: '/api/app/heritage-preservation/entries',
+  homilyEditions: '/api/app/homily-research/editions'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -423,7 +435,19 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'website-disability-profiles': 'disabilityProfiles',
   'website-evangelization-contacts': 'evangelizationContacts',
   'website-fact-reviews': 'factReviews',
-  'website-family-members': 'familyHouseholdMembers'
+  'website-family-members': 'familyHouseholdMembers',
+  'website-curial-precedents': 'curialPrecedents',
+  'website-curial-revisions': 'curialRevisions',
+  'website-evangelization-questions': 'evangelizationQuestions',
+  'website-facilities-transitions': 'facilitiesTransitions',
+  'website-family-memories': 'familyMemories',
+  'website-reunion-expenses': 'reunionExpenses',
+  'website-reunion-locations': 'reunionLocations',
+  'website-financial-anomalies': 'financialAnomalies',
+  'website-financial-funds': 'financialFunds',
+  'website-formation-status': 'formationJournalStatus',
+  'website-heritage-entries': 'heritageEntries',
+  'website-homily-editions': 'homilyEditions'
 });
 
 export function familyMediaClosed() {
@@ -2177,6 +2201,124 @@ export function familyHouseholdMembersClosed() {
   };
 }
 
+export function curialPrecedentsClosed() {
+  return {
+    items: [],
+    precedent_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function curialRevisionsClosed() {
+  return {
+    items: [],
+    revision_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function evangelizationQuestionsClosed() {
+  return {
+    items: [],
+    question_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function facilitiesTransitionsClosed() {
+  return {
+    items: [],
+    transition_recorded: false,
+    work_dispatched: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function familyMemoriesClosed() {
+  return {
+    items: [],
+    memory_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function reunionExpensesClosed() {
+  return {
+    items: [],
+    expense_recorded: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function reunionLocationsClosed() {
+  return {
+    items: [],
+    location_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function financialAnomaliesClosed() {
+  return {
+    items: [],
+    anomaly_published: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function financialFundsClosed() {
+  return {
+    items: [],
+    fund_changed: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function formationJournalStatusClosed() {
+  return {
+    items: [],
+    status_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function heritageEntriesClosed() {
+  return {
+    items: [],
+    entry_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function homilyEditionsClosed() {
+  return {
+    items: [],
+    edition_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -2359,7 +2501,19 @@ export function createWebsiteSurfaceState() {
     disabilityProfiles: disabilityProfilesClosed(),
     evangelizationContacts: evangelizationContactsClosed(),
     factReviews: factReviewsClosed(),
-    familyHouseholdMembers: familyHouseholdMembersClosed()
+    familyHouseholdMembers: familyHouseholdMembersClosed(),
+    curialPrecedents: curialPrecedentsClosed(),
+    curialRevisions: curialRevisionsClosed(),
+    evangelizationQuestions: evangelizationQuestionsClosed(),
+    facilitiesTransitions: facilitiesTransitionsClosed(),
+    familyMemories: familyMemoriesClosed(),
+    reunionExpenses: reunionExpensesClosed(),
+    reunionLocations: reunionLocationsClosed(),
+    financialAnomalies: financialAnomaliesClosed(),
+    financialFunds: financialFundsClosed(),
+    formationJournalStatus: formationJournalStatusClosed(),
+    heritageEntries: heritageEntriesClosed(),
+    homilyEditions: homilyEditionsClosed()
   };
 }
 
@@ -2544,7 +2698,19 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'website-disability-profiles': 'Disability profiles stay on the website Worker. No profile is published. No accommodation is promised.',
   'website-evangelization-contacts': 'Evangelization contacts stay on the website Worker. No contact is sent.',
   'website-fact-reviews': 'Fact-checker reviews stay on the website Worker. No verdict is published.',
-  'website-family-members': 'Family household members stay on the website Worker. No membership is changed.'
+  'website-family-members': 'Family household members stay on the website Worker. No membership is changed.',
+  'website-curial-precedents': 'Curial precedents stay on the website Worker. No precedent is published.',
+  'website-curial-revisions': 'Curial revisions stay on the website Worker. No revision is published.',
+  'website-evangelization-questions': 'Evangelization questions stay on the website Worker. No question is sent.',
+  'website-facilities-transitions': 'Facilities transitions stay on the website Worker. No transition is recorded. Nothing is dispatched.',
+  'website-family-memories': 'Family memories stay on the website Worker. No file bytes. No memory is published.',
+  'website-reunion-expenses': 'Reunion expenses stay on the website Worker. No expense is recorded. Nothing is paid.',
+  'website-reunion-locations': 'Reunion locations stay on the website Worker. No location is published.',
+  'website-financial-anomalies': 'Financial anomalies stay on the website Worker. No anomaly is published. Nothing is paid.',
+  'website-financial-funds': 'Financial funds stay on the website Worker. No fund is changed. Nothing is paid.',
+  'website-formation-status': 'Formation status stays on the website Worker. No status is published.',
+  'website-heritage-entries': 'Heritage entries stay on the website Worker. No file bytes. No entry is published.',
+  'website-homily-editions': 'Homily editions stay on the website Worker. No edition is published.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -3827,6 +3993,90 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'website-family-members', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'website-curial-precedents') {
+    const payload = await client.inspectCurialPrecedents();
+    if (payload.precedent_published || payload.live_email) {
+      throw new Error('Native app refused website curial precedents.');
+    }
+    return {route: 'website-curial-precedents', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-curial-revisions') {
+    const payload = await client.inspectCurialRevisions();
+    if (payload.revision_published || payload.live_email) {
+      throw new Error('Native app refused website curial revisions.');
+    }
+    return {route: 'website-curial-revisions', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-evangelization-questions') {
+    const payload = await client.inspectEvangelizationQuestions();
+    if (payload.question_sent || payload.live_email) {
+      throw new Error('Native app refused website evangelization questions.');
+    }
+    return {route: 'website-evangelization-questions', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-facilities-transitions') {
+    const payload = await client.inspectFacilitiesTransitions();
+    if (payload.transition_recorded || payload.work_dispatched || payload.live_email) {
+      throw new Error('Native app refused website facilities transitions.');
+    }
+    return {route: 'website-facilities-transitions', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-family-memories') {
+    const payload = await client.inspectFamilyMemories();
+    if (payload.memory_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
+      throw new Error('Native app refused website family memories.');
+    }
+    return {route: 'website-family-memories', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-reunion-expenses') {
+    const payload = await client.inspectReunionExpenses();
+    if (payload.expense_recorded || payload.live_payment_executed || payload.live_email) {
+      throw new Error('Native app refused website reunion expenses.');
+    }
+    return {route: 'website-reunion-expenses', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-reunion-locations') {
+    const payload = await client.inspectReunionLocations();
+    if (payload.location_published || payload.live_email) {
+      throw new Error('Native app refused website reunion locations.');
+    }
+    return {route: 'website-reunion-locations', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-financial-anomalies') {
+    const payload = await client.inspectFinancialAnomalies();
+    if (payload.anomaly_published || payload.live_payment_executed || payload.live_email) {
+      throw new Error('Native app refused website financial anomalies.');
+    }
+    return {route: 'website-financial-anomalies', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-financial-funds') {
+    const payload = await client.inspectFinancialFunds();
+    if (payload.fund_changed || payload.live_payment_executed || payload.live_email) {
+      throw new Error('Native app refused website financial funds.');
+    }
+    return {route: 'website-financial-funds', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-formation-status') {
+    const payload = await client.inspectFormationJournalStatus();
+    if (payload.status_published || payload.live_email) {
+      throw new Error('Native app refused website formation status.');
+    }
+    return {route: 'website-formation-status', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-heritage-entries') {
+    const payload = await client.inspectHeritageEntries();
+    if (payload.entry_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
+      throw new Error('Native app refused website heritage entries.');
+    }
+    return {route: 'website-heritage-entries', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-homily-editions') {
+    const payload = await client.inspectHomilyEditions();
+    if (payload.edition_published || payload.live_email) {
+      throw new Error('Native app refused website homily editions.');
+    }
+    return {route: 'website-homily-editions', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -4245,6 +4495,30 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     refuseWebsiteFactReviews() { return refuse('website-fact-reviews', () => client.refuseWebsiteFactReviews()); },
     openFamilyHouseholdMembers() { return open('website-family-members'); },
     refuseWebsiteFamilyMembers() { return refuse('website-family-members', () => client.refuseWebsiteFamilyMembers()); },
+    openCurialPrecedents() { return open('website-curial-precedents'); },
+    refuseWebsiteCurialPrecedents() { return refuse('website-curial-precedents', () => client.refuseWebsiteCurialPrecedents()); },
+    openCurialRevisions() { return open('website-curial-revisions'); },
+    refuseWebsiteCurialRevisions() { return refuse('website-curial-revisions', () => client.refuseWebsiteCurialRevisions()); },
+    openEvangelizationQuestions() { return open('website-evangelization-questions'); },
+    refuseWebsiteEvangelizationQuestions() { return refuse('website-evangelization-questions', () => client.refuseWebsiteEvangelizationQuestions()); },
+    openFacilitiesTransitions() { return open('website-facilities-transitions'); },
+    refuseWebsiteFacilitiesTransitions() { return refuse('website-facilities-transitions', () => client.refuseWebsiteFacilitiesTransitions()); },
+    openFamilyMemories() { return open('website-family-memories'); },
+    refuseWebsiteFamilyMemories() { return refuse('website-family-memories', () => client.refuseWebsiteFamilyMemories()); },
+    openReunionExpenses() { return open('website-reunion-expenses'); },
+    refuseWebsiteReunionExpenses() { return refuse('website-reunion-expenses', () => client.refuseWebsiteReunionExpenses()); },
+    openReunionLocations() { return open('website-reunion-locations'); },
+    refuseWebsiteReunionLocations() { return refuse('website-reunion-locations', () => client.refuseWebsiteReunionLocations()); },
+    openFinancialAnomalies() { return open('website-financial-anomalies'); },
+    refuseWebsiteFinancialAnomalies() { return refuse('website-financial-anomalies', () => client.refuseWebsiteFinancialAnomalies()); },
+    openFinancialFunds() { return open('website-financial-funds'); },
+    refuseWebsiteFinancialFunds() { return refuse('website-financial-funds', () => client.refuseWebsiteFinancialFunds()); },
+    openFormationJournalStatus() { return open('website-formation-status'); },
+    refuseWebsiteFormationStatus() { return refuse('website-formation-status', () => client.refuseWebsiteFormationStatus()); },
+    openHeritageEntries() { return open('website-heritage-entries'); },
+    refuseWebsiteHeritageEntries() { return refuse('website-heritage-entries', () => client.refuseWebsiteHeritageEntries()); },
+    openHomilyEditions() { return open('website-homily-editions'); },
+    refuseWebsiteHomilyEditions() { return refuse('website-homily-editions', () => client.refuseWebsiteHomilyEditions()); },
   };
 }
 
@@ -4571,6 +4845,18 @@ export function attachWebsiteSurfaceAdapter(json) {
     inspectEvangelizationContacts() { return Promise.resolve(evangelizationContactsClosed()); },
     inspectFactReviews() { return Promise.resolve(factReviewsClosed()); },
     inspectFamilyHouseholdMembers() { return Promise.resolve(familyHouseholdMembersClosed()); },
+    inspectCurialPrecedents() { return Promise.resolve(curialPrecedentsClosed()); },
+    inspectCurialRevisions() { return Promise.resolve(curialRevisionsClosed()); },
+    inspectEvangelizationQuestions() { return Promise.resolve(evangelizationQuestionsClosed()); },
+    inspectFacilitiesTransitions() { return Promise.resolve(facilitiesTransitionsClosed()); },
+    inspectFamilyMemories() { return Promise.resolve(familyMemoriesClosed()); },
+    inspectReunionExpenses() { return Promise.resolve(reunionExpensesClosed()); },
+    inspectReunionLocations() { return Promise.resolve(reunionLocationsClosed()); },
+    inspectFinancialAnomalies() { return Promise.resolve(financialAnomaliesClosed()); },
+    inspectFinancialFunds() { return Promise.resolve(financialFundsClosed()); },
+    inspectFormationJournalStatus() { return Promise.resolve(formationJournalStatusClosed()); },
+    inspectHeritageEntries() { return Promise.resolve(heritageEntriesClosed()); },
+    inspectHomilyEditions() { return Promise.resolve(homilyEditionsClosed()); },
     refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
     refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
     refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },
@@ -4743,5 +5029,17 @@ export function attachWebsiteSurfaceAdapter(json) {
     refuseWebsiteEvangelizationContacts() { return refuseGet(json, WEBSITE_SURFACE_PATHS.evangelizationContacts); },
     refuseWebsiteFactReviews() { return refuseGet(json, WEBSITE_SURFACE_PATHS.factReviews); },
     refuseWebsiteFamilyMembers() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyHouseholdMembers); },
+    refuseWebsiteCurialPrecedents() { return refuseGet(json, WEBSITE_SURFACE_PATHS.curialPrecedents); },
+    refuseWebsiteCurialRevisions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.curialRevisions); },
+    refuseWebsiteEvangelizationQuestions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.evangelizationQuestions); },
+    refuseWebsiteFacilitiesTransitions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.facilitiesTransitions); },
+    refuseWebsiteFamilyMemories() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyMemories); },
+    refuseWebsiteReunionExpenses() { return refuseGet(json, WEBSITE_SURFACE_PATHS.reunionExpenses); },
+    refuseWebsiteReunionLocations() { return refuseGet(json, WEBSITE_SURFACE_PATHS.reunionLocations); },
+    refuseWebsiteFinancialAnomalies() { return refuseGet(json, WEBSITE_SURFACE_PATHS.financialAnomalies); },
+    refuseWebsiteFinancialFunds() { return refuseGet(json, WEBSITE_SURFACE_PATHS.financialFunds); },
+    refuseWebsiteFormationStatus() { return refuseGet(json, WEBSITE_SURFACE_PATHS.formationJournalStatus); },
+    refuseWebsiteHeritageEntries() { return refuseGet(json, WEBSITE_SURFACE_PATHS.heritageEntries); },
+    refuseWebsiteHomilyEditions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.homilyEditions); },
   };
 }

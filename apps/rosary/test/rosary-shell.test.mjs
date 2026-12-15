@@ -1535,6 +1535,43 @@ test('Rosary settings save shows loading then empty', async () => {
   assert.match(done.emptyLabel, /language and reminder preferences/i);
 });
 
+test('Rosary settings save refuses a live reminder on the reload', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveSettings() {
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {channel: 'NONE', enabled: false}
+        };
+      },
+      async getSettings() {
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {channel: 'EMAIL', enabled: false}
+        };
+      }
+    }
+  });
+  const saved = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+});
+
 test('Rosary settings save refuses skipping dual entry', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

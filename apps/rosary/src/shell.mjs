@@ -1418,7 +1418,7 @@ export function createRosaryShell({session, client} = {}) {
         }
         assertSettingsSaveClosed(saved);
         settings = await client.getSettings();
-        if (settings.live_email || settings.delivery_guaranteed || settings.hardware || settings.hebrew_yiddish_approved) {
+        if (settings.live_email || settings.delivery_guaranteed || settings.hardware || settings.reminders?.channel !== 'NONE' || settings.hebrew_yiddish_approved) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         assertSettingsSaveClosed(settings);

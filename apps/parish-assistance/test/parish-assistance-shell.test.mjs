@@ -340,6 +340,8 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(openedAssignment.route, 'assignment');
     assert.equal(openedAssignment.phase, 'success');
     assert.equal(openedAssignment.selectedAssignment.assignment_id, assigned.queue.proposed_assignments[0].assignment_id);
+    assert.equal(typeof openedAssignment.selectedAssignment.created_at, 'number');
+    assert.equal(assigned.queue.proposed_assignments[0].created_at, openedAssignment.selectedAssignment.created_at);
     assert.equal(openedAssignment.live_email, false);
     const emptyAssignment = await shell.openAssignment('');
     assert.equal(emptyAssignment.route, 'assignment');
@@ -357,6 +359,7 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(accepted.queue.accepted_assignments[0].in_service, false);
     assert.equal(accepted.queue.accepted_assignments[0].full_notes, false);
     assert.match(accepted.queue.accepted_assignments[0].reason, /Human coordinator/);
+    assert.equal(typeof accepted.queue.accepted_assignments[0].created_at, 'number');
     assert.ok(emptyQueueBeforeAssign.queue.open_requests[0].category_id);
     const openedAccepted = await shell.openAssignment(accepted.queue.accepted_assignments[0].assignment_id);
     assert.equal(openedAccepted.selectedAssignment.state, 'ACCEPTED');

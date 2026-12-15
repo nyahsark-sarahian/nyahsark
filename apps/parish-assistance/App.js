@@ -254,7 +254,7 @@ export default function App() {
               <Card
                 key={item.assignment_id}
                 title={`${item.responder_role} ${item.state}`}
-                meta={`${item.reason} · tap to open assignment`}
+                meta={`${item.reason}${item.created_at == null ? '' : ` · ${item.created_at}`} · tap to open assignment`}
                 onPress={() => run(() => shell.openAssignment(item.assignment_id))}
                 accessibilityHint="Open proposed assignment"
               />
@@ -271,7 +271,7 @@ export default function App() {
               <Card
                 key={item.assignment_id}
                 title={`${item.responder_role} ${item.state}`}
-                meta={`${item.reason || ''} · tap to open assignment`}
+                meta={`${item.reason || ''}${item.created_at == null ? '' : ` · ${item.created_at}`} · tap to open assignment`}
                 onPress={() => run(() => shell.openAssignment(item.assignment_id))}
                 accessibilityHint="Open accepted assignment"
               />
@@ -318,7 +318,7 @@ export default function App() {
               <Card
                 key={item.assignment_id}
                 title={`${item.responder_role || 'Minister'} · ${item.state}`}
-                meta={item.reason || 'Human assignment. No availability promise.'}
+                meta={`${item.reason || 'Human assignment. No availability promise.'}${item.created_at == null ? '' : ` · ${item.created_at}`}`}
                 onPress={() => run(() => shell.openAssignment(item.assignment_id))}
                 accessibilityHint="Open assignment"
               />
@@ -467,7 +467,7 @@ export default function App() {
             {view.selectedAssignment ? (
               <Card
                 title={`${view.selectedAssignment.responder_role} ${view.selectedAssignment.state}`}
-                meta={`${view.selectedAssignment.reason ? `${view.selectedAssignment.reason} · ` : ''}${view.selectedAssignment.assignment_phase || view.selectedAssignment.state} · notes redacted · IN_SERVICE: false · live email: false`}
+                meta={`${view.selectedAssignment.reason ? `${view.selectedAssignment.reason} · ` : ''}${view.selectedAssignment.assignment_phase || view.selectedAssignment.state}${view.selectedAssignment.created_at == null ? '' : ` · ${view.selectedAssignment.created_at}`} · notes redacted · IN_SERVICE: false · live email: false`}
               />
             ) : null}
             {view.selectedAssignment?.assignment_id ? (

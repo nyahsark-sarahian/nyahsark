@@ -107,6 +107,7 @@ export function createRosaryShell({session, client} = {}) {
   let liveSessions = [];
   let selectedLiveSession = null;
   let joinedLiveIds = [];
+  let worldwideParticipantCount = 0;
   let devices = [];
   let capabilities = [];
   let selectedCapability = null;
@@ -158,6 +159,7 @@ export function createRosaryShell({session, client} = {}) {
     liveSessions = [];
     selectedLiveSession = null;
     joinedLiveIds = [];
+    worldwideParticipantCount = 0;
     devices = [];
     capabilities = [];
     selectedCapability = null;
@@ -205,6 +207,7 @@ export function createRosaryShell({session, client} = {}) {
       liveSessions,
       selectedLiveSession,
       joinedLiveIds,
+      worldwideParticipantCount,
       devices,
       capabilities,
       selectedCapability,
@@ -647,15 +650,17 @@ export function createRosaryShell({session, client} = {}) {
         route = 'live';
         const payload = await client.listLiveSessions();
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
+        worldwideParticipantCount = Number(payload.worldwide_participant_count || 0);
         if (
           payload.individual_enumeration
+          || payload.crucifix_counts
           || liveSessions.some((item) => item.individual_enumeration || item.participants || item.participant_names)
         ) {
           throw new Error('Rosary app refused individual enumeration.');
         }
         phase = liveSessions.length ? 'success' : 'empty';
         status = liveSessions.length
-          ? 'Coordinated prayer. Counts only. No hardware.'
+          ? `Coordinated prayer. Worldwide count ${worldwideParticipantCount}. Counts only. Crucifix counts unavailable.`
           : 'No coordinated prayer session is listed yet.';
       });
     },

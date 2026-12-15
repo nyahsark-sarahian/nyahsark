@@ -1034,6 +1034,31 @@ export function createMyWorksShell({
           : 'Request volunteer signup first.';
       });
     },
+    async cancelSignup(signupId) {
+      return run(async () => {
+        route = 'signup';
+        const value = signupId == null
+          ? String(selectedSignup?.signup_id || '').trim()
+          : String(signupId || '').trim();
+        if (!value) throw new Error('Request volunteer signup first.');
+        const cancelled = await client.cancelSignup({
+          requestId: newRequestId('myw'),
+          signupId: value
+        });
+        if (cancelled.dispatch || cancelled.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        selectedSignup = await client.getSignup(value);
+        if (selectedSignup.dispatch || selectedSignup.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'signup';
+        phase = 'success';
+        status = selectedSignup.status === 'CANCELLED'
+          ? 'Volunteer signup cancelled. Not dispatched.'
+          : 'Volunteer signup requested. A human still reviews it.';
+      });
+    },
     async openLearn() {
       return run(async () => {
         route = 'learn';

@@ -93,6 +93,12 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     getSignup(signupId) {
       return json(`/api/myworks/volunteer-signups/${encodeURIComponent(signupId)}`);
     },
+    cancelSignup({requestId, signupId}) {
+      return json(`/api/myworks/volunteer-signups/${encodeURIComponent(signupId)}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     listLearn() {
       return json('/api/myworks/learn');
     },

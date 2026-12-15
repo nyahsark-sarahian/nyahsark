@@ -299,8 +299,12 @@ export default function App() {
 
         {view.route === 'live' ? (
           <>
-            <Body>Coordinated prayer</Body>
+            <Body>Coordinated prayer. Worldwide counts only. Crucifix counts unavailable.</Body>
             <Muted>{view.status}</Muted>
+            <Card
+              title={`Worldwide count ${view.worldwideParticipantCount || 0}`}
+              meta="Coarse totals only. Individuals are not listed. Crucifix counts: unavailable"
+            />
             {(view.liveSessions || []).map((item) => (
               <Card
                 key={item.session_id}

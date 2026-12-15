@@ -280,6 +280,9 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(liveListed.phase, 'success');
     assert.ok(liveListed.liveSessions.some((item) => item.public_slug === 'local-sandbox-live'));
     assert.equal(liveListed.liveSessions[0].individual_enumeration, false);
+    assert.equal(typeof liveListed.worldwideParticipantCount, 'number');
+    assert.equal(liveListed.hardware.crucifix_counts, false);
+    assert.match(liveListed.status, /crucifix counts unavailable/i);
     const peekedLive = await shell.openLiveSession(liveListed.liveSessions[0].session_id);
     assert.equal(peekedLive.route, 'live-session');
     assert.equal(peekedLive.selectedLiveSession.session_id, liveListed.liveSessions[0].session_id);

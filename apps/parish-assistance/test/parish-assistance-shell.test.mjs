@@ -36,7 +36,7 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(home.emergency, false);
     assert.ok(home.categories.length >= 10);
     assert.ok(home.categories.some((item) => item.public_code === 'homebound'));
-    assert.ok(home.categories.some((item) => item.parent_id));
+    assert.ok(home.categories.filter((item) => item.parent_id).length >= 3);
     const openedCategory = await shell.openCategory(home.categories[0].category_id);
     assert.equal(openedCategory.route, 'category');
     assert.equal(openedCategory.phase, 'success');

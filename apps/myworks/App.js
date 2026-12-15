@@ -634,6 +634,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedSignup?.signup_id && view.selectedSignup?.status === 'REQUESTED' ? (
+              <PrimaryButton
+                label="Cancel volunteer signup"
+                onPress={() => run(() => shell.cancelSignup(view.selectedSignup.signup_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             {view.selectedOpportunity?.opportunity_id ? (
               <PrimaryButton
                 label="Back to opportunity"

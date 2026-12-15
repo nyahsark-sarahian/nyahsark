@@ -280,13 +280,14 @@ async function seed(DB) {
     ['pastoral-counseling', 'Pastoral counseling (proposed sandbox)', 9],
     ['other-assistance', 'Other parish assistance (proposed sandbox)', 10]
   ];
+  const extraCategories = [];
   for (const [publicCode, displayName, sortOrder] of proposedParishCategories) {
-    await createParishServiceCategory(DB, {
+    extraCategories.push(await createParishServiceCategory(DB, {
       requestId: `parish-cat-native-${String(sortOrder).padStart(4, '0')}`,
       publicCode,
       displayName,
       sortOrder
-    }, actor);
+    }, actor));
   }
   await createParishServiceCategory(DB, {
     requestId: 'parish-cat-native-0101',
@@ -295,6 +296,26 @@ async function seed(DB) {
     sortOrder: 11,
     parentId: category.category_id
   }, actor);
+  const hospitalCategory = extraCategories.find((item) => item.public_code === 'hospital-visits');
+  const anointingCategory = extraCategories.find((item) => item.public_code === 'anointing');
+  if (hospitalCategory?.category_id) {
+    await createParishServiceCategory(DB, {
+      requestId: 'parish-cat-native-0102',
+      publicCode: 'nursing-home-visit',
+      displayName: 'Nursing-home visit (proposed sandbox)',
+      sortOrder: 12,
+      parentId: hospitalCategory.category_id
+    }, actor);
+  }
+  if (anointingCategory?.category_id) {
+    await createParishServiceCategory(DB, {
+      requestId: 'parish-cat-native-0103',
+      publicCode: 'anointing-inquiry',
+      displayName: 'Anointing inquiry (proposed sandbox)',
+      sortOrder: 13,
+      parentId: anointingCategory.category_id
+    }, actor);
+  }
   const responder = await registerParishVerifiedResponder(DB, {
     requestId: 'parish-resp-native-0001',
     accountSubject: LOCAL_PRIEST_SUBJECT,
@@ -439,12 +460,13 @@ export async function createLocalNativeApi() {
   const myworksSettingsStore = new Map();
   const myworksEventSubscribeStore = new Map();
   const rosaryInviteStore = new Map();
+  const offertoryPostSubscribeStore = new Map();
 
   async function handle(request) {
     const url = new URL(request.url);
     try {
       if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS});
-      const offertory = await handleOffertory(DB, request, url);
+      const offertory = await handleOffertory(DB, request, url, {offertoryPostSubscribeStore});
       if (offertory) return offertory;
       const rosary = await handleRosary(DB, request, url, {rosaryInviteStore});
       if (rosary) return rosary;
@@ -636,7 +658,7 @@ async function rosarySettingsBundle(database, actor) {
   };
 }
 
-async function handleOffertory(DB, request, url) {
+async function handleOffertory(DB, request, url, stores = {}) {
   if (request.method === 'GET' && url.pathname === '/api/offertory/parishes') {
     const allowed = new Set(['q', 'country']);
     if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
@@ -705,7 +727,7 @@ async function handleOffertory(DB, request, url) {
   }
   const postGet = /^\/api\/offertory\/posts\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && postGet) {
-    memberActor(request);
+    const actor = memberActor(request);
     const row = await DB.prepare(
       `SELECT id,post_type,title,body,event_date,start_minute
        FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
@@ -718,6 +740,53 @@ async function handleOffertory(DB, request, url) {
       body: row.body,
       event_date: row.event_date ?? null,
       start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      subscribed: Boolean(stores.offertoryPostSubscribeStore?.get(`${actor.subject}:${row.id}`)?.subscribed),
+      live_email: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const subscribePost = /^\/api\/offertory\/posts\/([^/]+)\/subscribe$/.exec(url.pathname);
+  if (request.method === 'POST' && subscribePost) {
+    const actor = memberActor(request);
+    const postId = decodeURIComponent(subscribePost[1]);
+    const row = await DB.prepare(
+      `SELECT id,post_type,title,body,event_date,start_minute
+       FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
+    ).bind(postId).first();
+    if (!row) throw new HttpError(404, 'Announcement not found');
+    stores.offertoryPostSubscribeStore?.set(`${actor.subject}:${postId}`, {
+      post_id: postId,
+      subscribed: true,
+      live_email: false
+    });
+    return json({
+      post_id: row.id,
+      post_type: row.post_type,
+      title: row.title,
+      body: row.body,
+      event_date: row.event_date ?? null,
+      start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      subscribed: true,
+      live_email: false
+    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const unsubscribePost = /^\/api\/offertory\/posts\/([^/]+)\/unsubscribe$/.exec(url.pathname);
+  if (request.method === 'POST' && unsubscribePost) {
+    const actor = memberActor(request);
+    const postId = decodeURIComponent(unsubscribePost[1]);
+    const row = await DB.prepare(
+      `SELECT id,post_type,title,body,event_date,start_minute
+       FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
+    ).bind(postId).first();
+    if (!row) throw new HttpError(404, 'Announcement not found');
+    stores.offertoryPostSubscribeStore?.delete(`${actor.subject}:${postId}`);
+    return json({
+      post_id: row.id,
+      post_type: row.post_type,
+      title: row.title,
+      body: row.body,
+      event_date: row.event_date ?? null,
+      start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      subscribed: false,
       live_email: false
     }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
@@ -775,7 +844,11 @@ async function handleOffertory(DB, request, url) {
       charged: false,
       payment_attempted: false,
       email_sent: false,
-      live_email: false
+      live_email: false,
+      fee_cents: 0,
+      fee_covered: false,
+      gross_cents: Number(payload.amount_cents || 0),
+      net_cents: Number(payload.amount_cents || 0)
     }, payload.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const confirmationMatch = /^\/api\/offertory\/confirmations\/([^/]+)$/.exec(url.pathname);
@@ -789,7 +862,11 @@ async function handleOffertory(DB, request, url) {
       charged: false,
       payment_attempted: false,
       email_sent: false,
-      live_email: false
+      live_email: false,
+      fee_cents: 0,
+      fee_covered: false,
+      gross_cents: Number(confirmation.amount_cents || 0),
+      net_cents: Number(confirmation.amount_cents || 0)
     }, 200, {
       'X-Offertory-Scope': 'CATHOLIC'
     });
@@ -1675,9 +1752,16 @@ async function handleRosary(DB, request, url, stores = {}) {
   }
   if (request.method === 'GET' && url.pathname === '/api/rosary/live-sessions') {
     memberActor(request);
+    const listed = await listLiveRosaryParticipation(DB);
+    const worldwide = (listed.items || []).reduce(
+      (sum, item) => sum + Number(item.participant_count || 0),
+      0
+    );
     return json({
-      ...await listLiveRosaryParticipation(DB),
+      ...listed,
+      worldwide_participant_count: worldwide,
       hardware: false,
+      crucifix_counts: false,
       individual_enumeration: false
     });
   }
@@ -2044,6 +2128,56 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       opportunityId: decodeURIComponent(signup[1])
     }, actor);
     return json({...created, dispatch: false, status: created.status || 'REQUESTED'}, created.idempotent ? 200 : 201);
+  }
+  const cancelSignup = /^\/api\/myworks\/volunteer-signups\/([^/]+)\/cancel$/.exec(url.pathname);
+  if (request.method === 'POST' && cancelSignup) {
+    const actor = memberActor(request);
+    const signupId = decodeURIComponent(cancelSignup[1]);
+    const existing = await DB.prepare(
+      `SELECT id,opportunity_id,status FROM myworks_volunteer_signups WHERE id=? AND volunteer_subject=?`
+    ).bind(signupId, actor.subject).first();
+    if (!existing) throw new HttpError(404, 'Volunteer signup not found');
+    if (existing.status === 'CANCELLED') {
+      const row = await DB.prepare(
+        `SELECT id,opportunity_id,volunteer_subject,status,accommodation_note,content_hash
+         FROM myworks_volunteer_signups WHERE id=? AND volunteer_subject=?`
+      ).bind(signupId, actor.subject).first();
+      return json({
+        signup_id: row.id,
+        opportunity_id: row.opportunity_id,
+        volunteer_subject: row.volunteer_subject,
+        status: row.status,
+        accommodation_note: row.accommodation_note,
+        content_hash: row.content_hash,
+        dispatch: false,
+        faith_scope: 'CATHOLIC'
+      });
+    }
+    if (existing.status !== 'REQUESTED') {
+      throw new HttpError(409, `Signup status ${existing.status} cannot be cancelled`);
+    }
+    await DB.prepare(
+      `UPDATE myworks_volunteer_signups SET status='CANCELLED' WHERE id=?`
+    ).bind(signupId).run();
+    await DB.prepare(
+      `UPDATE myworks_mercy_opportunities
+       SET signup_count=CASE WHEN signup_count>0 THEN signup_count-1 ELSE 0 END
+       WHERE id=?`
+    ).bind(existing.opportunity_id).run();
+    const row = await DB.prepare(
+      `SELECT id,opportunity_id,volunteer_subject,status,accommodation_note,content_hash
+       FROM myworks_volunteer_signups WHERE id=? AND volunteer_subject=?`
+    ).bind(signupId, actor.subject).first();
+    return json({
+      signup_id: row.id,
+      opportunity_id: row.opportunity_id,
+      volunteer_subject: row.volunteer_subject,
+      status: row.status,
+      accommodation_note: row.accommodation_note,
+      content_hash: row.content_hash,
+      dispatch: false,
+      faith_scope: 'CATHOLIC'
+    });
   }
   const signupGet = /^\/api\/myworks\/volunteer-signups\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && signupGet) {

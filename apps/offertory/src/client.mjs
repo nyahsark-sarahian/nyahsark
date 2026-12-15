@@ -37,6 +37,18 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     getPost(postId) {
       return json(`/api/offertory/posts/${encodeURIComponent(postId)}`);
     },
+    subscribePost({requestId, postId}) {
+      return json(`/api/offertory/posts/${encodeURIComponent(postId)}/subscribe`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
+    unsubscribePost({requestId, postId}) {
+      return json(`/api/offertory/posts/${encodeURIComponent(postId)}/unsubscribe`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     getCampaign(campaignId) {
       return json(`/api/offertory/campaigns/${encodeURIComponent(campaignId)}`);
     },

@@ -240,6 +240,9 @@ test('MyWorks intentions, mercy signup, and learn stay undispatched', async () =
     assert.equal(reloadedSignup.route, 'signup');
     assert.equal(reloadedSignup.selectedSignup.signup_id, signed.selectedSignup.signup_id);
     assert.equal(reloadedSignup.selectedSignup.dispatch, false);
+    const cancelledSignup = await shell.cancelSignup(signed.selectedSignup.signup_id);
+    assert.equal(cancelledSignup.selectedSignup.status, 'CANCELLED');
+    assert.equal(cancelledSignup.dispatch, false);
     const emptySignup = await shell.openSignup('');
     assert.equal(emptySignup.route, 'signup');
     assert.equal(emptySignup.phase, 'empty');

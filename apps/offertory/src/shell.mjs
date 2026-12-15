@@ -468,6 +468,42 @@ export function createOffertoryShell({client, session} = {}) {
           : 'Choose an announcement first.';
       });
     },
+    async subscribePost(postId) {
+      return run(async () => {
+        route = 'post';
+        const value = postId == null
+          ? String(selectedPost?.post_id || '').trim()
+          : String(postId || '').trim();
+        if (!value) throw new Error('Choose an announcement first.');
+        const subscribed = rejectCharged(await client.subscribePost({
+          requestId: newRequestId('ofr'),
+          postId: value
+        }));
+        selectedPost = rejectCharged(await client.getPost(value));
+        route = 'post';
+        phase = 'success';
+        status = subscribed.subscribed
+          ? 'Subscribed in-app. No live email.'
+          : 'Published announcement. No live email.';
+      });
+    },
+    async unsubscribePost(postId) {
+      return run(async () => {
+        route = 'post';
+        const value = postId == null
+          ? String(selectedPost?.post_id || '').trim()
+          : String(postId || '').trim();
+        if (!value) throw new Error('Choose an announcement first.');
+        rejectCharged(await client.unsubscribePost({
+          requestId: newRequestId('ofr'),
+          postId: value
+        }));
+        selectedPost = rejectCharged(await client.getPost(value));
+        route = 'post';
+        phase = 'success';
+        status = 'Unsubscribed in-app. No live email.';
+      });
+    },
     async openCampaigns() {
       return run(async () => {
         if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');

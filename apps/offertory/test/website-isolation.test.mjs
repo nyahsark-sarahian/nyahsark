@@ -75,6 +75,7 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /openPost/);
   assert.match(app, /openCampaign/);
   assert.match(app, /Reload announcement/);
+  assert.match(app, /Subscribe in-app/);
   assert.match(app, /Reload campaign/);
   assert.match(app, /Reload service time/);
   assert.match(app, /Reload saved parish/);
@@ -156,6 +157,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Queue in-app group invite/);
   assert.match(rosary, /Disconnect device/);
   assert.match(rosary, /Create coordinated prayer/);
+  assert.match(rosary, /Worldwide count/);
   assert.match(rosary, /Leave coordinated prayer/);
   assert.match(rosary, /Memorial handoff/);
   assert.match(rosary, /openMemorial/);
@@ -193,6 +195,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /openEvent/);
   assert.match(myworks, /Reload parish activity/);
   assert.match(myworks, /Subscribe in-app/);
+  assert.match(myworks, /Cancel volunteer signup/);
   assert.match(myworks, /Unsubscribe in-app/);
   assert.match(myworks, /Save English private profile/);
   assert.match(myworks, /Account settings/);

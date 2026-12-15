@@ -123,6 +123,12 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(openedPost.route, 'post');
     assert.equal(openedPost.selectedPost.post_id, posts.posts[0].post_id);
     assert.equal(openedPost.selectedPost.live_email, false);
+    const subscribedPost = await shell.subscribePost(openedPost.selectedPost.post_id);
+    assert.equal(subscribedPost.selectedPost.subscribed, true);
+    assert.equal(subscribedPost.selectedPost.live_email, false);
+    const unsubscribedPost = await shell.unsubscribePost(openedPost.selectedPost.post_id);
+    assert.equal(unsubscribedPost.selectedPost.subscribed, false);
+    assert.equal(unsubscribedPost.selectedPost.live_email, false);
     const emptyPost = await shell.openPost('');
     assert.equal(emptyPost.route, 'post');
     assert.equal(emptyPost.phase, 'empty');
@@ -145,6 +151,8 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(confirmation.confirmation.hosted_charge, false);
     assert.equal(confirmation.confirmation.hosted_checkout_pending, true);
     assert.equal(confirmation.confirmation.email_sent, false);
+    assert.equal(confirmation.confirmation.fee_cents, 0);
+    assert.equal(confirmation.confirmation.fee_covered, false);
     assert.ok(confirmation.confirmationFundName);
     assert.equal(confirmation.canOpenLastConfirmation, true);
     const giveAgain = shell.backToGive();

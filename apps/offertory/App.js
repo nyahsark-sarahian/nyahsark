@@ -266,6 +266,20 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedPost?.post_id && !view.selectedPost?.subscribed ? (
+              <PrimaryButton
+                label="Subscribe in-app"
+                onPress={() => run(() => shell.subscribePost(view.selectedPost.post_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedPost?.post_id && view.selectedPost?.subscribed ? (
+              <PrimaryButton
+                label="Unsubscribe in-app"
+                onPress={() => run(() => shell.unsubscribePost(view.selectedPost.post_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All announcements" onPress={() => run(() => shell.openPosts())} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
@@ -638,6 +652,7 @@ export default function App() {
                 view.confirmation?.fund_id ? `Fund id: ${view.confirmation.fund_id}` : null,
                 `Channel: ${view.confirmation?.channel || 'IN_APP'}`,
                 `Hosted checkout pending: ${String(Boolean(view.confirmation?.hosted_checkout_pending))}`,
+                `Fee: ${((Number(view.confirmation?.fee_cents || 0)) / 100).toFixed(2)} · covered: ${String(Boolean(view.confirmation?.fee_covered))}`,
                 `Charged: ${String(Boolean(view.confirmation?.charged || view.confirmation?.hosted_charge))}`,
                 `Email sent: ${String(Boolean(view.confirmation?.email_sent || view.confirmation?.live_email))}`,
                 view.confirmation?.notice

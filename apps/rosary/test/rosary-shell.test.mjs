@@ -295,6 +295,14 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(again.phase, 'success');
     assert.equal(again.route, 'live-session');
     assert.match(again.status, /already joined/i);
+    const leftLive = await shell.leaveLiveSession(liveListed.liveSessions[0].session_id);
+    assert.equal(leftLive.phase, 'success');
+    assert.equal(leftLive.selectedLiveSession.participation_status, 'LEFT');
+    assert.equal(leftLive.joinedLiveIds.includes(liveListed.liveSessions[0].session_id), false);
+    assert.equal(leftLive.hardware.available, false);
+    const rejoinedLive = await shell.joinLiveSession(liveListed.liveSessions[0].session_id);
+    assert.equal(rejoinedLive.selectedLiveSession.participation_status, 'JOINED');
+    assert.ok(rejoinedLive.joinedLiveIds.includes(liveListed.liveSessions[0].session_id));
     const createdLive = await shell.createLiveSession();
     assert.equal(createdLive.phase, 'success');
     assert.equal(createdLive.route, 'live-session');

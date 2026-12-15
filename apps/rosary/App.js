@@ -318,6 +318,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedLiveSession?.session_id && (view.joinedLiveIds || []).includes(view.selectedLiveSession.session_id) ? (
+              <PrimaryButton
+                label="Leave coordinated prayer"
+                onPress={() => run(() => shell.leaveLiveSession(view.selectedLiveSession.session_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             {view.selectedLiveSession?.session_id ? (
               <PrimaryButton
                 label="Reload coordinated prayer"

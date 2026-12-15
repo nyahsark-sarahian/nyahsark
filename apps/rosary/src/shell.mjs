@@ -727,6 +727,37 @@ export function createRosaryShell({session, client} = {}) {
           : 'Joined coordinated prayer. Participant counts only. Individuals are not listed.';
       });
     },
+    async leaveLiveSession(sessionId) {
+      return run(async () => {
+        route = 'live-session';
+        const value = sessionId == null
+          ? String(selectedLiveSession?.session_id || '').trim()
+          : String(sessionId || '').trim();
+        if (!value) throw new Error('Choose a coordinated prayer session first.');
+        const left = await client.leaveLiveSession({
+          requestId: newRequestId('ros'),
+          sessionId: value
+        });
+        if (left.individual_enumeration || left.hardware || left.participants || left.participant_names) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        joinedLiveIds = joinedLiveIds.filter((id) => id !== value);
+        const payload = await client.listLiveSessions();
+        liveSessions = Array.isArray(payload.items) ? payload.items : [];
+        selectedLiveSession = await client.getLiveSession(value);
+        if (
+          selectedLiveSession.individual_enumeration
+          || selectedLiveSession.hardware
+          || selectedLiveSession.participants
+          || selectedLiveSession.participant_names
+        ) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        route = 'live-session';
+        phase = 'success';
+        status = 'Left coordinated prayer. Counts only. Individuals are not listed.';
+      });
+    },
     async openDevices() {
       return run(async () => {
         route = 'devices';

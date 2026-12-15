@@ -146,6 +146,12 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         })
       });
     },
+    leaveLiveSession({requestId, sessionId}) {
+      return json(`/api/rosary/live-sessions/${encodeURIComponent(sessionId)}/leave`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     listMemorials() {
       return json('/api/rosary/memorial-intents');
     },

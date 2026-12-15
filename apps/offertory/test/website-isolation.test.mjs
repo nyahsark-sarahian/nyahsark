@@ -153,6 +153,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Leave this prayer group/);
   assert.match(rosary, /Disconnect device/);
   assert.match(rosary, /Create coordinated prayer/);
+  assert.match(rosary, /Leave coordinated prayer/);
   assert.match(rosary, /Memorial handoff/);
   assert.match(rosary, /openMemorial/);
   assert.match(rosary, /Reload memorial handoff/);
@@ -189,6 +190,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /openEvent/);
   assert.match(myworks, /Reload parish activity/);
   assert.match(myworks, /Subscribe in-app/);
+  assert.match(myworks, /Unsubscribe in-app/);
   assert.match(myworks, /Save English private profile/);
   assert.match(myworks, /Account settings/);
   assert.match(myworks, /Charity programs/);

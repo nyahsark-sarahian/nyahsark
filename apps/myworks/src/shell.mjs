@@ -1155,6 +1155,29 @@ export function createMyWorksShell({
           : 'Published parish activity. Not dispatched. No live email.';
       });
     },
+    async unsubscribeEvent(eventId) {
+      return run(async () => {
+        route = 'event';
+        const value = eventId == null
+          ? String(selectedEvent?.event_id || '').trim()
+          : String(eventId || '').trim();
+        if (!value) throw new Error('Choose a published parish activity first.');
+        const unsubscribed = await client.unsubscribeEvent({
+          requestId: newRequestId('myw'),
+          eventId: value
+        });
+        if (unsubscribed.dispatch || unsubscribed.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        selectedEvent = await client.getEvent(value);
+        if (selectedEvent.dispatch || selectedEvent.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'event';
+        phase = 'success';
+        status = 'Unsubscribed in-app. No live email. Not dispatched.';
+      });
+    },
     async openSettings() {
       return run(async () => {
         route = 'settings';

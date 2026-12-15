@@ -401,6 +401,10 @@ test('MyWorks events list published parish activities', async () => {
     assert.equal(subscribed.selectedEvent.subscribed, true);
     assert.equal(subscribed.selectedEvent.live_email, false);
     assert.equal(subscribed.dispatch, false);
+    const unsubscribed = await shell.unsubscribeEvent(opened.selectedEvent.event_id);
+    assert.equal(unsubscribed.selectedEvent.subscribed, false);
+    assert.equal(unsubscribed.selectedEvent.live_email, false);
+    assert.equal(unsubscribed.dispatch, false);
     const empty = await shell.openEvent('');
     assert.equal(empty.phase, 'empty');
     const settings = await shell.openSettings();

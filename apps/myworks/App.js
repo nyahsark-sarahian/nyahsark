@@ -727,6 +727,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedEvent?.event_id && view.selectedEvent?.subscribed ? (
+              <PrimaryButton
+                label="Unsubscribe in-app"
+                onPress={() => run(() => shell.unsubscribeEvent(view.selectedEvent.event_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All parish events" onPress={() => run(() => shell.openEvents())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>

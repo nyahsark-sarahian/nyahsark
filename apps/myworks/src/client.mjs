@@ -114,6 +114,12 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
         body: JSON.stringify({request_id: requestId})
       });
     },
+    unsubscribeEvent({requestId, eventId}) {
+      return json(`/api/myworks/events/${encodeURIComponent(eventId)}/unsubscribe`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     getSettings() {
       return json('/api/myworks/settings');
     },

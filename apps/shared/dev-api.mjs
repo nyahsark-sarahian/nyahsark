@@ -1593,12 +1593,17 @@ async function handleRosary(DB, request, url) {
   }
   const liveGet = /^\/api\/rosary\/live-sessions\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && liveGet) {
-    memberActor(request);
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const sessionId = decodeURIComponent(liveGet[1]);
     const row = await DB.prepare(
       `SELECT id,public_slug,title,mystery_set,status,starts_at,participant_count
        FROM rosary_coordinated_sessions WHERE id=?`
-    ).bind(decodeURIComponent(liveGet[1])).first();
+    ).bind(sessionId).first();
     if (!row) throw new HttpError(404, 'Coordinated prayer session not found');
+    const participation = await DB.prepare(
+      `SELECT status FROM rosary_coordinated_participations WHERE session_id=? AND account_id=?`
+    ).bind(sessionId, account.account_id).first();
     return json({
       session_id: row.id,
       public_slug: row.public_slug,
@@ -1607,6 +1612,7 @@ async function handleRosary(DB, request, url) {
       status: row.status,
       starts_at: Number(row.starts_at),
       participant_count: Number(row.participant_count),
+      participation_status: participation?.status || 'NONE',
       individual_enumeration: false,
       hardware: false,
       faith_scope: 'CATHOLIC'
@@ -1617,12 +1623,84 @@ async function handleRosary(DB, request, url) {
     const actor = memberActor(request);
     const body = await readObject(request);
     const account = await getRosaryAccount(DB, actor.subject);
+    const sessionId = decodeURIComponent(joinLive[1]);
+    const existing = await DB.prepare(
+      `SELECT id,status FROM rosary_coordinated_participations WHERE session_id=? AND account_id=?`
+    ).bind(sessionId, account.account_id).first();
+    if (existing?.status === 'LEFT') {
+      await DB.prepare(
+        `UPDATE rosary_coordinated_participations SET status='JOINED' WHERE id=?`
+      ).bind(existing.id).run();
+      await DB.prepare(
+        `UPDATE rosary_coordinated_sessions SET participant_count=participant_count+1,status='LIVE' WHERE id=?`
+      ).bind(sessionId).run();
+      const row = await DB.prepare(
+        `SELECT id,public_slug,title,mystery_set,status,starts_at,participant_count
+         FROM rosary_coordinated_sessions WHERE id=?`
+      ).bind(sessionId).first();
+      return json({
+        session_id: row.id,
+        public_slug: row.public_slug,
+        title: row.title,
+        mystery_set: row.mystery_set,
+        status: row.status,
+        starts_at: Number(row.starts_at),
+        participant_count: Number(row.participant_count),
+        participation_status: 'JOINED',
+        individual_enumeration: false,
+        hardware: false,
+        faith_scope: 'CATHOLIC'
+      });
+    }
     const joined = await joinRosaryCoordinatedSession(DB, {
       requestId: body.request_id,
-      sessionId: decodeURIComponent(joinLive[1]),
+      sessionId,
       accountId: account.account_id
     }, actor);
-    return json({...joined, hardware: false, individual_enumeration: false}, joined.idempotent ? 200 : 201);
+    return json({
+      ...joined,
+      participation_status: 'JOINED',
+      hardware: false,
+      individual_enumeration: false
+    }, joined.idempotent ? 200 : 201);
+  }
+  const leaveLive = /^\/api\/rosary\/live-sessions\/([^/]+)\/leave$/.exec(url.pathname);
+  if (request.method === 'POST' && leaveLive) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const sessionId = decodeURIComponent(leaveLive[1]);
+    const existing = await DB.prepare(
+      `SELECT id,status FROM rosary_coordinated_participations WHERE session_id=? AND account_id=?`
+    ).bind(sessionId, account.account_id).first();
+    if (!existing || existing.status !== 'JOINED') {
+      throw new HttpError(404, 'Active coordinated prayer membership was not found');
+    }
+    await DB.prepare(
+      `UPDATE rosary_coordinated_participations SET status='LEFT' WHERE id=?`
+    ).bind(existing.id).run();
+    await DB.prepare(
+      `UPDATE rosary_coordinated_sessions
+       SET participant_count=CASE WHEN participant_count>0 THEN participant_count-1 ELSE 0 END
+       WHERE id=?`
+    ).bind(sessionId).run();
+    const row = await DB.prepare(
+      `SELECT id,public_slug,title,mystery_set,status,starts_at,participant_count
+       FROM rosary_coordinated_sessions WHERE id=?`
+    ).bind(sessionId).first();
+    if (!row) throw new HttpError(404, 'Coordinated prayer session not found');
+    return json({
+      session_id: row.id,
+      public_slug: row.public_slug,
+      title: row.title,
+      mystery_set: row.mystery_set,
+      status: row.status,
+      starts_at: Number(row.starts_at),
+      participant_count: Number(row.participant_count),
+      participation_status: 'LEFT',
+      individual_enumeration: false,
+      hardware: false,
+      faith_scope: 'CATHOLIC'
+    });
   }
   if (request.method === 'POST' && url.pathname === '/api/rosary/memorial-intents') {
     const actor = memberActor(request);
@@ -1965,6 +2043,29 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       event_date: row.event_date ?? null,
       start_minute: row.start_minute == null ? null : Number(row.start_minute),
       subscribed: true,
+      dispatch: false,
+      live_email: false
+    });
+  }
+  const unsubscribeEvent = /^\/api\/myworks\/events\/([^/]+)\/unsubscribe$/.exec(url.pathname);
+  if (request.method === 'POST' && unsubscribeEvent) {
+    const actor = memberActor(request);
+    const eventId = decodeURIComponent(unsubscribeEvent[1]);
+    const row = await DB.prepare(
+      `SELECT id,post_type,title,body,event_date,start_minute
+       FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
+    ).bind(eventId).first();
+    if (!row) throw new HttpError(404, 'Parish event not found');
+    stores.myworksEventSubscribeStore?.delete(`${actor.subject}:${eventId}`);
+    return json({
+      event_id: row.id,
+      post_id: row.id,
+      post_type: row.post_type,
+      title: row.title,
+      body: row.body,
+      event_date: row.event_date ?? null,
+      start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      subscribed: false,
       dispatch: false,
       live_email: false
     });

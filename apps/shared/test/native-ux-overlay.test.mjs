@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ACCESSIBILITY_BANNER,
   BILINGUAL_GRANT_BANNER,
+  CAPTURE_CONSENT_BANNER,
   CATHOLIC_ONLY_BANNER,
   DUAL_ENTRY_BANNER,
   ENGLISH_COPY_BANNER,
@@ -13,26 +14,31 @@ import {
   NATIVE_ENGLISH_COPY,
   NATIVE_UX_EMPTY,
   OFFLINE_BANNER,
+  PHOTO_BYTES_BANNER,
   PRIVACY_PREFERENCE_BANNER,
   QUEUED_NOTICE_BANNER,
   SESSION_STUB_TTL_HOURS,
   SESSION_TIMEOUT_BANNER,
+  VAULT_BYTES_BANNER,
   applyNativeUxOpened,
   assertSettingsSaveClosed,
   attachNativeUxShell,
   createNativeUxState,
   nativeAccessibilityClosed,
   nativeBilingualGrantClosed,
+  nativeCaptureConsentClosed,
   nativeCatholicOnlyClosed,
   nativeDualEntryClosed,
   nativeLocalSessionClosed,
   nativeKeyboardFocusClosed,
   nativeMixedCatalogClosed,
   nativeOfflineClosed,
+  nativePhotoBytesClosed,
   nativePrivacyPreferenceClosed,
   nativeQueuedNoticeClosed,
   nativeSessionTimeoutClosed,
   nativeUxView,
+  nativeVaultBytesClosed,
   nativeWcagClosed,
   openClosedNativeUx
 } from '../native-ux-overlay.mjs';
@@ -112,6 +118,15 @@ test('native UX overlays refuse live WCAG, sync, and unapproved copy', async () 
   await assert.rejects(openClosedNativeUx('native-keyboard', {
     inspectNativeKeyboard: async () => ({...nativeKeyboardFocusClosed(), live_keyboard_capture: true})
   }), /live keyboard capture/);
+  await assert.rejects(openClosedNativeUx('native-capture', {
+    inspectNativeCapture: async () => ({...nativeCaptureConsentClosed(), camera: true})
+  }), /live capture/);
+  await assert.rejects(openClosedNativeUx('native-photo', {
+    inspectNativePhoto: async () => ({...nativePhotoBytesClosed(), photo_bytes: 12})
+  }), /photo bytes/);
+  await assert.rejects(openClosedNativeUx('native-vault', {
+    inspectNativeVault: async () => ({...nativeVaultBytesClosed(), vault_bytes: 8})
+  }), /vault bytes/);
   assert.throws(() => assertSettingsSaveClosed({hebrew_yiddish_approved: true}), /bilingual Hebrew\/Yiddish grant/);
   assert.throws(() => assertSettingsSaveClosed({skip_selector: true}), /skipping dual entry/);
   assert.throws(() => assertSettingsSaveClosed({live_wcag_claimed: true}), /live accessibility certification/);
@@ -193,6 +208,21 @@ test('native UX shell inspects locally without fetch', async () => {
   assert.equal(keyboard.phase, 'empty');
   assert.equal(state.keyboard.live_keyboard_capture, false);
   assert.equal(NATIVE_UX_EMPTY['native-keyboard'], KEYBOARD_FOCUS_BANNER);
+  const capture = await shell.openCaptureConsent();
+  assert.equal(capture.route, 'native-capture');
+  assert.equal(capture.phase, 'empty');
+  assert.equal(state.capture.camera, false);
+  assert.equal(NATIVE_UX_EMPTY['native-capture'], CAPTURE_CONSENT_BANNER);
+  const photo = await shell.openPhotoBytes();
+  assert.equal(photo.route, 'native-photo');
+  assert.equal(photo.phase, 'empty');
+  assert.equal(state.photo.photo_bytes, 0);
+  assert.equal(NATIVE_UX_EMPTY['native-photo'], PHOTO_BYTES_BANNER);
+  const vault = await shell.openVaultBytes();
+  assert.equal(vault.route, 'native-vault');
+  assert.equal(vault.phase, 'empty');
+  assert.equal(state.vault.vault_bytes, 0);
+  assert.equal(NATIVE_UX_EMPTY['native-vault'], VAULT_BYTES_BANNER);
   await assert.rejects(shell.refuseBilingualGrant(), /bilingual Hebrew\/Yiddish grant/);
   await assert.rejects(shell.refuseLiveWcag(), /live WCAG certification/);
   await assert.rejects(shell.refuseJewishRoot(), /Hebrew\/Jewish root/);
@@ -202,4 +232,7 @@ test('native UX shell inspects locally without fetch', async () => {
   await assert.rejects(shell.refuseMixedCatalog(), /mixed catalog/);
   await assert.rejects(shell.refuseLivePush(), /live push/);
   await assert.rejects(shell.refuseLiveKeyboardCapture(), /live keyboard capture/);
+  await assert.rejects(shell.refuseLiveCapture(), /live capture/);
+  await assert.rejects(shell.refusePhotoBytes(), /photo bytes/);
+  await assert.rejects(shell.refuseVaultBytes(), /vault bytes/);
 });

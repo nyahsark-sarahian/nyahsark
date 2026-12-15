@@ -128,6 +128,12 @@ export default function App() {
             <PrimaryButton label="Keyboard focus overlay" onPress={() => run(() => shell.openKeyboardFocus())} />
             <PrimaryButton label="Refuse live push" onPress={() => run(() => shell.refuseLivePush())} />
             <PrimaryButton label="Refuse live keyboard capture" onPress={() => run(() => shell.refuseLiveKeyboardCapture())} />
+            <PrimaryButton label="Capture consent overlay" onPress={() => run(() => shell.openCaptureConsent())} />
+            <PrimaryButton label="Photo bytes overlay" onPress={() => run(() => shell.openPhotoBytes())} />
+            <PrimaryButton label="Vault bytes overlay" onPress={() => run(() => shell.openVaultBytes())} />
+            <PrimaryButton label="Refuse live capture" onPress={() => run(() => shell.refuseLiveCapture())} />
+            <PrimaryButton label="Refuse photo bytes" onPress={() => run(() => shell.refusePhotoBytes())} />
+            <PrimaryButton label="Refuse vault bytes" onPress={() => run(() => shell.refuseVaultBytes())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}

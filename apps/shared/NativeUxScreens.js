@@ -2,6 +2,7 @@ import {Body, Muted, PrimaryButton} from './NativeChrome.js';
 import {
   ACCESSIBILITY_BANNER,
   BILINGUAL_GRANT_BANNER,
+  CAPTURE_CONSENT_BANNER,
   CATHOLIC_ONLY_BANNER,
   DUAL_ENTRY_BANNER,
   ENGLISH_COPY_BANNER,
@@ -11,9 +12,11 @@ import {
   MIXED_CATALOG_BANNER,
   NATIVE_UX_EMPTY,
   OFFLINE_BANNER,
+  PHOTO_BYTES_BANNER,
   PRIVACY_PREFERENCE_BANNER,
   QUEUED_NOTICE_BANNER,
-  SESSION_TIMEOUT_BANNER
+  SESSION_TIMEOUT_BANNER,
+  VAULT_BYTES_BANNER
 } from './native-ux-overlay.mjs';
 
 export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
@@ -153,6 +156,39 @@ export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{view.status || KEYBOARD_FOCUS_BANNER}</Muted>
         <Muted>{`keyboard focus: ${String(Boolean(view.nativeUx?.keyboard?.keyboard_focus))} · skip link: ${String(Boolean(view.nativeUx?.keyboard?.skip_link_local))} · live capture: ${String(Boolean(view.nativeUx?.keyboard?.live_keyboard_capture))}`}</Muted>
         <PrimaryButton label="Refuse live keyboard capture" onPress={() => run(() => shell.refuseLiveKeyboardCapture())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-capture') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-capture']}</Body>
+        <Muted>{view.status || CAPTURE_CONSENT_BANNER}</Muted>
+        <Muted>{`consent local: ${String(Boolean(view.nativeUx?.capture?.consent_local))} · camera: ${String(Boolean(view.nativeUx?.capture?.camera))} · microphone: ${String(Boolean(view.nativeUx?.capture?.microphone))} · bytes: ${view.nativeUx?.capture?.bytes_stored || 0}`}</Muted>
+        <PrimaryButton label="Refuse live capture" onPress={() => run(() => shell.refuseLiveCapture())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-photo') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-photo']}</Body>
+        <Muted>{view.status || PHOTO_BYTES_BANNER}</Muted>
+        <Muted>{`photo bytes: ${view.nativeUx?.photo?.photo_bytes || 0} · camera roll: ${String(Boolean(view.nativeUx?.photo?.camera_roll_upload))} · live storage: ${String(Boolean(view.nativeUx?.photo?.live_storage))}`}</Muted>
+        <PrimaryButton label="Refuse photo bytes" onPress={() => run(() => shell.refusePhotoBytes())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-vault') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-vault']}</Body>
+        <Muted>{view.status || VAULT_BYTES_BANNER}</Muted>
+        <Muted>{`vault bytes: ${view.nativeUx?.vault?.vault_bytes || 0} · live storage: ${String(Boolean(view.nativeUx?.vault?.live_storage))} · object key: ${String(Boolean(view.nativeUx?.vault?.object_key_exposed))}`}</Muted>
+        <PrimaryButton label="Refuse vault bytes" onPress={() => run(() => shell.refuseVaultBytes())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

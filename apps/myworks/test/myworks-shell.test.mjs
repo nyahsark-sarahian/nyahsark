@@ -959,6 +959,31 @@ test('MyWorks queued notices and keyboard focus stay fail-closed', async () => {
   assert.match(capture.error, /live keyboard capture/);
 });
 
+test('MyWorks capture consent, photo bytes, and vault bytes stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const consent = await shell.openCaptureConsent();
+  assert.equal(consent.phase, 'empty');
+  const photo = await shell.openPhotoBytes();
+  assert.equal(photo.nativeUx.photo.photo_bytes, 0);
+  const vault = await shell.openVaultBytes();
+  assert.equal(vault.nativeUx.vault.live_storage, false);
+  const liveCapture = await shell.refuseLiveCapture();
+  assert.equal(liveCapture.phase, 'error');
+  assert.match(liveCapture.error, /live capture/);
+  const photoRefused = await shell.refusePhotoBytes();
+  assert.equal(photoRefused.phase, 'error');
+  assert.match(photoRefused.error, /photo bytes/);
+  const vaultRefused = await shell.refuseVaultBytes();
+  assert.equal(vaultRefused.phase, 'error');
+  assert.match(vaultRefused.error, /vault bytes/);
+});
+
 test('MyWorks donate screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

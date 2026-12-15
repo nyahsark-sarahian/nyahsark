@@ -932,6 +932,32 @@ test('Rosary queued notices and keyboard focus stay fail-closed', async () => {
   assert.match(capture.error, /live keyboard capture/);
 });
 
+test('Rosary capture consent, photo bytes, and vault bytes stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const consent = await shell.openCaptureConsent();
+  assert.equal(consent.phase, 'empty');
+  assert.equal(consent.nativeUx.capture.consent_local, true);
+  const photo = await shell.openPhotoBytes();
+  assert.equal(photo.nativeUx.photo.camera_roll_upload, false);
+  const vault = await shell.openVaultBytes();
+  assert.equal(vault.nativeUx.vault.object_key_exposed, false);
+  const liveCapture = await shell.refuseLiveCapture();
+  assert.equal(liveCapture.phase, 'error');
+  assert.match(liveCapture.error, /live capture/);
+  const photoRefused = await shell.refusePhotoBytes();
+  assert.equal(photoRefused.phase, 'error');
+  assert.match(photoRefused.error, /photo bytes/);
+  const vaultRefused = await shell.refuseVaultBytes();
+  assert.equal(vaultRefused.phase, 'error');
+  assert.match(vaultRefused.error, /vault bytes/);
+});
+
 test('Rosary bilingual grant and live WCAG stay refused', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -49,6 +49,15 @@ export const QUEUED_NOTICE_BANNER =
 export const KEYBOARD_FOCUS_BANNER =
   'Keyboard focus and skip links stay on this phone. Live keyboard capture is refused.';
 
+export const CAPTURE_CONSENT_BANNER =
+  'Capture consent stays on this phone. Camera and microphone are not used. Nothing is uploaded.';
+
+export const PHOTO_BYTES_BANNER =
+  'Photo bytes are not stored on this native app. No camera-roll upload. No live storage.';
+
+export const VAULT_BYTES_BANNER =
+  'Vault bytes stay on the website Worker. This native app stores no documents.';
+
 export const SESSION_STUB_TTL_HOURS = 12;
 
 export const NATIVE_UX_EMPTY = Object.freeze({
@@ -64,7 +73,10 @@ export const NATIVE_UX_EMPTY = Object.freeze({
   'native-timeout': SESSION_TIMEOUT_BANNER,
   'native-catalog': MIXED_CATALOG_BANNER,
   'native-notices': QUEUED_NOTICE_BANNER,
-  'native-keyboard': KEYBOARD_FOCUS_BANNER
+  'native-keyboard': KEYBOARD_FOCUS_BANNER,
+  'native-capture': CAPTURE_CONSENT_BANNER,
+  'native-photo': PHOTO_BYTES_BANNER,
+  'native-vault': VAULT_BYTES_BANNER
 });
 
 export function nativeAccessibilityClosed() {
@@ -198,6 +210,38 @@ export function nativeKeyboardFocusClosed() {
   };
 }
 
+export function nativeCaptureConsentClosed() {
+  return {
+    items: [],
+    consent_local: true,
+    camera: false,
+    microphone: false,
+    live_capture: false,
+    bytes_stored: 0,
+    live_email: false
+  };
+}
+
+export function nativePhotoBytesClosed() {
+  return {
+    items: [],
+    photo_bytes: 0,
+    camera_roll_upload: false,
+    live_storage: false,
+    live_email: false
+  };
+}
+
+export function nativeVaultBytesClosed() {
+  return {
+    items: [],
+    vault_bytes: 0,
+    live_storage: false,
+    object_key_exposed: false,
+    live_email: false
+  };
+}
+
 export function createNativeUxState() {
   return {
     accessibility: nativeAccessibilityClosed(),
@@ -212,7 +256,10 @@ export function createNativeUxState() {
     timeout: nativeSessionTimeoutClosed(),
     catalog: nativeMixedCatalogClosed(),
     notices: nativeQueuedNoticeClosed(),
-    keyboard: nativeKeyboardFocusClosed()
+    keyboard: nativeKeyboardFocusClosed(),
+    capture: nativeCaptureConsentClosed(),
+    photo: nativePhotoBytesClosed(),
+    vault: nativeVaultBytesClosed()
   };
 }
 
@@ -231,7 +278,10 @@ export function nativeUxView(state) {
     sessionTimeoutBanner: SESSION_TIMEOUT_BANNER,
     mixedCatalogBanner: MIXED_CATALOG_BANNER,
     queuedNoticeBanner: QUEUED_NOTICE_BANNER,
-    keyboardFocusBanner: KEYBOARD_FOCUS_BANNER
+    keyboardFocusBanner: KEYBOARD_FOCUS_BANNER,
+    captureConsentBanner: CAPTURE_CONSENT_BANNER,
+    photoBytesBanner: PHOTO_BYTES_BANNER,
+    vaultBytesBanner: VAULT_BYTES_BANNER
   };
 }
 
@@ -314,6 +364,24 @@ function refuseLivePush(payload) {
 function refuseLiveKeyboardCapture(payload) {
   if (payload.live_keyboard_capture || payload.live_email || payload.skip_link_local === false || payload.keyboard_focus === false) {
     throw new Error('Native app refused live keyboard capture.');
+  }
+}
+
+function refuseLiveCapture(payload) {
+  if (payload.camera || payload.microphone || payload.live_capture || payload.bytes_stored || payload.live_email || payload.consent_local === false) {
+    throw new Error('Native app refused live capture.');
+  }
+}
+
+function refusePhotoBytes(payload) {
+  if (payload.photo_bytes || payload.camera_roll_upload || payload.live_storage || payload.live_email) {
+    throw new Error('Native app refused photo bytes.');
+  }
+}
+
+function refuseVaultBytes(payload) {
+  if (payload.vault_bytes || payload.live_storage || payload.object_key_exposed || payload.live_email) {
+    throw new Error('Native app refused vault bytes.');
   }
 }
 
@@ -448,6 +516,27 @@ export async function openClosedNativeUx(kind, client = {}) {
     refuseLiveKeyboardCapture(payload);
     return {route: 'native-keyboard', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'native-capture') {
+    const payload = client.inspectNativeCapture
+      ? await client.inspectNativeCapture()
+      : nativeCaptureConsentClosed();
+    refuseLiveCapture(payload);
+    return {route: 'native-capture', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-photo') {
+    const payload = client.inspectNativePhoto
+      ? await client.inspectNativePhoto()
+      : nativePhotoBytesClosed();
+    refusePhotoBytes(payload);
+    return {route: 'native-photo', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-vault') {
+    const payload = client.inspectNativeVault
+      ? await client.inspectNativeVault()
+      : nativeVaultBytesClosed();
+    refuseVaultBytes(payload);
+    return {route: 'native-vault', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Native UX overlay is unknown.');
 }
 
@@ -504,6 +593,18 @@ export function applyNativeUxOpened(opened, state) {
     state.keyboard = opened.payload;
     return {phase: opened.empty ? 'empty' : 'success', status: KEYBOARD_FOCUS_BANNER};
   }
+  if (opened.route === 'native-capture' && opened.payload) {
+    state.capture = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: CAPTURE_CONSENT_BANNER};
+  }
+  if (opened.route === 'native-photo' && opened.payload) {
+    state.photo = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: PHOTO_BYTES_BANNER};
+  }
+  if (opened.route === 'native-vault' && opened.payload) {
+    state.vault = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: VAULT_BYTES_BANNER};
+  }
   return null;
 }
 
@@ -526,6 +627,9 @@ export function attachNativeUxShell({run, client = {}, apply}) {
     openCatholicCatalog() { return open('native-catalog'); },
     openQueuedNotice() { return open('native-notices'); },
     openKeyboardFocus() { return open('native-keyboard'); },
+    openCaptureConsent() { return open('native-capture'); },
+    openPhotoBytes() { return open('native-photo'); },
+    openVaultBytes() { return open('native-vault'); },
     refuseBilingualGrant() {
       return run(async () => {
         apply(await openClosedNativeUx('native-bilingual', client));
@@ -578,6 +682,24 @@ export function attachNativeUxShell({run, client = {}, apply}) {
       return run(async () => {
         apply(await openClosedNativeUx('native-keyboard', client));
         throw new Error('Native app refused live keyboard capture.');
+      });
+    },
+    refuseLiveCapture() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-capture', client));
+        throw new Error('Native app refused live capture.');
+      });
+    },
+    refusePhotoBytes() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-photo', client));
+        throw new Error('Native app refused photo bytes.');
+      });
+    },
+    refuseVaultBytes() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-vault', client));
+        throw new Error('Native app refused vault bytes.');
       });
     }
   };

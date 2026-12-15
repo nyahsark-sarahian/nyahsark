@@ -916,6 +916,31 @@ test('Parish assistance queued notices and keyboard focus stay fail-closed', asy
   assert.match(capture.error, /live keyboard capture/);
 });
 
+test('Parish assistance capture consent, photo bytes, and vault bytes stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const consent = await shell.openCaptureConsent();
+  assert.equal(consent.nativeUx.capture.bytes_stored, 0);
+  const photo = await shell.openPhotoBytes();
+  assert.equal(photo.phase, 'empty');
+  const vault = await shell.openVaultBytes();
+  assert.equal(vault.nativeUx.vault.vault_bytes, 0);
+  const liveCapture = await shell.refuseLiveCapture();
+  assert.equal(liveCapture.phase, 'error');
+  assert.match(liveCapture.error, /live capture/);
+  const photoRefused = await shell.refusePhotoBytes();
+  assert.equal(photoRefused.phase, 'error');
+  assert.match(photoRefused.error, /photo bytes/);
+  const vaultRefused = await shell.refuseVaultBytes();
+  assert.equal(vaultRefused.phase, 'error');
+  assert.match(vaultRefused.error, /vault bytes/);
+});
+
 test('Parish assistance family media overlay shows loading then empty', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

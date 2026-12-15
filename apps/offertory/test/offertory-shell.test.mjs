@@ -1409,6 +1409,34 @@ test('Offertory queued notices and keyboard focus stay fail-closed', async () =>
   assert.match(capture.error, /live keyboard capture/);
 });
 
+test('Offertory capture consent, photo bytes, and vault bytes stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({client: {}, session});
+  const consent = await shell.openCaptureConsent();
+  assert.equal(consent.route, 'native-capture');
+  assert.equal(consent.phase, 'empty');
+  assert.equal(consent.nativeUx.capture.camera, false);
+  assert.equal(consent.nativeUx.capture.microphone, false);
+  const photo = await shell.openPhotoBytes();
+  assert.equal(photo.route, 'native-photo');
+  assert.equal(photo.phase, 'empty');
+  assert.equal(photo.nativeUx.photo.photo_bytes, 0);
+  const vault = await shell.openVaultBytes();
+  assert.equal(vault.route, 'native-vault');
+  assert.equal(vault.phase, 'empty');
+  assert.equal(vault.nativeUx.vault.vault_bytes, 0);
+  const liveCapture = await shell.refuseLiveCapture();
+  assert.equal(liveCapture.phase, 'error');
+  assert.match(liveCapture.error, /live capture/);
+  const photoRefused = await shell.refusePhotoBytes();
+  assert.equal(photoRefused.phase, 'error');
+  assert.match(photoRefused.error, /photo bytes/);
+  const vaultRefused = await shell.refuseVaultBytes();
+  assert.equal(vaultRefused.phase, 'error');
+  assert.match(vaultRefused.error, /vault bytes/);
+});
+
 test('Offertory post screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

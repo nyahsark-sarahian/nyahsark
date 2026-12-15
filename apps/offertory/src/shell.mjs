@@ -613,13 +613,31 @@ export function createOffertoryShell({client, session} = {}) {
         selectedCampaign = null;
         const payload = await client.getCampaigns(selectedParish.public_slug);
         campaigns = Array.isArray(payload.items) ? payload.items : [];
+        if (payload.payments_processed) {
+          phase = 'error';
+          status = 'Campaign listing refused because payments were processed.';
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
+        if (typeof client.getCampaign === 'function') {
+          const hydrated = [];
+          for (const item of campaigns) {
+            const campaignId = String(item?.campaign_id || '').trim();
+            if (!campaignId) {
+              hydrated.push(item);
+              continue;
+            }
+            const row = rejectCharged(await client.getCampaign(campaignId));
+            if (row.payments_processed || Number(row.received_cents) > 0) {
+              throw new Error('Offertory app refused a charged campaign listing.');
+            }
+            hydrated.push(row);
+          }
+          campaigns = hydrated;
+        }
         phase = campaigns.length ? 'success' : 'empty';
-        status = payload.payments_processed
-          ? 'Campaign listing refused because payments were processed.'
-          : campaigns.some(campaignIsClosed)
-            ? 'Active and closed campaigns. Closed campaigns cannot receive a gift. Progress is pledged intents, not payments.'
-            : 'Active campaigns. Progress is pledged intents, not payments.';
-        if (payload.payments_processed) throw new Error('Offertory app refused a charged campaign listing.');
+        status = campaigns.some(campaignIsClosed)
+          ? 'Active and closed campaigns. Closed campaigns cannot receive a gift. Progress is pledged intents, not payments.'
+          : 'Active campaigns. Progress is pledged intents, not payments.';
       });
     },
     async openCampaign(campaignId) {

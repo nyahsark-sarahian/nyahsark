@@ -685,6 +685,11 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     assert.equal(pledged.selectedCampaign.received_cents, 0);
     assert.ok(Number(pledged.selectedCampaign.pledged_cents) >= 2500);
     assert.equal(pledged.selectedIntent.charged, false);
+    const listedPledged = await shell.openCampaigns();
+    const roof = listedPledged.campaigns.find((item) => item.public_code === 'sandbox-roof');
+    assert.ok(Number(roof.pledged_cents) >= 2500);
+    assert.equal(roof.received_cents, 0);
+    assert.equal(roof.payments_processed, false);
     const emptyCampaign = await shell.openCampaign('');
     assert.equal(emptyCampaign.route, 'campaign');
     assert.equal(emptyCampaign.phase, 'empty');

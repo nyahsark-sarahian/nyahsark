@@ -510,6 +510,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedNotice?.delivery_id && view.selectedNotice?.delivery_state !== 'FAILED' ? (
+              <PrimaryButton
+                label="Label delivery failed"
+                onPress={() => run(() => shell.markNoticeFailed(view.selectedNotice.delivery_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             {view.selected?.request_id ? (
               <PrimaryButton
                 label="Back to notices"

@@ -816,13 +816,20 @@ export default function App() {
             {view.selectedResource ? (
               <Card
                 title={view.selectedResource.title}
-                meta={`${view.selectedResource.post_type} · ${view.selectedResource.body || ''} · cemetery reservation: false`}
+                meta={`${view.selectedResource.post_type} · ${view.selectedResource.body || ''} · cemetery reservation: false · legal determination: false · human follow-up: ${String(Boolean(view.selectedResource.human_follow_up))}`}
               />
             ) : null}
             {view.selectedResource?.resource_id || view.selectedResource?.post_id ? (
               <PrimaryButton
                 label="Reload parish notice"
                 onPress={() => run(() => shell.openResource(view.selectedResource.resource_id || view.selectedResource.post_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedResource?.resource_id || view.selectedResource?.post_id ? (
+              <PrimaryButton
+                label="Queue human follow-up"
+                onPress={() => run(() => shell.requestResourceFollowUp(view.selectedResource.resource_id || view.selectedResource.post_id))}
                 disabled={view.phase === 'loading'}
               />
             ) : null}

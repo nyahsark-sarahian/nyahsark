@@ -300,6 +300,18 @@ export function createOffertoryApi({baseUrl, fetchImpl = fetch, getSubject} = {}
     getResource(resourceId) {
       return json(`/api/offertory/resources/${encodeURIComponent(resourceId)}`);
     },
+    requestResourceFollowUp({requestId, resourceId}) {
+      return json(`/api/offertory/resources/${encodeURIComponent(resourceId)}/contact`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          live_email: false,
+          legal_product: false,
+          automatic_commitment: false,
+          legal_determination: false
+        })
+      });
+    },
     listMemorials() {
       return json('/api/offertory/memorial-intents');
     },

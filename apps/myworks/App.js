@@ -777,11 +777,12 @@ export default function App() {
             {view.settings ? (
               <Card
                 title={view.settings.display_name}
-                meta={`Language: ${view.settings.preferred_language || 'en'} · privacy: ${view.settings.privacy_level || 'PRIVATE'} · large text: ${String(Boolean(view.settings.large_text))} · high contrast: ${String(Boolean(view.settings.high_contrast))} · reduce motion: ${String(Boolean(view.settings.reduce_motion))} · PWA installed: false · Hebrew/Yiddish approved: false`}
+                meta={`Language: ${view.settings.preferred_language || 'en'} · privacy: ${view.settings.privacy_level || 'PRIVATE'} · large text: ${String(Boolean(view.settings.large_text))} · high contrast: ${String(Boolean(view.settings.high_contrast))} · reduce motion: ${String(Boolean(view.settings.reduce_motion))} · PWA installed: false · Hebrew/Yiddish approved: false · clergy inferred: false`}
               />
             ) : null}
             <PrimaryButton label="Reload account settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save English private profile" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse clergy shopping grant" onPress={() => run(() => shell.refuseClergyProfile())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}
@@ -834,13 +835,20 @@ export default function App() {
             {view.selectedQuestion ? (
               <Card
                 title={view.selectedQuestion.question_text}
-                meta={`${view.selectedQuestion.moderation_state || 'PENDING_REVIEW'} · autonomous: false · human review: true`}
+                meta={`${view.selectedQuestion.review_state || 'SUBMITTED'} · autonomous: false · human review: true · delivered: ${String(Boolean(view.selectedQuestion.delivered))}`}
               />
             ) : null}
             {view.selectedQuestion?.question_id || view.selectedQuestion?.intention_id ? (
               <PrimaryButton
                 label="Reload theological question"
                 onPress={() => run(() => shell.openQuestion(view.selectedQuestion.question_id || view.selectedQuestion.intention_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedQuestion?.question_id || view.selectedQuestion?.intention_id ? (
+              <PrimaryButton
+                label="Record human safety review"
+                onPress={() => run(() => shell.reviewQuestion(view.selectedQuestion.question_id || view.selectedQuestion.intention_id))}
                 disabled={view.phase === 'loading'}
               />
             ) : null}

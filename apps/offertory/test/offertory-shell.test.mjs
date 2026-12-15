@@ -700,9 +700,17 @@ test('Offertory resources and preferences GET existing parish records', async ()
     assert.equal(resources.phase, 'success');
     assert.ok(resources.resources.length >= 1);
     assert.equal(resources.resources[0].legal_product, false);
+    assert.equal(resources.resources[0].legal_determination, false);
+    assert.equal(resources.resources[0].automatic_commitment, false);
+    assert.equal(resources.resources[0].human_follow_up, true);
     const opened = await shell.openResource(resources.resources[0].post_id);
     assert.equal(opened.route, 'resource');
     assert.equal(opened.selectedResource.cemetery_reservation, false);
+    assert.equal(opened.selectedResource.legal_determination, false);
+    const followUp = await shell.requestResourceFollowUp(opened.selectedResource.post_id);
+    assert.equal(followUp.selectedResource.human_follow_up_queued, true);
+    assert.equal(followUp.selectedResource.live_email, false);
+    assert.equal(followUp.selectedResource.automatic_commitment, false);
     const emptyResource = await shell.openResource('');
     assert.equal(emptyResource.phase, 'empty');
     const prefs = await shell.openPreferences();

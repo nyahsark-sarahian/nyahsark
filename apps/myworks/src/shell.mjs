@@ -1341,7 +1341,7 @@ export function createMyWorksShell({
         route = 'settings';
         settings = await client.getSettings();
         profile = settings;
-        if (settings.dispatch || settings.live_email || settings.hebrew_yiddish_approved) {
+        if (settings.dispatch || settings.live_email || settings.hebrew_yiddish_approved || settings.clergy_profile_inferred || settings.shopping_grant) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (settings.privacy_level && settings.privacy_level !== 'PRIVATE') {
@@ -1350,7 +1350,7 @@ export function createMyWorksShell({
         route = 'settings';
         phase = settings?.profile_id ? 'success' : 'empty';
         status = settings?.profile_id
-          ? `Language ${settings.preferred_language || 'en'}. Profile stays PRIVATE. Hebrew and Yiddish stay unapproved.`
+          ? `Language ${settings.preferred_language || 'en'}. Profile stays PRIVATE. Hebrew and Yiddish stay unapproved. Clergy grant is separate.`
           : 'Create a lay profile first.';
       });
     },
@@ -1365,7 +1365,7 @@ export function createMyWorksShell({
           highContrast: true,
           reduceMotion: true
         });
-        if (saved.live_email || saved.dispatch || saved.hebrew_yiddish_approved || saved.pwa_installed || saved.privacy_level !== 'PRIVATE') {
+        if (saved.live_email || saved.dispatch || saved.hebrew_yiddish_approved || saved.pwa_installed || saved.clergy_profile_inferred || saved.shopping_grant || saved.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         settings = await client.getSettings();
@@ -1478,9 +1478,40 @@ export function createMyWorksShell({
         }
         route = 'question';
         phase = selectedQuestion?.question_id || selectedQuestion?.intention_id ? 'success' : 'empty';
-        status = selectedQuestion?.question_id || selectedQuestion?.intention_id
-          ? 'Theological question. Human review. No autonomous answer.'
-          : 'Submit a safeguarded theological question first.';
+        status = selectedQuestion?.review_state === 'DELIVERED'
+          ? 'Human safety review delivered. No autonomous answer.'
+          : selectedQuestion?.question_id || selectedQuestion?.intention_id
+            ? 'Theological question queued for human review. No autonomous answer.'
+            : 'Submit a safeguarded theological question first.';
+      });
+    },
+    async reviewQuestion(questionId) {
+      return run(async () => {
+        route = 'question';
+        const value = questionId == null
+          ? String(selectedQuestion?.question_id || selectedQuestion?.intention_id || '').trim()
+          : String(questionId || '').trim();
+        if (!value) throw new Error('Submit a safeguarded theological question first.');
+        const reviewed = await client.reviewQuestion({
+          requestId: newRequestId('myw'),
+          questionId: value
+        });
+        if (reviewed.autonomous_answer || reviewed.dispatch || !reviewed.human_review) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        selectedQuestion = await client.getQuestion(value);
+        if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'question';
+        phase = 'success';
+        status = 'Human safety review delivered. No autonomous answer.';
+      });
+    },
+    async refuseClergyProfile() {
+      return run(async () => {
+        route = 'settings';
+        await client.refuseClergyProfile({requestId: newRequestId('myw')});
       });
     },
     async refreshProfile() {

@@ -524,6 +524,8 @@ export async function createLocalNativeApi() {
   const myworksTestimonyWithdrawStore = new Map();
   const myworksInterviewStore = new Map();
   const myworksTestimonyArchiveStore = new Map();
+  const myworksQuestionReviewStore = new Map();
+  const offertoryResourceContactStore = new Map();
   const parishContactStore = new Map();
 
   async function handle(request) {
@@ -537,7 +539,8 @@ export async function createLocalNativeApi() {
         offertoryPreferenceStore,
         offertoryPlanFailureStore,
         offertoryCanceledPostStore,
-        offertoryHistoryStore
+        offertoryHistoryStore,
+        offertoryResourceContactStore
       });
       if (offertory) return offertory;
       const rosary = await handleRosary(DB, request, url, {
@@ -552,7 +555,8 @@ export async function createLocalNativeApi() {
         myworksEventSubscribeStore,
         myworksTestimonyWithdrawStore,
         myworksInterviewStore,
-        myworksTestimonyArchiveStore
+        myworksTestimonyArchiveStore,
+        myworksQuestionReviewStore
       });
       if (myworks) return myworks;
       const parish = await handleParish(DB, request, url, seedData, parishPreferenceStore, parishContactStore);
@@ -759,10 +763,27 @@ function overlayParishNotice(row) {
   };
 }
 
-function overlayQuestion(row) {
+function overlayLegalResource(item) {
   return {
-    question_id: row.id || row.intention_id,
-    intention_id: row.id || row.intention_id,
+    ...item,
+    legal_product: false,
+    cemetery_reservation: false,
+    legal_determination: false,
+    automatic_commitment: false,
+    human_follow_up: true,
+    professional_referral: true,
+    live_email: false,
+    charged: false
+  };
+}
+
+function overlayQuestion(row, store) {
+  const id = row.id || row.intention_id || row.question_id;
+  const reviewed = store?.get(id) || {};
+  const delivered = reviewed.delivered === true;
+  return {
+    question_id: id,
+    intention_id: id,
     question_text: row.intention_text || row.question_text,
     privacy_scope: row.privacy_scope,
     moderation_state: row.moderation_state,
@@ -771,6 +792,9 @@ function overlayQuestion(row) {
     theological_question: true,
     autonomous_answer: false,
     human_review: true,
+    safety_review: true,
+    delivered,
+    review_state: delivered ? 'DELIVERED' : 'SUBMITTED',
     dispatch: false,
     live_email: false,
     created_at: row.created_at == null ? undefined : Number(row.created_at)
@@ -1732,21 +1756,35 @@ async function handleOffertory(DB, request, url, stores = {}) {
     memberActor(request);
     const slug = url.searchParams.get('parish') || 'local-sandbox-parish';
     const listed = await getPublicParishPosts(DB, slug);
-    return json({
+    return json(overlayLegalResource({
       parish_slug: listed.parish_slug,
       parish_name: listed.parish_name,
-      legal_product: false,
-      cemetery_reservation: false,
-      live_email: false,
-      charged: false,
       notice: 'Informational parish notices only. Not a legal, estate, or cemetery reservation product.',
-      items: listed.items.map((item) => ({
+      items: listed.items.map((item) => overlayLegalResource({
         ...item,
-        legal_product: false,
-        cemetery_reservation: false,
-        live_email: false
+        human_follow_up_queued: stores.offertoryResourceContactStore?.get(item.post_id || item.resource_id) === true
       }))
-    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
+  }
+  const resourceContact = /^\/api\/offertory\/resources\/([^/]+)\/contact$/.exec(url.pathname);
+  if (request.method === 'POST' && resourceContact) {
+    memberActor(request);
+    const body = await readObject(request);
+    if (body.live_email || body.legal_product || body.automatic_commitment || body.legal_determination) {
+      throw new HttpError(400, 'Offertory app refused a legal product or live email.');
+    }
+    const resourceId = decodeURIComponent(resourceContact[1]);
+    const row = await DB.prepare(
+      `SELECT id FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
+    ).bind(resourceId).first();
+    if (!row) throw new HttpError(404, 'Parish resource not found');
+    stores.offertoryResourceContactStore?.set(resourceId, true);
+    return json(overlayLegalResource({
+      resource_id: resourceId,
+      post_id: resourceId,
+      human_follow_up_queued: true,
+      live_email: false
+    }), 201, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const resourceGet = /^\/api\/offertory\/resources\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && resourceGet) {
@@ -1756,7 +1794,7 @@ async function handleOffertory(DB, request, url, stores = {}) {
        FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
     ).bind(decodeURIComponent(resourceGet[1])).first();
     if (!row) throw new HttpError(404, 'Parish resource not found');
-    return json({
+    return json(overlayLegalResource({
       resource_id: row.id,
       post_id: row.id,
       post_type: row.post_type,
@@ -1764,11 +1802,8 @@ async function handleOffertory(DB, request, url, stores = {}) {
       body: row.body,
       event_date: row.event_date ?? null,
       start_minute: row.start_minute == null ? null : Number(row.start_minute),
-      legal_product: false,
-      cemetery_reservation: false,
-      live_email: false,
-      charged: false
-    }, 200, {'X-Offertory-Scope': 'CATHOLIC'});
+      human_follow_up_queued: stores.offertoryResourceContactStore?.get(row.id) === true
+    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/memorial-intents') {
     const actor = memberActor(request);
@@ -3072,7 +3107,9 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       reduce_motion: body.reduce_motion === true,
       live_email: false,
       hebrew_yiddish_approved: false,
-      pwa_installed: false
+      pwa_installed: false,
+      clergy_profile_inferred: false,
+      shopping_grant: false
     });
     const profile = await getMyWorksProfile(DB, actor.subject);
     const overlay = stores.myworksSettingsStore.get(actor.subject);
@@ -3086,7 +3123,9 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       live_email: false,
       dispatch: false,
       hebrew_yiddish_approved: false,
-      pwa_installed: false
+      pwa_installed: false,
+      clergy_profile_inferred: false,
+      shopping_grant: false
     });
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/settings') {
@@ -3103,8 +3142,14 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       live_email: false,
       dispatch: false,
       hebrew_yiddish_approved: false,
-      pwa_installed: false
+      pwa_installed: false,
+      clergy_profile_inferred: false,
+      shopping_grant: false
     });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/myworks/clergy-profiles') {
+    memberActor(request);
+    throw new HttpError(400, 'Clergy profiles require a separate grant. Shopping never infers clergy access.');
   }
   if (request.method === 'POST' && url.pathname === '/api/myworks/charity-intents') {
     const actor = memberActor(request);
@@ -3159,7 +3204,7 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       ...created,
       id: created.intention_id,
       intention_text: created.intention_text
-    }), created.idempotent ? 200 : 201);
+    }, stores.myworksQuestionReviewStore), created.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/questions') {
     const actor = memberActor(request);
@@ -3175,7 +3220,7 @@ async function handleMyWorks(DB, request, url, stores = {}) {
           ...item,
           id: item.intention_id,
           consent_recorded: item.consent_recorded
-        }))
+        }, stores.myworksQuestionReviewStore))
     });
   }
   const questionGet = /^\/api\/myworks\/questions\/([^/]+)$/.exec(url.pathname);
@@ -3186,7 +3231,23 @@ async function handleMyWorks(DB, request, url, stores = {}) {
        FROM myworks_prayer_intentions WHERE id=? AND owner_subject=? AND privacy_scope='PARISH_MODERATED'`
     ).bind(decodeURIComponent(questionGet[1]), actor.subject).first();
     if (!row) throw new HttpError(404, 'Theological question not found');
-    return json(overlayQuestion(row));
+    return json(overlayQuestion(row, stores.myworksQuestionReviewStore));
+  }
+  const questionReview = /^\/api\/myworks\/questions\/([^/]+)\/review$/.exec(url.pathname);
+  if (request.method === 'POST' && questionReview) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.autonomous_answer || body.dispatch || body.live_email) {
+      throw new HttpError(400, 'MyWorks app refused an autonomous answer.');
+    }
+    const questionId = decodeURIComponent(questionReview[1]);
+    const row = await DB.prepare(
+      `SELECT id,owner_subject,intention_text,privacy_scope,moderation_state,consent_recorded,faith_scope,created_at
+       FROM myworks_prayer_intentions WHERE id=? AND owner_subject=? AND privacy_scope='PARISH_MODERATED'`
+    ).bind(questionId, actor.subject).first();
+    if (!row) throw new HttpError(404, 'Theological question not found');
+    stores.myworksQuestionReviewStore?.set(questionId, {delivered: true, safety_review: true});
+    return json(overlayQuestion(row, stores.myworksQuestionReviewStore));
   }
   if (request.method === 'POST' && url.pathname === '/api/myworks/interviews') {
     const actor = memberActor(request);
@@ -3614,6 +3675,39 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
       faith_scope: row.faith_scope || 'CATHOLIC',
       availability_promised: false
     });
+  }
+  const noticeFail = /^\/api\/parish-assistance\/notices\/([^/]+)\/fail$/.exec(url.pathname);
+  if (request.method === 'POST' && noticeFail) {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    if (body.live_email || body.delivery_state === 'SENT' || body.sensitive_payload) {
+      throw new HttpError(400, 'Parish assistance app refused live email.');
+    }
+    const deliveryId = decodeURIComponent(noticeFail[1]);
+    const row = await DB.prepare(
+      `SELECT d.id,d.request_id,d.template_code,d.channel,d.delivery_state,d.safe_copy,d.created_at,
+              d.recipient_subject,r.requester_subject
+       FROM parish_notification_deliveries d
+       JOIN parish_assistance_requests r ON r.id=d.request_id
+       WHERE d.id=?`
+    ).bind(deliveryId).first();
+    if (!row) throw new HttpError(404, 'Queued notice not found');
+    if (actor.subject !== row.recipient_subject && actor.subject !== row.requester_subject) {
+      throw new HttpError(403, 'Parish notification authorization required');
+    }
+    await DB.prepare(
+      `UPDATE parish_notification_deliveries SET delivery_state='FAILED' WHERE id=?`
+    ).bind(deliveryId).run();
+    return json(overlayParishNotice({
+      delivery_id: row.id,
+      request_id: row.request_id,
+      template_code: row.template_code,
+      channel: row.channel,
+      delivery_state: 'FAILED',
+      safe_copy: row.safe_copy,
+      created_at: Number(row.created_at),
+      live_email: false
+    }));
   }
   const noticeGet = /^\/api\/parish-assistance\/notices\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && noticeGet) {

@@ -31,7 +31,7 @@ function rejectPastoralPromise(payload) {
 }
 
 function rejectLegalResource(payload) {
-  if (payload?.legal_product || payload?.cemetery_reservation || payload?.live_email || payload?.charged) {
+  if (payload?.legal_product || payload?.cemetery_reservation || payload?.live_email || payload?.charged || payload?.legal_determination || payload?.automatic_commitment) {
     throw new Error('Offertory app refused a legal or cemetery product.');
   }
   return payload;
@@ -1398,6 +1398,26 @@ export function createOffertoryShell({client, session} = {}) {
         status = selectedResource?.resource_id || selectedResource?.post_id
           ? 'Informational parish notice. Not a legal or cemetery product.'
           : 'Choose an informational parish notice first.';
+      });
+    },
+    async requestResourceFollowUp(resourceId) {
+      return run(async () => {
+        route = 'resource';
+        const value = resourceId == null
+          ? String(selectedResource?.resource_id || selectedResource?.post_id || '').trim()
+          : String(resourceId || '').trim();
+        if (!value) throw new Error('Choose an informational parish notice first.');
+        const queued = rejectLegalResource(await client.requestResourceFollowUp({
+          requestId: newRequestId('ofr'),
+          resourceId: value
+        }));
+        if (queued.live_email || queued.automatic_commitment) {
+          throw new Error('Offertory app refused a legal or cemetery product.');
+        }
+        selectedResource = rejectLegalResource(await client.getResource(value));
+        route = 'resource';
+        phase = 'success';
+        status = 'Human follow-up queued. No legal determination. No automatic commitment. No live email.';
       });
     },
     async openPreferences() {

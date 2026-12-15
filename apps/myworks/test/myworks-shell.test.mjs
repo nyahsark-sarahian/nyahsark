@@ -440,6 +440,11 @@ test('MyWorks events list published parish activities', async () => {
     assert.equal(settings.settings.preferred_language, 'en');
     assert.equal(settings.settings.privacy_level, 'PRIVATE');
     assert.equal(settings.settings.hebrew_yiddish_approved, false);
+    assert.equal(settings.settings.clergy_profile_inferred, false);
+    assert.equal(settings.settings.shopping_grant, false);
+    const clergyRefused = await shell.refuseClergyProfile();
+    assert.equal(clergyRefused.phase, 'error');
+    assert.match(clergyRefused.error, /separate grant/i);
     const savedSettings = await shell.saveSettings();
     assert.equal(savedSettings.settings.preferred_language, 'en');
     assert.equal(savedSettings.settings.privacy_level, 'PRIVATE');
@@ -465,7 +470,14 @@ test('MyWorks events list published parish activities', async () => {
     assert.equal(question.route, 'question');
     assert.equal(question.selectedQuestion.autonomous_answer, false);
     assert.equal(question.selectedQuestion.human_review, true);
+    assert.equal(question.selectedQuestion.safety_review, true);
+    assert.equal(question.selectedQuestion.review_state, 'SUBMITTED');
+    assert.equal(question.selectedQuestion.delivered, false);
     assert.equal(question.selectedQuestion.privacy_scope, 'PARISH_MODERATED');
+    const reviewed = await shell.reviewQuestion(question.selectedQuestion.question_id);
+    assert.equal(reviewed.selectedQuestion.review_state, 'DELIVERED');
+    assert.equal(reviewed.selectedQuestion.delivered, true);
+    assert.equal(reviewed.selectedQuestion.autonomous_answer, false);
     const reloadedQuestion = await shell.openQuestion(question.selectedQuestion.question_id);
     assert.equal(reloadedQuestion.selectedQuestion.question_id, question.selectedQuestion.question_id);
     const emptyQuestion = await shell.openQuestion('');

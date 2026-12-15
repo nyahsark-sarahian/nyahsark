@@ -110,6 +110,8 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Privacy preferences/);
   assert.match(app, /openPastoralRequest/);
   assert.match(app, /openResource/);
+  assert.match(app, /Queue human follow-up/);
+  assert.match(app, /requestResourceFollowUp/);
   assert.match(app, /Reload privacy preferences/);
   assert.match(app, /Memorial contributions/);
   assert.match(app, /openMemorial/);
@@ -244,6 +246,10 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /Reload charity handoff/);
   assert.match(myworks, /Submit theological question/);
   assert.match(myworks, /openQuestion/);
+  assert.match(myworks, /Record human safety review/);
+  assert.match(myworks, /reviewQuestion/);
+  assert.match(myworks, /Refuse clergy shopping grant/);
+  assert.match(myworks, /refuseClergyProfile/);
   assert.match(myworks, /Reload theological question/);
   assert.equal(myworks.includes('shell.openHome()'), false);
   assert.match(parish, /Decline first proposed assignment/);
@@ -263,6 +269,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /Open published accessibility fact/);
   assert.match(parish, /Reload accessibility fact/);
   assert.match(parish, /openNotice/);
+  assert.match(parish, /Label delivery failed/);
+  assert.match(parish, /markNoticeFailed/);
   assert.match(parish, /Reload notice/);
   assert.match(parish, /No sensitive payload/);
   assert.match(parish, /openStatusEvent/);

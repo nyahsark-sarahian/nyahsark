@@ -865,9 +865,34 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         route = 'notice';
         phase = selectedNotice?.delivery_id ? 'success' : 'empty';
-        status = selectedNotice?.delivery_id
-          ? 'Queued notice. Safe copy only. No sensitive payload. No live email was sent.'
-          : 'Choose a queued notice first.';
+        status = selectedNotice?.delivery_state === 'FAILED'
+          ? 'Notice delivery failed. Safe copy only. No live email was sent.'
+          : selectedNotice?.delivery_id
+            ? 'Queued notice. Safe copy only. No sensitive payload. No live email was sent.'
+            : 'Choose a queued notice first.';
+      });
+    },
+    async markNoticeFailed(deliveryId) {
+      return run(async () => {
+        route = 'notice';
+        const value = deliveryId == null
+          ? String(selectedNotice?.delivery_id || '').trim()
+          : String(deliveryId || '').trim();
+        if (!value) throw new Error('Choose a queued notice first.');
+        const failed = await client.failNotice({
+          requestId: newRequestId('pas'),
+          deliveryId: value
+        });
+        if (failed.live_email || failed.delivery_state === 'SENT' || failed.sensitive_payload) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        selectedNotice = await client.getNotice(value);
+        if (selectedNotice.live_email || selectedNotice.sensitive_payload || selectedNotice.delivery_state === 'SENT') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        route = 'notice';
+        phase = 'success';
+        status = 'Notice delivery failed. Safe copy only. No live email was sent.';
       });
     },
     async openStatusEvent(eventId) {

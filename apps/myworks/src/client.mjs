@@ -208,6 +208,23 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
         body: JSON.stringify({request_id: requestId, question_text: questionText})
       });
     },
+    reviewQuestion({requestId, questionId}) {
+      return json(`/api/myworks/questions/${encodeURIComponent(questionId)}/review`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false
+        })
+      });
+    },
+    refuseClergyProfile({requestId}) {
+      return json('/api/myworks/clergy-profiles', {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     listInterviews() {
       return json('/api/myworks/interviews');
     },

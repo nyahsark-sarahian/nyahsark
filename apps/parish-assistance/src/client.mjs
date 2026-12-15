@@ -121,6 +121,17 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
     getNotice(deliveryId) {
       return json(`/api/parish-assistance/notices/${encodeURIComponent(deliveryId)}`);
     },
+    failNotice({requestId, deliveryId}) {
+      return json(`/api/parish-assistance/notices/${encodeURIComponent(deliveryId)}/fail`, {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          live_email: false,
+          delivery_state: 'FAILED',
+          sensitive_payload: false
+        })
+      });
+    },
     submitAccommodation({requestId, parishId, needSummary, preferredContact}) {
       return json('/api/parish-assistance/accommodation', {
         method: 'POST',

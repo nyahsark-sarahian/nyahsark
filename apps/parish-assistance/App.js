@@ -72,8 +72,24 @@ export default function App() {
 
         {view.route === 'home' ? (
           <>
-            <Body>Signed in as {view.session?.display_name}.</Body>
+            <Body>Signed in as {view.session?.display_name}. Select the type of assistance. Not 911.</Body>
             <Muted>{view.status}</Muted>
+            {view.categories.map((category) => (
+              <Card
+                key={category.category_id}
+                title={category.display_name}
+                meta={`${category.parent_id ? 'Subcategory · ' : ''}${category.category_id === view.categoryId ? 'Selected' : 'Tap to select'} · proposed sandbox`}
+                onPress={() => setView({...shell.setCategoryId(category.category_id)})}
+                accessibilityHint="Select assistance category"
+              />
+            ))}
+            {view.categoryId ? (
+              <PrimaryButton
+                label="Open selected category"
+                onPress={() => run(() => shell.openCategory(view.categoryId))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             {view.requests.map((item) => (
               <Card
                 key={item.request_id}

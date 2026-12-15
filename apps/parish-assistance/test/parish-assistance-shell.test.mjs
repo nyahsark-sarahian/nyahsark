@@ -260,6 +260,7 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.match(blankSignIn.error, /display name/i);
     shell.setDisplayName('Pat');
     const home = await shell.signIn();
+    assert.equal(home.route, 'home');
     assert.equal(home.emergency, false);
     assert.ok(home.categories.length >= 10);
     assert.ok(home.categories.some((item) => item.public_code === 'homebound'));

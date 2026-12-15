@@ -58,6 +58,8 @@ function clearOrder() {
   if (unavailable) unavailable.hidden = true;
   const check = document.getElementById('operation-check');
   if (check) check.hidden = true;
+  const confirmation = document.getElementById('order-confirmation');
+  if (confirmation) confirmation.hidden = true;
   const thread = document.getElementById('support-thread');
   if (thread) thread.hidden = true;
   const messages = document.getElementById('support-messages');
@@ -156,6 +158,7 @@ function showOrder(order) {
     copy.textContent = summary;
     node.append(heading, copy);
   });
+  void loadConfirmation(order.order_reference);
   void loadSupportCase(order.order_reference);
 }
 
@@ -372,6 +375,36 @@ function renderSupportCase(payload) {
     subjectInput.disabled = Boolean(open);
   }
   if (submit) submit.disabled = Boolean(closed);
+}
+
+async function loadConfirmation(orderRef) {
+  const panel = document.getElementById('order-confirmation');
+  if (!panel) return;
+  panel.hidden = false;
+  const copy = document.getElementById('order-confirmation-copy');
+  const detail = await authorizedJson(
+    `/api/app/orders/confirmation?order_ref=${encodeURIComponent(orderRef)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if ([403, 404, 410].includes(detail.response.status)) {
+    endedAccess();
+    return;
+  }
+  if (!detail.response.ok || !detail.payload) {
+    if (copy) copy.textContent = 'Order confirmation is unavailable. Live email no.';
+    return;
+  }
+  if (detail.payload.live_email_sent === true) {
+    if (copy) copy.textContent = 'Order confirmation is unavailable because a live email was claimed.';
+    return;
+  }
+  if (detail.payload.status === 'NONE') {
+    if (copy) copy.textContent = 'No confirmation is queued for this order. Live email no. Payment instrument data is not shown.';
+    return;
+  }
+  if (copy) {
+    copy.textContent = `${detail.payload.status}. ${detail.payload.payload_summary || 'Queued in the email outbox.'} Live email no.`;
+  }
 }
 
 async function loadSupportCase(orderRef) {

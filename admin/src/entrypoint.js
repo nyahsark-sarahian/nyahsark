@@ -161,6 +161,7 @@ import customerReturnReviewSchema from '../migrations/0167_commerce_customer_ret
 import customerSupportThreadSchema from '../migrations/0168_commerce_member_support_thread.sql';
 import technologyOfferingSchema from '../migrations/0169_commerce_technology_offerings.sql';
 import staffOrderAdminSchema from '../migrations/0170_commerce_staff_order_admin.sql';
+import snapshotConfirmationSchema from '../migrations/0171_commerce_snapshot_order_confirmations.sql';
 import {handleMemberAppRequest} from './member-identity-http.js';
 import {memberAppEnvironment} from './member-managed-auth.js';
 import {expireAbandonedStorefrontCarts} from './storefront-cart-retention-service.js';
@@ -257,6 +258,10 @@ import {
   listCatholicStaffOrders,
   updateCatholicStaffFulfillment
 } from './storefront-staff-order-admin-service.js';
+import {
+  queueCatholicSnapshotConfirmation,
+  retryCatholicSnapshotConfirmation
+} from './storefront-snapshot-confirmation-service.js';
 import {
   getMyWorksOpportunityPublic,
   listMyWorksOpportunityPublic,
@@ -1401,7 +1406,8 @@ async function ready(env) {
         customerReturnReviewSchema,
         customerSupportThreadSchema,
         technologyOfferingSchema,
-        staffOrderAdminSchema
+        staffOrderAdminSchema,
+        snapshotConfirmationSchema
       );
       await ensureAdminPasswordResetSchema(env.DB, adminPasswordResetSchema, schemaReadinessProof);
       const calibration = calibrationMode(env);
@@ -4914,6 +4920,42 @@ async function adminApi(request, env, url) {
     const result = await queueOrderConfirmation(env.DB, {
       requestId: body.request_id,
       orderRef: body.order_ref
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/commerce/order-confirmations/snapshot') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Snapshot confirmation body must be a JSON object');
+    const allowed = new Set(['request_id', 'order_ref', 'storefront_key', 'live_email_sent']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Snapshot confirmation field is not allowed');
+    const result = await queueCatholicSnapshotConfirmation(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      storefrontKey: body.storefront_key,
+      liveEmailSent: body.live_email_sent
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/commerce/order-confirmations/retry') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Confirmation retry body must be a JSON object');
+    const allowed = new Set(['request_id', 'order_ref', 'storefront_key', 'live_email_sent']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Confirmation retry field is not allowed');
+    const result = await retryCatholicSnapshotConfirmation(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      storefrontKey: body.storefront_key,
+      liveEmailSent: body.live_email_sent
     }, {
       subject: identity.subject,
       ownerSubject: env.SARAH_AUTH_SUB

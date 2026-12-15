@@ -46,6 +46,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic member support thread | `GET /api/app/orders/support-case`, `POST /api/app/orders/support-cases`, `POST /api/app/orders/support-cases/messages`, `GET /api/admin/commerce/support-cases`, `GET …/item`, `POST …/resolve` | LOCAL_TESTED (0168) |
 | Catholic technology offerings | `GET /api/catholic/technology-offerings`, `GET /api/app/technology-offerings`, `POST\|GET /api/admin/commerce/technology-offerings` | LOCAL_TESTED (0169) |
 | Catholic staff order administration | `GET /api/admin/commerce/staff-orders`, `GET …/item`, `GET …/audit`, `POST …/fulfillment`, `POST …/export` | LOCAL_TESTED (0170) |
+| Catholic snapshot order confirmations | `GET /api/app/orders/confirmation`, `POST /api/admin/commerce/order-confirmations/snapshot`, `POST …/retry` | LOCAL_TESTED (0171) |
 
 ### Rosary reminder delivery (0149)
 
@@ -156,6 +157,13 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - Owner `POST …/fulfillment` body: `request_id`, `order_ref`, `expected_version`, `fulfillment_state`, `staff_role?` (`OWNER|OPERATIONS|FINANCE`), `note?`
 - `OPERATIONS` + `execute_refund` → 403; finance/owner live refund/email still 400; `target_storefront_key` other than Catholic → 400 immutable
 - Owner `POST …/export` records a JSON export of staff-visible fields without buyer subjects; `live_email_sent:false`
+
+### Catholic snapshot order confirmations (0171)
+
+- Owner `POST /api/admin/commerce/order-confirmations/snapshot` body: `request_id`, `order_ref` queues one `EMAIL_OUTBOX` row for a paid 0167 Catholic snapshot
+- Pending/unpaid snapshot → 400; Hebrew `storefront_key` → 403; `live_email_sent` true → 400
+- Owner `POST …/retry` sets `RETRY_QUEUED` on the same confirmation id; `duplicated:false`; does not create a second row
+- Member `GET /api/app/orders/confirmation?order_ref=` returns queued status, totals, and lines without payment-instrument data; other buyer → 404; extra query → 404
 
 ## Fixture package for Codex
 

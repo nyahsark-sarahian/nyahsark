@@ -504,6 +504,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/support-case': ['GET'],
       '/api/app/orders/support-cases': ['POST'],
       '/api/app/orders/support-cases/messages': ['POST'],
+      '/api/app/orders/confirmation': ['GET'],
       '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
@@ -2051,7 +2052,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   if (url.pathname === '/api/app/orders/return-reviews') {
     return [...params].length === 0 ? '' : null;
   }
-  if (url.pathname === '/api/app/orders/support-case') {
+  if (url.pathname === '/api/app/orders/support-case' || url.pathname === '/api/app/orders/confirmation') {
     if ([...params].length !== 1 || !params.has('order_ref') || params.getAll('order_ref').length !== 1) return null;
     const orderRef = params.get('order_ref');
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)

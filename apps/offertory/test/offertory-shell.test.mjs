@@ -676,7 +676,10 @@ test('Offertory home parish, campaigns, budget, and uncharged recurring plan', a
     shell.signIn();
     const directory = await shell.searchParishes();
     const parish = directory.parishes.find((item) => item.public_slug === 'local-sandbox-parish');
-    await shell.openParish(parish.public_slug);
+    const onParish = await shell.openParishWithCampaigns(parish.public_slug);
+    assert.equal(onParish.route, 'give');
+    assert.ok(onParish.campaigns.some((item) => item.public_code === 'sandbox-roof'));
+    assert.equal(onParish.campaigns.find((item) => item.public_code === 'sandbox-roof').received_cents, 0);
     const campaigns = await shell.openCampaigns();
     assert.equal(campaigns.phase, 'success');
     assert.ok(campaigns.campaigns.some((item) => item.public_code === 'sandbox-roof'));

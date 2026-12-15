@@ -177,7 +177,7 @@ export default function App() {
                   parish.provider_supported === false ? 'Provider unsupported' : null,
                   parish.source_label ? `Source: ${parish.source_label}` : null
                 ].filter(Boolean).join(' · ')}
-                onPress={() => run(() => shell.openParish(parish.public_slug))}
+                onPress={() => run(() => shell.openParishWithCampaigns(parish.public_slug))}
                 accessibilityHint="Open parish"
               />
             ))}
@@ -192,6 +192,15 @@ export default function App() {
             <PrimaryButton label="Mass and confession times" onPress={() => run(() => shell.openSchedule())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Announcements" onPress={() => run(() => shell.openPosts())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Campaigns" onPress={() => run(() => shell.openCampaigns())} disabled={view.phase === 'loading'} />
+            {view.campaigns.map((campaign) => (
+              <Card
+                key={campaign.campaign_id}
+                title={campaign.title}
+                meta={`Goal ${(campaign.goal_cents / 100).toFixed(2)} · pledged intents ${(campaign.pledged_cents / 100).toFixed(2)}${campaign.intent_count == null ? '' : ` · ${campaign.intent_count} intents`}${campaign.percent_pledged == null ? '' : ` · ${campaign.percent_pledged}%`} · received 0.00 · ${campaign.accepting_gifts === false ? 'Closed' : 'Open'}`}
+                onPress={() => run(() => shell.openCampaign(campaign.campaign_id))}
+                accessibilityHint="Open uncharged campaign"
+              />
+            ))}
             <PrimaryButton label="Save as home parish" onPress={() => run(() => shell.saveCurrentParish())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Save as travel parish" onPress={() => run(() => shell.saveTravelParish())} disabled={view.phase === 'loading'} />
             {view.route === 'give' ? (
@@ -253,7 +262,7 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
-            <PrimaryButton label="Back to give" onPress={() => run(() => shell.openParish(view.selectedParish?.public_slug))} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Back to give" onPress={() => run(() => shell.openParishWithCampaigns(view.selectedParish?.public_slug))} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to directory" onPress={() => setView({...shell.backToDirectory()})} />
           </>
         ) : null}
@@ -443,7 +452,7 @@ export default function App() {
             {view.selectedSavedParish?.public_slug ? (
               <PrimaryButton
                 label="Open parish record"
-                onPress={() => run(() => shell.openParish(view.selectedSavedParish.public_slug))}
+                onPress={() => run(() => shell.openParishWithCampaigns(view.selectedSavedParish.public_slug))}
                 disabled={view.phase === 'loading'}
               />
             ) : null}
@@ -484,7 +493,7 @@ export default function App() {
             {view.homeParish?.parish_slug ? (
               <PrimaryButton
                 label="Open parish record"
-                onPress={() => run(() => shell.openParish(view.homeParish.parish_slug))}
+                onPress={() => run(() => shell.openParishWithCampaigns(view.homeParish.parish_slug))}
                 disabled={view.phase === 'loading'}
               />
             ) : null}
@@ -1050,7 +1059,7 @@ export default function App() {
                   parish.giving_eligible ? 'Giving eligible' : 'Not giving-eligible',
                   parish.provider_supported === false ? 'Provider unsupported' : 'Provider supported'
                 ].filter(Boolean).join(' · ')}
-                onPress={() => run(() => shell.openParish(parish.public_slug))}
+                onPress={() => run(() => shell.openParishWithCampaigns(parish.public_slug))}
                 accessibilityHint="Open travel parish"
               />
             ))}

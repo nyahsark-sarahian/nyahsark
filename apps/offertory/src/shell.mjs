@@ -477,6 +477,50 @@ export function createOffertoryShell({client, session} = {}) {
         phase = 'success';
       });
     },
+    async attachParishCampaigns() {
+      return run(async () => {
+        if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
+        const stay = selectedParish.giving_eligible ? 'give' : 'parish';
+        route = stay;
+        if (typeof client.getCampaigns !== 'function') {
+          phase = 'success';
+          return;
+        }
+        const payload = await client.getCampaigns(selectedParish.public_slug);
+        let items = Array.isArray(payload.items) ? payload.items : [];
+        if (payload.payments_processed) {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
+        if (typeof client.getCampaign === 'function') {
+          const hydrated = [];
+          for (const item of items) {
+            const campaignId = String(item?.campaign_id || '').trim();
+            if (!campaignId) {
+              hydrated.push(item);
+              continue;
+            }
+            const row = rejectCharged(await client.getCampaign(campaignId));
+            if (row.payments_processed || Number(row.received_cents) > 0) {
+              throw new Error('Offertory app refused a charged campaign listing.');
+            }
+            hydrated.push(row);
+          }
+          items = hydrated;
+        }
+        campaigns = items;
+        route = stay;
+        phase = 'success';
+        status = selectedParish.giving_eligible
+          ? 'Uncharged give-intent only. No payment is attempted.'
+          : 'This parish is in the directory and is not giving-eligible.';
+      });
+    },
+    async openParishWithCampaigns(slug) {
+      const opened = await this.openParish(slug);
+      if (opened.phase === 'error' || !opened.selectedParish?.public_slug) return opened;
+      if (typeof client.getCampaigns !== 'function') return opened;
+      return this.attachParishCampaigns();
+    },
     async openSchedule() {
       return run(async () => {
         if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');

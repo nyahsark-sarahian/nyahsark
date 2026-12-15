@@ -720,6 +720,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedEvent?.event_id && !view.selectedEvent?.subscribed ? (
+              <PrimaryButton
+                label="Subscribe in-app"
+                onPress={() => run(() => shell.subscribeEvent(view.selectedEvent.event_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All parish events" onPress={() => run(() => shell.openEvents())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
@@ -736,6 +743,7 @@ export default function App() {
               />
             ) : null}
             <PrimaryButton label="Reload account settings" onPress={() => run(() => shell.openSettings())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Save English private profile" onPress={() => run(() => shell.saveSettings())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}

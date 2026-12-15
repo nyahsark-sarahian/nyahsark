@@ -151,6 +151,10 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(rescheduled.appointment.state, 'PROPOSED');
     assert.ok(rescheduled.appointment.starts_at > confirmed.appointment.starts_at);
     assert.equal(rescheduled.live_email, false);
+    const cancelled = await shell.cancelAppointment();
+    assert.equal(cancelled.route, 'appointment');
+    assert.equal(cancelled.appointment.state, 'CANCELLED');
+    assert.equal(cancelled.live_email, false);
     const emptyAppointment = await shell.openAppointment('');
     assert.equal(emptyAppointment.route, 'appointment');
     assert.equal(emptyAppointment.phase, 'empty');

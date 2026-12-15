@@ -410,6 +410,8 @@ export async function createLocalNativeApi() {
   const {sqlite, DB} = await openMemoryD1();
   const seedData = await seed(DB);
   const parishPreferenceStore = new Map();
+  const myworksSettingsStore = new Map();
+  const myworksEventSubscribeStore = new Map();
 
   async function handle(request) {
     const url = new URL(request.url);
@@ -419,7 +421,10 @@ export async function createLocalNativeApi() {
       if (offertory) return offertory;
       const rosary = await handleRosary(DB, request, url);
       if (rosary) return rosary;
-      const myworks = await handleMyWorks(DB, request, url);
+      const myworks = await handleMyWorks(DB, request, url, {
+        myworksSettingsStore,
+        myworksEventSubscribeStore
+      });
       if (myworks) return myworks;
       const parish = await handleParish(DB, request, url, seedData, parishPreferenceStore);
       if (parish) return parish;
@@ -1321,17 +1326,23 @@ async function handleRosary(DB, request, url) {
   }
   const groupGet = /^\/api\/rosary\/groups\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && groupGet) {
-    memberActor(request);
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
     const row = await DB.prepare(
       `SELECT id,public_slug,display_name,group_kind,status FROM rosary_groups WHERE id=? AND status='ACTIVE'`
     ).bind(decodeURIComponent(groupGet[1])).first();
     if (!row) throw new HttpError(404, 'Prayer group not found');
+    const membership = await DB.prepare(
+      `SELECT role,status FROM rosary_group_memberships WHERE group_id=? AND account_id=?`
+    ).bind(row.id, account.account_id).first();
     return json({
       group_id: row.id,
       public_slug: row.public_slug,
       display_name: row.display_name,
       group_kind: row.group_kind,
       status: row.status,
+      role: membership?.role || null,
+      membership_status: membership?.status || 'NONE',
       hardware: false,
       faith_scope: 'CATHOLIC'
     });
@@ -1364,6 +1375,35 @@ async function handleRosary(DB, request, url) {
       accountId: account.account_id
     }, actor);
     return json({...joined, hardware: false}, joined.idempotent ? 200 : 201);
+  }
+  const leaveGroup = /^\/api\/rosary\/groups\/([^/]+)\/leave$/.exec(url.pathname);
+  if (request.method === 'POST' && leaveGroup) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const groupId = decodeURIComponent(leaveGroup[1]);
+    const membership = await DB.prepare(
+      `SELECT id,status FROM rosary_group_memberships WHERE group_id=? AND account_id=?`
+    ).bind(groupId, account.account_id).first();
+    if (!membership || membership.status !== 'ACTIVE') {
+      throw new HttpError(404, 'Active prayer group membership was not found');
+    }
+    await DB.prepare(
+      `UPDATE rosary_group_memberships SET status='LEFT' WHERE id=?`
+    ).bind(membership.id).run();
+    const row = await DB.prepare(
+      `SELECT id,public_slug,display_name,group_kind,status FROM rosary_groups WHERE id=? AND status='ACTIVE'`
+    ).bind(groupId).first();
+    if (!row) throw new HttpError(404, 'Prayer group not found');
+    return json({
+      group_id: row.id,
+      public_slug: row.public_slug,
+      display_name: row.display_name,
+      group_kind: row.group_kind,
+      status: row.status,
+      membership_status: 'LEFT',
+      hardware: false,
+      faith_scope: 'CATHOLIC'
+    });
   }
   if (request.method === 'GET' && url.pathname === '/api/rosary/capabilities') {
     memberActor(request);
@@ -1432,6 +1472,13 @@ async function handleRosary(DB, request, url) {
     const listed = await listRosaryDevices(DB, account.account_id);
     return json({
       ...listed,
+      items: (listed.items || []).map((item) => ({
+        ...item,
+        paired: item.connection_status !== 'DISCONNECTED',
+        hardware: false,
+        lighting: false,
+        illuminated: false
+      })),
       hardware: false,
       lighting: false,
       crucifix_counts: false,
@@ -1462,13 +1509,79 @@ async function handleRosary(DB, request, url) {
       connection_status: row.connection_status,
       pairing_supported: Number(row.pairing_supported) === 1,
       lighting_supported: Number(row.lighting_supported) === 1,
-      paired: true,
+      paired: row.connection_status !== 'DISCONNECTED',
       hardware_claim_verified: false,
       hardware: false,
       lighting: false,
       illuminated: false,
       created_at: Number(row.created_at)
     });
+  }
+  const disconnectDevice = /^\/api\/rosary\/devices\/([^/]+)\/disconnect$/.exec(url.pathname);
+  if (request.method === 'POST' && disconnectDevice) {
+    const actor = memberActor(request);
+    const account = await getRosaryAccount(DB, actor.subject);
+    const deviceId = decodeURIComponent(disconnectDevice[1]);
+    const existing = await DB.prepare(
+      `SELECT id FROM rosary_devices WHERE id=? AND account_id=?`
+    ).bind(deviceId, account.account_id).first();
+    if (!existing) throw new HttpError(404, 'Recorded device not found');
+    await DB.prepare(
+      `UPDATE rosary_devices SET connection_status='DISCONNECTED' WHERE id=?`
+    ).bind(deviceId).run();
+    const row = await DB.prepare(
+      `SELECT d.id,d.account_id,d.capability_id,d.public_label,d.serial_token,d.connection_status,d.created_at,
+              c.model_code,c.display_name,c.pairing_supported,c.lighting_supported
+       FROM rosary_devices d
+       JOIN rosary_supported_capabilities c ON c.id=d.capability_id
+       WHERE d.id=? AND d.account_id=?`
+    ).bind(deviceId, account.account_id).first();
+    return json({
+      device_id: row.id,
+      account_id: row.account_id,
+      capability_id: row.capability_id,
+      model_code: row.model_code,
+      model_name: row.display_name,
+      display_name: row.display_name,
+      public_label: row.public_label,
+      serial_token: row.serial_token,
+      connection_status: row.connection_status,
+      pairing_supported: Number(row.pairing_supported) === 1,
+      lighting_supported: Number(row.lighting_supported) === 1,
+      paired: false,
+      hardware_claim_verified: false,
+      hardware: false,
+      lighting: false,
+      illuminated: false,
+      created_at: Number(row.created_at)
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/rosary/live-sessions') {
+    memberActor(request);
+    const body = await readObject(request);
+    const mysteryRaw = String(body.mystery_set || 'JOYFUL').trim().toUpperCase();
+    const mysterySet = ['JOYFUL', 'SORROWFUL', 'GLORIOUS', 'LUMINOUS'].includes(mysteryRaw)
+      ? mysteryRaw
+      : 'JOYFUL';
+    const slugSource = String(body.request_id || 'sandbox')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    const created = await createRosaryCoordinatedSession(DB, {
+      requestId: body.request_id,
+      publicSlug: `local-session-${slugSource}`.slice(0, 80).replace(/-$/, ''),
+      title: String(body.title || 'Local coordinated prayer').trim() || 'Local coordinated prayer',
+      mysterySet,
+      startsAt: Number.isSafeInteger(Number(body.starts_at))
+        ? Number(body.starts_at)
+        : Math.floor(Date.now() / 1000) + 3600
+    }, LOCAL_OWNER);
+    return json({
+      ...created,
+      individual_enumeration: false,
+      hardware: false,
+      lighting: false
+    }, created.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/rosary/live-sessions') {
     memberActor(request);
@@ -1582,7 +1695,7 @@ async function handleRosary(DB, request, url) {
   return null;
 }
 
-async function handleMyWorks(DB, request, url) {
+async function handleMyWorks(DB, request, url, stores = {}) {
   if (request.method === 'POST' && url.pathname === '/api/myworks/profiles') {
     const actor = memberActor(request);
     const body = await readObject(request);
@@ -1804,7 +1917,7 @@ async function handleMyWorks(DB, request, url) {
     });
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/events') {
-    memberActor(request);
+    const actor = memberActor(request);
     const rows = await DB.prepare(
       `SELECT id,post_type,title,body,event_date,start_minute
        FROM offertory_parish_posts
@@ -1822,18 +1935,48 @@ async function handleMyWorks(DB, request, url) {
         body: row.body,
         event_date: row.event_date ?? null,
         start_minute: row.start_minute == null ? null : Number(row.start_minute),
+        subscribed: Boolean(stores.myworksEventSubscribeStore?.get(`${actor.subject}:${row.id}`)?.subscribed),
         dispatch: false,
         live_email: false
       }))
     });
   }
-  const eventGet = /^\/api\/myworks\/events\/([^/]+)$/.exec(url.pathname);
-  if (request.method === 'GET' && eventGet) {
-    memberActor(request);
+  const subscribeEvent = /^\/api\/myworks\/events\/([^/]+)\/subscribe$/.exec(url.pathname);
+  if (request.method === 'POST' && subscribeEvent) {
+    const actor = memberActor(request);
+    const eventId = decodeURIComponent(subscribeEvent[1]);
     const row = await DB.prepare(
       `SELECT id,post_type,title,body,event_date,start_minute
        FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
-    ).bind(decodeURIComponent(eventGet[1])).first();
+    ).bind(eventId).first();
+    if (!row) throw new HttpError(404, 'Parish event not found');
+    stores.myworksEventSubscribeStore?.set(`${actor.subject}:${eventId}`, {
+      event_id: eventId,
+      subscribed: true,
+      live_email: false,
+      dispatch: false
+    });
+    return json({
+      event_id: row.id,
+      post_id: row.id,
+      post_type: row.post_type,
+      title: row.title,
+      body: row.body,
+      event_date: row.event_date ?? null,
+      start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      subscribed: true,
+      dispatch: false,
+      live_email: false
+    });
+  }
+  const eventGet = /^\/api\/myworks\/events\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && eventGet) {
+    const actor = memberActor(request);
+    const eventId = decodeURIComponent(eventGet[1]);
+    const row = await DB.prepare(
+      `SELECT id,post_type,title,body,event_date,start_minute
+       FROM offertory_parish_posts WHERE id=? AND status='PUBLISHED'`
+    ).bind(eventId).first();
     if (!row) throw new HttpError(404, 'Parish event not found');
     return json({
       event_id: row.id,
@@ -1843,17 +1986,46 @@ async function handleMyWorks(DB, request, url) {
       body: row.body,
       event_date: row.event_date ?? null,
       start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      subscribed: Boolean(stores.myworksEventSubscribeStore?.get(`${actor.subject}:${eventId}`)?.subscribed),
       dispatch: false,
       live_email: false
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/myworks/settings') {
+    const actor = memberActor(request);
+    const body = await readObject(request);
+    const language = String(body.preferred_language || 'en').trim() || 'en';
+    if (language !== 'en') {
+      throw new HttpError(400, 'Hebrew and Yiddish stay unapproved until a later grant');
+    }
+    const privacy = String(body.privacy_level || 'PRIVATE').trim() || 'PRIVATE';
+    if (privacy !== 'PRIVATE') {
+      throw new HttpError(400, 'Public lay profiles stay unapproved');
+    }
+    stores.myworksSettingsStore?.set(actor.subject, {
+      preferred_language: 'en',
+      privacy_level: 'PRIVATE',
+      live_email: false,
+      hebrew_yiddish_approved: false
+    });
+    const profile = await getMyWorksProfile(DB, actor.subject);
+    return json({
+      ...profile,
+      preferred_language: 'en',
+      privacy_level: 'PRIVATE',
+      live_email: false,
+      dispatch: false,
+      hebrew_yiddish_approved: false
     });
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/settings') {
     const actor = memberActor(request);
     const profile = await getMyWorksProfile(DB, actor.subject);
+    const overlay = stores.myworksSettingsStore?.get(actor.subject) || {};
     return json({
       ...profile,
-      preferred_language: profile.preferred_language || 'en',
-      privacy_level: 'PRIVATE',
+      preferred_language: overlay.preferred_language || profile.preferred_language || 'en',
+      privacy_level: overlay.privacy_level || 'PRIVATE',
       live_email: false,
       dispatch: false,
       hebrew_yiddish_approved: false
@@ -2160,6 +2332,26 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
       }
     }
     return json({...confirmed, live_email: false});
+  }
+  const cancelAppointment = /^\/api\/parish-assistance\/appointments\/([^/]+)\/cancel$/.exec(url.pathname);
+  if (request.method === 'POST' && cancelAppointment) {
+    const actor = memberActor(request);
+    const appointmentId = decodeURIComponent(cancelAppointment[1]);
+    const existing = await getParishAppointment(DB, appointmentId, actor);
+    if (existing.state === 'CANCELLED') {
+      return json({...existing, live_email: false, aid_promised: false});
+    }
+    if (!['PROPOSED', 'CONFIRMED'].includes(existing.state)) {
+      throw new HttpError(409, `Appointment state ${existing.state} cannot be cancelled`);
+    }
+    await DB.prepare(
+      `UPDATE parish_appointments SET state='CANCELLED' WHERE id=?`
+    ).bind(appointmentId).run();
+    return json({
+      ...await getParishAppointment(DB, appointmentId, actor),
+      live_email: false,
+      aid_promised: false
+    });
   }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/status') {
     memberActor(request);

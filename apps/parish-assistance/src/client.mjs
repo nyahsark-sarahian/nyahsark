@@ -89,6 +89,12 @@ export function createParishAssistanceApi({baseUrl, fetchImpl = fetch, getSubjec
         body: JSON.stringify({request_id: requestId})
       });
     },
+    cancelAppointment({requestId, appointmentId}) {
+      return json(`/api/parish-assistance/appointments/${encodeURIComponent(appointmentId)}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     getRequest(id) {
       return json(`/api/parish-assistance/requests/${encodeURIComponent(id)}`);
     },

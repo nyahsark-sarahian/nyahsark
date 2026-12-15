@@ -108,8 +108,24 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     getEvent(eventId) {
       return json(`/api/myworks/events/${encodeURIComponent(eventId)}`);
     },
+    subscribeEvent({requestId, eventId}) {
+      return json(`/api/myworks/events/${encodeURIComponent(eventId)}/subscribe`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     getSettings() {
       return json('/api/myworks/settings');
+    },
+    saveSettings({requestId, preferredLanguage = 'en', privacyLevel = 'PRIVATE'}) {
+      return json('/api/myworks/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          preferred_language: preferredLanguage,
+          privacy_level: privacyLevel
+        })
+      });
     },
     listCharityIntents() {
       return json('/api/myworks/charity-intents');

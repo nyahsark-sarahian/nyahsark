@@ -169,6 +169,11 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     const refusedLight = await shell.refuseLightingPair();
     assert.equal(refusedLight.phase, 'error');
     assert.match(refusedLight.error, /lighting/i);
+    const disconnected = await shell.disconnectDevice(paired.selectedDevice.device_id);
+    assert.equal(disconnected.phase, 'success');
+    assert.equal(disconnected.selectedDevice.connection_status, 'DISCONNECTED');
+    assert.equal(disconnected.selectedDevice.paired, false);
+    assert.equal(disconnected.hardware.lighting, false);
   } finally {
     api.close();
   }
@@ -192,6 +197,13 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     const openedGroup = await shell.openGroup(joined.selectedGroup.group_id);
     assert.equal(openedGroup.route, 'group');
     assert.equal(openedGroup.phase, 'success');
+    const left = await shell.leaveGroup(joined.selectedGroup.group_id);
+    assert.equal(left.selectedGroup.membership_status, 'LEFT');
+    assert.equal(left.groups.some((item) => item.group_id === joined.selectedGroup.group_id), false);
+    assert.equal(left.hardware.available, false);
+    const rejoined = await shell.joinOpenGroup(joined.selectedGroup.group_id);
+    assert.equal(rejoined.selectedGroup.membership_status, 'ACTIVE');
+    assert.ok(rejoined.groups.some((item) => item.group_id === joined.selectedGroup.group_id));
     const emptyGroup = await shell.openGroup('');
     assert.equal(emptyGroup.route, 'group');
     assert.equal(emptyGroup.phase, 'empty');
@@ -283,6 +295,13 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(again.phase, 'success');
     assert.equal(again.route, 'live-session');
     assert.match(again.status, /already joined/i);
+    const createdLive = await shell.createLiveSession();
+    assert.equal(createdLive.phase, 'success');
+    assert.equal(createdLive.route, 'live-session');
+    assert.ok(createdLive.selectedLiveSession.session_id);
+    assert.equal(createdLive.selectedLiveSession.individual_enumeration, false);
+    assert.equal(createdLive.hardware.available, false);
+    assert.ok(createdLive.liveSessions.some((item) => item.session_id === createdLive.selectedLiveSession.session_id));
   } finally {
     api.close();
   }

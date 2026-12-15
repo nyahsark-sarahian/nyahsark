@@ -591,6 +591,27 @@ export function createRosaryShell({session, client} = {}) {
         status = 'Joined a parish prayer group. Hardware stays unavailable.';
       });
     },
+    async leaveGroup(groupId) {
+      return run(async () => {
+        route = 'group';
+        const value = groupId == null
+          ? String(selectedGroup?.group_id || '').trim()
+          : String(groupId || '').trim();
+        if (!value) throw new Error('Choose a prayer group first.');
+        const left = await client.leaveGroup({
+          requestId: newRequestId('ros'),
+          groupId: value
+        });
+        if (left.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        const payload = await client.listGroups();
+        groups = Array.isArray(payload.items) ? payload.items : [];
+        selectedGroup = await client.getGroup(value);
+        if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        route = 'group';
+        phase = 'success';
+        status = 'Left this prayer group. Hardware stays unavailable.';
+      });
+    },
     async openLiveSessions() {
       return run(async () => {
         route = 'live';
@@ -636,6 +657,40 @@ export function createRosaryShell({session, client} = {}) {
           : 'Choose a coordinated prayer session first.';
       });
     },
+    async createLiveSession() {
+      return run(async () => {
+        route = 'live';
+        const created = await client.createLiveSession({
+          requestId: newRequestId('ros'),
+          title: 'Local coordinated prayer',
+          mysterySet: 'JOYFUL',
+          startsAt: Math.floor(Date.now() / 1000) + 3600
+        });
+        if (created.individual_enumeration || created.hardware || created.participants || created.participant_names) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        const payload = await client.listLiveSessions();
+        liveSessions = Array.isArray(payload.items) ? payload.items : [];
+        if (
+          payload.individual_enumeration
+          || liveSessions.some((item) => item.individual_enumeration || item.participants || item.participant_names)
+        ) {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        selectedLiveSession = await client.getLiveSession(created.session_id);
+        if (
+          selectedLiveSession.individual_enumeration
+          || selectedLiveSession.hardware
+          || selectedLiveSession.participants
+          || selectedLiveSession.participant_names
+        ) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        route = 'live-session';
+        phase = 'success';
+        status = 'Coordinated prayer recorded. Counts only. No hardware.';
+      });
+    },
     async joinLiveSession(sessionId) {
       return run(async () => {
         route = 'live-session';
@@ -679,6 +734,34 @@ export function createRosaryShell({session, client} = {}) {
         devices = Array.isArray(payload.items) ? payload.items : [];
         phase = devices.length ? 'success' : 'empty';
         status = 'No supported hardware matrix is recorded. Lighting and crucifix counts stay unavailable.';
+        if (payload.hardware || payload.lighting || payload.illuminated) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+      });
+    },
+    async disconnectDevice(deviceId) {
+      return run(async () => {
+        route = 'device';
+        const value = deviceId == null
+          ? String(selectedDevice?.device_id || '').trim()
+          : String(deviceId || '').trim();
+        if (!value) throw new Error('Choose a recorded device first.');
+        const disconnected = await client.disconnectDevice({
+          requestId: newRequestId('ros'),
+          deviceId: value
+        });
+        if (disconnected.hardware_claim_verified || disconnected.lighting || disconnected.illuminated || disconnected.hardware) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        const payload = await client.listDevices();
+        devices = Array.isArray(payload.items) ? payload.items : [];
+        selectedDevice = await client.getDevice(value);
+        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        route = 'device';
+        phase = 'success';
+        status = 'Device disconnected. Lighting and crucifix counts stay unavailable.';
         if (payload.hardware || payload.lighting || payload.illuminated) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }

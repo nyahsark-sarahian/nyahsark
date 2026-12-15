@@ -221,6 +221,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.selectedGroup?.group_id && view.selectedGroup?.membership_status === 'ACTIVE' ? (
+              <PrimaryButton
+                label="Leave this prayer group"
+                onPress={() => run(() => shell.leaveGroup(view.selectedGroup.group_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton label="All groups" onPress={() => run(() => shell.openGroups())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
@@ -289,6 +296,7 @@ export default function App() {
                 accessibilityHint="Open coordinated prayer"
               />
             ))}
+            <PrimaryButton label="Create coordinated prayer" onPress={() => run(() => shell.createLiveSession())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}
@@ -396,6 +404,13 @@ export default function App() {
               <PrimaryButton
                 label="Reload device"
                 onPress={() => run(() => shell.openDevice(view.selectedDevice.device_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedDevice?.device_id && view.selectedDevice?.connection_status !== 'DISCONNECTED' ? (
+              <PrimaryButton
+                label="Disconnect device"
+                onPress={() => run(() => shell.disconnectDevice(view.selectedDevice.device_id))}
                 disabled={view.phase === 'loading'}
               />
             ) : null}

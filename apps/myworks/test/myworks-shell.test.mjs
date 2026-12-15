@@ -397,6 +397,10 @@ test('MyWorks events list published parish activities', async () => {
     const opened = await shell.openEvent(listed.events[0].event_id);
     assert.equal(opened.route, 'event');
     assert.equal(opened.selectedEvent.dispatch, false);
+    const subscribed = await shell.subscribeEvent(opened.selectedEvent.event_id);
+    assert.equal(subscribed.selectedEvent.subscribed, true);
+    assert.equal(subscribed.selectedEvent.live_email, false);
+    assert.equal(subscribed.dispatch, false);
     const empty = await shell.openEvent('');
     assert.equal(empty.phase, 'empty');
     const settings = await shell.openSettings();
@@ -404,6 +408,11 @@ test('MyWorks events list published parish activities', async () => {
     assert.equal(settings.settings.preferred_language, 'en');
     assert.equal(settings.settings.privacy_level, 'PRIVATE');
     assert.equal(settings.settings.hebrew_yiddish_approved, false);
+    const savedSettings = await shell.saveSettings();
+    assert.equal(savedSettings.settings.preferred_language, 'en');
+    assert.equal(savedSettings.settings.privacy_level, 'PRIVATE');
+    assert.equal(savedSettings.settings.live_email, false);
+    assert.equal(savedSettings.dispatch, false);
     const donate = await shell.openDonate();
     assert.equal(donate.route, 'donate');
     const charity = await shell.submitCharityIntent();

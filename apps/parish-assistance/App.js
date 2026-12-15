@@ -379,6 +379,13 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
+            {view.appointment?.appointment_id && ['PROPOSED', 'CONFIRMED'].includes(view.appointment?.state) ? (
+              <PrimaryButton
+                label="Cancel appointment"
+                onPress={() => run(() => shell.cancelAppointment())}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
             <PrimaryButton
               label="Back to request"
               onPress={() => run(() => shell.openNotices(view.appointment?.request_id || view.selected?.request_id))}

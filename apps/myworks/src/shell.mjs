@@ -1130,6 +1130,31 @@ export function createMyWorksShell({
           : 'Choose a published parish activity first.';
       });
     },
+    async subscribeEvent(eventId) {
+      return run(async () => {
+        route = 'event';
+        const value = eventId == null
+          ? String(selectedEvent?.event_id || '').trim()
+          : String(eventId || '').trim();
+        if (!value) throw new Error('Choose a published parish activity first.');
+        const subscribed = await client.subscribeEvent({
+          requestId: newRequestId('myw'),
+          eventId: value
+        });
+        if (subscribed.dispatch || subscribed.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        selectedEvent = await client.getEvent(value);
+        if (selectedEvent.dispatch || selectedEvent.live_email) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        route = 'event';
+        phase = 'success';
+        status = selectedEvent.subscribed
+          ? 'Subscribed in-app. No live email. Not dispatched.'
+          : 'Published parish activity. Not dispatched. No live email.';
+      });
+    },
     async openSettings() {
       return run(async () => {
         route = 'settings';
@@ -1146,6 +1171,30 @@ export function createMyWorksShell({
         status = settings?.profile_id
           ? `Language ${settings.preferred_language || 'en'}. Profile stays PRIVATE. Hebrew and Yiddish stay unapproved.`
           : 'Create a lay profile first.';
+      });
+    },
+    async saveSettings() {
+      return run(async () => {
+        route = 'settings';
+        const saved = await client.saveSettings({
+          requestId: newRequestId('myw'),
+          preferredLanguage: 'en',
+          privacyLevel: 'PRIVATE'
+        });
+        if (saved.live_email || saved.dispatch || saved.hebrew_yiddish_approved || saved.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        settings = await client.getSettings();
+        profile = settings;
+        if (settings.dispatch || settings.live_email || settings.hebrew_yiddish_approved) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (settings.privacy_level && settings.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
+        route = 'settings';
+        phase = 'success';
+        status = `Language ${settings.preferred_language || 'en'} saved. Profile stays PRIVATE. No live email.`;
       });
     },
     async openDonate() {

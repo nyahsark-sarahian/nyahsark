@@ -88,6 +88,12 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         body: JSON.stringify({request_id: requestId})
       });
     },
+    leaveGroup({requestId, groupId}) {
+      return json(`/api/rosary/groups/${encodeURIComponent(groupId)}/leave`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     listCapabilities() {
       return json('/api/rosary/capabilities');
     },
@@ -111,6 +117,12 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
         })
       });
     },
+    disconnectDevice({requestId, deviceId}) {
+      return json(`/api/rosary/devices/${encodeURIComponent(deviceId)}/disconnect`, {
+        method: 'POST',
+        body: JSON.stringify({request_id: requestId})
+      });
+    },
     listLiveSessions() {
       return json('/api/rosary/live-sessions');
     },
@@ -121,6 +133,17 @@ export function createRosaryApi({baseUrl, fetchImpl = fetch, getSubject} = {}) {
       return json(`/api/rosary/live-sessions/${encodeURIComponent(sessionId)}/join`, {
         method: 'POST',
         body: JSON.stringify({request_id: requestId})
+      });
+    },
+    createLiveSession({requestId, title, mysterySet, startsAt}) {
+      return json('/api/rosary/live-sessions', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId,
+          title,
+          mystery_set: mysterySet,
+          starts_at: startsAt
+        })
       });
     },
     listMemorials() {

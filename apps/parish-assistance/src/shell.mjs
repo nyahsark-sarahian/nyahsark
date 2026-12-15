@@ -526,6 +526,29 @@ export function createParishAssistanceShell({session, client} = {}) {
         status = 'Appointment confirmed in-app. No live email.';
       });
     },
+    async cancelAppointment() {
+      return run(async () => {
+        route = 'appointment';
+        const appointmentId = String(appointment?.appointment_id || '').trim();
+        const assistanceRequestId = String(appointment?.request_id || selected?.request_id || '').trim();
+        if (!appointmentId) throw new Error('Choose an appointment first.');
+        const cancelled = await client.cancelAppointment({
+          requestId: newRequestId('pas'),
+          appointmentId
+        });
+        if (cancelled.live_email || cancelled.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (assistanceRequestId) selected = await client.getRequest(assistanceRequestId);
+        appointment = await client.getAppointment(appointmentId);
+        if (appointment.live_email || appointment.aid_promised) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        route = 'appointment';
+        phase = 'success';
+        status = `${appointment.contact_mode} appointment is ${appointment.state}. No live email.`;
+      });
+    },
     async openAccessibility(parishId) {
       return run(async () => {
         route = 'accessibility';

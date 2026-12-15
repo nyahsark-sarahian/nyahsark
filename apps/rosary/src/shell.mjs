@@ -118,6 +118,7 @@ export function createRosaryShell({session, client} = {}) {
   let openGroups = [];
   let selectedGroup = null;
   let groupInvites = [];
+  let selectedGroupInvite = null;
   let liveSessions = [];
   let selectedLiveSession = null;
   let joinedLiveIds = [];
@@ -126,6 +127,7 @@ export function createRosaryShell({session, client} = {}) {
   let capabilities = [];
   let selectedCapability = null;
   let selectedDevice = null;
+  let selectedDeviceNotice = null;
   let groupName = 'Local prayer circle';
   let reminderCadence = 'CUSTOM_OFF';
   let memorials = [];
@@ -149,6 +151,7 @@ export function createRosaryShell({session, client} = {}) {
       case 'pray': return 'Start a prayer session first.';
       case 'groups': return 'No prayer group yet.';
       case 'group': return 'Choose a prayer group first.';
+      case 'group-invite': return 'Choose an in-app invite first. Live email stays off.';
       case 'reminders': return 'Reminder delivery stays off.';
       case 'reminder': return 'Choose a recorded reminder preference first.';
       case 'live': return 'No coordinated prayer session is listed yet.';
@@ -157,6 +160,7 @@ export function createRosaryShell({session, client} = {}) {
       case 'capabilities': return 'No lighting-off capability is recorded.';
       case 'capability': return 'Choose a recorded capability first.';
       case 'device': return 'Choose a recorded device first.';
+      case 'device-notice': return 'Choose a queued maintenance notice first. Live email stays off.';
       case 'memorials': return 'No Offertory memorial handoff is recorded yet.';
       case 'memorial': return 'Record an uncharged memorial handoff first.';
       case 'settings': return 'Sign in to load language and reminder preferences. Delivery stays off.';
@@ -180,6 +184,7 @@ export function createRosaryShell({session, client} = {}) {
     openGroups = [];
     selectedGroup = null;
     groupInvites = [];
+    selectedGroupInvite = null;
     liveSessions = [];
     selectedLiveSession = null;
     joinedLiveIds = [];
@@ -188,6 +193,7 @@ export function createRosaryShell({session, client} = {}) {
     capabilities = [];
     selectedCapability = null;
     selectedDevice = null;
+    selectedDeviceNotice = null;
     memorials = [];
     selectedMemorial = null;
     settings = null;
@@ -234,6 +240,7 @@ export function createRosaryShell({session, client} = {}) {
       openGroups,
       selectedGroup,
       groupInvites,
+      selectedGroupInvite,
       liveSessions,
       selectedLiveSession,
       joinedLiveIds,
@@ -243,6 +250,7 @@ export function createRosaryShell({session, client} = {}) {
       selectedCapability,
       selectedDevice,
       deviceNotices: Array.isArray(selectedDevice?.maintenance_notices) ? selectedDevice.maintenance_notices : [],
+      selectedDeviceNotice,
       memorials,
       selectedMemorial,
       settings,
@@ -767,6 +775,36 @@ export function createRosaryShell({session, client} = {}) {
         status = 'In-app group invite declined. No live email. Hardware stays unavailable.';
       });
     },
+    async openGroupInvite(inviteId) {
+      return run(async () => {
+        route = 'group-invite';
+        await Promise.resolve();
+        const groupId = String(selectedGroup?.group_id || '').trim();
+        const value = String(inviteId || '').trim();
+        if (!groupId || !value) {
+          selectedGroupInvite = null;
+          phase = 'empty';
+          status = 'Choose an in-app invite first. Live email stays off.';
+          return;
+        }
+        const listed = await client.listGroupInvites(groupId);
+        if (listed.live_email || listed.hardware) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        groupInvites = Array.isArray(listed.items) ? listed.items : [];
+        const found = groupInvites.find((item) => item && item.invite_id === value) || null;
+        if (!found || found.live_email || found.hardware || found.channel === 'EMAIL') {
+          if (found) throw new Error('Rosary app refused a live reminder channel.');
+          selectedGroupInvite = null;
+          phase = 'empty';
+          status = 'Choose an in-app invite first. Live email stays off.';
+          return;
+        }
+        selectedGroupInvite = {...found, live_email: false, hardware: false};
+        phase = 'success';
+        status = 'In-app group invite. No live email. Hardware stays unavailable.';
+      });
+    },
     async openLiveSessions() {
       return run(async () => {
         route = 'live';
@@ -1152,6 +1190,43 @@ export function createRosaryShell({session, client} = {}) {
         status = selectedDevice?.device_id
           ? 'Recorded lighting-off device. Hardware claims stay refused.'
           : 'Choose a recorded device first.';
+      });
+    },
+    async openDeviceNotice(noticeId) {
+      return run(async () => {
+        route = 'device-notice';
+        await Promise.resolve();
+        const deviceId = String(selectedDevice?.device_id || '').trim();
+        const value = String(noticeId || '').trim();
+        if (!deviceId || !value) {
+          selectedDeviceNotice = null;
+          phase = 'empty';
+          status = 'Choose a queued maintenance notice first. Live email stays off.';
+          return;
+        }
+        const device = await client.getDevice(deviceId);
+        if (device.hardware_claim_verified || device.lighting || device.illuminated || device.hardware || device.live_email) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        selectedDevice = device;
+        const notices = Array.isArray(device.maintenance_notices) ? device.maintenance_notices : [];
+        const found = notices.find((item) => item && item.notice_id === value) || null;
+        if (!found || found.live_email || found.hardware || found.delivery_guaranteed || found.channel === 'EMAIL' || found.status === 'SENT') {
+          if (found) throw new Error('Rosary app refused a live reminder channel.');
+          selectedDeviceNotice = null;
+          phase = 'empty';
+          status = 'Choose a queued maintenance notice first. Live email stays off.';
+          return;
+        }
+        selectedDeviceNotice = {
+          ...found,
+          live_email: false,
+          hardware: false,
+          delivery_guaranteed: false,
+          channel: found.channel || 'IN_APP_QUEUED'
+        };
+        phase = 'success';
+        status = 'Queued maintenance notice. No live email. Hardware stays unavailable.';
       });
     },
     async refuseLightingPair() {

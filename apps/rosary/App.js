@@ -280,6 +280,21 @@ export default function App() {
           </>
         ) : null}
 
+        {view.route === 'group-invite' ? (
+          <>
+            <Body>In-app group invite. No live email. Hardware stays unavailable.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedGroupInvite ? (
+              <Card
+                title={view.selectedGroupInvite.invited_label || 'Invite'}
+                meta={`${view.selectedGroupInvite.status || 'IN_APP_QUEUED'} · live email: false · hardware: false`}
+              />
+            ) : null}
+            <PrimaryButton label="Prayer group" onPress={() => run(() => shell.openGroup(view.selectedGroup?.group_id))} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
         {view.route === 'group' ? (
           <>
             <Body>{view.selectedGroup?.display_name || 'Prayer group'}</Body>
@@ -321,6 +336,8 @@ export default function App() {
                 key={item.invite_id}
                 title={item.invited_label}
                 meta={`${item.status} · live email: false`}
+                onPress={() => run(() => shell.openGroupInvite(item.invite_id))}
+                accessibilityHint="Open in-app group invite"
               />
             ))}
             {(view.groupInvites || []).some((item) => item.status === 'IN_APP_QUEUED') ? (
@@ -510,6 +527,21 @@ export default function App() {
           </>
         ) : null}
 
+        {view.route === 'device-notice' ? (
+          <>
+            <Body>Queued maintenance notice. No live email. Hardware stays unavailable.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedDeviceNotice ? (
+              <Card
+                title={`${view.selectedDeviceNotice.kind || 'MAINTENANCE'} notice`}
+                meta={`${view.selectedDeviceNotice.channel || 'IN_APP_QUEUED'} · ${view.selectedDeviceNotice.status || 'QUEUED'} · live email: false · hardware: false`}
+              />
+            ) : null}
+            <PrimaryButton label="Recorded device" onPress={() => run(() => shell.openDevice(view.selectedDevice?.device_id))} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
         {view.route === 'device' ? (
           <>
             <Body>Recorded lighting-off device. Hardware claims stay refused.</Body>
@@ -525,6 +557,8 @@ export default function App() {
                 key={item.notice_id}
                 title={`${item.kind || 'MAINTENANCE'} notice`}
                 meta={`${item.channel || 'IN_APP_QUEUED'} · ${item.status || 'QUEUED'} · live email: false`}
+                onPress={() => run(() => shell.openDeviceNotice(item.notice_id))}
+                accessibilityHint="Open queued maintenance notice"
               />
             ))}
             {view.selectedDevice?.device_id ? (

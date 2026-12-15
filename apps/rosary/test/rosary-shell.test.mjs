@@ -401,6 +401,15 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(diagnostic.deviceNotices.length >= 1, true);
     assert.equal(diagnostic.deviceNotices[0].channel, 'IN_APP_QUEUED');
     assert.equal(diagnostic.deviceNotices[0].live_email, false);
+    const notice = await shell.openDeviceNotice(diagnostic.deviceNotices[0].notice_id);
+    assert.equal(notice.route, 'device-notice');
+    assert.equal(notice.phase, 'success');
+    assert.equal(notice.selectedDeviceNotice.live_email, false);
+    assert.equal(notice.selectedDeviceNotice.hardware, false);
+    assert.equal(notice.selectedDeviceNotice.channel, 'IN_APP_QUEUED');
+    const blankNotice = await shell.openDeviceNotice('');
+    assert.equal(blankNotice.phase, 'empty');
+    assert.match(blankNotice.emptyLabel, /maintenance notice first/i);
     const lightingRefused = await shell.requestLighting(paired.selectedDevice.device_id);
     assert.equal(lightingRefused.phase, 'success');
     assert.equal(lightingRefused.selectedDevice.lighting, false);
@@ -463,6 +472,15 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     assert.equal(invited.groupInvites[0].live_email, false);
     assert.equal(invited.groupInvites[0].status, 'IN_APP_QUEUED');
     assert.match(invited.status, /no live email/i);
+    const inviteInspect = await shell.openGroupInvite(invited.groupInvites[0].invite_id);
+    assert.equal(inviteInspect.route, 'group-invite');
+    assert.equal(inviteInspect.phase, 'success');
+    assert.equal(inviteInspect.selectedGroupInvite.invite_id, invited.groupInvites[0].invite_id);
+    assert.equal(inviteInspect.selectedGroupInvite.live_email, false);
+    assert.equal(inviteInspect.selectedGroupInvite.hardware, false);
+    const blankInvite = await shell.openGroupInvite('');
+    assert.equal(blankInvite.phase, 'empty');
+    assert.match(blankInvite.emptyLabel, /in-app invite first/i);
     const acceptedInvite = await shell.acceptGroupInvite(created.selectedGroup.group_id, invited.groupInvites[0].invite_id);
     assert.equal(acceptedInvite.groupInvites[0].status, 'ACCEPTED');
     assert.equal(acceptedInvite.groupInvites[0].live_email, false);
@@ -1826,4 +1844,52 @@ test('Rosary English accessibility and offline overlays show loading then empty'
   const english = await shell.openNativeEnglish();
   assert.equal(english.nativeUx.english.rosary_name, 'Sarahian Rosary');
   assert.equal(english.nativeUx.english.hebrew_yiddish_approved, false);
+});
+
+test('Rosary invite and notice inspects stay empty until a closed row is chosen', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getGroup() { return {group_id: 'rosary-grp-aaaaaaaa', hardware: false, membership_status: 'ACTIVE'}; },
+    async listGroupInvites() {
+      return {
+        items: [{invite_id: 'ros-invite-aaaaaaaa', invited_label: 'Local sandbox member', status: 'IN_APP_QUEUED', live_email: false, hardware: false}],
+        live_email: false,
+        hardware: false
+      };
+    },
+    async getDevice() {
+      return {
+        device_id: 'rosary-dev-aaaaaaaa',
+        hardware: false,
+        lighting: false,
+        illuminated: false,
+        hardware_claim_verified: false,
+        live_email: false,
+        maintenance_notices: [{notice_id: 'ros-notice-aaaaaaaa', kind: 'MAINTENANCE', channel: 'IN_APP_QUEUED', status: 'QUEUED', live_email: false, hardware: false, delivery_guaranteed: false}]
+      };
+    }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  await shell.openGroup('rosary-grp-aaaaaaaa');
+  const blankInvite = shell.openGroupInvite('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'group-invite');
+  const emptyInvite = await blankInvite;
+  assert.equal(emptyInvite.phase, 'empty');
+  assert.equal(emptyInvite.selectedGroupInvite, null);
+  const invite = await shell.openGroupInvite('ros-invite-aaaaaaaa');
+  assert.equal(invite.phase, 'success');
+  assert.equal(invite.selectedGroupInvite.live_email, false);
+  await shell.openDevice('rosary-dev-aaaaaaaa');
+  const blankNotice = await shell.openDeviceNotice('');
+  assert.equal(blankNotice.phase, 'empty');
+  assert.equal(blankNotice.selectedDeviceNotice, null);
+  const notice = await shell.openDeviceNotice('ros-notice-aaaaaaaa');
+  assert.equal(notice.route, 'device-notice');
+  assert.equal(notice.phase, 'success');
+  assert.equal(notice.selectedDeviceNotice.delivery_guaranteed, false);
+  assert.equal(notice.selectedDeviceNotice.live_email, false);
 });

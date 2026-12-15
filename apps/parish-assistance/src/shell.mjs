@@ -423,7 +423,16 @@ export function createParishAssistanceShell({session, client} = {}) {
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
         selected = {...selected, public_directory: false, live_email: false};
-        route = 'request-detail';
+        const cancelledEvent = [...(selected.status_events || [])].reverse().find((item) => item.to_status === 'CANCELLED');
+        if (cancelledEvent?.event_id) {
+          selectedStatusEvent = await client.getStatusEvent(cancelledEvent.event_id);
+          if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          route = 'status-event';
+        } else {
+          route = 'request-detail';
+        }
         phase = selected?.request_id ? 'success' : 'empty';
         status = 'Request cancelled. Notices stay queued. No live email.';
       });

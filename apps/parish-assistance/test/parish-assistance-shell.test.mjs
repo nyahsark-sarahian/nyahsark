@@ -490,6 +490,9 @@ test('Parish assistance minister can decline a proposed assignment', async () =>
     assert.match(declined.status, /declined/i);
     assert.equal(declined.live_email, false);
     const cancelled = await shell.cancelRequest(queue.queue.open_requests[0].request_id);
+    assert.equal(cancelled.route, 'status-event');
+    assert.equal(cancelled.selectedStatusEvent.to_status, 'CANCELLED');
+    assert.equal(cancelled.selectedStatusEvent.aid_promised, false);
     assert.ok(cancelled.selected.status_events.some((item) => item.to_status === 'CANCELLED'));
     assert.equal(cancelled.live_email, false);
     shell.openRequest();

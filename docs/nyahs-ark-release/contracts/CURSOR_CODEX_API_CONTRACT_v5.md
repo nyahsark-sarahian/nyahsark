@@ -47,6 +47,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic technology offerings | `GET /api/catholic/technology-offerings`, `GET /api/app/technology-offerings`, `POST\|GET /api/admin/commerce/technology-offerings` | LOCAL_TESTED (0169) |
 | Catholic staff order administration | `GET /api/admin/commerce/staff-orders`, `GET …/item`, `GET …/audit`, `POST …/fulfillment`, `POST …/export` | LOCAL_TESTED (0170) |
 | Catholic snapshot order confirmations | `GET /api/app/orders/confirmation`, `POST /api/admin/commerce/order-confirmations/snapshot`, `POST …/retry` | LOCAL_TESTED (0171) |
+| Catholic snapshot shipments | `GET /api/app/orders/shipment`, `POST /api/admin/commerce/order-shipments/snapshot` | LOCAL_TESTED (0172) |
 
 ### Rosary reminder delivery (0149)
 
@@ -164,6 +165,12 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - Pending/unpaid snapshot → 400; Hebrew `storefront_key` → 403; `live_email_sent` true → 400
 - Owner `POST …/retry` sets `RETRY_QUEUED` on the same confirmation id; `duplicated:false`; does not create a second row
 - Member `GET /api/app/orders/confirmation?order_ref=` returns queued status, totals, and lines without payment-instrument data; other buyer → 404; extra query → 404
+
+### Catholic snapshot shipments (0172)
+
+- Owner `POST /api/admin/commerce/order-shipments/snapshot` body: `request_id`, `order_ref`, `carrier_code`, `tracking_reference` records a 0167 snapshot shipment
+- Invented tracking (`UNKNOWN`, `TBD`, zeros) → 400; Hebrew → 403; `live_carrier_tracking` / `carrier_api_called` true → 400
+- Member `GET /api/app/orders/shipment?order_ref=` returns masked tracking or `status:NONE`; other buyer → 404; extra query → 404; never invents a tracking number
 
 ## Fixture package for Codex
 

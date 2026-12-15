@@ -162,6 +162,7 @@ import customerSupportThreadSchema from '../migrations/0168_commerce_member_supp
 import technologyOfferingSchema from '../migrations/0169_commerce_technology_offerings.sql';
 import staffOrderAdminSchema from '../migrations/0170_commerce_staff_order_admin.sql';
 import snapshotConfirmationSchema from '../migrations/0171_commerce_snapshot_order_confirmations.sql';
+import snapshotShipmentSchema from '../migrations/0172_commerce_snapshot_order_shipments.sql';
 import {handleMemberAppRequest} from './member-identity-http.js';
 import {memberAppEnvironment} from './member-managed-auth.js';
 import {expireAbandonedStorefrontCarts} from './storefront-cart-retention-service.js';
@@ -262,6 +263,7 @@ import {
   queueCatholicSnapshotConfirmation,
   retryCatholicSnapshotConfirmation
 } from './storefront-snapshot-confirmation-service.js';
+import {createCatholicSnapshotShipment} from './storefront-snapshot-shipment-service.js';
 import {
   getMyWorksOpportunityPublic,
   listMyWorksOpportunityPublic,
@@ -1407,7 +1409,8 @@ async function ready(env) {
         customerSupportThreadSchema,
         technologyOfferingSchema,
         staffOrderAdminSchema,
-        snapshotConfirmationSchema
+        snapshotConfirmationSchema,
+        snapshotShipmentSchema
       );
       await ensureAdminPasswordResetSchema(env.DB, adminPasswordResetSchema, schemaReadinessProof);
       const calibration = calibrationMode(env);
@@ -4956,6 +4959,30 @@ async function adminApi(request, env, url) {
       orderRef: body.order_ref,
       storefrontKey: body.storefront_key,
       liveEmailSent: body.live_email_sent
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/commerce/order-shipments/snapshot') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Snapshot shipment body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'carrier_code', 'tracking_reference',
+      'storefront_key', 'live_carrier_tracking', 'carrier_api_called'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Snapshot shipment field is not allowed');
+    const result = await createCatholicSnapshotShipment(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      carrierCode: body.carrier_code,
+      trackingReference: body.tracking_reference,
+      storefrontKey: body.storefront_key,
+      liveCarrierTracking: body.live_carrier_tracking,
+      carrierApiCalled: body.carrier_api_called
     }, {
       subject: identity.subject,
       ownerSubject: env.SARAH_AUTH_SUB

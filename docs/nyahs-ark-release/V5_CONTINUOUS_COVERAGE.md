@@ -27,7 +27,8 @@
 | 0169 | Catholic technology offerings | LOCAL_TESTED |
 | 0170 | Catholic staff order administration | LOCAL_TESTED |
 | 0171 | Catholic snapshot order confirmations | LOCAL_TESTED |
-| 0172+ | Next unfinished BE slices | IN_PROGRESS |
+| 0172 | Catholic snapshot shipments | LOCAL_TESTED |
+| 0173+ | Next unfinished BE slices | IN_PROGRESS |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

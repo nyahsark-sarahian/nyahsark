@@ -384,6 +384,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/support-case/);
   assert.match(orders, /\/api\/app\/orders\/support-cases/);
   assert.match(orders, /\/api\/app\/orders\/confirmation/);
+  assert.match(orders, /\/api\/app\/orders\/shipment/);
   assert.match(orders, /Payment pending — not paid/);
   assert.match(orders, /Live refund no/);
   assert.match(orders, /Live email no/);
@@ -4185,6 +4186,17 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal(new URL(observed.url).search, '?order_ref=DEMO-ORDER-0001');
   assert.equal((await proxyPublicRequest(
     request('/api/app/orders/confirmation?order_ref=DEMO-ORDER-0001&foo=1', {headers}),
+    env
+  )).status, 404);
+  const shipment = await proxyPublicRequest(
+    request('/api/app/orders/shipment?order_ref=DEMO-ORDER-0001', {headers}),
+    env
+  );
+  assert.equal(shipment.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/shipment');
+  assert.equal(new URL(observed.url).search, '?order_ref=DEMO-ORDER-0001');
+  assert.equal((await proxyPublicRequest(
+    request('/api/app/orders/shipment?order_ref=DEMO-ORDER-0001&foo=1', {headers}),
     env
   )).status, 404);
   const opened = await proxyPublicRequest(request('/api/app/orders/support-cases', {

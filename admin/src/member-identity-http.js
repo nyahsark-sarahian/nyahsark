@@ -824,6 +824,7 @@ import {
 } from './storefront-order-support-service.js';
 import {listCatholicTechnologyOfferings} from './storefront-technology-offering-service.js';
 import {getCatholicMemberOrderConfirmation} from './storefront-snapshot-confirmation-service.js';
+import {getCatholicMemberOrderShipment} from './storefront-snapshot-shipment-service.js';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const MEMBER_PATHS = new Set([
@@ -881,6 +882,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/support-cases',
   '/api/app/orders/support-cases/messages',
   '/api/app/orders/confirmation',
+  '/api/app/orders/shipment',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -1460,6 +1462,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/support-cases',
   '/api/app/orders/support-cases/messages',
   '/api/app/orders/confirmation',
+  '/api/app/orders/shipment',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -2953,6 +2956,13 @@ async function dispatchMember(request, env, url) {
     if ([...url.searchParams.keys()].length !== 1 || !url.searchParams.has('order_ref')) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getCatholicMemberOrderConfirmation(env.DB, url.searchParams.get('order_ref'), {
+      subject: principal.subject
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/shipment') {
+    if ([...url.searchParams.keys()].length !== 1 || !url.searchParams.has('order_ref')) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getCatholicMemberOrderShipment(env.DB, url.searchParams.get('order_ref'), {
       subject: principal.subject
     }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

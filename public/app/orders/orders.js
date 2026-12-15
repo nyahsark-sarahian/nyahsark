@@ -58,6 +58,8 @@ function clearOrder() {
   if (unavailable) unavailable.hidden = true;
   const check = document.getElementById('operation-check');
   if (check) check.hidden = true;
+  const shipment = document.getElementById('order-shipment');
+  if (shipment) shipment.hidden = true;
   const confirmation = document.getElementById('order-confirmation');
   if (confirmation) confirmation.hidden = true;
   const thread = document.getElementById('support-thread');
@@ -158,6 +160,7 @@ function showOrder(order) {
     copy.textContent = summary;
     node.append(heading, copy);
   });
+  void loadShipment(order.order_reference);
   void loadConfirmation(order.order_reference);
   void loadSupportCase(order.order_reference);
 }
@@ -375,6 +378,36 @@ function renderSupportCase(payload) {
     subjectInput.disabled = Boolean(open);
   }
   if (submit) submit.disabled = Boolean(closed);
+}
+
+async function loadShipment(orderRef) {
+  const panel = document.getElementById('order-shipment');
+  if (!panel) return;
+  panel.hidden = false;
+  const copy = document.getElementById('order-shipment-copy');
+  const detail = await authorizedJson(
+    `/api/app/orders/shipment?order_ref=${encodeURIComponent(orderRef)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if ([403, 404, 410].includes(detail.response.status)) {
+    endedAccess();
+    return;
+  }
+  if (!detail.response.ok || !detail.payload) {
+    if (copy) copy.textContent = 'Shipment tracking is unavailable. Tracking numbers are not invented.';
+    return;
+  }
+  if (detail.payload.carrier_api_called === true || detail.payload.live_carrier_tracking === true) {
+    if (copy) copy.textContent = 'Shipment tracking is unavailable because a live carrier call was claimed.';
+    return;
+  }
+  if (detail.payload.status === 'NONE') {
+    if (copy) copy.textContent = 'No recorded Catholic shipment is open for this order. Tracking numbers are not invented. Live carrier tracking is off.';
+    return;
+  }
+  if (copy) {
+    copy.textContent = `${detail.payload.status}. ${detail.payload.carrier_code || 'Carrier recorded'} ${detail.payload.tracking_reference_masked || ''}. Live carrier tracking off.`;
+  }
 }
 
 async function loadConfirmation(orderRef) {

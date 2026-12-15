@@ -1,3 +1,7 @@
+import {LEFTOVER_ITEM_PATHS} from './leftover-item-paths.mjs';
+
+export {LEFTOVER_ITEM_PATHS};
+
 export const WEBSITE_SURFACE_PATHS = Object.freeze({
   familyMedia: '/api/app/family/media',
   familyMediaItem: '/api/app/family/media/item',
@@ -5911,5 +5915,8 @@ export function attachWebsiteSurfaceAdapter(json) {
     refuseWebsiteVaultIpRecords() { return refuseGet(json, WEBSITE_SURFACE_PATHS.vaultIpRecords); },
     refuseWebsiteVocationCommunities() { return refuseGet(json, WEBSITE_SURFACE_PATHS.vocationCommunities); },
     refuseWebsiteVocationDirectors() { return refuseGet(json, WEBSITE_SURFACE_PATHS.vocationDirectors); },
+    async refuseLeftoverItemPaths() {
+      await Promise.all(LEFTOVER_ITEM_PATHS.map((path) => refuseGet(json, path)));
+    }
   };
 }

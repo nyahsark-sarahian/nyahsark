@@ -232,7 +232,8 @@ import {
   verifiedChecksClosed,
   volunteerApplicationsClosed,
   websiteMembersClosed,
-  websiteOrdersClosed
+  websiteOrdersClosed,
+  LEFTOVER_ITEM_PATHS
 } from '../website-surface-adapter.mjs';
 
 function adapter() {
@@ -1887,4 +1888,18 @@ test('origin leftover /api/app and /api/admin routes after 0176 refuse before fe
     '/api/admin/artisans/portfolio-consent',
     '/api/admin/artisans/privacy-incidents'
   ]);
+});
+
+test('leftover non-collection /api/app item paths refuse before fetch from one table', async () => {
+  const {client, fetched} = adapter();
+  assert.ok(LEFTOVER_ITEM_PATHS.length > 200);
+  assert.equal(new Set(LEFTOVER_ITEM_PATHS).size, LEFTOVER_ITEM_PATHS.length);
+  const fileBytes = /manuscript-transcription\/|vault\/(archives|archive|backup|backups|document)|\/download|appointment-dossiers\/documents?$|archive-verification\/(archives|archive|documents|document)$/;
+  for (const path of LEFTOVER_ITEM_PATHS) {
+    assert.match(path, /^\/api\/app\//);
+    assert.doesNotMatch(path, fileBytes);
+    assert.equal(Object.values(WEBSITE_SURFACE_PATHS).includes(path), false);
+  }
+  await assert.rejects(client.refuseLeftoverItemPaths(), /0158-0176/);
+  assert.equal(fetched(), 0);
 });

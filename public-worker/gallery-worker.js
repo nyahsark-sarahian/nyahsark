@@ -619,6 +619,9 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/skills/module': ['GET'],
       '/api/app/artisan/skills/progress': ['GET', 'POST'],
       '/api/app/artisan/skills/progress/item': ['GET'],
+      '/api/app/artisan/independent-agreements': ['GET', 'POST'],
+      '/api/app/artisan/independent-agreement': ['GET'],
+      '/api/app/artisan/independent-agreements/catalog': ['POST'],
       '/api/app/contractor/applications': ['GET', 'POST'],
       '/api/app/contractor/application': ['GET'],
       '/api/app/contractor/storefronts': ['GET', 'POST'],
@@ -2147,6 +2150,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!progressId || params.getAll('progress_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(progressId)) return null;
     return `?progress_id=${encodeURIComponent(progressId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/independent-agreement') {
+    const arrangementId = params.get('arrangement_id');
+    if (!arrangementId || params.getAll('arrangement_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(arrangementId)) return null;
+    return `?arrangement_id=${encodeURIComponent(arrangementId)}`;
   }
   if (url.pathname === '/api/app/contractor/application') {
     const applicationId = params.get('application_id');

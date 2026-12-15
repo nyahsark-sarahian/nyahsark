@@ -524,6 +524,55 @@ async function openSkillsModule(moduleId) {
   );
 }
 
+async function loadIndependentList() {
+  const panel = document.getElementById('independent-list');
+  paintSurface(panel, 'loading', 'Loading independent selling arrangements…');
+  const listed = await authorizedJson('/api/app/artisan/independent-agreements');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Independent selling arrangements could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No independent selling arrangement is listed. Separate from employment. No live payment. Hebrew/Jewish goods are not invented.'
+      : `${listed.payload.items.map((item) => item.label).join(', ')}. Separate from employment. No live payment.`
+  );
+  const form = document.getElementById('independent-catalog-form');
+  if (form) {
+    const select = form.elements.namedItem('arrangement_id');
+    while (select.options.length > 1) select.remove(1);
+    for (const item of listed.payload.items || []) {
+      const option = document.createElement('option');
+      option.value = item.arrangement_id;
+      option.textContent = item.label;
+      select.append(option);
+    }
+    form.hidden = select.options.length < 2;
+  }
+}
+
+async function openIndependent(arrangementId) {
+  const panel = document.getElementById('independent-history');
+  paintSurface(panel, 'loading', 'Loading independent selling arrangement…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/independent-agreement?arrangement_id=${encodeURIComponent(arrangementId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Independent selling arrangement could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.label} · ${detail.payload.classification} · ${detail.payload.storefront_key}. Catalog assignment does not change classification. Live payment stays off.`
+  );
+}
+
 async function loadSkillsProgressList() {
   const panel = document.getElementById('skills-progress-list');
   paintSurface(panel, 'loading', 'Loading skills progress…');
@@ -721,6 +770,8 @@ async function loadWorkspace() {
   const skillsModuleForm = document.getElementById('skills-module-form');
   const skillsProgressForm = document.getElementById('skills-progress-form');
   const profileForm = document.getElementById('profile-form');
+  const independentForm = document.getElementById('independent-form');
+  const independentCatalogForm = document.getElementById('independent-catalog-form');
   if (timeForm) timeForm.hidden = true;
   if (helpForm) helpForm.hidden = true;
   if (scheduleForm) scheduleForm.hidden = true;
@@ -735,6 +786,8 @@ async function loadWorkspace() {
   if (skillsModuleForm) skillsModuleForm.hidden = true;
   if (skillsProgressForm) skillsProgressForm.hidden = true;
   if (profileForm) profileForm.hidden = true;
+  if (independentForm) independentForm.hidden = true;
+  if (independentCatalogForm) independentCatalogForm.hidden = true;
   if (payload.state === 'empty') {
     if (profileForm) profileForm.hidden = false;
     renderJourneyState('empty', 'No private artisan profile is linked yet.', (node) => {
@@ -758,6 +811,7 @@ async function loadWorkspace() {
     await loadSkillsEnrollmentList();
     await loadSkillsModuleList();
     await loadSkillsProgressList();
+    await loadIndependentList();
     return;
   }
   fillTimeForm(payload.assignments);
@@ -766,6 +820,7 @@ async function loadWorkspace() {
   fillAssessmentForm();
   fillInstructionForm(payload.assignments);
   fillSkillsProgramForm();
+  if (independentForm) independentForm.hidden = false;
   renderJourneyState('ready', 'Private artisan workspace loaded.', (node) => {
     const heading = document.createElement('h2');
     heading.textContent = payload.participant?.display_name || 'Private workspace';
@@ -895,6 +950,7 @@ async function loadWorkspace() {
     fillSkillsProgressForm(enrollments.payload.items, modules?.items);
   }
   await loadSkillsProgressList();
+  await loadIndependentList();
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
@@ -908,6 +964,7 @@ async function loadWorkspace() {
   if (params.get('enrollment_id')) await openSkillsEnrollment(params.get('enrollment_id'));
   if (params.get('module_id')) await openSkillsModule(params.get('module_id'));
   if (params.get('progress_id')) await openSkillsProgress(params.get('progress_id'));
+  if (params.get('arrangement_id')) await openIndependent(params.get('arrangement_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
@@ -1160,6 +1217,58 @@ document.getElementById('skills-module-form')?.addEventListener('submit', async 
     }
     await loadWorkspace();
     if (result.module_id) await openSkillsModule(result.module_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('independent-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/independent-agreements', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-ind'),
+        label: form.elements.namedItem('label').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('independent-history'), 'error', result?.error || 'The independent arrangement could not be saved.');
+      return;
+    }
+    form.elements.namedItem('label').value = '';
+    await loadWorkspace();
+    if (result.arrangement_id) await openIndependent(result.arrangement_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('independent-catalog-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/independent-agreements/catalog', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-indc'),
+        arrangement_id: form.elements.namedItem('arrangement_id').value,
+        storefront_key: 'CATHOLIC_CHRISTIAN'
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('independent-history'), 'error', result?.error || 'The Catholic catalog could not be assigned.');
+      return;
+    }
+    await loadWorkspace();
+    if (result.arrangement_id) await openIndependent(result.arrangement_id);
   } finally {
     submit.disabled = false;
   }

@@ -409,6 +409,32 @@
       </label>
       <button class="button" type="submit">Record progress</button>
     </form>
+    <section id="independent-list" class="panel" data-state="empty">
+      <h2>Independent selling arrangements</h2>
+      <p id="independent-list-copy" data-surface-copy>No independent selling arrangement is listed. Separate from employment. No live payment. Hebrew/Jewish goods are not invented.</p>
+    </section>
+    <section id="independent-history" class="panel" data-state="empty">
+      <h2>Independent selling arrangement</h2>
+      <p id="independent-history-copy" data-surface-copy>No independent selling arrangement is open. Separate from employment. No live payment.</p>
+    </section>
+    <form id="independent-form" class="panel" hidden>
+      <h2>Record an independent selling arrangement</h2>
+      <p>Sandbox agreement only. This stays separate from employment. Catalog assignment does not change classification. Live payment stays off. Hebrew/Jewish goods are not invented. Identity verification stays disabled.</p>
+      <label>Label
+        <input name="label" type="text" required minlength="1" maxlength="160">
+      </label>
+      <button class="button" type="submit">Save independent arrangement</button>
+    </form>
+    <form id="independent-catalog-form" class="panel" hidden>
+      <h2>Assign Catholic catalog</h2>
+      <p>Catholic/Christian storefront only. Classification stays INDEPENDENT. Live payment stays off.</p>
+      <label>Arrangement
+        <select name="arrangement_id" required>
+          <option value="">Choose arrangement</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Assign Catholic catalog</button>
+    </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>
 </body>

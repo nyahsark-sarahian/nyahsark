@@ -35,6 +35,11 @@ import {createArtisanSkillAssessment, listArtisanSkillAssessments, submitArtisan
 import {createArtisanInstructionPack, getArtisanInstructionPack, publishArtisanInstructionPack} from './artisan-instruction-service.js';
 import {createArtisanParticipantProfile} from './artisan-participant-service.js';
 import {
+  assignArtisanIndependentCatalog,
+  createArtisanIndependentArrangement,
+  listArtisanIndependentArrangements
+} from './artisan-independent-selling-service.js';
+import {
   addArtisanSkillsModule,
   enrollArtisanSkillsParticipant,
   publishArtisanSkillsProgram,
@@ -2775,6 +2780,103 @@ export async function getMemberArtisanWorkspace(database, principal) {
       status: item.status,
       note: item.note || ''
     }))
+  };
+}
+
+function requireArtisanParticipant(workspace) {
+  if (!workspace?.participant?.participant_id) fail(404, 'Artisan profile not found');
+  return workspace.participant;
+}
+
+function independentArrangementPayload(row) {
+  return {
+    state: 'ready',
+    arrangement_id: row.arrangement_id,
+    classification: row.classification,
+    storefront_key: row.storefront_key,
+    catalog_assigned: row.catalog_assigned === true,
+    label: row.label,
+    status: row.status,
+    live_payment_executed: false,
+    employment_mixed: false,
+    classification_changed: row.classification_changed === true,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanIndependentArrangements(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (workspace.state === 'empty') {
+    return {
+      state: 'empty',
+      live_payment_executed: false,
+      employment_mixed: false,
+      faith_inferred: false,
+      items: []
+    };
+  }
+  const listed = await listArtisanIndependentArrangements(
+    database,
+    workspace.participant.participant_id,
+    memberActor(principal)
+  );
+  const items = (listed.items || []).map(independentArrangementPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    live_payment_executed: false,
+    employment_mixed: false,
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberArtisanIndependentArrangement(database, principal, arrangementId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  const wanted = idValue(arrangementId, 'Independent arrangement');
+  const listed = await listMemberArtisanIndependentArrangements(database, principal);
+  const found = (listed.items || []).find((item) => item.arrangement_id === wanted);
+  if (!found) fail(404, 'Independent arrangement not found');
+  return found;
+}
+
+export async function createMemberArtisanIndependentArrangement(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  const participant = requireArtisanParticipant(workspace);
+  const created = await createArtisanIndependentArrangement(database, {
+    requestId: requestId(input?.requestId),
+    participantId: participant.participant_id,
+    classification: input?.classification,
+    label: titleValue(input?.label, 'Arrangement label'),
+    livePaymentExecuted: input?.livePaymentExecuted,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+  const detail = await getMemberArtisanIndependentArrangement(database, principal, created.arrangement_id);
+  return {...detail, idempotent: created.idempotent};
+}
+
+export async function assignMemberArtisanIndependentCatalog(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const assigned = await assignArtisanIndependentCatalog(database, {
+    requestId: requestId(input?.requestId),
+    arrangementId: idValue(input?.arrangementId, 'Independent arrangement'),
+    classification: input?.classification,
+    storefrontKey: input?.storefrontKey || input?.storefront_key || 'CATHOLIC_CHRISTIAN',
+    livePaymentExecuted: input?.livePaymentExecuted
+  }, memberActor(principal));
+  const detail = await getMemberArtisanIndependentArrangement(database, principal, assigned.arrangement_id);
+  return {
+    ...detail,
+    classification_changed: false,
+    idempotent: assigned.idempotent
   };
 }
 

@@ -49,6 +49,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic snapshot order confirmations | `GET /api/app/orders/confirmation`, `POST /api/admin/commerce/order-confirmations/snapshot`, `POST …/retry` | LOCAL_TESTED (0171) |
 | Catholic snapshot shipments | `GET /api/app/orders/shipment`, `POST /api/admin/commerce/order-shipments/snapshot` | LOCAL_TESTED (0172) |
 | FamilyTies media + occasion notices | `GET\|POST /api/app/family/media`, `GET /api/app/family/media/item`, `GET\|POST /api/app/family/occasions`, `GET /api/app/family/occasions/item` | LOCAL_TESTED (0173) |
+| Inclusive Artisan independent selling | `GET\|POST /api/app/artisan/independent-agreements`, `GET /api/app/artisan/independent-agreement`, `POST /api/app/artisan/independent-agreements/catalog` | LOCAL_TESTED (0174) |
 
 ### Rosary reminder delivery (0149)
 
@@ -180,6 +181,13 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - YouTube: 11-character id or watch/youtu.be/embed URL; `listing_status=PUBLIC` → 400; embed URL is `youtube-nocookie.com`; no live player, no file bytes
 - Member `POST /api/app/family/occasions` body: `request_id`, `family_id`, `person_id`, `occasion_kind` (`BIRTHDAY`\|`ANNIVERSARY`), `occurs_on`; channel is `IN_APP`; `live_email_sent`/`live_push_sent` true → 400
 - Hebrew `storefront_key` → 403; extra query on POST → 404; replay same `request_id` returns the original id
+
+### Inclusive Artisan independent selling (0174)
+
+- Member `POST /api/app/artisan/independent-agreements` body: `request_id`, `label` creates an `INDEPENDENT` DRAFT arrangement for the signed-in participant
+- `classification=EMPLOYMENT` → 400; `live_payment_executed` true → 400; Hebrew `storefront_key` → 403
+- Member `POST /api/app/artisan/independent-agreements/catalog` body: `request_id`, `arrangement_id` assigns `CATHOLIC_CHRISTIAN`; `classification_changed:false`; does not mix employment earnings
+- Member `GET /api/app/artisan/independent-agreements` and `GET /api/app/artisan/independent-agreement?arrangement_id=` return sandbox status only
 
 ## Fixture package for Codex
 

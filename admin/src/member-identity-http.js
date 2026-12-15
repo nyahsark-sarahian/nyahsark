@@ -33,6 +33,10 @@ import {
   createMemberArtisanHelpRequest,
   createMemberArtisanInstructionPack,
   createMemberArtisanProfile,
+  assignMemberArtisanIndependentCatalog,
+  createMemberArtisanIndependentArrangement,
+  getMemberArtisanIndependentArrangement,
+  listMemberArtisanIndependentArrangements,
   addMemberArtisanSkillsModule,
   enrollMemberArtisanSkills,
   linkMemberArtisanAbility,
@@ -970,6 +974,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/skills/module',
   '/api/app/artisan/skills/progress',
   '/api/app/artisan/skills/progress/item',
+  '/api/app/artisan/independent-agreements',
+  '/api/app/artisan/independent-agreement',
+  '/api/app/artisan/independent-agreements/catalog',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -1497,6 +1504,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/skills/enrollment',
   '/api/app/artisan/skills/module',
   '/api/app/artisan/skills/progress/item',
+  '/api/app/artisan/independent-agreement',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -3806,6 +3814,38 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/progress/item') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanSkillsProgress(env.DB, principal, url.searchParams.get('progress_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/independent-agreements') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanIndependentArrangements(env.DB, principal));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/independent-agreement') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanIndependentArrangement(env.DB, principal, url.searchParams.get('arrangement_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/independent-agreements') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberArtisanIndependentArrangement(env.DB, principal, {
+      requestId: body.request_id,
+      classification: body.classification,
+      label: body.label,
+      livePaymentExecuted: body.live_payment_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/independent-agreements/catalog') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await assignMemberArtisanIndependentCatalog(env.DB, principal, {
+      requestId: body.request_id,
+      arrangementId: body.arrangement_id,
+      classification: body.classification,
+      livePaymentExecuted: body.live_payment_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/app/marketplace') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

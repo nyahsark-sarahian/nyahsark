@@ -1774,6 +1774,62 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(replayedProfile.response.status, 200);
   assert.equal(replayedProfile.payload.idempotent, true);
+  const emptyIndependent = await call(env, '/api/app/artisan/independent-agreements', {token: maker.token});
+  assert.equal(emptyIndependent.response.status, 200);
+  assert.equal(emptyIndependent.payload.state, 'empty');
+  assert.equal(emptyIndependent.payload.live_payment_executed, false);
+  const independent = await call(env, '/api/app/artisan/independent-agreements', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ind-0001',
+      label: 'HTTP independent Catholic print'
+    }
+  });
+  assert.equal(independent.response.status, 201);
+  assert.equal(independent.payload.classification, 'INDEPENDENT');
+  assert.equal(independent.payload.storefront_key, 'UNASSIGNED');
+  assert.equal(independent.payload.live_payment_executed, false);
+  assert.equal(independent.payload.employment_mixed, false);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ind-emp',
+      classification: 'EMPLOYMENT',
+      label: 'HTTP mixed employment'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements/catalog', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ind-hebr',
+      arrangement_id: independent.payload.arrangement_id,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const assignedIndependent = await call(env, '/api/app/artisan/independent-agreements/catalog', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ind-cat1',
+      arrangement_id: independent.payload.arrangement_id,
+      storefront_key: 'CATHOLIC_CHRISTIAN'
+    }
+  });
+  assert.equal(assignedIndependent.response.status, 201);
+  assert.equal(assignedIndependent.payload.classification, 'INDEPENDENT');
+  assert.equal(assignedIndependent.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(assignedIndependent.payload.classification_changed, false);
+  const independentDetail = await call(
+    env,
+    `/api/app/artisan/independent-agreement?arrangement_id=${independent.payload.arrangement_id}`,
+    {token: maker.token}
+  );
+  assert.equal(independentDetail.response.status, 200);
+  assert.equal(independentDetail.payload.catalog_assigned, true);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreement', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,

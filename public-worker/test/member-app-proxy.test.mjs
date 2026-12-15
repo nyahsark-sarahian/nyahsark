@@ -617,6 +617,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /availability-result/);
   assert.match(contractor, /Save sandbox availability/);
   assert.match(artisan, /payload.assignment_id/);
+  assert.match(artisan, /independent-form/);
+  assert.match(artisan, /independent-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/independent-agreements/);
+  assert.match(artisan, /Separate from employment/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(market, /\/api\/app\/marketplace\/listing/);
@@ -1573,6 +1577,32 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(skillsProgress.status, 200);
   assert.equal(new URL(observed.url).search, '?progress_id=artisan-skg-progress-00000001');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/progress/item?foo=1'), env)).status, 404);
+  const independentList = await proxyPublicRequest(request('/api/app/artisan/independent-agreements'), env);
+  assert.equal(independentList.status, 200);
+  const independentItem = await proxyPublicRequest(
+    request('/api/app/artisan/independent-agreement?arrangement_id=artisan-ind-arrange-00000001'),
+    env
+  );
+  assert.equal(independentItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?arrangement_id=artisan-ind-arrange-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/independent-agreement?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/independent-agreements?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const independentPost = await proxyPublicRequest(request('/api/app/artisan/independent-agreements', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(independentPost.status, 200);
+  const independentCatalogPost = await proxyPublicRequest(request('/api/app/artisan/independent-agreements/catalog', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(independentCatalogPost.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/applications?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

@@ -2117,3 +2117,21 @@ test('Parish assignment, appointment, and status saves show loading then error',
   assert.equal(statusDone.phase, 'error');
   assert.match(statusDone.error, /automated aid/i);
 });
+
+test('Parish assistance schedule conflict screen shows loading then empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async listCategories() { return {items: []}; }
+    }
+  });
+  const opened = shell.openScheduleConflict('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'schedule-conflict');
+  const done = await opened;
+  assert.equal(done.phase, 'empty');
+  assert.equal(done.selectedScheduleConflict, null);
+  assert.match(done.emptyLabel, /scheduler conflict first/i);
+});

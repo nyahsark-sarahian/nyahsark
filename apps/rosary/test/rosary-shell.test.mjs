@@ -625,6 +625,25 @@ test('Rosary capabilities screen shows loading then success', async () => {
   assert.match(done.emptyLabel, /lighting-off capability/i);
 });
 
+test('Rosary capabilities list shows loading then error on a hardware claim', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {display_name: 'Maria', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async listCapabilities() { return pending.promise; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const listed = shell.openCapabilities();
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'capabilities');
+  pending.resolve({items: [], hardware: true, lighting: true, illuminated: true});
+  const done = await listed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
 test('Rosary groups screen shows loading then success', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
@@ -1999,4 +2018,71 @@ test('Rosary invite, notice, and reminder saves show loading then error', async 
   const reminderDone = await saved;
   assert.equal(reminderDone.phase, 'error');
   assert.match(reminderDone.error, /live reminder/i);
+
+  const inviteInspectPending = deferred();
+  const inviteInspectShell = createRosaryShell({
+    session,
+    client: {
+      async getGroup() { return {group_id: 'rosary-grp-aaaaaaaa', hardware: false, membership_status: 'ACTIVE'}; },
+      async listGroupInvites() { return inviteInspectPending.promise; }
+    }
+  });
+  await inviteInspectShell.openGroup('rosary-grp-aaaaaaaa');
+  const inviteInspect = inviteInspectShell.openGroupInvite('ros-invite-aaaaaaaa');
+  assert.equal(inviteInspectShell.getView().phase, 'loading');
+  assert.equal(inviteInspectShell.getView().route, 'group-invite');
+  inviteInspectPending.resolve({
+    live_email: false,
+    hardware: false,
+    items: [{invite_id: 'ros-invite-aaaaaaaa', live_email: true, hardware: false, channel: 'IN_APP_QUEUED'}]
+  });
+  const inviteInspectDone = await inviteInspect;
+  assert.equal(inviteInspectDone.phase, 'error');
+  assert.match(inviteInspectDone.error, /live reminder/i);
+
+  let noticeReads = 0;
+  const noticeInspectPending = deferred();
+  const noticeInspectShell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        noticeReads += 1;
+        if (noticeReads === 1) {
+          return {
+            device_id: 'rosary-dev-aaaaaaaa',
+            hardware: false,
+            lighting: false,
+            illuminated: false,
+            hardware_claim_verified: false,
+            live_email: false,
+            maintenance_notices: []
+          };
+        }
+        return noticeInspectPending.promise;
+      }
+    }
+  });
+  await noticeInspectShell.openDevice('rosary-dev-aaaaaaaa');
+  const noticeInspect = noticeInspectShell.openDeviceNotice('ros-notice-aaaaaaaa');
+  assert.equal(noticeInspectShell.getView().phase, 'loading');
+  assert.equal(noticeInspectShell.getView().route, 'device-notice');
+  noticeInspectPending.resolve({
+    device_id: 'rosary-dev-aaaaaaaa',
+    hardware: false,
+    lighting: false,
+    illuminated: false,
+    hardware_claim_verified: false,
+    live_email: false,
+    maintenance_notices: [{
+      notice_id: 'ros-notice-aaaaaaaa',
+      live_email: true,
+      hardware: false,
+      delivery_guaranteed: false,
+      channel: 'IN_APP_QUEUED',
+      status: 'QUEUED'
+    }]
+  });
+  const noticeInspectDone = await noticeInspect;
+  assert.equal(noticeInspectDone.phase, 'error');
+  assert.match(noticeInspectDone.error, /live reminder/i);
 });

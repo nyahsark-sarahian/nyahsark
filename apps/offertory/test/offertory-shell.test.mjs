@@ -2464,4 +2464,34 @@ test('Offertory pledge, saved parish, and budget saves show loading then error',
   const budgetDone = await budgeted;
   assert.equal(budgetDone.phase, 'error');
   assert.match(budgetDone.error, /charged/i);
+
+  const recordPending = deferred();
+  const recordShell = createOffertoryShell({
+    session,
+    client: {
+      async getBudgetRecord() { return recordPending.promise; }
+    }
+  });
+  const record = recordShell.openBudgetRecord('budget-aaaaaaaa');
+  assert.equal(recordShell.getView().phase, 'loading');
+  assert.equal(recordShell.getView().route, 'budget-record');
+  recordPending.resolve({budget_id: 'budget-aaaaaaaa', charged: true});
+  const recordDone = await record;
+  assert.equal(recordDone.phase, 'error');
+  assert.match(recordDone.error, /charged/i);
+
+  const parishInspectPending = deferred();
+  const parishInspectShell = createOffertoryShell({
+    session,
+    client: {
+      async getSavedParish() { return parishInspectPending.promise; }
+    }
+  });
+  const parishInspect = parishInspectShell.openSavedParish('parish-aaaaaaaa');
+  assert.equal(parishInspectShell.getView().phase, 'loading');
+  assert.equal(parishInspectShell.getView().route, 'saved-parish');
+  parishInspectPending.resolve({parish_id: 'parish-aaaaaaaa', grants_staff_access: true, canonical_registration: false});
+  const parishInspectDone = await parishInspect;
+  assert.equal(parishInspectDone.phase, 'error');
+  assert.match(parishInspectDone.error, /canonical registration/i);
 });

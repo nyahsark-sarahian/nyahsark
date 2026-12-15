@@ -1699,14 +1699,14 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'preferences';
         const parishId = String(preferences?.home_parish_id || selectedParish?.parish_id || '').trim();
         if (!parishId) throw new Error('Save a home parish first.');
-        await client.setHomeParish({
+        rejectParishWrite(rejectPublicHomeParish(await client.setHomeParish({
           requestId: newRequestId('ofr'),
           parishId
-        });
-        const saved = rejectCharged(await client.savePreferences({requestId: newRequestId('ofr')}));
+        })));
+        const saved = rejectParishWrite(rejectCharged(await client.savePreferences({requestId: newRequestId('ofr')})));
         assertSettingsSaveClosed(saved);
-        preferences = rejectPublicHomeParish(rejectCharged(await client.getPreferences()));
-        homeParish = rejectPublicHomeParish(await client.getHomeParish());
+        preferences = rejectParishWrite(rejectPublicHomeParish(rejectCharged(await client.getPreferences())));
+        homeParish = rejectParishWrite(rejectPublicHomeParish(await client.getHomeParish()));
         if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');
         assertSettingsSaveClosed(preferences);
         route = 'preferences';

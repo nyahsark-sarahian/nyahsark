@@ -2607,6 +2607,34 @@ test('Offertory pledge, saved parish, and budget saves show loading then error',
   assert.match(travelDone.error, /canonical registration/i);
 });
 
+test('Offertory preference save refuses a canonical home parish', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox-parish', giving_eligible: false};
+      },
+      async setHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: true, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async savePreferences() {
+        reads += 1;
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', charged: false, live_email: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox-parish');
+  const saved = shell.savePreferences();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads, 0);
+});
+
 test('Offertory canceled event refuses live email on the post list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

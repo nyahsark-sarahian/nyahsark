@@ -2255,6 +2255,39 @@ test('Parish assignment, appointment, and status saves show loading then error',
   assert.equal(openedEvent.selectedStatusEvent.aid_promised, false);
 });
 
+test('Parish assistance assignment save refuses live email on the queue', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async assign() {
+        return {assignment_id: 'asg-aaaaaaaa', live_email: false, emergency: false, in_service: false, full_notes: false};
+      },
+      async ministerQueue() {
+        return {
+          open_requests: [],
+          proposed_assignments: [],
+          accepted_assignments: [{assignment_id: 'asg-aaaaaaaa', live_email: true, in_service: false, full_notes: false}],
+          live_email: false,
+          emergency: false
+        };
+      },
+      async getAssignment() {
+        reads += 1;
+        return {assignment_id: 'asg-aaaaaaaa', live_email: false, emergency: false, in_service: false, full_notes: false};
+      }
+    }
+  });
+  const saved = shell.assignOpen('req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
 test('Parish assistance triage save refuses live email on the write', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

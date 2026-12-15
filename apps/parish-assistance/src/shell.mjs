@@ -69,6 +69,21 @@ export function createParishAssistanceShell({session, client} = {}) {
     );
   }
 
+  function assertQueueClosed(queuePayload) {
+    if (queuePayload?.live_email || queuePayload?.emergency || queuePayload?.aid_promised || queuePayload?.in_service) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    const rows = [
+      ...(Array.isArray(queuePayload?.open_requests) ? queuePayload.open_requests : []),
+      ...(Array.isArray(queuePayload?.proposed_assignments) ? queuePayload.proposed_assignments : []),
+      ...(Array.isArray(queuePayload?.accepted_assignments) ? queuePayload.accepted_assignments : [])
+    ];
+    if (rows.some((item) => item?.live_email || item?.emergency || item?.in_service || item?.full_notes || item?.aid_promised)) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    return queuePayload;
+  }
+
   function assertRequestListClosed(mine) {
     if (mine?.live_email || mine?.emergency || mine?.aid_promised) {
       throw new Error('Parish assistance app refused live email.');
@@ -760,7 +775,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.live_email || created.emergency || created.in_service || created.full_notes) {
           throw new Error('Parish assistance app refused live email.');
         }
-        queue = await client.ministerQueue();
+        queue = assertQueueClosed(await client.ministerQueue());
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         selectedAssignment = await client.getAssignment(created.assignment_id);
         if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes) {
@@ -782,7 +797,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (decided.live_email || decided.emergency || decided.in_service || decided.full_notes) {
           throw new Error('Parish assistance app refused live email.');
         }
-        queue = await client.ministerQueue();
+        queue = assertQueueClosed(await client.ministerQueue());
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         selectedAssignment = await client.getAssignment(assignmentId);
         if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes) {
@@ -837,7 +852,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.live_email) {
           throw new Error('Parish assistance app refused live email.');
         }
-        queue = await client.ministerQueue();
+        queue = assertQueueClosed(await client.ministerQueue());
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         route = 'assignment';
         phase = 'success';
@@ -878,7 +893,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (decided.live_email || decided.emergency || decided.in_service || decided.full_notes) {
           throw new Error('Parish assistance app refused live email.');
         }
-        queue = await client.ministerQueue();
+        queue = assertQueueClosed(await client.ministerQueue());
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         selectedAssignment = await client.getAssignment(assignmentId);
         if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes) {

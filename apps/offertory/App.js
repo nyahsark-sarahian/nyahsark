@@ -628,7 +628,7 @@ export default function App() {
 
         {view.route === 'confirmation' ? (
           <>
-            <Body>Give-intent recorded. This is not a payment receipt and not tax substantiation.</Body>
+            <Body>Give-intent recorded. Hosted checkout stays pending. This is not a payment receipt and not tax substantiation.</Body>
             <Card
               title={view.confirmation?.donor_reference || 'No reference'}
               meta={[
@@ -637,7 +637,8 @@ export default function App() {
                 view.confirmation?.parish_id ? `Parish: ${view.confirmation.parish_id}` : null,
                 view.confirmation?.fund_id ? `Fund id: ${view.confirmation.fund_id}` : null,
                 `Channel: ${view.confirmation?.channel || 'IN_APP'}`,
-                `Charged: ${String(Boolean(view.confirmation?.charged))}`,
+                `Hosted checkout pending: ${String(Boolean(view.confirmation?.hosted_checkout_pending))}`,
+                `Charged: ${String(Boolean(view.confirmation?.charged || view.confirmation?.hosted_charge))}`,
                 `Email sent: ${String(Boolean(view.confirmation?.email_sent || view.confirmation?.live_email))}`,
                 view.confirmation?.notice
               ].filter(Boolean).join('\n')}

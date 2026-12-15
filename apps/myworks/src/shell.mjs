@@ -1202,9 +1202,12 @@ export function createMyWorksShell({
         const saved = await client.saveSettings({
           requestId: newRequestId('myw'),
           preferredLanguage: 'en',
-          privacyLevel: 'PRIVATE'
+          privacyLevel: 'PRIVATE',
+          largeText: true,
+          highContrast: false,
+          reduceMotion: false
         });
-        if (saved.live_email || saved.dispatch || saved.hebrew_yiddish_approved || saved.privacy_level !== 'PRIVATE') {
+        if (saved.live_email || saved.dispatch || saved.hebrew_yiddish_approved || saved.pwa_installed || saved.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         settings = await client.getSettings();
@@ -1217,7 +1220,7 @@ export function createMyWorksShell({
         }
         route = 'settings';
         phase = 'success';
-        status = `Language ${settings.preferred_language || 'en'} saved. Profile stays PRIVATE. No live email.`;
+        status = `Language ${settings.preferred_language || 'en'} saved. Profile stays PRIVATE. Large text on. No live email.`;
       });
     },
     async openDonate() {

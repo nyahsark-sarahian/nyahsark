@@ -768,12 +768,29 @@ async function handleOffertory(DB, request, url) {
       fundId: body.fund_id,
       amountCents: body.amount_cents
     });
-    return json(payload, payload.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
+    return json({
+      ...payload,
+      hosted_checkout_pending: true,
+      hosted_charge: false,
+      charged: false,
+      payment_attempted: false,
+      email_sent: false,
+      live_email: false
+    }, payload.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   const confirmationMatch = /^\/api\/offertory\/confirmations\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && confirmationMatch) {
     if (url.search) throw new HttpError(404, 'Not found');
-    return json(await getPublicDonationConfirmation(DB, decodeURIComponent(confirmationMatch[1])), 200, {
+    const confirmation = await getPublicDonationConfirmation(DB, decodeURIComponent(confirmationMatch[1]));
+    return json({
+      ...confirmation,
+      hosted_checkout_pending: true,
+      hosted_charge: false,
+      charged: false,
+      payment_attempted: false,
+      email_sent: false,
+      live_email: false
+    }, 200, {
       'X-Offertory-Scope': 'CATHOLIC'
     });
   }
@@ -2179,17 +2196,26 @@ async function handleMyWorks(DB, request, url, stores = {}) {
     stores.myworksSettingsStore?.set(actor.subject, {
       preferred_language: 'en',
       privacy_level: 'PRIVATE',
+      large_text: body.large_text === true,
+      high_contrast: body.high_contrast === true,
+      reduce_motion: body.reduce_motion === true,
       live_email: false,
-      hebrew_yiddish_approved: false
+      hebrew_yiddish_approved: false,
+      pwa_installed: false
     });
     const profile = await getMyWorksProfile(DB, actor.subject);
+    const overlay = stores.myworksSettingsStore.get(actor.subject);
     return json({
       ...profile,
       preferred_language: 'en',
       privacy_level: 'PRIVATE',
+      large_text: overlay.large_text,
+      high_contrast: overlay.high_contrast,
+      reduce_motion: overlay.reduce_motion,
       live_email: false,
       dispatch: false,
-      hebrew_yiddish_approved: false
+      hebrew_yiddish_approved: false,
+      pwa_installed: false
     });
   }
   if (request.method === 'GET' && url.pathname === '/api/myworks/settings') {
@@ -2200,9 +2226,13 @@ async function handleMyWorks(DB, request, url, stores = {}) {
       ...profile,
       preferred_language: overlay.preferred_language || profile.preferred_language || 'en',
       privacy_level: overlay.privacy_level || 'PRIVATE',
+      large_text: overlay.large_text === true,
+      high_contrast: overlay.high_contrast === true,
+      reduce_motion: overlay.reduce_motion === true,
       live_email: false,
       dispatch: false,
-      hebrew_yiddish_approved: false
+      hebrew_yiddish_approved: false,
+      pwa_installed: false
     });
   }
   if (request.method === 'POST' && url.pathname === '/api/myworks/charity-intents') {

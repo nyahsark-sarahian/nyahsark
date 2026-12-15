@@ -142,6 +142,8 @@ test('Offertory shell records an uncharged give-intent and shows Mass times', as
     assert.equal(confirmation.route, 'confirmation');
     assert.equal(confirmation.phase, 'success');
     assert.equal(confirmation.confirmation.charged, false);
+    assert.equal(confirmation.confirmation.hosted_charge, false);
+    assert.equal(confirmation.confirmation.hosted_checkout_pending, true);
     assert.equal(confirmation.confirmation.email_sent, false);
     assert.ok(confirmation.confirmationFundName);
     assert.equal(confirmation.canOpenLastConfirmation, true);

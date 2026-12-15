@@ -58,6 +58,7 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /Reload budget/);
   assert.match(app, /statement\?\.items/);
   assert.match(app, /Last confirmation/);
+  assert.match(app, /Hosted checkout pending/);
   assert.match(app, /Give again/);
   assert.match(app, /openPlan/);
   assert.match(app, /openIntent/);

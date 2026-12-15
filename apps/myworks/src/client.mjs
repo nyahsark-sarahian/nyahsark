@@ -123,13 +123,23 @@ export function createMyWorksApi({baseUrl, fetchImpl = fetch, getSubject} = {}) 
     getSettings() {
       return json('/api/myworks/settings');
     },
-    saveSettings({requestId, preferredLanguage = 'en', privacyLevel = 'PRIVATE'}) {
+    saveSettings({
+      requestId,
+      preferredLanguage = 'en',
+      privacyLevel = 'PRIVATE',
+      largeText = false,
+      highContrast = false,
+      reduceMotion = false
+    }) {
       return json('/api/myworks/settings', {
         method: 'POST',
         body: JSON.stringify({
           request_id: requestId,
           preferred_language: preferredLanguage,
-          privacy_level: privacyLevel
+          privacy_level: privacyLevel,
+          large_text: largeText,
+          high_contrast: highContrast,
+          reduce_motion: reduceMotion
         })
       });
     },

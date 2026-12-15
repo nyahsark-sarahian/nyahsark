@@ -1295,6 +1295,36 @@ test('Rosary claim-proof refusal refuses live email on the write', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary device pairing refuses hardware on the capability list', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let writes = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async listCapabilities() {
+        return {
+          hardware: true,
+          lighting: false,
+          illuminated: false,
+          live_email: false,
+          items: [{capability_id: 'cap-aaaaaaaa', pairing_supported: true, lighting_supported: false, hardware: false}]
+        };
+      },
+      async registerDevice() {
+        writes += 1;
+        return {device_id: 'ros-device-aaaaaaaa', hardware: false, lighting: false, illuminated: false, live_email: false};
+      }
+    }
+  });
+  const paired = shell.pairDevice();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await paired;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(writes, 0);
+});
+
 test('Rosary device pairing refuses hardware on the write', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

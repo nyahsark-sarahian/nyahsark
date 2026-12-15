@@ -1199,7 +1199,14 @@ export function createRosaryShell({session, client} = {}) {
     async pairDevice() {
       return run(async () => {
         const caps = await client.listCapabilities();
-        const cap = (caps.items || []).find((item) => item.pairing_supported && !item.lighting_supported);
+        if (caps.hardware || caps.lighting || caps.illuminated || caps.live_email) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        const capItems = Array.isArray(caps.items) ? caps.items : [];
+        if (capItems.some((item) => item?.hardware || item?.lighting || item?.illuminated || item?.live_email)) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        const cap = capItems.find((item) => item.pairing_supported && !item.lighting_supported);
         if (!cap) throw new Error('No lighting-off capability is recorded.');
         const registered = await client.registerDevice({
           requestId: newRequestId('ros'),

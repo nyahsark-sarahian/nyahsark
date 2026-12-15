@@ -367,12 +367,14 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(afterComplete.phase, 'error');
     assert.match(afterComplete.error, /already completed/i);
     const devices = await shell.openDevices();
-    assert.equal(devices.phase, 'empty');
+    assert.equal(devices.route, 'devices');
+    assert.equal(devices.phase, 'success');
     assert.equal(devices.devices.length, 0);
-    assert.match(devices.emptyLabel, /hardware matrix/i);
+    assert.ok(devices.capabilities.some((item) => item.model_code === 'sandbox-bead' && item.pairing_supported && item.lighting_supported === false && item.offline_prayer_supported === true));
+    assert.ok(devices.capabilities.every((item) => item.hardware !== true && item.illuminated !== true && item.lighting !== true));
     assert.equal(devices.hardware.available, false);
     assert.equal(devices.hardware.lighting, false);
-    assert.match(devices.status, /hardware matrix/i);
+    assert.match(devices.status, /Supported hardware matrix/i);
     const emptyDevice = await shell.openDevice('');
     assert.equal(emptyDevice.route, 'device');
     assert.equal(emptyDevice.phase, 'empty');

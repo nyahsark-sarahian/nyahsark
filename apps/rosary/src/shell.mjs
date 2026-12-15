@@ -1034,11 +1034,27 @@ export function createRosaryShell({session, client} = {}) {
         route = 'devices';
         const payload = await client.listDevices();
         devices = Array.isArray(payload.items) ? payload.items : [];
-        phase = devices.length ? 'success' : 'empty';
-        status = 'No supported hardware matrix is recorded. Lighting and crucifix counts stay unavailable.';
         if (payload.hardware || payload.lighting || payload.illuminated) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (devices.some((item) => item?.hardware || item?.lighting || item?.illuminated)) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (typeof client.listCapabilities === 'function') {
+          const matrix = await client.listCapabilities();
+          if (matrix?.hardware || matrix?.lighting || matrix?.illuminated) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          capabilities = Array.isArray(matrix?.items) ? matrix.items : [];
+          if (capabilities.some((item) => item?.hardware || item?.lighting || item?.illuminated)) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+        }
+        const recorded = capabilities.length > 0;
+        phase = devices.length || recorded ? 'success' : 'empty';
+        status = recorded
+          ? 'Supported hardware matrix. Lighting stays unavailable.'
+          : 'No supported hardware matrix is recorded. Lighting and crucifix counts stay unavailable.';
       });
     },
     async openDeviceDiagnostic(deviceId) {

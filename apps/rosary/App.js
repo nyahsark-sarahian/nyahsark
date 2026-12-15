@@ -404,13 +404,20 @@ export default function App() {
             {view.selectedDevice ? (
               <Card
                 title={view.selectedDevice.display_name || view.selectedDevice.public_label || view.selectedDevice.device_id}
-                meta={`Paired: ${String(Boolean(view.selectedDevice.paired))} · lighting: false · hardware claims: refused`}
+                meta={`Status: ${view.selectedDevice.connection_status || 'UNKNOWN'} · paired: ${String(Boolean(view.selectedDevice.paired))} · lighting: false · hardware claims: refused`}
               />
             ) : null}
             {view.selectedDevice?.device_id ? (
               <PrimaryButton
                 label="Reload device"
                 onPress={() => run(() => shell.openDevice(view.selectedDevice.device_id))}
+                disabled={view.phase === 'loading'}
+              />
+            ) : null}
+            {view.selectedDevice?.device_id ? (
+              <PrimaryButton
+                label="Recorded diagnostic"
+                onPress={() => run(() => shell.openDeviceDiagnostic(view.selectedDevice.device_id))}
                 disabled={view.phase === 'loading'}
               />
             ) : null}

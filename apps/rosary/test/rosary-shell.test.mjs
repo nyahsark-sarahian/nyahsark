@@ -166,6 +166,11 @@ test('Rosary member prayer UI uses Worker sessions and never claims hardware', a
     assert.equal(openedDevice.phase, 'success');
     assert.equal(openedDevice.selectedDevice.hardware_claim_verified, false);
     assert.equal(openedDevice.selectedDevice.lighting, false);
+    const diagnostic = await shell.openDeviceDiagnostic(paired.selectedDevice.device_id);
+    assert.equal(diagnostic.route, 'device');
+    assert.match(diagnostic.status, /diagnostic/i);
+    assert.match(diagnostic.status, /lighting unavailable/i);
+    assert.equal(diagnostic.hardware.lighting, false);
     const refusedLight = await shell.refuseLightingPair();
     assert.equal(refusedLight.phase, 'error');
     assert.match(refusedLight.error, /lighting/i);

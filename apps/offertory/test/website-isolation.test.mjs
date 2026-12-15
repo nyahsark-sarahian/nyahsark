@@ -150,6 +150,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /Reload capability/);
   assert.match(rosary, /openDevice/);
   assert.match(rosary, /Reload device/);
+  assert.match(rosary, /Recorded diagnostic/);
   assert.match(rosary, /Leave this prayer group/);
   assert.match(rosary, /Disconnect device/);
   assert.match(rosary, /Create coordinated prayer/);
@@ -224,6 +225,7 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /openAssignment/);
   assert.match(parish, /Reload assignment/);
   assert.match(parish, /openCategory/);
+  assert.match(parish, /proposed sandbox/);
   assert.match(parish, /Reload category/);
   assert.match(parish, /openReferral/);
   assert.match(parish, /Reload referral/);

@@ -92,7 +92,7 @@ export default function App() {
               <Card
                 key={category.category_id}
                 title={category.display_name}
-                meta={category.category_id === view.categoryId ? 'Selected' : 'Tap to select'}
+                meta={`${category.parent_id ? 'Subcategory · ' : ''}${category.category_id === view.categoryId ? 'Selected' : 'Tap to select'} · proposed sandbox`}
                 onPress={() => setView({...shell.setCategoryId(category.category_id)})}
                 accessibilityHint="Select assistance category"
               />
@@ -137,7 +137,7 @@ export default function App() {
             {view.selectedCategory ? (
               <Card
                 title={view.selectedCategory.display_name}
-                meta={`${view.selectedCategory.public_code} · faith: ${view.selectedCategory.faith_scope || 'CATHOLIC'} · emergency: false`}
+                meta={`${view.selectedCategory.public_code}${view.selectedCategory.parent_id ? ' · subcategory' : ''} · proposed sandbox · faith: ${view.selectedCategory.faith_scope || 'CATHOLIC'} · emergency: false`}
               />
             ) : null}
             {view.selectedCategory?.category_id ? (

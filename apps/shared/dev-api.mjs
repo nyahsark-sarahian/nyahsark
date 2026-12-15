@@ -269,6 +269,32 @@ async function seed(DB) {
     displayName: 'Homebound Communion',
     sortOrder: 1
   }, actor);
+  const proposedParishCategories = [
+    ['anointing', 'Anointing of the Sick (proposed sandbox)', 2],
+    ['hospital-visits', 'Hospital and nursing-home visits (proposed sandbox)', 3],
+    ['pastoral-appointment', 'Nonemergency pastoral appointment (proposed sandbox)', 4],
+    ['confession', 'Confession scheduling (proposed sandbox)', 5],
+    ['baptism-inquiry', 'Baptism inquiry (proposed sandbox)', 6],
+    ['marriage-inquiry', 'Marriage inquiry (proposed sandbox)', 7],
+    ['bereavement', 'Bereavement support (proposed sandbox)', 8],
+    ['pastoral-counseling', 'Pastoral counseling (proposed sandbox)', 9],
+    ['other-assistance', 'Other parish assistance (proposed sandbox)', 10]
+  ];
+  for (const [publicCode, displayName, sortOrder] of proposedParishCategories) {
+    await createParishServiceCategory(DB, {
+      requestId: `parish-cat-native-${String(sortOrder).padStart(4, '0')}`,
+      publicCode,
+      displayName,
+      sortOrder
+    }, actor);
+  }
+  await createParishServiceCategory(DB, {
+    requestId: 'parish-cat-native-0101',
+    publicCode: 'homebound-followup',
+    displayName: 'Homebound follow-up (proposed sandbox)',
+    sortOrder: 11,
+    parentId: category.category_id
+  }, actor);
   const responder = await registerParishVerifiedResponder(DB, {
     requestId: 'parish-resp-native-0001',
     accountSubject: LOCAL_PRIEST_SUBJECT,
@@ -2237,7 +2263,18 @@ async function handleMyWorks(DB, request, url, stores = {}) {
 
 async function handleParish(DB, request, url, seedData, parishPreferenceStore = new Map()) {
   if (request.method === 'GET' && url.pathname === '/api/parish-assistance/categories') {
-    return json(await listParishServiceCategories(DB));
+    const listed = await listParishServiceCategories(DB);
+    return json({
+      ...listed,
+      items: (listed.items || []).map((item) => ({
+        ...item,
+        proposed: true,
+        emergency: false,
+        aid_promised: false
+      })),
+      emergency: false,
+      aid_promised: false
+    });
   }
   const categoryGet = /^\/api\/parish-assistance\/categories\/([^/]+)$/.exec(url.pathname);
   if (request.method === 'GET' && categoryGet) {
@@ -2255,6 +2292,7 @@ async function handleParish(DB, request, url, seedData, parishPreferenceStore = 
       sort_order: Number(row.sort_order),
       status: row.status,
       faith_scope: row.faith_scope || 'CATHOLIC',
+      proposed: true,
       emergency: false,
       aid_promised: false
     });

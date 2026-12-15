@@ -770,6 +770,27 @@ export function createRosaryShell({session, client} = {}) {
         }
       });
     },
+    async openDeviceDiagnostic(deviceId) {
+      return run(async () => {
+        route = 'device';
+        const value = deviceId == null
+          ? String(selectedDevice?.device_id || '').trim()
+          : String(deviceId || '').trim();
+        if (!value) {
+          selectedDevice = null;
+          phase = 'empty';
+          status = 'Choose a recorded device first.';
+          return;
+        }
+        selectedDevice = await client.getDevice(value);
+        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        route = 'device';
+        phase = 'success';
+        status = `Recorded diagnostic: ${selectedDevice.connection_status || 'UNKNOWN'}. Lighting unavailable. No live email.`;
+      });
+    },
     async disconnectDevice(deviceId) {
       return run(async () => {
         route = 'device';

@@ -327,7 +327,7 @@ export default function App() {
               <Card
                 key={item.event_id}
                 title={`${item.from_status} → ${item.to_status}`}
-                meta={item.note}
+                meta={`${item.note || ''}${item.created_at == null ? '' : ` · ${item.created_at}`}`}
                 onPress={() => run(() => shell.openStatusEvent(item.event_id))}
                 accessibilityHint="Open recorded status event"
               />
@@ -336,7 +336,7 @@ export default function App() {
               <Card
                 key={item.delivery_id}
                 title={`${item.channel} · ${item.delivery_state}`}
-                meta={item.safe_copy}
+                meta={`${item.template_code ? `${item.template_code} · ` : ''}${item.safe_copy || ''}${item.created_at == null ? '' : ` · ${item.created_at}`}`}
                 onPress={() => run(() => shell.openNotice(item.delivery_id))}
                 accessibilityHint="Open request notices"
               />
@@ -383,7 +383,7 @@ export default function App() {
               <Card
                 key={item.delivery_id}
                 title={`${item.channel} · ${item.delivery_state}`}
-                meta={item.safe_copy}
+                meta={`${item.template_code ? `${item.template_code} · ` : ''}${item.safe_copy || ''}${item.created_at == null ? '' : ` · ${item.created_at}`}`}
                 onPress={() => run(() => shell.openNotice(item.delivery_id))}
                 accessibilityHint="Open queued notice"
               />
@@ -392,7 +392,7 @@ export default function App() {
               <Card
                 key={item.event_id}
                 title={`${item.from_status} → ${item.to_status}`}
-                meta={item.note}
+                meta={`${item.note || ''}${item.created_at == null ? '' : ` · ${item.created_at}`}`}
                 onPress={() => run(() => shell.openStatusEvent(item.event_id))}
                 accessibilityHint="Open recorded status event"
               />
@@ -510,7 +510,7 @@ export default function App() {
             {view.selectedStatusEvent ? (
               <Card
                 title={`${view.selectedStatusEvent.from_status} → ${view.selectedStatusEvent.to_status}`}
-                meta={`${view.selectedStatusEvent.note || ''} · aid promised: false`}
+                meta={`${view.selectedStatusEvent.note || ''}${view.selectedStatusEvent.created_at == null ? '' : ` · ${view.selectedStatusEvent.created_at}`} · aid promised: false`}
               />
             ) : null}
             {view.selectedStatusEvent?.event_id ? (
@@ -677,7 +677,7 @@ export default function App() {
             {view.selectedNotice ? (
               <Card
                 title={`${view.selectedNotice.channel} · ${view.selectedNotice.delivery_state}`}
-                meta={`${view.selectedNotice.safe_copy || ''} · sensitive: ${String(Boolean(view.selectedNotice.sensitive_payload))}`}
+                meta={`${view.selectedNotice.template_code ? `${view.selectedNotice.template_code} · ` : ''}${view.selectedNotice.safe_copy || ''}${view.selectedNotice.created_at == null ? '' : ` · ${view.selectedNotice.created_at}`} · sensitive: ${String(Boolean(view.selectedNotice.sensitive_payload))}`}
               />
             ) : null}
             {view.selectedNotice?.delivery_id ? (

@@ -377,6 +377,9 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(openedNotice.live_email, false);
     assert.equal(openedNotice.selectedNotice.sensitive_payload, false);
     assert.equal(openedNotice.selectedNotice.live_email, false);
+    assert.ok(notices.selected.notices.every((item) => item.template_code && typeof item.created_at === 'number'));
+    assert.equal(openedNotice.selectedNotice.template_code, notices.selected.notices[0].template_code);
+    assert.equal(openedNotice.selectedNotice.created_at, notices.selected.notices[0].created_at);
     const failedNotice = await shell.markNoticeFailed(openedNotice.selectedNotice.delivery_id);
     assert.equal(failedNotice.selectedNotice.delivery_state, 'FAILED');
     assert.equal(failedNotice.selectedNotice.live_email, false);
@@ -397,6 +400,8 @@ test('Parish assistance minister queue assigns a priest and queues notices', asy
     assert.equal(openedStatus.phase, 'success');
     assert.equal(openedStatus.selectedStatusEvent.event_id, assignedEvent.event_id);
     assert.equal(openedStatus.selectedStatusEvent.aid_promised, false);
+    assert.equal(typeof assignedEvent.created_at, 'number');
+    assert.equal(openedStatus.selectedStatusEvent.created_at, assignedEvent.created_at);
     assert.equal(openedStatus.live_email, false);
     const emptyStatus = await shell.openStatusEvent('');
     assert.equal(emptyStatus.route, 'status-event');

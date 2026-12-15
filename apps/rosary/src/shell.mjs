@@ -1053,7 +1053,7 @@ export function createRosaryShell({session, client} = {}) {
           return;
         }
         selectedDevice = await client.getDevice(value);
-        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware) {
+        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware || selectedDevice.live_email) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         const queued = await client.queueDeviceNotice({
@@ -1061,6 +1061,10 @@ export function createRosaryShell({session, client} = {}) {
           deviceId: value
         });
         if (queued.live_email || queued.channel !== 'IN_APP_QUEUED' || queued.delivery_guaranteed) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        const queuedItems = Array.isArray(queued.items) ? queued.items : [];
+        if (queuedItems.some((item) => item?.live_email || item?.hardware || item?.delivery_guaranteed || item?.channel === 'EMAIL' || item?.status === 'SENT')) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         selectedDevice = await client.getDevice(value);

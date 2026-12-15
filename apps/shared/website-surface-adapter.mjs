@@ -41,7 +41,33 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   opsHealthAlerts: '/api/app/ops-health/alerts',
   opsHealthAlert: '/api/app/ops-health/alert',
   opsHealthRollback: '/api/app/ops-health/rollback-smoke',
-  memberOrders: '/api/app/orders'
+  memberOrders: '/api/app/orders',
+  websiteOffertorySavedParishes: '/api/app/offertory/saved-parishes',
+  websiteOffertoryHomeParish: '/api/app/offertory/home-parish',
+  websiteOffertoryPastoral: '/api/app/offertory/pastoral-requests',
+  websiteRosaryAccount: '/api/app/rosary/account',
+  websiteRosarySessions: '/api/app/rosary/prayer-sessions',
+  websiteParishCategories: '/api/app/parish-assistance/categories',
+  websiteParishRequests: '/api/app/parish-assistance/requests',
+  websiteMyworksProfile: '/api/app/myworks/profile',
+  websiteMyworksRequests: '/api/app/myworks/requests',
+  websiteMyworksVolunteer: '/api/app/myworks/volunteer-signups',
+  appCatalog: '/api/app/catalog',
+  appCatalogItem: '/api/app/catalog/item',
+  appSession: '/api/app/session',
+  appHome: '/api/app/home',
+  appBootstrap: '/api/app/bootstrap',
+  appCheckouts: '/api/app/checkouts',
+  appCartLines: '/api/app/cart/lines',
+  appCartQuote: '/api/app/cart/quote',
+  appCartSwitch: '/api/app/cart/switch',
+  contractorApplications: '/api/app/contractor/applications',
+  contractorStorefronts: '/api/app/contractor/storefronts',
+  adminOffertoryParishes: '/api/admin/offertory/parishes',
+  adminOffertoryRefunds: '/api/admin/offertory/refunds',
+  adminArtisanAssignments: '/api/admin/artisans/assignments',
+  hebrewCatalogPreview: '/api/admin/storefronts/hebrew-jewish/catalog-preview',
+  catholicCatalogPreview: '/api/admin/storefronts/catholic-christian/catalog-preview'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -52,7 +78,8 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'technology-offerings': 'technologyOfferings',
   'artisan-recognition': 'artisanRecognition',
   'artisan-portfolio': 'artisanPortfolio',
-  'privacy-health': 'privacyHealth'
+  'privacy-health': 'privacyHealth',
+  'leftover-website': 'leftoverWebsite'
 });
 
 export function familyMediaClosed() {
@@ -147,6 +174,19 @@ export function privacyHealthClosed() {
   };
 }
 
+export function leftoverWebsiteClosed() {
+  return {
+    items: [],
+    live_payment_executed: false,
+    live_email: false,
+    live_refund: false,
+    checkout_executed: false,
+    hebrew_goods_invented: false,
+    native_apps_listed: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
 export function createWebsiteSurfaceState() {
   return {
     familyMedia: familyMediaClosed(),
@@ -156,7 +196,8 @@ export function createWebsiteSurfaceState() {
     technologyOfferings: technologyOfferingsClosed(),
     artisanRecognition: artisanRecognitionClosed(),
     artisanPortfolio: artisanPortfolioClosed(),
-    privacyHealth: privacyHealthClosed()
+    privacyHealth: privacyHealthClosed(),
+    leftoverWebsite: leftoverWebsiteClosed()
   };
 }
 
@@ -168,7 +209,8 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'technology-offerings': 'Catholic technology offerings stay on the website. Native 01, 02, 03, and 08 are not listed.',
   'artisan-recognition': 'Artisan recognitions stay on the website Worker. Ranking stays off. No live email.',
   'artisan-portfolio': 'Artisan portfolio stays on the website Worker. No file bytes. No live storage.',
-  'privacy-health': 'Website privacy and ops-health stay on the Worker. Marketing stays off. Dual entry is never skipped.'
+  'privacy-health': 'Website privacy and ops-health stay on the Worker. Marketing stays off. Dual entry is never skipped.',
+  'leftover-website': 'Local website leftover /api/app and /api/admin after 0176 stay on the Worker. Native stays on /api/offertory, /api/rosary, /api/myworks, and /api/parish-assistance. No live checkout. No Hebrew catalog preview.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -240,6 +282,13 @@ export async function openClosedWebsiteSurface(kind, client) {
     }
     return {route: 'privacy-health', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'leftover-website') {
+    const payload = await client.inspectLeftoverWebsite();
+    if (payload.live_payment_executed || payload.live_email || payload.live_refund || payload.checkout_executed || payload.hebrew_goods_invented || payload.native_apps_listed) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    return {route: 'leftover-website', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Website surface is unknown.');
 }
 
@@ -303,7 +352,17 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     refusePrivacyPreferences() { return refuse('privacy-health', () => client.refusePrivacyPreferences()); },
     refuseOpsHealth() { return refuse('privacy-health', () => client.refuseOpsHealth()); },
     refuseOpsHealthRollback() { return refuse('privacy-health', () => client.refuseOpsHealthRollback()); },
-    refuseOpsHealthRollbackGet() { return refuse('privacy-health', () => client.refuseOpsHealthRollbackGet()); }
+    refuseOpsHealthRollbackGet() { return refuse('privacy-health', () => client.refuseOpsHealthRollbackGet()); },
+    openLeftoverWebsite() { return open('leftover-website'); },
+    refuseWebsiteOffertory() { return refuse('leftover-website', () => client.refuseWebsiteOffertory()); },
+    refuseWebsiteRosary() { return refuse('leftover-website', () => client.refuseWebsiteRosary()); },
+    refuseWebsiteParish() { return refuse('leftover-website', () => client.refuseWebsiteParish()); },
+    refuseWebsiteMyworks() { return refuse('leftover-website', () => client.refuseWebsiteMyworks()); },
+    refuseWebsiteCatalog() { return refuse('leftover-website', () => client.refuseWebsiteCatalog()); },
+    refuseWebsiteCheckouts() { return refuse('leftover-website', () => client.refuseWebsiteCheckouts()); },
+    refuseWebsiteContractor() { return refuse('leftover-website', () => client.refuseWebsiteContractor()); },
+    refuseAdminOffertory() { return refuse('leftover-website', () => client.refuseAdminOffertory()); },
+    refuseHebrewCatalogPreview() { return refuse('leftover-website', () => client.refuseHebrewCatalogPreview()); }
   };
 }
 
@@ -420,6 +479,43 @@ export function attachWebsiteSurfaceAdapter(json) {
       });
     },
     refuseOpsHealthRollbackGet() { return refuseGet(json, WEBSITE_SURFACE_PATHS.opsHealthRollback); },
-    refuseMemberOrders() { return refuseGet(json, WEBSITE_SURFACE_PATHS.memberOrders); }
+    refuseMemberOrders() { return refuseGet(json, WEBSITE_SURFACE_PATHS.memberOrders); },
+    inspectLeftoverWebsite() { return Promise.resolve(leftoverWebsiteClosed()); },
+    refuseWebsiteOffertory() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteOffertorySavedParishes); },
+    refuseWebsiteOffertoryHome() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteOffertoryHomeParish); },
+    refuseWebsiteOffertoryPastoral() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteOffertoryPastoral); },
+    refuseWebsiteRosary() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteRosaryAccount); },
+    refuseWebsiteRosarySessions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteRosarySessions); },
+    refuseWebsiteParish() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteParishCategories); },
+    refuseWebsiteParishRequests() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteParishRequests); },
+    refuseWebsiteMyworks() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteMyworksProfile); },
+    refuseWebsiteMyworksRequests() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteMyworksRequests); },
+    refuseWebsiteMyworksVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteMyworksVolunteer); },
+    refuseWebsiteCatalog() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appCatalog); },
+    refuseWebsiteCatalogItem() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appCatalogItem); },
+    refuseWebsiteSession() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appSession); },
+    refuseWebsiteHome() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appHome); },
+    refuseWebsiteBootstrap({requestId} = {}) {
+      return refusePost(json, WEBSITE_SURFACE_PATHS.appBootstrap, {
+        request_id: requestId || 'native-refuse-after-0176',
+        live_email: true
+      });
+    },
+    refuseWebsiteCheckouts() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appCheckouts); },
+    refuseWebsiteCartLines() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appCartLines); },
+    refuseWebsiteCartQuote() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appCartQuote); },
+    refuseWebsiteCartSwitch() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appCartSwitch); },
+    refuseWebsiteContractor() { return refuseGet(json, WEBSITE_SURFACE_PATHS.contractorApplications); },
+    refuseWebsiteContractorStorefronts() { return refuseGet(json, WEBSITE_SURFACE_PATHS.contractorStorefronts); },
+    refuseAdminOffertory() { return refuseGet(json, WEBSITE_SURFACE_PATHS.adminOffertoryParishes); },
+    refuseAdminOffertoryRefunds({requestId} = {}) {
+      return refusePost(json, WEBSITE_SURFACE_PATHS.adminOffertoryRefunds, {
+        request_id: requestId || 'native-refuse-after-0176',
+        live_refund: true
+      });
+    },
+    refuseAdminArtisanAssignments() { return refuseGet(json, WEBSITE_SURFACE_PATHS.adminArtisanAssignments); },
+    refuseHebrewCatalogPreview() { return refuseGet(json, WEBSITE_SURFACE_PATHS.hebrewCatalogPreview); },
+    refuseCatholicCatalogPreview() { return refuseGet(json, WEBSITE_SURFACE_PATHS.catholicCatalogPreview); }
   };
 }

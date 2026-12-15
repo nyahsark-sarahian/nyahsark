@@ -74,7 +74,33 @@ const refused = [
   '/api/app/ops-health/snapshots',
   '/api/app/ops-health/alerts',
   '/api/app/ops-health/alert',
-  '/api/app/ops-health/rollback-smoke'
+  '/api/app/ops-health/rollback-smoke',
+  '/api/app/offertory/saved-parishes',
+  '/api/app/offertory/home-parish',
+  '/api/app/offertory/pastoral-requests',
+  '/api/app/rosary/account',
+  '/api/app/rosary/prayer-sessions',
+  '/api/app/parish-assistance/categories',
+  '/api/app/parish-assistance/requests',
+  '/api/app/myworks/profile',
+  '/api/app/myworks/requests',
+  '/api/app/myworks/volunteer-signups',
+  '/api/app/catalog',
+  '/api/app/catalog/item',
+  '/api/app/session',
+  '/api/app/home',
+  '/api/app/bootstrap',
+  '/api/app/checkouts',
+  '/api/app/cart/lines',
+  '/api/app/cart/quote',
+  '/api/app/cart/switch',
+  '/api/app/contractor/applications',
+  '/api/app/contractor/storefronts',
+  '/api/admin/offertory/parishes',
+  '/api/admin/offertory/refunds',
+  '/api/admin/artisans/assignments',
+  '/api/admin/storefronts/hebrew-jewish/catalog-preview',
+  '/api/admin/storefronts/catholic-christian/catalog-preview'
 ];
 
 test('native API guard allows the four app prefixes and refuses 0158-0176 website paths', () => {
@@ -119,6 +145,16 @@ test('JSON client never fetches refused website Worker paths', async () => {
   await assert.rejects(client.json('/api/admin/artisans/portfolio-items'), /0158-0176/);
   await assert.rejects(client.json('/api/admin/artisans/privacy-incidents'), /0158-0176/);
   await assert.rejects(client.json('/api/app/ops-health/rollback-smoke'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/offertory/saved-parishes'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/rosary/account'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/parish-assistance/categories'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/myworks/profile'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/catalog'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/checkouts'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/contractor/applications'), /0158-0176/);
+  await assert.rejects(client.json('/api/admin/offertory/parishes'), /0158-0176/);
+  await assert.rejects(client.json('/api/admin/offertory/refunds', {method: 'POST'}), /0158-0176/);
+  await assert.rejects(client.json('/api/admin/storefronts/hebrew-jewish/catalog-preview'), /0158-0176/);
   assert.equal(fetched, false);
 });
 

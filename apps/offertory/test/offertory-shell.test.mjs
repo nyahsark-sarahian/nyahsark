@@ -7,6 +7,7 @@ import {createLocalOffertoryApi} from '../dev-api.mjs';
 import {
   artisanPortfolioClosed,
   artisanRecognitionClosed,
+  leftoverWebsiteClosed,
   privacyHealthClosed,
   technologyOfferingsClosed,
   websiteOrdersClosed
@@ -184,6 +185,20 @@ test('Offertory directory has empty, loading, success, and error phases', async 
     const refuseRollbackGet = await shell.refuseOpsHealthRollbackGet();
     assert.equal(refuseRollbackGet.phase, 'error');
     assert.match(refuseRollbackGet.error, /0158-0176/);
+    const leftover = await shell.openLeftoverWebsite();
+    assert.equal(leftover.route, 'leftover-website');
+    assert.equal(leftover.phase, 'empty');
+    assert.equal(leftover.leftoverWebsite.checkout_executed, false);
+    assert.equal(leftover.leftoverWebsite.hebrew_goods_invented, false);
+    const refuseWebsiteOffertory = await shell.refuseWebsiteOffertory();
+    assert.equal(refuseWebsiteOffertory.phase, 'error');
+    assert.match(refuseWebsiteOffertory.error, /0158-0176/);
+    const refuseWebsiteCheckouts = await shell.refuseWebsiteCheckouts();
+    assert.equal(refuseWebsiteCheckouts.phase, 'error');
+    assert.match(refuseWebsiteCheckouts.error, /0158-0176/);
+    const refuseHebrewCatalog = await shell.refuseHebrewCatalogPreview();
+    assert.equal(refuseHebrewCatalog.phase, 'error');
+    assert.match(refuseHebrewCatalog.error, /0158-0176/);
     const listed = await shell.openParish('local-sandbox-listed');
     assert.equal(listed.route, 'parish');
     assert.equal(listed.selectedParish.giving_eligible, false);
@@ -998,7 +1013,16 @@ test('Offertory leftover origin /api/app and /api/admin refuses show loading the
     'refuseAdminArtisanPortfolioItems',
     'refuseAdminArtisanPortfolioConsent',
     'refuseAdminArtisanPrivacyIncidents',
-    'refuseOpsHealthRollbackGet'
+    'refuseOpsHealthRollbackGet',
+    'refuseWebsiteOffertory',
+    'refuseWebsiteRosary',
+    'refuseWebsiteParish',
+    'refuseWebsiteMyworks',
+    'refuseWebsiteCatalog',
+    'refuseWebsiteCheckouts',
+    'refuseWebsiteContractor',
+    'refuseAdminOffertory',
+    'refuseHebrewCatalogPreview'
   ];
   for (const method of methods) {
     let reject;
@@ -1090,7 +1114,8 @@ test('Offertory 0168-0176 website overlays show loading then empty', async () =>
     ['inspectTechnologyOfferings', 'openTechnologyOfferings', 'technology-offerings', technologyOfferingsClosed(), /Native 01, 02, 03, and 08 are not listed/],
     ['inspectArtisanRecognition', 'openArtisanRecognition', 'artisan-recognition', artisanRecognitionClosed(), /Artisan recognitions stay on the website Worker/],
     ['inspectArtisanPortfolio', 'openArtisanPortfolio', 'artisan-portfolio', artisanPortfolioClosed(), /Artisan portfolio stays on the website Worker/],
-    ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/]
+    ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/],
+    ['inspectLeftoverWebsite', 'openLeftoverWebsite', 'leftover-website', leftoverWebsiteClosed(), /Local website leftover \/api\/app and \/api\/admin after 0176/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();

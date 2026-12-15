@@ -100,6 +100,7 @@ export default function App() {
             <PrimaryButton label="Artisan recognitions" onPress={() => run(() => shell.openArtisanRecognition())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Artisan portfolio" onPress={() => run(() => shell.openArtisanPortfolio())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Website privacy and ops health" onPress={() => run(() => shell.openPrivacyHealth())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Leftover website APIs after 0176" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="English accessibility overlay" onPress={() => run(() => shell.openNativeAccessibility())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Offline banner" onPress={() => run(() => shell.openNativeOffline())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="English copy overlay" onPress={() => run(() => shell.openNativeEnglish())} disabled={view.phase === 'loading'} />

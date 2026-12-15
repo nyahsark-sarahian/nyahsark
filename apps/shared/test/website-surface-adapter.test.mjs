@@ -9,6 +9,7 @@ import {
   artisanSellingClosed,
   cartControlsClosed,
   familyMediaClosed,
+  leftoverWebsiteClosed,
   openClosedWebsiteSurface,
   privacyHealthClosed,
   technologyOfferingsClosed,
@@ -93,6 +94,9 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('privacy-health', {
     inspectPrivacyHealth: async () => ({...privacyHealthClosed(), skip_selector: true})
   }), /privacy health/);
+  await assert.rejects(openClosedWebsiteSurface('leftover-website', {
+    inspectLeftoverWebsite: async () => ({...leftoverWebsiteClosed(), checkout_executed: true})
+  }), /leftover website APIs after 0176/);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -150,6 +154,98 @@ test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse 
   assert.equal(WEBSITE_SURFACE_PATHS.privacyAccessibility, '/api/app/privacy/accessibility');
   assert.equal(WEBSITE_SURFACE_PATHS.opsHealthRollback, '/api/app/ops-health/rollback-smoke');
   assert.equal(WEBSITE_SURFACE_PATHS.memberOrders, '/api/app/orders');
+});
+
+test('local leftover /api/app and /api/admin routes after 0176 refuse before fetch', async () => {
+  const leftover = [
+    WEBSITE_SURFACE_PATHS.websiteOffertorySavedParishes,
+    WEBSITE_SURFACE_PATHS.websiteOffertoryHomeParish,
+    WEBSITE_SURFACE_PATHS.websiteOffertoryPastoral,
+    WEBSITE_SURFACE_PATHS.websiteRosaryAccount,
+    WEBSITE_SURFACE_PATHS.websiteRosarySessions,
+    WEBSITE_SURFACE_PATHS.websiteParishCategories,
+    WEBSITE_SURFACE_PATHS.websiteParishRequests,
+    WEBSITE_SURFACE_PATHS.websiteMyworksProfile,
+    WEBSITE_SURFACE_PATHS.websiteMyworksRequests,
+    WEBSITE_SURFACE_PATHS.websiteMyworksVolunteer,
+    WEBSITE_SURFACE_PATHS.appCatalog,
+    WEBSITE_SURFACE_PATHS.appCatalogItem,
+    WEBSITE_SURFACE_PATHS.appSession,
+    WEBSITE_SURFACE_PATHS.appHome,
+    WEBSITE_SURFACE_PATHS.appBootstrap,
+    WEBSITE_SURFACE_PATHS.appCheckouts,
+    WEBSITE_SURFACE_PATHS.appCartLines,
+    WEBSITE_SURFACE_PATHS.appCartQuote,
+    WEBSITE_SURFACE_PATHS.appCartSwitch,
+    WEBSITE_SURFACE_PATHS.contractorApplications,
+    WEBSITE_SURFACE_PATHS.contractorStorefronts,
+    WEBSITE_SURFACE_PATHS.adminOffertoryParishes,
+    WEBSITE_SURFACE_PATHS.adminOffertoryRefunds,
+    WEBSITE_SURFACE_PATHS.adminArtisanAssignments,
+    WEBSITE_SURFACE_PATHS.hebrewCatalogPreview,
+    WEBSITE_SURFACE_PATHS.catholicCatalogPreview
+  ];
+  const {client, fetched} = adapter();
+  assert.equal(leftoverWebsiteClosed().checkout_executed, false);
+  assert.equal(leftoverWebsiteClosed().hebrew_goods_invented, false);
+  const opened = await openClosedWebsiteSurface('leftover-website', client);
+  assert.equal(opened.empty, true);
+  assert.equal(opened.route, 'leftover-website');
+  await assert.rejects(client.refuseWebsiteOffertory(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteOffertoryHome(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteOffertoryPastoral(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteRosary(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteRosarySessions(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteParish(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteParishRequests(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteMyworks(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteMyworksRequests(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteMyworksVolunteer(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCatalog(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCatalogItem(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSession(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteHome(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteBootstrap(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCheckouts(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCartLines(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCartQuote(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCartSwitch(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteContractor(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteContractorStorefronts(), /0158-0176/);
+  await assert.rejects(client.refuseAdminOffertory(), /0158-0176/);
+  await assert.rejects(client.refuseAdminOffertoryRefunds(), /0158-0176/);
+  await assert.rejects(client.refuseAdminArtisanAssignments(), /0158-0176/);
+  await assert.rejects(client.refuseHebrewCatalogPreview(), /0158-0176/);
+  await assert.rejects(client.refuseCatholicCatalogPreview(), /0158-0176/);
+  assert.equal(fetched(), 0);
+  assert.deepEqual(leftover, [
+    '/api/app/offertory/saved-parishes',
+    '/api/app/offertory/home-parish',
+    '/api/app/offertory/pastoral-requests',
+    '/api/app/rosary/account',
+    '/api/app/rosary/prayer-sessions',
+    '/api/app/parish-assistance/categories',
+    '/api/app/parish-assistance/requests',
+    '/api/app/myworks/profile',
+    '/api/app/myworks/requests',
+    '/api/app/myworks/volunteer-signups',
+    '/api/app/catalog',
+    '/api/app/catalog/item',
+    '/api/app/session',
+    '/api/app/home',
+    '/api/app/bootstrap',
+    '/api/app/checkouts',
+    '/api/app/cart/lines',
+    '/api/app/cart/quote',
+    '/api/app/cart/switch',
+    '/api/app/contractor/applications',
+    '/api/app/contractor/storefronts',
+    '/api/admin/offertory/parishes',
+    '/api/admin/offertory/refunds',
+    '/api/admin/artisans/assignments',
+    '/api/admin/storefronts/hebrew-jewish/catalog-preview',
+    '/api/admin/storefronts/catholic-christian/catalog-preview'
+  ]);
 });
 
 test('origin leftover /api/app and /api/admin routes after 0176 refuse before fetch', async () => {

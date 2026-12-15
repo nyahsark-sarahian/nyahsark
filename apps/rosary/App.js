@@ -109,6 +109,7 @@ export default function App() {
             <PrimaryButton label="Artisan recognitions" onPress={() => run(() => shell.openArtisanRecognition())} />
             <PrimaryButton label="Artisan portfolio" onPress={() => run(() => shell.openArtisanPortfolio())} />
             <PrimaryButton label="Website privacy and ops health" onPress={() => run(() => shell.openPrivacyHealth())} />
+            <PrimaryButton label="Leftover website APIs after 0176" onPress={() => run(() => shell.openLeftoverWebsite())} />
             <PrimaryButton label="English accessibility overlay" onPress={() => run(() => shell.openNativeAccessibility())} />
             <PrimaryButton label="Offline banner" onPress={() => run(() => shell.openNativeOffline())} />
             <PrimaryButton label="English copy overlay" onPress={() => run(() => shell.openNativeEnglish())} />

@@ -7,6 +7,7 @@ import {createParishAssistanceShell} from '../src/shell.mjs';
 import {
   artisanPortfolioClosed,
   artisanRecognitionClosed,
+  leftoverWebsiteClosed,
   privacyHealthClosed,
   technologyOfferingsClosed,
   websiteOrdersClosed
@@ -1463,7 +1464,8 @@ test('Parish assistance 0168-0176 website overlays show loading then empty', asy
     ['inspectTechnologyOfferings', 'openTechnologyOfferings', 'technology-offerings', technologyOfferingsClosed(), /Native 01, 02, 03, and 08 are not listed/],
     ['inspectArtisanRecognition', 'openArtisanRecognition', 'artisan-recognition', artisanRecognitionClosed(), /Artisan recognitions stay on the website Worker/],
     ['inspectArtisanPortfolio', 'openArtisanPortfolio', 'artisan-portfolio', artisanPortfolioClosed(), /Artisan portfolio stays on the website Worker/],
-    ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/]
+    ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/],
+    ['inspectLeftoverWebsite', 'openLeftoverWebsite', 'leftover-website', leftoverWebsiteClosed(), /Local website leftover \/api\/app and \/api\/admin after 0176/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();

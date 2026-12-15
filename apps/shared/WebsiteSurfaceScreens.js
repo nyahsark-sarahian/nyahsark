@@ -111,5 +111,24 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
       </>
     );
   }
+  if (view.route === 'leftover-website') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['leftover-website']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`checkout: ${String(Boolean(view.leftoverWebsite?.checkout_executed))} · charged: ${String(Boolean(view.leftoverWebsite?.live_payment_executed))} · hebrew goods: ${String(Boolean(view.leftoverWebsite?.hebrew_goods_invented))} · native listed: ${String(Boolean(view.leftoverWebsite?.native_apps_listed))}`}</Muted>
+        <PrimaryButton label="Refuse website Offertory API" onPress={() => run(() => shell.refuseWebsiteOffertory())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website Rosary API" onPress={() => run(() => shell.refuseWebsiteRosary())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website parish API" onPress={() => run(() => shell.refuseWebsiteParish())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website MyWorks API" onPress={() => run(() => shell.refuseWebsiteMyworks())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website catalog" onPress={() => run(() => shell.refuseWebsiteCatalog())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website checkouts" onPress={() => run(() => shell.refuseWebsiteCheckouts())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse website contractor" onPress={() => run(() => shell.refuseWebsiteContractor())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse admin Offertory" onPress={() => run(() => shell.refuseAdminOffertory())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Refuse Hebrew catalog preview" onPress={() => run(() => shell.refuseHebrewCatalogPreview())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
   return null;
 }

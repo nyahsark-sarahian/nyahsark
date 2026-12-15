@@ -152,6 +152,8 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(app, /openArtisanPortfolio/);
   assert.match(app, /Website privacy and ops health/);
   assert.match(app, /openPrivacyHealth/);
+  assert.match(app, /Leftover website APIs after 0176/);
+  assert.match(app, /openLeftoverWebsite/);
   assert.match(app, /English accessibility overlay/);
   assert.match(app, /openNativeAccessibility/);
   assert.match(app, /Offline banner/);
@@ -382,6 +384,12 @@ test('Offertory app source does not submit to stores or charge', () => {
   assert.match(surfaces, /refuseAdminArtisanPrivacyIncidents/);
   assert.match(surfaces, /Refuse website rollback smoke GET/);
   assert.match(surfaces, /refuseOpsHealthRollbackGet/);
+  assert.match(surfaces, /Refuse website Offertory API/);
+  assert.match(surfaces, /refuseWebsiteOffertory/);
+  assert.match(surfaces, /Refuse website checkouts/);
+  assert.match(surfaces, /refuseWebsiteCheckouts/);
+  assert.match(surfaces, /Refuse Hebrew catalog preview/);
+  assert.match(surfaces, /refuseHebrewCatalogPreview/);
   assert.match(surfaces, /Refuse website technology offerings/);
   assert.match(surfaces, /refuseTechnologyOfferings/);
   assert.match(surfaces, /Refuse artisan recognitions/);
@@ -491,6 +499,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(rosary, /openArtisanRecognition/);
   assert.match(rosary, /openArtisanPortfolio/);
   assert.match(rosary, /openPrivacyHealth/);
+  assert.match(rosary, /Leftover website APIs after 0176/);
+  assert.match(rosary, /openLeftoverWebsite/);
   assert.match(rosary, /English accessibility overlay/);
   assert.match(rosary, /openNativeAccessibility/);
   assert.match(rosary, /openNativeOffline/);
@@ -620,6 +630,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(myworks, /openArtisanRecognition/);
   assert.match(myworks, /openArtisanPortfolio/);
   assert.match(myworks, /openPrivacyHealth/);
+  assert.match(myworks, /Leftover website APIs after 0176/);
+  assert.match(myworks, /openLeftoverWebsite/);
   assert.match(myworks, /English accessibility overlay/);
   assert.match(myworks, /openNativeAccessibility/);
   assert.match(myworks, /openNativeOffline/);
@@ -745,6 +757,8 @@ test('Rosary, MyWorks, and Parish assistance screens use empty labels and stay o
   assert.match(parish, /openTechnologyOfferings/);
   assert.match(parish, /openArtisanRecognition/);
   assert.match(parish, /openArtisanPortfolio/);
+  assert.match(parish, /Leftover website APIs after 0176/);
+  assert.match(parish, /openLeftoverWebsite/);
   assert.match(parish, /openPrivacyHealth/);
   assert.match(parish, /English accessibility overlay/);
   assert.match(parish, /openNativeAccessibility/);

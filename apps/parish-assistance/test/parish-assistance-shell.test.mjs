@@ -8,8 +8,14 @@ import {
   artisanPortfolioClosed,
   artisanRecognitionClosed,
   leftoverWebsiteClosed,
+  ociaPlansClosed,
   privacyHealthClosed,
+  sacramentalRecordsClosed,
+  safeguardingClosed,
   technologyOfferingsClosed,
+  tribunalCasesClosed,
+  verifiedChecksClosed,
+  volunteerApplicationsClosed,
   websiteOrdersClosed
 } from '../../shared/website-surface-adapter.mjs';
 
@@ -1465,7 +1471,13 @@ test('Parish assistance 0168-0176 website overlays show loading then empty', asy
     ['inspectArtisanRecognition', 'openArtisanRecognition', 'artisan-recognition', artisanRecognitionClosed(), /Artisan recognitions stay on the website Worker/],
     ['inspectArtisanPortfolio', 'openArtisanPortfolio', 'artisan-portfolio', artisanPortfolioClosed(), /Artisan portfolio stays on the website Worker/],
     ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/],
-    ['inspectLeftoverWebsite', 'openLeftoverWebsite', 'leftover-website', leftoverWebsiteClosed(), /Local website leftover \/api\/app and \/api\/admin after 0176/]
+    ['inspectLeftoverWebsite', 'openLeftoverWebsite', 'leftover-website', leftoverWebsiteClosed(), /Local website leftover \/api\/app and \/api\/admin after 0176/],
+    ['inspectSafeguarding', 'openSafeguarding', 'website-safeguarding', safeguardingClosed(), /Safeguarding reports stay on the website Worker/],
+    ['inspectVolunteerApplications', 'openVolunteerApplications', 'website-volunteer', volunteerApplicationsClosed(), /Volunteer applications stay on the website Worker/],
+    ['inspectVerifiedChecks', 'openVerifiedChecks', 'website-verified', verifiedChecksClosed(), /Verified checks stay on the website Worker/],
+    ['inspectSacramentalRecords', 'openSacramentalRecords', 'website-sacramental', sacramentalRecordsClosed(), /Sacramental record requests stay on the website Worker/],
+    ['inspectTribunalCases', 'openTribunalCases', 'website-tribunal', tribunalCasesClosed(), /Tribunal cases stay on the website Worker/],
+    ['inspectOciaPlans', 'openOciaPlans', 'website-ocia', ociaPlansClosed(), /OCIA plans stay on the website Worker/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();
@@ -1479,4 +1491,110 @@ test('Parish assistance 0168-0176 website overlays show loading then empty', asy
     assert.equal(done.phase, 'empty');
     assert.match(done.emptyLabel, empty);
   }
+});
+
+test('Parish assistance dedicated inspects stay empty until a closed row is chosen', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async routingQueue() {
+      return {
+        items: [{
+          assignment_id: 'assign-aaaaaaaa',
+          intake_request_id: 'request-aaaaaaaa',
+          assignment_status: 'PROPOSED',
+          summary_preview: 'Human proposal',
+          sensitive_narrative_exposed: false,
+          automatic_assignment: false,
+          live_email: false
+        }],
+        automatic_assignment: false,
+        live_routing_enabled: false,
+        sensitive_narrative_exposed: false,
+        live_email: false
+      };
+    },
+    async getAdminSchedule() {
+      return {
+        availability: [{slot_id: 'slot-aaaaaaaa', starts_at: '09:00', book: false, full_notes: false, live_email: false}],
+        conflicts: [],
+        bookings: [],
+        full_notes: false,
+        book: false,
+        live_email: false,
+        module_admin_grant: false
+      };
+    },
+    async getAdminConfig() {
+      return {
+        category_versions: [{version_id: 'ver-aaaaaaaa', label: 'Sandbox', production_active: false, module_admin_grant: false, live_email: false}],
+        role_eligibility: [],
+        production_active: false,
+        module_admin_grant: false,
+        live_email: false
+      };
+    }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const blank = shell.openRoutingItem('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'routing-item');
+  const emptyInspect = await blank;
+  assert.equal(emptyInspect.phase, 'empty');
+  assert.equal(emptyInspect.selectedRoutingItem, null);
+  await shell.openRoutingQueue();
+  const row = await shell.openRoutingItem('assign-aaaaaaaa');
+  assert.equal(row.route, 'routing-item');
+  assert.equal(row.phase, 'success');
+  assert.equal(row.selectedRoutingItem.automatic_assignment, false);
+  assert.equal(row.selectedRoutingItem.sensitive_narrative_exposed, false);
+  const missingSlot = await shell.openScheduleSlot('');
+  assert.equal(missingSlot.phase, 'empty');
+  assert.match(missingSlot.emptyLabel, /scheduler slot first/i);
+  await shell.openAdminSchedule();
+  const slot = await shell.openScheduleSlot('slot-aaaaaaaa');
+  assert.equal(slot.route, 'schedule-slot');
+  assert.equal(slot.phase, 'success');
+  assert.equal(slot.selectedScheduleSlot.full_notes, false);
+  assert.equal(slot.selectedScheduleSlot.book, false);
+  const missingBooking = await shell.openScheduleBooking('booking-missing');
+  assert.equal(missingBooking.phase, 'empty');
+  assert.match(missingBooking.emptyLabel, /scheduler booking first/i);
+  await shell.openAdminConfig();
+  const version = await shell.openCategoryVersion('ver-aaaaaaaa');
+  assert.equal(version.route, 'category-version');
+  assert.equal(version.phase, 'success');
+  assert.equal(version.selectedCategoryVersion.production_active, false);
+  const missingRole = await shell.openRoleEligibility('');
+  assert.equal(missingRole.phase, 'empty');
+  assert.match(missingRole.emptyLabel, /role eligibility row first/i);
+});
+
+test('Parish assistance routing inspect refuses an exposed narrative', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async listCategories() { return {items: [{category_id: 'parish-cat-aaaaaaaa', display_name: 'Homebound'}]}; },
+    async routingQueue() {
+      return {
+        items: [{
+          assignment_id: 'assign-bbbbbbbb',
+          assignment_status: 'PROPOSED',
+          summary_preview: 'Hidden',
+          sensitive_narrative_exposed: true
+        }],
+        automatic_assignment: false,
+        live_routing_enabled: false,
+        sensitive_narrative_exposed: false,
+        live_email: false
+      };
+    }
+  };
+  const shell = createParishAssistanceShell({session, client});
+  await shell.signIn();
+  const refused = await shell.openRoutingQueue();
+  assert.equal(refused.phase, 'error');
+  assert.match(refused.error, /live routing/i);
 });

@@ -111,12 +111,84 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
       </>
     );
   }
+  if (view.route === 'website-safeguarding') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-safeguarding']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`report sent: ${String(Boolean(view.safeguarding?.report_sent))} · live report: ${String(Boolean(view.safeguarding?.live_report))} · dispatch: ${String(Boolean(view.safeguarding?.dispatch))} · live email: ${String(Boolean(view.safeguarding?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website safeguarding" onPress={() => run(() => shell.refuseWebsiteSafeguarding())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'website-volunteer') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-volunteer']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`dispatched: ${String(Boolean(view.volunteerApplications?.volunteer_dispatched))} · dispatch: ${String(Boolean(view.volunteerApplications?.dispatch))} · live email: ${String(Boolean(view.volunteerApplications?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website volunteer" onPress={() => run(() => shell.refuseWebsiteVolunteer())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'website-verified') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-verified']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`kyc: ${String(Boolean(view.verifiedChecks?.kyc_executed))} · live identity: ${String(Boolean(view.verifiedChecks?.live_identity))} · live email: ${String(Boolean(view.verifiedChecks?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website verified checks" onPress={() => run(() => shell.refuseWebsiteVerified())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'website-sacramental') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-sacramental']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`record released: ${String(Boolean(view.sacramentalRecords?.record_released))} · live email: ${String(Boolean(view.sacramentalRecords?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website sacramental records" onPress={() => run(() => shell.refuseWebsiteSacramental())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'website-tribunal') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-tribunal']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`filing sent: ${String(Boolean(view.tribunalCases?.filing_sent))} · live email: ${String(Boolean(view.tribunalCases?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website tribunal" onPress={() => run(() => shell.refuseWebsiteTribunal())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'website-ocia') {
+    return (
+      <>
+        <Body>{WEBSITE_SURFACE_EMPTY['website-ocia']}</Body>
+        <Muted>{view.status}</Muted>
+        <Muted>{`inquiry sent: ${String(Boolean(view.ociaPlans?.inquiry_sent))} · live email: ${String(Boolean(view.ociaPlans?.live_email))}`}</Muted>
+        <PrimaryButton label="Refuse website OCIA" onPress={() => run(() => shell.refuseWebsiteOcia())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Leftover website APIs" onPress={() => run(() => shell.openLeftoverWebsite())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
   if (view.route === 'leftover-website') {
     return (
       <>
         <Body>{WEBSITE_SURFACE_EMPTY['leftover-website']}</Body>
         <Muted>{view.status}</Muted>
-        <Muted>{`checkout: ${String(Boolean(view.leftoverWebsite?.checkout_executed))} · charged: ${String(Boolean(view.leftoverWebsite?.live_payment_executed))} · hebrew goods: ${String(Boolean(view.leftoverWebsite?.hebrew_goods_invented))} · native listed: ${String(Boolean(view.leftoverWebsite?.native_apps_listed))}`}</Muted>
+        <Muted>{`checkout: ${String(Boolean(view.leftoverWebsite?.checkout_executed))} · charged: ${String(Boolean(view.leftoverWebsite?.live_payment_executed))} · hebrew goods: ${String(Boolean(view.leftoverWebsite?.hebrew_goods_invented))} · native listed: ${String(Boolean(view.leftoverWebsite?.native_apps_listed))} · safeguarding sent: ${String(Boolean(view.leftoverWebsite?.safeguarding_sent))} · volunteer dispatched: ${String(Boolean(view.leftoverWebsite?.volunteer_dispatched))}`}</Muted>
         <PrimaryButton label="Refuse website Offertory API" onPress={() => run(() => shell.refuseWebsiteOffertory())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse website Rosary API" onPress={() => run(() => shell.refuseWebsiteRosary())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse website parish API" onPress={() => run(() => shell.refuseWebsiteParish())} disabled={view.phase === 'loading'} />
@@ -126,6 +198,12 @@ export function WebsiteSurfaceScreens({view, run, shell, backLabel, onBack}) {
         <PrimaryButton label="Refuse website contractor" onPress={() => run(() => shell.refuseWebsiteContractor())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse admin Offertory" onPress={() => run(() => shell.refuseAdminOffertory())} disabled={view.phase === 'loading'} />
         <PrimaryButton label="Refuse Hebrew catalog preview" onPress={() => run(() => shell.refuseHebrewCatalogPreview())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect safeguarding" onPress={() => run(() => shell.openSafeguarding())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect volunteer applications" onPress={() => run(() => shell.openVolunteerApplications())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect verified checks" onPress={() => run(() => shell.openVerifiedChecks())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect sacramental records" onPress={() => run(() => shell.openSacramentalRecords())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect tribunal cases" onPress={() => run(() => shell.openTribunalCases())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label="Inspect OCIA plans" onPress={() => run(() => shell.openOciaPlans())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

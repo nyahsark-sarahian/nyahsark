@@ -10,9 +10,15 @@ import {
   cartControlsClosed,
   familyMediaClosed,
   leftoverWebsiteClosed,
+  ociaPlansClosed,
   openClosedWebsiteSurface,
   privacyHealthClosed,
+  sacramentalRecordsClosed,
+  safeguardingClosed,
   technologyOfferingsClosed,
+  tribunalCasesClosed,
+  verifiedChecksClosed,
+  volunteerApplicationsClosed,
   websiteOrdersClosed
 } from '../website-surface-adapter.mjs';
 
@@ -97,6 +103,24 @@ test('closed website surfaces refuse live flags without a Worker call', async ()
   await assert.rejects(openClosedWebsiteSurface('leftover-website', {
     inspectLeftoverWebsite: async () => ({...leftoverWebsiteClosed(), checkout_executed: true})
   }), /leftover website APIs after 0176/);
+  await assert.rejects(openClosedWebsiteSurface('website-safeguarding', {
+    inspectSafeguarding: async () => ({...safeguardingClosed(), report_sent: true})
+  }), /website safeguarding/);
+  await assert.rejects(openClosedWebsiteSurface('website-volunteer', {
+    inspectVolunteerApplications: async () => ({...volunteerApplicationsClosed(), volunteer_dispatched: true})
+  }), /website volunteer dispatch/);
+  await assert.rejects(openClosedWebsiteSurface('website-verified', {
+    inspectVerifiedChecks: async () => ({...verifiedChecksClosed(), kyc_executed: true})
+  }), /website verified checks/);
+  await assert.rejects(openClosedWebsiteSurface('website-sacramental', {
+    inspectSacramentalRecords: async () => ({...sacramentalRecordsClosed(), record_released: true})
+  }), /website sacramental records/);
+  await assert.rejects(openClosedWebsiteSurface('website-tribunal', {
+    inspectTribunalCases: async () => ({...tribunalCasesClosed(), filing_sent: true})
+  }), /website tribunal cases/);
+  await assert.rejects(openClosedWebsiteSurface('website-ocia', {
+    inspectOciaPlans: async () => ({...ociaPlansClosed(), inquiry_sent: true})
+  }), /website OCIA plans/);
 });
 
 test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse before fetch', async () => {
@@ -150,6 +174,12 @@ test('0167-0176 and artisan recognition/portfolio inspect stay local and refuse 
   assert.equal(WEBSITE_SURFACE_PATHS.adminArtisanRecognitions, '/api/admin/artisans/recognitions');
   assert.equal(WEBSITE_SURFACE_PATHS.adminArtisanPortfolioItems, '/api/admin/artisans/portfolio-items');
   assert.equal(WEBSITE_SURFACE_PATHS.adminArtisanPrivacyIncidents, '/api/admin/artisans/privacy-incidents');
+  assert.equal(WEBSITE_SURFACE_PATHS.safeguardingReports, '/api/app/safeguarding/reports');
+  assert.equal(WEBSITE_SURFACE_PATHS.volunteerApplications, '/api/app/volunteer/applications');
+  assert.equal(WEBSITE_SURFACE_PATHS.verifiedChecks, '/api/app/verified/checks');
+  assert.equal(WEBSITE_SURFACE_PATHS.sacramentalRecords, '/api/app/sacramental-records/requests');
+  assert.equal(WEBSITE_SURFACE_PATHS.tribunalCases, '/api/app/tribunal/cases');
+  assert.equal(WEBSITE_SURFACE_PATHS.ociaPlans, '/api/app/ocia/plans');
   assert.equal(WEBSITE_SURFACE_PATHS.privacyPreferences, '/api/app/privacy/preferences');
   assert.equal(WEBSITE_SURFACE_PATHS.privacyAccessibility, '/api/app/privacy/accessibility');
   assert.equal(WEBSITE_SURFACE_PATHS.opsHealthRollback, '/api/app/ops-health/rollback-smoke');
@@ -217,6 +247,43 @@ test('local leftover /api/app and /api/admin routes after 0176 refuse before fet
   await assert.rejects(client.refuseAdminArtisanAssignments(), /0158-0176/);
   await assert.rejects(client.refuseHebrewCatalogPreview(), /0158-0176/);
   await assert.rejects(client.refuseCatholicCatalogPreview(), /0158-0176/);
+  const safeguarding = await client.inspectSafeguarding();
+  const volunteer = await client.inspectVolunteerApplications();
+  const verified = await client.inspectVerifiedChecks();
+  const sacramental = await client.inspectSacramentalRecords();
+  const tribunal = await client.inspectTribunalCases();
+  const ocia = await client.inspectOciaPlans();
+  assert.deepEqual(safeguarding, safeguardingClosed());
+  assert.equal(volunteer.volunteer_dispatched, false);
+  assert.equal(verified.kyc_executed, false);
+  assert.equal(sacramental.record_released, false);
+  assert.equal(tribunal.filing_sent, false);
+  assert.equal(ocia.inquiry_sent, false);
+  const openedSafeguarding = await openClosedWebsiteSurface('website-safeguarding', client);
+  assert.equal(openedSafeguarding.empty, true);
+  assert.equal(openedSafeguarding.route, 'website-safeguarding');
+  await assert.rejects(client.refuseWebsiteSafeguarding(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVolunteer(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteVerified(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSacramental(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSacramentalScheduling(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFactChecker(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteEthics(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteTribunal(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteOcia(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAssistanceTriage(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteDisability(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteSupportToolkit(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCatholicCharities(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteCyberCoach(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteAccessibilityParish(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanBenefits(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteArtisanSupport(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyCalendar(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyReunions(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteFamilyBallots(), /0158-0176/);
+  await assert.rejects(client.refuseWebsiteMembers(), /0158-0176/);
+  await assert.rejects(client.refuseWebsitePasswordChange(), /0158-0176/);
   assert.equal(fetched(), 0);
   assert.deepEqual(leftover, [
     '/api/app/offertory/saved-parishes',

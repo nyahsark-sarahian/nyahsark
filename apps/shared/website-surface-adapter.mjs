@@ -67,7 +67,29 @@ export const WEBSITE_SURFACE_PATHS = Object.freeze({
   adminOffertoryRefunds: '/api/admin/offertory/refunds',
   adminArtisanAssignments: '/api/admin/artisans/assignments',
   hebrewCatalogPreview: '/api/admin/storefronts/hebrew-jewish/catalog-preview',
-  catholicCatalogPreview: '/api/admin/storefronts/catholic-christian/catalog-preview'
+  catholicCatalogPreview: '/api/admin/storefronts/catholic-christian/catalog-preview',
+  safeguardingReports: '/api/app/safeguarding/reports',
+  volunteerApplications: '/api/app/volunteer/applications',
+  verifiedChecks: '/api/app/verified/checks',
+  sacramentalRecords: '/api/app/sacramental-records/requests',
+  sacramentalScheduling: '/api/app/sacramental-scheduling/requests',
+  factCheckerClaims: '/api/app/fact-checker/claims',
+  ethicsProjects: '/api/app/ethics/projects',
+  tribunalCases: '/api/app/tribunal/cases',
+  ociaPlans: '/api/app/ocia/plans',
+  assistanceTriage: '/api/app/assistance-triage/requests',
+  disabilityAccommodation: '/api/app/disability-accommodation/requests',
+  supportToolkit: '/api/app/support-toolkit/requests',
+  catholicCharities: '/api/app/catholic-charities',
+  cyberCoachModules: '/api/app/cyber-coach/modules',
+  websiteAccessibilityParish: '/api/app/accessibility/parish',
+  artisanBenefits: '/api/app/artisan/benefits',
+  artisanSupportGrants: '/api/app/artisan/support-grants',
+  familyCalendar: '/api/app/family/calendar',
+  familyReunions: '/api/app/family/reunions',
+  familyBallots: '/api/app/family/ballots',
+  appMembers: '/api/app/members',
+  appPasswordChange: '/api/app/password-change'
 });
 
 export const WEBSITE_SURFACE_KEYS = Object.freeze({
@@ -79,7 +101,13 @@ export const WEBSITE_SURFACE_KEYS = Object.freeze({
   'artisan-recognition': 'artisanRecognition',
   'artisan-portfolio': 'artisanPortfolio',
   'privacy-health': 'privacyHealth',
-  'leftover-website': 'leftoverWebsite'
+  'leftover-website': 'leftoverWebsite',
+  'website-safeguarding': 'safeguarding',
+  'website-volunteer': 'volunteerApplications',
+  'website-verified': 'verifiedChecks',
+  'website-sacramental': 'sacramentalRecords',
+  'website-tribunal': 'tribunalCases',
+  'website-ocia': 'ociaPlans'
 });
 
 export function familyMediaClosed() {
@@ -183,6 +211,67 @@ export function leftoverWebsiteClosed() {
     checkout_executed: false,
     hebrew_goods_invented: false,
     native_apps_listed: false,
+    safeguarding_sent: false,
+    volunteer_dispatched: false,
+    live_report: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function safeguardingClosed() {
+  return {
+    items: [],
+    report_sent: false,
+    live_email: false,
+    live_report: false,
+    dispatch: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function volunteerApplicationsClosed() {
+  return {
+    items: [],
+    volunteer_dispatched: false,
+    live_email: false,
+    dispatch: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function verifiedChecksClosed() {
+  return {
+    items: [],
+    kyc_executed: false,
+    live_identity: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function sacramentalRecordsClosed() {
+  return {
+    items: [],
+    record_released: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function tribunalCasesClosed() {
+  return {
+    items: [],
+    filing_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local'
+  };
+}
+
+export function ociaPlansClosed() {
+  return {
+    items: [],
+    inquiry_sent: false,
+    live_email: false,
     website_slice: 'after-0176-local'
   };
 }
@@ -197,7 +286,13 @@ export function createWebsiteSurfaceState() {
     artisanRecognition: artisanRecognitionClosed(),
     artisanPortfolio: artisanPortfolioClosed(),
     privacyHealth: privacyHealthClosed(),
-    leftoverWebsite: leftoverWebsiteClosed()
+    leftoverWebsite: leftoverWebsiteClosed(),
+    safeguarding: safeguardingClosed(),
+    volunteerApplications: volunteerApplicationsClosed(),
+    verifiedChecks: verifiedChecksClosed(),
+    sacramentalRecords: sacramentalRecordsClosed(),
+    tribunalCases: tribunalCasesClosed(),
+    ociaPlans: ociaPlansClosed()
   };
 }
 
@@ -210,7 +305,13 @@ export const WEBSITE_SURFACE_EMPTY = Object.freeze({
   'artisan-recognition': 'Artisan recognitions stay on the website Worker. Ranking stays off. No live email.',
   'artisan-portfolio': 'Artisan portfolio stays on the website Worker. No file bytes. No live storage.',
   'privacy-health': 'Website privacy and ops-health stay on the Worker. Marketing stays off. Dual entry is never skipped.',
-  'leftover-website': 'Local website leftover /api/app and /api/admin after 0176 stay on the Worker. Native stays on /api/offertory, /api/rosary, /api/myworks, and /api/parish-assistance. No live checkout. No Hebrew catalog preview.'
+  'leftover-website': 'Local website leftover /api/app and /api/admin after 0176 stay on the Worker. Native stays on /api/offertory, /api/rosary, /api/myworks, and /api/parish-assistance. No live checkout. No Hebrew catalog preview.',
+  'website-safeguarding': 'Safeguarding reports stay on the website Worker. No report is sent. No live email.',
+  'website-volunteer': 'Volunteer applications stay on the website Worker. Nothing is dispatched.',
+  'website-verified': 'Verified checks stay on the website Worker. No live identity check. No KYC.',
+  'website-sacramental': 'Sacramental record requests stay on the website Worker. No record is released.',
+  'website-tribunal': 'Tribunal cases stay on the website Worker. No live filing. No live email.',
+  'website-ocia': 'OCIA plans stay on the website Worker. No inquiry is sent. No live email.'
 });
 
 export function applyWebsiteSurfaceOpened(opened, state) {
@@ -284,10 +385,52 @@ export async function openClosedWebsiteSurface(kind, client) {
   }
   if (kind === 'leftover-website') {
     const payload = await client.inspectLeftoverWebsite();
-    if (payload.live_payment_executed || payload.live_email || payload.live_refund || payload.checkout_executed || payload.hebrew_goods_invented || payload.native_apps_listed) {
+    if (payload.live_payment_executed || payload.live_email || payload.live_refund || payload.checkout_executed || payload.hebrew_goods_invented || payload.native_apps_listed || payload.safeguarding_sent || payload.volunteer_dispatched || payload.live_report) {
       throw new Error('Native app refused leftover website APIs after 0176.');
     }
     return {route: 'leftover-website', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-safeguarding') {
+    const payload = await client.inspectSafeguarding();
+    if (payload.report_sent || payload.live_email || payload.live_report || payload.dispatch) {
+      throw new Error('Native app refused website safeguarding.');
+    }
+    return {route: 'website-safeguarding', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-volunteer') {
+    const payload = await client.inspectVolunteerApplications();
+    if (payload.volunteer_dispatched || payload.live_email || payload.dispatch) {
+      throw new Error('Native app refused website volunteer dispatch.');
+    }
+    return {route: 'website-volunteer', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-verified') {
+    const payload = await client.inspectVerifiedChecks();
+    if (payload.kyc_executed || payload.live_identity || payload.live_email) {
+      throw new Error('Native app refused website verified checks.');
+    }
+    return {route: 'website-verified', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-sacramental') {
+    const payload = await client.inspectSacramentalRecords();
+    if (payload.record_released || payload.live_email) {
+      throw new Error('Native app refused website sacramental records.');
+    }
+    return {route: 'website-sacramental', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-tribunal') {
+    const payload = await client.inspectTribunalCases();
+    if (payload.filing_sent || payload.live_email) {
+      throw new Error('Native app refused website tribunal cases.');
+    }
+    return {route: 'website-tribunal', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'website-ocia') {
+    const payload = await client.inspectOciaPlans();
+    if (payload.inquiry_sent || payload.live_email) {
+      throw new Error('Native app refused website OCIA plans.');
+    }
+    return {route: 'website-ocia', payload, empty: !(payload.items && payload.items.length)};
   }
   throw new Error('Website surface is unknown.');
 }
@@ -362,7 +505,19 @@ export function attachWebsiteSurfaceShell({run, client, apply}) {
     refuseWebsiteCheckouts() { return refuse('leftover-website', () => client.refuseWebsiteCheckouts()); },
     refuseWebsiteContractor() { return refuse('leftover-website', () => client.refuseWebsiteContractor()); },
     refuseAdminOffertory() { return refuse('leftover-website', () => client.refuseAdminOffertory()); },
-    refuseHebrewCatalogPreview() { return refuse('leftover-website', () => client.refuseHebrewCatalogPreview()); }
+    refuseHebrewCatalogPreview() { return refuse('leftover-website', () => client.refuseHebrewCatalogPreview()); },
+    openSafeguarding() { return open('website-safeguarding'); },
+    refuseWebsiteSafeguarding() { return refuse('website-safeguarding', () => client.refuseWebsiteSafeguarding()); },
+    openVolunteerApplications() { return open('website-volunteer'); },
+    refuseWebsiteVolunteer() { return refuse('website-volunteer', () => client.refuseWebsiteVolunteer()); },
+    openVerifiedChecks() { return open('website-verified'); },
+    refuseWebsiteVerified() { return refuse('website-verified', () => client.refuseWebsiteVerified()); },
+    openSacramentalRecords() { return open('website-sacramental'); },
+    refuseWebsiteSacramental() { return refuse('website-sacramental', () => client.refuseWebsiteSacramental()); },
+    openTribunalCases() { return open('website-tribunal'); },
+    refuseWebsiteTribunal() { return refuse('website-tribunal', () => client.refuseWebsiteTribunal()); },
+    openOciaPlans() { return open('website-ocia'); },
+    refuseWebsiteOcia() { return refuse('website-ocia', () => client.refuseWebsiteOcia()); }
   };
 }
 
@@ -516,6 +671,34 @@ export function attachWebsiteSurfaceAdapter(json) {
     },
     refuseAdminArtisanAssignments() { return refuseGet(json, WEBSITE_SURFACE_PATHS.adminArtisanAssignments); },
     refuseHebrewCatalogPreview() { return refuseGet(json, WEBSITE_SURFACE_PATHS.hebrewCatalogPreview); },
-    refuseCatholicCatalogPreview() { return refuseGet(json, WEBSITE_SURFACE_PATHS.catholicCatalogPreview); }
+    refuseCatholicCatalogPreview() { return refuseGet(json, WEBSITE_SURFACE_PATHS.catholicCatalogPreview); },
+    inspectSafeguarding() { return Promise.resolve(safeguardingClosed()); },
+    inspectVolunteerApplications() { return Promise.resolve(volunteerApplicationsClosed()); },
+    inspectVerifiedChecks() { return Promise.resolve(verifiedChecksClosed()); },
+    inspectSacramentalRecords() { return Promise.resolve(sacramentalRecordsClosed()); },
+    inspectTribunalCases() { return Promise.resolve(tribunalCasesClosed()); },
+    inspectOciaPlans() { return Promise.resolve(ociaPlansClosed()); },
+    refuseWebsiteSafeguarding() { return refuseGet(json, WEBSITE_SURFACE_PATHS.safeguardingReports); },
+    refuseWebsiteVolunteer() { return refuseGet(json, WEBSITE_SURFACE_PATHS.volunteerApplications); },
+    refuseWebsiteVerified() { return refuseGet(json, WEBSITE_SURFACE_PATHS.verifiedChecks); },
+    refuseWebsiteSacramental() { return refuseGet(json, WEBSITE_SURFACE_PATHS.sacramentalRecords); },
+    refuseWebsiteSacramentalScheduling() { return refuseGet(json, WEBSITE_SURFACE_PATHS.sacramentalScheduling); },
+    refuseWebsiteFactChecker() { return refuseGet(json, WEBSITE_SURFACE_PATHS.factCheckerClaims); },
+    refuseWebsiteEthics() { return refuseGet(json, WEBSITE_SURFACE_PATHS.ethicsProjects); },
+    refuseWebsiteTribunal() { return refuseGet(json, WEBSITE_SURFACE_PATHS.tribunalCases); },
+    refuseWebsiteOcia() { return refuseGet(json, WEBSITE_SURFACE_PATHS.ociaPlans); },
+    refuseWebsiteAssistanceTriage() { return refuseGet(json, WEBSITE_SURFACE_PATHS.assistanceTriage); },
+    refuseWebsiteDisability() { return refuseGet(json, WEBSITE_SURFACE_PATHS.disabilityAccommodation); },
+    refuseWebsiteSupportToolkit() { return refuseGet(json, WEBSITE_SURFACE_PATHS.supportToolkit); },
+    refuseWebsiteCatholicCharities() { return refuseGet(json, WEBSITE_SURFACE_PATHS.catholicCharities); },
+    refuseWebsiteCyberCoach() { return refuseGet(json, WEBSITE_SURFACE_PATHS.cyberCoachModules); },
+    refuseWebsiteAccessibilityParish() { return refuseGet(json, WEBSITE_SURFACE_PATHS.websiteAccessibilityParish); },
+    refuseWebsiteArtisanBenefits() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanBenefits); },
+    refuseWebsiteArtisanSupport() { return refuseGet(json, WEBSITE_SURFACE_PATHS.artisanSupportGrants); },
+    refuseWebsiteFamilyCalendar() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyCalendar); },
+    refuseWebsiteFamilyReunions() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyReunions); },
+    refuseWebsiteFamilyBallots() { return refuseGet(json, WEBSITE_SURFACE_PATHS.familyBallots); },
+    refuseWebsiteMembers() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appMembers); },
+    refuseWebsitePasswordChange() { return refuseGet(json, WEBSITE_SURFACE_PATHS.appPasswordChange); }
   };
 }

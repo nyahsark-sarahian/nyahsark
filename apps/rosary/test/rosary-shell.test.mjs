@@ -8,8 +8,14 @@ import {
   artisanPortfolioClosed,
   artisanRecognitionClosed,
   leftoverWebsiteClosed,
+  ociaPlansClosed,
   privacyHealthClosed,
+  sacramentalRecordsClosed,
+  safeguardingClosed,
   technologyOfferingsClosed,
+  tribunalCasesClosed,
+  verifiedChecksClosed,
+  volunteerApplicationsClosed,
   websiteOrdersClosed
 } from '../../shared/website-surface-adapter.mjs';
 
@@ -1312,7 +1318,13 @@ test('Rosary 0168-0176 website overlays show loading then empty', async () => {
     ['inspectArtisanRecognition', 'openArtisanRecognition', 'artisan-recognition', artisanRecognitionClosed(), /Artisan recognitions stay on the website Worker/],
     ['inspectArtisanPortfolio', 'openArtisanPortfolio', 'artisan-portfolio', artisanPortfolioClosed(), /Artisan portfolio stays on the website Worker/],
     ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/],
-    ['inspectLeftoverWebsite', 'openLeftoverWebsite', 'leftover-website', leftoverWebsiteClosed(), /Local website leftover \/api\/app and \/api\/admin after 0176/]
+    ['inspectLeftoverWebsite', 'openLeftoverWebsite', 'leftover-website', leftoverWebsiteClosed(), /Local website leftover \/api\/app and \/api\/admin after 0176/],
+    ['inspectSafeguarding', 'openSafeguarding', 'website-safeguarding', safeguardingClosed(), /Safeguarding reports stay on the website Worker/],
+    ['inspectVolunteerApplications', 'openVolunteerApplications', 'website-volunteer', volunteerApplicationsClosed(), /Volunteer applications stay on the website Worker/],
+    ['inspectVerifiedChecks', 'openVerifiedChecks', 'website-verified', verifiedChecksClosed(), /Verified checks stay on the website Worker/],
+    ['inspectSacramentalRecords', 'openSacramentalRecords', 'website-sacramental', sacramentalRecordsClosed(), /Sacramental record requests stay on the website Worker/],
+    ['inspectTribunalCases', 'openTribunalCases', 'website-tribunal', tribunalCasesClosed(), /Tribunal cases stay on the website Worker/],
+    ['inspectOciaPlans', 'openOciaPlans', 'website-ocia', ociaPlansClosed(), /OCIA plans stay on the website Worker/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();
@@ -1326,6 +1338,43 @@ test('Rosary 0168-0176 website overlays show loading then empty', async () => {
     assert.equal(done.phase, 'empty');
     assert.match(done.emptyLabel, empty);
   }
+});
+
+test('Rosary admin rows have a dedicated fail-closed inspect', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    async getRosaryAdmin() {
+      return {
+        capabilities: [{capability_id: 'cap-aaaaaaaa', label: 'Lighting off', hardware: false, live_email: false, module_admin_grant: false}],
+        content: [],
+        audit: [],
+        module_admin_grant: false,
+        live_email: false,
+        hardware: false
+      };
+    }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const blank = shell.openAdminCapability('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-capability');
+  const emptyInspect = await blank;
+  assert.equal(emptyInspect.phase, 'empty');
+  assert.equal(emptyInspect.selectedAdminCapability, null);
+  await shell.openRosaryAdmin();
+  const row = await shell.openAdminCapability('cap-aaaaaaaa');
+  assert.equal(row.route, 'admin-capability');
+  assert.equal(row.phase, 'success');
+  assert.equal(row.selectedAdminCapability.hardware, false);
+  assert.equal(row.selectedAdminCapability.live_email, false);
+  const content = await shell.openAdminContent('');
+  assert.equal(content.phase, 'empty');
+  assert.match(content.emptyLabel, /content row first/i);
+  const audit = await shell.openAdminAudit('missing');
+  assert.equal(audit.phase, 'empty');
 });
 
 test('Rosary English accessibility and offline overlays show loading then empty', async () => {

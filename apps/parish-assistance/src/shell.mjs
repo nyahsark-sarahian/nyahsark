@@ -48,6 +48,12 @@ export function createParishAssistanceShell({session, client} = {}) {
   let preferences = null;
   let adminSchedule = null;
   let adminConfig = null;
+  let selectedRoutingItem = null;
+  let selectedScheduleSlot = null;
+  let selectedScheduleConflict = null;
+  let selectedScheduleBooking = null;
+  let selectedCategoryVersion = null;
+  let selectedRoleEligibility = null;
   let delegationRelationship = 'FAMILY';
   let delegationAuthority = 'DIRECT_PERMISSION';
   let websiteSurfaces = createWebsiteSurfaceState();
@@ -99,6 +105,12 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'category': return 'Choose an assistance category first.';
       case 'queue': return 'No open requests, proposed assignments, or accepted work.';
       case 'routing': return 'No fail-closed routing proposals yet.';
+      case 'routing-item': return 'Choose a routing proposal first.';
+      case 'schedule-slot': return 'Choose a scheduler slot first. Full notes stay hidden.';
+      case 'schedule-conflict': return 'Choose a scheduler conflict first. Full notes stay hidden.';
+      case 'schedule-booking': return 'Choose a scheduler booking first. Live booking stays refused.';
+      case 'category-version': return 'Choose a category version first. Production stays inactive.';
+      case 'role-eligibility': return 'Choose a role eligibility row first. Module admin stays ungranted.';
       case 'notices': return selected?.request_id ? 'No queued notices yet.' : 'Choose a request first.';
       case 'appointment': return 'Choose an appointment first.';
       case 'accessibility': return 'No accessibility fact is published yet.';
@@ -143,6 +155,12 @@ export function createParishAssistanceShell({session, client} = {}) {
     preferences = null;
     adminSchedule = null;
     adminConfig = null;
+    selectedRoutingItem = null;
+    selectedScheduleSlot = null;
+    selectedScheduleConflict = null;
+    selectedScheduleBooking = null;
+    selectedCategoryVersion = null;
+    selectedRoleEligibility = null;
     delegationRelationship = 'FAMILY';
     delegationAuthority = 'DIRECT_PERMISSION';
     websiteSurfaces = createWebsiteSurfaceState();
@@ -189,6 +207,12 @@ export function createParishAssistanceShell({session, client} = {}) {
       preferences,
       adminSchedule,
       adminConfig,
+      selectedRoutingItem,
+      selectedScheduleSlot,
+      selectedScheduleConflict,
+      selectedScheduleBooking,
+      selectedCategoryVersion,
+      selectedRoleEligibility,
       public_directory: false,
       delegationRelationship,
       delegationAuthority,
@@ -231,6 +255,28 @@ export function createParishAssistanceShell({session, client} = {}) {
       error = caught.message;
       return view();
     }
+  }
+
+  async function inspectLoaded({routeName, list, id, idKeys, assign, assertClosed, present, presentStatus, emptyStatus}) {
+    return run(async () => {
+      route = routeName;
+      await Promise.resolve();
+      const value = String(id || '').trim();
+      const keys = Array.isArray(idKeys) ? idKeys : [idKeys];
+      const found = value
+        ? (list || []).find((item) => keys.some((key) => item && String(item[key] || '') === value)) || null
+        : null;
+      if (!found) {
+        assign(null);
+        phase = 'empty';
+        status = emptyStatus;
+        return;
+      }
+      assertClosed(found);
+      assign(present(found));
+      phase = 'success';
+      status = presentStatus;
+    });
   }
 
   return {
@@ -432,8 +478,125 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live routing.');
         }
         if (!Array.isArray(routing.items)) routing.items = [];
+        if (routing.items.some((item) => item?.automatic_assignment || item?.live_routing_enabled || item?.sensitive_narrative_exposed || item?.live_email)) {
+          throw new Error('Parish assistance app refused live routing.');
+        }
         phase = routing.items.length ? 'success' : 'empty';
         status = 'Fail-closed routing queue. Automatic assignment stays off. Sensitive narrative stays hidden.';
+      });
+    },
+    async openRoutingItem(assignmentId) {
+      return inspectLoaded({
+        routeName: 'routing-item',
+        list: routing.items,
+        id: assignmentId,
+        idKeys: ['assignment_id', 'intake_request_id'],
+        assign(value) { selectedRoutingItem = value; },
+        assertClosed(item) {
+          if (item.automatic_assignment || item.live_routing_enabled || item.sensitive_narrative_exposed || item.live_email) {
+            throw new Error('Parish assistance app refused live routing.');
+          }
+        },
+        present(item) {
+          return {...item, automatic_assignment: false, sensitive_narrative_exposed: false, live_email: false};
+        },
+        presentStatus: 'Routing proposal. Automatic assignment stays off. Sensitive narrative stays hidden.',
+        emptyStatus: 'Choose a routing proposal first.'
+      });
+    },
+    async openScheduleSlot(slotId) {
+      return inspectLoaded({
+        routeName: 'schedule-slot',
+        list: adminSchedule?.availability,
+        id: slotId,
+        idKeys: ['slot_id'],
+        assign(value) { selectedScheduleSlot = value; },
+        assertClosed(item) {
+          if (item.book || item.full_notes || item.live_email || item.module_admin_grant) {
+            throw new Error('Parish assistance app refused live scheduler notes.');
+          }
+        },
+        present(item) {
+          return {...item, book: false, full_notes: false, live_email: false};
+        },
+        presentStatus: 'Scheduler slot. Full notes stay hidden. Live booking stays refused.',
+        emptyStatus: 'Choose a scheduler slot first. Full notes stay hidden.'
+      });
+    },
+    async openScheduleConflict(conflictId) {
+      return inspectLoaded({
+        routeName: 'schedule-conflict',
+        list: adminSchedule?.conflicts,
+        id: conflictId,
+        idKeys: ['conflict_id'],
+        assign(value) { selectedScheduleConflict = value; },
+        assertClosed(item) {
+          if (item.book || item.full_notes || item.live_email || item.module_admin_grant) {
+            throw new Error('Parish assistance app refused live scheduler notes.');
+          }
+        },
+        present(item) {
+          return {...item, book: false, full_notes: false, live_email: false};
+        },
+        presentStatus: 'Scheduler conflict. Full notes stay hidden. Live booking stays refused.',
+        emptyStatus: 'Choose a scheduler conflict first. Full notes stay hidden.'
+      });
+    },
+    async openScheduleBooking(bookingId) {
+      return inspectLoaded({
+        routeName: 'schedule-booking',
+        list: adminSchedule?.bookings,
+        id: bookingId,
+        idKeys: ['booking_id'],
+        assign(value) { selectedScheduleBooking = value; },
+        assertClosed(item) {
+          if (item.book || item.full_notes || item.live_email || item.module_admin_grant) {
+            throw new Error('Parish assistance app refused live scheduler notes.');
+          }
+        },
+        present(item) {
+          return {...item, book: false, full_notes: false, live_email: false};
+        },
+        presentStatus: 'Scheduler booking inspect. Live booking stays refused. Full notes stay hidden.',
+        emptyStatus: 'Choose a scheduler booking first. Live booking stays refused.'
+      });
+    },
+    async openCategoryVersion(versionId) {
+      return inspectLoaded({
+        routeName: 'category-version',
+        list: adminConfig?.category_versions,
+        id: versionId,
+        idKeys: ['version_id'],
+        assign(value) { selectedCategoryVersion = value; },
+        assertClosed(item) {
+          if (item.production_active || item.module_admin_grant || item.live_email) {
+            throw new Error('Parish assistance app refused a module-administrator grant.');
+          }
+        },
+        present(item) {
+          return {...item, production_active: false, module_admin_grant: false, live_email: false};
+        },
+        presentStatus: 'Category version. Production stays inactive. Module admin stays ungranted.',
+        emptyStatus: 'Choose a category version first. Production stays inactive.'
+      });
+    },
+    async openRoleEligibility(eligibilityId) {
+      return inspectLoaded({
+        routeName: 'role-eligibility',
+        list: adminConfig?.role_eligibility,
+        id: eligibilityId,
+        idKeys: ['eligibility_id'],
+        assign(value) { selectedRoleEligibility = value; },
+        assertClosed(item) {
+          if (item.production_active || item.module_admin_grant || item.live_email) {
+            throw new Error('Parish assistance app refused a module-administrator grant.');
+          }
+        },
+        present(item) {
+          return {...item, production_active: false, module_admin_grant: false, live_email: false};
+        },
+        presentStatus: 'Role eligibility. Module admin stays ungranted. Production stays inactive.',
+        emptyStatus: 'Choose a role eligibility row first. Module admin stays ungranted.'
       });
     },
     async refuseAdminRouting() {
@@ -483,7 +646,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           live_email: false,
           module_admin_grant: false
         };
-        const hasSlots = adminSchedule.availability.length || adminSchedule.conflicts.length;
+        const poisonedSlot = [...adminSchedule.availability, ...adminSchedule.conflicts, ...adminSchedule.bookings]
+          .some((item) => item?.book || item?.full_notes || item?.live_email || item?.module_admin_grant);
+        if (poisonedSlot) throw new Error('Parish assistance app refused live scheduler notes.');
+        const hasSlots = adminSchedule.availability.length || adminSchedule.conflicts.length || adminSchedule.bookings.length;
         phase = hasSlots ? 'success' : 'empty';
         status = 'Scheduler overlay. Full notes stay hidden. Live booking stays refused.';
       });
@@ -508,6 +674,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           module_admin_grant: false,
           live_email: false
         };
+        const poisonedVersion = [...adminConfig.category_versions, ...adminConfig.role_eligibility]
+          .some((item) => item?.production_active || item?.module_admin_grant || item?.live_email);
+        if (poisonedVersion) throw new Error('Parish assistance app refused a module-administrator grant.');
         const hasVersions = adminConfig.category_versions.length || adminConfig.role_eligibility.length;
         phase = hasVersions ? 'success' : 'empty';
         status = 'Category policy overlay. Production versions stay inactive. Module admin stays ungranted.';

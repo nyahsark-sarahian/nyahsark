@@ -8,8 +8,14 @@ import {
   artisanPortfolioClosed,
   artisanRecognitionClosed,
   leftoverWebsiteClosed,
+  ociaPlansClosed,
   privacyHealthClosed,
+  sacramentalRecordsClosed,
+  safeguardingClosed,
   technologyOfferingsClosed,
+  tribunalCasesClosed,
+  verifiedChecksClosed,
+  volunteerApplicationsClosed,
   websiteOrdersClosed
 } from '../../shared/website-surface-adapter.mjs';
 
@@ -1429,7 +1435,13 @@ test('MyWorks 0168-0176 website overlays show loading then empty', async () => {
     ['inspectArtisanRecognition', 'openArtisanRecognition', 'artisan-recognition', artisanRecognitionClosed(), /Artisan recognitions stay on the website Worker/],
     ['inspectArtisanPortfolio', 'openArtisanPortfolio', 'artisan-portfolio', artisanPortfolioClosed(), /Artisan portfolio stays on the website Worker/],
     ['inspectPrivacyHealth', 'openPrivacyHealth', 'privacy-health', privacyHealthClosed(), /Website privacy and ops-health stay on the Worker/],
-    ['inspectLeftoverWebsite', 'openLeftoverWebsite', 'leftover-website', leftoverWebsiteClosed(), /Local website leftover \/api\/app and \/api\/admin after 0176/]
+    ['inspectLeftoverWebsite', 'openLeftoverWebsite', 'leftover-website', leftoverWebsiteClosed(), /Local website leftover \/api\/app and \/api\/admin after 0176/],
+    ['inspectSafeguarding', 'openSafeguarding', 'website-safeguarding', safeguardingClosed(), /Safeguarding reports stay on the website Worker/],
+    ['inspectVolunteerApplications', 'openVolunteerApplications', 'website-volunteer', volunteerApplicationsClosed(), /Volunteer applications stay on the website Worker/],
+    ['inspectVerifiedChecks', 'openVerifiedChecks', 'website-verified', verifiedChecksClosed(), /Verified checks stay on the website Worker/],
+    ['inspectSacramentalRecords', 'openSacramentalRecords', 'website-sacramental', sacramentalRecordsClosed(), /Sacramental record requests stay on the website Worker/],
+    ['inspectTribunalCases', 'openTribunalCases', 'website-tribunal', tribunalCasesClosed(), /Tribunal cases stay on the website Worker/],
+    ['inspectOciaPlans', 'openOciaPlans', 'website-ocia', ociaPlansClosed(), /OCIA plans stay on the website Worker/]
   ];
   for (const [inspect, open, route, payload, empty] of cases) {
     const pending = deferred();
@@ -1443,4 +1455,44 @@ test('MyWorks 0168-0176 website overlays show loading then empty', async () => {
     assert.equal(done.phase, 'empty');
     assert.match(done.emptyLabel, empty);
   }
+});
+
+test('MyWorks admin rows have a dedicated fail-closed inspect', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  const client = {
+    async createProfile() { return {display_name: 'Pat', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false}; },
+    async getMyworksAdmin() {
+      return {
+        verification: [{verification_id: 'ver-aaaaaaaa', label: 'Parish check', dispatch: false, live_email: false, module_admin_grant: false}],
+        duty: [],
+        routing: [],
+        review: [],
+        module_admin_grant: false,
+        dispatch: false,
+        live_email: false
+      };
+    }
+  };
+  const shell = createMyWorksShell({session, client});
+  await shell.signIn();
+  const blank = shell.openAdminVerification('');
+  assert.equal(shell.getView().phase, 'loading');
+  assert.equal(shell.getView().route, 'admin-verification');
+  const emptyInspect = await blank;
+  assert.equal(emptyInspect.phase, 'empty');
+  assert.equal(emptyInspect.selectedAdminVerification, null);
+  await shell.openMyworksAdmin();
+  const row = await shell.openAdminVerification('ver-aaaaaaaa');
+  assert.equal(row.route, 'admin-verification');
+  assert.equal(row.phase, 'success');
+  assert.equal(row.selectedAdminVerification.dispatch, false);
+  assert.equal(row.selectedAdminVerification.live_email, false);
+  const duty = await shell.openAdminDuty('');
+  assert.equal(duty.phase, 'empty');
+  assert.match(duty.emptyLabel, /duty row first/i);
+  const routing = await shell.openAdminMyworksRouting('missing');
+  assert.equal(routing.phase, 'empty');
+  const review = await shell.openAdminReview('');
+  assert.equal(review.phase, 'empty');
 });

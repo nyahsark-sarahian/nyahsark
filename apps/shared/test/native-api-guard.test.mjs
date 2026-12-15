@@ -100,7 +100,29 @@ const refused = [
   '/api/admin/offertory/refunds',
   '/api/admin/artisans/assignments',
   '/api/admin/storefronts/hebrew-jewish/catalog-preview',
-  '/api/admin/storefronts/catholic-christian/catalog-preview'
+  '/api/admin/storefronts/catholic-christian/catalog-preview',
+  '/api/app/safeguarding/reports',
+  '/api/app/volunteer/applications',
+  '/api/app/verified/checks',
+  '/api/app/sacramental-records/requests',
+  '/api/app/sacramental-scheduling/requests',
+  '/api/app/fact-checker/claims',
+  '/api/app/ethics/projects',
+  '/api/app/tribunal/cases',
+  '/api/app/ocia/plans',
+  '/api/app/assistance-triage/requests',
+  '/api/app/disability-accommodation/requests',
+  '/api/app/support-toolkit/requests',
+  '/api/app/catholic-charities',
+  '/api/app/cyber-coach/modules',
+  '/api/app/accessibility/parish',
+  '/api/app/artisan/benefits',
+  '/api/app/artisan/support-grants',
+  '/api/app/family/calendar',
+  '/api/app/family/reunions',
+  '/api/app/family/ballots',
+  '/api/app/members',
+  '/api/app/password-change'
 ];
 
 test('native API guard allows the four app prefixes and refuses 0158-0176 website paths', () => {
@@ -155,6 +177,14 @@ test('JSON client never fetches refused website Worker paths', async () => {
   await assert.rejects(client.json('/api/admin/offertory/parishes'), /0158-0176/);
   await assert.rejects(client.json('/api/admin/offertory/refunds', {method: 'POST'}), /0158-0176/);
   await assert.rejects(client.json('/api/admin/storefronts/hebrew-jewish/catalog-preview'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/safeguarding/reports'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/volunteer/applications'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/verified/checks'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/sacramental-records/requests'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/tribunal/cases'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/ocia/plans'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/members'), /0158-0176/);
+  await assert.rejects(client.json('/api/app/password-change'), /0158-0176/);
   assert.equal(fetched, false);
 });
 

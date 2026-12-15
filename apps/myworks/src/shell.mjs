@@ -80,6 +80,10 @@ export function createMyWorksShell({
   let selectedEvent = null;
   let settings = null;
   let adminMyworks = null;
+  let selectedAdminVerification = null;
+  let selectedAdminDuty = null;
+  let selectedAdminRouting = null;
+  let selectedAdminReview = null;
   let charityIntents = [];
   let selectedCharity = null;
   let questionText = '';
@@ -143,6 +147,10 @@ export function createMyWorksShell({
       case 'archives': return 'No consented archive copy yet.';
       case 'archive': return 'Archive a published testimony first.';
       case 'admin-myworks': return 'MyWorks admin requires a separate grant. Verification, duty, and routing stay human.';
+      case 'admin-verification': return 'Choose a verification row first. Dispatch stays refused.';
+      case 'admin-duty': return 'Choose a duty row first. Dispatch stays refused.';
+      case 'admin-myworks-routing': return 'Choose an admin routing row first. Dispatch stays refused.';
+      case 'admin-review': return 'Choose a review row first. Dispatch stays refused.';
       default: return WEBSITE_SURFACE_EMPTY[route] || NATIVE_UX_EMPTY[route] || 'Nothing to show yet.';
     }
   }
@@ -175,6 +183,10 @@ export function createMyWorksShell({
     selectedEvent = null;
     settings = null;
     adminMyworks = null;
+    selectedAdminVerification = null;
+    selectedAdminDuty = null;
+    selectedAdminRouting = null;
+    selectedAdminReview = null;
     charityIntents = [];
     selectedCharity = null;
     questionText = '';
@@ -238,6 +250,10 @@ export function createMyWorksShell({
       selectedEvent,
       settings,
       adminMyworks,
+      selectedAdminVerification,
+      selectedAdminDuty,
+      selectedAdminRouting,
+      selectedAdminReview,
       charityIntents,
       selectedCharity,
       questionText,
@@ -313,6 +329,31 @@ export function createMyWorksShell({
     error = null;
     status = checked.message;
     return false;
+  }
+
+  async function inspectAdminRow({routeName, listName, idKey, id, assign, emptyStatus, presentStatus}) {
+    return run(async () => {
+      route = routeName;
+      await Promise.resolve();
+      const value = String(id || '').trim();
+      const list = adminMyworks?.[listName] || [];
+      const found = value
+        ? list.find((item) => item && String(item[idKey] || '') === value) || null
+        : null;
+      if (!found) {
+        assign(null);
+        phase = 'empty';
+        status = emptyStatus;
+        return;
+      }
+      if (found.dispatch || found.live_email || found.module_admin_grant) {
+        assign(null);
+        throw new Error('MyWorks app refused a module-administrator grant.');
+      }
+      assign({...found, dispatch: false, live_email: false, module_admin_grant: false});
+      phase = 'success';
+      status = presentStatus;
+    });
   }
 
   return {
@@ -1575,12 +1616,60 @@ export function createMyWorksShell({
           dispatch: false,
           live_email: false
         };
+        const poisoned = ['verification', 'duty', 'routing', 'review'].some((key) => (
+          adminMyworks[key].some((item) => item?.dispatch || item?.live_email || item?.module_admin_grant)
+        ));
+        if (poisoned) throw new Error('MyWorks app refused a module-administrator grant.');
         const hasWork = adminMyworks.verification.length
           || adminMyworks.duty.length
           || adminMyworks.routing.length
           || adminMyworks.review.length;
         phase = hasWork ? 'success' : 'empty';
         status = 'MyWorks admin overlay. Verification, duty, and routing stay human. Dispatch stays refused.';
+      });
+    },
+    async openAdminVerification(rowId) {
+      return inspectAdminRow({
+        routeName: 'admin-verification',
+        listName: 'verification',
+        idKey: 'verification_id',
+        id: rowId,
+        assign(value) { selectedAdminVerification = value; },
+        emptyStatus: 'Choose a verification row first. Dispatch stays refused.',
+        presentStatus: 'Verification row. Dispatch stays refused. Live email stays off.'
+      });
+    },
+    async openAdminDuty(rowId) {
+      return inspectAdminRow({
+        routeName: 'admin-duty',
+        listName: 'duty',
+        idKey: 'duty_id',
+        id: rowId,
+        assign(value) { selectedAdminDuty = value; },
+        emptyStatus: 'Choose a duty row first. Dispatch stays refused.',
+        presentStatus: 'Duty row. Dispatch stays refused. Live email stays off.'
+      });
+    },
+    async openAdminMyworksRouting(rowId) {
+      return inspectAdminRow({
+        routeName: 'admin-myworks-routing',
+        listName: 'routing',
+        idKey: 'routing_id',
+        id: rowId,
+        assign(value) { selectedAdminRouting = value; },
+        emptyStatus: 'Choose an admin routing row first. Dispatch stays refused.',
+        presentStatus: 'Admin routing row. Dispatch stays refused. Live email stays off.'
+      });
+    },
+    async openAdminReview(rowId) {
+      return inspectAdminRow({
+        routeName: 'admin-review',
+        listName: 'review',
+        idKey: 'review_id',
+        id: rowId,
+        assign(value) { selectedAdminReview = value; },
+        emptyStatus: 'Choose a review row first. Dispatch stays refused.',
+        presentStatus: 'Review row. Dispatch stays refused. Live email stays off.'
       });
     },
     async refuseMyworksAdmin() {

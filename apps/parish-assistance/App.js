@@ -292,8 +292,11 @@ export default function App() {
                 key={item.assignment_id || item.intake_request_id}
                 title={item.assignment_status || 'PROPOSED'}
                 meta={`${item.summary_preview || ''} · auto-assign: false · narrative hidden`}
+                onPress={() => run(() => shell.openRoutingItem(item.assignment_id || item.intake_request_id))}
+                accessibilityHint="Open routing proposal"
               />
             ))}
+            <PrimaryButton label="Inspect routing proposal" onPress={() => run(() => shell.openRoutingItem(''))} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload routing queue" onPress={() => run(() => shell.openRoutingQueue())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse admin routing API" onPress={() => run(() => shell.refuseAdminRouting())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
@@ -808,6 +811,8 @@ export default function App() {
                 key={item.slot_id || item.starts_at}
                 title={item.starts_at || 'Availability'}
                 meta="Full notes: false"
+                onPress={() => run(() => shell.openScheduleSlot(item.slot_id))}
+                accessibilityHint="Open scheduler slot"
               />
             ))}
             {(view.adminSchedule?.conflicts || []).map((item) => (
@@ -815,8 +820,22 @@ export default function App() {
                 key={item.conflict_id || item.starts_at}
                 title={item.summary || 'Conflict'}
                 meta="Full notes: false"
+                onPress={() => run(() => shell.openScheduleConflict(item.conflict_id))}
+                accessibilityHint="Open scheduler conflict"
               />
             ))}
+            {(view.adminSchedule?.bookings || []).map((item) => (
+              <Card
+                key={item.booking_id}
+                title={item.summary || 'Booking'}
+                meta="Live booking: false"
+                onPress={() => run(() => shell.openScheduleBooking(item.booking_id))}
+                accessibilityHint="Open scheduler booking inspect"
+              />
+            ))}
+            <PrimaryButton label="Inspect scheduler slot" onPress={() => run(() => shell.openScheduleSlot(''))} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Inspect scheduler conflict" onPress={() => run(() => shell.openScheduleConflict(''))} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Inspect scheduler booking" onPress={() => run(() => shell.openScheduleBooking(''))} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload admin schedule" onPress={() => run(() => shell.openAdminSchedule())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse live scheduler booking" onPress={() => run(() => shell.refuseScheduleBook())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Back to minister queue" onPress={() => run(() => shell.openMinisterQueue())} />
@@ -833,8 +852,21 @@ export default function App() {
                 key={item.version_id || item.label}
                 title={item.label || 'Category version'}
                 meta={`production active: ${String(Boolean(item.production_active))}`}
+                onPress={() => run(() => shell.openCategoryVersion(item.version_id))}
+                accessibilityHint="Open category version"
               />
             ))}
+            {(view.adminConfig?.role_eligibility || []).map((item) => (
+              <Card
+                key={item.eligibility_id || item.role}
+                title={item.role || 'Role eligibility'}
+                meta={`module admin: ${String(Boolean(item.module_admin_grant))}`}
+                onPress={() => run(() => shell.openRoleEligibility(item.eligibility_id))}
+                accessibilityHint="Open role eligibility"
+              />
+            ))}
+            <PrimaryButton label="Inspect category version" onPress={() => run(() => shell.openCategoryVersion(''))} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Inspect role eligibility" onPress={() => run(() => shell.openRoleEligibility(''))} disabled={view.phase === 'loading'} />
             <Card
               title="Production versions inactive"
               meta={`module admin: ${String(Boolean(view.adminConfig?.module_admin_grant))} · rollback: ${view.adminConfig?.rollback_reference || 'none'} · live email: false`}
@@ -842,6 +874,96 @@ export default function App() {
             <PrimaryButton label="Reload admin category policy" onPress={() => run(() => shell.openAdminConfig())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse module-admin category policy" onPress={() => run(() => shell.refuseAdminConfig())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Notification settings" onPress={() => run(() => shell.openSettings())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'routing-item' ? (
+          <>
+            <Body>Routing proposal. Automatic assignment stays off. Sensitive narrative stays hidden.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedRoutingItem ? (
+              <Card
+                title={view.selectedRoutingItem.assignment_status || 'PROPOSED'}
+                meta={`${view.selectedRoutingItem.summary_preview || ''} · auto-assign: false · narrative hidden · live email: false`}
+              />
+            ) : null}
+            <PrimaryButton label="Routing queue" onPress={() => run(() => shell.openRoutingQueue())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'schedule-slot' ? (
+          <>
+            <Body>Scheduler slot. Full notes stay hidden. Live booking stays refused.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedScheduleSlot ? (
+              <Card
+                title={view.selectedScheduleSlot.starts_at || 'Availability'}
+                meta="Full notes: false · live booking: false"
+              />
+            ) : null}
+            <PrimaryButton label="Admin schedule" onPress={() => run(() => shell.openAdminSchedule())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'schedule-conflict' ? (
+          <>
+            <Body>Scheduler conflict. Full notes stay hidden. Live booking stays refused.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedScheduleConflict ? (
+              <Card
+                title={view.selectedScheduleConflict.summary || 'Conflict'}
+                meta="Full notes: false · live booking: false"
+              />
+            ) : null}
+            <PrimaryButton label="Admin schedule" onPress={() => run(() => shell.openAdminSchedule())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'schedule-booking' ? (
+          <>
+            <Body>Scheduler booking inspect. Live booking stays refused. Full notes stay hidden.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedScheduleBooking ? (
+              <Card
+                title={view.selectedScheduleBooking.summary || 'Booking'}
+                meta="Live booking: false · full notes: false"
+              />
+            ) : null}
+            <PrimaryButton label="Admin schedule" onPress={() => run(() => shell.openAdminSchedule())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'category-version' ? (
+          <>
+            <Body>Category version. Production stays inactive. Module admin stays ungranted.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedCategoryVersion ? (
+              <Card
+                title={view.selectedCategoryVersion.label || 'Category version'}
+                meta="production active: false · module admin: false · live email: false"
+              />
+            ) : null}
+            <PrimaryButton label="Admin category policy" onPress={() => run(() => shell.openAdminConfig())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
+          </>
+        ) : null}
+
+        {view.route === 'role-eligibility' ? (
+          <>
+            <Body>Role eligibility. Module admin stays ungranted. Production stays inactive.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedRoleEligibility ? (
+              <Card
+                title={view.selectedRoleEligibility.role || 'Role eligibility'}
+                meta="module admin: false · production active: false · live email: false"
+              />
+            ) : null}
+            <PrimaryButton label="Admin category policy" onPress={() => run(() => shell.openAdminConfig())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.openMine())} />
           </>
         ) : null}

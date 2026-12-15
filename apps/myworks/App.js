@@ -871,9 +871,97 @@ export default function App() {
               title="Module grant ungranted"
               meta={`verification: ${view.adminMyworks?.verification?.length || 0} · duty: ${view.adminMyworks?.duty?.length || 0} · routing: ${view.adminMyworks?.routing?.length || 0} · review: ${view.adminMyworks?.review?.length || 0} · dispatch: false · live email: false`}
             />
+            {(view.adminMyworks?.verification || []).map((item) => (
+              <Card
+                key={item.verification_id}
+                title={item.label || 'Verification'}
+                meta="dispatch: false"
+                onPress={() => run(() => shell.openAdminVerification(item.verification_id))}
+                accessibilityHint="Open verification row"
+              />
+            ))}
+            {(view.adminMyworks?.duty || []).map((item) => (
+              <Card
+                key={item.duty_id}
+                title={item.label || 'Duty'}
+                meta="dispatch: false"
+                onPress={() => run(() => shell.openAdminDuty(item.duty_id))}
+                accessibilityHint="Open duty row"
+              />
+            ))}
+            {(view.adminMyworks?.routing || []).map((item) => (
+              <Card
+                key={item.routing_id}
+                title={item.label || 'Routing'}
+                meta="dispatch: false"
+                onPress={() => run(() => shell.openAdminMyworksRouting(item.routing_id))}
+                accessibilityHint="Open admin routing row"
+              />
+            ))}
+            {(view.adminMyworks?.review || []).map((item) => (
+              <Card
+                key={item.review_id}
+                title={item.label || 'Review'}
+                meta="dispatch: false"
+                onPress={() => run(() => shell.openAdminReview(item.review_id))}
+                accessibilityHint="Open review row"
+              />
+            ))}
+            <PrimaryButton label="Inspect verification" onPress={() => run(() => shell.openAdminVerification(''))} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Inspect duty" onPress={() => run(() => shell.openAdminDuty(''))} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Inspect admin routing" onPress={() => run(() => shell.openAdminMyworksRouting(''))} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Inspect review" onPress={() => run(() => shell.openAdminReview(''))} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload admin MyWorks" onPress={() => run(() => shell.openMyworksAdmin())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse MyWorks module-admin grant" onPress={() => run(() => shell.refuseMyworksAdmin())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-verification' ? (
+          <>
+            <Body>Verification row. Dispatch stays refused. Live email stays off.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedAdminVerification ? (
+              <Card title={view.selectedAdminVerification.label || 'Verification'} meta="dispatch: false · live email: false" />
+            ) : null}
+            <PrimaryButton label="Admin MyWorks" onPress={() => run(() => shell.openMyworksAdmin())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-duty' ? (
+          <>
+            <Body>Duty row. Dispatch stays refused. Live email stays off.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedAdminDuty ? (
+              <Card title={view.selectedAdminDuty.label || 'Duty'} meta="dispatch: false · live email: false" />
+            ) : null}
+            <PrimaryButton label="Admin MyWorks" onPress={() => run(() => shell.openMyworksAdmin())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-myworks-routing' ? (
+          <>
+            <Body>Admin routing row. Dispatch stays refused. Live email stays off.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedAdminRouting ? (
+              <Card title={view.selectedAdminRouting.label || 'Routing'} meta="dispatch: false · live email: false" />
+            ) : null}
+            <PrimaryButton label="Admin MyWorks" onPress={() => run(() => shell.openMyworksAdmin())} />
+            <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-review' ? (
+          <>
+            <Body>Review row. Dispatch stays refused. Live email stays off.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedAdminReview ? (
+              <Card title={view.selectedAdminReview.label || 'Review'} meta="dispatch: false · live email: false" />
+            ) : null}
+            <PrimaryButton label="Admin MyWorks" onPress={() => run(() => shell.openMyworksAdmin())} />
             <PrimaryButton label="Home" onPress={() => run(() => shell.refreshHome())} />
           </>
         ) : null}

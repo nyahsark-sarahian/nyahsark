@@ -635,9 +635,75 @@ export default function App() {
               title="Owner grant ungranted"
               meta={`capabilities: ${view.adminRosary?.capabilities?.length || 0} · content: ${view.adminRosary?.content?.length || 0} · audit: ${view.adminRosary?.audit?.length || 0} · hardware: false · live email: false`}
             />
+            {(view.adminRosary?.capabilities || []).map((item) => (
+              <Card
+                key={item.capability_id}
+                title={item.label || 'Capability'}
+                meta="hardware: false"
+                onPress={() => run(() => shell.openAdminCapability(item.capability_id))}
+                accessibilityHint="Open capability row"
+              />
+            ))}
+            {(view.adminRosary?.content || []).map((item) => (
+              <Card
+                key={item.content_id}
+                title={item.label || 'Content'}
+                meta="hardware: false"
+                onPress={() => run(() => shell.openAdminContent(item.content_id))}
+                accessibilityHint="Open content row"
+              />
+            ))}
+            {(view.adminRosary?.audit || []).map((item) => (
+              <Card
+                key={item.audit_id}
+                title={item.label || 'Audit'}
+                meta="hardware: false"
+                onPress={() => run(() => shell.openAdminAudit(item.audit_id))}
+                accessibilityHint="Open audit row"
+              />
+            ))}
+            <PrimaryButton label="Inspect capability" onPress={() => run(() => shell.openAdminCapability(''))} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Inspect content" onPress={() => run(() => shell.openAdminContent(''))} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Inspect audit" onPress={() => run(() => shell.openAdminAudit(''))} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Reload admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse rosary module-admin grant" onPress={() => run(() => shell.refuseRosaryAdmin())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Account settings" onPress={() => run(() => shell.openSettings())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-capability' ? (
+          <>
+            <Body>Capability row. Hardware stays unavailable. Live email stays off.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedAdminCapability ? (
+              <Card title={view.selectedAdminCapability.label || 'Capability'} meta="hardware: false · live email: false" />
+            ) : null}
+            <PrimaryButton label="Admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-content' ? (
+          <>
+            <Body>Content row. Hardware stays unavailable. Live email stays off.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedAdminContent ? (
+              <Card title={view.selectedAdminContent.label || 'Content'} meta="hardware: false · live email: false" />
+            ) : null}
+            <PrimaryButton label="Admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} />
+            <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
+          </>
+        ) : null}
+
+        {view.route === 'admin-audit' ? (
+          <>
+            <Body>Audit row. Hardware stays unavailable. Live email stays off.</Body>
+            <Muted>{view.status}</Muted>
+            {view.selectedAdminAudit ? (
+              <Card title={view.selectedAdminAudit.label || 'Audit'} meta="hardware: false · live email: false" />
+            ) : null}
+            <PrimaryButton label="Admin rosary" onPress={() => run(() => shell.openRosaryAdmin())} />
             <PrimaryButton label="Home" onPress={() => setView({...shell.openHome()})} />
           </>
         ) : null}

@@ -132,6 +132,9 @@ export function createRosaryShell({session, client} = {}) {
   let selectedMemorial = null;
   let settings = null;
   let adminRosary = null;
+  let selectedAdminCapability = null;
+  let selectedAdminContent = null;
+  let selectedAdminAudit = null;
   let phonePreview = defaultPhonePreview();
   let websiteSurfaces = createWebsiteSurfaceState();
   let nativeUx = createNativeUxState();
@@ -158,6 +161,9 @@ export function createRosaryShell({session, client} = {}) {
       case 'memorial': return 'Record an uncharged memorial handoff first.';
       case 'settings': return 'Sign in to load language and reminder preferences. Delivery stays off.';
       case 'admin-rosary': return 'Rosary admin requires a separate owner or module-administrator grant.';
+      case 'admin-capability': return 'Choose a capability row first. Hardware stays unavailable.';
+      case 'admin-content': return 'Choose a content row first. Hardware stays unavailable.';
+      case 'admin-audit': return 'Choose an audit row first. Hardware stays unavailable.';
       case 'phone-preview': return 'Phone-only light preview. No physical rosary is connected.';
       default: return WEBSITE_SURFACE_EMPTY[route] || NATIVE_UX_EMPTY[route] || 'Nothing to show yet.';
     }
@@ -186,6 +192,9 @@ export function createRosaryShell({session, client} = {}) {
     selectedMemorial = null;
     settings = null;
     adminRosary = null;
+    selectedAdminCapability = null;
+    selectedAdminContent = null;
+    selectedAdminAudit = null;
     websiteSurfaces = createWebsiteSurfaceState();
     nativeUx = createNativeUxState();
   }
@@ -238,6 +247,9 @@ export function createRosaryShell({session, client} = {}) {
       selectedMemorial,
       settings,
       adminRosary,
+      selectedAdminCapability,
+      selectedAdminContent,
+      selectedAdminAudit,
       phonePreview: projectPhonePreview(phonePreview),
       ...websiteSurfaces,
       ...nativeUxView(nativeUx),
@@ -283,6 +295,31 @@ export function createRosaryShell({session, client} = {}) {
       error = caught.message;
       return view();
     }
+  }
+
+  async function inspectRosaryAdminRow({routeName, listName, idKey, id, assign, emptyStatus, presentStatus}) {
+    return run(async () => {
+      route = routeName;
+      await Promise.resolve();
+      const value = String(id || '').trim();
+      const list = adminRosary?.[listName] || [];
+      const found = value
+        ? list.find((item) => item && String(item[idKey] || '') === value) || null
+        : null;
+      if (!found) {
+        assign(null);
+        phase = 'empty';
+        status = emptyStatus;
+        return;
+      }
+      if (found.hardware || found.live_email || found.module_admin_grant) {
+        assign(null);
+        throw new Error('Rosary app refused a module-administrator grant.');
+      }
+      assign({...found, hardware: false, live_email: false, module_admin_grant: false});
+      phase = 'success';
+      status = presentStatus;
+    });
   }
 
   return {
@@ -1250,9 +1287,46 @@ export function createRosaryShell({session, client} = {}) {
           live_email: false,
           hardware: false
         };
+        const poisoned = ['capabilities', 'content', 'audit'].some((key) => (
+          adminRosary[key].some((item) => item?.hardware || item?.live_email || item?.module_admin_grant)
+        ));
+        if (poisoned) throw new Error('Rosary app refused a module-administrator grant.');
         const hasWork = adminRosary.capabilities.length || adminRosary.content.length || adminRosary.audit.length;
         phase = hasWork ? 'success' : 'empty';
         status = 'Rosary admin overlay. Capability registry stays on the lay matrix. Owner grant stays ungranted.';
+      });
+    },
+    async openAdminCapability(rowId) {
+      return inspectRosaryAdminRow({
+        routeName: 'admin-capability',
+        listName: 'capabilities',
+        idKey: 'capability_id',
+        id: rowId,
+        assign(value) { selectedAdminCapability = value; },
+        emptyStatus: 'Choose a capability row first. Hardware stays unavailable.',
+        presentStatus: 'Capability row. Hardware stays unavailable. Live email stays off.'
+      });
+    },
+    async openAdminContent(rowId) {
+      return inspectRosaryAdminRow({
+        routeName: 'admin-content',
+        listName: 'content',
+        idKey: 'content_id',
+        id: rowId,
+        assign(value) { selectedAdminContent = value; },
+        emptyStatus: 'Choose a content row first. Hardware stays unavailable.',
+        presentStatus: 'Content row. Hardware stays unavailable. Live email stays off.'
+      });
+    },
+    async openAdminAudit(rowId) {
+      return inspectRosaryAdminRow({
+        routeName: 'admin-audit',
+        listName: 'audit',
+        idKey: 'audit_id',
+        id: rowId,
+        assign(value) { selectedAdminAudit = value; },
+        emptyStatus: 'Choose an audit row first. Hardware stays unavailable.',
+        presentStatus: 'Audit row. Hardware stays unavailable. Live email stays off.'
       });
     },
     async refuseRosaryAdmin() {

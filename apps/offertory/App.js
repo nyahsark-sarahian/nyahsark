@@ -11,12 +11,14 @@ import {
   Field,
   Heading,
   Muted,
+  NativeUxBanners,
   Notice,
   PhaseBanner,
   PrimaryButton,
   Screen
 } from '../shared/NativeChrome.js';
 import {WebsiteSurfaceScreens} from '../shared/WebsiteSurfaceScreens.js';
+import {NativeUxScreens} from '../shared/NativeUxScreens.js';
 import {createOffertoryApi} from './src/client.mjs';
 import {createOffertoryShell} from './src/shell.mjs';
 
@@ -44,10 +46,15 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="dark" />
-      <Screen>
+      <Screen
+        largeText={Boolean(view.nativeUx?.accessibility?.large_text)}
+        highContrast={Boolean(view.nativeUx?.accessibility?.high_contrast)}
+        reduceMotion={Boolean(view.nativeUx?.accessibility?.reduce_motion)}
+      >
         <Muted>Catholic only · Concept 01 native app</Muted>
         <Heading>Offertory</Heading>
         <Notice>{APP_NOTICE}</Notice>
+        <NativeUxBanners nativeUx={view.nativeUx} />
         <PhaseBanner phase={view.phase} emptyLabel={view.emptyLabel} />
         <ErrorText>{view.error}</ErrorText>
 
@@ -93,6 +100,9 @@ export default function App() {
             <PrimaryButton label="Artisan recognitions" onPress={() => run(() => shell.openArtisanRecognition())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Artisan portfolio" onPress={() => run(() => shell.openArtisanPortfolio())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Website privacy and ops health" onPress={() => run(() => shell.openPrivacyHealth())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="English accessibility overlay" onPress={() => run(() => shell.openNativeAccessibility())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Offline banner" onPress={() => run(() => shell.openNativeOffline())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="English copy overlay" onPress={() => run(() => shell.openNativeEnglish())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"
@@ -995,6 +1005,13 @@ export default function App() {
         ) : null}
 
         <WebsiteSurfaceScreens
+          view={view}
+          run={run}
+          shell={shell}
+          backLabel="Back to directory"
+          onBack={() => setView({...shell.backToDirectory()})}
+        />
+        <NativeUxScreens
           view={view}
           run={run}
           shell={shell}

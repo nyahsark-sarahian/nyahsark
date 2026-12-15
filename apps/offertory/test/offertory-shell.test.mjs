@@ -11,6 +11,14 @@ import {
   technologyOfferingsClosed,
   websiteOrdersClosed
 } from '../../shared/website-surface-adapter.mjs';
+import {
+  ACCESSIBILITY_BANNER,
+  ENGLISH_COPY_BANNER,
+  NATIVE_ENGLISH_COPY,
+  nativeAccessibilityClosed,
+  nativeOfflineClosed,
+  OFFLINE_BANNER
+} from '../../shared/native-ux-overlay.mjs';
 
 async function liveShell() {
   const api = await createLocalOffertoryApi();
@@ -1004,6 +1012,74 @@ test('Offertory leftover origin /api/app and /api/admin refuses show loading the
     assert.equal(done.phase, 'error', method);
     assert.match(done.error, /0158-0176/, method);
   }
+});
+
+test('Offertory English accessibility, offline, and copy overlays stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({client: {}, session});
+  assert.equal(shell.getView().nativeUx.english.rosary_name, 'Sarahian Rosary');
+  assert.equal(shell.getView().nativeUx.english.language, 'en');
+  const accessibility = await shell.openNativeAccessibility();
+  assert.equal(accessibility.route, 'native-accessibility');
+  assert.equal(accessibility.phase, 'empty');
+  assert.equal(accessibility.nativeUx.accessibility.live_wcag_claimed, false);
+  assert.equal(accessibility.nativeUx.accessibility.website_privacy_api, false);
+  assert.match(accessibility.emptyLabel, /not a live WCAG/);
+  assert.equal(accessibility.accessibilityBanner, ACCESSIBILITY_BANNER);
+  const offline = await shell.openNativeOffline();
+  assert.equal(offline.route, 'native-offline');
+  assert.equal(offline.phase, 'empty');
+  assert.equal(offline.nativeUx.offline.live_push_sent, false);
+  assert.match(offline.emptyLabel, /Nothing is emailed or pushed/);
+  assert.equal(offline.offlineBanner, OFFLINE_BANNER);
+  const english = await shell.openNativeEnglish();
+  assert.equal(english.route, 'native-english');
+  assert.equal(english.phase, 'success');
+  assert.equal(english.nativeUx.english.hebrew_yiddish_approved, false);
+  assert.match(english.status, /Sarahian Rosary/);
+  assert.equal(english.englishCopyBanner, ENGLISH_COPY_BANNER);
+});
+
+test('Offertory native UX overlays show loading then empty or error', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const pending = deferred();
+  const client = {inspectNativeAccessibility: () => pending.promise};
+  const shell = createOffertoryShell({client, session});
+  const opened = shell.openNativeAccessibility();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve(nativeAccessibilityClosed());
+  const done = await opened;
+  assert.equal(done.route, 'native-accessibility');
+  assert.equal(done.phase, 'empty');
+  const live = createOffertoryShell({
+    session,
+    client: {
+      inspectNativeAccessibility: async () => ({...nativeAccessibilityClosed(), live_wcag_claimed: true})
+    }
+  });
+  const refused = await live.openNativeAccessibility();
+  assert.equal(refused.phase, 'error');
+  assert.match(refused.error, /live accessibility certification/);
+  const sync = createOffertoryShell({
+    session,
+    client: {
+      inspectNativeOffline: async () => ({...nativeOfflineClosed(), live_sync: true})
+    }
+  });
+  const blocked = await sync.openNativeOffline();
+  assert.equal(blocked.phase, 'error');
+  assert.match(blocked.error, /live offline sync/);
+  const copy = createOffertoryShell({
+    session,
+    client: {
+      inspectNativeEnglish: async () => ({...NATIVE_ENGLISH_COPY, language: 'yi'})
+    }
+  });
+  const unapproved = await copy.openNativeEnglish();
+  assert.equal(unapproved.phase, 'error');
+  assert.match(unapproved.error, /unapproved language copy/);
 });
 
 test('Offertory 0168-0176 website overlays show loading then empty', async () => {

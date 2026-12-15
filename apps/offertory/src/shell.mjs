@@ -7,6 +7,13 @@ import {
   createWebsiteSurfaceState,
   WEBSITE_SURFACE_EMPTY
 } from '../../shared/website-surface-adapter.mjs';
+import {
+  applyNativeUxOpened,
+  attachNativeUxShell,
+  createNativeUxState,
+  nativeUxView,
+  NATIVE_UX_EMPTY
+} from '../../shared/native-ux-overlay.mjs';
 
 export const PASTORAL_KINDS = ['PASTORAL', 'SACRAMENTAL'];
 export const RESOURCE_KINDS = ['FUNERAL', 'MEMORIAL', 'LEGACY', 'BEQUESTS', 'CEMETERY'];
@@ -102,6 +109,7 @@ export function createOffertoryShell({client, session} = {}) {
   let supportCases = [];
   let selectedSupport = null;
   let websiteSurfaces = createWebsiteSurfaceState();
+  let nativeUx = createNativeUxState();
   let error = null;
   let status = APP_NOTICE;
 
@@ -140,7 +148,7 @@ export function createOffertoryShell({client, session} = {}) {
       case 'travel': return 'Enter a country to find parishes while traveling.';
       case 'support': return 'Describe an in-app donor support request first.';
       case 'support-case': return 'Open an in-app donor support case first.';
-      default: return WEBSITE_SURFACE_EMPTY[route] || 'Nothing to show yet.';
+      default: return WEBSITE_SURFACE_EMPTY[route] || NATIVE_UX_EMPTY[route] || 'Nothing to show yet.';
     }
   }
 
@@ -202,6 +210,7 @@ export function createOffertoryShell({client, session} = {}) {
     supportCases = [];
     selectedSupport = null;
     websiteSurfaces = createWebsiteSurfaceState();
+    nativeUx = createNativeUxState();
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -271,6 +280,7 @@ export function createOffertoryShell({client, session} = {}) {
       supportCases,
       selectedSupport,
       ...websiteSurfaces,
+      ...nativeUxView(nativeUx),
       canOpenLastConfirmation: Boolean(confirmation?.donor_reference),
       emptyLabel: emptyLabel(),
       error,
@@ -1629,6 +1639,18 @@ export function createOffertoryShell({client, session} = {}) {
       apply(opened) {
         route = opened.route;
         const next = applyWebsiteSurfaceOpened(opened, websiteSurfaces);
+        if (next) {
+          phase = next.phase;
+          status = next.status;
+        }
+      }
+    }),
+    ...attachNativeUxShell({
+      run,
+      client,
+      apply(opened) {
+        route = opened.route;
+        const next = applyNativeUxOpened(opened, nativeUx);
         if (next) {
           phase = next.phase;
           status = next.status;

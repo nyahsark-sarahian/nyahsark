@@ -11,12 +11,14 @@ import {
   Field,
   Heading,
   Muted,
+  NativeUxBanners,
   Notice,
   PhaseBanner,
   PrimaryButton,
   Screen
 } from '../shared/NativeChrome.js';
 import {WebsiteSurfaceScreens} from '../shared/WebsiteSurfaceScreens.js';
+import {NativeUxScreens} from '../shared/NativeUxScreens.js';
 import {createRosaryApi} from './src/client.mjs';
 import {createRosaryShell} from './src/shell.mjs';
 
@@ -44,10 +46,15 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="dark" />
-      <Screen>
+      <Screen
+        largeText={Boolean(view.nativeUx?.accessibility?.large_text)}
+        highContrast={Boolean(view.nativeUx?.accessibility?.high_contrast)}
+        reduceMotion={Boolean(view.nativeUx?.accessibility?.reduce_motion)}
+      >
         <Muted>Catholic only · Concept 02 native app</Muted>
         <Heading>Sarahian Rosary</Heading>
         <Notice>{APP_NOTICE}</Notice>
+        <NativeUxBanners nativeUx={view.nativeUx} />
         <PhaseBanner phase={view.phase} emptyLabel={view.emptyLabel} />
         <ErrorText>{view.error}</ErrorText>
 
@@ -101,6 +108,9 @@ export default function App() {
             <PrimaryButton label="Artisan recognitions" onPress={() => run(() => shell.openArtisanRecognition())} />
             <PrimaryButton label="Artisan portfolio" onPress={() => run(() => shell.openArtisanPortfolio())} />
             <PrimaryButton label="Website privacy and ops health" onPress={() => run(() => shell.openPrivacyHealth())} />
+            <PrimaryButton label="English accessibility overlay" onPress={() => run(() => shell.openNativeAccessibility())} />
+            <PrimaryButton label="Offline banner" onPress={() => run(() => shell.openNativeOffline())} />
+            <PrimaryButton label="English copy overlay" onPress={() => run(() => shell.openNativeEnglish())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}
@@ -603,6 +613,13 @@ export default function App() {
         ) : null}
 
         <WebsiteSurfaceScreens
+          view={view}
+          run={run}
+          shell={shell}
+          backLabel="Home"
+          onBack={() => setView({...shell.openHome()})}
+        />
+        <NativeUxScreens
           view={view}
           run={run}
           shell={shell}

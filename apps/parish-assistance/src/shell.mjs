@@ -8,6 +8,13 @@ import {
   WEBSITE_SURFACE_EMPTY
 } from '../../shared/website-surface-adapter.mjs';
 import {
+  applyNativeUxOpened,
+  attachNativeUxShell,
+  createNativeUxState,
+  nativeUxView,
+  NATIVE_UX_EMPTY
+} from '../../shared/native-ux-overlay.mjs';
+import {
   DELEGATION_AUTHORITY_BASES,
   DELEGATION_RELATIONSHIPS
 } from './delegation-policy.mjs';
@@ -41,6 +48,7 @@ export function createParishAssistanceShell({session, client} = {}) {
   let delegationRelationship = 'FAMILY';
   let delegationAuthority = 'DIRECT_PERMISSION';
   let websiteSurfaces = createWebsiteSurfaceState();
+  let nativeUx = createNativeUxState();
   let error = null;
   let status = APP_NOTICE;
 
@@ -72,7 +80,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       case 'triage': return 'Submit a need for human triage. No aid promised.';
       case 'referral': return 'Create a human referral first.';
       case 'settings': return 'Sign in to load notification preferences. Email stays queued.';
-      default: return WEBSITE_SURFACE_EMPTY[route] || 'Nothing to show yet.';
+      default: return WEBSITE_SURFACE_EMPTY[route] || NATIVE_UX_EMPTY[route] || 'Nothing to show yet.';
     }
   }
 
@@ -102,6 +110,7 @@ export function createParishAssistanceShell({session, client} = {}) {
     delegationRelationship = 'FAMILY';
     delegationAuthority = 'DIRECT_PERMISSION';
     websiteSurfaces = createWebsiteSurfaceState();
+    nativeUx = createNativeUxState();
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -147,6 +156,7 @@ export function createParishAssistanceShell({session, client} = {}) {
       delegationRelationships: DELEGATION_RELATIONSHIPS,
       delegationAuthorityBases: DELEGATION_AUTHORITY_BASES,
       ...websiteSurfaces,
+      ...nativeUxView(nativeUx),
       emptyLabel: emptyLabel(),
       error,
       status,
@@ -394,6 +404,18 @@ export function createParishAssistanceShell({session, client} = {}) {
       apply(opened) {
         route = opened.route;
         const next = applyWebsiteSurfaceOpened(opened, websiteSurfaces);
+        if (next) {
+          phase = next.phase;
+          status = next.status;
+        }
+      }
+    }),
+    ...attachNativeUxShell({
+      run,
+      client,
+      apply(opened) {
+        route = opened.route;
+        const next = applyNativeUxOpened(opened, nativeUx);
         if (next) {
           phase = next.phase;
           status = next.status;

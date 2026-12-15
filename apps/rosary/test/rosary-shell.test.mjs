@@ -924,3 +924,28 @@ test('Rosary 0168-0176 website overlays show loading then empty', async () => {
     assert.match(done.emptyLabel, empty);
   }
 });
+
+test('Rosary English accessibility and offline overlays show loading then empty', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const pending = deferred();
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; },
+    inspectNativeAccessibility: () => pending.promise
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const opened = shell.openNativeAccessibility();
+  assert.equal(shell.getView().phase, 'loading');
+  pending.resolve({items: [], large_text: true, high_contrast: true, reduce_motion: true, skip_link_local: true, keyboard_focus: true, live_wcag_claimed: false, live_email: false, website_privacy_api: false});
+  const done = await opened;
+  assert.equal(done.route, 'native-accessibility');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.emptyLabel, /not a live WCAG/);
+  const offline = await shell.openNativeOffline();
+  assert.equal(offline.route, 'native-offline');
+  assert.equal(offline.phase, 'empty');
+  const english = await shell.openNativeEnglish();
+  assert.equal(english.nativeUx.english.rosary_name, 'Sarahian Rosary');
+  assert.equal(english.nativeUx.english.hebrew_yiddish_approved, false);
+});

@@ -8,6 +8,13 @@ import {
   WEBSITE_SURFACE_EMPTY
 } from '../../shared/website-surface-adapter.mjs';
 import {
+  applyNativeUxOpened,
+  attachNativeUxShell,
+  createNativeUxState,
+  nativeUxView,
+  NATIVE_UX_EMPTY
+} from '../../shared/native-ux-overlay.mjs';
+import {
   commitPhonePreview,
   defaultPhonePreview,
   projectPhonePreview,
@@ -125,6 +132,7 @@ export function createRosaryShell({session, client} = {}) {
   let settings = null;
   let phonePreview = defaultPhonePreview();
   let websiteSurfaces = createWebsiteSurfaceState();
+  let nativeUx = createNativeUxState();
   let error = null;
   let status = APP_NOTICE;
 
@@ -148,7 +156,7 @@ export function createRosaryShell({session, client} = {}) {
       case 'memorial': return 'Record an uncharged memorial handoff first.';
       case 'settings': return 'Sign in to load language and reminder preferences. Delivery stays off.';
       case 'phone-preview': return 'Phone-only light preview. No physical rosary is connected.';
-      default: return WEBSITE_SURFACE_EMPTY[route] || 'Nothing to show yet.';
+      default: return WEBSITE_SURFACE_EMPTY[route] || NATIVE_UX_EMPTY[route] || 'Nothing to show yet.';
     }
   }
 
@@ -175,6 +183,7 @@ export function createRosaryShell({session, client} = {}) {
     selectedMemorial = null;
     settings = null;
     websiteSurfaces = createWebsiteSurfaceState();
+    nativeUx = createNativeUxState();
   }
 
   function expireToSignIn(message = SESSION_EXPIRED) {
@@ -226,6 +235,7 @@ export function createRosaryShell({session, client} = {}) {
       settings,
       phonePreview: projectPhonePreview(phonePreview),
       ...websiteSurfaces,
+      ...nativeUxView(nativeUx),
       groupName,
       emptyLabel: emptyLabel(),
       hardware: {
@@ -1220,6 +1230,18 @@ export function createRosaryShell({session, client} = {}) {
       apply(opened) {
         route = opened.route;
         const next = applyWebsiteSurfaceOpened(opened, websiteSurfaces);
+        if (next) {
+          phase = next.phase;
+          status = next.status;
+        }
+      }
+    }),
+    ...attachNativeUxShell({
+      run,
+      client,
+      apply(opened) {
+        route = opened.route;
+        const next = applyNativeUxOpened(opened, nativeUx);
         if (next) {
           phase = next.phase;
           status = next.status;

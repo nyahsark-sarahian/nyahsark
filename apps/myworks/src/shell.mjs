@@ -8,6 +8,13 @@ import {
   WEBSITE_SURFACE_EMPTY
 } from '../../shared/website-surface-adapter.mjs';
 import {
+  applyNativeUxOpened,
+  attachNativeUxShell,
+  createNativeUxState,
+  nativeUxView,
+  NATIVE_UX_EMPTY
+} from '../../shared/native-ux-overlay.mjs';
+import {
   TESTIMONY_AUDIENCES,
   createTestimonyDraftAdapter
 } from './testimony-draft.mjs';
@@ -85,6 +92,7 @@ export function createMyWorksShell({
   let workspaceState = workspaceAccess.startSession({subject: initialSession?.subject});
   let privateStateGeneration = 0;
   let websiteSurfaces = createWebsiteSurfaceState();
+  let nativeUx = createNativeUxState();
   let error = null;
   let status = APP_NOTICE;
 
@@ -132,7 +140,7 @@ export function createMyWorksShell({
       case 'interview': return 'Consent to a private interview draft first.';
       case 'archives': return 'No consented archive copy yet.';
       case 'archive': return 'Archive a published testimony first.';
-      default: return WEBSITE_SURFACE_EMPTY[route] || 'Nothing to show yet.';
+      default: return WEBSITE_SURFACE_EMPTY[route] || NATIVE_UX_EMPTY[route] || 'Nothing to show yet.';
     }
   }
 
@@ -173,6 +181,7 @@ export function createMyWorksShell({
     archives = [];
     selectedArchive = null;
     websiteSurfaces = createWebsiteSurfaceState();
+    nativeUx = createNativeUxState();
     testimonyDraftState = testimonyDraft.reset();
     intentionDraftState = intentionDraft.reset();
     if (resetWorkspace) workspaceState = workspaceAccess.reset();
@@ -234,6 +243,7 @@ export function createMyWorksShell({
       archives,
       selectedArchive,
       ...websiteSurfaces,
+      ...nativeUxView(nativeUx),
       testimonyDraft: testimonyDraftState,
       testimonyAudiences: TESTIMONY_AUDIENCES,
       intentionDraft: intentionDraftState,
@@ -1544,6 +1554,18 @@ export function createMyWorksShell({
       apply(opened) {
         route = opened.route;
         const next = applyWebsiteSurfaceOpened(opened, websiteSurfaces);
+        if (next) {
+          phase = next.phase;
+          status = next.status;
+        }
+      }
+    }),
+    ...attachNativeUxShell({
+      run,
+      client,
+      apply(opened) {
+        route = opened.route;
+        const next = applyNativeUxOpened(opened, nativeUx);
         if (next) {
           phase = next.phase;
           status = next.status;

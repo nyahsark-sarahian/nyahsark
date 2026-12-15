@@ -1,32 +1,92 @@
+import {createContext, useContext} from 'react';
 import {Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {theme} from './theme.mjs';
+import {ACCESSIBILITY_BANNER, ENGLISH_COPY_BANNER, OFFLINE_BANNER} from './native-ux-overlay.mjs';
+
+const NativeUxContext = createContext({largeText: false, highContrast: false, reduceMotion: false});
+
+function useNativeUx() {
+  return useContext(NativeUxContext);
+}
 
 const headingFont = Platform.OS === 'ios' ? 'Georgia' : 'serif';
 
-export function Screen({children}) {
+export function SkipLink({onPress}) {
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      accessibilityRole="none"
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel="Skip to main content"
+      accessibilityHint="Stays on this phone. Website skip-selector APIs are not called."
+      style={({pressed}) => [styles.skipLink, pressed ? styles.skipLinkPressed : null]}
     >
-      {children}
-    </ScrollView>
+      <Text allowFontScaling style={styles.skipLinkText}>Skip to main content</Text>
+    </Pressable>
+  );
+}
+
+export function NativeUxBanners({nativeUx, onSkip}) {
+  const accessibility = nativeUx?.accessibility;
+  const offline = nativeUx?.offline;
+  return (
+    <>
+      <SkipLink onPress={onSkip} />
+      <Notice>{ENGLISH_COPY_BANNER}</Notice>
+      <Notice>{ACCESSIBILITY_BANNER}</Notice>
+      <Notice>{OFFLINE_BANNER}</Notice>
+      <Muted>{`A11y overlay · large text: ${String(Boolean(accessibility?.large_text))} · high contrast: ${String(Boolean(accessibility?.high_contrast))} · reduce motion: ${String(Boolean(accessibility?.reduce_motion))} · WCAG live: ${String(Boolean(accessibility?.live_wcag_claimed))}`}</Muted>
+      <Muted>{`Offline overlay · queued: ${String(Boolean(offline?.queued_only))} · push: ${String(Boolean(offline?.live_push_sent))} · email: ${String(Boolean(offline?.live_email))}`}</Muted>
+    </>
+  );
+}
+
+export function Screen({children, largeText = false, highContrast = false, reduceMotion = false}) {
+  return (
+    <NativeUxContext.Provider value={{largeText, highContrast, reduceMotion}}>
+      <ScrollView
+        style={[styles.scroll, highContrast ? styles.scrollContrast : null]}
+        contentContainerStyle={[styles.content, largeText ? styles.contentLarge : null]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        accessibilityRole="none"
+        accessibilityLanguage="en"
+        accessibilityLiveRegion={reduceMotion ? 'none' : undefined}
+      >
+        {children}
+      </ScrollView>
+    </NativeUxContext.Provider>
   );
 }
 
 export function Heading({children}) {
-  return <Text accessibilityRole="header" allowFontScaling style={styles.heading}>{children}</Text>;
+  const ux = useNativeUx();
+  return (
+    <Text
+      accessibilityRole="header"
+      allowFontScaling
+      style={[styles.heading, ux.highContrast ? styles.textContrast : null, ux.largeText ? styles.headingLarge : null]}
+    >
+      {children}
+    </Text>
+  );
 }
 
 export function Body({children}) {
-  return <Text allowFontScaling style={styles.body}>{children}</Text>;
+  const ux = useNativeUx();
+  return (
+    <Text allowFontScaling style={[styles.body, ux.highContrast ? styles.textContrast : null, ux.largeText ? styles.bodyLarge : null]}>
+      {children}
+    </Text>
+  );
 }
 
 export function Muted({children}) {
-  return <Text allowFontScaling style={styles.muted}>{children}</Text>;
+  const ux = useNativeUx();
+  return (
+    <Text allowFontScaling style={[styles.muted, ux.highContrast ? styles.mutedContrast : null, ux.largeText ? styles.bodyLarge : null]}>
+      {children}
+    </Text>
+  );
 }
 
 export function Notice({children}) {
@@ -142,10 +202,26 @@ export function Card({title, meta, onPress, accessibilityHint}) {
 
 const styles = StyleSheet.create({
   scroll: {flex: 1, backgroundColor: theme.paper},
+  scrollContrast: {backgroundColor: '#111111'},
   content: {padding: 20, paddingBottom: 48, gap: 12},
+  contentLarge: {paddingTop: 24, gap: 16},
+  skipLink: {
+    minHeight: theme.minTarget,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderColor: theme.line,
+    borderWidth: 1,
+    backgroundColor: theme.surface
+  },
+  skipLinkPressed: {backgroundColor: theme.surfaceStrong},
+  skipLinkText: {color: theme.ink, fontSize: 16, fontWeight: '700'},
   heading: {color: theme.ink, fontFamily: headingFont, fontSize: 28, lineHeight: 34},
+  headingLarge: {fontSize: 32, lineHeight: 40},
   body: {color: theme.ink, fontSize: 16, lineHeight: 24},
+  bodyLarge: {fontSize: 18, lineHeight: 28},
   muted: {color: theme.muted, fontSize: 14, lineHeight: 20},
+  textContrast: {color: '#ffffff'},
+  mutedContrast: {color: '#f3f3f3'},
   notice: {
     backgroundColor: theme.surfaceStrong,
     borderColor: theme.line,

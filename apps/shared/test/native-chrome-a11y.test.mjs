@@ -21,5 +21,14 @@ test('shared native chrome exposes status, alert, header, and 44px targets', () 
   assert.match(chrome, /returnKeyType="done"/);
   assert.match(theme, /minTarget: 44/);
   assert.match(chrome, /minHeight: theme\.minTarget/);
+  assert.match(chrome, /accessibilityLanguage="en"/);
+  assert.match(chrome, /Skip to main content/);
+  assert.match(chrome, /NativeUxBanners/);
+  assert.match(chrome, /ACCESSIBILITY_BANNER/);
+  assert.match(chrome, /OFFLINE_BANNER/);
+  assert.match(chrome, /ENGLISH_COPY_BANNER/);
+  assert.match(chrome, /NativeUxContext/);
+  assert.match(chrome, /textContrast/);
+  assert.match(chrome, /headingLarge/);
   assert.match(theme, /not listed, linked, or advertised on nyahsark.com/);
 });

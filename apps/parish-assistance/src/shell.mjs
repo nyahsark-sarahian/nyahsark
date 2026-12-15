@@ -852,11 +852,11 @@ export function createParishAssistanceShell({session, client} = {}) {
           requestId: newRequestId('pas'),
           assignmentId: value
         });
-        if (activated.in_service || activated.full_notes || activated.live_email) {
+        if (activated.in_service || activated.full_notes || activated.live_email || activated.emergency) {
           throw new Error('Parish assistance app refused live email.');
         }
         selectedAssignment = await client.getAssignment(value);
-        if (selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.live_email) {
+        if (selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.live_email || selectedAssignment.emergency) {
           throw new Error('Parish assistance app refused live email.');
         }
         queue = assertQueueClosed(await client.ministerQueue());

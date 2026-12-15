@@ -295,7 +295,7 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
-            <PrimaryButton label={view.session ? 'Home' : 'Back to welcome'} onPress={() => setView({...shell.openWorkspaceHome()})} />
+            <PrimaryButton label={view.session ? 'Home' : 'Back to welcome'} onPress={() => view.session ? run(() => shell.refreshHome()) : setView({...shell.openWorkspaceHome()})} />
           </>
         ) : null}
 
@@ -316,7 +316,7 @@ export default function App() {
                 accessibilityHint="Open participating church"
               />
             ))}
-            <PrimaryButton label={view.session ? 'Home' : 'Back to welcome'} onPress={() => setView({...shell.openWorkspaceHome()})} />
+            <PrimaryButton label={view.session ? 'Home' : 'Back to welcome'} onPress={() => view.session ? run(() => shell.refreshHome()) : setView({...shell.openWorkspaceHome()})} />
           </>
         ) : null}
 
@@ -336,7 +336,7 @@ export default function App() {
               label={view.session ? 'Request assistance here' : 'Sign in to request assistance'}
               onPress={() => setView({...view.session ? shell.openRequestFromChurch() : shell.openSignIn()})}
             />
-            <PrimaryButton label={view.session ? 'Home' : 'Back to welcome'} onPress={() => setView({...shell.openWorkspaceHome()})} />
+            <PrimaryButton label={view.session ? 'Home' : 'Back to welcome'} onPress={() => view.session ? run(() => shell.refreshHome()) : setView({...shell.openWorkspaceHome()})} />
           </>
         ) : null}
 

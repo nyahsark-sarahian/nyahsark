@@ -241,7 +241,7 @@ async function live() {
     getSubject: () => session.getSession()?.subject
   });
   const shell = createMyWorksShell({session, client});
-  return {api, shell};
+  return {api, shell, session, client};
 }
 
 function deferred() {
@@ -251,7 +251,7 @@ function deferred() {
 }
 
 test('MyWorks creates a lay profile and routes priest requests as human', async () => {
-  const {api, shell} = await live();
+  const {api, shell, session, client} = await live();
   try {
     assert.equal(shell.getView().phase, 'empty');
     assert.match(shell.getView().emptyLabel, /lay profile/i);
@@ -363,6 +363,12 @@ test('MyWorks creates a lay profile and routes priest requests as human', async 
     assert.equal(submitted.requests[0].immediate_availability_promised, false);
     assert.equal(submitted.requests[0].dispatch, false);
     assert.equal(submitted.selectedRequest.request_id, submitted.requests[0].request_id);
+    const resumed = createMyWorksShell({session, client});
+    assert.equal(resumed.getView().requests.length, 0);
+    const homeList = await resumed.refreshHome();
+    assert.equal(homeList.route, 'home');
+    assert.ok(homeList.requests.some((item) => item.request_id === submitted.selectedRequest.request_id));
+    assert.equal(homeList.dispatch, false);
     const reloadedRequest = await shell.openRequestDetail(submitted.selectedRequest.request_id);
     assert.equal(reloadedRequest.route, 'request-detail');
     assert.equal(reloadedRequest.selectedRequest.request_id, submitted.selectedRequest.request_id);

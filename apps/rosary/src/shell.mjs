@@ -123,6 +123,14 @@ export function createRosaryShell({session, client} = {}) {
   let selectedLiveSession = null;
   let joinedLiveIds = [];
   let worldwideParticipantCount = 0;
+  function rememberLiveParticipation(sessionId, session) {
+    const participation = session?.participation_status;
+    if (participation === 'JOINED') {
+      if (!joinedLiveIds.includes(sessionId)) joinedLiveIds = [...joinedLiveIds, sessionId];
+    } else if (participation === 'LEFT' || participation === 'NONE') {
+      joinedLiveIds = joinedLiveIds.filter((id) => id !== sessionId);
+    }
+  }
   let devices = [];
   let capabilities = [];
   let selectedCapability = null;
@@ -898,6 +906,7 @@ export function createRosaryShell({session, client} = {}) {
         ) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
+        rememberLiveParticipation(value, selectedLiveSession);
         route = 'live-session';
         phase = selectedLiveSession?.session_id ? 'success' : 'empty';
         status = selectedLiveSession?.session_id
@@ -934,6 +943,7 @@ export function createRosaryShell({session, client} = {}) {
         ) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
+        rememberLiveParticipation(created.session_id, selectedLiveSession);
         route = 'live-session';
         phase = 'success';
         status = 'Coordinated prayer recorded. Counts only. No hardware.';
@@ -968,6 +978,7 @@ export function createRosaryShell({session, client} = {}) {
         ) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
+        rememberLiveParticipation(sessionId, selectedLiveSession);
         route = 'live-session';
         phase = 'success';
         status = alreadyJoined
@@ -1001,6 +1012,7 @@ export function createRosaryShell({session, client} = {}) {
         ) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
+        rememberLiveParticipation(value, selectedLiveSession);
         route = 'live-session';
         phase = 'success';
         status = 'Left coordinated prayer. Counts only. Individuals are not listed.';

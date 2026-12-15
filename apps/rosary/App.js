@@ -310,7 +310,7 @@ export default function App() {
                 disabled={view.phase === 'loading'}
               />
             ) : null}
-            {view.selectedGroup?.group_id && !(view.groups || []).some((item) => item.group_id === view.selectedGroup.group_id) ? (
+            {view.selectedGroup?.group_id && view.selectedGroup?.membership_status !== 'ACTIVE' && !(view.groups || []).some((item) => item.group_id === view.selectedGroup.group_id) ? (
               <PrimaryButton
                 label="Join this group"
                 onPress={() => run(() => shell.joinOpenGroup(view.selectedGroup.group_id))}

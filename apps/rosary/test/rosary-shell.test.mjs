@@ -581,6 +581,8 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
     const openedLive = await shell.openLiveSession(liveListed.liveSessions[0].session_id);
     assert.equal(openedLive.route, 'live-session');
     assert.equal(openedLive.selectedLiveSession.session_id, liveListed.liveSessions[0].session_id);
+    assert.equal(openedLive.selectedLiveSession.participation_status, 'JOINED');
+    assert.ok(openedLive.joinedLiveIds.includes(liveListed.liveSessions[0].session_id));
     const emptyLive = await shell.openLiveSession('');
     assert.equal(emptyLive.route, 'live-session');
     assert.equal(emptyLive.phase, 'empty');

@@ -137,3 +137,16 @@ test('Catholic support-case queue is in-app only and never emails or refunds', (
   assert.doesNotMatch(javascript, /live_email_sent:\s*true/);
   assert.doesNotMatch(html, /send email|issue refund/i);
 });
+
+test('Catholic staff-order queue filters origin, never moves storefront, and never refunds', () => {
+  const html = readFileSync(new URL('./admin.html', import.meta.url), 'utf8');
+  const javascript = readFileSync(new URL('./admin.js', import.meta.url), 'utf8');
+  assert.match(html, /id="staff-order-queue"/);
+  assert.match(html, /immutable Catholic storefront origin/);
+  assert.match(javascript, /\/api\/admin\/commerce\/staff-orders/);
+  assert.match(javascript, /\/api\/admin\/commerce\/staff-orders\/fulfillment/);
+  assert.match(javascript, /\/api\/admin\/commerce\/staff-orders\/export/);
+  assert.match(javascript, /Storefront origin was not moved/);
+  assert.doesNotMatch(javascript, /execute_refund:\s*true/);
+  assert.doesNotMatch(html, /execute refund|issue refund/i);
+});

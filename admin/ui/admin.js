@@ -1994,6 +1994,7 @@ async function loadOrders() {
   catch (error) { announce(`Orders unavailable: ${error.message}`, true); }
   await loadReturnReviews();
   await loadSupportCases();
+  await loadStaffOrders();
 }
 
 function renderReturnReviews(data) {
@@ -2126,6 +2127,88 @@ async function replySupportCase(caseId, button) {
     announce(error.message, true);
   } finally {
     if (button) button.disabled = false;
+  }
+}
+
+function renderStaffOrders(data) {
+  const source = data && typeof data === 'object' ? data : {};
+  const items = Array.isArray(source.items) ? source.items : [];
+  const list = $('#staff-order-queue-list');
+  const status = $('#staff-order-queue-status');
+  if (!list || !status) return;
+  replace(list);
+  if (source.live_refund_executed === true || source.live_email_sent === true || source.storefront_moved === true) {
+    status.textContent = 'Staff orders are unavailable because a live side effect or storefront move was claimed.';
+    return;
+  }
+  if (source.hebrew_orders_invented === true) {
+    status.textContent = 'Hebrew/Jewish staff orders are not invented.';
+    return;
+  }
+  if (!items.length) {
+    status.textContent = 'No Catholic staff orders are recorded. Storefront origin is immutable. Live refund no. Live email no.';
+    return;
+  }
+  status.textContent = `${items.length} Catholic staff order${items.length === 1 ? '' : 's'} · origin immutable · live refund no`;
+  for (const item of items) {
+    const row = el('li', null, {class: 'return-review-queue-item'});
+    const pending = item.pending_not_paid === true ? 'Payment pending — not paid' : item.financial_state || 'Payment unknown';
+    row.append(
+      el('p', `${item.order_reference || 'Unknown order'} · ${item.storefront_key || 'UNKNOWN'} · ${item.fulfillment_state || 'UNKNOWN'}`),
+      el('p', `${pending}. Version ${item.version || '?'}. Live refund no.`, {class: 'help'})
+    );
+    const actions = el('div', null, {class: 'return-review-queue-actions'});
+    const ship = el('button', 'Record shipped', {type: 'button', class: 'secondary'});
+    ship.addEventListener('click', () => void updateStaffFulfillment(item, 'SHIPPED', ship));
+    const hold = el('button', 'Record on hold', {type: 'button', class: 'secondary'});
+    hold.addEventListener('click', () => void updateStaffFulfillment(item, 'ON_HOLD', hold));
+    actions.append(ship, hold);
+    row.append(actions);
+    list.append(row);
+  }
+}
+
+async function loadStaffOrders() {
+  const status = $('#staff-order-queue-status');
+  if (!status) return;
+  const storefront = $('#staff-order-storefront')?.value || 'CATHOLIC_CHRISTIAN';
+  try {
+    renderStaffOrders(await api(`/api/admin/commerce/staff-orders?storefront_key=${encodeURIComponent(storefront)}`));
+  } catch (error) {
+    status.textContent = `Staff orders unavailable: ${error.message}`;
+  }
+}
+
+async function updateStaffFulfillment(item, fulfillmentState, button) {
+  if (button) button.disabled = true;
+  try {
+    await sendJSON('/api/admin/commerce/staff-orders/fulfillment', 'POST', {
+      request_id: uuid(),
+      order_ref: item.order_reference,
+      expected_version: item.version,
+      fulfillment_state: fulfillmentState,
+      staff_role: 'OPERATIONS',
+      note: 'Fulfillment recorded in staff admin. No refund or email executed.'
+    });
+    announce('Fulfillment recorded. Storefront origin was not moved. No refund was executed.');
+    await loadStaffOrders();
+  } catch (error) {
+    announce(error.message, true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function exportStaffOrders() {
+  try {
+    const payload = await sendJSON('/api/admin/commerce/staff-orders/export', 'POST', {
+      request_id: uuid(),
+      storefront_key: 'CATHOLIC_CHRISTIAN'
+    });
+    announce(`Staff export recorded for ${payload.item_count || 0} Catholic order(s). Live email no.`);
+    await loadStaffOrders();
+  } catch (error) {
+    announce(error.message, true);
   }
 }
 
@@ -3475,6 +3558,9 @@ $('#previous-orders').addEventListener('click', () => { state.ordersPage--; void
 $('#next-orders').addEventListener('click', () => { state.ordersPage++; void loadOrders(); });
 $('#return-review-refresh')?.addEventListener('click', () => { void loadReturnReviews(); });
 $('#support-case-refresh')?.addEventListener('click', () => { void loadSupportCases(); });
+$('#staff-order-refresh')?.addEventListener('click', () => { void loadStaffOrders(); });
+$('#staff-order-export')?.addEventListener('click', () => { void exportStaffOrders(); });
+$('#staff-order-storefront')?.addEventListener('change', () => { void loadStaffOrders(); });
 $('#order-review-close').addEventListener('click', closeOrderReview);
 $('#order-review-back').addEventListener('click', closeOrderReview);
 $('#order-review-intent-form').addEventListener('submit', (event) => {

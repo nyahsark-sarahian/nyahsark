@@ -52,5 +52,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0167 | Catholic customer return reviews | `storefront-customer-order` 9/9 |
 | 0168 | Catholic member support thread | `storefront-member-support-thread` 2/2 |
 | 0169 | Catholic technology offerings | `storefront-technology-offering` 1/1 |
+| 0170 | Catholic staff order administration | `storefront-staff-order-admin` 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

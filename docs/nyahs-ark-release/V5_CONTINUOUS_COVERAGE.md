@@ -1,0 +1,66 @@
+# v5 continuous coverage — Cursor sole mover (Codex stalled)
+
+**Updated:** 2026-12-14 America/New_York  
+**Rule:** No wait on Codex, reviewers, or LIVE_VERIFIED. Safety-only stops for real-world effects. Figma MCP not connected yet; local shells continue.
+
+## Backend (Worker/D1 in nyahsark-github)
+
+| ID | Slice | Status |
+|---|---|---|
+| 0149 | Rosary reminder delivery | LOCAL_TESTED |
+| 0150 | FamilyTies TV pairing | LOCAL_TESTED |
+| 0151 | Parish taxonomy | LOCAL_TESTED |
+| 0152 | FamilyTies TV rooms | LOCAL_TESTED |
+| 0153 | Parish taxonomy intake | LOCAL_TESTED |
+| 0154 | MyWorks volunteer review | LOCAL_TESTED |
+| 0155 | Rosary memorial sandbox | LOCAL_TESTED |
+| 0156 | FamilyTies TV media grants | LOCAL_TESTED |
+| 0157 | Parish responder credentials | LOCAL_TESTED |
+| 0158 | Parish coordinator routing | LOCAL_TESTED |
+| 0159 | Parish taxonomy scheduling | LOCAL_TESTED |
+| 0160 | Rosary organization roles | LOCAL_TESTED |
+| 0161 | FamilyTies TV privacy/captions | LOCAL_TESTED |
+| 0162 | Dual-storefront list-shell projections | LOCAL_TESTED |
+| 0163 | MyWorks public opportunity list | LOCAL_TESTED |
+| 0167 | Catholic customer return reviews | LOCAL_TESTED |
+| 0168 | Catholic member support thread | LOCAL_TESTED |
+| 0169 | Catholic technology offerings | LOCAL_TESTED |
+| 0170 | Catholic staff order administration | LOCAL_TESTED |
+| 0171+ | Next unfinished BE slices | IN_PROGRESS |
+
+Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
+
+## Frontend shells shipped this stretch (public/)
+
+| Path | Status |
+|---|---|
+| `/catholic/assistance/taxonomy/` | Wired to taxonomy + intake APIs |
+| `/catholic/assistance/routing/` | Queue + propose/confirm |
+| `/catholic/assistance/scheduling/` | Propose/accept appointments |
+| `/catholic/assistance/responders/` | Credential / disposition shell |
+| `/family/tv/` | Pairing + room snapshot |
+| `/family/tv/receiver/` | Large-screen TV receiver + D-pad roster |
+| `/family/tv/media/` | Media grant / audio-route / revoke (live SFU unbound) |
+| `/myworks/volunteers/` | Review / assign / withdraw / gift preview |
+| `/myworks/opportunities/` | Public opportunity list (`GET /api/myworks/opportunities`) |
+| `/catholic/list-shell/` | Catholic list-shell projection |
+| `/jewish/list-shell/` | Hebrew/Jewish list-shell projection (empty OK) |
+| `/rosary/memorial/` | Sandbox campaign + checkout |
+| `/rosary/reminders/` | Prefs + enqueue + delivery-run status |
+| `/offertory/give/` | Parish loader + anonymous donation intent (live payment off) |
+| `/hebrew/` | Neutral landing stub (no redirect/infer) |
+| `/public/shared/client-adapters-v5/` | Typed JS adapters for TV/parish/rosary/myworks |
+| `contracts/NATIVE_TV_CLIENT_ADAPTERS_v5.md` + `contracts/fixtures/` | Native/TV pairing·rooms·media·memorial fixtures |
+| Offertory pastoral/preferences/resources/travel | Present + touch-ups |
+| Catholic support/tracking | Present |
+
+Contract: `docs/nyahs-ark-release/contracts/CLIENT_ADAPTERS_v5.md`. Native/TV map: `NATIVE_TV_CLIENT_ADAPTERS_v5.md` + `contracts/fixtures/`. Also `nyahsark-native-apps/fixtures/adapters/` when present.
+
+## Remaining (honest)
+
+- Full Figma fidelity once Figma MCP or export package lands
+- Native iOS/Android Xcode/Gradle device evidence for Offertory, Rosary, MyWorks, Parish, FamilyTies
+- Physical TV model QA / live SFU
+- Live payments, email, push, DNS, production migrate (safety-gated until authorized)
+
+These environment/authority items do not pause local FE/BE implementation.

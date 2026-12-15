@@ -45,6 +45,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic customer return reviews | `GET /api/app/orders/item`, `POST /api/app/orders/return-reviews`, `GET /api/app/orders/operation`, `POST /api/admin/commerce/customer-orders`, `GET /api/admin/commerce/return-reviews`, `POST …/decide` | LOCAL_TESTED (0167) |
 | Catholic member support thread | `GET /api/app/orders/support-case`, `POST /api/app/orders/support-cases`, `POST /api/app/orders/support-cases/messages`, `GET /api/admin/commerce/support-cases`, `GET …/item`, `POST …/resolve` | LOCAL_TESTED (0168) |
 | Catholic technology offerings | `GET /api/catholic/technology-offerings`, `GET /api/app/technology-offerings`, `POST\|GET /api/admin/commerce/technology-offerings` | LOCAL_TESTED (0169) |
+| Catholic staff order administration | `GET /api/admin/commerce/staff-orders`, `GET …/item`, `GET …/audit`, `POST …/fulfillment`, `POST …/export` | LOCAL_TESTED (0170) |
 
 ### Rosary reminder delivery (0149)
 
@@ -147,6 +148,14 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - Hebrew `storefront_key` → 403; `live_email_sent` / `live_payment_executed` true → 400
 - Public `GET /api/catholic/technology-offerings` returns only `LIVE_LOCAL` items; `native_apps_listed:false`; extra query → 404
 - `/api/hebrew/technology-offerings` is not a live Jewish technology catalog
+
+### Catholic staff order administration (0170)
+
+- Owner `GET /api/admin/commerce/staff-orders?storefront_key=&fulfillment_state=` lists 0167 Catholic snapshots; Hebrew `storefront_key` → 403; `hebrew_orders_invented:false`
+- Owner `GET …/item?order_ref=` and `GET …/audit?order_ref=`; extra query → 404
+- Owner `POST …/fulfillment` body: `request_id`, `order_ref`, `expected_version`, `fulfillment_state`, `staff_role?` (`OWNER|OPERATIONS|FINANCE`), `note?`
+- `OPERATIONS` + `execute_refund` → 403; finance/owner live refund/email still 400; `target_storefront_key` other than Catholic → 400 immutable
+- Owner `POST …/export` records a JSON export of staff-visible fields without buyer subjects; `live_email_sent:false`
 
 ## Fixture package for Codex
 

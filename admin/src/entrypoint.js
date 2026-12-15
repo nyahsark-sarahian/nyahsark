@@ -160,6 +160,7 @@ import sensitiveDataReadinessSchema from '../migrations/0166_sensitive_data_reco
 import customerReturnReviewSchema from '../migrations/0167_commerce_customer_return_reviews.sql';
 import customerSupportThreadSchema from '../migrations/0168_commerce_member_support_thread.sql';
 import technologyOfferingSchema from '../migrations/0169_commerce_technology_offerings.sql';
+import staffOrderAdminSchema from '../migrations/0170_commerce_staff_order_admin.sql';
 import {handleMemberAppRequest} from './member-identity-http.js';
 import {memberAppEnvironment} from './member-managed-auth.js';
 import {expireAbandonedStorefrontCarts} from './storefront-cart-retention-service.js';
@@ -249,6 +250,13 @@ import {
   listCatholicTechnologyOfferings,
   publishCatholicTechnologyOffering
 } from './storefront-technology-offering-service.js';
+import {
+  exportCatholicStaffOrders,
+  getCatholicStaffOrder,
+  listCatholicStaffOrderAudit,
+  listCatholicStaffOrders,
+  updateCatholicStaffFulfillment
+} from './storefront-staff-order-admin-service.js';
 import {
   getMyWorksOpportunityPublic,
   listMyWorksOpportunityPublic,
@@ -1392,7 +1400,8 @@ async function ready(env) {
         sensitiveDataReadinessSchema,
         customerReturnReviewSchema,
         customerSupportThreadSchema,
-        technologyOfferingSchema
+        technologyOfferingSchema,
+        staffOrderAdminSchema
       );
       await ensureAdminPasswordResetSchema(env.DB, adminPasswordResetSchema, schemaReadinessProof);
       const calibration = calibrationMode(env);
@@ -12413,6 +12422,88 @@ async function adminApi(request, env, url) {
       storefrontKey: body.storefront_key,
       liveEmailSent: body.live_email_sent,
       livePaymentExecuted: body.live_payment_executed
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/admin/commerce/staff-orders') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.some((key) => key !== 'storefront_key' && key !== 'fulfillment_state')) throw new HttpError(404, 'Not found');
+    return json(await listCatholicStaffOrders(env.DB, {
+      storefrontKey: url.searchParams.get('storefront_key') || 'CATHOLIC_CHRISTIAN',
+      fulfillmentState: url.searchParams.get('fulfillment_state') || undefined
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/admin/commerce/staff-orders/item') {
+    if ([...url.searchParams.keys()].length !== 1 || !url.searchParams.has('order_ref')) throw new HttpError(404, 'Not found');
+    return json(await getCatholicStaffOrder(env.DB, url.searchParams.get('order_ref'), {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/admin/commerce/staff-orders/audit') {
+    if ([...url.searchParams.keys()].length !== 1 || !url.searchParams.has('order_ref')) throw new HttpError(404, 'Not found');
+    return json(await listCatholicStaffOrderAudit(env.DB, url.searchParams.get('order_ref'), {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/commerce/staff-orders/fulfillment') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Staff fulfillment body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'expected_version', 'fulfillment_state', 'note', 'staff_role',
+      'storefront_key', 'target_storefront_key', 'storefront_moved', 'live_email_sent',
+      'live_refund_executed', 'execute_refund'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Staff fulfillment field is not allowed');
+    const result = await updateCatholicStaffFulfillment(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      expectedVersion: body.expected_version,
+      fulfillmentState: body.fulfillment_state,
+      note: body.note,
+      staffRole: body.staff_role,
+      storefrontKey: body.storefront_key,
+      targetStorefrontKey: body.target_storefront_key,
+      storefrontMoved: body.storefront_moved,
+      liveEmailSent: body.live_email_sent,
+      liveRefundExecuted: body.live_refund_executed,
+      executeRefund: body.execute_refund
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/commerce/staff-orders/export') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Staff export body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'storefront_key', 'fulfillment_state', 'staff_role',
+      'target_storefront_key', 'storefront_moved', 'live_email_sent',
+      'live_refund_executed', 'execute_refund'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Staff export field is not allowed');
+    const result = await exportCatholicStaffOrders(env.DB, {
+      requestId: body.request_id,
+      storefrontKey: body.storefront_key,
+      fulfillmentState: body.fulfillment_state,
+      staffRole: body.staff_role,
+      targetStorefrontKey: body.target_storefront_key,
+      storefrontMoved: body.storefront_moved,
+      liveEmailSent: body.live_email_sent,
+      liveRefundExecuted: body.live_refund_executed,
+      executeRefund: body.execute_refund
     }, {
       subject: identity.subject,
       ownerSubject: env.SARAH_AUTH_SUB

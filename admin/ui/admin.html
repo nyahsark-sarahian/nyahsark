@@ -198,6 +198,27 @@
           <p id="support-case-queue-status" role="status" aria-live="polite">No support cases loaded.</p>
           <ul id="support-case-queue-list" class="return-review-queue-list"></ul>
         </section>
+        <section id="staff-order-queue" class="panel" aria-labelledby="staff-order-queue-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">COM-29 · Catholic origin filter</p>
+              <h2 id="staff-order-queue-heading">Catholic staff orders</h2>
+            </div>
+            <div class="toolbar-actions">
+              <button id="staff-order-refresh" class="secondary" type="button">Refresh staff orders</button>
+              <button id="staff-order-export" class="secondary" type="button">Record JSON export</button>
+            </div>
+          </div>
+          <p class="help">Filter by immutable Catholic storefront origin. Fulfillment updates never move an order between stores. Operations cannot refund. Finance still cannot execute a live refund or email. Hebrew/Jewish orders are not invented.</p>
+          <label>Storefront origin
+            <select id="staff-order-storefront" aria-label="Staff order storefront origin">
+              <option value="CATHOLIC_CHRISTIAN" selected>Catholic/Christian</option>
+              <option value="HEBREW_JEWISH">Hebrew/Jewish (not available)</option>
+            </select>
+          </label>
+          <p id="staff-order-queue-status" role="status" aria-live="polite">No staff orders loaded.</p>
+          <ul id="staff-order-queue-list" class="return-review-queue-list"></ul>
+        </section>
       </section>
 
       <section id="storefront-preview-view" class="app-view" aria-labelledby="storefront-preview-heading" hidden>

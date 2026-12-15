@@ -852,6 +852,37 @@ test('Rosary settings save refuses skipping dual entry', async () => {
   assert.match(done.error, /skipping dual entry/);
 });
 
+test('Rosary Catholic-only overlay and local session stub stay fail-closed', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async createAccount() { return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false}; }
+  };
+  const shell = createRosaryShell({session, client});
+  await shell.signIn();
+  const catholic = await shell.openCatholicOnly();
+  assert.equal(catholic.route, 'native-catholic');
+  assert.equal(catholic.phase, 'empty');
+  assert.equal(catholic.nativeUx.catholic.faith_scope, 'CATHOLIC');
+  assert.equal(catholic.nativeUx.catholic.jewish_root, false);
+  const localSession = await shell.openLocalSession();
+  assert.equal(localSession.route, 'native-session');
+  assert.equal(localSession.phase, 'empty');
+  assert.equal(localSession.nativeUx.session.stub, true);
+  assert.equal(localSession.nativeUx.session.website_auth, false);
+  const jewish = await shell.refuseJewishRoot();
+  assert.equal(jewish.phase, 'error');
+  assert.match(jewish.error, /Hebrew\/Jewish root/);
+  const identity = await shell.refuseWebsiteIdentity();
+  assert.equal(identity.phase, 'error');
+  assert.match(identity.error, /website identity/);
+  const signedOut = shell.signOut();
+  assert.equal(signedOut.phase, 'empty');
+  assert.equal(signedOut.session, null);
+  assert.equal(signedOut.nativeUx.catholic.faith_scope, 'CATHOLIC');
+  assert.equal(signedOut.nativeUx.session.identity_worker, false);
+});
+
 test('Rosary bilingual grant and live WCAG stay refused', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

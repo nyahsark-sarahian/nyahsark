@@ -114,6 +114,10 @@ export default function App() {
             <PrimaryButton label="Dual-entry reminder" onPress={() => run(() => shell.openDualEntryReminder())} />
             <PrimaryButton label="Refuse bilingual Hebrew/Yiddish grant" onPress={() => run(() => shell.refuseBilingualGrant())} />
             <PrimaryButton label="Refuse live WCAG certification" onPress={() => run(() => shell.refuseLiveWcag())} />
+            <PrimaryButton label="Catholic-only overlay" onPress={() => run(() => shell.openCatholicOnly())} />
+            <PrimaryButton label="Local session stub" onPress={() => run(() => shell.openLocalSession())} />
+            <PrimaryButton label="Refuse Hebrew/Jewish root" onPress={() => run(() => shell.refuseJewishRoot())} />
+            <PrimaryButton label="Refuse website identity" onPress={() => run(() => shell.refuseWebsiteIdentity())} />
             <PrimaryButton label="Sign out" onPress={() => setView({...shell.signOut()})} />
           </>
         ) : null}

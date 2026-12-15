@@ -106,6 +106,10 @@ export default function App() {
             <PrimaryButton label="Dual-entry reminder" onPress={() => run(() => shell.openDualEntryReminder())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse bilingual Hebrew/Yiddish grant" onPress={() => run(() => shell.refuseBilingualGrant())} disabled={view.phase === 'loading'} />
             <PrimaryButton label="Refuse live WCAG certification" onPress={() => run(() => shell.refuseLiveWcag())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Catholic-only overlay" onPress={() => run(() => shell.openCatholicOnly())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Local session stub" onPress={() => run(() => shell.openLocalSession())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse Hebrew/Jewish root" onPress={() => run(() => shell.refuseJewishRoot())} disabled={view.phase === 'loading'} />
+            <PrimaryButton label="Refuse website identity" onPress={() => run(() => shell.refuseWebsiteIdentity())} disabled={view.phase === 'loading'} />
             {view.canOpenLastConfirmation ? (
               <Card
                 title="Last confirmation"

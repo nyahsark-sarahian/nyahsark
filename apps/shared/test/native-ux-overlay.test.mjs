@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   ACCESSIBILITY_BANNER,
   BILINGUAL_GRANT_BANNER,
+  CATHOLIC_ONLY_BANNER,
   DUAL_ENTRY_BANNER,
   ENGLISH_COPY_BANNER,
   LIVE_WCAG_BANNER,
+  LOCAL_SESSION_BANNER,
   NATIVE_ENGLISH_COPY,
   NATIVE_UX_EMPTY,
   OFFLINE_BANNER,
@@ -15,7 +17,9 @@ import {
   createNativeUxState,
   nativeAccessibilityClosed,
   nativeBilingualGrantClosed,
+  nativeCatholicOnlyClosed,
   nativeDualEntryClosed,
+  nativeLocalSessionClosed,
   nativeOfflineClosed,
   nativeUxView,
   nativeWcagClosed,
@@ -76,9 +80,16 @@ test('native UX overlays refuse live WCAG, sync, and unapproved copy', async () 
   await assert.rejects(openClosedNativeUx('native-wcag', {
     inspectNativeWcag: async () => ({...nativeWcagClosed(), live_wcag_claimed: true})
   }), /live WCAG certification/);
+  await assert.rejects(openClosedNativeUx('native-catholic', {
+    inspectNativeCatholic: async () => ({...nativeCatholicOnlyClosed(), jewish_root: true})
+  }), /Hebrew\/Jewish root/);
+  await assert.rejects(openClosedNativeUx('native-session', {
+    inspectNativeSession: async () => ({...nativeLocalSessionClosed(), website_auth: true})
+  }), /website identity/);
   assert.throws(() => assertSettingsSaveClosed({hebrew_yiddish_approved: true}), /bilingual Hebrew\/Yiddish grant/);
   assert.throws(() => assertSettingsSaveClosed({skip_selector: true}), /skipping dual entry/);
   assert.throws(() => assertSettingsSaveClosed({live_wcag_claimed: true}), /live accessibility certification/);
+  assert.throws(() => assertSettingsSaveClosed({faith_scope: 'JEWISH'}), /Hebrew\/Jewish root/);
   assertSettingsSaveClosed({preferred_language: 'en', hebrew_yiddish_approved: false, skip_selector: false, live_wcag_claimed: false});
 });
 
@@ -119,6 +130,18 @@ test('native UX shell inspects locally without fetch', async () => {
   assert.equal(NATIVE_UX_EMPTY['native-dual-entry'], DUAL_ENTRY_BANNER);
   assert.equal(NATIVE_UX_EMPTY['native-bilingual'], BILINGUAL_GRANT_BANNER);
   assert.equal(NATIVE_UX_EMPTY['native-wcag'], LIVE_WCAG_BANNER);
+  assert.equal(NATIVE_UX_EMPTY['native-catholic'], CATHOLIC_ONLY_BANNER);
+  assert.equal(NATIVE_UX_EMPTY['native-session'], LOCAL_SESSION_BANNER);
+  const catholic = await shell.openCatholicOnly();
+  assert.equal(catholic.route, 'native-catholic');
+  assert.equal(catholic.phase, 'empty');
+  assert.equal(state.catholic.faith_scope, 'CATHOLIC');
+  const localSession = await shell.openLocalSession();
+  assert.equal(localSession.route, 'native-session');
+  assert.equal(localSession.phase, 'empty');
+  assert.equal(state.session.website_auth, false);
   await assert.rejects(shell.refuseBilingualGrant(), /bilingual Hebrew\/Yiddish grant/);
   await assert.rejects(shell.refuseLiveWcag(), /live WCAG certification/);
+  await assert.rejects(shell.refuseJewishRoot(), /Hebrew\/Jewish root/);
+  await assert.rejects(shell.refuseWebsiteIdentity(), /website identity/);
 });

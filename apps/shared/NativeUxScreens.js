@@ -2,9 +2,11 @@ import {Body, Muted, PrimaryButton} from './NativeChrome.js';
 import {
   ACCESSIBILITY_BANNER,
   BILINGUAL_GRANT_BANNER,
+  CATHOLIC_ONLY_BANNER,
   DUAL_ENTRY_BANNER,
   ENGLISH_COPY_BANNER,
   LIVE_WCAG_BANNER,
+  LOCAL_SESSION_BANNER,
   NATIVE_UX_EMPTY,
   OFFLINE_BANNER
 } from './native-ux-overlay.mjs';
@@ -69,6 +71,28 @@ export function NativeUxScreens({view, run, shell, backLabel, onBack}) {
         <Muted>{view.status || LIVE_WCAG_BANNER}</Muted>
         <Muted>{`live WCAG: ${String(Boolean(view.nativeUx?.wcag?.live_wcag_claimed))} · website privacy API: ${String(Boolean(view.nativeUx?.wcag?.website_privacy_api))}`}</Muted>
         <PrimaryButton label="Refuse live WCAG certification" onPress={() => run(() => shell.refuseLiveWcag())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-catholic') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-catholic']}</Body>
+        <Muted>{view.status || CATHOLIC_ONLY_BANNER}</Muted>
+        <Muted>{`faith: ${view.nativeUx?.catholic?.faith_scope || 'CATHOLIC'} · Jewish root: ${String(Boolean(view.nativeUx?.catholic?.jewish_root))} · skip selector: ${String(Boolean(view.nativeUx?.catholic?.skip_selector))}`}</Muted>
+        <PrimaryButton label="Refuse Hebrew/Jewish root" onPress={() => run(() => shell.refuseJewishRoot())} disabled={view.phase === 'loading'} />
+        <PrimaryButton label={backLabel} onPress={onBack} />
+      </>
+    );
+  }
+  if (view.route === 'native-session') {
+    return (
+      <>
+        <Body>{NATIVE_UX_EMPTY['native-session']}</Body>
+        <Muted>{view.status || LOCAL_SESSION_BANNER}</Muted>
+        <Muted>{`stub: ${String(Boolean(view.nativeUx?.session?.stub))} · identity worker: ${String(Boolean(view.nativeUx?.session?.identity_worker))} · website auth: ${String(Boolean(view.nativeUx?.session?.website_auth))}`}</Muted>
+        <PrimaryButton label="Refuse website identity" onPress={() => run(() => shell.refuseWebsiteIdentity())} disabled={view.phase === 'loading'} />
         <PrimaryButton label={backLabel} onPress={onBack} />
       </>
     );

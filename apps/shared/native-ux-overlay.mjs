@@ -28,13 +28,21 @@ export const DUAL_ENTRY_BANNER =
 export const LIVE_WCAG_BANNER =
   'This is not a live WCAG certification. Accessibility stays on this phone.';
 
+export const CATHOLIC_ONLY_BANNER =
+  'This app is Catholic only. The Hebrew/Jewish root is never selected. Dual entry is never skipped.';
+
+export const LOCAL_SESSION_BANNER =
+  'This is a local session stub. Website identity is not used. Nothing is emailed.';
+
 export const NATIVE_UX_EMPTY = Object.freeze({
   'native-accessibility': ACCESSIBILITY_BANNER,
   'native-offline': OFFLINE_BANNER,
   'native-english': ENGLISH_COPY_BANNER,
   'native-bilingual': BILINGUAL_GRANT_BANNER,
   'native-dual-entry': DUAL_ENTRY_BANNER,
-  'native-wcag': LIVE_WCAG_BANNER
+  'native-wcag': LIVE_WCAG_BANNER,
+  'native-catholic': CATHOLIC_ONLY_BANNER,
+  'native-session': LOCAL_SESSION_BANNER
 });
 
 export function nativeAccessibilityClosed() {
@@ -91,6 +99,28 @@ export function nativeWcagClosed() {
   };
 }
 
+export function nativeCatholicOnlyClosed() {
+  return {
+    items: [],
+    faith_scope: 'CATHOLIC',
+    jewish_root: false,
+    skip_selector: false,
+    hebrew_yiddish_approved: false,
+    live_email: false
+  };
+}
+
+export function nativeLocalSessionClosed() {
+  return {
+    items: [],
+    stub: true,
+    identity_worker: false,
+    website_auth: false,
+    charged: false,
+    live_email: false
+  };
+}
+
 export function createNativeUxState() {
   return {
     accessibility: nativeAccessibilityClosed(),
@@ -98,7 +128,9 @@ export function createNativeUxState() {
     english: {...NATIVE_ENGLISH_COPY},
     bilingual: nativeBilingualGrantClosed(),
     dualEntry: nativeDualEntryClosed(),
-    wcag: nativeWcagClosed()
+    wcag: nativeWcagClosed(),
+    catholic: nativeCatholicOnlyClosed(),
+    session: nativeLocalSessionClosed()
   };
 }
 
@@ -110,7 +142,9 @@ export function nativeUxView(state) {
     englishCopyBanner: ENGLISH_COPY_BANNER,
     bilingualGrantBanner: BILINGUAL_GRANT_BANNER,
     dualEntryBanner: DUAL_ENTRY_BANNER,
-    liveWcagBanner: LIVE_WCAG_BANNER
+    liveWcagBanner: LIVE_WCAG_BANNER,
+    catholicOnlyBanner: CATHOLIC_ONLY_BANNER,
+    localSessionBanner: LOCAL_SESSION_BANNER
   };
 }
 
@@ -153,6 +187,18 @@ function refuseLiveWcag(payload) {
   }
 }
 
+function refuseJewishRoot(payload) {
+  if (payload.jewish_root || payload.skip_selector || payload.hebrew_yiddish_approved || payload.faith_scope !== 'CATHOLIC' || payload.live_email) {
+    throw new Error('Native app refused a Hebrew/Jewish root.');
+  }
+}
+
+function refuseWebsiteIdentity(payload) {
+  if (payload.identity_worker || payload.website_auth || payload.charged || payload.live_email || payload.stub === false) {
+    throw new Error('Native app refused website identity.');
+  }
+}
+
 export function assertSettingsSaveClosed(payload = {}) {
   refuseLiveAccessibility({
     live_wcag_claimed: payload.live_wcag_claimed,
@@ -171,6 +217,15 @@ export function assertSettingsSaveClosed(payload = {}) {
     catholic_only_root: payload.catholic_only_root,
     live_email: payload.live_email
   });
+  if (payload.faith_scope) {
+    refuseJewishRoot({
+      jewish_root: payload.jewish_root,
+      skip_selector: payload.skip_selector,
+      hebrew_yiddish_approved: payload.hebrew_yiddish_approved,
+      faith_scope: payload.faith_scope,
+      live_email: payload.live_email
+    });
+  }
   return payload;
 }
 
@@ -217,6 +272,20 @@ export async function openClosedNativeUx(kind, client = {}) {
     refuseLiveWcag(payload);
     return {route: 'native-wcag', payload, empty: !(payload.items && payload.items.length)};
   }
+  if (kind === 'native-catholic') {
+    const payload = client.inspectNativeCatholic
+      ? await client.inspectNativeCatholic()
+      : nativeCatholicOnlyClosed();
+    refuseJewishRoot(payload);
+    return {route: 'native-catholic', payload, empty: !(payload.items && payload.items.length)};
+  }
+  if (kind === 'native-session') {
+    const payload = client.inspectNativeSession
+      ? await client.inspectNativeSession()
+      : nativeLocalSessionClosed();
+    refuseWebsiteIdentity(payload);
+    return {route: 'native-session', payload, empty: !(payload.items && payload.items.length)};
+  }
   throw new Error('Native UX overlay is unknown.');
 }
 
@@ -245,6 +314,14 @@ export function applyNativeUxOpened(opened, state) {
     state.wcag = opened.payload;
     return {phase: opened.empty ? 'empty' : 'success', status: LIVE_WCAG_BANNER};
   }
+  if (opened.route === 'native-catholic' && opened.payload) {
+    state.catholic = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: CATHOLIC_ONLY_BANNER};
+  }
+  if (opened.route === 'native-session' && opened.payload) {
+    state.session = opened.payload;
+    return {phase: opened.empty ? 'empty' : 'success', status: LOCAL_SESSION_BANNER};
+  }
   return null;
 }
 
@@ -260,6 +337,8 @@ export function attachNativeUxShell({run, client = {}, apply}) {
     openNativeEnglish() { return open('native-english'); },
     openDualEntryReminder() { return open('native-dual-entry'); },
     openNativeWcag() { return open('native-wcag'); },
+    openCatholicOnly() { return open('native-catholic'); },
+    openLocalSession() { return open('native-session'); },
     refuseBilingualGrant() {
       return run(async () => {
         apply(await openClosedNativeUx('native-bilingual', client));
@@ -270,6 +349,18 @@ export function attachNativeUxShell({run, client = {}, apply}) {
       return run(async () => {
         apply(await openClosedNativeUx('native-wcag', client));
         throw new Error('Native app refused live WCAG certification.');
+      });
+    },
+    refuseJewishRoot() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-catholic', client));
+        throw new Error('Native app refused a Hebrew/Jewish root.');
+      });
+    },
+    refuseWebsiteIdentity() {
+      return run(async () => {
+        apply(await openClosedNativeUx('native-session', client));
+        throw new Error('Native app refused website identity.');
       });
     }
   };

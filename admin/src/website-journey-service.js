@@ -2001,6 +2001,380 @@ export async function getMemberFamilySpace(database, principal, familyId) {
   };
 }
 
+const FAMILY_HOUSEHOLD_CONTRACT_VERSION = 1;
+const FAMILY_HOUSEHOLD_PAGE_SIZE = 100;
+
+function householdPageOptions(options, maximum = FAMILY_HOUSEHOLD_PAGE_SIZE) {
+  const rawPage = options?.page == null || options.page === '' ? 1 : options.page;
+  const rawPageSize = options?.pageSize == null || options.pageSize === '' ? maximum : options.pageSize;
+  const validInteger = (value) => (
+    Number.isSafeInteger(value)
+    || (typeof value === 'string' && /^[1-9]\d{0,5}$/.test(value))
+  );
+  if (!validInteger(rawPage) || !validInteger(rawPageSize)) fail(400, 'Pagination is invalid');
+  const page = Number(rawPage);
+  const pageSize = Number(rawPageSize);
+  if (page < 1 || page > 100000 || pageSize < 1 || pageSize > maximum) fail(400, 'Pagination is invalid');
+  return {page, pageSize, offset: (page - 1) * pageSize};
+}
+
+function householdPagination(page, pageSize, total) {
+  const totalPages = total ? Math.ceil(total / pageSize) : 0;
+  return {
+    page,
+    page_size: pageSize,
+    total,
+    total_pages: totalPages,
+    has_more: page < totalPages
+  };
+}
+
+async function primaryFamilyHouseholdId(familyId) {
+  const digest = await sha256Hex(`nyahsark.familyties.primary-household.v1\n${familyId}`);
+  return `household-${digest.slice(0, 32)}`;
+}
+
+function familyHouseholdSummary(space, householdId) {
+  return {
+    family_id: space.family_id,
+    household_id: householdId,
+    display_name: space.display_name,
+    summary: 'Primary household for this family space',
+    privacy_label: 'Shared only with active family members',
+    household_kind: 'FAMILY_PRIMARY',
+    scope_kind: 'HOUSEHOLD',
+    household_contract_version: FAMILY_HOUSEHOLD_CONTRACT_VERSION,
+    household_contract_available: true,
+    faith_inferred: false
+  };
+}
+
+async function authorizedMemberFamilyHousehold(database, principal, familyId, householdId) {
+  const space = await getMemberFamilySpace(database, principal, familyId);
+  const expectedHouseholdId = await primaryFamilyHouseholdId(space.family_id);
+  const wantedHouseholdId = idValue(householdId, 'Household');
+  if (wantedHouseholdId !== expectedHouseholdId) fail(404, 'Household not found');
+  return {
+    space,
+    household: familyHouseholdSummary(space, expectedHouseholdId)
+  };
+}
+
+export async function createMemberFamilyHouseholdCalendarEvent(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const {space, household} = await authorizedMemberFamilyHousehold(
+    database,
+    principal,
+    input?.familyId,
+    input?.householdId
+  );
+  const created = await createMemberFamilyCalendarEvent(database, principal, {
+    requestId: input?.requestId,
+    familyId: space.family_id,
+    title: input?.title,
+    startsAt: input?.startsAt,
+    timezone: input?.timezone
+  });
+  const {content_hash: _contentHash, ...event} = created;
+  return {
+    state: 'ready',
+    ...household,
+    ...event,
+    rsvp_count: 0,
+    privacy_visibility: 'PRIVATE',
+    public: false,
+    notification_sent: false,
+    invitation_sent: false,
+    faith_inferred: false
+  };
+}
+
+export async function createMemberFamilyHouseholdMemory(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const {space, household} = await authorizedMemberFamilyHousehold(
+    database,
+    principal,
+    input?.familyId,
+    input?.householdId
+  );
+  const created = await createFamilyArchiveRecord(database, {
+    requestId: requestId(input?.requestId),
+    familyId: space.family_id,
+    personId: null,
+    recordType: 'ACCOMPLISHMENT',
+    title: titleValue(input?.title),
+    note: bodyValue(input?.note, 'Note', 400)
+  }, {subject: principal.subject});
+  const row = await database.prepare(
+    `SELECT r.id,r.title,r.note,r.status,r.created_at
+     FROM family_archive_records r
+     WHERE r.id=? AND r.family_id=? AND r.uploaded_by_subject=?
+       AND r.person_id IS NULL AND r.record_type='ACCOMPLISHMENT'
+       AND r.object_key IS NULL AND r.status='ACTIVE'
+       AND EXISTS (
+         SELECT 1 FROM family_memberships m
+         WHERE m.family_id=r.family_id AND m.account_subject=? AND m.status='ACTIVE'
+       )`
+  ).bind(created.record_id, space.family_id, principal.subject, principal.subject).first();
+  if (!row) fail(404, 'Family memory not found');
+  return {
+    state: 'ready',
+    ...household,
+    record_id: row.id,
+    person_id: null,
+    person_name: null,
+    record_type: 'ACCOMPLISHMENT',
+    title: row.title,
+    note: row.note,
+    status: row.status,
+    recorded_at: Number(row.created_at),
+    self: true,
+    metadata_only: true,
+    privacy_visibility: 'PRIVATE',
+    public: false,
+    file_uploaded: false,
+    live_storage: false,
+    notification_sent: false,
+    invitation_sent: false,
+    faith_inferred: false,
+    idempotent: created.idempotent === true
+  };
+}
+
+export async function listMemberFamilyHouseholds(database, principal, familyId, options = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const space = await getMemberFamilySpace(database, principal, familyId);
+  const householdId = await primaryFamilyHouseholdId(space.family_id);
+  const {page, pageSize, offset} = householdPageOptions(options, 50);
+  const allItems = [familyHouseholdSummary(space, householdId)];
+  const items = allItems.slice(offset, offset + pageSize);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    family_id: space.family_id,
+    family_name: space.display_name,
+    scope_kind: 'HOUSEHOLD',
+    household_contract_version: FAMILY_HOUSEHOLD_CONTRACT_VERSION,
+    household_contract_available: true,
+    faith_inferred: false,
+    items,
+    pagination: householdPagination(page, pageSize, allItems.length)
+  };
+}
+
+export async function getMemberFamilyHousehold(database, principal, familyId, householdId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const {space, household} = await authorizedMemberFamilyHousehold(
+    database, principal, familyId, householdId
+  );
+  return {
+    state: 'ready',
+    ...household,
+    family: {
+      family_id: space.family_id,
+      display_name: space.display_name,
+      membership_id: space.membership_id,
+      role: space.role,
+      status: space.status,
+      invitation_only: true,
+      faith_inferred: false
+    }
+  };
+}
+
+export async function listMemberFamilyHouseholdCalendar(
+  database, principal, familyId, householdId, options = {}
+) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const {space, household} = await authorizedMemberFamilyHousehold(
+    database, principal, familyId, householdId
+  );
+  const {page, pageSize, offset} = householdPageOptions(options);
+  const totalRow = await database.prepare(
+    `SELECT COUNT(*) AS total FROM family_calendar_events
+     WHERE family_id=? AND status='SCHEDULED'
+       AND EXISTS (
+         SELECT 1 FROM family_memberships m
+         WHERE m.family_id=family_calendar_events.family_id
+           AND m.account_subject=? AND m.status='ACTIVE'
+       )`
+  ).bind(space.family_id, principal.subject).first();
+  const total = Number(totalRow?.total || 0);
+  const rows = await database.prepare(
+    `SELECT e.id,e.title,e.starts_at,e.timezone,e.visibility,e.status,COUNT(r.id) AS rsvp_count
+     FROM family_calendar_events e
+     LEFT JOIN family_event_rsvps r ON r.event_id=e.id AND r.family_id=e.family_id
+     WHERE e.family_id=? AND e.status='SCHEDULED'
+       AND EXISTS (
+         SELECT 1 FROM family_memberships m
+         WHERE m.family_id=e.family_id AND m.account_subject=? AND m.status='ACTIVE'
+       )
+     GROUP BY e.id,e.title,e.starts_at,e.timezone,e.visibility,e.status
+     ORDER BY e.starts_at ASC,e.id ASC
+     LIMIT ? OFFSET ?`
+  ).bind(space.family_id, principal.subject, pageSize, offset).all();
+  const items = (rows.results || []).map((row) => ({
+    event_id: row.id,
+    title: row.title,
+    starts_at: Number(row.starts_at),
+    timezone: row.timezone,
+    visibility: row.visibility,
+    status: row.status,
+    rsvp_count: Number(row.rsvp_count || 0),
+    faith_inferred: false
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...household,
+    items,
+    pagination: householdPagination(page, pageSize, total)
+  };
+}
+
+export async function listMemberFamilyHouseholdMembers(
+  database, principal, familyId, householdId, options = {}
+) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const {space, household} = await authorizedMemberFamilyHousehold(
+    database, principal, familyId, householdId
+  );
+  const {page, pageSize, offset} = householdPageOptions(options);
+  const peopleTotalRow = await database.prepare(
+    `SELECT COUNT(*) AS total FROM family_people
+     WHERE family_id=?
+       AND EXISTS (
+         SELECT 1 FROM family_memberships m
+         WHERE m.family_id=family_people.family_id
+           AND m.account_subject=? AND m.status='ACTIVE'
+       )`
+  ).bind(space.family_id, principal.subject).first();
+  const relationshipsTotalRow = await database.prepare(
+    `SELECT COUNT(*) AS total FROM family_relationship_versions
+     WHERE family_id=? AND status IN ('PROPOSED','ACCEPTED')
+       AND EXISTS (
+         SELECT 1 FROM family_memberships m
+         WHERE m.family_id=family_relationship_versions.family_id
+           AND m.account_subject=? AND m.status='ACTIVE'
+       )`
+  ).bind(space.family_id, principal.subject).first();
+  const peopleRows = await database.prepare(
+    `SELECT id,display_name,living_status,privacy_level,content_version
+     FROM family_people
+     WHERE family_id=?
+       AND EXISTS (
+         SELECT 1 FROM family_memberships m
+         WHERE m.family_id=family_people.family_id
+           AND m.account_subject=? AND m.status='ACTIVE'
+       )
+     ORDER BY display_name COLLATE NOCASE ASC,id ASC
+     LIMIT ? OFFSET ?`
+  ).bind(space.family_id, principal.subject, pageSize, offset).all();
+  const relationshipRows = await database.prepare(
+    `SELECT id,person_a_id,person_b_id,relationship_type,status
+     FROM family_relationship_versions
+     WHERE family_id=? AND status IN ('PROPOSED','ACCEPTED')
+       AND EXISTS (
+         SELECT 1 FROM family_memberships m
+         WHERE m.family_id=family_relationship_versions.family_id
+           AND m.account_subject=? AND m.status='ACTIVE'
+       )
+     ORDER BY created_at ASC,id ASC
+     LIMIT ? OFFSET ?`
+  ).bind(space.family_id, principal.subject, pageSize, offset).all();
+  const items = (peopleRows.results || []).map((row) => ({
+    person_id: row.id,
+    display_name: row.display_name,
+    living_status: row.living_status,
+    privacy_level: row.privacy_level,
+    content_version: Number(row.content_version),
+    faith_inferred: false
+  }));
+  const relationships = (relationshipRows.results || []).map((row) => ({
+    relationship_id: row.id,
+    person_a_id: row.person_a_id,
+    person_b_id: row.person_b_id,
+    relationship_type: row.relationship_type,
+    status: row.status
+  }));
+  const peopleTotal = Number(peopleTotalRow?.total || 0);
+  const relationshipsTotal = Number(relationshipsTotalRow?.total || 0);
+  return {
+    state: items.length || relationships.length ? 'ready' : 'empty',
+    ...household,
+    items,
+    relationships,
+    pagination: {
+      people: householdPagination(page, pageSize, peopleTotal),
+      relationships: householdPagination(page, pageSize, relationshipsTotal)
+    }
+  };
+}
+
+export async function listMemberFamilyHouseholdMemories(
+  database, principal, familyId, householdId, options = {}
+) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:family:accept');
+  const {space, household} = await authorizedMemberFamilyHousehold(
+    database, principal, familyId, householdId
+  );
+  const {page, pageSize, offset} = householdPageOptions(options);
+  const totalRow = await database.prepare(
+    `SELECT COUNT(*) AS total FROM family_archive_records
+     WHERE family_id=? AND status='ACTIVE' AND object_key IS NULL
+       AND record_type IN ('BIRTH','MARRIAGE','DEATH','DIPLOMA','CERTIFICATE','ACCOMPLISHMENT')
+       AND EXISTS (
+         SELECT 1 FROM family_memberships m
+         WHERE m.family_id=family_archive_records.family_id
+           AND m.account_subject=? AND m.status='ACTIVE'
+       )`
+  ).bind(space.family_id, principal.subject).first();
+  const total = Number(totalRow?.total || 0);
+  const rows = await database.prepare(
+    `SELECT r.id,r.person_id,r.record_type,r.title,r.note,r.status,r.created_at,p.display_name,
+            CASE WHEN r.uploaded_by_subject=? THEN 1 ELSE 0 END AS self
+     FROM family_archive_records r
+     LEFT JOIN family_people p ON p.id=r.person_id AND p.family_id=r.family_id
+     WHERE r.family_id=? AND r.status='ACTIVE' AND r.object_key IS NULL
+       AND r.record_type IN ('BIRTH','MARRIAGE','DEATH','DIPLOMA','CERTIFICATE','ACCOMPLISHMENT')
+       AND EXISTS (
+         SELECT 1 FROM family_memberships m
+         WHERE m.family_id=r.family_id AND m.account_subject=? AND m.status='ACTIVE'
+       )
+     ORDER BY r.created_at DESC,r.id ASC
+     LIMIT ? OFFSET ?`
+  ).bind(principal.subject, space.family_id, principal.subject, pageSize, offset).all();
+  const items = (rows.results || []).map((row) => ({
+    record_id: row.id,
+    person_id: row.person_id || null,
+    person_name: row.display_name || null,
+    record_type: row.record_type,
+    title: row.title,
+    note: row.note,
+    status: row.status,
+    recorded_at: Number(row.created_at),
+    self: Number(row.self) === 1,
+    metadata_only: true,
+    file_uploaded: false,
+    live_storage: false,
+    faith_inferred: false
+  }));
+  return {
+    state: items.length ? 'ready' : 'empty',
+    ...household,
+    metadata_only: true,
+    file_uploaded: false,
+    live_storage: false,
+    items,
+    pagination: householdPagination(page, pageSize, total)
+  };
+}
+
 export async function getMemberFamilyRelationship(database, principal, relationshipId) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:family:accept');
@@ -4126,7 +4500,11 @@ export async function createMemberVaultIpRecord(database, principal, input) {
   };
 }
 
-const CONTRACTOR_COUNSEL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const CONTRACTOR_COUNSEL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
+// Migrations 0131-0135 constrain this internal compatibility field to the
+// historical sentinel. It is never projected; API responses derive the
+// informational copy above so deployed databases remain write-compatible.
+const CONTRACTOR_COUNSEL_STORAGE_SENTINEL = 'COUNSEL_COPY_PLACEHOLDER';
 const CONTRACTOR_SELLER_TYPES = new Set(['MERCHANT', 'ARTIST']);
 
 function requireCatholicAttestation(value) {
@@ -4154,7 +4532,7 @@ function mapMemberContractorQualification(row) {
     hebrew_invented: false,
     faith_inferred: false,
     counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
-    counsel_copy_status: 'PLACEHOLDER',
+    counsel_copy_status: 'INFORMATIONAL_ONLY',
     self: true
   };
 }
@@ -4238,7 +4616,7 @@ export async function applyMemberContractorQualification(database, principal, in
           id,account_id,display_name,seller_type,storefront_key,status,catholic_attestation,
           kyc_live,payments_enabled,live,hebrew_invented,faith_inferred,counsel_placeholder,
           request_id,request_hash
-        ) VALUES(?,?,?,?,'CATHOLIC_CHRISTIAN','APPLIED',1,0,0,0,0,0,'COUNSEL_COPY_PLACEHOLDER',?,?)`
+        ) VALUES(?,?,?,?,'CATHOLIC_CHRISTIAN','APPLIED',1,0,0,0,0,0,'${CONTRACTOR_COUNSEL_STORAGE_SENTINEL}',?,?)`
       ).bind(
         applicationId,
         principal.accountId,
@@ -4281,7 +4659,7 @@ function mapMemberContractorStorefront(row) {
     hebrew_invented: false,
     faith_inferred: false,
     counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
-    counsel_copy_status: 'PLACEHOLDER',
+    counsel_copy_status: 'INFORMATIONAL_ONLY',
     self: true
   };
 }
@@ -4371,7 +4749,7 @@ export async function createMemberContractorStorefront(database, principal, inpu
           id,application_id,account_id,display_name,slug,storefront_key,status,published,
           kyc_live,payments_enabled,live,hebrew_invented,faith_inferred,counsel_placeholder,
           request_id,request_hash
-        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,'COUNSEL_COPY_PLACEHOLDER',?,?)`
+        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,'${CONTRACTOR_COUNSEL_STORAGE_SENTINEL}',?,?)`
       ).bind(
         storefrontId,
         application.application_id,
@@ -4426,7 +4804,7 @@ function mapMemberContractorListing(row) {
     hebrew_invented: false,
     faith_inferred: false,
     counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
-    counsel_copy_status: 'PLACEHOLDER',
+    counsel_copy_status: 'INFORMATIONAL_ONLY',
     self: true
   };
 }
@@ -4521,7 +4899,7 @@ export async function createMemberContractorListing(database, principal, input) 
           id,storefront_id,account_id,title,body,storefront_key,status,published,
           photo_uploaded,price_set,kyc_live,payments_enabled,live,hebrew_invented,faith_inferred,
           counsel_placeholder,request_id,request_hash
-        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,0,0,'COUNSEL_COPY_PLACEHOLDER',?,?)`
+        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,0,0,'${CONTRACTOR_COUNSEL_STORAGE_SENTINEL}',?,?)`
       ).bind(
         listingId,
         storefront.storefront_id,
@@ -4570,7 +4948,7 @@ function mapMemberContractorCustomization(row) {
     hebrew_invented: false,
     faith_inferred: false,
     counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
-    counsel_copy_status: 'PLACEHOLDER',
+    counsel_copy_status: 'INFORMATIONAL_ONLY',
     self: true
   };
 }
@@ -4665,7 +5043,7 @@ export async function createMemberContractorCustomization(database, principal, i
           id,listing_id,account_id,summary,lead_time_days,storefront_key,status,published,
           photo_uploaded,price_set,kyc_live,payments_enabled,live,hebrew_invented,faith_inferred,
           counsel_placeholder,request_id,request_hash
-        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,0,0,'COUNSEL_COPY_PLACEHOLDER',?,?)`
+        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,0,0,'${CONTRACTOR_COUNSEL_STORAGE_SENTINEL}',?,?)`
       ).bind(
         customizationId,
         listing.listing_id,
@@ -4739,7 +5117,7 @@ function mapMemberContractorAvailability(row) {
     hebrew_invented: false,
     faith_inferred: false,
     counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
-    counsel_copy_status: 'PLACEHOLDER',
+    counsel_copy_status: 'INFORMATIONAL_ONLY',
     self: true
   };
 }
@@ -4762,7 +5140,7 @@ function mapContractorCatalogItem(row) {
     hebrew_invented: false,
     faith_inferred: false,
     counsel_copy: CONTRACTOR_COUNSEL_PLACEHOLDER,
-    counsel_copy_status: 'PLACEHOLDER',
+    counsel_copy_status: 'INFORMATIONAL_ONLY',
     buyer_protections: CONTRACTOR_COUNSEL_PLACEHOLDER,
     seller: {
       storefront_id: row.storefront_id,
@@ -4873,7 +5251,7 @@ export async function createMemberContractorAvailability(database, principal, in
           id,listing_id,account_id,availability_status,note,storefront_key,status,published,
           photo_uploaded,price_set,kyc_live,payments_enabled,live,hebrew_invented,faith_inferred,
           counsel_placeholder,request_id,request_hash
-        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,0,0,'COUNSEL_COPY_PLACEHOLDER',?,?)`
+        ) VALUES(?,?,?,?,?,'CATHOLIC_CHRISTIAN','DRAFT',0,0,0,0,0,0,0,0,'${CONTRACTOR_COUNSEL_STORAGE_SENTINEL}',?,?)`
       ).bind(
         availabilityId,
         listing.listing_id,
@@ -5009,7 +5387,7 @@ export async function getMemberContractorProtections(database, principal, storef
     state: 'ready',
     ...catalogFlags(),
     customer_service: CONTRACTOR_COUNSEL_PLACEHOLDER,
-    counsel_copy_status: 'PLACEHOLDER'
+    counsel_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -5468,6 +5846,7 @@ export function memberJourneyCards(principal) {
   const owner = roles.includes('OWNER_SUPERADMIN');
   if (owner || roles.includes('BUYER')) {
     cards.push({href: '/app/cart', title: 'Catholic cart', permission: 'app:cart:read'});
+    cards.push({href: '/app/orders', title: 'Catholic orders', permission: 'app:cart:read'});
   }
   cards.push({href: '/app/family', title: 'FamilyTies', permission: 'app:family:accept'});
   if (owner || roles.includes('MAKER')) {
@@ -5526,8 +5905,8 @@ export function memberJourneyCards(principal) {
   return cards;
 }
 
-const SAFEGUARDING_EMERGENCY_PLACEHOLDER = 'EMERGENCY_NOTICE_PLACEHOLDER';
-const SAFEGUARDING_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const SAFEGUARDING_EMERGENCY_PLACEHOLDER = 'If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.';
+const SAFEGUARDING_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function safeguardingFlags() {
   return {
@@ -5543,7 +5922,7 @@ function safeguardingFlags() {
     ai_triage: false,
     emergency_notice: SAFEGUARDING_EMERGENCY_PLACEHOLDER,
     legal_copy: SAFEGUARDING_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -5763,7 +6142,7 @@ export async function recordMemberSafeguardingReferral(database, principal, inpu
   };
 }
 
-const SACRAMENTAL_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const SACRAMENTAL_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function sacramentalFlags() {
   return {
@@ -5783,7 +6162,7 @@ function sacramentalFlags() {
     file_uploaded: false,
     live_storage: false,
     legal_copy: SACRAMENTAL_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -5939,7 +6318,7 @@ export async function submitMemberSacramentalRecordRequest(database, principal, 
   };
 }
 
-const CHARITY_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const CHARITY_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function charityFlags() {
   return {
@@ -5959,7 +6338,7 @@ function charityFlags() {
     file_uploaded: false,
     live_storage: false,
     legal_copy: CHARITY_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -6232,7 +6611,7 @@ export async function submitMemberCharityInquiry(database, principal, input) {
   };
 }
 
-const CYBER_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const CYBER_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 const CYBER_TOPICS = new Set(['PHISHING', 'PASSWORDS', 'DEVICES', 'PRIVACY', 'REPORTING', 'OTHER']);
 const CYBER_RISKS = new Set(['LOW', 'MEDIUM', 'HIGH', 'UNKNOWN']);
 
@@ -6254,7 +6633,7 @@ function cyberFlags() {
     live_storage: false,
     dispatch_promised: false,
     legal_copy: CYBER_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -6472,7 +6851,7 @@ export async function submitMemberCyberCheck(database, principal, input) {
   };
 }
 
-const TOOLKIT_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const TOOLKIT_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 const TOOLKIT_RESOURCE_KINDS = new Set(['PRAYER', 'SCRIPTURE', 'SAFETY', 'CONTACT', 'OTHER']);
 
 function toolkitFlags() {
@@ -6493,7 +6872,7 @@ function toolkitFlags() {
     file_uploaded: false,
     live_storage: false,
     legal_copy: TOOLKIT_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -6706,7 +7085,7 @@ export async function submitMemberToolkitRequest(database, principal, input) {
   };
 }
 
-const VOLUNTEER_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const VOLUNTEER_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function volunteerFlags() {
   return {
@@ -6726,7 +7105,7 @@ function volunteerFlags() {
     employment_decision: false,
     background_check_adjudicated: false,
     legal_copy: VOLUNTEER_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -6996,7 +7375,7 @@ export async function queueMemberVolunteerRenewal(database, principal, input) {
   };
 }
 
-const FACT_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const FACT_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 const FACT_STANCES = new Set(['SUPPORTING', 'CONTRADICTORY', 'MIXED', 'INSUFFICIENT']);
 
 function factFlags() {
@@ -7017,7 +7396,7 @@ function factFlags() {
     file_uploaded: false,
     live_storage: false,
     legal_copy: FACT_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -7230,7 +7609,7 @@ export async function recordMemberFactReview(database, principal, input) {
   };
 }
 
-const ETHICS_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const ETHICS_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 const ETHICS_AUTHORITY_LEVELS = new Set(['MAGISTERIUM', 'COUNCIL', 'PAPAL', 'DICASTERY', 'CATECHISM', 'OTHER']);
 
 function ethicsFlags() {
@@ -7251,7 +7630,7 @@ function ethicsFlags() {
     file_uploaded: false,
     live_storage: false,
     legal_copy: ETHICS_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -7480,7 +7859,7 @@ export async function compareMemberEthicsTeachings(database, principal, input) {
   };
 }
 
-const SCHEDULING_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const SCHEDULING_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 const SCHEDULING_TYPES = new Set([
   'BAPTISM', 'CONFIRMATION', 'FIRST_COMMUNION', 'MARRIAGE', 'RECONCILIATION', 'ANOINTING', 'OTHER'
 ]);
@@ -7507,7 +7886,7 @@ function schedulingFlags() {
     live_storage: false,
     dispatch_promised: false,
     legal_copy: SCHEDULING_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -7835,7 +8214,7 @@ export async function acceptMemberSchedulingOffer(database, principal, input) {
   };
 }
 
-const TRIBUNAL_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const TRIBUNAL_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 const TRIBUNAL_CASE_TYPES = new Set(['NULLITY', 'DISPENSATION', 'ADMINISTRATIVE', 'OTHER']);
 const TRIBUNAL_ROLES = new Set(['PARTY', 'REPRESENTATIVE', 'TRIBUNAL_STAFF', 'OBSERVER']);
 const TRIBUNAL_DOC_TYPES = new Set(['PETITION', 'MANDATE', 'EVIDENCE', 'DECREE', 'CORRESPONDENCE', 'OTHER']);
@@ -7865,7 +8244,7 @@ function tribunalFlags() {
     live_storage: false,
     dispatch_promised: false,
     legal_copy: TRIBUNAL_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -8203,7 +8582,7 @@ export async function recordMemberTribunalEvent(database, principal, input) {
   };
 }
 
-const TRANSLATION_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const TRANSLATION_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 const TRANSLATION_ISSUE_TYPES = new Set([
   'OMISSION', 'ADDITION', 'AMBIGUITY', 'MISTRANSLATION', 'THEOLOGICAL_RISK', 'OTHER'
 ]);
@@ -8231,7 +8610,7 @@ function translationFlags() {
     live_storage: false,
     dispatch_promised: false,
     legal_copy: TRANSLATION_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -8630,7 +9009,7 @@ export async function resolveMemberTranslationIssue(database, principal, input) 
   };
 }
 
-const HEALTH_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const HEALTH_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 const HEALTH_HEX64 = /^[0-9a-f]{64}$/;
 
 function healthFlags() {
@@ -8656,7 +9035,7 @@ function healthFlags() {
     live_storage: false,
     dispatch_promised: false,
     legal_copy: HEALTH_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -8899,7 +9278,7 @@ export async function recordMemberHealthFinding(database, principal, input) {
   };
 }
 
-const OCIA_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const OCIA_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 const OCIA_LANG = /^[a-z]{2}(?:-[A-Z]{2})?$/;
 
 function ociaFlags() {
@@ -8927,7 +9306,7 @@ function ociaFlags() {
     live_storage: false,
     dispatch_promised: false,
     legal_copy: OCIA_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -9260,8 +9639,8 @@ export async function submitMemberOciaInquiry(database, principal, input) {
   };
 }
 
-const TRIAGE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
-const TRIAGE_EMERGENCY_PLACEHOLDER = 'EMERGENCY_NOTICE_PLACEHOLDER';
+const TRIAGE_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
+const TRIAGE_EMERGENCY_PLACEHOLDER = 'If anyone is in immediate danger, contact local emergency services now. This service does not dispatch emergency responders.';
 
 function triageFlags() {
   return {
@@ -9285,7 +9664,7 @@ function triageFlags() {
     live_storage: false,
     dispatch_promised: false,
     legal_copy: TRIAGE_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER',
+    legal_copy_status: 'INFORMATIONAL_ONLY',
     emergency_notice: TRIAGE_EMERGENCY_PLACEHOLDER
   };
 }
@@ -9643,7 +10022,7 @@ export async function decideMemberTriageReferral(database, principal, input) {
   };
 }
 
-const ACCOMMODATE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const ACCOMMODATE_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function accommodateFlags() {
   return {
@@ -9669,7 +10048,7 @@ function accommodateFlags() {
     live_storage: false,
     dispatch_promised: false,
     legal_copy: ACCOMMODATE_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -10008,7 +10387,7 @@ export async function publishMemberAccommodateResource(database, principal, inpu
   };
 }
 
-const FINANCE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const FINANCE_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function financeFlags() {
   return {
@@ -10035,7 +10414,7 @@ function financeFlags() {
     automated_action: false,
     silent_move_allowed: false,
     legal_copy: FINANCE_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -10384,7 +10763,7 @@ export async function registerMemberFinanceFund(database, principal, input) {
   };
 }
 
-const ECUMENICAL_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const ECUMENICAL_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function ecumenicalFlags() {
   return {
@@ -10407,7 +10786,7 @@ function ecumenicalFlags() {
     file_uploaded: false,
     live_storage: false,
     legal_copy: ECUMENICAL_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -10657,7 +11036,7 @@ export async function recordMemberEcumenicalReview(database, principal, input) {
   };
 }
 
-const LITERACY_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const LITERACY_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function literacyFlags() {
   return {
@@ -10681,7 +11060,7 @@ function literacyFlags() {
     file_uploaded: false,
     live_storage: false,
     legal_copy: LITERACY_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -11000,7 +11379,7 @@ export async function submitMemberLiteracyAttempt(database, principal, input) {
   };
 }
 
-const INSTITUTE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const INSTITUTE_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function instituteFlags() {
   return {
@@ -11023,7 +11402,7 @@ function instituteFlags() {
     live_payment: false,
     kyc_live: false,
     legal_copy: INSTITUTE_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -11467,7 +11846,7 @@ export async function recordMemberInstituteEvent(database, principal, input) {
   };
 }
 
-const CRISIS_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const CRISIS_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function crisisFlags() {
   return {
@@ -11493,7 +11872,7 @@ function crisisFlags() {
     file_uploaded: false,
     live_storage: false,
     legal_copy: CRISIS_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -11769,7 +12148,7 @@ export async function assignMemberCrisisTask(database, principal, input) {
   };
 }
 
-const CLERGY_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const CLERGY_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function clergyFlags() {
   return {
@@ -11795,7 +12174,7 @@ function clergyFlags() {
     file_uploaded: false,
     live_storage: false,
     legal_copy: CLERGY_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -12254,7 +12633,7 @@ export async function createMemberClergyTask(database, principal, input) {
   };
 }
 
-const SEMINARY_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const SEMINARY_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function seminaryFlags() {
   return {
@@ -12279,7 +12658,7 @@ function seminaryFlags() {
     file_uploaded: false,
     live_storage: false,
     legal_copy: SEMINARY_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -12815,7 +13194,7 @@ export async function publishMemberSeminaryResource(database, principal, input) 
   };
 }
 
-const ARCHIVE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const ARCHIVE_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function archiveFlags() {
   return {
@@ -12839,7 +13218,7 @@ function archiveFlags() {
     kyc_live: false,
     presented_as_fact: false,
     legal_copy: ARCHIVE_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -13262,7 +13641,7 @@ export async function classifyMemberArchiveInconsistency(database, principal, in
   };
 }
 
-const HERITAGE_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const HERITAGE_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function heritageFlags() {
   return {
@@ -13279,7 +13658,7 @@ function heritageFlags() {
     rewritten: false,
     restricted_location_exposed: false,
     legal_copy: HERITAGE_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -13376,7 +13755,7 @@ function mapMemberHeritageEntry(row, {includeNote = false} = {}) {
   return mapped;
 }
 
-const CURIA_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const CURIA_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 const CURIA_FORBIDDEN = /confession|spiritual.?direction|internal.?forum/i;
 
 function curiaFlags() {
@@ -13393,7 +13772,7 @@ function curiaFlags() {
     kyc_live: false,
     emergency_dispatch: false,
     legal_copy: CURIA_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -14062,7 +14441,7 @@ export async function addMemberHeritageEntry(database, principal, input) {
   };
 }
 
-const RIGHTS_LEGAL_PLACEHOLDER = 'COUNSEL_COPY_PLACEHOLDER';
+const RIGHTS_LEGAL_PLACEHOLDER = 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.';
 
 function rightsFlags() {
   return {
@@ -14078,7 +14457,7 @@ function rightsFlags() {
     kyc_live: false,
     emergency_dispatch: false,
     legal_copy: RIGHTS_LEGAL_PLACEHOLDER,
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -14565,8 +14944,8 @@ function dossierFlags() {
     live_payment: false,
     kyc_live: false,
     emergency_dispatch: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER',
-    legal_copy_status: 'PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.',
+    legal_copy_status: 'INFORMATIONAL_ONLY'
   };
 }
 
@@ -15004,7 +15383,7 @@ function synodFlags() {
     live_email: false,
     autonomous_theology: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -15099,7 +15478,6 @@ function mapSynodSynthesis(row, {includeMethod = false} = {}) {
     theme_label: row.theme_label,
     status: row.status,
     ai_final_conclusion: false,
-    human_approved: Boolean(row.human_approved),
     ...synodFlags(),
     human_approved: Boolean(row.human_approved)
   };
@@ -15396,7 +15774,6 @@ export async function approveMemberSynodSynthesis(database, principal, input) {
     synthesis_run_id: result.synthesis_run_id,
     status: result.status,
     ai_final_conclusion: false,
-    human_approved: Boolean(result.human_approved),
     state: 'ready',
     idempotent: Boolean(result.idempotent),
     ...synodFlags(),
@@ -15418,7 +15795,7 @@ function canonFlags() {
     live_email: false,
     autonomous_theology: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -15805,7 +16182,7 @@ function homilyFlags() {
     live_email: false,
     autonomous_theology: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -15897,8 +16274,7 @@ function mapHomilyContext(row, {includeSummary = false} = {}) {
     status: row.status,
     presented_as_doctrine: false,
     human_reviewed: Boolean(row.human_reviewed),
-    ...homilyFlags(),
-    human_reviewed: Boolean(row.human_reviewed)
+    ...homilyFlags()
   };
   if (includeSummary) {
     mapped.context_summary = row.context_summary;
@@ -16200,7 +16576,7 @@ function liturgyFlags() {
     live_email: false,
     autonomous_theology: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -16264,8 +16640,7 @@ function mapLiturgyRun(row, {includeDate = false} = {}) {
     silent_jurisdiction: false,
     human_confirmed: Boolean(row.human_confirmed),
     status: row.status,
-    ...liturgyFlags(),
-    human_confirmed: Boolean(row.human_confirmed)
+    ...liturgyFlags()
   };
   if (includeDate) mapped.date_label = row.date_label;
   return mapped;
@@ -16565,7 +16940,7 @@ function musicFlags() {
     live_email: false,
     autonomous_theology: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -16872,7 +17247,7 @@ function journalFlags() {
     live_email: false,
     autonomous_theology: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -17230,7 +17605,7 @@ function evangelFlags() {
     autonomous_theology: false,
     giving_or_purchase_involved: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -17566,7 +17941,7 @@ function vocationFlags() {
     live_email: false,
     autonomous_theology: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -17856,7 +18231,7 @@ function adorationFlags() {
     autonomous_theology: false,
     live_payment: false,
     public_identity_exposed: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -18209,7 +18584,7 @@ function facilitiesFlags() {
     surveillance_or_control: false,
     autonomous_theology: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -18561,7 +18936,7 @@ function manuscriptFlags() {
     emergency_dispatch: false,
     autonomous_theology: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 
@@ -18843,7 +19218,7 @@ function languageFlags() {
     emergency_dispatch: false,
     autonomous_theology: false,
     live_payment: false,
-    legal_copy: 'COUNSEL_COPY_PLACEHOLDER'
+    legal_copy: 'This information is general and does not constitute legal advice. Review applicable terms and local requirements before acting.'
   };
 }
 

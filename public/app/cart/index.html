@@ -17,6 +17,7 @@
       <a class="wordmark" href="/"><span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></a>
       <div class="navlinks">
         <a href="/app">Workspace</a>
+        <a href="/app/orders">Catholic orders</a>
         <a href="/catholic">Catholic storefront</a>
       </div>
     </nav>
@@ -40,11 +41,13 @@
     </form>
     <form id="checkout-form" class="panel" hidden>
       <p>Sandbox checkout records an uncharged Catholic intent. No live payment runs.</p>
-      <button class="button" type="submit">Record sandbox checkout</button>
+      <p id="checkout-recovery">If confirmation is lost, choose Record sandbox checkout again on this open page. The same in-memory request is retried; no payment is taken.</p>
+      <button class="button" type="submit" aria-describedby="checkout-recovery" aria-controls="checkout-receipt">Record sandbox checkout</button>
     </form>
     <section id="catalog-panel" class="panel" hidden>
       <h2>Published Catholic catalog</h2>
       <p>Only already-published Catholic/Christian memberships appear. Hebrew/Jewish goods are not invented here.</p>
+      <p id="cart-line-recovery">If an addition cannot be confirmed, choose Add to Catholic cart again for the same item on this open page. The same in-memory request is retried.</p>
       <ul id="catalog-list"></ul>
     </section>
     <section id="catalog-detail" class="panel" data-state="empty">
@@ -57,6 +60,8 @@
     </section>
     <section id="line-detail" class="panel" data-state="empty">
       <h2>Cart line</h2>
+      <p id="cart-quantity-recovery">If a quantity change cannot be confirmed, choose the same quantity button again on this open page. The same in-memory request is retried.</p>
+      <p id="cart-remove-recovery">If a removal cannot be confirmed, choose Remove from cart again on this open page. The same in-memory request is retried; an exact Catholic not-found result confirms the line is already absent.</p>
       <p id="line-detail-copy" data-surface-copy>No Catholic cart line is open. Hebrew/Jewish inventory is not created here.</p>
     </section>
     <section id="checkout-receipt" class="panel" data-state="empty">

@@ -6,21 +6,37 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Store administrator | Nyah's Ark</title>
   <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
-  <link rel="stylesheet" href="/styles.css?v=20261121-letter-gradient">
+  <link rel="stylesheet" href="/styles.css?v=20261214-order-review">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to administrator workspace</a>
   <section id="auth-panel" class="auth-page">
     <div class="auth-card">
       <p class="eyebrow brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></p>
-      <h1>Store administrator</h1>
-      <p>Use the approved administrator email and password.</p>
-      <form id="sign-in">
-        <label>Email<input name="email" type="email" autocomplete="username" required></label>
-        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-        <button class="primary" type="submit">Sign in</button>
-      </form>
-      <button id="request-recovery" class="link-button" type="button">Forgot password</button>
+      <div id="sign-in-panel">
+        <h1>Store administrator</h1>
+        <p>Use an approved administrator email, password, and enrolled authenticator.</p>
+        <form id="sign-in">
+          <label>Email<input name="email" type="email" autocomplete="username" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+          <button class="primary" type="submit">Sign in</button>
+        </form>
+        <form id="mfa-verification" hidden>
+          <label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="6" pattern="[0-9]{6}"></label>
+          <button class="primary" type="submit">Verify authenticator</button>
+        </form>
+        <button id="request-recovery" class="link-button" type="button">Forgot password</button>
+      </div>
+      <div id="password-change-panel" hidden>
+        <h1>Choose a new password</h1>
+        <p>Your temporary password must be replaced before administrator data can be opened.</p>
+        <form id="password-change">
+          <label>New password<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="72"></label>
+          <label>Confirm new password<input name="confirmation" type="password" autocomplete="new-password" required minlength="12" maxlength="72"></label>
+          <button class="primary" type="submit">Change password</button>
+        </form>
+        <button id="cancel-password-change" class="link-button" type="button">Cancel and sign out</button>
+      </div>
       <p id="auth-message" role="status" aria-live="polite"></p>
     </div>
   </section>
@@ -81,8 +97,16 @@
 
         <section id="store-order-panel" class="panel" aria-labelledby="order-heading">
           <div class="panel-heading">
-            <div><h2 id="order-heading">Legacy artwork order</h2><p>Staged moves update only the legacy global artwork order. Canonical storefront membership order is managed separately in Catalog preview.</p></div>
-            <button id="save-store-order" class="primary" type="button" disabled>Save Legacy Artwork Order</button>
+            <div>
+              <p class="eyebrow">Global catalog sequence</p>
+              <h2 id="order-heading">Store display order</h2>
+              <p>Stage moves and review the complete global sequence independently of publication. Canonical storefront membership order remains a separate workflow in Catalog preview.</p>
+            </div>
+            <div class="store-order-panel-actions">
+              <button id="review-store-order" class="primary" type="button" disabled>Review staged order</button>
+              <button id="discard-store-order" class="secondary" type="button" disabled>Discard staged moves</button>
+              <button id="preview-store-order-fixture" class="link-button" type="button">Preview synthetic example</button>
+            </div>
           </div>
           <div id="staged-order" aria-live="polite">No staged order changes.</div>
         </section>
@@ -143,12 +167,25 @@
 
       <section id="orders-view" class="app-view" aria-labelledby="orders-heading" hidden>
         <div class="workspace-heading"><div><p class="eyebrow">Customer orders</p><h1 id="orders-heading">Orders</h1></div></div>
+        <p class="help orders-help">Review recorded order, fulfillment and service-exception states within authorized access. Return, correction and refund review intents in this interface are local only and never execute a customer or money action.</p>
         <div id="orders-list" class="orders-list"></div>
         <nav class="pagination" aria-label="Order pages">
           <button id="previous-orders" class="secondary" type="button">Previous</button>
           <span id="orders-summary">No orders</span>
           <button id="next-orders" class="secondary" type="button">Next</button>
         </nav>
+        <section id="return-review-queue" class="panel" aria-labelledby="return-review-queue-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">BE-WEB-04 · Catholic only</p>
+              <h2 id="return-review-queue-heading">Catholic return reviews</h2>
+            </div>
+            <button id="return-review-refresh" class="secondary" type="button">Refresh return reviews</button>
+          </div>
+          <p class="help">Human review only. Decisions never execute a refund, replacement, shipment change, or email. Hebrew/Jewish customer orders are not available.</p>
+          <p id="return-review-queue-status" role="status" aria-live="polite">No return reviews loaded.</p>
+          <ul id="return-review-queue-list" class="return-review-queue-list"></ul>
+        </section>
       </section>
 
       <section id="storefront-preview-view" class="app-view" aria-labelledby="storefront-preview-heading" hidden>
@@ -178,10 +215,101 @@
     </main>
   </div>
 
+  <dialog id="store-order-review-dialog" aria-labelledby="store-order-review-heading" aria-describedby="store-order-review-help">
+    <div class="store-order-review-shell" dir="ltr">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">Global catalog sequence</p>
+          <h2 id="store-order-review-heading">Review staged display order</h2>
+        </div>
+        <button id="store-order-review-close" class="link-button" type="button">Close</button>
+      </div>
+      <p id="store-order-review-help" class="help">Preview the new complete order. No product is published by this action.</p>
+      <p id="store-order-review-meta" class="store-order-review-meta"></p>
+      <p id="store-order-review-safety" class="store-order-review-safety">PRIVATE REVIEW · SYNTHETIC DATA · NO LIVE ACTIONS</p>
+      <form id="store-order-review-form">
+        <ol id="store-order-review-list" class="store-order-review-list" aria-label="Complete staged legacy artwork order"></ol>
+        <label class="store-order-review-confirmation" for="store-order-review-confirm">
+          <input id="store-order-review-confirm" type="checkbox" required>
+          <span>I reviewed the complete global sequence and want to save only these staged display-order moves.</span>
+        </label>
+        <p id="store-order-review-status" class="message" role="status" aria-live="assertive"></p>
+        <div class="store-order-review-actions">
+          <button id="store-order-review-submit" class="primary" type="submit" disabled>Save staged order</button>
+          <button id="store-order-review-discard" class="danger" type="button">Discard order changes</button>
+          <button id="store-order-review-rebase" class="secondary" type="button" hidden>Rebase on current order</button>
+          <button id="store-order-review-cancel" class="secondary" type="button">Keep staged moves</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
   <dialog id="preview-dialog" aria-labelledby="preview-title">
     <div class="dialog-heading"><h2 id="preview-title">Private artwork preview</h2><button id="close-preview" class="link-button" type="button">Close</button></div>
     <p class="help">Authenticated private preview. This is not a public URL.</p>
     <div id="preview-content"></div>
+  </dialog>
+
+  <dialog id="order-review-dialog" aria-labelledby="order-review-title" aria-describedby="order-review-summary order-review-safety">
+    <div class="order-review-shell">
+      <div class="dialog-heading order-review-heading">
+        <div>
+          <p class="eyebrow">Private order review</p>
+          <h2 id="order-review-title">Order detail</h2>
+        </div>
+        <button id="order-review-close" class="link-button" type="button">Close</button>
+      </div>
+      <p id="order-review-summary" class="help">Review fulfillment, payment state and ordered configurations.</p>
+      <p id="order-review-safety" class="order-review-safety">REVIEW ONLY · NO RETURN, CORRECTION OR REFUND IS EXECUTED</p>
+
+      <section class="order-review-section" aria-labelledby="order-review-detail-heading">
+        <h3 id="order-review-detail-heading">Order detail</h3>
+        <dl id="order-review-facts" class="order-review-facts"></dl>
+        <h4>Ordered configurations</h4>
+        <ul id="order-review-lines" class="order-review-lines"></ul>
+      </section>
+
+      <section class="order-review-section" aria-labelledby="order-review-exception-heading">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Service exception</p>
+            <h3 id="order-review-exception-heading">Returns and corrections</h3>
+          </div>
+          <span id="order-review-source" class="order-review-source"></span>
+        </div>
+        <p class="help">Use recorded service decisions and auditable review intent. Refund amounts are display-only and require separate authorized execution outside this frontend slice.</p>
+        <dl id="order-review-exception-facts" class="order-review-facts"></dl>
+      </section>
+
+      <form id="order-review-intent-form" class="order-review-section order-review-intent-form">
+        <fieldset>
+          <legend>Record a local review intent</legend>
+          <p class="help">This browser-only note is not persisted and does not create a return, change the order, contact the customer, or move money.</p>
+          <div class="field-grid">
+            <label for="order-review-intent-type">Requested review
+              <select id="order-review-intent-type" name="intent_type" required>
+                <option value="">Choose a review intent</option>
+                <option value="return_review">Return review</option>
+                <option value="correction_review">Correction review</option>
+                <option value="refund_review">Refund review</option>
+              </select>
+            </label>
+            <label for="order-review-intent-note">Evidence and audit note
+              <textarea id="order-review-intent-note" name="intent_note" minlength="8" maxlength="2000" rows="4" required></textarea>
+            </label>
+          </div>
+          <label class="order-review-confirmation" for="order-review-intent-confirm">
+            <input id="order-review-intent-confirm" name="intent_confirm" type="checkbox" required>
+            <span>I understand this records only an in-memory review intent and does not execute or authorize a return, correction or refund.</span>
+          </label>
+          <p id="order-review-intent-status" class="message" role="status" aria-live="assertive"></p>
+          <div class="order-review-actions">
+            <button class="primary" type="submit">Record review intent locally</button>
+            <button id="order-review-back" class="secondary" type="button">Back to orders</button>
+          </div>
+        </fieldset>
+      </form>
+    </div>
   </dialog>
 
   <dialog id="storefront-authoring-dialog" aria-labelledby="storefront-authoring-heading" aria-describedby="storefront-authoring-help">

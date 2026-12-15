@@ -5,46 +5,258 @@ import {
 
 let readiness;
 let readinessLevel = 0;
+let schemaSnapshots = new WeakMap();
+let schemaProofObjects = new WeakMap();
+let schemaReadinessProofs = new WeakMap();
 
-export function d1MigrationScript(sql) {
+// This value is deliberately independent from the isolate bundle version. Bump
+// it whenever an existing migration's expected final definition changes without
+// adding a new schema level. New additive migrations naturally change the level.
+// Rollout contract: the first marker-aware bundle is deployed while admin
+// traffic remains disabled, then traffic is enabled only after pre-marker
+// requests have drained. Older bundles cannot honor the invalidation generation.
+const SCHEMA_READINESS_REVISION = 'nyahsark-schema-readiness-2026-12-15-c';
+const SCHEMA_READINESS_TABLE = 'catalog_schema_readiness';
+const SCHEMA_UNREADY_REVISION = '!';
+const schemaReadinessObjects = {table: [SCHEMA_READINESS_TABLE], index: [], trigger: [], view: []};
+// `schema_version` is an application-owned invalidation generation. D1 does
+// not authorize SQLite's schema_version PRAGMA through Worker-bound SQL.
+const schemaReadinessSql = `
+CREATE TABLE IF NOT EXISTS catalog_schema_readiness(
+  schema_level INTEGER PRIMARY KEY CHECK(schema_level BETWEEN 1 AND 999),
+  schema_revision TEXT NOT NULL CHECK(length(schema_revision) BETWEEN 1 AND 160),
+  schema_version INTEGER NOT NULL DEFAULT 0 CHECK(schema_version>=0),
+  verified_at INTEGER NOT NULL DEFAULT (unixepoch())
+);`;
+
+function missingReadinessTable(error) {
+  let current = error;
+  for (let depth = 0; current != null && depth < 5; depth += 1) {
+    const message = typeof current === 'string' ? current : current?.message;
+    const normalized = String(message || '').toLowerCase();
+    if (normalized.includes('no such table') && normalized.includes(SCHEMA_READINESS_TABLE)) return true;
+    current = typeof current === 'object' ? current.cause : null;
+  }
+  return false;
+}
+
+function readinessRevision(level) {
+  return `${SCHEMA_READINESS_REVISION}:level-${level}`;
+}
+
+async function markedSchemaReady(database, level, revision) {
+  try {
+    const row = await database.prepare(
+      `SELECT marker.schema_revision,
+         CASE WHEN EXISTS (
+           SELECT 1 FROM sqlite_master
+           WHERE type='index'
+             AND name='admin_password_reset_schema_v1'
+             AND tbl_name='admin_password_resets'
+         ) THEN 1 ELSE 0 END AS admin_password_reset_schema_ready
+       FROM catalog_schema_readiness marker
+       WHERE marker.schema_level=?`
+    ).bind(level).first();
+    if (row?.schema_revision !== revision) return {ready: false, proof: undefined};
+    if (row.admin_password_reset_schema_ready !== 0 && row.admin_password_reset_schema_ready !== 1) {
+      throw Error('Catalog schema readiness proof is invalid');
+    }
+    const proof = Object.freeze({});
+    schemaReadinessProofs.set(proof, Object.freeze({
+      database,
+      adminPasswordResetSchemaReady: row.admin_password_reset_schema_ready === 1
+    }));
+    return {ready: true, proof};
+  } catch (error) {
+    // A legacy database has no marker table yet. Only that exact condition may
+    // fall back to the full inventory; quota and transient failures propagate.
+    if (missingReadinessTable(error)) return {ready: false, proof: undefined};
+    throw error;
+  }
+}
+
+export function schemaProofIncludesAdminPasswordReset(database, proof) {
+  const readinessProof = schemaReadinessProofs.get(proof);
+  return readinessProof?.database === database
+    && readinessProof.adminPasswordResetSchemaReady === true;
+}
+
+async function invalidateDurableSchemaReadiness(database) {
+  try {
+    const statement = database.prepare(
+      `UPDATE catalog_schema_readiness
+       SET schema_revision=?,schema_version=schema_version+1,verified_at=unixepoch()`
+    ).bind(SCHEMA_UNREADY_REVISION);
+    if (typeof statement.run !== 'function') throw Error('Catalog schema readiness invalidation is unavailable');
+    await statement.run();
+  } catch (error) {
+    // The first bootstrap necessarily performs DDL before the additive marker
+    // table exists. Once present, every schema write must invalidate it first.
+    if (missingReadinessTable(error)) return;
+    throw error;
+  }
+}
+
+function recordSchemaProof(database, objects) {
+  const proof = schemaProofObjects.get(database);
+  if (!proof) return;
+  for (const [type, names] of Object.entries(objects || {})) {
+    let expected = proof.get(type);
+    if (!expected) {
+      expected = new Set();
+      proof.set(type, expected);
+    }
+    for (const name of names || []) expected.add(name);
+  }
+}
+
+function snapshotContains(snapshot, objects) {
+  return Object.entries(objects).every(([type, names]) => {
+    const available = snapshot.get(type);
+    return [...names].every((name) => available?.has(name));
+  });
+}
+
+async function sealSchemaReadiness(database, level, revision) {
+  await applyIfMissing(database, schemaReadinessObjects, schemaReadinessSql);
+  const initial = database.prepare(
+    `INSERT OR IGNORE INTO catalog_schema_readiness(schema_level,schema_revision,schema_version,verified_at)
+     VALUES(?,?,0,unixepoch())`
+  ).bind(level, SCHEMA_UNREADY_REVISION);
+  if (typeof initial.run !== 'function') throw Error('Catalog schema readiness marker is unavailable');
+  await initial.run();
+  const generationRow = await database.prepare(
+    `SELECT marker.schema_version AS invalidation_version
+     FROM catalog_schema_readiness marker
+     WHERE marker.schema_level=?`
+  ).bind(level).first();
+  const invalidationVersion = Number(generationRow?.invalidation_version);
+  if (!Number.isSafeInteger(invalidationVersion) || invalidationVersion < 0) {
+    throw Error('Catalog schema invalidation generation is invalid');
+  }
+  // Every object set checked during this bootstrap is re-proved against one
+  // fresh post-DDL inventory before the durable marker can be written.
+  invalidateSchemaSnapshot(database);
+  const snapshot = await schemaSnapshot(database);
+  const proof = schemaProofObjects.get(database);
+  if (!proof || !snapshotContains(snapshot, proof)) throw Error('Catalog schema final proof failed');
+  const statement = database.prepare(
+    `UPDATE catalog_schema_readiness
+     SET schema_revision=?,verified_at=unixepoch()
+     WHERE schema_level=? AND schema_version=?`
+  ).bind(revision, level, invalidationVersion);
+  if (typeof statement.run !== 'function') throw Error('Catalog schema readiness marker is unavailable');
+  const result = await statement.run();
+  const changes = Number(result?.meta?.changes ?? result?.changes);
+  if (changes !== 1) throw Error('Catalog schema changed during final proof');
+}
+
+function d1MigrationStatements(sql) {
   if (typeof sql !== 'string') throw Error('Migration SQL is required');
   const statements = [];
   let current = [];
   let trigger = false;
+  let triggerCaseDepth = 0;
   for (const rawLine of sql.split(/\r?\n/)) {
     const line = rawLine.trim();
-    if (!line) continue;
-    if (!current.length) trigger = /^CREATE\s+TRIGGER\b/i.test(line);
+    if (!line || line.startsWith('--')) continue;
+    if (!current.length) {
+      trigger = /^CREATE\s+TRIGGER\b/i.test(line);
+      triggerCaseDepth = 0;
+    }
     current.push(line);
-    const complete = trigger
-      ? (/^END;$/i.test(line) || /\bBEGIN\b.*\bEND;\s*$/i.test(line))
-      : /;\s*$/.test(line);
+    let complete = /;\s*$/.test(line);
+    if (trigger) {
+      const syntax = line.replace(/'(?:''|[^'])*'/g, "''");
+      const caseCount = syntax.match(/\bCASE\b/gi)?.length || 0;
+      const endCount = syntax.match(/\bEND\b/gi)?.length || 0;
+      const singleLineBody = triggerCaseDepth === 0
+        && /\bBEGIN\b.*\bEND;\s*$/i.test(syntax)
+        && endCount > caseCount;
+      if ((/^END;$/i.test(syntax) && triggerCaseDepth === 0) || singleLineBody) {
+        complete = true;
+      } else {
+        triggerCaseDepth += caseCount - endCount;
+        complete = false;
+      }
+    }
     if (complete) {
       statements.push(current.join(' '));
       current = [];
       trigger = false;
+      triggerCaseDepth = 0;
     }
   }
   if (current.length) throw Error('Migration contains an incomplete statement');
-  return statements.join('\n');
+  return statements;
 }
 
-async function hasObjects(database, type, names) {
-  if (!names.length) return true;
+export function d1MigrationScript(sql) {
+  return d1MigrationStatements(sql).join('\n');
+}
+
+async function schemaSnapshot(database) {
+  // A ready level-156 cold start used to issue separate sqlite_master counts
+  // for every object type at every migration level. One isolate-local
+  // inventory provides the same exact name/type proof and is discarded before
+  // every schema write, so repairs still require a fresh post-write read.
+  let pending = schemaSnapshots.get(database);
+  if (!pending) {
+    pending = (async () => {
+      const result = await database.prepare(
+        `SELECT type,name,
+           CASE WHEN type='trigger' AND name='commerce_server_cart_quote_checkout_source_guard'
+             THEN sql ELSE NULL END AS repair_sql
+         FROM sqlite_master
+         WHERE name NOT LIKE 'sqlite_%' AND type IN ('table','index','trigger','view')`
+      ).all();
+      const rows = Array.isArray(result) ? result : result?.results;
+      if (!Array.isArray(rows)) throw Error('Catalog schema inventory is invalid');
+      const snapshot = new Map();
+      for (const row of rows) {
+        if (!row || typeof row.type !== 'string' || typeof row.name !== 'string') {
+          throw Error('Catalog schema inventory is invalid');
+        }
+        let names = snapshot.get(row.type);
+        if (!names) {
+          names = new Map();
+          snapshot.set(row.type, names);
+        }
+        names.set(row.name, typeof row.repair_sql === 'string' ? row.repair_sql : null);
+      }
+      return snapshot;
+    })();
+    schemaSnapshots.set(database, pending);
+  }
   try {
-    const placeholders = names.map(() => '?').join(',');
-    const row = await database.prepare(
-      `SELECT count(*) AS object_count FROM sqlite_master WHERE type=? AND name IN (${placeholders})`
-    ).bind(type, ...names).first();
-    return Number(row?.object_count) === names.length;
-  } catch {
-    return false;
+    return await pending;
+  } catch (error) {
+    if (schemaSnapshots.get(database) === pending) schemaSnapshots.delete(database);
+    throw error;
   }
 }
 
+function invalidateSchemaSnapshot(database) {
+  schemaSnapshots.delete(database);
+}
+
 async function schemaReady(database, objects) {
-  const states = await Promise.all(Object.entries(objects).map(([type, names]) => hasObjects(database, type, names)));
-  return states.every(Boolean);
+  // Inventory failures are not evidence that objects are absent. Propagate
+  // them so a transient D1/quota failure cannot turn into an attempted repair.
+  recordSchemaProof(database, objects);
+  const snapshot = await schemaSnapshot(database);
+  return snapshotContains(snapshot, objects);
+}
+
+async function executeSchemaSql(database, sql, markerInvalidated = false) {
+  if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+  if (!markerInvalidated) await invalidateDurableSchemaReadiness(database);
+  invalidateSchemaSnapshot(database);
+  try {
+    return await database.exec(sql);
+  } finally {
+    invalidateSchemaSnapshot(database);
+  }
 }
 
 const coreObjects = {
@@ -179,12 +391,15 @@ const orderingObjects = {
     'catalog_storefront_membership_order_commands','catalog_storefront_membership_order_events'
   ],
   trigger: [
-    'catalog_storefront_membership_order_insert_guard','catalog_storefront_membership_order_identity_immutable',
+    'catalog_storefront_membership_order_insert_conflict','catalog_storefront_membership_order_insert_guard',
+    'catalog_storefront_membership_order_identity_immutable',
     'catalog_storefront_membership_order_delete_immutable','catalog_storefront_membership_order_position_guard',
+    'catalog_storefront_membership_order_state_insert_conflict',
     'catalog_storefront_membership_order_state_identity_immutable','catalog_storefront_membership_order_state_delete_immutable',
     'catalog_storefront_membership_order_state_version_guard','catalog_storefront_membership_order_request_conflict',
     'catalog_storefront_membership_order_context','catalog_storefront_membership_order_command_immutable_update',
-    'catalog_storefront_membership_order_command_immutable_delete','catalog_storefront_membership_order_event_guard',
+    'catalog_storefront_membership_order_command_immutable_delete',
+    'catalog_storefront_membership_order_event_insert_conflict','catalog_storefront_membership_order_event_guard',
     'catalog_storefront_membership_order_event_immutable_update','catalog_storefront_membership_order_event_immutable_delete',
     'catalog_storefront_membership_order_apply','catalog_storefront_membership_order_append'
   ],
@@ -319,6 +534,12 @@ const cartQuoteOrderIntentObjects = {
     'commerce_server_cart_quote_source_seal_collision','commerce_server_cart_quote_source_seal_context',
     'commerce_server_cart_quote_source_seal_update_guard','commerce_server_cart_quote_source_seal_delete_guard',
     'commerce_server_cart_quote_checkout_source_guard',
+    'commerce_server_cart_quote_checkout_source_cart_event_guard',
+    'commerce_server_cart_quote_checkout_source_line_timestamp_guard',
+    'commerce_server_cart_quote_checkout_source_line_quote_guard',
+    'commerce_server_cart_quote_checkout_source_line_item_guard',
+    'commerce_server_cart_quote_checkout_source_line_state_guard',
+    'commerce_server_cart_quote_checkout_source_line_superseded_guard',
     'commerce_storefront_order_operation_command_collision','commerce_storefront_order_operation_command_context',
     'commerce_storefront_order_operation_command_apply','commerce_storefront_order_operation_command_update_guard',
     'commerce_storefront_order_operation_command_delete_guard','commerce_storefront_order_operation_event_collision',
@@ -330,6 +551,33 @@ const cartQuoteOrderIntentObjects = {
     'commerce_cart_quote_order_intent_schema_v1'
   ]
 };
+
+const CART_QUOTE_CHECKOUT_SPLIT_MARKER = 'NYAHS_CART_QUOTE_CHECKOUT_SPLIT_V2';
+const CART_QUOTE_CHECKOUT_LEGACY_TRIGGER = 'commerce_server_cart_quote_checkout_source_guard';
+
+async function repairOversizedCartQuoteCheckoutGuard(database, cartQuoteOrderIntentSchema) {
+  // D1 reparses stored trigger SQL during later schema writes. The original
+  // combined checkout guard exceeds D1's expression-depth limit, so repair it
+  // atomically before any other bootstrap DDL. Keeping the original trigger
+  // name on one shallow replacement preserves rolling old-Worker readiness.
+  const snapshot = await schemaSnapshot(database);
+  const triggers = snapshot.get('trigger');
+  if (!triggers?.has(CART_QUOTE_CHECKOUT_LEGACY_TRIGGER)) return false;
+  if (String(triggers.get(CART_QUOTE_CHECKOUT_LEGACY_TRIGGER) || '').includes(CART_QUOTE_CHECKOUT_SPLIT_MARKER)) return false;
+  if (typeof cartQuoteOrderIntentSchema !== 'string' || !cartQuoteOrderIntentSchema.trim()) {
+    throw Error('Cart quote checkout trigger repair migration is required');
+  }
+  const statements = d1MigrationStatements(cartQuoteOrderIntentSchema);
+  const expectedFirst = `DROP TRIGGER IF EXISTS ${CART_QUOTE_CHECKOUT_LEGACY_TRIGGER};`;
+  if (statements[0]?.replace(/\s+/g, ' ').trim() !== expectedFirst) {
+    throw Error('Cart quote checkout trigger repair must be the first migration statement');
+  }
+  if (typeof database.batch !== 'function' || typeof database.prepare !== 'function') {
+    throw Error('Atomic cart quote checkout trigger repair is required');
+  }
+  await applyIfMissing(database, cartQuoteOrderIntentObjects, cartQuoteOrderIntentSchema, true);
+  return true;
+}
 
 async function orderingDataReady(database) {
   try {
@@ -372,8 +620,24 @@ async function orderingDataReady(database) {
 async function applyIfMissing(database, objects, sql, force = false) {
   if (!force && await schemaReady(database, objects)) return false;
   if (typeof database.exec !== 'function' || typeof sql !== 'string' || !sql.trim()) throw Error('Catalog migration is required');
+  await invalidateDurableSchemaReadiness(database);
+  invalidateSchemaSnapshot(database);
   try {
-    await database.exec(d1MigrationScript(sql));
+    try {
+      const statements = d1MigrationStatements(sql);
+      if (typeof database.batch === 'function' && typeof database.prepare === 'function') {
+        // D1 batches are transactional. Keeping table-rebuild migrations in one
+        // transaction prevents concurrent cold starts from observing (or
+        // mutating) an intermediate schema after the old table has been dropped.
+        await database.batch(statements.map((statement) => database.prepare(statement)));
+      } else {
+        await executeSchemaSql(database, statements.join('\n'), true);
+      }
+    } finally {
+      // A concurrent request in this isolate could have populated an old
+      // inventory while the DDL awaited D1. Always force post-write proof.
+      invalidateSchemaSnapshot(database);
+    }
   } catch (error) {
     // A forced rerun repairs object definitions, not merely object names. If
     // exec rejects before its first statement (or at any later point), the
@@ -2537,6 +2801,167 @@ const parishResponderObjects = {
   ]
 };
 
+const parishRoutingObjects = {
+  table: [
+    'parish_routing_proposals',
+    'parish_routing_assignments',
+    'parish_routing_commands'
+  ],
+  trigger: [
+    'parish_routing_command_immutable_update',
+    'parish_routing_command_immutable_delete'
+  ],
+  index: [
+    'parish_routing_proposal_intake',
+    'parish_routing_assignment_status',
+    'parish_routing_assignment_one_active',
+    'parish_routing_schema_v1'
+  ]
+};
+
+const parishSchedulingObjects = {
+  table: [
+    'parish_taxonomy_appointments',
+    'parish_taxonomy_notice_outbox',
+    'parish_taxonomy_schedule_commands'
+  ],
+  trigger: [
+    'parish_taxonomy_schedule_command_immutable_update',
+    'parish_taxonomy_schedule_command_immutable_delete'
+  ],
+  index: [
+    'parish_taxonomy_appointment_intake',
+    'parish_taxonomy_schedule_schema_v1'
+  ]
+};
+
+const rosaryOrganizationObjects = {
+  table: [
+    'rosary_organizations',
+    'rosary_organization_role_grants',
+    'rosary_organization_finance_summaries',
+    'rosary_organization_commands'
+  ],
+  trigger: [
+    'rosary_organization_command_immutable_update',
+    'rosary_organization_command_immutable_delete'
+  ],
+  index: [
+    'rosary_organization_grant_org',
+    'rosary_organization_schema_v1'
+  ]
+};
+
+const familytiesTvPrivacyObjects = {
+  table: [
+    'family_tv_room_privacy_settings',
+    'family_tv_room_caption_tracks',
+    'family_tv_room_recording_previews',
+    'family_tv_privacy_commands'
+  ],
+  trigger: [
+    'family_tv_privacy_command_immutable_update',
+    'family_tv_privacy_command_immutable_delete'
+  ],
+  index: [
+    'family_tv_caption_track_room',
+    'family_tv_caption_track_published_lang',
+    'family_tv_privacy_schema_v1'
+  ]
+};
+
+const storefrontListShellObjects = {
+  table: [
+    'storefront_list_shell_projections',
+    'storefront_list_shell_commands'
+  ],
+  trigger: [
+    'storefront_list_shell_command_immutable_update',
+    'storefront_list_shell_command_immutable_delete'
+  ],
+  index: [
+    'storefront_list_shell_status',
+    'storefront_list_shell_schema_v1'
+  ]
+};
+
+const myworksOpportunityPublicObjects = {
+  table: [
+    'myworks_opportunity_public_listings',
+    'myworks_opportunity_public_commands'
+  ],
+  trigger: [
+    'myworks_opportunity_public_command_immutable_update',
+    'myworks_opportunity_public_command_immutable_delete'
+  ],
+  index: [
+    'myworks_opportunity_public_category',
+    'myworks_opportunity_public_schema_v1'
+  ]
+};
+
+const reconciliationReadinessObjects = {
+  table: ['catalog_reconciliation_readiness'],
+  trigger: [
+    'reconciliation_invalidate_artwork_revision_insert',
+    'reconciliation_invalidate_artwork_revision_update',
+    'reconciliation_invalidate_artwork_revision_delete',
+    'reconciliation_invalidate_quote_insert',
+    'reconciliation_invalidate_quote_update',
+    'reconciliation_invalidate_quote_delete',
+    'reconciliation_invalidate_quote_line_insert',
+    'reconciliation_invalidate_quote_line_update',
+    'reconciliation_invalidate_quote_line_delete',
+    'reconciliation_invalidate_order_insert',
+    'reconciliation_invalidate_order_update',
+    'reconciliation_invalidate_order_delete',
+    'reconciliation_invalidate_order_line_insert',
+    'reconciliation_invalidate_order_line_update',
+    'reconciliation_invalidate_order_line_delete',
+    'reconciliation_invalidate_reservation_insert',
+    'reconciliation_invalidate_reservation_update',
+    'reconciliation_invalidate_reservation_delete',
+    'reconciliation_invalidate_payment_attempt_insert',
+    'reconciliation_invalidate_payment_attempt_update',
+    'reconciliation_invalidate_payment_attempt_delete',
+    'reconciliation_invalidate_payment_event_insert',
+    'reconciliation_invalidate_payment_event_update',
+    'reconciliation_invalidate_payment_event_delete',
+    'reconciliation_invalidate_storefront_insert',
+    'reconciliation_invalidate_storefront_update',
+    'reconciliation_invalidate_storefront_delete',
+    'reconciliation_invalidate_membership_insert',
+    'reconciliation_invalidate_membership_update',
+    'reconciliation_invalidate_membership_delete',
+    'reconciliation_invalidate_membership_binding_insert',
+    'reconciliation_invalidate_membership_binding_update',
+    'reconciliation_invalidate_membership_binding_delete',
+    'reconciliation_invalidate_context_binding_insert',
+    'reconciliation_invalidate_context_binding_update',
+    'reconciliation_invalidate_context_binding_delete'
+  ]
+};
+
+const sensitiveDataReadinessObjects = {
+  trigger: [
+    'reconciliation_invalidate_sensitive_store_settings_insert',
+    'reconciliation_invalidate_sensitive_store_settings_update',
+    'reconciliation_invalidate_sensitive_store_settings_delete',
+    'reconciliation_invalidate_sensitive_settings_command_insert',
+    'reconciliation_invalidate_sensitive_settings_command_update',
+    'reconciliation_invalidate_sensitive_settings_command_delete',
+    'reconciliation_invalidate_sensitive_quote_insert',
+    'reconciliation_invalidate_sensitive_quote_update',
+    'reconciliation_invalidate_sensitive_quote_delete',
+    'reconciliation_invalidate_sensitive_order_insert',
+    'reconciliation_invalidate_sensitive_order_update',
+    'reconciliation_invalidate_sensitive_order_delete',
+    'reconciliation_invalidate_sensitive_quote_idempotency_insert',
+    'reconciliation_invalidate_sensitive_quote_idempotency_update',
+    'reconciliation_invalidate_sensitive_quote_idempotency_delete'
+  ]
+};
+
 const offertoryPastoralObjects = {
   table: [
     'offertory_pastoral_resources',
@@ -2575,11 +3000,40 @@ const engravingConstraintObjects = {
     'commerce_engraving_constraint_schema_v1'
   ]
 };
-export function ensureSchema(database, revisionedSchema, commandSchema = '', complianceSchema = '', governanceSchema = '', storefrontSchema = '', workflowSchema = '', authoringSchema = '', lifecycleSchema = '', orderingSchema = '', seoSchema = '', republishSchema = '', commerceOriginSchema = '', serverCartSchema = '', cartQuoteOrderIntentSchema = '', subjectTagSchema = '', artisanApplicationSchema = '', artisanParticipantSchema = '', artisanAssignmentSchema = '', artisanTimeSchema = '', artisanEarningsSchema = '', artisanSubmissionSchema = '', artisanCoachingSchema = '', offertoryParishSchema = '', offertoryHomeParishSchema = '', artisanScheduleSchema = '', artisanCatalogBridgeSchema = '', artisanSkillAssessmentSchema = '', offertoryDonationIntentSchema = '', artisanAssignmentAbilitySchema = '', rosaryAccountSchema = '', artisanInstructionSchema = '', rosaryDeviceSchema = '', rosaryPrayerSchema = '', myworksProfileSchema = '', rosaryReminderSchema = '', myworksPastoralRequestSchema = '', myworksChurchSchema = '', familyInvitationSchema = '', familyPeopleSchema = '', myworksPrayerIntentionSchema = '', familyCalendarSchema = '', myworksMercySchema = '', familyForumSchema = '', rosaryGroupSchema = '', rosaryCoordinatedSchema = '', parishAssistanceCategorySchema = '', parishAssistanceRequestSchema = '', vaultProjectSchema = '', vaultFolderSchema = '', vaultDocumentSchema = '', vaultSearchSchema = '', vaultIpSchema = '', vaultApprovalSchema = '', vaultArchiveSchema = '', parishAssignmentSchema = '', parishAppointmentSchema = '', parishNotificationSchema = '', parishStatusSchema = '', verifiedCommsSchema = '', familyArchiveSchema = '', familyReunionSchema = '', myworksLearnSchema = '', familyExpenseSchema = '', parishAccessibilitySchema = '', familyGovernanceSchema = '', safeguardingSchema = '', sacramentalRecordsSchema = '', charityNavigatorSchema = '', cyberCoachSchema = '', supportToolkitSchema = '', volunteerComplianceSchema = '', factCheckerSchema = '', ethicsResearchSchema = '', sacramentalSchedulingSchema = '', tribunalTrackerSchema = '', translationSchema = '', healthcareEthicsSchema = '', seekerOciaSchema = '', assistanceTriageSchema = '', disabilityAccommodationSchema = '', financialIntegritySchema = '', ecumenicalResearchSchema = '', catholicAiLiteracySchema = '', religiousInstituteKnowledgeSchema = '', churchCrisisSchema = '', clergyAdminSchema = '', seminaryFormationSchema = '', ecclesiasticalArchiveVerificationSchema = '', catholicHeritageSchema = '', curialDraftingSchema = '', archiveRightsSchema = '', appointmentDossierSchema = '', synodalConsultationSchema = '', canonLawSchema = '', homilyResearchSchema = '', liturgicalRubricsSchema = '', sacredMusicSchema = '', spiritualFormationJournalSchema = '', catholicEvangelizationSchema = '', catholicVocationResourcesSchema = '', eucharisticAdorationSchema = '', churchFacilitiesSchema = '', historicalManuscriptSchema = '', catholicLanguagePreservationSchema = '', artisanVideoProgressSchema = '', artisanSkillsProgramSchema = '', artisanSupportSurfaceSchema = '', artisanEnablingControlSchema = '', catalogProductKindSchema = '', storefrontQuoteProofSchema = '', storefrontStockMtoSchema = '', storefrontOrderSupportSchema = '', storefrontModuleBoundarySchema = '', storefrontCheckoutContextSchema = '', quoteProofCheckoutBindSchema = '', catalogProductKindVariantSchema = '', apparelOptionSchema = '', engravingConstraintSchema = '', mtoDelaySchema = '', mtoDelayAckSchema = '', offertoryRecurringSchema = '', offertoryCampaignSchema = '', offertoryParishContentSchema = '', offertoryGivingBudgetSchema = '', offertoryAnonymousGivingSchema = '', memberIdentitySchema = '', websiteJourneySchema = '', offertoryTravelSchema = '', offertoryPastoralSchema = '', storefrontPublicSupportSchema = '', artisanCatalogPublishSchema = '', offertoryPrivacyPreferenceSchema = '', offertoryDonorSupportSchema = '', artisanBenefitsSchema = '', offertoryParishBeneficiarySchema = '', offertoryParishFinanceAdminSchema = '', offertoryTransactionIntegritySchema = '', offertoryPastoralWorkflowSchema = '', offertoryParishContentModerationSchema = '', offertoryPolicyOversightSchema = '', storefrontCartRetentionSchema = '', rosaryReminderDeliverySchema = '', familytiesTvPairingSchema = '', parishAssistanceTaxonomySchema = '', familytiesTvRoomSchema = '', parishTaxonomyIntakeSchema = '', myworksVolunteerReviewSchema = '', rosaryMemorialDonationSchema = '', familytiesTvMediaSchema = '', parishResponderSchema = '') {
-  const requestedLevel = parishResponderSchema.trim() ? 150 : familytiesTvMediaSchema.trim() ? 149 : rosaryMemorialDonationSchema.trim() ? 148 : myworksVolunteerReviewSchema.trim() ? 147 : parishTaxonomyIntakeSchema.trim() ? 146 : familytiesTvRoomSchema.trim() ? 145 : parishAssistanceTaxonomySchema.trim() ? 144 : familytiesTvPairingSchema.trim() ? 143 : rosaryReminderDeliverySchema.trim() ? 142 : storefrontCartRetentionSchema.trim() ? 141 : offertoryPolicyOversightSchema.trim() ? 140 : offertoryParishContentModerationSchema.trim() ? 139 : offertoryPastoralWorkflowSchema.trim() ? 138 : offertoryTransactionIntegritySchema.trim() ? 137 : offertoryParishFinanceAdminSchema.trim() ? 136 : offertoryParishBeneficiarySchema.trim() ? 135 : artisanBenefitsSchema.trim() ? 134 : offertoryDonorSupportSchema.trim() ? 133 : offertoryPrivacyPreferenceSchema.trim() ? 132 : artisanCatalogPublishSchema.trim() ? 131 : storefrontPublicSupportSchema.trim() ? 130 : offertoryPastoralSchema.trim() ? 129 : offertoryTravelSchema.trim() ? 128 : websiteJourneySchema.trim() ? 127 : memberIdentitySchema.trim() ? 126 : offertoryAnonymousGivingSchema.trim() ? 125 : offertoryGivingBudgetSchema.trim() ? 124 : offertoryParishContentSchema.trim() ? 123 : offertoryCampaignSchema.trim() ? 122 : offertoryRecurringSchema.trim() ? 121 : mtoDelayAckSchema.trim() ? 120 : mtoDelaySchema.trim() ? 119 : engravingConstraintSchema.trim() ? 118 : apparelOptionSchema.trim() ? 117 : catalogProductKindVariantSchema.trim() ? 116 : quoteProofCheckoutBindSchema.trim() ? 115 : storefrontCheckoutContextSchema.trim() ? 114 : storefrontModuleBoundarySchema.trim() ? 113 : storefrontOrderSupportSchema.trim() ? 112 : storefrontStockMtoSchema.trim() ? 111 : storefrontQuoteProofSchema.trim() ? 110 : catalogProductKindSchema.trim() ? 109 : artisanEnablingControlSchema.trim() ? 108 : artisanSupportSurfaceSchema.trim() ? 107 : artisanSkillsProgramSchema.trim() ? 106 : artisanVideoProgressSchema.trim() ? 105 : catholicLanguagePreservationSchema.trim() ? 104 : historicalManuscriptSchema.trim() ? 103 : churchFacilitiesSchema.trim() ? 102 : eucharisticAdorationSchema.trim() ? 101 : catholicVocationResourcesSchema.trim() ? 100 : catholicEvangelizationSchema.trim() ? 99 : spiritualFormationJournalSchema.trim() ? 98 : sacredMusicSchema.trim() ? 97 : liturgicalRubricsSchema.trim() ? 96 : homilyResearchSchema.trim() ? 95 : canonLawSchema.trim() ? 94 : synodalConsultationSchema.trim() ? 93 : appointmentDossierSchema.trim() ? 92 : archiveRightsSchema.trim() ? 91 : curialDraftingSchema.trim() ? 90 : catholicHeritageSchema.trim() ? 89 : ecclesiasticalArchiveVerificationSchema.trim() ? 88 : seminaryFormationSchema.trim() ? 87 : clergyAdminSchema.trim() ? 86 : churchCrisisSchema.trim() ? 85 : religiousInstituteKnowledgeSchema.trim() ? 84 : catholicAiLiteracySchema.trim() ? 83 : ecumenicalResearchSchema.trim() ? 82 : financialIntegritySchema.trim() ? 81 : disabilityAccommodationSchema.trim() ? 80 : assistanceTriageSchema.trim() ? 79 : seekerOciaSchema.trim() ? 78 : healthcareEthicsSchema.trim() ? 77 : translationSchema.trim() ? 76 : tribunalTrackerSchema.trim() ? 75 : sacramentalSchedulingSchema.trim() ? 74 : ethicsResearchSchema.trim() ? 73 : factCheckerSchema.trim() ? 72 : volunteerComplianceSchema.trim() ? 71 : supportToolkitSchema.trim() ? 70 : cyberCoachSchema.trim() ? 69 : charityNavigatorSchema.trim() ? 68 : sacramentalRecordsSchema.trim() ? 67 : safeguardingSchema.trim() ? 66 : familyGovernanceSchema.trim() ? 65 : parishAccessibilitySchema.trim() ? 64 : familyExpenseSchema.trim() ? 63 : myworksLearnSchema.trim() ? 62 : familyReunionSchema.trim() ? 61 : familyArchiveSchema.trim() ? 60 : verifiedCommsSchema.trim() ? 59 : parishStatusSchema.trim() ? 58 : parishNotificationSchema.trim() ? 57 : parishAppointmentSchema.trim() ? 56 : parishAssignmentSchema.trim() ? 55 : vaultArchiveSchema.trim() ? 54 : vaultApprovalSchema.trim() ? 53 : vaultIpSchema.trim() ? 52 : vaultSearchSchema.trim() ? 51 : vaultDocumentSchema.trim() ? 50 : vaultFolderSchema.trim() ? 49 : vaultProjectSchema.trim() ? 48 : parishAssistanceRequestSchema.trim() ? 47 : parishAssistanceCategorySchema.trim() ? 46 : rosaryCoordinatedSchema.trim() ? 45 : rosaryGroupSchema.trim() ? 44 : familyForumSchema.trim() ? 43 : myworksMercySchema.trim() ? 42 : familyCalendarSchema.trim() ? 41 : myworksPrayerIntentionSchema.trim() ? 40 : familyPeopleSchema.trim() ? 39 : familyInvitationSchema.trim() ? 38 : myworksChurchSchema.trim() ? 37 : myworksPastoralRequestSchema.trim() ? 36 : rosaryReminderSchema.trim() ? 35 : myworksProfileSchema.trim() ? 34 : rosaryPrayerSchema.trim() ? 33 : rosaryDeviceSchema.trim() ? 32 : artisanInstructionSchema.trim() ? 31 : rosaryAccountSchema.trim() ? 30 : artisanAssignmentAbilitySchema.trim() ? 29 : offertoryDonationIntentSchema.trim() ? 28 : artisanSkillAssessmentSchema.trim() ? 27 : artisanCatalogBridgeSchema.trim() ? 26 : artisanScheduleSchema.trim() ? 25 : offertoryHomeParishSchema.trim() ? 24 : offertoryParishSchema.trim() ? 23 : artisanCoachingSchema.trim() ? 22 : artisanSubmissionSchema.trim() ? 21 : artisanEarningsSchema.trim() ? 20 : artisanTimeSchema.trim() ? 19 : artisanAssignmentSchema.trim() ? 18 : artisanParticipantSchema.trim() ? 17 : artisanApplicationSchema.trim() ? 16 : subjectTagSchema.trim() ? 15 : cartQuoteOrderIntentSchema.trim() ? 14 : serverCartSchema.trim() ? 13 : commerceOriginSchema.trim() ? 12 : republishSchema.trim() ? 11 : seoSchema.trim() ? 10 : orderingSchema.trim() ? 9 : lifecycleSchema.trim() ? 8 : authoringSchema.trim() ? 7 : workflowSchema.trim() ? 6 : storefrontSchema.trim() ? 5 : governanceSchema.trim() ? 4 : complianceSchema.trim() ? 3 : commandSchema.trim() ? 2 : 1;
+
+const customerReturnReviewObjects = {
+  table: [
+    'commerce_customer_order_snapshots',
+    'commerce_customer_return_reviews',
+    'commerce_customer_order_commands'
+  ],
+  trigger: [
+    'commerce_customer_order_command_immutable_update',
+    'commerce_customer_order_command_immutable_delete'
+  ],
+  index: [
+    'commerce_customer_order_customer',
+    'commerce_customer_return_review_order',
+    'commerce_customer_return_review_operation',
+    'commerce_customer_order_schema_v1'
+  ]
+};
+export function ensureSchema(database, revisionedSchema, commandSchema = '', complianceSchema = '', governanceSchema = '', storefrontSchema = '', workflowSchema = '', authoringSchema = '', lifecycleSchema = '', orderingSchema = '', seoSchema = '', republishSchema = '', commerceOriginSchema = '', serverCartSchema = '', cartQuoteOrderIntentSchema = '', subjectTagSchema = '', artisanApplicationSchema = '', artisanParticipantSchema = '', artisanAssignmentSchema = '', artisanTimeSchema = '', artisanEarningsSchema = '', artisanSubmissionSchema = '', artisanCoachingSchema = '', offertoryParishSchema = '', offertoryHomeParishSchema = '', artisanScheduleSchema = '', artisanCatalogBridgeSchema = '', artisanSkillAssessmentSchema = '', offertoryDonationIntentSchema = '', artisanAssignmentAbilitySchema = '', rosaryAccountSchema = '', artisanInstructionSchema = '', rosaryDeviceSchema = '', rosaryPrayerSchema = '', myworksProfileSchema = '', rosaryReminderSchema = '', myworksPastoralRequestSchema = '', myworksChurchSchema = '', familyInvitationSchema = '', familyPeopleSchema = '', myworksPrayerIntentionSchema = '', familyCalendarSchema = '', myworksMercySchema = '', familyForumSchema = '', rosaryGroupSchema = '', rosaryCoordinatedSchema = '', parishAssistanceCategorySchema = '', parishAssistanceRequestSchema = '', vaultProjectSchema = '', vaultFolderSchema = '', vaultDocumentSchema = '', vaultSearchSchema = '', vaultIpSchema = '', vaultApprovalSchema = '', vaultArchiveSchema = '', parishAssignmentSchema = '', parishAppointmentSchema = '', parishNotificationSchema = '', parishStatusSchema = '', verifiedCommsSchema = '', familyArchiveSchema = '', familyReunionSchema = '', myworksLearnSchema = '', familyExpenseSchema = '', parishAccessibilitySchema = '', familyGovernanceSchema = '', safeguardingSchema = '', sacramentalRecordsSchema = '', charityNavigatorSchema = '', cyberCoachSchema = '', supportToolkitSchema = '', volunteerComplianceSchema = '', factCheckerSchema = '', ethicsResearchSchema = '', sacramentalSchedulingSchema = '', tribunalTrackerSchema = '', translationSchema = '', healthcareEthicsSchema = '', seekerOciaSchema = '', assistanceTriageSchema = '', disabilityAccommodationSchema = '', financialIntegritySchema = '', ecumenicalResearchSchema = '', catholicAiLiteracySchema = '', religiousInstituteKnowledgeSchema = '', churchCrisisSchema = '', clergyAdminSchema = '', seminaryFormationSchema = '', ecclesiasticalArchiveVerificationSchema = '', catholicHeritageSchema = '', curialDraftingSchema = '', archiveRightsSchema = '', appointmentDossierSchema = '', synodalConsultationSchema = '', canonLawSchema = '', homilyResearchSchema = '', liturgicalRubricsSchema = '', sacredMusicSchema = '', spiritualFormationJournalSchema = '', catholicEvangelizationSchema = '', catholicVocationResourcesSchema = '', eucharisticAdorationSchema = '', churchFacilitiesSchema = '', historicalManuscriptSchema = '', catholicLanguagePreservationSchema = '', artisanVideoProgressSchema = '', artisanSkillsProgramSchema = '', artisanSupportSurfaceSchema = '', artisanEnablingControlSchema = '', catalogProductKindSchema = '', storefrontQuoteProofSchema = '', storefrontStockMtoSchema = '', storefrontOrderSupportSchema = '', storefrontModuleBoundarySchema = '', storefrontCheckoutContextSchema = '', quoteProofCheckoutBindSchema = '', catalogProductKindVariantSchema = '', apparelOptionSchema = '', engravingConstraintSchema = '', mtoDelaySchema = '', mtoDelayAckSchema = '', offertoryRecurringSchema = '', offertoryCampaignSchema = '', offertoryParishContentSchema = '', offertoryGivingBudgetSchema = '', offertoryAnonymousGivingSchema = '', memberIdentitySchema = '', websiteJourneySchema = '', offertoryTravelSchema = '', offertoryPastoralSchema = '', storefrontPublicSupportSchema = '', artisanCatalogPublishSchema = '', offertoryPrivacyPreferenceSchema = '', offertoryDonorSupportSchema = '', artisanBenefitsSchema = '', offertoryParishBeneficiarySchema = '', offertoryParishFinanceAdminSchema = '', offertoryTransactionIntegritySchema = '', offertoryPastoralWorkflowSchema = '', offertoryParishContentModerationSchema = '', offertoryPolicyOversightSchema = '', storefrontCartRetentionSchema = '', rosaryReminderDeliverySchema = '', familytiesTvPairingSchema = '', parishAssistanceTaxonomySchema = '', familytiesTvRoomSchema = '', parishTaxonomyIntakeSchema = '', myworksVolunteerReviewSchema = '', rosaryMemorialDonationSchema = '', familytiesTvMediaSchema = '', parishResponderSchema = '', parishRoutingSchema = '', parishSchedulingSchema = '', rosaryOrganizationRoleSchema = '', familytiesTvPrivacySchema = '', storefrontListShellSchema = '', myworksOpportunityPublicSchema = '', reconciliationReadinessSchema = '', sensitiveDataReadinessSchema = '', customerReturnReviewSchema = '') {
+  const requestedLevel = customerReturnReviewSchema.trim() ? 159 : sensitiveDataReadinessSchema.trim() ? 158 : reconciliationReadinessSchema.trim() ? 157 : myworksOpportunityPublicSchema.trim() ? 156 : storefrontListShellSchema.trim() ? 155 : familytiesTvPrivacySchema.trim() ? 154 : rosaryOrganizationRoleSchema.trim() ? 153 : parishSchedulingSchema.trim() ? 152 : parishRoutingSchema.trim() ? 151 : parishResponderSchema.trim() ? 150 : familytiesTvMediaSchema.trim() ? 149 : rosaryMemorialDonationSchema.trim() ? 148 : myworksVolunteerReviewSchema.trim() ? 147 : parishTaxonomyIntakeSchema.trim() ? 146 : familytiesTvRoomSchema.trim() ? 145 : parishAssistanceTaxonomySchema.trim() ? 144 : familytiesTvPairingSchema.trim() ? 143 : rosaryReminderDeliverySchema.trim() ? 142 : storefrontCartRetentionSchema.trim() ? 141 : offertoryPolicyOversightSchema.trim() ? 140 : offertoryParishContentModerationSchema.trim() ? 139 : offertoryPastoralWorkflowSchema.trim() ? 138 : offertoryTransactionIntegritySchema.trim() ? 137 : offertoryParishFinanceAdminSchema.trim() ? 136 : offertoryParishBeneficiarySchema.trim() ? 135 : artisanBenefitsSchema.trim() ? 134 : offertoryDonorSupportSchema.trim() ? 133 : offertoryPrivacyPreferenceSchema.trim() ? 132 : artisanCatalogPublishSchema.trim() ? 131 : storefrontPublicSupportSchema.trim() ? 130 : offertoryPastoralSchema.trim() ? 129 : offertoryTravelSchema.trim() ? 128 : websiteJourneySchema.trim() ? 127 : memberIdentitySchema.trim() ? 126 : offertoryAnonymousGivingSchema.trim() ? 125 : offertoryGivingBudgetSchema.trim() ? 124 : offertoryParishContentSchema.trim() ? 123 : offertoryCampaignSchema.trim() ? 122 : offertoryRecurringSchema.trim() ? 121 : mtoDelayAckSchema.trim() ? 120 : mtoDelaySchema.trim() ? 119 : engravingConstraintSchema.trim() ? 118 : apparelOptionSchema.trim() ? 117 : catalogProductKindVariantSchema.trim() ? 116 : quoteProofCheckoutBindSchema.trim() ? 115 : storefrontCheckoutContextSchema.trim() ? 114 : storefrontModuleBoundarySchema.trim() ? 113 : storefrontOrderSupportSchema.trim() ? 112 : storefrontStockMtoSchema.trim() ? 111 : storefrontQuoteProofSchema.trim() ? 110 : catalogProductKindSchema.trim() ? 109 : artisanEnablingControlSchema.trim() ? 108 : artisanSupportSurfaceSchema.trim() ? 107 : artisanSkillsProgramSchema.trim() ? 106 : artisanVideoProgressSchema.trim() ? 105 : catholicLanguagePreservationSchema.trim() ? 104 : historicalManuscriptSchema.trim() ? 103 : churchFacilitiesSchema.trim() ? 102 : eucharisticAdorationSchema.trim() ? 101 : catholicVocationResourcesSchema.trim() ? 100 : catholicEvangelizationSchema.trim() ? 99 : spiritualFormationJournalSchema.trim() ? 98 : sacredMusicSchema.trim() ? 97 : liturgicalRubricsSchema.trim() ? 96 : homilyResearchSchema.trim() ? 95 : canonLawSchema.trim() ? 94 : synodalConsultationSchema.trim() ? 93 : appointmentDossierSchema.trim() ? 92 : archiveRightsSchema.trim() ? 91 : curialDraftingSchema.trim() ? 90 : catholicHeritageSchema.trim() ? 89 : ecclesiasticalArchiveVerificationSchema.trim() ? 88 : seminaryFormationSchema.trim() ? 87 : clergyAdminSchema.trim() ? 86 : churchCrisisSchema.trim() ? 85 : religiousInstituteKnowledgeSchema.trim() ? 84 : catholicAiLiteracySchema.trim() ? 83 : ecumenicalResearchSchema.trim() ? 82 : financialIntegritySchema.trim() ? 81 : disabilityAccommodationSchema.trim() ? 80 : assistanceTriageSchema.trim() ? 79 : seekerOciaSchema.trim() ? 78 : healthcareEthicsSchema.trim() ? 77 : translationSchema.trim() ? 76 : tribunalTrackerSchema.trim() ? 75 : sacramentalSchedulingSchema.trim() ? 74 : ethicsResearchSchema.trim() ? 73 : factCheckerSchema.trim() ? 72 : volunteerComplianceSchema.trim() ? 71 : supportToolkitSchema.trim() ? 70 : cyberCoachSchema.trim() ? 69 : charityNavigatorSchema.trim() ? 68 : sacramentalRecordsSchema.trim() ? 67 : safeguardingSchema.trim() ? 66 : familyGovernanceSchema.trim() ? 65 : parishAccessibilitySchema.trim() ? 64 : familyExpenseSchema.trim() ? 63 : myworksLearnSchema.trim() ? 62 : familyReunionSchema.trim() ? 61 : familyArchiveSchema.trim() ? 60 : verifiedCommsSchema.trim() ? 59 : parishStatusSchema.trim() ? 58 : parishNotificationSchema.trim() ? 57 : parishAppointmentSchema.trim() ? 56 : parishAssignmentSchema.trim() ? 55 : vaultArchiveSchema.trim() ? 54 : vaultApprovalSchema.trim() ? 53 : vaultIpSchema.trim() ? 52 : vaultSearchSchema.trim() ? 51 : vaultDocumentSchema.trim() ? 50 : vaultFolderSchema.trim() ? 49 : vaultProjectSchema.trim() ? 48 : parishAssistanceRequestSchema.trim() ? 47 : parishAssistanceCategorySchema.trim() ? 46 : rosaryCoordinatedSchema.trim() ? 45 : rosaryGroupSchema.trim() ? 44 : familyForumSchema.trim() ? 43 : myworksMercySchema.trim() ? 42 : familyCalendarSchema.trim() ? 41 : myworksPrayerIntentionSchema.trim() ? 40 : familyPeopleSchema.trim() ? 39 : familyInvitationSchema.trim() ? 38 : myworksChurchSchema.trim() ? 37 : myworksPastoralRequestSchema.trim() ? 36 : rosaryReminderSchema.trim() ? 35 : myworksProfileSchema.trim() ? 34 : rosaryPrayerSchema.trim() ? 33 : rosaryDeviceSchema.trim() ? 32 : artisanInstructionSchema.trim() ? 31 : rosaryAccountSchema.trim() ? 30 : artisanAssignmentAbilitySchema.trim() ? 29 : offertoryDonationIntentSchema.trim() ? 28 : artisanSkillAssessmentSchema.trim() ? 27 : artisanCatalogBridgeSchema.trim() ? 26 : artisanScheduleSchema.trim() ? 25 : offertoryHomeParishSchema.trim() ? 24 : offertoryParishSchema.trim() ? 23 : artisanCoachingSchema.trim() ? 22 : artisanSubmissionSchema.trim() ? 21 : artisanEarningsSchema.trim() ? 20 : artisanTimeSchema.trim() ? 19 : artisanAssignmentSchema.trim() ? 18 : artisanParticipantSchema.trim() ? 17 : artisanApplicationSchema.trim() ? 16 : subjectTagSchema.trim() ? 15 : cartQuoteOrderIntentSchema.trim() ? 14 : serverCartSchema.trim() ? 13 : commerceOriginSchema.trim() ? 12 : republishSchema.trim() ? 11 : seoSchema.trim() ? 10 : orderingSchema.trim() ? 9 : lifecycleSchema.trim() ? 8 : authoringSchema.trim() ? 7 : workflowSchema.trim() ? 6 : storefrontSchema.trim() ? 5 : governanceSchema.trim() ? 4 : complianceSchema.trim() ? 3 : commandSchema.trim() ? 2 : 1;
+  const markerRevision = readinessRevision(requestedLevel);
   if (!readiness || readinessLevel < requestedLevel) {
+    const previousReadiness = readiness;
     readinessLevel = requestedLevel;
     readiness = (async () => {
+      // A later caller may request a higher migration level while an earlier
+      // cold-start bootstrap is still running. Chain the upgrade instead of
+      // replacing the in-flight promise and racing the same table rebuilds.
+      if (previousReadiness) await previousReadiness;
+      const markedReadiness = await markedSchemaReady(database, requestedLevel, markerRevision);
+      if (markedReadiness.ready) return markedReadiness.proof;
+      schemaProofObjects.set(database, new Map());
+      try {
+      await repairOversizedCartQuoteCheckoutGuard(database, cartQuoteOrderIntentSchema);
       await applyIfMissing(database, coreObjects, revisionedSchema);
       await applyIfMissing(database, commandObjects, commandSchema);
       if (complianceSchema.trim()) await applyIfMissing(database, complianceObjects, complianceSchema);
@@ -2589,22 +3043,28 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const storefrontWasReady = await schemaReady(database, storefrontObjects);
         if (!storefrontWasReady && seoSchema.trim()) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_membership_seo_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_seo_schema_v1;');
         }
         if (!storefrontWasReady && republishSchema.trim()) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
         }
         if (!storefrontWasReady && workflowSchema.trim()) {
           // Invalidate workflow name-readiness before a level-5 repair can
           // reinstall an older trigger definition. If this small write fails,
           // the missing level-5 object remains a durable retry signal. If any
           // later write fails, the missing index forces 0008 to run next time.
-          await dropWorkflowRepairSentinel(database);
+          await invalidateDurableSchemaReadiness(database);
+          invalidateSchemaSnapshot(database);
+          try {
+            await dropWorkflowRepairSentinel(database);
+          } finally {
+            invalidateSchemaSnapshot(database);
+          }
         }
         if (!storefrontWasReady && orderingSchema.trim()) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_storefront_membership_order_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_storefront_membership_order_schema_v1;');
         }
         storefrontRepaired = await applyIfMissing(database, storefrontObjects, storefrontSchema);
       }
@@ -2616,7 +3076,8 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
           republishSchema,
           orderingSchema,
           schemaReady,
-          applyIfMissing
+          applyIfMissing,
+          executeSchemaSql
         });
       }
       let authoringRepaired = false;
@@ -2624,15 +3085,15 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const authoringWasReady = await schemaReady(database, authoringObjects);
         if (!authoringWasReady && seoSchema.trim()) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_membership_seo_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_seo_schema_v1;');
         }
         if (!authoringWasReady && republishSchema.trim()) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
         }
         if (!authoringWasReady && orderingSchema.trim()) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_storefront_membership_order_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_storefront_membership_order_schema_v1;');
         }
         authoringRepaired = await applyIfMissing(database, authoringObjects, authoringSchema, storefrontRepaired || workflowRepaired);
       }
@@ -2641,15 +3102,15 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const lifecycleWasReady = await schemaReady(database, lifecycleObjects);
         if (!lifecycleWasReady && seoSchema.trim()) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_membership_seo_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_seo_schema_v1;');
         }
         if (!lifecycleWasReady && republishSchema.trim()) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
         }
         if (!lifecycleWasReady && orderingSchema.trim()) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_storefront_membership_order_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_storefront_membership_order_schema_v1;');
         }
         lifecycleRepaired = await applyIfMissing(
           database,
@@ -2663,9 +3124,9 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const orderingWasReady = await schemaReady(database, orderingObjects) && await orderingDataReady(database);
         if (!orderingWasReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_storefront_membership_order_schema_v1;');
-          if (seoSchema.trim()) await database.exec('DROP INDEX IF EXISTS catalog_membership_seo_schema_v1;');
-          if (republishSchema.trim()) await database.exec('DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_storefront_membership_order_schema_v1;');
+          if (seoSchema.trim()) await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_seo_schema_v1;');
+          if (republishSchema.trim()) await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
         }
         orderingRepaired = await applyIfMissing(
           database,
@@ -2680,8 +3141,8 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const seoWasReady = await schemaReady(database, seoObjects);
         if (!seoWasReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_membership_seo_schema_v1;');
-          if (republishSchema.trim()) await database.exec('DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_seo_schema_v1;');
+          if (republishSchema.trim()) await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
         }
         seoRepaired = await applyIfMissing(
           database,
@@ -2695,7 +3156,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const republishWasReady = await schemaReady(database, republishObjects);
         if (!republishWasReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_membership_republish_schema_v1;');
         }
         republishRepaired = await applyIfMissing(
           database,
@@ -2712,7 +3173,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
           || orderingRepaired || seoRepaired || republishRepaired;
         if (!commerceOriginWasReady || dependencyRepaired) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_origin_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_origin_schema_v1;');
         }
         commerceOriginRepaired = await applyIfMissing(
           database,
@@ -2727,7 +3188,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
           || orderingRepaired || seoRepaired || republishRepaired || commerceOriginRepaired;
         if (!serverCartWasReady || dependencyRepaired) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_server_cart_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_server_cart_schema_v1;');
         }
         const serverCartRepaired = await applyIfMissing(
           database,
@@ -2739,7 +3200,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
           const intentWasReady = await schemaReady(database,cartQuoteOrderIntentObjects);
           if (!intentWasReady || dependencyRepaired || serverCartRepaired) {
             if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-            await database.exec('DROP INDEX IF EXISTS commerce_cart_quote_order_intent_schema_v1;');
+            await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_cart_quote_order_intent_schema_v1;');
           }
           await applyIfMissing(
             database,
@@ -2753,7 +3214,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const subjectTagsWereReady = await schemaReady(database, subjectTagObjects);
         if (!subjectTagsWereReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_subject_tag_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_subject_tag_schema_v1;');
         }
         await applyIfMissing(database, subjectTagObjects, subjectTagSchema, !subjectTagsWereReady);
       }
@@ -2761,7 +3222,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const artisanReady = await schemaReady(database, artisanApplicationObjects);
         if (!artisanReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_application_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_application_schema_v1;');
         }
         await applyIfMissing(database, artisanApplicationObjects, artisanApplicationSchema, !artisanReady);
       }
@@ -2769,7 +3230,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const participantReady = await schemaReady(database, artisanParticipantObjects);
         if (!participantReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_participant_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_participant_schema_v1;');
         }
         await applyIfMissing(database, artisanParticipantObjects, artisanParticipantSchema, !participantReady);
       }
@@ -2777,7 +3238,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const assignmentReady = await schemaReady(database, artisanAssignmentObjects);
         if (!assignmentReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_assignment_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_assignment_schema_v1;');
         }
         await applyIfMissing(database, artisanAssignmentObjects, artisanAssignmentSchema, !assignmentReady);
       }
@@ -2785,7 +3246,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const timeReady = await schemaReady(database, artisanTimeObjects);
         if (!timeReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_time_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_time_schema_v1;');
         }
         await applyIfMissing(database, artisanTimeObjects, artisanTimeSchema, !timeReady);
       }
@@ -2793,7 +3254,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const earningsReady = await schemaReady(database, artisanEarningsObjects);
         if (!earningsReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_earnings_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_earnings_schema_v1;');
         }
         await applyIfMissing(database, artisanEarningsObjects, artisanEarningsSchema, !earningsReady);
       }
@@ -2801,7 +3262,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const submissionReady = await schemaReady(database, artisanSubmissionObjects);
         if (!submissionReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_submission_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_submission_schema_v1;');
         }
         await applyIfMissing(database, artisanSubmissionObjects, artisanSubmissionSchema, !submissionReady);
       }
@@ -2809,7 +3270,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const coachingReady = await schemaReady(database, artisanCoachingObjects);
         if (!coachingReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_help_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_help_schema_v1;');
         }
         await applyIfMissing(database, artisanCoachingObjects, artisanCoachingSchema, !coachingReady);
       }
@@ -2817,7 +3278,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryReady = await schemaReady(database, offertoryParishObjects);
         if (!offertoryReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_parish_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_parish_schema_v1;');
         }
         await applyIfMissing(database, offertoryParishObjects, offertoryParishSchema, !offertoryReady);
       }
@@ -2825,7 +3286,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const homeReady = await schemaReady(database, offertoryHomeParishObjects);
         if (!homeReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_home_parish_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_home_parish_schema_v1;');
         }
         await applyIfMissing(database, offertoryHomeParishObjects, offertoryHomeParishSchema, !homeReady);
       }
@@ -2833,7 +3294,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const scheduleReady = await schemaReady(database, artisanScheduleObjects);
         if (!scheduleReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_schedule_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_schedule_schema_v1;');
         }
         await applyIfMissing(database, artisanScheduleObjects, artisanScheduleSchema, !scheduleReady);
       }
@@ -2841,7 +3302,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const bridgeReady = await schemaReady(database, artisanCatalogBridgeObjects);
         if (!bridgeReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_catalog_bridge_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_catalog_bridge_schema_v1;');
         }
         await applyIfMissing(database, artisanCatalogBridgeObjects, artisanCatalogBridgeSchema, !bridgeReady);
       }
@@ -2849,7 +3310,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const skillReady = await schemaReady(database, artisanSkillAssessmentObjects);
         if (!skillReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_skill_assessment_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_skill_assessment_schema_v1;');
         }
         await applyIfMissing(database, artisanSkillAssessmentObjects, artisanSkillAssessmentSchema, !skillReady);
       }
@@ -2857,7 +3318,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const donationReady = await schemaReady(database, offertoryDonationIntentObjects);
         if (!donationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_donation_intent_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_donation_intent_schema_v1;');
         }
         await applyIfMissing(database, offertoryDonationIntentObjects, offertoryDonationIntentSchema, !donationReady);
       }
@@ -2865,7 +3326,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const abilityReady = await schemaReady(database, artisanAssignmentAbilityObjects);
         if (!abilityReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_assignment_ability_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_assignment_ability_schema_v1;');
         }
         await applyIfMissing(database, artisanAssignmentAbilityObjects, artisanAssignmentAbilitySchema, !abilityReady);
       }
@@ -2873,7 +3334,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const rosaryReady = await schemaReady(database, rosaryAccountObjects);
         if (!rosaryReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS rosary_account_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS rosary_account_schema_v1;');
         }
         await applyIfMissing(database, rosaryAccountObjects, rosaryAccountSchema, !rosaryReady);
       }
@@ -2881,7 +3342,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const instructionReady = await schemaReady(database, artisanInstructionObjects);
         if (!instructionReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_assignment_instruction_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_assignment_instruction_schema_v1;');
         }
         await applyIfMissing(database, artisanInstructionObjects, artisanInstructionSchema, !instructionReady);
       }
@@ -2889,7 +3350,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const deviceReady = await schemaReady(database, rosaryDeviceObjects);
         if (!deviceReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS rosary_device_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS rosary_device_schema_v1;');
         }
         await applyIfMissing(database, rosaryDeviceObjects, rosaryDeviceSchema, !deviceReady);
       }
@@ -2897,7 +3358,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const prayerReady = await schemaReady(database, rosaryPrayerObjects);
         if (!prayerReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS rosary_prayer_session_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS rosary_prayer_session_schema_v1;');
         }
         await applyIfMissing(database, rosaryPrayerObjects, rosaryPrayerSchema, !prayerReady);
       }
@@ -2905,7 +3366,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const myworksReady = await schemaReady(database, myworksProfileObjects);
         if (!myworksReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS myworks_profile_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS myworks_profile_schema_v1;');
         }
         await applyIfMissing(database, myworksProfileObjects, myworksProfileSchema, !myworksReady);
       }
@@ -2913,7 +3374,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const reminderReady = await schemaReady(database, rosaryReminderObjects);
         if (!reminderReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS rosary_reminder_preference_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS rosary_reminder_preference_schema_v1;');
         }
         await applyIfMissing(database, rosaryReminderObjects, rosaryReminderSchema, !reminderReady);
       }
@@ -2921,7 +3382,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const pastoralReady = await schemaReady(database, myworksPastoralRequestObjects);
         if (!pastoralReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS myworks_pastoral_request_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS myworks_pastoral_request_schema_v1;');
         }
         await applyIfMissing(database, myworksPastoralRequestObjects, myworksPastoralRequestSchema, !pastoralReady);
       }
@@ -2929,7 +3390,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const churchReady = await schemaReady(database, myworksChurchObjects);
         if (!churchReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS myworks_participating_church_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS myworks_participating_church_schema_v1;');
         }
         await applyIfMissing(database, myworksChurchObjects, myworksChurchSchema, !churchReady);
       }
@@ -2937,7 +3398,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const familyReady = await schemaReady(database, familyInvitationObjects);
         if (!familyReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_invitation_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_invitation_schema_v1;');
         }
         await applyIfMissing(database, familyInvitationObjects, familyInvitationSchema, !familyReady);
       }
@@ -2945,7 +3406,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const peopleReady = await schemaReady(database, familyPeopleObjects);
         if (!peopleReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_people_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_people_schema_v1;');
         }
         await applyIfMissing(database, familyPeopleObjects, familyPeopleSchema, !peopleReady);
       }
@@ -2953,7 +3414,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const intentionReady = await schemaReady(database, myworksPrayerIntentionObjects);
         if (!intentionReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS myworks_prayer_intention_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS myworks_prayer_intention_schema_v1;');
         }
         await applyIfMissing(database, myworksPrayerIntentionObjects, myworksPrayerIntentionSchema, !intentionReady);
       }
@@ -2961,7 +3422,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const calendarReady = await schemaReady(database, familyCalendarObjects);
         if (!calendarReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_calendar_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_calendar_schema_v1;');
         }
         await applyIfMissing(database, familyCalendarObjects, familyCalendarSchema, !calendarReady);
       }
@@ -2969,7 +3430,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const mercyReady = await schemaReady(database, myworksMercyObjects);
         if (!mercyReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS myworks_mercy_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS myworks_mercy_schema_v1;');
         }
         await applyIfMissing(database, myworksMercyObjects, myworksMercySchema, !mercyReady);
       }
@@ -2977,7 +3438,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const forumReady = await schemaReady(database, familyForumObjects);
         if (!forumReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_forum_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_forum_schema_v1;');
         }
         await applyIfMissing(database, familyForumObjects, familyForumSchema, !forumReady);
       }
@@ -2985,7 +3446,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const groupReady = await schemaReady(database, rosaryGroupObjects);
         if (!groupReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS rosary_group_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS rosary_group_schema_v1;');
         }
         await applyIfMissing(database, rosaryGroupObjects, rosaryGroupSchema, !groupReady);
       }
@@ -2993,7 +3454,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const coordinatedReady = await schemaReady(database, rosaryCoordinatedObjects);
         if (!coordinatedReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS rosary_coordinated_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS rosary_coordinated_schema_v1;');
         }
         await applyIfMissing(database, rosaryCoordinatedObjects, rosaryCoordinatedSchema, !coordinatedReady);
       }
@@ -3001,7 +3462,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const parishCatReady = await schemaReady(database, parishAssistanceCategoryObjects);
         if (!parishCatReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS parish_service_category_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_service_category_schema_v1;');
         }
         await applyIfMissing(database, parishAssistanceCategoryObjects, parishAssistanceCategorySchema, !parishCatReady);
       }
@@ -3009,7 +3470,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const parishReqReady = await schemaReady(database, parishAssistanceRequestObjects);
         if (!parishReqReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS parish_assistance_request_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_assistance_request_schema_v1;');
         }
         await applyIfMissing(database, parishAssistanceRequestObjects, parishAssistanceRequestSchema, !parishReqReady);
       }
@@ -3017,7 +3478,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const vaultReady = await schemaReady(database, vaultProjectObjects);
         if (!vaultReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS vault_project_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS vault_project_schema_v1;');
         }
         await applyIfMissing(database, vaultProjectObjects, vaultProjectSchema, !vaultReady);
       }
@@ -3025,7 +3486,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const folderReady = await schemaReady(database, vaultFolderObjects);
         if (!folderReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS vault_folder_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS vault_folder_schema_v1;');
         }
         await applyIfMissing(database, vaultFolderObjects, vaultFolderSchema, !folderReady);
       }
@@ -3033,7 +3494,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const documentReady = await schemaReady(database, vaultDocumentObjects);
         if (!documentReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS vault_document_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS vault_document_schema_v1;');
         }
         await applyIfMissing(database, vaultDocumentObjects, vaultDocumentSchema, !documentReady);
       }
@@ -3041,7 +3502,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const searchReady = await schemaReady(database, vaultSearchObjects);
         if (!searchReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS vault_search_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS vault_search_schema_v1;');
         }
         await applyIfMissing(database, vaultSearchObjects, vaultSearchSchema, !searchReady);
       }
@@ -3049,7 +3510,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const ipReady = await schemaReady(database, vaultIpObjects);
         if (!ipReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS vault_ip_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS vault_ip_schema_v1;');
         }
         await applyIfMissing(database, vaultIpObjects, vaultIpSchema, !ipReady);
       }
@@ -3057,7 +3518,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const approvalReady = await schemaReady(database, vaultApprovalObjects);
         if (!approvalReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS vault_approval_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS vault_approval_schema_v1;');
         }
         await applyIfMissing(database, vaultApprovalObjects, vaultApprovalSchema, !approvalReady);
       }
@@ -3065,7 +3526,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const archiveReady = await schemaReady(database, vaultArchiveObjects);
         if (!archiveReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS vault_archive_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS vault_archive_schema_v1;');
         }
         await applyIfMissing(database, vaultArchiveObjects, vaultArchiveSchema, !archiveReady);
       }
@@ -3073,7 +3534,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const assignmentReady = await schemaReady(database, parishAssignmentObjects);
         if (!assignmentReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS parish_assignment_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_assignment_schema_v1;');
         }
         await applyIfMissing(database, parishAssignmentObjects, parishAssignmentSchema, !assignmentReady);
       }
@@ -3081,7 +3542,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const appointmentReady = await schemaReady(database, parishAppointmentObjects);
         if (!appointmentReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS parish_appointment_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_appointment_schema_v1;');
         }
         await applyIfMissing(database, parishAppointmentObjects, parishAppointmentSchema, !appointmentReady);
       }
@@ -3089,7 +3550,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const notificationReady = await schemaReady(database, parishNotificationObjects);
         if (!notificationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS parish_notification_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_notification_schema_v1;');
         }
         await applyIfMissing(database, parishNotificationObjects, parishNotificationSchema, !notificationReady);
       }
@@ -3097,7 +3558,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const statusReady = await schemaReady(database, parishStatusObjects);
         if (!statusReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS parish_status_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_status_schema_v1;');
         }
         await applyIfMissing(database, parishStatusObjects, parishStatusSchema, !statusReady);
       }
@@ -3105,7 +3566,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const verifiedReady = await schemaReady(database, verifiedCommsObjects);
         if (!verifiedReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS verified_comms_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS verified_comms_schema_v1;');
         }
         await applyIfMissing(database, verifiedCommsObjects, verifiedCommsSchema, !verifiedReady);
       }
@@ -3113,7 +3574,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const familyArchiveReady = await schemaReady(database, familyArchiveObjects);
         if (!familyArchiveReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_archive_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_archive_schema_v1;');
         }
         await applyIfMissing(database, familyArchiveObjects, familyArchiveSchema, !familyArchiveReady);
       }
@@ -3121,7 +3582,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const familyReunionReady = await schemaReady(database, familyReunionObjects);
         if (!familyReunionReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_reunion_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_reunion_schema_v1;');
         }
         await applyIfMissing(database, familyReunionObjects, familyReunionSchema, !familyReunionReady);
       }
@@ -3129,7 +3590,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const myworksLearnReady = await schemaReady(database, myworksLearnObjects);
         if (!myworksLearnReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS myworks_learn_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS myworks_learn_schema_v1;');
         }
         await applyIfMissing(database, myworksLearnObjects, myworksLearnSchema, !myworksLearnReady);
       }
@@ -3137,7 +3598,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const familyExpenseReady = await schemaReady(database, familyExpenseObjects);
         if (!familyExpenseReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_reunion_expense_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_reunion_expense_schema_v1;');
         }
         await applyIfMissing(database, familyExpenseObjects, familyExpenseSchema, !familyExpenseReady);
       }
@@ -3145,7 +3606,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const parishAccessibilityReady = await schemaReady(database, parishAccessibilityObjects);
         if (!parishAccessibilityReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS parish_accessibility_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_accessibility_schema_v1;');
         }
         await applyIfMissing(database, parishAccessibilityObjects, parishAccessibilitySchema, !parishAccessibilityReady);
       }
@@ -3153,7 +3614,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const familyGovernanceReady = await schemaReady(database, familyGovernanceObjects);
         if (!familyGovernanceReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_governance_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_governance_schema_v1;');
         }
         await applyIfMissing(database, familyGovernanceObjects, familyGovernanceSchema, !familyGovernanceReady);
       }
@@ -3161,7 +3622,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const safeguardingReady = await schemaReady(database, safeguardingObjects);
         if (!safeguardingReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS safeguarding_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS safeguarding_schema_v1;');
         }
         await applyIfMissing(database, safeguardingObjects, safeguardingSchema, !safeguardingReady);
       }
@@ -3169,7 +3630,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const sacramentalRecordsReady = await schemaReady(database, sacramentalRecordsObjects);
         if (!sacramentalRecordsReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS sacramental_records_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS sacramental_records_schema_v1;');
         }
         await applyIfMissing(database, sacramentalRecordsObjects, sacramentalRecordsSchema, !sacramentalRecordsReady);
       }
@@ -3177,7 +3638,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const charityNavigatorReady = await schemaReady(database, charityNavigatorObjects);
         if (!charityNavigatorReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS charity_navigator_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS charity_navigator_schema_v1;');
         }
         await applyIfMissing(database, charityNavigatorObjects, charityNavigatorSchema, !charityNavigatorReady);
       }
@@ -3185,7 +3646,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const cyberCoachReady = await schemaReady(database, cyberCoachObjects);
         if (!cyberCoachReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS cyber_coach_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS cyber_coach_schema_v1;');
         }
         await applyIfMissing(database, cyberCoachObjects, cyberCoachSchema, !cyberCoachReady);
       }
@@ -3193,7 +3654,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const supportToolkitReady = await schemaReady(database, supportToolkitObjects);
         if (!supportToolkitReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS support_toolkit_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS support_toolkit_schema_v1;');
         }
         await applyIfMissing(database, supportToolkitObjects, supportToolkitSchema, !supportToolkitReady);
       }
@@ -3201,7 +3662,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const volunteerComplianceReady = await schemaReady(database, volunteerComplianceObjects);
         if (!volunteerComplianceReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS volunteer_compliance_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS volunteer_compliance_schema_v1;');
         }
         await applyIfMissing(database, volunteerComplianceObjects, volunteerComplianceSchema, !volunteerComplianceReady);
       }
@@ -3209,7 +3670,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const factCheckerReady = await schemaReady(database, factCheckerObjects);
         if (!factCheckerReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS fact_checker_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS fact_checker_schema_v1;');
         }
         await applyIfMissing(database, factCheckerObjects, factCheckerSchema, !factCheckerReady);
       }
@@ -3217,7 +3678,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const ethicsResearchReady = await schemaReady(database, ethicsResearchObjects);
         if (!ethicsResearchReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS ethics_research_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS ethics_research_schema_v1;');
         }
         await applyIfMissing(database, ethicsResearchObjects, ethicsResearchSchema, !ethicsResearchReady);
       }
@@ -3225,7 +3686,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const sacramentalSchedulingReady = await schemaReady(database, sacramentalSchedulingObjects);
         if (!sacramentalSchedulingReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS sacramental_scheduling_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS sacramental_scheduling_schema_v1;');
         }
         await applyIfMissing(database, sacramentalSchedulingObjects, sacramentalSchedulingSchema, !sacramentalSchedulingReady);
       }
@@ -3233,7 +3694,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const tribunalTrackerReady = await schemaReady(database, tribunalTrackerObjects);
         if (!tribunalTrackerReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS tribunal_tracker_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS tribunal_tracker_schema_v1;');
         }
         await applyIfMissing(database, tribunalTrackerObjects, tribunalTrackerSchema, !tribunalTrackerReady);
       }
@@ -3241,7 +3702,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const translationReady = await schemaReady(database, translationObjects);
         if (!translationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS translation_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS translation_schema_v1;');
         }
         await applyIfMissing(database, translationObjects, translationSchema, !translationReady);
       }
@@ -3249,7 +3710,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const healthcareEthicsReady = await schemaReady(database, healthcareEthicsObjects);
         if (!healthcareEthicsReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS health_ethics_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS health_ethics_schema_v1;');
         }
         await applyIfMissing(database, healthcareEthicsObjects, healthcareEthicsSchema, !healthcareEthicsReady);
       }
@@ -3257,7 +3718,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const seekerOciaReady = await schemaReady(database, seekerOciaObjects);
         if (!seekerOciaReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS seeker_ocia_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS seeker_ocia_schema_v1;');
         }
         await applyIfMissing(database, seekerOciaObjects, seekerOciaSchema, !seekerOciaReady);
       }
@@ -3265,7 +3726,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const assistanceTriageReady = await schemaReady(database, assistanceTriageObjects);
         if (!assistanceTriageReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS assistance_triage_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS assistance_triage_schema_v1;');
         }
         await applyIfMissing(database, assistanceTriageObjects, assistanceTriageSchema, !assistanceTriageReady);
       }
@@ -3273,7 +3734,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const disabilityAccommodationReady = await schemaReady(database, disabilityAccommodationObjects);
         if (!disabilityAccommodationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS disability_accommodation_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS disability_accommodation_schema_v1;');
         }
         await applyIfMissing(database, disabilityAccommodationObjects, disabilityAccommodationSchema, !disabilityAccommodationReady);
       }
@@ -3281,7 +3742,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const financialIntegrityReady = await schemaReady(database, financialIntegrityObjects);
         if (!financialIntegrityReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS financial_integrity_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS financial_integrity_schema_v1;');
         }
         await applyIfMissing(database, financialIntegrityObjects, financialIntegritySchema, !financialIntegrityReady);
       }
@@ -3289,7 +3750,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const ecumenicalResearchReady = await schemaReady(database, ecumenicalResearchObjects);
         if (!ecumenicalResearchReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS ecumenical_research_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS ecumenical_research_schema_v1;');
         }
         await applyIfMissing(database, ecumenicalResearchObjects, ecumenicalResearchSchema, !ecumenicalResearchReady);
       }
@@ -3297,7 +3758,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const catholicAiLiteracyReady = await schemaReady(database, catholicAiLiteracyObjects);
         if (!catholicAiLiteracyReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS ai_literacy_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS ai_literacy_schema_v1;');
         }
         await applyIfMissing(database, catholicAiLiteracyObjects, catholicAiLiteracySchema, !catholicAiLiteracyReady);
       }
@@ -3305,7 +3766,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const religiousInstituteKnowledgeReady = await schemaReady(database, religiousInstituteKnowledgeObjects);
         if (!religiousInstituteKnowledgeReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS religious_institute_knowledge_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS religious_institute_knowledge_schema_v1;');
         }
         await applyIfMissing(database, religiousInstituteKnowledgeObjects, religiousInstituteKnowledgeSchema, !religiousInstituteKnowledgeReady);
       }
@@ -3313,7 +3774,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const churchCrisisReady = await schemaReady(database, churchCrisisObjects);
         if (!churchCrisisReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS church_crisis_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS church_crisis_schema_v1;');
         }
         await applyIfMissing(database, churchCrisisObjects, churchCrisisSchema, !churchCrisisReady);
       }
@@ -3321,7 +3782,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const clergyAdminReady = await schemaReady(database, clergyAdminObjects);
         if (!clergyAdminReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS clergy_admin_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS clergy_admin_schema_v1;');
         }
         await applyIfMissing(database, clergyAdminObjects, clergyAdminSchema, !clergyAdminReady);
       }
@@ -3329,7 +3790,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const seminaryFormationReady = await schemaReady(database, seminaryFormationObjects);
         if (!seminaryFormationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS seminary_formation_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS seminary_formation_schema_v1;');
         }
         await applyIfMissing(database, seminaryFormationObjects, seminaryFormationSchema, !seminaryFormationReady);
       }
@@ -3337,7 +3798,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const ecclesiasticalArchiveVerificationReady = await schemaReady(database, ecclesiasticalArchiveVerificationObjects);
         if (!ecclesiasticalArchiveVerificationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS ecclesiastical_archive_verification_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS ecclesiastical_archive_verification_schema_v1;');
         }
         await applyIfMissing(database, ecclesiasticalArchiveVerificationObjects, ecclesiasticalArchiveVerificationSchema, !ecclesiasticalArchiveVerificationReady);
       }
@@ -3345,7 +3806,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const catholicHeritageReady = await schemaReady(database, catholicHeritageObjects);
         if (!catholicHeritageReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catholic_heritage_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catholic_heritage_schema_v1;');
         }
         await applyIfMissing(database, catholicHeritageObjects, catholicHeritageSchema, !catholicHeritageReady);
       }
@@ -3353,7 +3814,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const curialDraftingReady = await schemaReady(database, curialDraftingObjects);
         if (!curialDraftingReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS curial_drafting_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS curial_drafting_schema_v1;');
         }
         await applyIfMissing(database, curialDraftingObjects, curialDraftingSchema, !curialDraftingReady);
       }
@@ -3361,7 +3822,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const archiveRightsReady = await schemaReady(database, archiveRightsObjects);
         if (!archiveRightsReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS archive_rights_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS archive_rights_schema_v1;');
         }
         await applyIfMissing(database, archiveRightsObjects, archiveRightsSchema, !archiveRightsReady);
       }
@@ -3369,7 +3830,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const appointmentDossierReady = await schemaReady(database, appointmentDossierObjects);
         if (!appointmentDossierReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS appt_dossier_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS appt_dossier_schema_v1;');
         }
         await applyIfMissing(database, appointmentDossierObjects, appointmentDossierSchema, !appointmentDossierReady);
       }
@@ -3377,7 +3838,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const synodalConsultationReady = await schemaReady(database, synodalConsultationObjects);
         if (!synodalConsultationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS synod_consultation_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS synod_consultation_schema_v1;');
         }
         await applyIfMissing(database, synodalConsultationObjects, synodalConsultationSchema, !synodalConsultationReady);
       }
@@ -3385,7 +3846,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const canonLawReady = await schemaReady(database, canonLawObjects);
         if (!canonLawReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS canon_law_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS canon_law_schema_v1;');
         }
         await applyIfMissing(database, canonLawObjects, canonLawSchema, !canonLawReady);
       }
@@ -3393,7 +3854,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const homilyResearchReady = await schemaReady(database, homilyResearchObjects);
         if (!homilyResearchReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS homily_research_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS homily_research_schema_v1;');
         }
         await applyIfMissing(database, homilyResearchObjects, homilyResearchSchema, !homilyResearchReady);
       }
@@ -3401,7 +3862,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const liturgicalRubricsReady = await schemaReady(database, liturgicalRubricsObjects);
         if (!liturgicalRubricsReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS liturgy_rubrics_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS liturgy_rubrics_schema_v1;');
         }
         await applyIfMissing(database, liturgicalRubricsObjects, liturgicalRubricsSchema, !liturgicalRubricsReady);
       }
@@ -3409,7 +3870,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const sacredMusicReady = await schemaReady(database, sacredMusicObjects);
         if (!sacredMusicReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS sacred_music_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS sacred_music_schema_v1;');
         }
         await applyIfMissing(database, sacredMusicObjects, sacredMusicSchema, !sacredMusicReady);
       }
@@ -3417,7 +3878,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const spiritualFormationJournalReady = await schemaReady(database, spiritualFormationJournalObjects);
         if (!spiritualFormationJournalReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS formation_journal_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS formation_journal_schema_v1;');
         }
         await applyIfMissing(database, spiritualFormationJournalObjects, spiritualFormationJournalSchema, !spiritualFormationJournalReady);
       }
@@ -3425,7 +3886,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const catholicEvangelizationReady = await schemaReady(database, catholicEvangelizationObjects);
         if (!catholicEvangelizationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS evangel_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS evangel_schema_v1;');
         }
         await applyIfMissing(database, catholicEvangelizationObjects, catholicEvangelizationSchema, !catholicEvangelizationReady);
       }
@@ -3433,7 +3894,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const catholicVocationResourcesReady = await schemaReady(database, catholicVocationResourcesObjects);
         if (!catholicVocationResourcesReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS vocation_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS vocation_schema_v1;');
         }
         await applyIfMissing(database, catholicVocationResourcesObjects, catholicVocationResourcesSchema, !catholicVocationResourcesReady);
       }
@@ -3441,7 +3902,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const eucharisticAdorationReady = await schemaReady(database, eucharisticAdorationObjects);
         if (!eucharisticAdorationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS adoration_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS adoration_schema_v1;');
         }
         await applyIfMissing(database, eucharisticAdorationObjects, eucharisticAdorationSchema, !eucharisticAdorationReady);
       }
@@ -3449,7 +3910,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const churchFacilitiesReady = await schemaReady(database, churchFacilitiesObjects);
         if (!churchFacilitiesReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS facilities_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS facilities_schema_v1;');
         }
         await applyIfMissing(database, churchFacilitiesObjects, churchFacilitiesSchema, !churchFacilitiesReady);
       }
@@ -3457,7 +3918,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const historicalManuscriptReady = await schemaReady(database, historicalManuscriptObjects);
         if (!historicalManuscriptReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS manuscript_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS manuscript_schema_v1;');
         }
         await applyIfMissing(database, historicalManuscriptObjects, historicalManuscriptSchema, !historicalManuscriptReady);
       }
@@ -3465,7 +3926,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const catholicLanguagePreservationReady = await schemaReady(database, catholicLanguagePreservationObjects);
         if (!catholicLanguagePreservationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS language_preservation_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS language_preservation_schema_v1;');
         }
         await applyIfMissing(database, catholicLanguagePreservationObjects, catholicLanguagePreservationSchema, !catholicLanguagePreservationReady);
       }
@@ -3473,7 +3934,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const artisanVideoProgressReady = await schemaReady(database, artisanVideoProgressObjects);
         if (!artisanVideoProgressReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_video_progress_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_video_progress_schema_v1;');
         }
         await applyIfMissing(database, artisanVideoProgressObjects, artisanVideoProgressSchema, !artisanVideoProgressReady);
       }
@@ -3481,7 +3942,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const artisanSkillsProgramReady = await schemaReady(database, artisanSkillsProgramObjects);
         if (!artisanSkillsProgramReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_skills_program_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_skills_program_schema_v1;');
         }
         await applyIfMissing(database, artisanSkillsProgramObjects, artisanSkillsProgramSchema, !artisanSkillsProgramReady);
       }
@@ -3489,7 +3950,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const artisanSupportSurfaceReady = await schemaReady(database, artisanSupportSurfaceObjects);
         if (!artisanSupportSurfaceReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_support_surface_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_support_surface_schema_v1;');
         }
         await applyIfMissing(database, artisanSupportSurfaceObjects, artisanSupportSurfaceSchema, !artisanSupportSurfaceReady);
       }
@@ -3497,7 +3958,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const artisanEnablingControlReady = await schemaReady(database, artisanEnablingControlObjects);
         if (!artisanEnablingControlReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_enabling_control_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_enabling_control_schema_v1;');
         }
         await applyIfMissing(database, artisanEnablingControlObjects, artisanEnablingControlSchema, !artisanEnablingControlReady);
       }
@@ -3505,7 +3966,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const catalogProductKindReady = await schemaReady(database, catalogProductKindObjects);
         if (!catalogProductKindReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_product_kind_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_product_kind_schema_v1;');
         }
         await applyIfMissing(database, catalogProductKindObjects, catalogProductKindSchema, !catalogProductKindReady);
       }
@@ -3513,7 +3974,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const storefrontQuoteProofReady = await schemaReady(database, storefrontQuoteProofObjects);
         if (!storefrontQuoteProofReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_quote_proof_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_quote_proof_schema_v1;');
         }
         await applyIfMissing(database, storefrontQuoteProofObjects, storefrontQuoteProofSchema, !storefrontQuoteProofReady);
       }
@@ -3521,7 +3982,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const storefrontStockMtoReady = await schemaReady(database, storefrontStockMtoObjects);
         if (!storefrontStockMtoReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_mto_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_mto_schema_v1;');
         }
         await applyIfMissing(database, storefrontStockMtoObjects, storefrontStockMtoSchema, !storefrontStockMtoReady);
       }
@@ -3529,7 +3990,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const storefrontOrderSupportReady = await schemaReady(database, storefrontOrderSupportObjects);
         if (!storefrontOrderSupportReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_order_support_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_order_support_schema_v1;');
         }
         await applyIfMissing(database, storefrontOrderSupportObjects, storefrontOrderSupportSchema, !storefrontOrderSupportReady);
       }
@@ -3537,7 +3998,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const storefrontModuleBoundaryReady = await schemaReady(database, storefrontModuleBoundaryObjects);
         if (!storefrontModuleBoundaryReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_module_boundary_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_module_boundary_schema_v1;');
         }
         await applyIfMissing(database, storefrontModuleBoundaryObjects, storefrontModuleBoundarySchema, !storefrontModuleBoundaryReady);
       }
@@ -3545,7 +4006,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const storefrontCheckoutContextReady = await schemaReady(database, storefrontCheckoutContextObjects);
         if (!storefrontCheckoutContextReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_checkout_context_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_checkout_context_schema_v1;');
         }
         await applyIfMissing(database, storefrontCheckoutContextObjects, storefrontCheckoutContextSchema, !storefrontCheckoutContextReady);
       }
@@ -3553,7 +4014,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const quoteProofCheckoutBindReady = await schemaReady(database, quoteProofCheckoutBindObjects);
         if (!quoteProofCheckoutBindReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_quote_proof_checkout_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_quote_proof_checkout_schema_v1;');
         }
         await applyIfMissing(database, quoteProofCheckoutBindObjects, quoteProofCheckoutBindSchema, !quoteProofCheckoutBindReady);
       }
@@ -3561,7 +4022,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const catalogProductKindVariantReady = await schemaReady(database, catalogProductKindVariantObjects);
         if (!catalogProductKindVariantReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS catalog_product_kind_variant_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS catalog_product_kind_variant_schema_v1;');
         }
         await applyIfMissing(database, catalogProductKindVariantObjects, catalogProductKindVariantSchema, !catalogProductKindVariantReady);
       }
@@ -3569,7 +4030,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const apparelOptionReady = await schemaReady(database, apparelOptionObjects);
         if (!apparelOptionReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_apparel_option_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_apparel_option_schema_v1;');
         }
         await applyIfMissing(database, apparelOptionObjects, apparelOptionSchema, !apparelOptionReady);
       }
@@ -3577,7 +4038,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const engravingConstraintReady = await schemaReady(database, engravingConstraintObjects);
         if (!engravingConstraintReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_engraving_constraint_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_engraving_constraint_schema_v1;');
         }
         await applyIfMissing(database, engravingConstraintObjects, engravingConstraintSchema, !engravingConstraintReady);
       }
@@ -3585,7 +4046,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const mtoDelayReady = await schemaReady(database, mtoDelayObjects);
         if (!mtoDelayReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_mto_delay_notice_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_mto_delay_notice_schema_v1;');
         }
         await applyIfMissing(database, mtoDelayObjects, mtoDelaySchema, !mtoDelayReady);
       }
@@ -3593,7 +4054,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const mtoDelayAckReady = await schemaReady(database, mtoDelayAckObjects);
         if (!mtoDelayAckReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_mto_delay_ack_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_mto_delay_ack_schema_v1;');
         }
         await applyIfMissing(database, mtoDelayAckObjects, mtoDelayAckSchema, !mtoDelayAckReady);
       }
@@ -3601,7 +4062,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryRecurringReady = await schemaReady(database, offertoryRecurringObjects);
         if (!offertoryRecurringReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_recurring_plan_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_recurring_plan_schema_v1;');
         }
         await applyIfMissing(database, offertoryRecurringObjects, offertoryRecurringSchema, !offertoryRecurringReady);
       }
@@ -3609,7 +4070,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryCampaignReady = await schemaReady(database, offertoryCampaignObjects);
         if (!offertoryCampaignReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_campaign_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_campaign_schema_v1;');
         }
         await applyIfMissing(database, offertoryCampaignObjects, offertoryCampaignSchema, !offertoryCampaignReady);
       }
@@ -3617,7 +4078,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryParishContentReady = await schemaReady(database, offertoryParishContentObjects);
         if (!offertoryParishContentReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_parish_content_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_parish_content_schema_v1;');
         }
         await applyIfMissing(database, offertoryParishContentObjects, offertoryParishContentSchema, !offertoryParishContentReady);
       }
@@ -3625,7 +4086,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryGivingBudgetReady = await schemaReady(database, offertoryGivingBudgetObjects);
         if (!offertoryGivingBudgetReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_giving_budget_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_giving_budget_schema_v1;');
         }
         await applyIfMissing(database, offertoryGivingBudgetObjects, offertoryGivingBudgetSchema, !offertoryGivingBudgetReady);
       }
@@ -3633,7 +4094,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryAnonymousGivingReady = await schemaReady(database, offertoryAnonymousGivingObjects);
         if (!offertoryAnonymousGivingReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_anonymous_giving_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_anonymous_giving_schema_v1;');
         }
         await applyIfMissing(database, offertoryAnonymousGivingObjects, offertoryAnonymousGivingSchema, !offertoryAnonymousGivingReady);
       }
@@ -3641,7 +4102,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const memberIdentityReady = await schemaReady(database, memberIdentityObjects);
         if (!memberIdentityReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS member_identity_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS member_identity_schema_v1;');
         }
         await applyIfMissing(database, memberIdentityObjects, memberIdentitySchema, !memberIdentityReady);
       }
@@ -3649,7 +4110,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const websiteJourneyReady = await schemaReady(database, websiteJourneyObjects);
         if (!websiteJourneyReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS website_persona_journey_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS website_persona_journey_schema_v1;');
         }
         await applyIfMissing(database, websiteJourneyObjects, websiteJourneySchema, !websiteJourneyReady);
       }
@@ -3657,7 +4118,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryTravelReady = await schemaReady(database, offertoryTravelObjects);
         if (!offertoryTravelReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_travel_visit_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_travel_visit_schema_v1;');
         }
         await applyIfMissing(database, offertoryTravelObjects, offertoryTravelSchema, !offertoryTravelReady);
       }
@@ -3665,7 +4126,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryPastoralReady = await schemaReady(database, offertoryPastoralObjects);
         if (!offertoryPastoralReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_pastoral_resource_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_pastoral_resource_schema_v1;');
         }
         await applyIfMissing(database, offertoryPastoralObjects, offertoryPastoralSchema, !offertoryPastoralReady);
       }
@@ -3673,7 +4134,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const storefrontPublicSupportReady = await schemaReady(database, storefrontPublicSupportObjects);
         if (!storefrontPublicSupportReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_order_support_public_case_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_order_support_public_case_schema_v1;');
         }
         await applyIfMissing(database, storefrontPublicSupportObjects, storefrontPublicSupportSchema, !storefrontPublicSupportReady);
       }
@@ -3681,7 +4142,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const artisanCatalogPublishReady = await schemaReady(database, artisanCatalogPublishObjects);
         if (!artisanCatalogPublishReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_catalog_publish_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_catalog_publish_schema_v1;');
         }
         await applyIfMissing(database, artisanCatalogPublishObjects, artisanCatalogPublishSchema, !artisanCatalogPublishReady);
       }
@@ -3689,7 +4150,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryPrivacyPreferenceReady = await schemaReady(database, offertoryPrivacyPreferenceObjects);
         if (!offertoryPrivacyPreferenceReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_privacy_preference_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_privacy_preference_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3702,7 +4163,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryDonorSupportReady = await schemaReady(database, offertoryDonorSupportObjects);
         if (!offertoryDonorSupportReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_donor_support_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_donor_support_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3715,7 +4176,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const artisanBenefitsReady = await schemaReady(database, artisanBenefitsObjects);
         if (!artisanBenefitsReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS artisan_benefits_referral_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS artisan_benefits_referral_schema_v1;');
         }
         await applyIfMissing(database, artisanBenefitsObjects, artisanBenefitsSchema, !artisanBenefitsReady);
       }
@@ -3723,7 +4184,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryParishBeneficiaryReady = await schemaReady(database, offertoryParishBeneficiaryObjects);
         if (!offertoryParishBeneficiaryReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_parish_beneficiary_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_parish_beneficiary_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3736,7 +4197,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryParishFinanceAdminReady = await schemaReady(database, offertoryParishFinanceAdminObjects);
         if (!offertoryParishFinanceAdminReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_parish_finance_admin_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_parish_finance_admin_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3749,7 +4210,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryTransactionIntegrityReady = await schemaReady(database, offertoryTransactionIntegrityObjects);
         if (!offertoryTransactionIntegrityReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_transaction_integrity_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_transaction_integrity_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3762,7 +4223,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryPastoralWorkflowReady = await schemaReady(database, offertoryPastoralWorkflowObjects);
         if (!offertoryPastoralWorkflowReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_pastoral_workflow_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_pastoral_workflow_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3775,7 +4236,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryParishContentModerationReady = await schemaReady(database, offertoryParishContentModerationObjects);
         if (!offertoryParishContentModerationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_parish_content_moderation_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_parish_content_moderation_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3788,7 +4249,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const offertoryPolicyOversightReady = await schemaReady(database, offertoryPolicyOversightObjects);
         if (!offertoryPolicyOversightReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS offertory_policy_oversight_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS offertory_policy_oversight_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3801,7 +4262,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const storefrontCartRetentionReady = await schemaReady(database, storefrontCartRetentionObjects);
         if (!storefrontCartRetentionReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS commerce_cart_retention_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_cart_retention_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3814,7 +4275,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const rosaryReminderDeliveryReady = await schemaReady(database, rosaryReminderDeliveryObjects);
         if (!rosaryReminderDeliveryReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS rosary_reminder_delivery_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS rosary_reminder_delivery_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3827,7 +4288,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const familytiesTvPairingReady = await schemaReady(database, familytiesTvPairingObjects);
         if (!familytiesTvPairingReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_tv_pairing_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_tv_pairing_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3840,7 +4301,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const parishAssistanceTaxonomyReady = await schemaReady(database, parishAssistanceTaxonomyObjects);
         if (!parishAssistanceTaxonomyReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS parish_assistance_taxonomy_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_assistance_taxonomy_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3853,7 +4314,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const familytiesTvRoomReady = await schemaReady(database, familytiesTvRoomObjects);
         if (!familytiesTvRoomReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_tv_rooms_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_tv_rooms_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3866,7 +4327,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const parishTaxonomyIntakeReady = await schemaReady(database, parishTaxonomyIntakeObjects);
         if (!parishTaxonomyIntakeReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS parish_taxonomy_intake_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_taxonomy_intake_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3879,7 +4340,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const myworksVolunteerReviewReady = await schemaReady(database, myworksVolunteerReviewObjects);
         if (!myworksVolunteerReviewReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS myworks_volunteer_review_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS myworks_volunteer_review_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3892,7 +4353,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const rosaryMemorialDonationReady = await schemaReady(database, rosaryMemorialDonationObjects);
         if (!rosaryMemorialDonationReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS rosary_memorial_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS rosary_memorial_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3905,7 +4366,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const familytiesTvMediaReady = await schemaReady(database, familytiesTvMediaObjects);
         if (!familytiesTvMediaReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS family_tv_media_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_tv_media_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3918,7 +4379,7 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
         const parishResponderReady = await schemaReady(database, parishResponderObjects);
         if (!parishResponderReady) {
           if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
-          await database.exec('DROP INDEX IF EXISTS parish_responder_schema_v1;');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_responder_schema_v1;');
         }
         await applyIfMissing(
           database,
@@ -3926,6 +4387,115 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
           parishResponderSchema,
           !parishResponderReady
         );
+      }
+      if (parishRoutingSchema.trim()) {
+        const parishRoutingReady = await schemaReady(database, parishRoutingObjects);
+        if (!parishRoutingReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_routing_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          parishRoutingObjects,
+          parishRoutingSchema,
+          !parishRoutingReady
+        );
+      }
+      if (parishSchedulingSchema.trim()) {
+        const parishSchedulingReady = await schemaReady(database, parishSchedulingObjects);
+        if (!parishSchedulingReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS parish_taxonomy_schedule_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          parishSchedulingObjects,
+          parishSchedulingSchema,
+          !parishSchedulingReady
+        );
+      }
+      if (rosaryOrganizationRoleSchema.trim()) {
+        const rosaryOrganizationReady = await schemaReady(database, rosaryOrganizationObjects);
+        if (!rosaryOrganizationReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS rosary_organization_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          rosaryOrganizationObjects,
+          rosaryOrganizationRoleSchema,
+          !rosaryOrganizationReady
+        );
+      }
+      if (familytiesTvPrivacySchema.trim()) {
+        const familytiesTvPrivacyReady = await schemaReady(database, familytiesTvPrivacyObjects);
+        if (!familytiesTvPrivacyReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS family_tv_privacy_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          familytiesTvPrivacyObjects,
+          familytiesTvPrivacySchema,
+          !familytiesTvPrivacyReady
+        );
+      }
+      if (storefrontListShellSchema.trim()) {
+        const storefrontListShellReady = await schemaReady(database, storefrontListShellObjects);
+        if (!storefrontListShellReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS storefront_list_shell_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          storefrontListShellObjects,
+          storefrontListShellSchema,
+          !storefrontListShellReady
+        );
+      }
+      if (myworksOpportunityPublicSchema.trim()) {
+        const myworksOpportunityPublicReady = await schemaReady(database, myworksOpportunityPublicObjects);
+        if (!myworksOpportunityPublicReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS myworks_opportunity_public_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          myworksOpportunityPublicObjects,
+          myworksOpportunityPublicSchema,
+          !myworksOpportunityPublicReady
+        );
+      }
+      if (reconciliationReadinessSchema.trim()) {
+        await applyIfMissing(
+          database,
+          reconciliationReadinessObjects,
+          reconciliationReadinessSchema
+        );
+      }
+      if (sensitiveDataReadinessSchema.trim()) {
+        await applyIfMissing(
+          database,
+          sensitiveDataReadinessObjects,
+          sensitiveDataReadinessSchema
+        );
+      }
+      if (customerReturnReviewSchema.trim()) {
+        const customerReturnReviewReady = await schemaReady(database, customerReturnReviewObjects);
+        if (!customerReturnReviewReady) {
+          if (typeof database.exec !== 'function') throw Error('Catalog migration is required');
+          await executeSchemaSql(database, 'DROP INDEX IF EXISTS commerce_customer_order_schema_v1;');
+        }
+        await applyIfMissing(
+          database,
+          customerReturnReviewObjects,
+          customerReturnReviewSchema,
+          !customerReturnReviewReady
+        );
+      }
+      await sealSchemaReadiness(database, requestedLevel, markerRevision);
+      } finally {
+        schemaProofObjects.delete(database);
       }
     })().catch((error) => {
       readiness = undefined;
@@ -3939,5 +4509,8 @@ export function ensureSchema(database, revisionedSchema, commandSchema = '', com
 export function resetSchemaReadinessForTest() {
   readiness = undefined;
   readinessLevel = 0;
+  schemaSnapshots = new WeakMap();
+  schemaProofObjects = new WeakMap();
+  schemaReadinessProofs = new WeakMap();
 }
 

@@ -75,6 +75,12 @@ test('member bootstrap and unknown member routes fail closed', async () => {
   assert.equal(observed.headers.get('origin'), origin);
   assert.equal((await proxyPublicRequest(request('/api/app/unknown'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/admin/artworks'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/customer/orders/DEMO-ORDER-0001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/customer/orders/DEMO-ORDER-0001/return-reviews', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   const cart = await proxyPublicRequest(request('/api/app/cart', {
     headers: {Authorization: 'Bearer nya1.local-session-token-value'}
   }), env);
@@ -83,11 +89,192 @@ test('member bootstrap and unknown member routes fail closed', async () => {
   assert.equal(observed.headers.get('authorization'), 'Bearer nya1.local-session-token-value');
 });
 
+test('FamilyTies bootstrap reads cross the public proxy only with canonical scoped queries', async () => {
+  const observed = [];
+  const env = environment(async (req) => {
+    observed.push(req);
+    return Response.json({state: 'ready'});
+  });
+  const familyId = 'family-space-000000000001';
+  const householdId = 'household-0123456789abcdef0123456789abcdef';
+  const headers = {Authorization: 'Bearer nya1.local-session-token-value'};
+  const paths = [
+    '/api/app/family',
+    `/api/app/family/space?family_id=${familyId}`,
+    `/api/app/family/households?family_id=${familyId}&page=1&page_size=50`,
+    `/api/app/family/household?family_id=${familyId}&household_id=${householdId}`,
+    `/api/app/family/household/calendar?family_id=${familyId}&household_id=${householdId}&page=1&page_size=100`,
+    `/api/app/family/household/members?family_id=${familyId}&household_id=${householdId}&page=2&page_size=25`,
+    `/api/app/family/household/memories?family_id=${familyId}&household_id=${householdId}&page=1&page_size=100`
+  ];
+  for (const path of paths) {
+    const response = await proxyPublicRequest(request(path, {headers}), env);
+    assert.equal(response.status, 200);
+  }
+  assert.deepEqual(observed.map((entry) => new URL(entry.url).pathname + new URL(entry.url).search), paths);
+  assert.equal(observed.every((entry) => (
+    entry.headers.get('authorization') === 'Bearer nya1.local-session-token-value'
+  )), true);
+  const observedCount = observed.length;
+  assert.equal((await proxyPublicRequest(request('/api/app/family?family_id=caller-selected', {headers}), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request(`/api/app/family/space?family_id=${familyId}&subject=other`, {headers}), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request(
+    `/api/app/family/household?family_id=${familyId}&household_id=${householdId}&subject=other`,
+    {headers}
+  ), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request(
+    `/api/app/family/households?family_id=${familyId}&page=1&page_size=51`,
+    {headers}
+  ), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request(
+    `/api/app/family/household/calendar?family_id=${familyId}&household_id=${householdId}&page=1&page_size=101`,
+    {headers}
+  ), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request(
+    `/api/app/family/household/members?family_id=${familyId}&household_id=${householdId}&household_id=${householdId}`,
+    {headers}
+  ), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request(
+    `/api/app/family/household/memories?family_id=${familyId}`,
+    {headers}
+  ), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request(
+    `/api/app/family/household?family_id=${familyId}&household_id=${householdId}`,
+    {method: 'POST', headers}
+  ), env)).status, 404);
+  assert.equal(observed.length, observedCount);
+});
+
+test('FamilyTies household calendar writes forward only bounded bearer JSON without query authority', async () => {
+  const observed = [];
+  const env = environment(async (req) => {
+    observed.push(req);
+    return Response.json({
+      state: 'ready',
+      family_id: 'family-space-000000000001',
+      household_id: 'household-0123456789abcdef0123456789abcdef',
+      event_id: 'family-event-000000000000000001',
+      privacy_visibility: 'PRIVATE'
+    }, {status: 201});
+  });
+  const body = {
+    request_id: 'family-mobile-event-00000001',
+    family_id: 'family-space-000000000001',
+    household_id: 'household-0123456789abcdef0123456789abcdef',
+    title: 'Private supper',
+    starts_at: 1_800_000_000,
+    timezone: 'America/New_York'
+  };
+  const response = await proxyPublicRequest(request('/api/app/family/household/calendar', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer nya1.local-session-token-value',
+      'Content-Type': 'application/json',
+      'X-Nyahsark-App-Subject': 'caller-controlled-subject',
+      'X-Nyahsark-Role': 'OWNER_SUPERADMIN'
+    },
+    body: JSON.stringify(body)
+  }), env);
+  assert.equal(response.status, 201);
+  assert.equal(observed.length, 1);
+  assert.equal(new URL(observed[0].url).pathname, '/api/app/family/household/calendar');
+  assert.equal(new URL(observed[0].url).search, '');
+  assert.equal(observed[0].headers.get('authorization'), 'Bearer nya1.local-session-token-value');
+  assert.equal(observed[0].headers.get('x-nyahsark-app-subject'), null);
+  assert.equal(observed[0].headers.get('x-nyahsark-role'), null);
+  assert.deepEqual(await observed[0].json(), body);
+
+  const count = observed.length;
+  assert.equal((await proxyPublicRequest(request(
+    `/api/app/family/household/calendar?family_id=${body.family_id}&household_id=${body.household_id}`,
+    {
+      method: 'POST',
+      headers: {Authorization: 'Bearer nya1.local-session-token-value', 'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    }
+  ), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/household/calendar', {
+    method: 'PUT',
+    headers: {Authorization: 'Bearer nya1.local-session-token-value', 'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  }), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/household/calendar', {
+    method: 'POST',
+    headers: {Authorization: 'Bearer nya1.local-session-token-value', 'Content-Type': 'application/json'},
+    body: JSON.stringify({...body, title: 'x'.repeat(9_000)})
+  }), env)).status, 413);
+  assert.equal(observed.length, count);
+});
+
+test('FamilyTies household memory writes forward only bounded bearer JSON without identity or media authority', async () => {
+  const observed = [];
+  const env = environment(async (req) => {
+    observed.push(req);
+    return Response.json({
+      state: 'ready',
+      family_id: 'family-space-000000000001',
+      household_id: 'household-0123456789abcdef0123456789abcdef',
+      record_id: 'family-memory-0000000000000001',
+      record_type: 'ACCOMPLISHMENT',
+      metadata_only: true,
+      privacy_visibility: 'PRIVATE'
+    }, {status: 201});
+  });
+  const body = {
+    request_id: 'family-mobile-memory-0000001',
+    family_id: 'family-space-000000000001',
+    household_id: 'household-0123456789abcdef0123456789abcdef',
+    title: 'Graduation day',
+    note: 'We celebrated together after the ceremony.'
+  };
+  const response = await proxyPublicRequest(request('/api/app/family/household/memories', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer nya1.local-session-token-value',
+      'Content-Type': 'application/json',
+      'X-Nyahsark-App-Subject': 'caller-controlled-subject',
+      'X-Nyahsark-Role': 'OWNER_SUPERADMIN'
+    },
+    body: JSON.stringify(body)
+  }), env);
+  assert.equal(response.status, 201);
+  assert.equal(observed.length, 1);
+  assert.equal(new URL(observed[0].url).pathname, '/api/app/family/household/memories');
+  assert.equal(new URL(observed[0].url).search, '');
+  assert.equal(observed[0].headers.get('authorization'), 'Bearer nya1.local-session-token-value');
+  assert.equal(observed[0].headers.get('x-nyahsark-app-subject'), null);
+  assert.equal(observed[0].headers.get('x-nyahsark-role'), null);
+  assert.deepEqual(await observed[0].json(), body);
+
+  const count = observed.length;
+  assert.equal((await proxyPublicRequest(request(
+    `/api/app/family/household/memories?family_id=${body.family_id}&household_id=${body.household_id}`,
+    {
+      method: 'POST',
+      headers: {Authorization: 'Bearer nya1.local-session-token-value', 'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    }
+  ), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/household/memories', {
+    method: 'PUT',
+    headers: {Authorization: 'Bearer nya1.local-session-token-value', 'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  }), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/household/memories', {
+    method: 'POST',
+    headers: {Authorization: 'Bearer nya1.local-session-token-value', 'Content-Type': 'application/json'},
+    body: JSON.stringify({...body, note: 'x'.repeat(9_000)})
+  }), env)).status, 413);
+  assert.equal(observed.length, count);
+});
+
 test('member app HTML exposes empty, loading, error, and success states', () => {
   const html = readFileSync(new URL('../../public/app/index.html', import.meta.url), 'utf8');
   const js = readFileSync(new URL('../../public/app/app.js', import.meta.url), 'utf8');
   const cart = readFileSync(new URL('../../public/app/cart/index.html', import.meta.url), 'utf8')
-    + readFileSync(new URL('../../public/app/cart/cart.js', import.meta.url), 'utf8');
+    + readFileSync(new URL('../../public/app/cart/cart.js', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/cart/sandbox-cart-quantity.js', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/cart/sandbox-cart-remove.js', import.meta.url), 'utf8');
   const family = readFileSync(new URL('../../public/app/family/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/family/family.js', import.meta.url), 'utf8');
   const artisan = readFileSync(new URL('../../public/app/artisans/index.html', import.meta.url), 'utf8')
@@ -180,14 +367,23 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/app/manuscript-transcription/manuscript-transcription.js', import.meta.url), 'utf8');
   const languagePreservePages = readFileSync(new URL('../../public/app/language-preservation/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/app/language-preservation/language-preservation.js', import.meta.url), 'utf8');
-  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages + vocationPages + adorationPages + facilitiesPages + manuscriptPages + languagePreservePages;
+  const orders = readFileSync(new URL('../../public/app/orders/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/app/orders/orders.js', import.meta.url), 'utf8');
+  const site = html + js + cart + family + artisan + contractor + market + vault + verified + accessibility + safeguarding + sacramental + charities + cyber + toolkit + volunteer + factChecker + ethics + scheduling + tribunal + translation + healthcare + ocia + triage + accommodate + finance + ecumenical + literacy + institute + crisis + clergy + seminary + archive + heritage + curia + rights + dossiers + synodPages + canonPages + homilyPages + liturgyPages + musicPages + journalPages + evangelPages + vocationPages + adorationPages + facilitiesPages + manuscriptPages + languagePreservePages + orders;
   assert.match(html, /data-app-state="empty"/);
   assert.match(html, /data-app-state="loading"/);
   assert.match(html, /data-app-state="error"/);
   assert.match(html, /data-app-state="ready"/);
   assert.match(html, /id="sign-in-form"/);
+  assert.match(html, /href="\/app\/orders"/);
   assert.match(js, /\/api\/app\/home/);
   assert.match(js, /\/api\/app\/session/);
+  assert.match(orders, /\/api\/app\/orders\/item/);
+  assert.match(orders, /\/api\/app\/orders\/return-reviews/);
+  assert.match(orders, /\/api\/app\/orders\/operation/);
+  assert.match(orders, /Payment pending — not paid/);
+  assert.match(orders, /Live refund no/);
+  assert.doesNotMatch(orders, /\/api\/customer\//);
   assert.match(cart, /\/api\/app\/cart/);
   assert.match(cart, /\/api\/app\/checkout/);
   assert.match(cart, /\/api\/app\/catalog/);
@@ -381,7 +577,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /\/app\/contractors/);
   assert.match(contractor, /\/api\/app\/contractor\/applications/);
   assert.match(contractor, /\/api\/app\/contractor\/application/);
-  assert.match(contractor, /COUNSEL_COPY_PLACEHOLDER/);
+  assert.match(contractor, /does not provide legal advice/);
   assert.match(contractor, /catholic_attestation/);
   assert.match(contractor, /seller_type/);
   assert.match(contractor, /application-result/);
@@ -473,7 +669,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(safeguarding, /\/api\/app\/safeguarding\/resource/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/referrals/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/referral/);
-  assert.match(safeguarding, /EMERGENCY_NOTICE_PLACEHOLDER/);
+  assert.match(safeguarding, /If anyone is in immediate danger, contact local emergency services now/);
   assert.match(safeguarding, /data-app-state="empty"/);
   assert.match(safeguarding, /This is not the Parish assistance mobile app/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(safeguarding), false);
@@ -1012,7 +1208,23 @@ test('member listing, folder, and submission searches fail closed except exact T
   let observed;
   const env = environment(async (req) => {
     observed = req;
-    return Response.json({ok: true});
+    const scopedContractorApplication = req.method === 'POST'
+      && ['/api/app/contractor/applications', '/api/app/contractor/storefronts', '/api/app/contractor/listings',
+        '/api/app/contractor/customizations', '/api/app/contractor/availabilities', '/api/app/marketplace/listings',
+        '/api/app/marketplace/interest', '/api/app/safeguarding/reports', '/api/app/accessibility/requests',
+        '/api/app/sacramental-records/requests', '/api/app/verified/reviews', '/api/app/cyber-coach/checks',
+        '/api/app/support-toolkit/requests', '/api/app/volunteer/applications', '/api/app/fact-checker/claims',
+        '/api/app/fact-checker/reviews', '/api/app/ethics/projects', '/api/app/ethics/comparisons',
+        '/api/app/healthcare-ethics/projects', '/api/app/ecumenical-research/projects',
+        '/api/app/ai-literacy/attempts', '/api/app/formation-journal/seal',
+        '/api/app/formation-journal/progress', '/api/app/formation-journal/status',
+        '/api/app/formation-journal/checkins', '/api/app/formation-journal/reading']
+        .includes(new URL(req.url).pathname);
+    return Response.json({ok: true}, {
+      headers: scopedContractorApplication
+        ? {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'}
+        : {}
+    });
   });
   const hebrew = await proxyPublicRequest(
     request('/api/app/marketplace/listing?listing_id=mkt-test-listing-00000001&storefront_key=HEBREW_JEWISH'),
@@ -3897,4 +4109,56 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(vaultIpPost.status, 200);
+});
+
+test('Catholic member order APIs proxy with exact queries while public customer contracts stay closed', async () => {
+  let observed;
+  const env = environment(async (req) => {
+    observed = req;
+    return Response.json({ok: true}, {
+      headers: {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'}
+    });
+  });
+  const headers = {Authorization: 'Bearer nya1.local-session-token-value'};
+  const item = await proxyPublicRequest(
+    request('/api/app/orders/item?order_ref=DEMO-ORDER-0001', {headers}),
+    env
+  );
+  assert.equal(item.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/item');
+  assert.equal(new URL(observed.url).search, '?order_ref=DEMO-ORDER-0001');
+  assert.equal(observed.headers.get('authorization'), 'Bearer nya1.local-session-token-value');
+  assert.equal((await proxyPublicRequest(
+    request('/api/app/orders/item?order_ref=DEMO-ORDER-0001&foo=1', {headers}),
+    env
+  )).status, 404);
+  const review = await proxyPublicRequest(request('/api/app/orders/return-reviews', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      request_id: 'cord-proxy-review-0001',
+      order_ref: 'DEMO-ORDER-0001',
+      expected_version: 1,
+      resolution: 'RETURN_REVIEW',
+      details: 'Please review the current seller terms.'
+    })
+  }), env);
+  assert.equal(review.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/return-reviews');
+  assert.equal(new URL(observed.url).search, '');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/return-reviews?foo=1', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  const operation = await proxyPublicRequest(
+    request('/api/app/orders/operation?operation_reference=RETURN-OP-0123456789ABCDEF0123', {headers}),
+    env
+  );
+  assert.equal(operation.status, 200);
+  assert.equal(new URL(observed.url).search, '?operation_reference=RETURN-OP-0123456789ABCDEF0123');
+  assert.equal((await proxyPublicRequest(
+    request('/api/customer/orders/DEMO-ORDER-0001', {headers}),
+    env
+  )).status, 404);
 });

@@ -148,7 +148,18 @@ import myworksVolunteerReviewSchema from '../migrations/0154_myworks_volunteer_r
 import rosaryMemorialDonationSchema from '../migrations/0155_rosary_memorial_donation_sandbox.sql';
 import familytiesTvMediaSchema from '../migrations/0156_familyties_tv_media_grants.sql';
 import parishResponderSchema from '../migrations/0157_parish_assistance_responder_credentials.sql';
+import parishRoutingSchema from '../migrations/0158_parish_assistance_routing.sql';
+import parishSchedulingSchema from '../migrations/0159_parish_assistance_scheduling.sql';
+import rosaryOrganizationRoleSchema from '../migrations/0160_rosary_organization_role_grants.sql';
+import familytiesTvPrivacySchema from '../migrations/0161_familyties_tv_privacy_captions.sql';
+import storefrontListShellSchema from '../migrations/0162_storefront_list_shell_projections.sql';
+import myworksOpportunityPublicSchema from '../migrations/0163_myworks_opportunity_public_list.sql';
+import adminPasswordResetSchema from '../migrations/0164_admin_password_resets.sql';
+import reconciliationReadinessSchema from '../migrations/0165_reconciliation_readiness.sql';
+import sensitiveDataReadinessSchema from '../migrations/0166_sensitive_data_reconciliation_readiness.sql';
+import customerReturnReviewSchema from '../migrations/0167_commerce_customer_return_reviews.sql';
 import {handleMemberAppRequest} from './member-identity-http.js';
+import {memberAppEnvironment} from './member-managed-auth.js';
 import {expireAbandonedStorefrontCarts} from './storefront-cart-retention-service.js';
 import {
   enqueueRosaryReminderDelivery,
@@ -206,6 +217,48 @@ import {
   verifyParishResponderCredential
 } from './parish-assistance-responder-service.js';
 import {
+  confirmParishRoutingAssignment,
+  listParishRoutingQueue,
+  proposeParishRoutingAssignment,
+  reassignParishRoutingAssignment
+} from './parish-assistance-routing-service.js';
+import {
+  acceptParishTaxonomyAppointment,
+  proposeParishTaxonomyAppointment
+} from './parish-assistance-scheduling-service.js';
+import {
+  getRosaryOrganizationFinanceSummary,
+  grantRosaryOrganizationRole,
+  registerRosaryOrganization,
+  revokeRosaryOrganizationRole
+} from './rosary-organization-role-service.js';
+import {
+  getFamilyTvRoomPrivacy,
+  previewFamilyTvRoomRecording,
+  publishFamilyTvRoomCaption,
+  setFamilyTvRoomPrivacy
+} from './familyties-tv-privacy-service.js';
+import {
+  getStorefrontListShell,
+  publishStorefrontListShell,
+  withdrawStorefrontListShell
+} from './storefront-list-shell-service.js';
+import {
+  getMyWorksOpportunityPublic,
+  listMyWorksOpportunityPublic,
+  publishMyWorksOpportunityPublic,
+  withdrawMyWorksOpportunityPublic
+} from './myworks-opportunity-public-service.js';
+import {
+  decideCatholicReturnReview,
+  getCatholicCustomerOperation,
+  getCatholicCustomerOrder,
+  listCatholicReturnReviews,
+  requestCatholicReturnReview,
+  seedCatholicCustomerOrder
+} from './storefront-customer-order-service.js';
+import {parseSessionCookie, verifyMemberRequest} from './member-identity-service.js';
+import {
   attachOffertoryParishContentSource,
   grantOffertoryParishPublisher,
   publishOffertoryParishPostAsPublisher,
@@ -244,23 +297,33 @@ import {
   markOffertoryParishGivingEligible
 } from './offertory-parish-beneficiary-service.js';
 import {
-  getOffertoryPrivacyPreferences,
-  revokeOffertoryPrivacyConsents,
-  updateOffertoryPrivacyPreferences
-} from './offertory-privacy-preferences-service.js';
-import {
   addOffertoryDonorSupportMessage,
   getOffertoryDonorSupportCase,
   openOffertoryDonorSupportCase,
   resolveOffertoryDonorSupportCase
 } from './offertory-donor-support-service.js';
 import {makeVerifier} from './verifier.js';
+import {adminSubjects} from './admin-subjects.js';
+import {
+  assertAdminPasswordResetCleared,
+  completeAdminPasswordReset,
+  ensureAdminPasswordResetSchema,
+  getAdminPasswordReset,
+  observeAdminPasswordReset,
+  resetAdminPasswordResetSchemaForTest
+} from './admin-password-reset.js';
 import {ensureSchema} from './schema.js';
 import {
-  backfillCatholicPublicationBindings as runCatholicPublicationBindingBackfill,
-  backfillCatholicStorefront
+  initializeCatholicStorefront as runCatholicStorefrontInitialization
 } from './storefront-backfill.js';
 import {assertCommerceOriginDataReady, reconcileCommerceOrigins} from './commerce-origin-backfill.js';
+import {
+  RECONCILIATION_DOMAINS,
+  readReconciliationReadinessWithProof,
+  reconcileDomainIfNeeded,
+  refreshReconciliationReadinessAfter
+} from './reconciliation-readiness.js';
+import {reconcileSensitiveDataAtRest} from './sensitive-data-migration.js';
 import {
   catholicCatalogSearch,
   CATHOLIC_PUBLIC_SCOPE,
@@ -440,10 +503,11 @@ import {
   addSupportCaseMessage,
   approveOrderRefund,
   createOrderShipment,
-  addPublicSupportCaseMessage,
   getCatholicOrderShipmentStatus,
   getPublicSupportCase,
-  openPublicSupportCase,
+  openPublicSupportCaseIntake,
+  publicSupportIntakeContract,
+  publicShipmentStatusContract,
   listCatholicOrderShipments,
   openSupportCase,
   queueOrderConfirmation,
@@ -920,7 +984,7 @@ import {
   restoreVaultDocument,
   verifyVaultBackupManifest
 } from './vault-archive-service.js';
-import {assertStorefrontSeoDataReady, reconcileStorefrontSeoBaselines} from './storefront-seo-backfill.js';
+import {reconcileStorefrontSeoBaselines} from './storefront-seo-backfill.js';
 import {
   executeStorefrontMembershipOrder,
   getStorefrontMembershipOrder
@@ -949,11 +1013,13 @@ import {
 } from './catalog.js';
 import {
   beginStorefrontCheckout,
+  checkoutPublicContract,
   createStorefrontQuote,
   getOrder,
   getSettings,
   handlePaymentWebhook,
   listOrders,
+  recoverStorefrontCheckoutStatus,
   saveSettings,
   updateTracking
 } from './commerce.js';
@@ -989,6 +1055,7 @@ import {
 import {
   HttpError,
   STRICT_TRANSPORT_SECURITY,
+  d1DailyCapacityHttpError,
   json,
   noStoreHeaders,
   publicJson,
@@ -996,7 +1063,13 @@ import {
   requireOrigin,
   routeError
 } from './http.js';
-import {assertPublicationAllowed, calibrationMode, verifyCalibrationPublicationGuards} from './calibration.js';
+import {createD1InitializationCapacityBreaker} from './d1-initialization-breaker.js';
+import {
+  assertCommerceAllowed,
+  assertPublicationAllowed,
+  calibrationMode,
+  verifyCalibrationPublicationGuards
+} from './calibration.js';
 
 const ADMIN_ASSETS = new Set([
   '/admin.html',
@@ -1010,6 +1083,8 @@ const ADMIN_ASSETS = new Set([
   '/nyahs-ark-logo.svg',
   '/auth/password-signin.js',
   '/auth/email-only-login.js',
+  '/auth/response-boundary.js',
+  '/auth/upload-boundary.js',
   '/auth/request-recovery.js',
   '/auth/recovery.js'
 ]);
@@ -1094,6 +1169,7 @@ const MEMBERSHIP_MEDIA_BODY_FIELDS = new Set([
 ]);
 const SAFE_LEGACY_PHOTO = /^\/art-00[1-9]-[1-4]\.jpg$/;
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const initializationCapacityBreaker = createD1InitializationCapacityBreaker();
 let initialized;
 
 function reportPublicationBindingMismatches(report, logger = console) {
@@ -1114,10 +1190,14 @@ function reportPublicationBindingMismatches(report, logger = console) {
   return signal;
 }
 
-async function backfillCatholicPublicationBindings(database) {
-  const report = await runCatholicPublicationBindingBackfill(database);
-  reportPublicationBindingMismatches(report);
-  return report;
+async function initializeCatholicStorefront(database) {
+  const result = await runCatholicStorefrontInitialization(
+    database,
+    () => reconcileBaseline(database),
+    {includeReconciliationReadiness: true}
+  );
+  reportPublicationBindingMismatches(result.publication_bindings);
+  return result;
 }
 
 function exactOrigin(value, label) {
@@ -1131,13 +1211,15 @@ function exactOrigin(value, label) {
 
 function resetEntrypointReadinessForTest() {
   initialized = undefined;
+  initializationCapacityBreaker.reset();
+  resetAdminPasswordResetSchemaForTest();
 }
 
 async function ready(env) {
   if (!env.DB) throw Error('Database binding is unavailable');
   if (!initialized) {
-    initialized = (async () => {
-      await ensureSchema(
+    initialized = initializationCapacityBreaker.run(async () => {
+      const schemaReadinessProof = await ensureSchema(
         env.DB,
         revisionedSchema,
         commandSchema,
@@ -1288,20 +1370,77 @@ async function ready(env) {
         myworksVolunteerReviewSchema,
         rosaryMemorialDonationSchema,
         familytiesTvMediaSchema,
-        parishResponderSchema
+        parishResponderSchema,
+        parishRoutingSchema,
+        parishSchedulingSchema,
+        rosaryOrganizationRoleSchema,
+        familytiesTvPrivacySchema,
+        storefrontListShellSchema,
+        myworksOpportunityPublicSchema,
+        reconciliationReadinessSchema,
+        sensitiveDataReadinessSchema,
+        customerReturnReviewSchema
       );
-      if (calibrationMode(env)) {
+      await ensureAdminPasswordResetSchema(env.DB, adminPasswordResetSchema, schemaReadinessProof);
+      const calibration = calibrationMode(env);
+      let catholicInitialization;
+      if (calibration) {
         await verifyCalibrationPublicationGuards(env.DB);
-        await assertCommerceOriginDataReady(env.DB);
       } else {
-        await reconcileBaseline(env.DB);
-        await backfillCatholicStorefront(env.DB);
-        await backfillCatholicPublicationBindings(env.DB);
-        await reconcileCommerceOrigins(env.DB);
+        catholicInitialization = await initializeCatholicStorefront(env.DB);
       }
-      await reconcileStorefrontSeoBaselines(env.DB);
-      await assertStorefrontSeoDataReady(env.DB);
-    })().catch((error) => {
+      const reconcileCommerce = async () => {
+        if (calibration) await assertCommerceOriginDataReady(env.DB);
+        else await reconcileCommerceOrigins(env.DB);
+      };
+      let reconciliationReadiness = await readReconciliationReadinessWithProof(
+        env.DB,
+        catholicInitialization?.reconciliation_readiness_proof
+      );
+      const commerceReconciliation = await reconcileDomainIfNeeded(
+        env.DB,
+        reconciliationReadiness,
+        RECONCILIATION_DOMAINS.COMMERCE_ORIGIN_ATTRIBUTION,
+        reconcileCommerce
+      );
+      reconciliationReadiness = await refreshReconciliationReadinessAfter(
+        env.DB,
+        reconciliationReadiness,
+        commerceReconciliation
+      );
+      const sensitiveReconciliation = await reconcileDomainIfNeeded(
+        env.DB,
+        reconciliationReadiness,
+        RECONCILIATION_DOMAINS.SENSITIVE_DATA_AT_REST,
+        async () => {
+          await reconcileSensitiveDataAtRest(env.DB, env, {fullScanProof: true});
+        }
+      );
+      reconciliationReadiness = await refreshReconciliationReadinessAfter(
+        env.DB,
+        reconciliationReadiness,
+        sensitiveReconciliation
+      );
+      // Sensitive-data repair can update legacy orders, atomically
+      // invalidating commerce evidence. Only that repair path needs a fresh
+      // snapshot and a post-encryption commerce proof.
+      if (sensitiveReconciliation.reconciled) {
+        await reconcileDomainIfNeeded(
+          env.DB,
+          reconciliationReadiness,
+          RECONCILIATION_DOMAINS.COMMERCE_ORIGIN_ATTRIBUTION,
+          reconcileCommerce
+        );
+      }
+      await reconcileDomainIfNeeded(
+        env.DB,
+        reconciliationReadiness,
+        RECONCILIATION_DOMAINS.STOREFRONT_SEO_BASELINE,
+        async () => {
+          await reconcileStorefrontSeoBaselines(env.DB);
+        }
+      );
+    }).catch((error) => {
       initialized = undefined;
       throw error;
     });
@@ -1530,7 +1669,7 @@ function configScript(request, env) {
   const config = {
     url: new URL(env.SUPABASE_URL).origin,
     publishableKey: env.SUPABASE_PUBLISHABLE_KEY,
-    subject: env.SARAH_AUTH_SUB,
+    subjects: adminSubjects(env),
     adminOrigin: exactOrigin(env.ADMIN_ORIGIN, 'Administrator origin')
   };
   const body = `window.NYAH_PUBLIC_CONFIG=Object.freeze(${JSON.stringify(config).replaceAll('<', '\\u003c')});\n`;
@@ -1552,22 +1691,44 @@ function mediaResponse(media, {isPublic = false, storefrontScope = null} = {}) {
   return new Response(media.body, {headers});
 }
 
+async function cancelMessageBody(body) {
+  try { await body?.cancel?.(); } catch { /* The rejected message already owns cleanup. */ }
+}
+
 async function readRequestBytes(request, maximum) {
-  const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > maximum) throw new HttpError(413, 'Photo must be no larger than 5 MiB');
-  if (!request.body) throw new HttpError(400, 'Photo is required');
+  const declaredText = request.headers.get('content-length');
+  if (declaredText !== null) {
+    if (!/^\d+$/.test(declaredText)) {
+      await cancelMessageBody(request.body);
+      throw new HttpError(400, 'Photo body is invalid');
+    }
+    const declared = Number(declaredText);
+    if (!Number.isSafeInteger(declared) || declared > maximum) {
+      await cancelMessageBody(request.body);
+      throw new HttpError(413, 'Photo must be no larger than 5 MiB');
+    }
+  }
+  if (!request.body || typeof request.body.getReader !== 'function') throw new HttpError(400, 'Photo is required');
   const reader = request.body.getReader();
   const chunks = [];
   let size = 0;
-  while (true) {
-    const {done, value} = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maximum) {
-      await reader.cancel();
-      throw new HttpError(413, 'Photo must be no larger than 5 MiB');
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      if (!(value instanceof Uint8Array)) throw new HttpError(400, 'Photo body is invalid');
+      size += value.byteLength;
+      if (!Number.isSafeInteger(size) || size > maximum) {
+        throw new HttpError(413, 'Photo must be no larger than 5 MiB');
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } catch (error) {
+    try { await reader.cancel(); } catch { /* The stream may already be closed. */ }
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(400, 'Photo body is invalid');
+  } finally {
+    try { reader.releaseLock(); } catch { /* The stream may already be released. */ }
   }
   if (!size) throw new HttpError(400, 'Photo is required');
   const output = new Uint8Array(size);
@@ -1582,13 +1743,26 @@ async function readRequestBytes(request, maximum) {
 async function readLegacyPhoto(media, env) {
   if (!SAFE_LEGACY_PHOTO.test(media?.legacy_path || '')) throw new HttpError(404, 'Photo not found');
   const target = new URL(media.legacy_path, exactOrigin(env.STOREFRONT_ORIGIN, 'Storefront origin'));
-  const response = await fetch(target, {headers: {Accept: 'image/jpeg'}, redirect: 'error'});
-  if (!response.ok || response.headers.get('content-type')?.split(';')[0].trim() !== 'image/jpeg') throw new HttpError(404, 'Photo not found');
-  const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MEDIA_LIMITS.inputBytes) throw new HttpError(404, 'Photo not found');
-  const body = await response.arrayBuffer();
-  if (!body.byteLength || body.byteLength > MEDIA_LIMITS.inputBytes) throw new HttpError(404, 'Photo not found');
-  return body;
+  let response;
+  try {
+    response = await fetch(target, {
+      headers: {Accept: 'image/jpeg'},
+      redirect: 'error',
+      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(15_000) : undefined
+    });
+  } catch {
+    throw new HttpError(404, 'Photo not found');
+  }
+  const mediaType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+  if (!response.ok || mediaType !== 'image/jpeg') {
+    await cancelMessageBody(response.body);
+    throw new HttpError(404, 'Photo not found');
+  }
+  try {
+    return await readRequestBytes(response, MEDIA_LIMITS.inputBytes);
+  } catch {
+    throw new HttpError(404, 'Photo not found');
+  }
 }
 
 async function legacyPrivateMedia(media, env) {
@@ -1781,8 +1955,11 @@ function saveBatchShape(result) {
 
 async function publicApi(request, env, url) {
   if (url.origin !== exactOrigin(env.STOREFRONT_ORIGIN, 'Storefront origin')) throw new HttpError(404, 'Not found');
+  if (request.method === 'POST' && ['/api/cart/quote', '/api/checkout'].includes(url.pathname)) {
+    assertCommerceAllowed(env);
+  }
   await ready(env);
-  const memberResponse = await handleMemberAppRequest(request, env, url);
+  const memberResponse = await handleMemberAppRequest(request, memberAppEnvironment(env), url);
   if (memberResponse) return memberResponse;
   const scopedCatalog = /^\/api\/storefronts\/(catholic-christian|hebrew-jewish)\/catalog$/.exec(url.pathname);
   if (request.method === 'GET' && scopedCatalog) {
@@ -2173,24 +2350,45 @@ async function publicApi(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/orders/tracking') {
     const allowed = new Set(['order_ref', 'tracking_reference']);
     if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
-    return publicJson(await getCatholicOrderShipmentStatus(env.DB, {
+    return publicJson(publicShipmentStatusContract(await getCatholicOrderShipmentStatus(env.DB, {
       orderRef: url.searchParams.get('order_ref') || '',
       trackingReference: url.searchParams.get('tracking_reference') || ''
-    }), 200, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    })), 200, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/orders/tracking') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Shipment status body must be a JSON object');
+    const keys = Object.keys(body);
+    if (keys.length !== 2 || !Object.hasOwn(body, 'order_ref') || !Object.hasOwn(body, 'tracking_reference')) {
+      throw new HttpError(400, 'Shipment status fields are invalid');
+    }
+    return publicJson(publicShipmentStatusContract(await getCatholicOrderShipmentStatus(env.DB, {
+      orderRef: body.order_ref,
+      trackingReference: body.tracking_reference
+    })), 200, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
   }
   if (request.method === 'POST' && url.pathname === '/api/orders/support-cases') {
     if (url.search) throw new HttpError(404, 'Not found');
-    const body = await readJson(request, 8 * 1024);
+    const body = await readJson(request, 4 * 1024);
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support case body must be a JSON object');
-    const allowed = new Set(['request_id', 'order_ref', 'tracking_reference', 'subject_summary']);
-    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support case field is not allowed');
-    const result = await openPublicSupportCase(env.DB, {
+    const keys = Object.keys(body);
+    const allowed = new Set(['request_id', 'order_ref', 'tracking_reference', 'subject_summary', 'body_summary']);
+    if (keys.length !== allowed.size || keys.some((key) => !allowed.has(key))) {
+      throw new HttpError(400, 'Support case fields are invalid');
+    }
+    const result = await openPublicSupportCaseIntake(env.DB, {
       requestId: body.request_id,
       orderRef: body.order_ref,
       trackingReference: body.tracking_reference,
-      subjectSummary: body.subject_summary
+      subjectSummary: body.subject_summary,
+      bodySummary: body.body_summary
     });
-    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    return publicJson(
+      publicSupportIntakeContract(result, body.request_id),
+      result.idempotent ? 200 : 201,
+      {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE}
+    );
   }
   if (request.method === 'GET' && url.pathname === '/api/orders/support-cases') {
     const allowed = new Set(['case_id', 'order_ref', 'tracking_reference']);
@@ -2208,61 +2406,6 @@ async function publicApi(request, env, url) {
       200,
       {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE}
     );
-  }
-  if (request.method === 'GET' && url.pathname === '/api/offertory/me/preferences') {
-    if ([...url.searchParams.keys()].some((key) => key !== 'account_subject')) throw new HttpError(404, 'Not found');
-    const accountSubject = url.searchParams.get('account_subject') || '';
-    return publicJson(await getOffertoryPrivacyPreferences(env.DB, accountSubject, {
-      subject: accountSubject,
-      ownerSubject: accountSubject
-    }), 200, {'X-Offertory-Scope': 'CATHOLIC'});
-  }
-  if (request.method === 'PUT' && url.pathname === '/api/offertory/me/preferences') {
-    if (url.search) throw new HttpError(404, 'Not found');
-    const body = await readJson(request, 8 * 1024);
-    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Preferences body must be a JSON object');
-    const allowed = new Set([
-      'request_id', 'account_subject', 'privacy_visibility', 'channel_preference',
-      'directory_display', 'marketing_opt_in', 'export_consent', 'consent_version',
-      'expected_version', 'storefront_key', 'faith_scope'
-    ]);
-    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Preferences field is not allowed');
-    const accountSubject = body.account_subject || '';
-    const result = await updateOffertoryPrivacyPreferences(env.DB, {
-      requestId: body.request_id,
-      accountSubject,
-      privacyVisibility: body.privacy_visibility,
-      channelPreference: body.channel_preference,
-      directoryDisplay: body.directory_display,
-      marketingOptIn: body.marketing_opt_in,
-      exportConsent: body.export_consent,
-      consentVersion: body.consent_version,
-      expectedVersion: body.expected_version,
-      storefrontKey: body.storefront_key,
-      faithScope: body.faith_scope
-    }, {
-      subject: accountSubject,
-      ownerSubject: accountSubject
-    });
-    return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
-  }
-  if (request.method === 'POST' && url.pathname === '/api/offertory/me/preferences/revoke') {
-    if (url.search) throw new HttpError(404, 'Not found');
-    const body = await readJson(request, 8 * 1024);
-    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Revoke body must be a JSON object');
-    const allowed = new Set(['request_id', 'account_subject', 'storefront_key', 'faith_scope']);
-    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Revoke field is not allowed');
-    const accountSubject = body.account_subject || '';
-    const result = await revokeOffertoryPrivacyConsents(env.DB, {
-      requestId: body.request_id,
-      accountSubject,
-      storefrontKey: body.storefront_key,
-      faithScope: body.faith_scope
-    }, {
-      subject: accountSubject,
-      ownerSubject: accountSubject
-    });
-    return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
   }
   if (request.method === 'POST' && url.pathname === '/api/offertory/support/cases') {
     if (url.search) throw new HttpError(404, 'Not found');
@@ -2321,27 +2464,105 @@ async function publicApi(request, env, url) {
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Offertory-Scope': 'CATHOLIC'});
   }
-  if (request.method === 'POST' && url.pathname === '/api/orders/support-cases/messages') {
-    if (url.search) throw new HttpError(404, 'Not found');
-    const body = await readJson(request, 8 * 1024);
-    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support message body must be a JSON object');
-    const allowed = new Set(['request_id', 'case_id', 'order_ref', 'tracking_reference', 'body_summary']);
-    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support message field is not allowed');
-    const result = await addPublicSupportCaseMessage(env.DB, {
-      requestId: body.request_id,
-      caseId: body.case_id,
-      orderRef: body.order_ref,
-      trackingReference: body.tracking_reference,
-      bodySummary: body.body_summary
-    });
-    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
-  }
   if (request.method === 'POST' && url.pathname === '/api/cart/quote') {
     return publicJson(await createStorefrontQuote(env.DB, CATHOLIC_PUBLIC_SCOPE, await readJson(request, 64 * 1024), env));
   }
   if (request.method === 'POST' && url.pathname === '/api/checkout') {
     const result = await beginStorefrontCheckout(env.DB, CATHOLIC_PUBLIC_SCOPE, await readJson(request, 64 * 1024), env);
-    return publicJson({...result, checkout_url: result.hosted_url || result.checkout_url});
+    return publicJson(checkoutPublicContract(result), 200, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/checkout/status') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    return publicJson(await recoverStorefrontCheckoutStatus(
+      env.DB,
+      CATHOLIC_PUBLIC_SCOPE,
+      await readJson(request, 8 * 1024),
+      env
+    ), 200, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+  }
+  const listShellGet = /^\/api\/storefronts\/(catholic-christian|hebrew-jewish)\/list-shell$/.exec(url.pathname);
+  if (request.method === 'GET' && listShellGet) {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const scope = publicCatalogScope(listShellGet[1]);
+    return publicJson(await getStorefrontListShell(env.DB, listShellGet[1]), 200, {
+      'X-Storefront-Scope': scope.storefront_key
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/myworks/opportunities') {
+    const allowed = new Set(['work_category', 'limit']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) throw new HttpError(404, 'Not found');
+    return publicJson(await listMyWorksOpportunityPublic(env.DB, {
+      workCategory: url.searchParams.get('work_category') || undefined,
+      limit: numberParameter(url, 'limit', 1, 100)
+    }), 200, {'X-Faith-Scope': 'CATHOLIC'});
+  }
+  const myworksPublicDetail = /^\/api\/myworks\/opportunities\/([^/]+)$/.exec(url.pathname);
+  if (request.method === 'GET' && myworksPublicDetail) {
+    if (url.search) throw new HttpError(404, 'Not found');
+    let slug;
+    try { slug = decodeURIComponent(myworksPublicDetail[1]); } catch { throw new HttpError(404, 'Opportunity not found'); }
+    return publicJson(await getMyWorksOpportunityPublic(env.DB, slug), 200, {'X-Faith-Scope': 'CATHOLIC'});
+  }
+  async function memberActor() {
+    const principal = await verifyMemberRequest(env.DB, {
+      authorization: request.headers.get('Authorization') || '',
+      cookieToken: parseSessionCookie(request.headers.get('Cookie') || '')
+    }, memberAppEnvironment(env));
+    return {subject: principal.subject, ownerSubject: env.SARAH_AUTH_SUB};
+  }
+  const customerOrder = /^\/api\/customer\/orders\/([^/]+)(?:\/(return-reviews))?$/.exec(url.pathname);
+  if (customerOrder) {
+    let orderRef;
+    try { orderRef = decodeURIComponent(customerOrder[1]); } catch { throw new HttpError(404, 'Order not found'); }
+    if (!PUBLICATION_ID.test(orderRef) && !/^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)) {
+      throw new HttpError(404, 'Order not found');
+    }
+    if (request.method === 'GET' && !customerOrder[2]) {
+      if (url.search) throw new HttpError(404, 'Not found');
+      return publicJson(await getCatholicCustomerOrder(env.DB, orderRef, await memberActor()), 200, {
+        'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+      });
+    }
+    if (request.method === 'POST' && customerOrder[2] === 'return-reviews') {
+      if (url.search) throw new HttpError(404, 'Not found');
+      requirePublicationJson(request);
+      const body = await readJson(request, 8 * 1024);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Return review body must be a JSON object');
+      const allowed = new Set(['request_id', 'expected_version', 'resolution', 'details', 'idempotency_key', 'live_refund_executed', 'ai_determination']);
+      if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Return review field is not allowed');
+      const result = await requestCatholicReturnReview(env.DB, {
+        requestId: body.request_id || body.idempotency_key,
+        orderRef,
+        expectedVersion: body.expected_version,
+        resolution: body.resolution,
+        details: body.details,
+        liveRefundExecuted: body.live_refund_executed,
+        aiDetermination: body.ai_determination
+      }, await memberActor());
+      return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
+    throw new HttpError(404, 'Not found');
+  }
+  if (url.pathname === '/api/customer/operations/status') {
+    if (request.method === 'GET') {
+      if ([...url.searchParams.keys()].some((key) => key !== 'operation_reference')) throw new HttpError(404, 'Not found');
+      const operationReference = url.searchParams.get('operation_reference');
+      if (!operationReference) throw new HttpError(404, 'Not found');
+      return publicJson(await getCatholicCustomerOperation(env.DB, operationReference, await memberActor()), 200, {
+        'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+      });
+    }
+    if (request.method === 'POST') {
+      if (url.search) throw new HttpError(404, 'Not found');
+      requirePublicationJson(request);
+      const body = await readJson(request, 8 * 1024);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Operation status body must be a JSON object');
+      const allowed = new Set(['operation_reference', 'order_reference', 'idempotency_key', 'request_id']);
+      if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Operation status field is not allowed');
+      return publicJson(await getCatholicCustomerOperation(env.DB, body.operation_reference, await memberActor()), 200, {
+        'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+      });
+    }
   }
   throw new HttpError(404, 'Not found');
 }
@@ -2350,6 +2571,22 @@ async function adminApi(request, env, url) {
   if (url.origin !== exactOrigin(env.ADMIN_ORIGIN, 'Administrator origin')) throw new HttpError(404, 'Not found');
   const identity = await makeVerifier(env)(request);
   if (WRITE_METHODS.has(request.method)) requireOrigin(request, env.ADMIN_ORIGIN);
+  await ensureAdminPasswordResetSchema(env.DB, adminPasswordResetSchema);
+  const passwordStatus = request.method === 'GET' && url.pathname === '/api/admin/auth/password-change/status' && !url.search;
+  const passwordComplete = request.method === 'POST' && url.pathname === '/api/admin/auth/password-change/complete' && !url.search;
+  const reset = await getAdminPasswordReset(env.DB, identity.subject);
+  if (passwordStatus) {
+    if (reset.required) await observeAdminPasswordReset(env.DB, identity.subject, identity.updatedAt);
+    return json({password_change_required: reset.required});
+  }
+  if (passwordComplete) {
+    const body = await readJson(request, 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) {
+      throw new HttpError(400, 'Password change completion body must be empty');
+    }
+    return json(await completeAdminPasswordReset(env.DB, identity.subject, identity.updatedAt));
+  }
+  assertAdminPasswordResetCleared(reset);
   await ready(env);
   const actor = `admin:${identity.subject}`;
 
@@ -5109,6 +5346,39 @@ async function adminApi(request, env, url) {
       limit: numberParameter(url, 'limit', 1, 100)
     }));
   }
+  if (request.method === 'POST' && url.pathname === '/api/admin/myworks/opportunities/publish-public') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'MyWorks public publish body must be a JSON object');
+    const allowed = new Set(['request_id', 'opportunity_id', 'ai_eligibility_determination']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'MyWorks public publish field is not allowed');
+    const result = await publishMyWorksOpportunityPublic(env.DB, {
+      requestId: body.request_id,
+      opportunityId: body.opportunity_id,
+      aiEligibilityDetermination: body.ai_eligibility_determination
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/myworks/opportunities/withdraw-public') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'MyWorks public withdraw body must be a JSON object');
+    const allowed = new Set(['request_id', 'opportunity_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'MyWorks public withdraw field is not allowed');
+    const result = await withdrawMyWorksOpportunityPublic(env.DB, {
+      requestId: body.request_id,
+      opportunityId: body.opportunity_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
   if (request.method === 'POST' && url.pathname === '/api/admin/myworks/resources') {
     if (url.search) throw new HttpError(404, 'Not found');
     requirePublicationJson(request);
@@ -5539,7 +5809,10 @@ async function adminApi(request, env, url) {
     let reunionId;
     try { reunionId = decodeURIComponent(familyReunionExpensePost[1]); } catch { throw new HttpError(404, 'Not found'); }
     if (!PUBLICATION_ID.test(reunionId)) throw new HttpError(404, 'Not found');
-    return json(await listFamilyReunionExpenses(env.DB, reunionId));
+    return json(await listFamilyReunionExpenses(env.DB, reunionId, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
   }
   const familyReunionExpenseDistribute = url.pathname.match(/^\/api\/admin\/family-reunion-expenses\/([^/]+)\/distribute$/);
   if (request.method === 'POST' && familyReunionExpenseDistribute) {
@@ -11166,7 +11439,10 @@ async function adminApi(request, env, url) {
     if ([...url.searchParams.keys()].some((key) => key !== 'challenge_id')) throw new HttpError(404, 'Not found');
     const challengeId = url.searchParams.get('challenge_id');
     if (!challengeId || !PUBLICATION_ID.test(challengeId)) throw new HttpError(404, 'Not found');
-    return json(await getFamilyTvPairChallengeStatus(env.DB, challengeId));
+    return json(await getFamilyTvPairChallengeStatus(env.DB, challengeId, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
   }
   if (request.method === 'POST' && url.pathname === '/api/family/tv/grants/revoke') {
     if (url.search) throw new HttpError(404, 'Not found');
@@ -11326,7 +11602,10 @@ async function adminApi(request, env, url) {
     if ([...url.searchParams.keys()].some((key) => key !== 'room_id')) throw new HttpError(404, 'Not found');
     const roomId = url.searchParams.get('room_id');
     if (!roomId || !PUBLICATION_ID.test(roomId)) throw new HttpError(404, 'Not found');
-    return json(await getFamilyTvRoomSnapshot(env.DB, roomId));
+    return json(await getFamilyTvRoomSnapshot(env.DB, roomId, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
   }
   if (request.method === 'POST' && url.pathname === '/api/parish-assistance/delegations') {
     if (url.search) throw new HttpError(404, 'Not found');
@@ -11698,6 +11977,358 @@ async function adminApi(request, env, url) {
     });
     return json(result, result.idempotent ? 200 : 201);
   }
+  if (request.method === 'GET' && url.pathname === '/api/admin/parish-assistance/routing/queue') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    return json(await listParishRoutingQueue(env.DB));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/parish-assistance/routing/propose') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Routing propose body must be a JSON object');
+    const allowed = new Set(['request_id', 'intake_request_id', 'credential_id', 'automatic_assignment', 'now']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Routing propose field is not allowed');
+    const result = await proposeParishRoutingAssignment(env.DB, {
+      requestId: body.request_id,
+      intakeRequestId: body.intake_request_id,
+      credentialId: body.credential_id,
+      automaticAssignment: body.automatic_assignment,
+      now: body.now
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/parish-assistance/routing/confirm') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Routing confirm body must be a JSON object');
+    const allowed = new Set(['request_id', 'proposal_id', 'expected_version', 'now']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Routing confirm field is not allowed');
+    const result = await confirmParishRoutingAssignment(env.DB, {
+      requestId: body.request_id,
+      proposalId: body.proposal_id,
+      expectedVersion: body.expected_version,
+      now: body.now
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/parish-assistance/routing/reassign') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Routing reassign body must be a JSON object');
+    const allowed = new Set(['request_id', 'intake_request_id', 'credential_id', 'reason', 'now']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Routing reassign field is not allowed');
+    const result = await reassignParishRoutingAssignment(env.DB, {
+      requestId: body.request_id,
+      intakeRequestId: body.intake_request_id,
+      credentialId: body.credential_id,
+      reason: body.reason,
+      now: body.now
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/parish-assistance/scheduling/propose') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Schedule propose body must be a JSON object');
+    const allowed = new Set(['request_id', 'intake_request_id', 'proposed_start_at', 'timezone']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Schedule propose field is not allowed');
+    const result = await proposeParishTaxonomyAppointment(env.DB, {
+      requestId: body.request_id,
+      intakeRequestId: body.intake_request_id,
+      proposedStartAt: body.proposed_start_at,
+      timezone: body.timezone
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/parish-assistance/scheduling/accept') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Schedule accept body must be a JSON object');
+    const allowed = new Set(['request_id', 'appointment_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Schedule accept field is not allowed');
+    const result = await acceptParishTaxonomyAppointment(env.DB, {
+      requestId: body.request_id,
+      appointmentId: body.appointment_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/rosary/organizations') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Organization body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'founder_account_id', 'public_slug', 'display_name', 'sandbox_balance_minor', 'currency'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Organization field is not allowed');
+    const result = await registerRosaryOrganization(env.DB, {
+      requestId: body.request_id,
+      founderAccountId: body.founder_account_id,
+      publicSlug: body.public_slug,
+      displayName: body.display_name,
+      sandboxBalanceMinor: body.sandbox_balance_minor,
+      currency: body.currency
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/rosary/organizations/grants') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Organization grant body must be a JSON object');
+    const allowed = new Set(['request_id', 'organization_id', 'account_id', 'role_code']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Organization grant field is not allowed');
+    const result = await grantRosaryOrganizationRole(env.DB, {
+      requestId: body.request_id,
+      organizationId: body.organization_id,
+      accountId: body.account_id,
+      roleCode: body.role_code
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/rosary/organizations/grants/revoke') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Organization revoke body must be a JSON object');
+    const allowed = new Set(['request_id', 'grant_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Organization revoke field is not allowed');
+    const result = await revokeRosaryOrganizationRole(env.DB, {
+      requestId: body.request_id,
+      grantId: body.grant_id
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/rosary/organizations/finance-summary') {
+    if ([...url.searchParams.keys()].some((key) => !['organization_id', 'account_id'].includes(key))) {
+      throw new HttpError(404, 'Not found');
+    }
+    const organizationId = url.searchParams.get('organization_id');
+    const accountId = url.searchParams.get('account_id');
+    if (!organizationId || !PUBLICATION_ID.test(organizationId) || !accountId || !PUBLICATION_ID.test(accountId)) {
+      throw new HttpError(404, 'Not found');
+    }
+    return json(await getRosaryOrganizationFinanceSummary(env.DB, {
+      organizationId,
+      accountId
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/rooms/privacy') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV privacy body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'room_id', 'captions_enabled', 'recording_consent_required',
+      'recording_active', 'recording_default_off', 'live_recording'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV privacy field is not allowed');
+    const result = await setFamilyTvRoomPrivacy(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      captionsEnabled: body.captions_enabled,
+      recordingConsentRequired: body.recording_consent_required,
+      recordingActive: body.recording_active,
+      recordingDefaultOff: body.recording_default_off,
+      liveRecording: body.live_recording
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/family/tv/rooms/privacy') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'room_id')) throw new HttpError(404, 'Not found');
+    const roomId = url.searchParams.get('room_id');
+    if (!roomId || !PUBLICATION_ID.test(roomId)) throw new HttpError(404, 'Not found');
+    return json(await getFamilyTvRoomPrivacy(env.DB, roomId, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/rooms/captions') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV caption body must be a JSON object');
+    const allowed = new Set(['request_id', 'room_id', 'language_code', 'label', 'track_ref', 'media_bytes']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV caption field is not allowed');
+    const result = await publishFamilyTvRoomCaption(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      languageCode: body.language_code,
+      label: body.label,
+      trackRef: body.track_ref,
+      mediaBytes: body.media_bytes
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/family/tv/rooms/recording/preview') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV recording preview body must be a JSON object');
+    const allowed = new Set(['request_id', 'room_id', 'execute_live_recording']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV recording preview field is not allowed');
+    const result = await previewFamilyTvRoomRecording(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      executeLiveRecording: body.execute_live_recording
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  const listShellPublish = /^\/api\/admin\/storefronts\/(catholic-christian|hebrew-jewish)\/list-shell\/publish$/.exec(url.pathname);
+  if (request.method === 'POST' && listShellPublish) {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'List shell body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'locale_note', 'empty_catalog_allowed', 'cart_merge_allowed', 'merge_requested',
+      'discard_other_cart', 'invent_inventory', 'catalog_items_invented', 'proposed_copy_production_approved'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'List shell field is not allowed');
+    const result = await publishStorefrontListShell(env.DB, {
+      requestId: body.request_id,
+      storefrontSlug: listShellPublish[1],
+      localeNote: body.locale_note,
+      emptyCatalogAllowed: body.empty_catalog_allowed,
+      cartMergeAllowed: body.cart_merge_allowed,
+      mergeRequested: body.merge_requested,
+      discardOtherCart: body.discard_other_cart,
+      inventInventory: body.invent_inventory,
+      catalogItemsInvented: body.catalog_items_invented,
+      proposedCopyProductionApproved: body.proposed_copy_production_approved
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  const listShellWithdraw = /^\/api\/admin\/storefronts\/(catholic-christian|hebrew-jewish)\/list-shell\/withdraw$/.exec(url.pathname);
+  if (request.method === 'POST' && listShellWithdraw) {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'List shell withdraw body must be a JSON object');
+    const allowed = new Set(['request_id']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'List shell withdraw field is not allowed');
+    const result = await withdrawStorefrontListShell(env.DB, {
+      requestId: body.request_id,
+      storefrontSlug: listShellWithdraw[1]
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/commerce/customer-orders') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 16 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Customer order body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'customer_subject', 'storefront_key', 'version', 'financial_state',
+      'fulfillment_state', 'currency', 'merchandise_subtotal_cents', 'shipping_cents', 'tax_cents',
+      'total_cents', 'lines', 'recipient_name_masked', 'recipient_email_masked', 'recipient_locality',
+      'recipient_region', 'recipient_country', 'shipment_state', 'seller_display_name', 'return_eligible',
+      'live_refund_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Customer order field is not allowed');
+    const result = await seedCatholicCustomerOrder(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      customerSubject: body.customer_subject,
+      storefrontKey: body.storefront_key,
+      version: body.version,
+      financialState: body.financial_state,
+      fulfillmentState: body.fulfillment_state,
+      currency: body.currency,
+      merchandiseSubtotalCents: body.merchandise_subtotal_cents,
+      shippingCents: body.shipping_cents,
+      taxCents: body.tax_cents,
+      totalCents: body.total_cents,
+      lines: body.lines,
+      recipientNameMasked: body.recipient_name_masked,
+      recipientEmailMasked: body.recipient_email_masked,
+      recipientLocality: body.recipient_locality,
+      recipientRegion: body.recipient_region,
+      recipientCountry: body.recipient_country,
+      shipmentState: body.shipment_state,
+      sellerDisplayName: body.seller_display_name,
+      returnEligible: body.return_eligible,
+      liveRefundExecuted: body.live_refund_executed,
+      liveEmailSent: body.live_email_sent
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/admin/commerce/return-reviews') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    return json(await listCatholicReturnReviews(env.DB, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    }));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/admin/commerce/return-reviews/decide') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    requirePublicationJson(request);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Return review decision body must be a JSON object');
+    const allowed = new Set(['request_id', 'review_id', 'decision', 'decision_note', 'execute_refund', 'live_refund_executed']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Return review decision field is not allowed');
+    const result = await decideCatholicReturnReview(env.DB, {
+      requestId: body.request_id,
+      reviewId: body.review_id,
+      decision: body.decision,
+      decisionNote: body.decision_note,
+      executeRefund: body.execute_refund,
+      liveRefundExecuted: body.live_refund_executed
+    }, {
+      subject: identity.subject,
+      ownerSubject: env.SARAH_AUTH_SUB
+    });
+    return json(result, result.idempotent ? 200 : 201);
+  }
   if (request.method === 'POST' && url.pathname === '/api/admin/artisans/schedules') {
     if (url.search) throw new HttpError(404, 'Not found');
     requirePublicationJson(request);
@@ -11942,10 +12573,10 @@ async function adminApi(request, env, url) {
     });
     return json(result, result.idempotent ? 200 : 201);
   }
-  if (request.method === 'GET' && url.pathname === '/api/admin/settings') return json(await getSettings(env.DB));
+  if (request.method === 'GET' && url.pathname === '/api/admin/settings') return json(await getSettings(env.DB, env));
   if (request.method === 'PUT' && url.pathname === '/api/admin/settings') {
     const body = await readJson(request);
-    return json(await saveSettings(env.DB, body, actor));
+    return json(await saveSettings(env.DB, body, actor, env));
   }
   if (request.method === 'GET' && url.pathname === '/api/admin/orders') {
     const requestedStorefront = url.searchParams.get('storefront');
@@ -11958,16 +12589,16 @@ async function adminApi(request, env, url) {
       page: numberParameter(url, 'page'),
       status: url.searchParams.get('status') || undefined,
       storefront_key: storefrontKey
-    });
+    }, env);
     return json(result);
   }
   const tracking = pathIdentifier(url.pathname, /^\/api\/admin\/orders\/([^/]+)\/tracking$/);
   if (request.method === 'POST' && tracking) {
     const body = await readJson(request, 32 * 1024);
-    const existing = await getOrder(env.DB, tracking);
+    const existing = await getOrder(env.DB, tracking, env);
     const trackingReference = body.tracking_reference ?? body.tracking ?? null;
     const fulfillmentStatus = body.fulfillment_status || (trackingReference ? 'shipped' : existing.fulfillment_status);
-    return json({order: await updateTracking(env.DB, tracking, {fulfillment_status: fulfillmentStatus, tracking_reference: trackingReference}, actor)});
+    return json({order: await updateTracking(env.DB, tracking, {fulfillment_status: fulfillmentStatus, tracking_reference: trackingReference}, actor, env)});
   }
   throw new HttpError(404, 'Not found');
 }
@@ -11991,17 +12622,54 @@ async function dispatch(request, env) {
   throw new HttpError(404, 'Not found');
 }
 
+function requestRouteError(request, env, error) {
+  const response = routeError(error);
+  try {
+    const url = new URL(request.url);
+    const catholicOrderRoute = (
+      request.method === 'POST'
+      && url.pathname === '/api/orders/support-cases'
+      && !url.search
+    ) || (
+      ['GET', 'POST'].includes(request.method)
+      && url.pathname === '/api/orders/tracking'
+    );
+    if (catholicOrderRoute && url.origin === env.STOREFRONT_ORIGIN) {
+      const headers = new Headers(response.headers);
+      headers.set('X-Storefront-Scope', CATHOLIC_PUBLIC_SCOPE);
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      });
+    }
+  } catch {
+    // Invalid request URLs retain the ordinary route-error boundary.
+  }
+  return response;
+}
+
 export default {
   async fetch(request, env) {
     try {
       return await dispatch(request, env);
     } catch (error) {
+      const capacityError = d1DailyCapacityHttpError(error);
+      if (capacityError) {
+        console.warn('nyahsark_d1_daily_capacity_exhausted');
+        return requestRouteError(request, env, capacityError);
+      }
       if (!(error instanceof HttpError) && !Number.isInteger(error?.status)) {
         console.error('nyahsark_worker_failure', String(error?.name || 'Error').slice(0, 80), String(error?.message || error).slice(0, 500));
       }
-      return routeError(error);
+      return requestRouteError(request, env, error);
     }
   }
 };
 
-export {dispatch, reportPublicationBindingMismatches, resetEntrypointReadinessForTest};
+export {
+  dispatch,
+  readRequestBytes as readRequestBytesForTest,
+  reportPublicationBindingMismatches,
+  resetEntrypointReadinessForTest
+};

@@ -36,6 +36,13 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Rosary memorial sandbox | `POST /api/admin/rosary/memorial/campaigns`, `…/publish`, `…/confirm`, `…/refund-review`, `POST /api/rosary/memorial/checkout`, `GET …/donations/status` | LOCAL_TESTED (0155) |
 | FamilyTies TV media grants | `POST /api/family/tv/media/grants`, `…/audio-route`, `…/revoke` | LOCAL_TESTED (0156) |
 | Parish responder credentials | `POST /api/admin/parish-assistance/responders/verify\|revoke`, `POST /api/parish-assistance/responders/disposition` | LOCAL_TESTED (0157) |
+| Parish coordinator routing | `GET /api/admin/parish-assistance/routing/queue`, `POST …/propose\|confirm\|reassign` | LOCAL_TESTED (0158) |
+| Parish taxonomy scheduling | `POST /api/admin/parish-assistance/scheduling/propose\|accept` | LOCAL_TESTED (0159) |
+| Rosary organization roles | `POST /api/admin/rosary/organizations`, `…/grants`, `…/grants/revoke`, `GET /api/rosary/organizations/finance-summary` | LOCAL_TESTED (0160) |
+| FamilyTies TV privacy / captions | `POST\|GET /api/family/tv/rooms/privacy`, `POST …/captions`, `POST …/recording/preview` | LOCAL_TESTED (0161) |
+| Dual-storefront list shells | `POST /api/admin/storefronts/{catholic-christian\|hebrew-jewish}/list-shell/publish\|withdraw`, `GET /api/storefronts/{slug}/list-shell` | LOCAL_TESTED (0162) |
+| MyWorks public opportunities | `POST /api/admin/myworks/opportunities/publish-public\|withdraw-public`, `GET /api/myworks/opportunities`, `GET /api/myworks/opportunities/:slug` | LOCAL_TESTED (0163) |
+| Catholic customer return reviews | `GET /api/app/orders/item`, `POST /api/app/orders/return-reviews`, `GET /api/app/orders/operation`, `POST /api/admin/commerce/customer-orders`, `GET /api/admin/commerce/return-reviews`, `POST …/decide` | LOCAL_TESTED (0167) |
 
 ### Rosary reminder delivery (0149)
 
@@ -83,6 +90,44 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 
 - Verify/revoke role credentials; disposition ACCEPTED/DECLINED with `automatic_assignment:false`
 - Deacon on priest-only category → 403; expired credential → 403; confessional content → 400
+
+### Parish coordinator routing (0158)
+
+- Human propose/confirm/reassign on taxonomy intake; `automatic_assignment:true` → 400; stale confirm → 409
+
+### Parish taxonomy scheduling (0159)
+
+- `POST …/scheduling/propose` body: `request_id`, `intake_request_id`, `proposed_start_at`, `timezone?` → `{status:PROPOSED,notice_queued:true,live_email_sent:false}`
+- `POST …/scheduling/accept` body: `request_id`, `appointment_id` → `{status:ACCEPTED,live_email_sent:false}`; duplicate slot → 409
+
+### Rosary organization roles (0160)
+
+- Register org with founder OWNER grant and sandbox finance summary (`live_payment_executed:false`)
+- Grant/revoke roles; revoking sole OWNER → 409; finance summary requires OWNER or FINANCE grant
+
+### FamilyTies TV privacy (0161)
+
+- Privacy flags: `recording_default_off` always true; `live_recording` or `recording_active` → 400
+- Caption publish stores `track_ref` text only; recording preview → `{status:PREVIEW_ONLY,live_recording_executed:false}`
+
+### Dual-storefront list shells (0162)
+
+- Publish sealed shell per storefront; `cart_merge_allowed` / `discard_other_cart` → 409; invent inventory or proposed-copy production approval → 400
+- Public GET returns `{storefront_key,empty_catalog_allowed,cart_merge_forbidden:true,other_cart_preserved:true,proposed_copy_production_approved:false,catalog_items_invented:false}`
+
+### MyWorks public opportunities (0163)
+
+- Admin publish/withdraw OPEN opportunities to public projection; AI eligibility → 400
+- Public list/detail omit volunteer subjects and accommodation notes; `live_payment_executed:false`
+
+### Catholic customer return reviews (0167)
+
+- Owner seed `POST /api/admin/commerce/customer-orders`; Hebrew `storefront_key` → 403; `live_refund_executed` / `live_email_sent` true → 400
+- Member `GET /api/app/orders/item?order_ref=` returns masked Catholic snapshot; other buyer → 404; `PENDING` keeps `pending_not_paid:true` and `paid:false`
+- Member `POST /api/app/orders/return-reviews` body: `request_id|idempotency_key`, `order_ref`, `expected_version`, `resolution` (`QUESTION|CORRECTION|RETURN_REVIEW`), `details` (12–1000); `REFUND` / `ai_determination` → 400; stale version or open review → 409
+- Member `GET /api/app/orders/operation?operation_reference=` returns `{status,operation_reference,state,live_refund_executed:false,live_email_sent:false}`
+- Admin `GET /api/admin/commerce/return-reviews`; `POST …/decide` body: `request_id`, `review_id`, `decision`, `decision_note?`; `execute_refund:true` → 400
+- Unauthenticated public-edge `/api/customer/*` remains 404; `/order.html` stays shipment-only
 
 ## Fixture package for Codex
 

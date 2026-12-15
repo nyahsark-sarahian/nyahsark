@@ -1,0 +1,323 @@
+import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {
+  buildReturnReviewRequest,
+  classifyCustomerOperation,
+  normalizeCustomerOrder,
+  normalizeOrderReference,
+  orderStateLabels
+} from '../../order-service.js';
+
+const lookupForm = document.getElementById('order-lookup');
+const returnForm = document.getElementById('return-form');
+const LOOKUP_RECOVERY_MESSAGE = 'The order lookup could not be confirmed. Submit the same reference again on this open page. No payment is taken.';
+const REVIEW_RECOVERY_MESSAGE = 'The return review could not be confirmed. Choose Request human review again on this open page to recover the original request safely. No refund is taken.';
+const ENDED_MESSAGE = 'Access has ended. The order is unavailable or your authorization is not active. No private details are displayed.';
+const returnAttempt = {signature: null, key: null, reference: null, state: 'idle', requestId: ''};
+let currentOrder = null;
+
+function money(cents, currency) {
+  if (!Number.isSafeInteger(cents)) return 'Not yet available';
+  try { return new Intl.NumberFormat('en-US', {style: 'currency', currency}).format(cents / 100); }
+  catch { return 'Not yet available'; }
+}
+
+function resetReturnAttempt() {
+  returnAttempt.signature = null;
+  returnAttempt.key = null;
+  returnAttempt.reference = null;
+  returnAttempt.state = 'idle';
+  returnAttempt.requestId = '';
+}
+
+function clearOrder() {
+  currentOrder = null;
+  resetReturnAttempt();
+  const facts = document.getElementById('order-facts');
+  const lines = document.getElementById('order-lines');
+  if (facts) {
+    facts.hidden = true;
+    facts.replaceChildren();
+  }
+  if (lines) {
+    lines.hidden = true;
+    lines.replaceChildren();
+  }
+  if (returnForm) returnForm.hidden = true;
+  const unavailable = document.getElementById('return-unavailable');
+  if (unavailable) unavailable.hidden = true;
+  const check = document.getElementById('operation-check');
+  if (check) check.hidden = true;
+  paintSurface(
+    document.getElementById('operation-result'),
+    'empty',
+    'No return-review operation is open. Live refund no. Live email no.'
+  );
+}
+
+function endedAccess(message = ENDED_MESSAGE) {
+  clearOrder();
+  paintSurface(document.getElementById('order-result'), 'empty', message);
+  renderJourneyState('empty', message, (node) => {
+    const heading = document.createElement('h2');
+    heading.textContent = 'Access has ended';
+    const copy = document.createElement('p');
+    copy.textContent = message;
+    node.append(heading, copy);
+  });
+}
+
+function renderFacts(order) {
+  const facts = document.getElementById('order-facts');
+  const labels = orderStateLabels(order);
+  const rows = [
+    ['Order', order.order_reference],
+    ['Payment', order.pending_not_paid || order.financial_state === 'PENDING'
+      ? 'Payment pending — not paid'
+      : labels.financial],
+    ['Fulfillment', labels.fulfillment],
+    ['Merchandise', money(order.merchandise_subtotal_cents, order.currency)],
+    ['Shipping', money(order.shipping_cents, order.currency)],
+    ['Tax', money(order.tax_cents, order.currency)],
+    ['Total', money(order.total_cents, order.currency)],
+    ['Recipient', [
+      order.recipient.name_masked,
+      order.recipient.email_masked,
+      order.recipient.locality,
+      order.recipient.region,
+      order.recipient.country
+    ].filter(Boolean).join(' · ') || 'Recipient details are not available in this view.'],
+    ['Shipment', order.shipment.source_verified
+      ? [order.shipment.carrier_display_name, order.shipment.tracking_reference_masked].filter(Boolean).join(' · ') || 'Verified shipment update'
+      : 'No verified carrier or tracking update is available.'],
+    ['Review', order.return_review.state === 'NONE'
+      ? 'No return or correction review is recorded.'
+      : `Current review state · ${order.return_review.state.toLowerCase().replaceAll('_', ' ')}`],
+    ['Support', order.support.seller_display_name
+      ? `${order.support.seller_display_name}. ${order.support.policy_summary}`
+      : order.support.policy_summary || 'Seller support terms are not yet available.']
+  ];
+  facts.replaceChildren();
+  for (const [term, value] of rows) {
+    const dt = document.createElement('dt');
+    dt.textContent = term;
+    const dd = document.createElement('dd');
+    dd.textContent = value;
+    facts.append(dt, dd);
+  }
+  facts.hidden = false;
+  const lines = document.getElementById('order-lines');
+  lines.replaceChildren(...order.lines.map((line) => {
+    const item = document.createElement('li');
+    item.textContent = [
+      line.title,
+      line.option_summary,
+      `${line.quantity} × ${money(line.line_total_cents, order.currency)}`,
+      line.seller_display_name ? `Seller · ${line.seller_display_name}` : 'Seller information not published'
+    ].filter(Boolean).join(' · ');
+    return item;
+  }));
+  lines.hidden = false;
+}
+
+function showOrder(order) {
+  currentOrder = order;
+  resetReturnAttempt();
+  const labels = orderStateLabels(order);
+  const summary = `${order.order_reference}. ${labels.financial}. ${labels.fulfillment}. Live refund no. Live email no. Hebrew inventory no.`;
+  paintSurface(document.getElementById('order-result'), 'ready', summary);
+  renderFacts(order);
+  if (returnForm) returnForm.hidden = !order.return_eligible;
+  const unavailable = document.getElementById('return-unavailable');
+  if (unavailable) unavailable.hidden = order.return_eligible;
+  renderJourneyState('ready', 'Catholic order loaded.', (node) => {
+    const heading = document.createElement('h2');
+    heading.textContent = 'Catholic order';
+    const copy = document.createElement('p');
+    copy.textContent = summary;
+    node.append(heading, copy);
+  });
+}
+
+async function loadOrder(orderRef) {
+  const reference = normalizeOrderReference(orderRef);
+  if (!reference) {
+    clearOrder();
+    paintSurface(document.getElementById('order-result'), 'error', 'Enter a valid order reference. No private record was requested.');
+    renderJourneyState('error', 'Enter a valid order reference. No private record was requested.');
+    return;
+  }
+  paintSurface(document.getElementById('order-result'), 'loading', 'Loading the authorized Catholic order…');
+  renderJourneyState('loading', 'Loading the authorized Catholic order…');
+  const detail = await authorizedJson(
+    `/api/app/orders/item?order_ref=${encodeURIComponent(reference)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if ([403, 404, 410].includes(detail.response.status)) {
+    endedAccess();
+    return;
+  }
+  if (!detail.response.ok) {
+    clearOrder();
+    const message = detail.payload?.error || LOOKUP_RECOVERY_MESSAGE;
+    paintSurface(document.getElementById('order-result'), 'error', message);
+    renderJourneyState('error', message);
+    return;
+  }
+  const order = normalizeCustomerOrder(detail.payload);
+  if (!order || order.order_reference !== reference) {
+    clearOrder();
+    paintSurface(document.getElementById('order-result'), 'error', LOOKUP_RECOVERY_MESSAGE);
+    renderJourneyState('error', LOOKUP_RECOVERY_MESSAGE);
+    return;
+  }
+  showOrder({
+    ...order,
+    pending_not_paid: detail.payload.pending_not_paid === true || order.financial_state === 'PENDING'
+  });
+}
+
+function showOperation(reference, message, {check = false} = {}) {
+  paintSurface(document.getElementById('operation-result'), 'ready', message);
+  const copy = document.getElementById('operation-result-copy');
+  if (copy) copy.textContent = `${reference || 'Reference not yet available'}. ${message}`;
+  const checkButton = document.getElementById('operation-check');
+  if (checkButton) checkButton.hidden = !check;
+}
+
+async function submitReturnReview(form) {
+  if (!currentOrder || returnAttempt.state === 'unknown' || returnAttempt.state === 'processing') return;
+  const values = new FormData(form);
+  const body = buildReturnReviewRequest(currentOrder, {
+    resolution: values.get('resolution'),
+    details: values.get('details')
+  }, returnAttempt);
+  const validation = document.getElementById('return-validation');
+  if (!body) {
+    if (validation) validation.textContent = 'Choose a request type and enter at least 12 characters of supporting detail.';
+    return;
+  }
+  if (validation) validation.textContent = '';
+  if (!returnAttempt.requestId) returnAttempt.requestId = requestId('cordrev');
+  returnAttempt.state = 'processing';
+  const submit = document.getElementById('return-submit');
+  if (submit) submit.disabled = true;
+  try {
+    const outcome = await authorizedJson('/api/app/orders/return-reviews', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        request_id: returnAttempt.requestId,
+        order_ref: currentOrder.order_reference,
+        expected_version: body.expected_version,
+        resolution: body.resolution,
+        details: body.details
+      })
+    });
+    if (!requireSession(outcome.response, outcome.payload)) return;
+    if (outcome.response.status === 409) {
+      returnAttempt.state = 'conflict';
+      paintSurface(document.getElementById('order-result'), 'error', 'This record has changed. Reload the current order before trying again.');
+      renderJourneyState('error', 'This record has changed. Reload the current order before trying again.');
+      return;
+    }
+    if ([403, 404, 410].includes(outcome.response.status)) {
+      endedAccess();
+      return;
+    }
+    if (outcome.response.status === 400) {
+      returnAttempt.state = 'correction';
+      returnAttempt.signature = null;
+      returnAttempt.key = null;
+      returnAttempt.requestId = '';
+      if (validation) validation.textContent = outcome.payload?.error || 'Check the requested resolution and supporting details. Nothing was submitted.';
+      return;
+    }
+    if (!outcome.response.ok) {
+      returnAttempt.state = 'unknown';
+      showOperation(returnAttempt.reference, REVIEW_RECOVERY_MESSAGE, {check: Boolean(returnAttempt.reference)});
+      renderJourneyState('error', REVIEW_RECOVERY_MESSAGE);
+      return;
+    }
+    const classified = classifyCustomerOperation(outcome.payload);
+    if (classified.state === 'invalid') {
+      returnAttempt.state = 'unknown';
+      showOperation(returnAttempt.reference, REVIEW_RECOVERY_MESSAGE, {check: Boolean(returnAttempt.reference)});
+      renderJourneyState('error', REVIEW_RECOVERY_MESSAGE);
+      return;
+    }
+    returnAttempt.reference = classified.reference;
+    returnAttempt.state = classified.state;
+    const message = classified.state === 'received'
+      ? 'The review request was received. This is not approval, a refund, or a shipment change. Live refund no. Live email no.'
+      : classified.state === 'failed'
+        ? 'The review request was not accepted. No return, refund, or shipment change occurred.'
+        : 'The request is processing. Do not submit it again; check this same operation. Live refund no.';
+    showOperation(classified.reference, message, {check: classified.state === 'processing'});
+    if (submit) submit.disabled = classified.state === 'processing' || classified.state === 'unknown';
+  } catch {
+    returnAttempt.state = 'unknown';
+    showOperation(returnAttempt.reference, REVIEW_RECOVERY_MESSAGE, {check: Boolean(returnAttempt.reference)});
+    renderJourneyState('error', REVIEW_RECOVERY_MESSAGE);
+  } finally {
+    if (submit && returnAttempt.state !== 'processing' && returnAttempt.state !== 'unknown' && returnAttempt.state !== 'received') {
+      submit.disabled = false;
+    }
+    if (submit && returnAttempt.state === 'correction') submit.disabled = false;
+  }
+}
+
+async function checkOperation() {
+  if (!returnAttempt.reference) return;
+  const button = document.getElementById('operation-check');
+  if (button) button.disabled = true;
+  try {
+    const detail = await authorizedJson(
+      `/api/app/orders/operation?operation_reference=${encodeURIComponent(returnAttempt.reference)}`
+    );
+    if (!requireSession(detail.response, detail.payload)) return;
+    if ([403, 404, 410].includes(detail.response.status)) {
+      endedAccess();
+      return;
+    }
+    if (!detail.response.ok) throw new Error('unknown');
+    const classified = classifyCustomerOperation(detail.payload);
+    if (classified.state === 'received') {
+      returnAttempt.state = 'received';
+      showOperation(classified.reference, 'The review request was received. It remains a review request, not approval or a refund.');
+    } else if (classified.state === 'processing') {
+      returnAttempt.state = 'processing';
+      showOperation(classified.reference, 'The request is still processing. Do not submit another request.', {check: true});
+    } else {
+      throw new Error('unknown');
+    }
+  } catch {
+    showOperation(returnAttempt.reference, REVIEW_RECOVERY_MESSAGE, {check: true});
+    renderJourneyState('error', REVIEW_RECOVERY_MESSAGE);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+lookupForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = lookupForm.querySelector('button[type="submit"]');
+  if (submit) submit.disabled = true;
+  try {
+    await loadOrder(new FormData(lookupForm).get('order_ref'));
+  } catch {
+    clearOrder();
+    paintSurface(document.getElementById('order-result'), 'error', LOOKUP_RECOVERY_MESSAGE);
+    renderJourneyState('error', LOOKUP_RECOVERY_MESSAGE);
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+});
+
+returnForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  await submitReturnReview(returnForm);
+});
+
+document.getElementById('operation-check')?.addEventListener('click', () => {
+  void checkOperation();
+});

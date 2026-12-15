@@ -3,6 +3,9 @@ import {
   el, replace, announce, money, parsePriceCents, formatPriceInput,
   parseEighths, formatEighths, stepEighths, parseWhole, api, sendJSON,
   uuid, safeAdminMedia, statusLabel, uploadMimeType,
+  applyStoreOrderMoves, createStoreOrderSaveReview, deterministicStoreOrderReviewFixture,
+  mergeStoreOrderManifestPages, normalizeStoreOrderManifestPage, storeOrderResultDisposition,
+  createLocalReviewIntent, deterministicOrderReviewFixtures, localIntentKindForException, normalizeOrderReview,
 } from './common.js';
 import {getAuth, privateImage, privateUpload} from './session.js';
 import {
@@ -23,7 +26,6 @@ import {
   publicationResultDisposition, renderStorefrontPreview, resolveStorefrontPreview, safePreviewContentAttributes,
   validateMembershipAuthoringDraft, validateMembershipSeoFields, validatePublicationFields, validateStorefrontMembershipOrderingFields,
 } from './storefront-preview.js';
-
 const $ = selector => document.querySelector(selector);
 const COPILOT_REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const copilotRequestMemory = new Map();
@@ -61,6 +63,13 @@ const state = {
   ordersTotalPages: 1,
   busy: false,
 };
+
+let activeOrderReview = null;
+let orderReviewInvoker = null;
+const localOrderReviewIntents = new Map();
+let storeOrderReview = null;
+let storeOrderReviewInvoker = null;
+let storeOrderReviewLoading = false;
 
 function clone(value) { return structuredClone(value); }
 function cardKey(card) { return card.id || card.clientId; }
@@ -418,6 +427,7 @@ async function uploadFiles(card, cardNode, files, replaceAssetId = null, progres
     } catch (error) {
       announce(error.message || `${file.name} could not be uploaded.`, true);
       setSaveState(card, 'failed', cardNode);
+      if (error?.ambiguous === true) return;
     }
   }
 }
@@ -1169,10 +1179,26 @@ function renderListingCopilot(card, cardNode) {
 
 function stageMove(card, position) {
   const value = Number(position);
-  if (!card.id || !Number.isSafeInteger(value) || value < 1) {
-    announce('Choose a valid store position for a saved artwork.', true); return;
+  if (!card.id || !Number.isSafeInteger(card.storePosition) || card.storePosition < 1 || card.state === 'archived') {
+    announce('Only a ranked, non-archived artwork can be staged for this global order.', true); return;
   }
-  state.stagedMoves.set(card.id, {artwork_id: card.id, to_position: value, title: card.draft.title || card.stableId});
+  if (!Number.isSafeInteger(value) || value < 1 || value > 1000) {
+    announce('Choose a valid global store position from 1 to 1000.', true); return;
+  }
+  if (value === card.storePosition) {
+    state.stagedMoves.delete(card.id);
+    renderStagedMoves();
+    announce('That artwork is already in the selected position.');
+    return;
+  }
+  const existing = state.stagedMoves.get(card.id);
+  state.stagedMoves.set(card.id, {
+    artwork_id: card.id,
+    from_position: card.storePosition,
+    to_position: value,
+    expected_version: existing?.expected_version ?? state.orderVersion,
+    title: card.draft.title || card.stableId,
+  });
   renderStagedMoves();
 }
 
@@ -1182,12 +1208,13 @@ function renderStagedMoves() {
   if (!state.stagedMoves.size) container.textContent = 'No staged order changes.';
   for (const move of state.stagedMoves.values()) {
     const row = el('div', null, {class: 'staged-move'});
-    row.append(el('span', `${move.title} → position ${move.to_position}`));
+    row.append(el('span', `${move.title}: position ${move.from_position} → ${move.to_position}`));
     const remove = el('button', 'Undo', {type: 'button', class: 'link-button'});
     remove.addEventListener('click', () => { state.stagedMoves.delete(move.artwork_id); renderStagedMoves(); });
     row.append(remove); container.append(row);
   }
-  $('#save-store-order').disabled = !state.stagedMoves.size;
+  $('#review-store-order').disabled = !state.stagedMoves.size || storeOrderReviewLoading;
+  $('#discard-store-order').disabled = !state.stagedMoves.size || storeOrderReviewLoading;
 }
 
 function renderCard(card) {
@@ -1458,13 +1485,273 @@ function addArtwork() {
   requestAnimationFrame(() => document.querySelector(`[data-card-key="${CSS.escape(cardKey(card))}"] input`)?.focus());
 }
 
-async function saveStoreOrder() {
+function storeOrderReviewNavigationBlocked() {
+  return Boolean(storeOrderReviewLoading || storeOrderReview?.busy || storeOrderReview?.locked);
+}
+
+function renderStoreOrderReview() {
+  if (!storeOrderReview) return;
+  const review = storeOrderReview;
+  const list = $('#store-order-review-list');
+  replace(list);
+  for (const item of review.preview) {
+    const row = el('li', null, {class: 'store-order-review-item', dataset: {moved: String(item.moved)}});
+    row.append(
+      el('span', item.position, {class: 'store-order-review-position', 'aria-hidden': 'true'}),
+      el('span', item.title, {class: 'store-order-review-title'}),
+      el('p', item.moved ? `Was ${item.originalPosition}` : 'Unchanged', {class: 'store-order-review-change'}),
+    );
+    list.append(row);
+  }
+  const manifest = review.manifest;
+  const unpositioned = manifest.unpositionedCount
+    ? ` · ${manifest.unpositionedCount} private or archived record${manifest.unpositionedCount === 1 ? '' : 's'} outside this rank`
+    : '';
+  $('#store-order-review-meta').textContent = `${manifest.items.length} ranked artwork${manifest.items.length === 1 ? '' : 's'} · order version ${manifest.orderVersion}${unpositioned}`;
+  $('#store-order-review-safety').textContent = review.synthetic
+    ? 'PRIVATE REVIEW · SYNTHETIC DATA · NO LIVE ACTIONS'
+    : 'PRIVATE REVIEW · COMPLETE MANIFEST · NO PUBLICATION';
+
+  const confirm = $('#store-order-review-confirm');
+  const authorityDenied = manifest.canSave !== true || review.synthetic;
+  confirm.disabled = authorityDenied || review.conflict || review.busy || review.locked;
+  if (confirm.disabled) confirm.checked = false;
+  const ready = createStoreOrderSaveReview({manifest, moves: review.moves, confirmed: confirm.checked});
+  $('#store-order-review-submit').disabled = review.busy || review.locked || review.conflict || !ready.valid;
+  $('#store-order-review-submit').textContent = review.busy ? 'Saving…' : 'Save staged order';
+  $('#store-order-review-discard').disabled = review.busy || review.locked;
+  $('#store-order-review-cancel').disabled = review.busy || review.locked;
+  $('#store-order-review-close').disabled = review.busy || review.locked;
+  $('#store-order-review-rebase').hidden = review.synthetic || !review.conflict;
+  $('#store-order-review-rebase').disabled = review.busy || review.locked;
+
+  const status = $('#store-order-review-status');
+  let message = review.status;
+  let isError = review.statusError === true;
+  if (!message && review.synthetic) message = 'Synthetic preview only. Saving is disabled and no request will be sent.';
+  else if (!message && review.conflict) {
+    message = 'The global order changed after these moves were staged. Rebase explicitly or discard the staged moves.';
+    isError = true;
+  } else if (!message && authorityDenied) {
+    message = 'Review is available, but saving is denied until the server grants the exact legacy-order capability.';
+    isError = true;
+  } else if (!message) message = 'Review every row and confirm the complete global sequence before saving.';
+  status.textContent = message;
+  status.className = isError ? 'message error' : 'message notice';
+}
+
+function closeStoreOrderReview({restoreFocus = true, force = false} = {}) {
+  if (!storeOrderReview) return true;
+  if (!force && storeOrderReviewNavigationBlocked()) return false;
+  const dialog = $('#store-order-review-dialog');
+  if (dialog.open) dialog.close();
+  const invoker = storeOrderReviewInvoker;
+  storeOrderReview = null;
+  storeOrderReviewInvoker = null;
+  $('#store-order-review-confirm').checked = false;
+  replace($('#store-order-review-list'));
+  $('#store-order-review-status').textContent = '';
+  if (restoreFocus) invoker?.focus();
+  return true;
+}
+
+function discardStagedStoreOrder() {
+  if (storeOrderReviewLoading || storeOrderReviewNavigationBlocked()) return;
+  if (storeOrderReview?.synthetic) {
+    closeStoreOrderReview();
+    announce('Synthetic order preview closed. No live staged moves changed.');
+    return;
+  }
   if (!state.stagedMoves.size) return;
+  state.stagedMoves.clear();
+  closeStoreOrderReview({force: true});
+  renderStagedMoves();
+  announce('Staged display-order moves discarded. Nothing was saved or published.');
+}
+
+function openSyntheticStoreOrderReview(invoker = document.activeElement) {
+  if (storeOrderReviewNavigationBlocked()) return;
+  const fixture = deterministicStoreOrderReviewFixture();
+  const preview = applyStoreOrderMoves(fixture.manifest, fixture.moves);
+  if (!preview) return;
+  storeOrderReviewInvoker = invoker;
+  storeOrderReview = {
+    manifest: fixture.manifest,
+    moves: fixture.moves,
+    preview,
+    synthetic: true,
+    conflict: false,
+    busy: false,
+    locked: false,
+    status: '',
+    statusError: false,
+  };
+  $('#store-order-review-confirm').checked = false;
+  renderStoreOrderReview();
+  $('#store-order-review-dialog').showModal();
+  $('#store-order-review-close').focus();
+}
+
+async function loadCompleteStoreOrderManifest() {
+  const normalizedPages = [];
+  let pages = 1;
+  let expectedVersion = null;
+  for (let page = 1; page <= pages; page += 1) {
+    const data = await api(`/api/admin/artworks?page=${page}&q=&status=all`);
+    const normalized = normalizeStoreOrderManifestPage(data, page, expectedVersion);
+    if (!normalized) throw new Error('COMPLETE_STORE_ORDER_MANIFEST_INVALID');
+    if (page === 1) {
+      pages = normalized.pages;
+      expectedVersion = normalized.orderVersion;
+    }
+    normalizedPages.push(normalized);
+  }
+  const manifest = mergeStoreOrderManifestPages(normalizedPages);
+  if (!manifest) throw new Error('COMPLETE_STORE_ORDER_MANIFEST_INVALID');
+  return manifest;
+}
+
+async function openStoreOrderReview(invoker = document.activeElement) {
+  if (!state.stagedMoves.size || storeOrderReviewLoading || storeOrderReviewNavigationBlocked()) return;
+  storeOrderReviewLoading = true;
+  storeOrderReviewInvoker = invoker;
+  renderStagedMoves();
+  announce('Loading the complete unfiltered display order for review.');
   try {
-    const data = await sendJSON('/api/admin/store-order', 'POST', {expected_version: state.orderVersion, moves: [...state.stagedMoves.values()].map(({artwork_id, to_position}) => ({artwork_id, to_position}))});
-    state.orderVersion = data.order_version ?? state.orderVersion + 1; state.stagedMoves.clear(); renderStagedMoves();
-    announce('Public store order saved. No draft content was published.'); await loadArtworks({force: true});
-  } catch (error) { announce(error.message, true); }
+    const manifest = await loadCompleteStoreOrderManifest();
+    if (!state.stagedMoves.size) {
+      storeOrderReviewInvoker = null;
+      announce('No staged display-order moves remain to review.');
+      return;
+    }
+    const moves = [...state.stagedMoves.values()].map((move) => Object.freeze({...move}));
+    const preview = applyStoreOrderMoves(manifest, moves);
+    if (!preview) throw new Error('COMPLETE_STORE_ORDER_PREVIEW_INVALID');
+    storeOrderReview = {
+      manifest,
+      moves: Object.freeze(moves),
+      preview,
+      synthetic: false,
+      conflict: moves.some((move) => move.expected_version !== manifest.orderVersion),
+      busy: false,
+      locked: false,
+      status: '',
+      statusError: false,
+    };
+    $('#store-order-review-confirm').checked = false;
+    renderStoreOrderReview();
+    $('#store-order-review-dialog').showModal();
+    $('#store-order-review-close').focus();
+  } catch (error) {
+    storeOrderReview = null;
+    storeOrderReviewInvoker = null;
+    if (error?.status === 401 || error?.status === 403) {
+      state.stagedMoves.clear();
+      announce('Display-order review is not authorized. Protected staged data was cleared.', true);
+    } else {
+      announce('The complete display order could not be verified. Nothing was saved; staged moves remain available.', true);
+    }
+  } finally {
+    storeOrderReviewLoading = false;
+    renderStagedMoves();
+  }
+}
+
+async function rebaseStoreOrderReview() {
+  const current = storeOrderReview;
+  if (!current || current.synthetic || !current.conflict || current.busy || current.locked) return;
+  current.busy = true;
+  current.status = 'Reloading the complete current order before an explicit rebase…';
+  current.statusError = false;
+  renderStoreOrderReview();
+  try {
+    const manifest = await loadCompleteStoreOrderManifest();
+    const rebasedMoves = [...state.stagedMoves.values()].map((move) => {
+      const item = manifest.items.find((candidate) => candidate.id === move.artwork_id);
+      if (!item || move.to_position > manifest.items.length) throw new Error('STAGED_ARTWORK_NOT_IN_CURRENT_ORDER');
+      return Object.freeze({...move, from_position: item.position, expected_version: manifest.orderVersion});
+    });
+    const preview = applyStoreOrderMoves(manifest, rebasedMoves);
+    if (!preview) throw new Error('COMPLETE_STORE_ORDER_PREVIEW_INVALID');
+    state.stagedMoves = new Map(rebasedMoves.map((move) => [move.artwork_id, move]));
+    storeOrderReview = {
+      manifest,
+      moves: Object.freeze(rebasedMoves),
+      preview,
+      synthetic: false,
+      conflict: false,
+      busy: false,
+      locked: false,
+      status: 'Staged moves were explicitly rebased on the complete current order. Review every row again.',
+      statusError: false,
+    };
+    $('#store-order-review-confirm').checked = false;
+    renderStagedMoves();
+    renderStoreOrderReview();
+  } catch (error) {
+    if (storeOrderReview !== current) return;
+    current.busy = false;
+    current.status = error?.status === 401 || error?.status === 403
+      ? 'Rebase is not authorized. Close this review and sign in again.'
+      : 'The complete current order could not be verified. The original staged moves remain unchanged.';
+    current.statusError = true;
+    renderStoreOrderReview();
+  }
+}
+
+async function saveStoreOrder() {
+  const review = storeOrderReview;
+  if (!review || review.synthetic || review.busy || review.locked) return;
+  const prepared = createStoreOrderSaveReview({
+    manifest: review.manifest,
+    moves: review.moves,
+    confirmed: $('#store-order-review-confirm').checked,
+  });
+  if (!prepared.valid) {
+    review.status = prepared.message;
+    review.statusError = true;
+    renderStoreOrderReview();
+    return;
+  }
+  review.busy = true;
+  review.status = 'Saving this exact version-pinned set of display-order moves…';
+  review.statusError = false;
+  renderStoreOrderReview();
+  try {
+    const data = await sendJSON('/api/admin/store-order', 'POST', prepared.body);
+    if (Number.isSafeInteger(data?.order_version) && data.order_version >= 0) state.orderVersion = data.order_version;
+    state.stagedMoves.clear();
+    review.busy = false;
+    closeStoreOrderReview({force: true});
+    renderStagedMoves();
+    announce('Store display order saved. No draft content or product publication changed.');
+    await loadArtworks({force: true});
+  } catch (error) {
+    if (storeOrderReview !== review) return;
+    review.busy = false;
+    const disposition = storeOrderResultDisposition(error?.status);
+    $('#store-order-review-confirm').checked = false;
+    if (disposition.mode === 'unauthorized') {
+      state.stagedMoves.clear();
+      closeStoreOrderReview({force: true});
+      renderStagedMoves();
+      announce('Display-order save is not authorized. Protected staged data was cleared.', true);
+      return;
+    }
+    if (disposition.mode === 'conflict') {
+      review.conflict = true;
+      review.status = 'The server rejected the stale order version. Nothing was saved; rebase explicitly on the current complete order.';
+      review.statusError = true;
+    } else if (disposition.mode === 'rejected') {
+      review.status = 'The server did not accept this staged order. Nothing was confirmed; review or discard the local moves.';
+      review.statusError = true;
+    } else {
+      review.locked = true;
+      review.status = 'The save outcome could not be confirmed. Do not retry: this review is locked until the page is reloaded and server state is checked.';
+      review.statusError = true;
+    }
+    renderStoreOrderReview();
+  }
 }
 
 function normalizeSettings(data) {
@@ -1549,47 +1836,232 @@ async function saveSettings(event) {
   } catch (error) { $('#settings-save-state').textContent = 'Save failed'; $('#settings-save-state').dataset.state = 'failed'; announce(error.message, true); }
 }
 
-function renderOrders(data) {
-  const orders = data.items || data.orders || [], container = $('#orders-list'); replace(container);
-  if (!orders.length) container.append(el('p', 'No orders have been created.'));
-  for (const order of orders) {
-    const card = el('article', null, {class: 'order-card'}); const summary = el('div', null, {class: 'order-summary'});
-    summary.append(el('div', `Order\n${order.order_number || order.id}`), el('div', `Payment\n${order.payment_status || 'Not started'}`), el('div', `Fulfillment\n${order.fulfillment_status || 'Not started'}`), el('div', `Total\n${Number.isSafeInteger(order.total_cents) ? money(order.total_cents) : 'Quote unresolved'}`));
-    const lines = el('ul', null, {class: 'order-lines'}); for (const line of order.lines || []) lines.append(el('li', `${line.title} / ${line.configuration_label || line.label || 'Configuration'} × ${line.quantity}`));
-    card.append(summary, lines);
-    if (order.delivery) {
-      const delivery = el('section', null, {class: 'order-delivery'});
-      delivery.append(el('h3', 'Delivery'));
-      const address = order.delivery.address || order.delivery;
-      const addressNode = el('address');
-      for (const value of [
-        address.recipient,
-        address.line1,
-        address.line2,
-        [address.city, address.region, address.postal_code].filter(Boolean).join(', '),
-        address.country_code
-      ].filter(Boolean)) addressNode.append(el('div', value));
-      if (addressNode.childNodes.length) delivery.append(addressNode);
-      if (order.delivery.service_reference) delivery.append(el('p', `Shipping service: ${order.delivery.service_reference}`));
-      card.append(delivery);
-    }
-    if (order.provider_reference) card.append(el('p', `Provider reference: ${order.provider_reference}`));
-    const status = el('select');
-    for (const [value, label] of [['unfulfilled', 'Unfulfilled'], ['processing', 'Processing'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']]) {
-      status.append(el('option', label, {value, selected: (order.fulfillment_status || 'unfulfilled') === value}));
-    }
-    const tracking = el('input', null, {type: 'text', value: order.tracking || order.tracking_reference || '', placeholder: 'Tracking number or URL'});
-    const save = el('button', 'Save fulfillment', {type: 'button', class: 'secondary'}); save.addEventListener('click', async () => { try { await sendJSON(`/api/admin/orders/${encodeURIComponent(order.id)}/tracking`, 'POST', {fulfillment_status: status.value, tracking_reference: tracking.value.trim() || null}); announce('Fulfillment saved.'); await loadOrders(); } catch (error) { announce(error.message, true); } });
-    const row = el('div', null, {class: 'tracking-row'}); row.append(inputLabel('Fulfillment status', status), inputLabel('Tracking', tracking), save); card.append(row); container.append(card);
+function orderReviewFact(label, value) {
+  const fact = el('div', null, {class: 'order-review-fact'});
+  fact.append(el('dt', label), el('dd', value));
+  return fact;
+}
+
+function exceptionSourceLabel(source) {
+  if (source === 'fixture') return 'Deterministic UI fixture';
+  if (source === 'recorded') return 'Recorded state';
+  return 'No connected record';
+}
+
+function closeOrderReview() {
+  const dialog = $('#order-review-dialog');
+  if (dialog.open) dialog.close();
+}
+
+function openOrderReview(order, invoker) {
+  const model = normalizeOrderReview(order);
+  activeOrderReview = model;
+  orderReviewInvoker = invoker;
+  $('#order-review-title').textContent = `Order ${model.orderNumber}`;
+  $('#order-review-summary').textContent = model.fixture
+    ? 'Synthetic order fixture. Review fulfillment, payment state and ordered configurations without any live action.'
+    : 'Review fulfillment, payment state and ordered configurations within authorized access.';
+  replace($('#order-review-facts'),
+    orderReviewFact('Order', model.orderNumber),
+    orderReviewFact('Order status', model.fulfillmentStatus),
+    orderReviewFact('Payment state', model.paymentStatus),
+    orderReviewFact('Total', model.totalCents === null ? 'Quote unresolved' : money(model.totalCents)),
+    orderReviewFact('Customer information', model.customerSummary),
+    orderReviewFact('Shipping', model.shippingSummary));
+
+  const lines = $('#order-review-lines');
+  replace(lines);
+  if (!model.lines.length) lines.append(el('li', 'No ordered configurations were returned.'));
+  for (const line of model.lines) {
+    const quantity = line.quantity === null ? 'quantity not recorded' : `× ${line.quantity}`;
+    lines.append(el('li', `${line.title} · ${line.configuration} · ${quantity}`));
   }
-  const pagination = data.pagination || data; state.ordersPage = pagination.page || state.ordersPage; state.ordersTotalPages = pagination.total_pages || 1;
-  $('#orders-summary').textContent = pagination.total ? `Page ${state.ordersPage} of ${state.ordersTotalPages} · ${pagination.total} orders` : 'No orders';
-  $('#previous-orders').disabled = state.ordersPage <= 1; $('#next-orders').disabled = state.ordersPage >= state.ordersTotalPages;
+
+  const source = $('#order-review-source');
+  source.textContent = exceptionSourceLabel(model.exception.source);
+  source.dataset.source = model.exception.source;
+  replace($('#order-review-exception-facts'),
+    orderReviewFact('Reason', model.exception.reason),
+    orderReviewFact('Requested action', model.exception.requestedAction),
+    orderReviewFact('Amount', model.exception.amountCents === null
+      ? 'No actual refund calculated'
+      : `${money(model.exception.amountCents)} review amount · no refund executed`),
+    orderReviewFact('Evidence and notes', model.exception.evidence),
+    orderReviewFact('Approval', model.exception.approval));
+
+  const form = $('#order-review-intent-form');
+  form.reset();
+  form.elements.intent_type.value = localIntentKindForException(model.exception.kind);
+  const retained = localOrderReviewIntents.get(model.id);
+  const status = $('#order-review-intent-status');
+  status.className = 'message';
+  status.textContent = '';
+  if (retained) {
+    form.elements.intent_type.value = retained.kind;
+    form.elements.intent_note.value = retained.note;
+    form.elements.intent_confirm.checked = true;
+    status.className = 'message notice order-review-intent-recorded';
+    status.textContent = 'A local review intent is retained only in this browser view. Nothing was sent or executed.';
+  }
+  $('#order-review-dialog').showModal();
+}
+
+function renderFulfillmentControls(order) {
+  const details = el('details', null, {class: 'order-fulfillment'});
+  details.append(el('summary', order.ui_fixture === true ? 'Fixture fulfillment state' : 'Fulfillment controls'));
+  if (order.ui_fixture === true) {
+    details.append(el('p', 'Deterministic UI fixture. Fulfillment controls are disabled and no request can be sent.', {class: 'help'}));
+    return details;
+  }
+  const orderId = typeof order.id === 'string' ? order.id : '';
+  const status = el('select', null, {'aria-label': `Fulfillment status for ${order.order_number || orderId || 'order'}`});
+  for (const [value, label] of [['unfulfilled', 'Unfulfilled'], ['processing', 'Processing'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']]) {
+    status.append(el('option', label, {value, selected: (order.fulfillment_status || 'unfulfilled') === value}));
+  }
+  const tracking = el('input', null, {type: 'text', value: order.tracking || order.tracking_reference || '', placeholder: 'Tracking number or URL'});
+  const save = el('button', 'Save fulfillment', {type: 'button', class: 'secondary', disabled: !orderId});
+  save.addEventListener('click', async () => {
+    try {
+      await sendJSON(`/api/admin/orders/${encodeURIComponent(orderId)}/tracking`, 'POST', {fulfillment_status: status.value, tracking_reference: tracking.value.trim() || null});
+      announce('Fulfillment saved.');
+      await loadOrders();
+    } catch (error) {
+      announce(error.message, true);
+    }
+  });
+  const row = el('div', null, {class: 'tracking-row'});
+  row.append(inputLabel('Fulfillment status', status), inputLabel('Tracking', tracking), save);
+  details.append(row);
+  return details;
+}
+
+function renderOrders(data, {fixtureMode = false} = {}) {
+  const source = data && typeof data === 'object' ? data : {};
+  const candidates = source.items || source.orders || [];
+  const orders = Array.isArray(candidates) ? candidates : [];
+  const container = $('#orders-list');
+  replace(container);
+
+  if (!orders.length) {
+    const empty = el('section', null, {class: 'order-fixture-empty'});
+    empty.append(
+      el('h2', 'No orders have been created.'),
+      el('p', 'You can preview deterministic, synthetic records to verify the order-detail and exception-review interface. They are not customer records and cannot execute actions.', {class: 'help'}));
+    const preview = el('button', 'Preview deterministic UI fixtures', {type: 'button', class: 'secondary'});
+    preview.addEventListener('click', () => renderOrders({
+      items: deterministicOrderReviewFixtures(),
+      pagination: {page: 1, total_pages: 1, total: 3},
+    }, {fixtureMode: true}));
+    empty.append(preview);
+    container.append(empty);
+  }
+
+  for (const order of orders) {
+    const model = normalizeOrderReview(order);
+    const card = el('article', null, {class: 'order-card'});
+    const open = el('button', null, {
+      type: 'button',
+      class: 'order-open',
+      'aria-label': `Open order ${model.orderNumber}`,
+    });
+    const primary = el('span', null, {class: 'order-open-primary'});
+    primary.append(el('span', model.orderNumber, {class: 'order-open-title'}));
+    if (model.fixture) primary.append(el('span', 'Synthetic data · no live actions', {class: 'fixture-badge'}));
+    else primary.append(el('span', 'Open dedicated order review', {class: 'order-open-subtitle'}));
+    open.append(
+      primary,
+      el('span', `Payment\n${model.paymentStatus}`, {class: 'order-open-meta'}),
+      el('span', `Fulfillment\n${model.fulfillmentStatus}`, {class: 'order-open-meta'}),
+      el('span', `Total\n${model.totalCents === null ? 'Quote unresolved' : money(model.totalCents)}`, {class: 'order-open-meta'}));
+    open.addEventListener('click', () => openOrderReview(order, open));
+    card.append(open, renderFulfillmentControls(order));
+    container.append(card);
+  }
+
+  const pagination = source.pagination || source;
+  state.ordersPage = fixtureMode ? 1 : pagination.page || state.ordersPage;
+  state.ordersTotalPages = fixtureMode ? 1 : pagination.total_pages || 1;
+  const total = Number.isSafeInteger(pagination.total) ? pagination.total : orders.length;
+  $('#orders-summary').textContent = fixtureMode
+    ? `${orders.length} deterministic UI fixtures · not customer records`
+    : total ? `Page ${state.ordersPage} of ${state.ordersTotalPages} · ${total} orders` : 'No orders';
+  $('#previous-orders').disabled = fixtureMode || state.ordersPage <= 1;
+  $('#next-orders').disabled = fixtureMode || state.ordersPage >= state.ordersTotalPages;
 }
 
 async function loadOrders() {
   try { renderOrders(await api(`/api/admin/orders?page=${state.ordersPage}`)); }
   catch (error) { announce(`Orders unavailable: ${error.message}`, true); }
+  await loadReturnReviews();
+}
+
+function renderReturnReviews(data) {
+  const source = data && typeof data === 'object' ? data : {};
+  const items = Array.isArray(source.items) ? source.items : [];
+  const list = $('#return-review-queue-list');
+  const status = $('#return-review-queue-status');
+  replace(list);
+  if (source.live_refund_executed === true || source.live_email_sent === true) {
+    status.textContent = 'Return reviews are unavailable because a live side effect was claimed.';
+    return;
+  }
+  if (!items.length) {
+    status.textContent = 'No Catholic return reviews are recorded. Live refund no. Live email no.';
+    return;
+  }
+  status.textContent = `${items.length} Catholic return review${items.length === 1 ? '' : 's'} · human review only · live refund no`;
+  for (const item of items) {
+    const row = el('li', null, {class: 'return-review-queue-item'});
+    const pending = item.pending_not_paid === true ? 'Payment pending — not paid' : item.financial_state || 'Payment unknown';
+    row.append(
+      el('p', `${item.order_reference || 'Unknown order'} · ${item.resolution || 'REVIEW'} · ${item.state || 'UNKNOWN'}`),
+      el('p', `${pending}. ${item.fulfillment_state || 'Fulfillment unknown'}. Live refund no.`, {class: 'help'}),
+      el('p', item.details || '', {class: 'help'})
+    );
+    if (!['APPROVED', 'DECLINED', 'CANCELLED'].includes(String(item.state || ''))) {
+      const actions = el('div', null, {class: 'return-review-queue-actions'});
+      for (const [decision, label] of [
+        ['UNDER_REVIEW', 'Mark under review'],
+        ['NEEDS_INFORMATION', 'Needs information'],
+        ['APPROVED', 'Record approval'],
+        ['DECLINED', 'Record decline']
+      ]) {
+        const button = el('button', label, {type: 'button', class: 'secondary'});
+        button.addEventListener('click', () => void decideReturnReview(item.review_id, decision, button));
+        actions.append(button);
+      }
+      row.append(actions);
+    }
+    list.append(row);
+  }
+}
+
+async function loadReturnReviews() {
+  const status = $('#return-review-queue-status');
+  if (!status) return;
+  try {
+    renderReturnReviews(await api('/api/admin/commerce/return-reviews'));
+  } catch (error) {
+    status.textContent = `Return reviews unavailable: ${error.message}`;
+  }
+}
+
+async function decideReturnReview(reviewId, decision, button) {
+  if (button) button.disabled = true;
+  try {
+    await sendJSON('/api/admin/commerce/return-reviews/decide', 'POST', {
+      request_id: uuid(),
+      review_id: reviewId,
+      decision,
+      decision_note: 'Human review recorded. No refund executed.'
+    });
+    announce('Return review decision recorded. No refund was executed.');
+    await loadReturnReviews();
+  } catch (error) {
+    announce(error.message, true);
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 function cardCanCreateMembership(card) {
@@ -2872,6 +3344,8 @@ function selectStorefrontPreview(slug) {
 }
 
 async function switchView(view) {
+  if (storeOrderReviewNavigationBlocked()) return;
+  if (storeOrderReview) closeStoreOrderReview({restoreFocus: false});
   if (publicationNavigationBlocked()) return;
   if (storefrontOrdering) closeStorefrontOrdering({restoreFocus: false});
   if (view !== 'artwork' && currentDirtyCards().length && !guardNavigation()) return;
@@ -2892,7 +3366,24 @@ $('#save-all').addEventListener('click', () => void saveCards(currentDirtyCards(
 $('#previous-page').addEventListener('click', () => { if (guardNavigation()) { cacheCurrent(); state.page--; void loadArtworks(); } });
 $('#next-page').addEventListener('click', () => { if (guardNavigation()) { cacheCurrent(); state.page++; void loadArtworks(); } });
 $('#page-number').addEventListener('change', event => { const page = Number(event.target.value); if (Number.isSafeInteger(page) && page >= 1 && page <= Math.max(state.totalPages, ...[...state.cache.keys()].map(key => Number(key.split('\u0000').at(-1)) || 1)) && guardNavigation()) { cacheCurrent(); state.page = page; void loadArtworks(); } else event.target.value = state.page; });
-$('#save-store-order').addEventListener('click', () => void saveStoreOrder());
+$('#review-store-order').addEventListener('click', (event) => void openStoreOrderReview(event.currentTarget));
+$('#discard-store-order').addEventListener('click', discardStagedStoreOrder);
+$('#preview-store-order-fixture').addEventListener('click', (event) => openSyntheticStoreOrderReview(event.currentTarget));
+$('#store-order-review-form').addEventListener('submit', (event) => { event.preventDefault(); void saveStoreOrder(); });
+$('#store-order-review-confirm').addEventListener('change', () => {
+  if (storeOrderReview) { storeOrderReview.status = ''; storeOrderReview.statusError = false; renderStoreOrderReview(); }
+});
+$('#store-order-review-discard').addEventListener('click', discardStagedStoreOrder);
+$('#store-order-review-rebase').addEventListener('click', () => void rebaseStoreOrderReview());
+$('#store-order-review-cancel').addEventListener('click', () => closeStoreOrderReview());
+$('#store-order-review-close').addEventListener('click', () => closeStoreOrderReview());
+$('#store-order-review-dialog').addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeStoreOrderReview();
+});
+$('#store-order-review-dialog').addEventListener('click', (event) => {
+  if (event.target === $('#store-order-review-dialog')) closeStoreOrderReview();
+});
 $('#close-preview').addEventListener('click', () => $('#preview-dialog').close());
 $('#preview-dialog').addEventListener('click', event => { if (event.target === $('#preview-dialog')) $('#preview-dialog').close(); });
 $('#settings-form').addEventListener('submit', saveSettings);
@@ -2900,6 +3391,42 @@ $('#settings-form').addEventListener('input', () => { $('#settings-save-state').
 $('#add-packing-profile').addEventListener('click', () => { state.packingProfiles.push({id: uuid(), label: '', length: '', width: '', height: '', weight: '', units: 'in_lb'}); renderPackingProfiles(); });
 $('#previous-orders').addEventListener('click', () => { state.ordersPage--; void loadOrders(); });
 $('#next-orders').addEventListener('click', () => { state.ordersPage++; void loadOrders(); });
+$('#return-review-refresh')?.addEventListener('click', () => { void loadReturnReviews(); });
+$('#order-review-close').addEventListener('click', closeOrderReview);
+$('#order-review-back').addEventListener('click', closeOrderReview);
+$('#order-review-intent-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = $('#order-review-intent-status');
+  if (!activeOrderReview) {
+    status.className = 'message error';
+    status.textContent = 'Open an order before recording a review intent.';
+    return;
+  }
+  const result = createLocalReviewIntent({
+    orderNumber: activeOrderReview.orderNumber,
+    kind: form.elements.intent_type.value,
+    note: form.elements.intent_note.value,
+    confirmed: form.elements.intent_confirm.checked,
+  });
+  if (!result.valid) {
+    status.className = 'message error';
+    status.textContent = result.message;
+    form.elements[result.field]?.focus();
+    return;
+  }
+  localOrderReviewIntents.set(activeOrderReview.id, result.intent);
+  status.className = 'message notice order-review-intent-recorded';
+  status.textContent = 'Local review intent recorded for this browser view. Nothing was sent, persisted, authorized or executed.';
+});
+$('#order-review-dialog').addEventListener('close', () => {
+  activeOrderReview = null;
+  if (orderReviewInvoker?.isConnected) orderReviewInvoker.focus();
+  orderReviewInvoker = null;
+});
+$('#order-review-dialog').addEventListener('click', (event) => {
+  if (event.target === $('#order-review-dialog')) closeOrderReview();
+});
 for (const tab of document.querySelectorAll('.nav-tab')) tab.addEventListener('click', () => void switchView(tab.dataset.view));
 for (const tab of document.querySelectorAll('.storefront-tab')) tab.addEventListener('click', () => selectStorefrontPreview(tab.dataset.storefrontSlug));
 document.querySelector('#storefront-preview-view [role="tablist"]')?.addEventListener('keydown', (event) => {
@@ -3016,11 +3543,14 @@ $('#storefront-lifecycle-dialog').addEventListener('click', (event) => {
   if (!lifecycleAttempts.busy && !lifecycleAttempts.ambiguous) closeStorefrontLifecycle();
 });
 $('#sign-out').addEventListener('click', async () => {
+  if (storeOrderReviewNavigationBlocked()) return;
   if (publicationNavigationBlocked()) return;
+  state.stagedMoves.clear();
+  closeStoreOrderReview({restoreFocus: false, force: true});
   try { await getAuth()?.signOut(); } finally { location.reload(); }
 });
 window.addEventListener('beforeunload', event => {
-  if (hasDirtyCards() || publicationNavigationBlocked()) { event.preventDefault(); event.returnValue = ''; }
+  if (hasDirtyCards() || publicationNavigationBlocked() || state.stagedMoves.size || storeOrderReviewLoading || storeOrderReviewNavigationBlocked()) { event.preventDefault(); event.returnValue = ''; }
 });
 
 void Promise.all([loadSettings(), loadArtworks()]);

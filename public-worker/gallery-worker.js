@@ -1,22 +1,105 @@
 import {catholicCatalogSearch, CATHOLIC_PUBLIC_SCOPE, publicCatalogScope} from '../admin/src/catalog-scope.js';
+import {
+  STATIC_CATALOG_FALLBACK_MODE,
+  staticCatalogFallbackEnabled,
+  staticCatalogFallbackResponse
+} from './catalog-fallback.js';
 import {rootFallbackResponse, storefrontMaintenanceResponse} from './storefront-availability.js';
+import {normalizeOffertoryFundsPayload} from '../public/offertory/funds-projection.js';
+import {normalizeOffertoryPostsPayload} from '../public/offertory/posts-projection.js';
+import {normalizeOffertorySchedulePayload} from '../public/offertory/schedules/schedule-projection.js';
+import {
+  canonicalOffertoryResourceCategory,
+  normalizeOffertoryResourcesPayload
+} from '../public/offertory/resources/resource-projection.js';
+import {
+  normalizeOffertoryPastoralPayload,
+  normalizeOffertoryPastoralRequest
+} from '../public/offertory/pastoral/pastoral-projection.js';
+import {
+  normalizeOffertoryParishListPayload,
+  normalizeOffertoryTravelPayload
+} from '../public/offertory/parish-projection.js';
+import {normalizeLegacyCartQuoteRequest} from '../public/cart-quote-projection.js';
+import {normalizeServerCartRequest} from '../public/server-cart-projection.js';
 
 const JSON_TYPE = 'application/json; charset=utf-8';
 const MAX_PUBLIC_BODY = 64 * 1024;
+const MAX_SERVER_CART_RESPONSE_BODY = 256 * 1024;
 const MAX_DISTRIBUTION_BODY = 256 * 1024;
 const MAX_DISTRIBUTION_OUTPUT = 512 * 1024;
 const MAX_SEO_DETAIL_BODY = 256 * 1024;
 const MAX_SEO_TEMPLATE_BODY = 128 * 1024;
 const MAX_SEO_OUTPUT_BODY = 160 * 1024;
+const MAX_CATALOG_TEMPLATE_BODY = 192 * 1024;
+const MAX_CATALOG_OUTPUT_BODY = 384 * 1024;
 const MAX_DISTRIBUTION_PAGES = 5;
 const DISTRIBUTION_PAGE_SIZE = 48;
 const MAX_DISTRIBUTION_ITEMS = MAX_DISTRIBUTION_PAGES * DISTRIBUTION_PAGE_SIZE;
 const STRICT_TRANSPORT_SECURITY = 'max-age=31536000; includeSubDomains';
 const HTML_ASSET_CSP = "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'";
+const PUBLIC_NOT_FOUND_HTML = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="The requested Nyah's Ark page could not be found.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Page not found | Nyah's Ark</title>
+  <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
+</head>
+<body data-page="not-found">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="topline">Two storefronts · one shared home</div>
+  <header class="header">
+    <nav class="wrap nav" aria-label="Main navigation">
+      <a class="wordmark" href="/" aria-label="Nyah's Ark home"><span class="brand-name">Nyah’s Ark</span></a>
+      <div class="navlinks">
+        <a href="/">Home</a>
+        <a href="/catholic">Catholic/Christian</a>
+        <a href="/jewish">Hebrew/Jewish</a>
+      </div>
+    </nav>
+  </header>
+  <main id="main" class="wrap prose" aria-labelledby="not-found-title">
+    <p class="eyebrow">404 · Page not found</p>
+    <h1 id="not-found-title">That page is not here.</h1>
+    <p>Choose either storefront or return to the shared home page. Your choice is navigation, not an identity.</p>
+    <nav class="actions" aria-label="Storefront choices">
+      <a class="button" data-storefront-choice="catholic-christian" data-min-target="44" href="/catholic">Catholic/Christian</a>
+      <a class="button light" data-storefront-choice="hebrew-jewish" data-min-target="44" href="/jewish">Hebrew/Jewish</a>
+      <a class="button light" data-min-target="44" href="/">Return home</a>
+    </nav>
+  </main>
+  <footer class="footer">
+    <div class="wrap">
+      <span>&copy; 2026 <span class="brand-name">Nyah’s Ark</span>. nyahsark.com</span>
+      <div><a href="/">Home</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Site terms</a></div>
+    </div>
+  </footer>
+</body>
+</html>`;
 const PUBLIC_CANONICAL_ORIGIN = 'https://nyahsark.com';
 const CATALOG_QUERY_LIMIT = 2 * 1024;
+const PUBLIC_SERVICE_QUERY_LIMIT = 2 * 1024;
+const PUBLIC_SERVICE_MAX_BODY = 8 * 1024;
+const MAX_ROOT_ASSET_BODY = 128 * 1024;
+const MAX_LIST_SHELL_BODY = 8 * 1024;
+const MAX_OPPORTUNITY_BODY = 256 * 1024;
+const MAX_OFFERTORY_STATEMENT_BODY = 256 * 1024;
+const MAX_OFFERTORY_GIVING_BODY = 16 * 1024;
+const MAX_OFFERTORY_FUNDS_BODY = 64 * 1024;
+const MAX_OFFERTORY_SCHEDULE_BODY = 64 * 1024;
+const MAX_OFFERTORY_POSTS_BODY = 256 * 1024;
+const MAX_OFFERTORY_RESOURCES_BODY = 256 * 1024;
+const MAX_OFFERTORY_PASTORAL_BODY = 16 * 1024;
+const MAX_OFFERTORY_PARISH_BODY = 128 * 1024;
 const MAX_MEDIA_PATH_SEGMENT = 160 * 3;
 const OPAQUE_MEDIA_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/;
+const PUBLIC_SERVICE_SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const OFFERTORY_DONOR_REFERENCE = /^NA-DON-[0-9a-f]{24}$/;
 const CATALOG_SORTS = new Set(['store', 'price_asc', 'price_desc']);
 const CATALOG_AVAILABILITY = new Set(['all', 'in_stock', 'sold_out', 'display_only']);
 const PUBLIC_ARTWORK_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -24,13 +107,20 @@ const SEO_ROOT_START = '<!--NYAHSARK_SEO_ROOT_START-->';
 const SEO_ROOT_END = '<!--NYAHSARK_SEO_ROOT_END-->';
 const SEO_HEAD_START = '<!--NYAHSARK_SEO_HEAD_START-->';
 const SEO_HEAD_END = '<!--NYAHSARK_SEO_HEAD_END-->';
+const DETAIL_BODY_START = '<!--NYAHSARK_DETAIL_BODY_START-->';
+const DETAIL_BODY_END = '<!--NYAHSARK_DETAIL_BODY_END-->';
+const CATALOG_BODY_START = '<!--NYAHSARK_CATALOG_BODY_START-->';
+const CATALOG_BODY_END = '<!--NYAHSARK_CATALOG_BODY_END-->';
 const DETAIL_ROUTES = Object.freeze({
-  '/catholic/artwork': Object.freeze({slug: 'catholic-christian', templatePath: '/catholic/artwork.html'}),
-  '/catholic/artwork.html': Object.freeze({slug: 'catholic-christian', templatePath: '/catholic/artwork.html'}),
-  '/jewish/artwork': Object.freeze({slug: 'hebrew-jewish', templatePath: '/jewish/artwork.html'}),
-  '/jewish/artwork.html': Object.freeze({slug: 'hebrew-jewish', templatePath: '/jewish/artwork.html'}),
-  '/artwork': Object.freeze({slug: 'catholic-christian', templatePath: '/artwork.html', legacy: true}),
-  '/artwork.html': Object.freeze({slug: 'catholic-christian', templatePath: '/artwork.html', legacy: true})
+  // Static Assets uses auto-trailing-slash HTML handling. Its binding redirects
+  // explicit .html requests, so server rendering must fetch the canonical
+  // extensionless asset path directly and never follow a redirect.
+  '/catholic/artwork': Object.freeze({slug: 'catholic-christian', templatePath: '/catholic/artwork'}),
+  '/catholic/artwork.html': Object.freeze({slug: 'catholic-christian', templatePath: '/catholic/artwork'}),
+  '/jewish/artwork': Object.freeze({slug: 'hebrew-jewish', templatePath: '/jewish/artwork'}),
+  '/jewish/artwork.html': Object.freeze({slug: 'hebrew-jewish', templatePath: '/jewish/artwork'}),
+  '/artwork': Object.freeze({slug: 'catholic-christian', templatePath: '/artwork', legacy: true}),
+  '/artwork.html': Object.freeze({slug: 'catholic-christian', templatePath: '/artwork', legacy: true})
 });
 const DISTRIBUTION_ROUTES = Object.freeze({
   '/catholic/feed.json': Object.freeze({kind: 'feed', slug: 'catholic-christian'}),
@@ -43,6 +133,62 @@ const DISTRIBUTION_LABELS = Object.freeze({
   'catholic-christian': 'Catholic/Christian',
   'hebrew-jewish': 'Hebrew/Jewish'
 });
+const PUBLIC_SERVICE_ROUTES = Object.freeze({
+  'GET /api/storefronts/catholic-christian/list-shell': Object.freeze({
+    queryKeys: Object.freeze([]),
+    expectedScope: 'CATHOLIC_CHRISTIAN',
+    contract: 'list-shell'
+  }),
+  'GET /api/storefronts/hebrew-jewish/list-shell': Object.freeze({
+    queryKeys: Object.freeze([]),
+    expectedScope: 'HEBREW_JEWISH',
+    contract: 'list-shell'
+  }),
+  'GET /api/myworks/opportunities': Object.freeze({
+    queryKeys: Object.freeze(['work_category', 'limit']),
+    contract: 'opportunity-list'
+  }),
+  'GET /api/offertory/parishes': Object.freeze({
+    queryKeys: Object.freeze(['q', 'country']),
+    contract: 'offertory-parish-list'
+  }),
+  'GET /api/offertory/travel': Object.freeze({
+    queryKeys: Object.freeze(['country', 'q']),
+    requiredQueryKeys: Object.freeze(['country']),
+    contract: 'offertory-travel'
+  }),
+  'GET /api/offertory/resources': Object.freeze({
+    queryKeys: Object.freeze(['category']),
+    contract: 'offertory-resources'
+  }),
+  'POST /api/offertory/pastoral-requests': Object.freeze({
+    queryKeys: Object.freeze([]),
+    maximumBody: PUBLIC_SERVICE_MAX_BODY,
+    contract: 'offertory-pastoral-intake'
+  }),
+  'POST /api/offertory/donation-intents': Object.freeze({
+    queryKeys: Object.freeze([]),
+    maximumBody: PUBLIC_SERVICE_MAX_BODY,
+    contract: 'offertory-intent'
+  }),
+  'GET /api/orders/tracking': Object.freeze({
+    queryKeys: Object.freeze(['order_ref', 'tracking_reference']),
+    expectedScope: CATHOLIC_PUBLIC_SCOPE,
+    contract: 'shipment-status'
+  }),
+  'POST /api/orders/tracking': Object.freeze({
+    queryKeys: Object.freeze([]),
+    maximumBody: 4 * 1024,
+    expectedScope: CATHOLIC_PUBLIC_SCOPE,
+    contract: 'shipment-status'
+  }),
+  'POST /api/orders/support-cases': Object.freeze({
+    queryKeys: Object.freeze([]),
+    maximumBody: 4 * 1024,
+    expectedScope: CATHOLIC_PUBLIC_SCOPE,
+    contract: 'support-intake'
+  })
+});
 
 const json = (value, status = 200, extraHeaders = {}) => new Response(JSON.stringify(value), {
   status,
@@ -50,10 +196,142 @@ const json = (value, status = 200, extraHeaders = {}) => new Response(JSON.strin
     'Content-Type': JSON_TYPE,
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
     'Strict-Transport-Security': STRICT_TRANSPORT_SECURITY,
     ...extraHeaders
   }
 });
+
+function bodyBoundaryError(code, message) {
+  return Object.assign(new Error(message), {code});
+}
+
+async function cancelBody(body, reason) {
+  try { await body?.cancel?.(reason); }
+  catch { /* cancellation is best-effort after the response is already rejected */ }
+}
+
+function declaredBodyExceedsLimit(value, maximumBytes) {
+  if (!/^\d+$/.test(value)) return null;
+  const canonical = value.replace(/^0+(?=\d)/, '');
+  const maximum = String(maximumBytes);
+  return canonical.length > maximum.length
+    || (canonical.length === maximum.length && canonical > maximum);
+}
+
+/**
+ * Read a Fetch request/response body without ever buffering beyond its contract.
+ * A body without a byte stream is rejected rather than falling back to whole-body
+ * helpers, which would make the size check happen after allocation.
+ */
+export async function boundedWorkerBodyBytes(source, maximumBytes, {allowEmpty = false} = {}) {
+  if (!Number.isSafeInteger(maximumBytes) || maximumBytes < 1) {
+    throw new TypeError('maximumBytes must be a positive safe integer');
+  }
+  const body = source?.body;
+  const declared = source?.headers?.get?.('content-length');
+  if (declared != null) {
+    const exceeds = declaredBodyExceedsLimit(declared, maximumBytes);
+    if (exceeds == null) {
+      const error = bodyBoundaryError('BODY_INVALID', 'Body length is invalid');
+      await cancelBody(body, error);
+      throw error;
+    }
+    if (exceeds) {
+      const error = bodyBoundaryError('BODY_TOO_LARGE', 'Body is too large');
+      await cancelBody(body, error);
+      throw error;
+    }
+  }
+  if (!body || typeof body.getReader !== 'function') {
+    const error = bodyBoundaryError('BODY_INVALID', 'Body byte stream is unavailable');
+    await cancelBody(body, error);
+    throw error;
+  }
+
+  let reader;
+  try { reader = body.getReader(); }
+  catch {
+    throw bodyBoundaryError('BODY_INVALID', 'Body byte stream is unavailable');
+  }
+  const chunks = [];
+  let total = 0;
+  let terminalError = null;
+  try {
+    while (true) {
+      let result;
+      try { result = await reader.read(); }
+      catch { throw bodyBoundaryError('BODY_INVALID', 'Body stream failed'); }
+      if (!result || typeof result.done !== 'boolean') {
+        throw bodyBoundaryError('BODY_INVALID', 'Body stream is invalid');
+      }
+      if (result.done) break;
+      if (!(result.value instanceof Uint8Array)) {
+        throw bodyBoundaryError('BODY_INVALID', 'Body stream is not a byte stream');
+      }
+      if (!result.value.byteLength) continue;
+      if (result.value.byteLength > maximumBytes - total) {
+        throw bodyBoundaryError('BODY_TOO_LARGE', 'Body is too large');
+      }
+      total += result.value.byteLength;
+      chunks.push(result.value);
+    }
+    if (!total && !allowEmpty) throw bodyBoundaryError('BODY_EMPTY', 'Body is empty');
+  } catch (error) {
+    terminalError = error?.code ? error : bodyBoundaryError('BODY_INVALID', 'Body stream failed');
+    try { await reader.cancel(terminalError); }
+    catch { /* the stream may already have failed or closed */ }
+  } finally {
+    try { reader.releaseLock(); }
+    catch { /* the stream may already have released its lock */ }
+  }
+  if (terminalError) throw terminalError;
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+export async function boundedWorkerBodyText(source, maximumBytes, options) {
+  const bytes = await boundedWorkerBodyBytes(source, maximumBytes, options);
+  try { return new TextDecoder('utf-8', {fatal: true}).decode(bytes); }
+  catch { throw bodyBoundaryError('BODY_INVALID', 'Body is not valid UTF-8'); }
+}
+
+function publicHealthResponse(request, env) {
+  const url = new URL(request.url);
+  if (url.pathname !== '/health') return null;
+  if (request.url.includes('?') || request.url.includes('#') || !['GET', 'HEAD'].includes(request.method)) {
+    return json({error: 'Not found'}, 404);
+  }
+  let canonicalOrigin;
+  try { canonicalOrigin = exactHttpsOrigin(env?.GALLERY_ORIGIN); }
+  catch { return json({error: 'Not found'}, 404); }
+  if (url.origin !== canonicalOrigin) return json({error: 'Not found'}, 404);
+
+  const body = JSON.stringify({
+    ok: true,
+    service: 'nyahsark-public',
+    catalog_mode: staticCatalogFallbackEnabled(env)
+      ? STATIC_CATALOG_FALLBACK_MODE
+      : 'authoritative'
+  });
+  return new Response(request.method === 'HEAD' ? null : body, {
+    status: 200,
+    headers: {
+      'Content-Type': JSON_TYPE,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Strict-Transport-Security': STRICT_TRANSPORT_SECURITY,
+      'X-Robots-Tag': 'noindex, nofollow'
+    }
+  });
+}
 
 function exactHttpsOrigin(value) {
   const url = new URL(value);
@@ -77,6 +355,76 @@ function canonicalMediaPath(slug, segment, role) {
   if (!assetId) return null;
   const scopePath = slug ? `${slug}/` : '';
   return `/catalog-media/${scopePath}${encodeURIComponent(assetId)}/${role}`;
+}
+
+function canonicalPublicServiceSegment(segment, grammar) {
+  if (typeof segment !== 'string' || !segment.length || segment.length > MAX_MEDIA_PATH_SEGMENT) return null;
+  let decoded;
+  try { decoded = decodeURIComponent(segment); }
+  catch { return null; }
+  if (decoded.includes('%') || !grammar.test(decoded)) return null;
+  return encodeURIComponent(decoded);
+}
+
+function publicServiceRoute(pathname, method) {
+  const fixed = PUBLIC_SERVICE_ROUTES[`${method} ${pathname}`];
+  if (fixed) return {kind: 'public-service', ...fixed};
+
+  const offertoryParish = /^\/api\/offertory\/parishes\/([^/]+)\/(posts|schedule|funds)$/.exec(pathname);
+  if (method === 'GET' && offertoryParish) {
+    const slug = canonicalPublicServiceSegment(offertoryParish[1], PUBLIC_SERVICE_SLUG);
+    if (!slug) return null;
+    const resource = offertoryParish[2];
+    return {
+      kind: 'public-service',
+      upstreamPath: `/api/offertory/parishes/${slug}/${resource}`,
+      queryKeys: resource === 'posts' ? ['from'] : [],
+      ...(resource === 'posts' ? {
+        contract: 'offertory-posts',
+        expectedParishSlug: decodeURIComponent(slug)
+      } : resource === 'funds' ? {
+        contract: 'offertory-funds',
+        expectedParishSlug: decodeURIComponent(slug)
+      } : resource === 'schedule' ? {
+        contract: 'offertory-schedule',
+        expectedParishSlug: decodeURIComponent(slug)
+      } : {})
+    };
+  }
+
+  const offertoryReference = /^\/api\/offertory\/(confirmations|statements)\/([^/]+)$/.exec(pathname);
+  if (method === 'GET' && offertoryReference) {
+    const statement = offertoryReference[1] === 'statements';
+    const reference = canonicalPublicServiceSegment(offertoryReference[2], OFFERTORY_DONOR_REFERENCE);
+    if (!reference) return null;
+    return {
+      kind: 'public-service',
+      upstreamPath: `/api/offertory/${offertoryReference[1]}/${reference}`,
+      queryKeys: statement ? ['year'] : [],
+      ...(statement ? {
+        requiredQueryKeys: ['year'],
+        contract: 'offertory-statement',
+        expectedReference: decodeURIComponent(reference)
+      } : {
+        contract: 'offertory-confirmation',
+        expectedReference: decodeURIComponent(reference)
+      })
+    };
+  }
+
+  const myWorksOpportunity = /^\/api\/myworks\/opportunities\/([^/]+)$/.exec(pathname);
+  if (method === 'GET' && myWorksOpportunity) {
+    const slug = canonicalPublicServiceSegment(myWorksOpportunity[1], PUBLIC_SERVICE_SLUG);
+    if (!slug) return null;
+    return {
+      kind: 'public-service',
+      upstreamPath: `/api/myworks/opportunities/${slug}`,
+      queryKeys: [],
+      contract: 'opportunity-detail',
+      expectedSlug: slug
+    };
+  }
+  return null;
 }
 
 function publicRoute(pathname, method) {
@@ -114,9 +462,20 @@ function publicRoute(pathname, method) {
       return {kind: 'media', expectedScope: scope.storefront_key, legacy: false, upstreamPath};
     }
   }
-  if (method === 'POST' && pathname === '/api/cart/quote') return {kind: 'quote'};
-  if (method === 'POST' && pathname === '/api/checkout') return {kind: 'checkout'};
-  if (method === 'POST' && pathname === '/api/artisans/applications') return {kind: 'artisan-application'};
+  if (method === 'POST' && pathname === '/api/cart/quote') {
+    return {kind: 'quote', contract: 'legacy-cart-quote', maximumBody: 32 * 1024};
+  }
+  if (method === 'POST' && pathname === '/api/checkout') {
+    return {kind: 'checkout', expectedScope: CATHOLIC_PUBLIC_SCOPE, maximumBody: 8 * 1024};
+  }
+  if (method === 'POST' && pathname === '/api/checkout/status') {
+    return {kind: 'checkout-status', expectedScope: CATHOLIC_PUBLIC_SCOPE, maximumBody: 8 * 1024};
+  }
+  if (method === 'POST' && pathname === '/api/artisans/applications') {
+    return {kind: 'artisan-application', contract: 'artisan-intake', maximumBody: 16 * 1024};
+  }
+  const publicService = publicServiceRoute(pathname, method);
+  if (publicService) return publicService;
   if (pathname.startsWith('/api/app/')) {
     const memberMethods = {
       '/api/app/session': ['GET', 'POST', 'DELETE'],
@@ -134,12 +493,38 @@ function publicRoute(pathname, method) {
       '/api/app/catalog/item': ['GET'],
       '/api/app/checkouts': ['GET'],
       '/api/app/checkout': ['GET', 'POST'],
+      '/api/app/orders/item': ['GET'],
+      '/api/app/orders/return-reviews': ['POST'],
+      '/api/app/orders/operation': ['GET'],
+      '/api/app/offertory/saved-parishes': ['GET', 'POST'],
+      '/api/app/offertory/saved-parish': ['GET'],
+      '/api/app/offertory/saved-parishes/remove': ['POST'],
+      '/api/app/offertory/home-parish': ['GET', 'POST'],
+      '/api/app/offertory/home-parish/clear': ['POST'],
+      '/api/app/offertory/pastoral-requests': ['GET', 'POST'],
+      '/api/app/offertory/pastoral-request': ['GET'],
+      '/api/app/offertory/pastoral-request/cancel': ['POST'],
+      '/api/app/offertory/privacy-preferences': ['GET', 'POST'],
+      '/api/app/offertory/privacy-preferences/revoke': ['POST'],
+      '/api/app/rosary/account': ['GET'],
+      '/api/app/rosary/prayer-sessions': ['GET', 'POST'],
+      '/api/app/rosary/prayer-session': ['GET'],
+      '/api/app/parish-assistance/categories': ['GET'],
+      '/api/app/parish-assistance/requests': ['GET', 'POST'],
+      '/api/app/parish-assistance/request': ['GET'],
+      '/api/app/parish-assistance/request/status-events': ['GET'],
+      '/api/app/parish-assistance/request/cancel': ['POST'],
       '/api/app/family': ['GET'],
       '/api/app/family/invitations': ['GET', 'POST'],
       '/api/app/family/invitations/accept': ['POST'],
       '/api/app/family/invitations/decline': ['POST'],
       '/api/app/family/tree': ['GET'],
       '/api/app/family/calendar': ['GET', 'POST'],
+      '/api/app/family/households': ['GET'],
+      '/api/app/family/household': ['GET'],
+      '/api/app/family/household/calendar': ['GET', 'POST'],
+      '/api/app/family/household/members': ['GET'],
+      '/api/app/family/household/memories': ['GET', 'POST'],
       '/api/app/family/invitation': ['GET'],
       '/api/app/family/person': ['GET'],
       '/api/app/family/event': ['GET'],
@@ -174,6 +559,20 @@ function publicRoute(pathname, method) {
       '/api/app/family/ballot': ['GET'],
       '/api/app/family/ballots/votes': ['POST'],
       '/api/app/family/ballots/vote': ['GET'],
+      '/api/app/myworks/profile': ['GET', 'POST'],
+      '/api/app/myworks/profile/detail': ['GET'],
+      '/api/app/myworks/requests': ['GET', 'POST'],
+      '/api/app/myworks/request': ['GET'],
+      '/api/app/myworks/request/cancel': ['POST'],
+      '/api/app/myworks/intentions': ['GET', 'POST'],
+      '/api/app/myworks/intention': ['GET'],
+      '/api/app/myworks/churches': ['GET'],
+      '/api/app/myworks/church': ['GET'],
+      '/api/app/myworks/opportunities': ['GET'],
+      '/api/app/myworks/opportunity': ['GET'],
+      '/api/app/myworks/volunteer-signups': ['GET', 'POST'],
+      '/api/app/myworks/volunteer-signup': ['GET'],
+      '/api/app/myworks/volunteer-signup/cancel': ['POST'],
       '/api/app/artisan/workspace': ['GET'],
       '/api/app/artisan/assignments': ['GET'],
       '/api/app/artisan/assignments/respond': ['POST'],
@@ -643,12 +1042,92 @@ function publicRoute(pathname, method) {
       '/api/app/vault/ip/record': ['GET'],
       '/api/app/vault/project': ['GET']
     };
-    return memberMethods[pathname]?.includes(method) ? {kind: 'member-app'} : null;
+    if (!memberMethods[pathname]?.includes(method)) return null;
+    return {
+      kind: 'member-app',
+      ...(pathname === '/api/app/ocia/plans/clear' && method === 'POST'
+        ? {maximumBody: 512, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/contractor/applications' && method === 'POST'
+          ? {maximumBody: 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/contractor/storefronts' && method === 'POST'
+          ? {maximumBody: 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/contractor/listings' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/contractor/customizations' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/contractor/availabilities' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/marketplace/listings' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/marketplace/interest' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/safeguarding/reports' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/accessibility/requests' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/sacramental-records/requests' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/verified/reviews' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/cyber-coach/checks' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/support-toolkit/requests' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/volunteer/applications' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/fact-checker/claims' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/fact-checker/reviews' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/ethics/projects' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/ethics/comparisons' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/healthcare-ethics/projects' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/ecumenical-research/projects' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/ai-literacy/attempts' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/formation-journal/seal' && method === 'POST'
+          ? {maximumBody: 512, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/formation-journal/progress' && method === 'POST'
+          ? {maximumBody: 512, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/formation-journal/status' && method === 'POST'
+          ? {maximumBody: 512, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/formation-journal/checkins' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/formation-journal/reading' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/cart/lines' && method === 'POST'
+          ? {maximumBody: 256, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/cart/lines/quantity' && method === 'POST'
+          ? {maximumBody: 256, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/cart/lines/remove' && method === 'POST'
+          ? {maximumBody: 256, expectedScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/checkout' && method === 'POST'
+          ? {maximumBody: 256, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/return-reviews' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : {}),
+      ...((pathname.startsWith('/api/app/parish-assistance/')
+        || pathname.startsWith('/api/app/myworks/')
+        || pathname.startsWith('/api/app/offertory/pastoral-')
+        || pathname.startsWith('/api/app/offertory/privacy-')
+        || pathname === '/api/app/rosary/prayer-sessions'
+        || pathname === '/api/app/family/household/calendar'
+        || pathname === '/api/app/family/household/memories') && method === 'POST'
+        ? {maximumBody: 8 * 1024}
+        : {})
+    };
   }
   const cartOpen = /^\/api\/storefronts\/([a-z0-9-]+)\/cart$/.exec(pathname);
   if (method === 'POST' && cartOpen) {
     const scope = publicCatalogScope(cartOpen[1]);
-    return scope ? {kind: 'cart', expectedScope: scope.storefront_key, legacy: false} : null;
+    return scope ? {
+      kind: 'cart', contract: 'server-cart', cartAction: 'open', maximumBody: 8 * 1024,
+      expectedScope: scope.storefront_key, legacy: false
+    } : null;
   }
   const cartRead = /^\/api\/storefronts\/([a-z0-9-]+)\/cart\/([A-Za-z0-9][A-Za-z0-9._:-]{7,79})$/.exec(pathname);
   if (method === 'GET' && cartRead) {
@@ -658,17 +1137,26 @@ function publicRoute(pathname, method) {
   const cartLines = /^\/api\/storefronts\/([a-z0-9-]+)\/cart\/([A-Za-z0-9][A-Za-z0-9._:-]{7,79})\/lines$/.exec(pathname);
   if (method === 'POST' && cartLines) {
     const scope = publicCatalogScope(cartLines[1]);
-    return scope ? {kind: 'cart', expectedScope: scope.storefront_key, legacy: false} : null;
+    return scope ? {
+      kind: 'cart', contract: 'server-cart', cartAction: 'add', maximumBody: 16 * 1024,
+      expectedScope: scope.storefront_key, legacy: false
+    } : null;
   }
   const cartLineAction = /^\/api\/storefronts\/([a-z0-9-]+)\/cart\/([A-Za-z0-9][A-Za-z0-9._:-]{7,79})\/lines\/([A-Za-z0-9][A-Za-z0-9._:-]{7,79})\/(quantity|remove)$/.exec(pathname);
   if (method === 'POST' && cartLineAction) {
     const scope = publicCatalogScope(cartLineAction[1]);
-    return scope ? {kind: 'cart', expectedScope: scope.storefront_key, legacy: false} : null;
+    return scope ? {
+      kind: 'cart', contract: 'server-cart', cartAction: cartLineAction[4], maximumBody: 8 * 1024,
+      expectedScope: scope.storefront_key, legacy: false
+    } : null;
   }
   const cartQuote = /^\/api\/storefronts\/([a-z0-9-]+)\/cart\/([A-Za-z0-9][A-Za-z0-9._:-]{7,79})\/quote$/.exec(pathname);
   if (method === 'POST' && cartQuote) {
     const scope = publicCatalogScope(cartQuote[1]);
-    return scope ? {kind: 'cart', expectedScope: scope.storefront_key, legacy: false} : null;
+    return scope ? {
+      kind: 'cart', contract: 'server-cart', cartAction: 'quote', maximumBody: 16 * 1024,
+      expectedScope: scope.storefront_key, legacy: false
+    } : null;
   }
   return null;
 }
@@ -735,6 +1223,15 @@ function noindexDetailResponse(route, status, method) {
   return new Response(method === 'HEAD' ? null : body, {status, headers: seoDetailHeaders(route.scope.storefront_key)});
 }
 
+function shouldUseStaticCatalogFallback(response, expectedScope) {
+  if (!response || expectedScope !== CATHOLIC_PUBLIC_SCOPE) return false;
+  if (response.status >= 500) return true;
+  // The legacy admin Worker predates scoped catalog routes and returns a bare
+  // 404 for the route itself. A current scoped route always owns its 404 by
+  // attaching X-Storefront-Scope, so missing artwork remains authoritative.
+  return response.status === 404 && !response.headers.get('X-Storefront-Scope');
+}
+
 function exactSeoItem(payload, route, requestedId, publicOrigin) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
   const raw = payload.item || payload.artwork || payload.product || payload;
@@ -757,7 +1254,15 @@ function exactSeoItem(payload, route, requestedId, publicOrigin) {
   const primaries = photos.filter(photo => photo && typeof photo === 'object' && (photo.is_main === true || photo.main === true));
   if (primaries.length > 1) return null;
   const image = primaries.length === 1 ? safeDistributionMedia(primaries[0].url, route.scope, publicOrigin) : '';
-  return {title, description, locale, direction, canonical: canonical.href, image};
+  return {
+    title,
+    description,
+    locale,
+    direction,
+    canonical: canonical.href,
+    image,
+    displayOnly: payload.degraded_mode === 'display_only_static_baseline'
+  };
 }
 
 function seoHead(item) {
@@ -770,14 +1275,27 @@ function seoHead(item) {
   return `<meta name="robots" content="index,follow"><title>${htmlText(item.title)} | Nyah&#39;s Ark</title><link id="canonical-url" rel="canonical" href="${htmlText(item.canonical)}"><meta property="og:type" content="product"><meta property="og:title" content="${htmlText(item.title)}"><meta property="og:url" content="${htmlText(item.canonical)}"><meta property="og:locale" content="${htmlText(item.locale)}">${description}${image}<meta name="twitter:card" content="${item.image ? 'summary_large_image' : 'summary'}"><meta name="twitter:title" content="${htmlText(item.title)}">`;
 }
 
+function seoDetailBody(item) {
+  const contentAttributes = ` lang="${htmlText(item.locale)}" dir="${item.direction}"`;
+  const notice = item.displayOnly
+    ? '<p id="catalog-mode-notice" class="catalog-mode-notice" data-catalog-mode-notice="display-only">Display-only artwork. Prices, cart, ordering, and checkout remain unavailable until verified sale-ready information is returned.</p>'
+    : '';
+  const media = item.image
+    ? `<img class="item-primary-image" src="${htmlText(item.image)}" alt="${htmlText(item.title)}">`
+    : '<p class="item-fact" dir="ltr">Photographs are not yet available for this artwork.</p>';
+  const description = item.description
+    ? `<p${contentAttributes}>${htmlText(item.description)}</p>`
+    : '<p dir="ltr">A public description has not been published for this artwork.</p>';
+  return `<h1 id="item-heading"${contentAttributes}>${htmlText(item.title)}</h1>${notice}<p id="item-status" class="catalog-status" role="status" aria-live="polite" dir="ltr">Artwork details loaded.</p><article id="item-detail" data-server-rendered="true"><div class="item-layout"><div class="item-media">${media}</div><div class="item-copy"${contentAttributes}>${description}</div></div></article>`;
+}
+
 async function boundedSeoJson(response, expectedScope) {
   if (!response || response.status !== 200 || response.headers.get('X-Storefront-Scope') !== expectedScope
     || response.headers.get('location')) throw new Error('Unexpected catalog response');
-  const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_SEO_DETAIL_BODY) throw new Error('Catalog response is too large');
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (!bytes.length || bytes.length > MAX_SEO_DETAIL_BODY) throw new Error('Catalog response is invalid');
-  try { return JSON.parse(new TextDecoder().decode(bytes)); }
+  let text;
+  try { text = await boundedWorkerBodyText(response, MAX_SEO_DETAIL_BODY); }
+  catch { throw new Error('Catalog response is invalid'); }
+  try { return JSON.parse(text); }
   catch { throw new Error('Catalog response is invalid'); }
 }
 
@@ -788,15 +1306,21 @@ async function storefrontSeoDetailResponse(request, env, baseRoute, origin) {
   if (url.hash || url.search.length > CATALOG_QUERY_LIMIT || [...url.searchParams.keys()].some(key => key !== 'id')
     || url.searchParams.getAll('id').length !== 1) return noindexDetailResponse(route, 404, request.method);
   const requestedId = url.searchParams.get('id') || '';
-  if (!PUBLIC_ARTWORK_ID.test(requestedId) || !env?.PUBLISHED_CATALOG?.fetch || !env?.ASSETS?.fetch) {
+  if (!PUBLIC_ARTWORK_ID.test(requestedId) || !env?.ASSETS?.fetch) {
     return noindexDetailResponse(route, PUBLIC_ARTWORK_ID.test(requestedId) ? 503 : 404, request.method);
   }
-  let upstream;
-  try {
-    const target = new URL(`/api/storefronts/${route.slug}/catalog/${encodeURIComponent(requestedId)}`, origin);
-    upstream = await env.PUBLISHED_CATALOG.fetch(new Request(target, {method: 'GET', headers: {Accept: 'application/json'}, redirect: 'error'}));
-  } catch {
-    return noindexDetailResponse(route, 503, request.method);
+  const target = new URL(`/api/storefronts/${route.slug}/catalog/${encodeURIComponent(requestedId)}`, origin);
+  let upstream = staticCatalogFallbackResponse(target, env, route.scope.storefront_key);
+  if (!upstream) {
+    if (!env?.PUBLISHED_CATALOG?.fetch) return noindexDetailResponse(route, 503, request.method);
+    try {
+      upstream = await env.PUBLISHED_CATALOG.fetch(new Request(target, {method: 'GET', headers: {Accept: 'application/json'}, redirect: 'manual'}));
+    } catch {
+      return noindexDetailResponse(route, 503, request.method);
+    }
+  }
+  if (shouldUseStaticCatalogFallback(upstream, route.scope.storefront_key)) {
+    upstream = staticCatalogFallbackResponse(target, env, route.scope.storefront_key) || upstream;
   }
   if (upstream.status === 404) return noindexDetailResponse(route, 404, request.method);
   let payload;
@@ -807,17 +1331,17 @@ async function storefrontSeoDetailResponse(request, env, baseRoute, origin) {
   let asset;
   try {
     const assetUrl = new URL(route.templatePath, url.origin);
-    asset = await env.ASSETS.fetch(new Request(assetUrl, {method: 'GET', headers: {Accept: 'text/html'}, redirect: 'error'}));
+    asset = await env.ASSETS.fetch(new Request(assetUrl, {method: 'GET', headers: {Accept: 'text/html'}, redirect: 'manual'}));
   } catch {
     return noindexDetailResponse(route, 503, request.method);
   }
   if (!asset || asset.status !== 200 || asset.headers.get('location')) return noindexDetailResponse(route, 503, request.method);
-  const declared = Number(asset.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_SEO_TEMPLATE_BODY) return noindexDetailResponse(route, 503, request.method);
-  const template = await asset.text();
-  if (!template || new TextEncoder().encode(template).byteLength > MAX_SEO_TEMPLATE_BODY) return noindexDetailResponse(route, 503, request.method);
+  let template;
+  try { template = await boundedWorkerBodyText(asset, MAX_SEO_TEMPLATE_BODY); }
+  catch { return noindexDetailResponse(route, 503, request.method); }
   const rooted = exactMarkerReplacement(template, SEO_ROOT_START, SEO_ROOT_END, `<html lang="${htmlText(item.locale)}" dir="${item.direction}">`);
-  const rendered = rooted == null ? null : exactMarkerReplacement(rooted, SEO_HEAD_START, SEO_HEAD_END, seoHead(item));
+  const headed = rooted == null ? null : exactMarkerReplacement(rooted, SEO_HEAD_START, SEO_HEAD_END, seoHead(item));
+  const rendered = headed == null ? null : exactMarkerReplacement(headed, DETAIL_BODY_START, DETAIL_BODY_END, seoDetailBody(item));
   if (rendered == null || new TextEncoder().encode(rendered).byteLength > MAX_SEO_OUTPUT_BODY) {
     return noindexDetailResponse(route, 503, request.method);
   }
@@ -889,12 +1413,11 @@ async function boundedCatalogPayload(response, expectedScope) {
   if (response.status !== 200 || response.headers.get('X-Storefront-Scope') !== expectedScope) {
     throw new Error('Unexpected catalog response');
   }
-  const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_DISTRIBUTION_BODY) throw new Error('Catalog response is too large');
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (!bytes.length || bytes.length > MAX_DISTRIBUTION_BODY) throw new Error('Catalog response is invalid');
+  let text;
+  try { text = await boundedWorkerBodyText(response, MAX_DISTRIBUTION_BODY); }
+  catch { throw new Error('Catalog response is invalid'); }
   let payload;
-  try { payload = JSON.parse(new TextDecoder().decode(bytes)); }
+  try { payload = JSON.parse(text); }
   catch { throw new Error('Catalog response is invalid'); }
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.items)) {
     throw new Error('Catalog response is invalid');
@@ -915,9 +1438,16 @@ async function distributionItems(env, origin, scope, publicOrigin) {
     const request = new Request(target, {
       method: 'GET',
       headers: {Accept: 'application/json'},
-      redirect: 'error'
+      redirect: 'manual'
     });
-    const response = await env.PUBLISHED_CATALOG.fetch(request);
+    let response = staticCatalogFallbackResponse(target, env, scope.storefront_key);
+    if (!response) {
+      if (!env?.PUBLISHED_CATALOG?.fetch) throw new Error('Catalog service binding is unavailable');
+      response = await env.PUBLISHED_CATALOG.fetch(request);
+    }
+    if (shouldUseStaticCatalogFallback(response, scope.storefront_key)) {
+      response = staticCatalogFallbackResponse(target, env, scope.storefront_key) || response;
+    }
     if (response.status >= 300 && response.status < 400) throw new Error('Unexpected catalog redirect');
     const payload = await boundedCatalogPayload(response, scope.storefront_key);
     if (typeof payload.order_version !== 'number' || !Number.isSafeInteger(payload.order_version) || payload.order_version < 0) {
@@ -1017,11 +1547,187 @@ function sanitizedStorefrontQuery(params) {
   return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
 }
 
-function sanitizedMemberAppSearch(url) {
-  if (!url.search) return '';
+function sanitizedMyWorksMemberSearch(pathname, params) {
+  if (!pathname.startsWith('/api/app/myworks/')) return undefined;
+
+  const entries = [...params];
+  const singleValues = (allowed) => {
+    const output = new Map();
+    for (const [name, value] of entries) {
+      if (!allowed.has(name) || output.has(name)) return null;
+      output.set(name, value);
+    }
+    return output;
+  };
+  const identifier = (value) => (
+    typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(value)
+      ? value
+      : null
+  );
+  const slug = (value) => (
+    typeof value === 'string' && value.length >= 2 && value.length <= 80
+      && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
+      ? value
+      : null
+  );
+
+  if (pathname === '/api/app/myworks/profile') {
+    return entries.length === 0 ? '' : null;
+  }
+  if (pathname === '/api/app/myworks/profile/detail') {
+    const values = singleValues(new Set(['profile_id']));
+    const profileId = values?.size === 1 ? identifier(values.get('profile_id')) : null;
+    return profileId ? `?profile_id=${encodeURIComponent(profileId)}` : null;
+  }
+  if (pathname === '/api/app/myworks/requests'
+    || pathname === '/api/app/myworks/request/cancel'
+    || pathname === '/api/app/myworks/intentions'
+    || pathname === '/api/app/myworks/volunteer-signups'
+    || pathname === '/api/app/myworks/volunteer-signup/cancel') {
+    return entries.length === 0 ? '' : null;
+  }
+  if (pathname === '/api/app/myworks/request') {
+    const values = singleValues(new Set(['request_id']));
+    const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
+    return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
+  }
+  if (pathname === '/api/app/myworks/intention') {
+    const values = singleValues(new Set(['intention_id']));
+    const intentionId = values?.size === 1 ? identifier(values.get('intention_id')) : null;
+    return intentionId ? `?intention_id=${encodeURIComponent(intentionId)}` : null;
+  }
+  if (pathname === '/api/app/myworks/churches') {
+    const values = singleValues(new Set(['city', 'region', 'country']));
+    if (!values) return null;
+    const output = new URLSearchParams();
+    for (const name of ['city', 'region']) {
+      if (!values.has(name)) continue;
+      const value = unicodeText(values.get(name), {minimum: 1, maximum: 120, maximumBytes: 480});
+      if (value == null) return null;
+      output.set(name, value);
+    }
+    if (values.has('country')) {
+      const country = values.get('country');
+      if (!/^[A-Za-z]{2}$/.test(country)) return null;
+      output.set('country', country.toUpperCase());
+    }
+    const search = output.toString();
+    return search ? `?${search}` : '';
+  }
+  if (pathname === '/api/app/myworks/church') {
+    const values = singleValues(new Set(['slug']));
+    const publicSlug = values?.size === 1 ? slug(values.get('slug')) : null;
+    return publicSlug ? `?slug=${encodeURIComponent(publicSlug)}` : null;
+  }
+  if (pathname === '/api/app/myworks/opportunities') {
+    const values = singleValues(new Set(['work_category', 'limit']));
+    if (!values) return null;
+    const output = new URLSearchParams();
+    if (values.has('work_category')) {
+      const category = values.get('work_category');
+      if (category !== 'CORPORAL' && category !== 'SPIRITUAL') return null;
+      output.set('work_category', category);
+    }
+    if (values.has('limit')) {
+      const limit = values.get('limit');
+      if (!validUnsigned(limit, 1, 100)) return null;
+      output.set('limit', limit);
+    }
+    const search = output.toString();
+    return search ? `?${search}` : '';
+  }
+  if (pathname === '/api/app/myworks/opportunity') {
+    const values = singleValues(new Set(['opportunity_id', 'public_slug']));
+    if (!values || values.size !== 1) return null;
+    if (values.has('opportunity_id')) {
+      const opportunityId = identifier(values.get('opportunity_id'));
+      return opportunityId ? `?opportunity_id=${encodeURIComponent(opportunityId)}` : null;
+    }
+    const publicSlug = slug(values.get('public_slug'));
+    return publicSlug ? `?public_slug=${encodeURIComponent(publicSlug)}` : null;
+  }
+  if (pathname === '/api/app/myworks/volunteer-signup') {
+    const values = singleValues(new Set(['signup_id']));
+    const signupId = values?.size === 1 ? identifier(values.get('signup_id')) : null;
+    return signupId ? `?signup_id=${encodeURIComponent(signupId)}` : null;
+  }
+  return null;
+}
+
+function sanitizedParishAssistanceMemberSearch(pathname, params) {
+  if (!pathname.startsWith('/api/app/parish-assistance/')) return undefined;
+  const entries = [...params];
+  if (pathname === '/api/app/parish-assistance/categories'
+    || pathname === '/api/app/parish-assistance/requests'
+    || pathname === '/api/app/parish-assistance/request/cancel') {
+    return entries.length === 0 ? '' : null;
+  }
+  if ((pathname !== '/api/app/parish-assistance/request'
+      && pathname !== '/api/app/parish-assistance/request/status-events')
+    || entries.length !== 1
+    || entries[0][0] !== 'request_id') {
+    return null;
+  }
+  const requestId = entries[0][1];
+  return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)
+    ? `?request_id=${encodeURIComponent(requestId)}`
+    : null;
+}
+
+function sanitizedMemberAppSearch(url, method = 'GET') {
   if (url.search.length > 256) return null;
-  if (url.pathname === '/api/app/home' || url.pathname === '/api/app/session') return '';
   const params = new URLSearchParams(url.search);
+  if (url.pathname === '/api/app/family') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if ((url.pathname === '/api/app/family/household/calendar'
+      || url.pathname === '/api/app/family/household/memories')
+    && method === 'POST') {
+    return [...params].length === 0 ? '' : null;
+  }
+  const parishAssistanceSearch = sanitizedParishAssistanceMemberSearch(url.pathname, params);
+  if (parishAssistanceSearch !== undefined) return parishAssistanceSearch;
+  const myWorksSearch = sanitizedMyWorksMemberSearch(url.pathname, params);
+  if (myWorksSearch !== undefined) return myWorksSearch;
+  if (url.pathname === '/api/app/rosary/prayer-session') {
+    if ([...params].length !== 1
+      || !params.has('session_id')
+      || params.getAll('session_id').length !== 1) return null;
+    const sessionId = params.get('session_id');
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(sessionId)
+      ? `?session_id=${encodeURIComponent(sessionId)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/offertory/saved-parish') {
+    if ([...params].length !== 1 || !params.has('parish_id') || params.getAll('parish_id').length !== 1) return null;
+    const parishId = params.get('parish_id');
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(parishId)
+      ? `?parish_id=${encodeURIComponent(parishId)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/offertory/pastoral-request') {
+    if ([...params].length !== 1
+      || !params.has('pastoral_request_id')
+      || params.getAll('pastoral_request_id').length !== 1) return null;
+    const pastoralRequestId = params.get('pastoral_request_id');
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(pastoralRequestId)
+      ? `?pastoral_request_id=${encodeURIComponent(pastoralRequestId)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/offertory/saved-parishes'
+    || url.pathname === '/api/app/offertory/saved-parishes/remove'
+    || url.pathname === '/api/app/offertory/home-parish'
+    || url.pathname === '/api/app/offertory/home-parish/clear'
+    || url.pathname === '/api/app/offertory/pastoral-requests'
+    || url.pathname === '/api/app/offertory/pastoral-request/cancel'
+    || url.pathname === '/api/app/offertory/privacy-preferences'
+    || url.pathname === '/api/app/offertory/privacy-preferences/revoke'
+    || url.pathname === '/api/app/rosary/account'
+    || url.pathname === '/api/app/rosary/prayer-sessions') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (!url.search) return '';
+  if (url.pathname === '/api/app/home' || url.pathname === '/api/app/session') return '';
   if (params.has('role')) return null;
   if ((params.has('storefront') || params.has('storefront_key'))
     && ![
@@ -1312,6 +2018,25 @@ function sanitizedMemberAppSearch(url) {
     if (!checkoutId || params.getAll('checkout_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(checkoutId)) return null;
     return `?checkout_id=${encodeURIComponent(checkoutId)}`;
+  }
+  if (url.pathname === '/api/app/orders/item') {
+    if ([...params].length !== 1 || !params.has('order_ref') || params.getAll('order_ref').length !== 1) return null;
+    const orderRef = params.get('order_ref');
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)
+      ? `?order_ref=${encodeURIComponent(orderRef)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/operation') {
+    if ([...params].length !== 1
+      || !params.has('operation_reference')
+      || params.getAll('operation_reference').length !== 1) return null;
+    const operationReference = params.get('operation_reference');
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/.test(operationReference)
+      ? `?operation_reference=${encodeURIComponent(operationReference)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/return-reviews') {
+    return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/vault/document') {
     const documentId = params.get('document_id');
@@ -3572,7 +4297,54 @@ function sanitizedMemberAppSearch(url) {
     }
     return `?line_id=${encodeURIComponent(lineId)}`;
   }
+  if (url.pathname === '/api/app/family/households') {
+    const allowed = new Set(['family_id', 'page', 'page_size']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    const familyId = params.get('family_id');
+    if (!familyId || params.getAll('family_id').length !== 1
+      || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    const page = params.get('page');
+    const pageSize = params.get('page_size');
+    if (page != null && (params.getAll('page').length !== 1
+      || !/^[1-9]\d{0,5}$/.test(page) || Number(page) > 100000)) return null;
+    if (pageSize != null && (params.getAll('page_size').length !== 1
+      || !/^(?:[1-9]|[1-4]\d|50)$/.test(pageSize))) return null;
+    const output = [`family_id=${encodeURIComponent(familyId)}`];
+    if (page != null) output.push(`page=${page}`);
+    if (pageSize != null) output.push(`page_size=${pageSize}`);
+    return `?${output.join('&')}`;
+  }
+  if (url.pathname === '/api/app/family/household'
+    || url.pathname === '/api/app/family/household/calendar'
+    || url.pathname === '/api/app/family/household/members'
+    || url.pathname === '/api/app/family/household/memories') {
+    const paged = url.pathname !== '/api/app/family/household';
+    const allowed = new Set(paged
+      ? ['family_id', 'household_id', 'page', 'page_size']
+      : ['family_id', 'household_id']);
+    if (![...params.keys()].every((key) => allowed.has(key))) return null;
+    const familyId = params.get('family_id');
+    const householdId = params.get('household_id');
+    if (!familyId || params.getAll('family_id').length !== 1
+      || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (!householdId || params.getAll('household_id').length !== 1
+      || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(householdId)) return null;
+    const page = params.get('page');
+    const pageSize = params.get('page_size');
+    if (page != null && (params.getAll('page').length !== 1
+      || !/^[1-9]\d{0,5}$/.test(page) || Number(page) > 100000)) return null;
+    if (pageSize != null && (params.getAll('page_size').length !== 1
+      || !/^(?:[1-9]|[1-9]\d|100)$/.test(pageSize))) return null;
+    const output = [
+      `family_id=${encodeURIComponent(familyId)}`,
+      `household_id=${encodeURIComponent(householdId)}`
+    ];
+    if (page != null) output.push(`page=${page}`);
+    if (pageSize != null) output.push(`page_size=${pageSize}`);
+    return `?${output.join('&')}`;
+  }
   if (url.pathname === '/api/app/family/space') {
+    if ([...params].length !== 1 || !params.has('family_id')) return null;
     const familyId = params.get('family_id');
     if (!familyId || params.getAll('family_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
@@ -3749,21 +4521,77 @@ function sanitizedCatalogSearch(url, route) {
   return search ? `?${search}` : '';
 }
 
-async function boundedJson(request) {
+function normalizedPublicServiceQueryValue(name, value) {
+  if (name === 'country') {
+    if (!/^[A-Za-z]{2}$/.test(value)) return null;
+    return value.toUpperCase();
+  }
+  if (name === 'year') return /^\d{4}$/.test(value) ? value : null;
+  if (name === 'from') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const [year, month, day] = value.split('-').map(Number);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    return parsed.getUTCFullYear() === year
+      && parsed.getUTCMonth() === month - 1
+      && parsed.getUTCDate() === day
+      ? value
+      : null;
+  }
+  if (name === 'limit') return validUnsigned(value, 1, 100) ? value : null;
+  if (name === 'work_category') return ['CORPORAL', 'SPIRITUAL'].includes(value) ? value : null;
+  if (name === 'category') return canonicalOffertoryResourceCategory(value);
+  if (name === 'q') {
+    const text = unicodeText(value, {minimum: 0, maximum: 80, maximumBytes: 320});
+    if (text == null) return null;
+    let canonical;
+    try { canonical = text.normalize('NFKC').trim().replace(/\s+/gu, ' '); }
+    catch { return null; }
+    return canonical === value ? value : null;
+  }
+  const limits = {
+    account_subject: 200,
+    order_ref: 160,
+    tracking_reference: 160
+  };
+  const maximum = limits[name];
+  if (!maximum) return null;
+  return unicodeText(value, {minimum: 0, maximum, maximumBytes: maximum * 4});
+}
+
+function sanitizedPublicServiceSearch(url, route) {
+  if (url.search.length > PUBLIC_SERVICE_QUERY_LIMIT) return null;
+  const allowed = new Set(route.queryKeys || []);
+  const seen = new Set();
+  const output = new URLSearchParams();
+  for (const [name, value] of url.searchParams) {
+    if (!allowed.has(name) || seen.has(name)) return null;
+    seen.add(name);
+    const normalized = normalizedPublicServiceQueryValue(name, value);
+    if (normalized == null) return null;
+    output.set(name, normalized);
+  }
+  for (const name of route.requiredQueryKeys || []) {
+    if (!seen.has(name)) return null;
+  }
+  const search = output.toString();
+  return search ? `?${search}` : '';
+}
+
+async function boundedJson(request, maximumBytes = MAX_PUBLIC_BODY) {
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') || '')) {
     throw Object.assign(new Error('JSON required'), { status: 415 });
   }
-  const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_PUBLIC_BODY) {
-    throw Object.assign(new Error('Request too large'), { status: 413 });
-  }
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (!bytes.length || bytes.length > MAX_PUBLIC_BODY) {
-    throw Object.assign(new Error(bytes.length ? 'Request too large' : 'JSON required'), { status: bytes.length ? 413 : 400 });
+  let text;
+  try { text = await boundedWorkerBodyText(request, maximumBytes); }
+  catch (error) {
+    if (error?.code === 'BODY_TOO_LARGE') {
+      throw Object.assign(new Error('Request too large'), {status: 413});
+    }
+    throw Object.assign(new Error(error?.code === 'BODY_EMPTY' ? 'JSON required' : 'Invalid JSON'), {status: 400});
   }
   let value;
   try {
-    value = JSON.parse(new TextDecoder().decode(bytes));
+    value = JSON.parse(text);
   } catch {
     throw Object.assign(new Error('Invalid JSON'), { status: 400 });
   }
@@ -3771,6 +4599,1017 @@ async function boundedJson(request) {
     throw Object.assign(new Error('JSON object required'), { status: 400 });
   }
   return value;
+}
+
+const LIST_SHELL_CONTEXT = Object.freeze({
+  CATHOLIC_CHRISTIAN: Object.freeze({
+    storefrontId: '00000000-0000-5100-8000-000000000001'
+  }),
+  HEBREW_JEWISH: Object.freeze({
+    storefrontId: '00000000-0000-5100-8000-000000000002'
+  })
+});
+const LIST_SHELL_UNSAFE = /[\p{Cc}\p{Cs}]|[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/u;
+const LIST_SHELL_FIELDS = Object.freeze([
+  'storefront_key', 'storefront_id', 'status', 'empty_catalog_allowed',
+  'cart_merge_forbidden', 'other_cart_preserved', 'invent_inventory_forbidden',
+  'proposed_copy_production_approved', 'locale_note', 'catalog_items_invented',
+  'live_payment_executed', 'published'
+]);
+
+function exactListShellNote(value) {
+  if (typeof value !== 'string') return null;
+  let canonical;
+  try { canonical = value.normalize('NFKC').trim().replace(/\s+/gu, ' '); }
+  catch { return null; }
+  const length = Array.from(canonical).length;
+  if (canonical !== value || length < 1 || length > 240 || LIST_SHELL_UNSAFE.test(canonical)) return null;
+  return canonical;
+}
+
+async function listShellContractOutput(upstream, route) {
+  const scopeHeaders = {'X-Storefront-Scope': route.expectedScope};
+  const unavailable = (status = 502) => json({error: 'List shell temporarily unavailable'}, status, scopeHeaders);
+  if (upstream.status !== 200) {
+    await cancelBody(upstream.body, 'List shell response status was not successful');
+    return unavailable(503);
+  }
+  if (upstream.headers.get('X-Storefront-Scope') !== route.expectedScope) {
+    await cancelBody(upstream.body, 'List shell response scope was invalid');
+    return unavailable();
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    await cancelBody(upstream.body, 'List shell response media type was invalid');
+    return unavailable();
+  }
+
+  let payload;
+  try { payload = JSON.parse(await boundedWorkerBodyText(upstream, MAX_LIST_SHELL_BODY)); }
+  catch { return unavailable(); }
+  const context = LIST_SHELL_CONTEXT[route.expectedScope];
+  const note = exactListShellNote(payload?.locale_note);
+  const published = payload?.published;
+  const allowed = new Set(published === true ? [...LIST_SHELL_FIELDS, 'content_hash'] : LIST_SHELL_FIELDS);
+  const keys = payload && typeof payload === 'object' && !Array.isArray(payload) ? Object.keys(payload) : [];
+  if (!context || typeof published !== 'boolean'
+    || keys.length !== allowed.size || keys.some(key => !allowed.has(key))
+    || payload.storefront_key !== route.expectedScope
+    || payload.storefront_id !== context.storefrontId
+    || payload.status !== (published ? 'PUBLISHED' : 'UNPUBLISHED')
+    || typeof payload.empty_catalog_allowed !== 'boolean'
+    || (route.expectedScope === 'HEBREW_JEWISH' && payload.empty_catalog_allowed !== true)
+    || payload.cart_merge_forbidden !== true
+    || payload.other_cart_preserved !== true
+    || payload.invent_inventory_forbidden !== true
+    || payload.proposed_copy_production_approved !== false
+    || note == null
+    || payload.catalog_items_invented !== false
+    || payload.live_payment_executed !== false
+    || (published && !/^[a-f0-9]{64}$/.test(payload.content_hash))) {
+    return unavailable();
+  }
+  return json({
+    storefront_key: route.expectedScope,
+    storefront_id: context.storefrontId,
+    status: payload.status,
+    empty_catalog_allowed: payload.empty_catalog_allowed,
+    cart_merge_forbidden: true,
+    other_cart_preserved: true,
+    invent_inventory_forbidden: true,
+    proposed_copy_production_approved: false,
+    locale_note: note,
+    catalog_items_invented: false,
+    live_payment_executed: false,
+    ...(published ? {content_hash: payload.content_hash} : {}),
+    published
+  }, 200, scopeHeaders);
+}
+
+const OPPORTUNITY_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+const OPPORTUNITY_FIELDS = Object.freeze([
+  'opportunity_id', 'public_slug', 'title', 'work_category', 'summary', 'status',
+  'capacity', 'signup_count', 'seats_remaining', 'faith_scope',
+  'volunteer_subjects_exposed', 'accommodation_notes_exposed', 'live_payment_executed'
+]);
+const OPPORTUNITY_LIST_FIELDS = Object.freeze([
+  'items', 'has_more', 'faith_scope', 'volunteer_subjects_exposed',
+  'accommodation_notes_exposed', 'live_payment_executed'
+]);
+
+function exactOpportunityText(value, minimum, maximum) {
+  if (typeof value !== 'string') return null;
+  let canonical;
+  try { canonical = value.normalize('NFKC').trim().replace(/\s+/gu, ' '); }
+  catch { return null; }
+  const length = Array.from(canonical).length;
+  if (canonical !== value || length < minimum || length > maximum || LIST_SHELL_UNSAFE.test(canonical)) return null;
+  return canonical;
+}
+
+function exactPublicOpportunity(value, expectedSlug = '') {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const keys = Object.keys(value);
+  const title = exactOpportunityText(value.title, 1, 160);
+  const summary = exactOpportunityText(value.summary, 1, 400);
+  if (keys.length !== OPPORTUNITY_FIELDS.length || keys.some(key => !OPPORTUNITY_FIELDS.includes(key))
+    || !OPPORTUNITY_ID.test(value.opportunity_id || '')
+    || !PUBLIC_SERVICE_SLUG.test(value.public_slug || '')
+    || (expectedSlug && value.public_slug !== expectedSlug)
+    || title == null || summary == null
+    || !['CORPORAL', 'SPIRITUAL'].includes(value.work_category)
+    || value.status !== 'PUBLISHED'
+    || !Number.isSafeInteger(value.capacity) || value.capacity < 1 || value.capacity > 10_000
+    || !Number.isSafeInteger(value.signup_count) || value.signup_count < 0 || value.signup_count > value.capacity
+    || value.seats_remaining !== value.capacity - value.signup_count
+    || value.faith_scope !== 'CATHOLIC'
+    || value.volunteer_subjects_exposed !== false
+    || value.accommodation_notes_exposed !== false
+    || value.live_payment_executed !== false) return null;
+  return {
+    opportunity_id: value.opportunity_id,
+    public_slug: value.public_slug,
+    title,
+    work_category: value.work_category,
+    summary,
+    status: 'PUBLISHED',
+    capacity: value.capacity,
+    signup_count: value.signup_count,
+    seats_remaining: value.seats_remaining,
+    faith_scope: 'CATHOLIC',
+    volunteer_subjects_exposed: false,
+    accommodation_notes_exposed: false,
+    live_payment_executed: false
+  };
+}
+
+async function opportunityContractOutput(upstream, route, requestUrl) {
+  const faithHeaders = {'X-Faith-Scope': 'CATHOLIC'};
+  const unavailable = (status = 502, message = 'Opportunities temporarily unavailable') => json(
+    {error: message},
+    status,
+    faithHeaders
+  );
+  if (upstream.status !== 200) {
+    await cancelBody(upstream.body, 'Opportunity response status was not successful');
+    return route.contract === 'opportunity-detail' && upstream.status === 404
+      ? unavailable(404, 'Opportunity not found')
+      : unavailable(503);
+  }
+  if (upstream.headers.get('X-Faith-Scope') !== 'CATHOLIC') {
+    await cancelBody(upstream.body, 'Opportunity response scope was invalid');
+    return unavailable();
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    await cancelBody(upstream.body, 'Opportunity response media type was invalid');
+    return unavailable();
+  }
+  let payload;
+  try { payload = JSON.parse(await boundedWorkerBodyText(upstream, MAX_OPPORTUNITY_BODY)); }
+  catch { return unavailable(); }
+
+  if (route.contract === 'opportunity-detail') {
+    const item = exactPublicOpportunity(payload, route.expectedSlug);
+    return item ? json(item, 200, faithHeaders) : unavailable();
+  }
+
+  const keys = payload && typeof payload === 'object' && !Array.isArray(payload) ? Object.keys(payload) : [];
+  const requestedCategory = requestUrl.searchParams.get('work_category') || '';
+  const requestedLimit = requestUrl.searchParams.has('limit') ? Number(requestUrl.searchParams.get('limit')) : 25;
+  if (keys.length !== OPPORTUNITY_LIST_FIELDS.length || keys.some(key => !OPPORTUNITY_LIST_FIELDS.includes(key))
+    || !Array.isArray(payload.items) || payload.items.length > requestedLimit
+    || payload.has_more !== false || payload.faith_scope !== 'CATHOLIC'
+    || payload.volunteer_subjects_exposed !== false
+    || payload.accommodation_notes_exposed !== false
+    || payload.live_payment_executed !== false) return unavailable();
+  const items = [];
+  const ids = new Set();
+  const slugs = new Set();
+  for (const value of payload.items) {
+    const item = exactPublicOpportunity(value);
+    if (!item || (requestedCategory && item.work_category !== requestedCategory)
+      || ids.has(item.opportunity_id) || slugs.has(item.public_slug)) return unavailable();
+    ids.add(item.opportunity_id);
+    slugs.add(item.public_slug);
+    items.push(item);
+  }
+  return json({
+    items,
+    has_more: false,
+    faith_scope: 'CATHOLIC',
+    volunteer_subjects_exposed: false,
+    accommodation_notes_exposed: false,
+    live_payment_executed: false
+  }, 200, faithHeaders);
+}
+
+async function offertoryParishContractOutput(upstream, route, requestUrl) {
+  const scopeHeaders = {'X-Offertory-Scope': 'CATHOLIC'};
+  const travel = route.contract === 'offertory-travel';
+  const message = travel
+    ? 'Travel parish search temporarily unavailable'
+    : 'Parish directory temporarily unavailable';
+  const unavailable = (status = 502) => json({error: message}, status, scopeHeaders);
+  if (upstream.status !== 200) {
+    await cancelBody(upstream.body, 'Parish directory response status was not successful');
+    return unavailable(503);
+  }
+  if (upstream.headers.get('X-Offertory-Scope') !== 'CATHOLIC') {
+    await cancelBody(upstream.body, 'Parish directory response scope was invalid');
+    return unavailable();
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    await cancelBody(upstream.body, 'Parish directory response media type was invalid');
+    return unavailable();
+  }
+  let payload;
+  try { payload = JSON.parse(await boundedWorkerBodyText(upstream, MAX_OFFERTORY_PARISH_BODY)); }
+  catch { return unavailable(); }
+  const options = {
+    country: (requestUrl.searchParams.get('country') || '').toUpperCase(),
+    query: requestUrl.searchParams.get('q') || ''
+  };
+  const normalized = travel
+    ? normalizeOffertoryTravelPayload(payload, options)
+    : normalizeOffertoryParishListPayload(payload, options);
+  return normalized ? json(normalized, 200, scopeHeaders) : unavailable();
+}
+
+async function offertoryResourcesContractOutput(upstream, requestUrl) {
+  const scopeHeaders = {'X-Offertory-Scope': 'CATHOLIC'};
+  const unavailable = (status = 502) => json(
+    {error: 'Pastoral resources temporarily unavailable'},
+    status,
+    scopeHeaders
+  );
+  if (upstream.status !== 200) {
+    await cancelBody(upstream.body, 'Pastoral resource response status was not successful');
+    return unavailable(503);
+  }
+  if (upstream.headers.get('X-Offertory-Scope') !== 'CATHOLIC') {
+    await cancelBody(upstream.body, 'Pastoral resource response scope was invalid');
+    return unavailable();
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    await cancelBody(upstream.body, 'Pastoral resource response media type was invalid');
+    return unavailable();
+  }
+  let payload;
+  try { payload = JSON.parse(await boundedWorkerBodyText(upstream, MAX_OFFERTORY_RESOURCES_BODY)); }
+  catch { return unavailable(); }
+  const normalized = normalizeOffertoryResourcesPayload(payload, {
+    category: requestUrl.searchParams.get('category') || ''
+  });
+  return normalized ? json(normalized, 200, scopeHeaders) : unavailable();
+}
+
+async function offertoryPostsContractOutput(upstream, route, requestUrl) {
+  const scopeHeaders = {'X-Offertory-Scope': 'CATHOLIC'};
+  const unavailable = (status = 502, message = 'Parish posts temporarily unavailable') => json(
+    {error: message},
+    status,
+    scopeHeaders
+  );
+  if (upstream.status !== 200) {
+    const scopedMiss = upstream.status === 404
+      && upstream.headers.get('X-Offertory-Scope') === 'CATHOLIC';
+    await cancelBody(upstream.body, 'Parish posts response status was not successful');
+    return scopedMiss
+      ? unavailable(404, 'Parish posts not found')
+      : unavailable(503);
+  }
+  if (upstream.headers.get('X-Offertory-Scope') !== 'CATHOLIC') {
+    await cancelBody(upstream.body, 'Parish posts response scope was invalid');
+    return unavailable();
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    await cancelBody(upstream.body, 'Parish posts response media type was invalid');
+    return unavailable();
+  }
+  let payload;
+  try { payload = JSON.parse(await boundedWorkerBodyText(upstream, MAX_OFFERTORY_POSTS_BODY)); }
+  catch { return unavailable(); }
+  const normalized = normalizeOffertoryPostsPayload(payload, route.expectedParishSlug, {
+    from: requestUrl.searchParams.get('from')
+  });
+  return normalized ? json(normalized, 200, scopeHeaders) : unavailable();
+}
+
+async function offertoryFundsContractOutput(upstream, route) {
+  const scopeHeaders = {'X-Offertory-Scope': 'CATHOLIC'};
+  const unavailable = (status = 502, message = 'Parish funds temporarily unavailable') => json(
+    {error: message},
+    status,
+    scopeHeaders
+  );
+  if (upstream.status !== 200) {
+    const scoped = upstream.headers.get('X-Offertory-Scope') === 'CATHOLIC';
+    const status = scoped && upstream.status === 404
+      ? 404
+      : scoped && upstream.status === 409
+        ? 409
+        : 503;
+    await cancelBody(upstream.body, 'Parish funds response status was not successful');
+    return status === 404
+      ? unavailable(404, 'Parish funds not found')
+      : status === 409
+        ? unavailable(409, 'Parish is not giving-eligible')
+        : unavailable(503);
+  }
+  if (upstream.headers.get('X-Offertory-Scope') !== 'CATHOLIC') {
+    await cancelBody(upstream.body, 'Parish funds response scope was invalid');
+    return unavailable();
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    await cancelBody(upstream.body, 'Parish funds response media type was invalid');
+    return unavailable();
+  }
+  let payload;
+  try { payload = JSON.parse(await boundedWorkerBodyText(upstream, MAX_OFFERTORY_FUNDS_BODY)); }
+  catch { return unavailable(); }
+  const normalized = normalizeOffertoryFundsPayload(payload, route.expectedParishSlug);
+  return normalized ? json(normalized, 200, scopeHeaders) : unavailable();
+}
+
+async function offertoryScheduleContractOutput(upstream, route) {
+  const scopeHeaders = {'X-Offertory-Scope': 'CATHOLIC'};
+  const unavailable = (status = 502, message = 'Parish schedule temporarily unavailable') => json(
+    {error: message},
+    status,
+    scopeHeaders
+  );
+  if (upstream.status !== 200) {
+    const scopedMiss = upstream.status === 404
+      && upstream.headers.get('X-Offertory-Scope') === 'CATHOLIC';
+    await cancelBody(upstream.body, 'Parish schedule response status was not successful');
+    return scopedMiss
+      ? unavailable(404, 'Parish schedule not found')
+      : unavailable(503);
+  }
+  if (upstream.headers.get('X-Offertory-Scope') !== 'CATHOLIC') {
+    await cancelBody(upstream.body, 'Parish schedule response scope was invalid');
+    return unavailable();
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    await cancelBody(upstream.body, 'Parish schedule response media type was invalid');
+    return unavailable();
+  }
+  let payload;
+  try { payload = JSON.parse(await boundedWorkerBodyText(upstream, MAX_OFFERTORY_SCHEDULE_BODY)); }
+  catch { return unavailable(); }
+  const normalized = normalizeOffertorySchedulePayload(payload, route.expectedParishSlug);
+  return normalized ? json(normalized, 200, scopeHeaders) : unavailable();
+}
+
+const OFFERTORY_STATEMENT_DISCLAIMER = 'This is not a payment receipt and not tax substantiation. It lists recorded Offertory plans and uncharged donation intents only. No payment was attempted.';
+const OFFERTORY_CONFIRMATION_NOTICE = 'This is an in-app Offertory record only. No email was sent. No payment was attempted.';
+const OFFERTORY_PUBLIC_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+const OFFERTORY_INTENT_REQUEST_FIELDS = Object.freeze(['request_id', 'fund_id', 'amount_cents']);
+const OFFERTORY_INTENT_UPSTREAM_FIELDS = Object.freeze([
+  'donor_reference', 'intent_id', 'parish_id', 'fund_id', 'amount_cents',
+  'currency_code', 'cadence', 'status', 'visibility', 'payment_attempted',
+  'charged', 'commerce_checkout', 'faith_scope', 'confirmation_id', 'channel',
+  'email_sent', 'live_email', 'notice', 'idempotent'
+]);
+const OFFERTORY_CONFIRMATION_UPSTREAM_FIELDS = Object.freeze([
+  'confirmation_id', 'donor_reference', 'intent_id', 'parish_id', 'fund_id',
+  'amount_cents', 'currency_code', 'cadence', 'status', 'intent_status',
+  'channel', 'email_sent', 'live_email', 'payment_attempted', 'charged',
+  'commerce_checkout', 'notice', 'faith_scope'
+]);
+
+function exactOffertoryIntentRequest(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const keys = Object.keys(value);
+  if (keys.length !== OFFERTORY_INTENT_REQUEST_FIELDS.length
+    || keys.some(key => !OFFERTORY_INTENT_REQUEST_FIELDS.includes(key))
+    || !OFFERTORY_PUBLIC_ID.test(value.request_id || '')
+    || !OFFERTORY_PUBLIC_ID.test(value.fund_id || '')
+    || !Number.isSafeInteger(value.amount_cents) || value.amount_cents < 100 || value.amount_cents > 100_000_000) return null;
+  return {
+    request_id: value.request_id,
+    fund_id: value.fund_id,
+    amount_cents: value.amount_cents
+  };
+}
+
+async function offertoryPastoralContractOutput(upstream, requestValue) {
+  const scopeHeaders = {'X-Offertory-Scope': 'CATHOLIC'};
+  if (![200, 201].includes(upstream.status)) {
+    await cancelBody(upstream.body, 'Offertory pastoral response status was not successful');
+    const status = [400, 404, 409].includes(upstream.status) ? upstream.status : 503;
+    const error = status === 404
+      ? 'Pastoral request parish not found'
+      : status === 409
+        ? 'Pastoral request retry conflicts with the original request'
+        : status === 400
+          ? 'Pastoral request was not accepted'
+          : 'Pastoral request temporarily unavailable';
+    return json({error}, status, scopeHeaders);
+  }
+  if (upstream.headers.get('X-Offertory-Scope') !== 'CATHOLIC') {
+    await cancelBody(upstream.body, 'Offertory pastoral response scope was invalid');
+    return json({error: 'Pastoral request temporarily unavailable'}, 502, scopeHeaders);
+  }
+  const contentType = String(upstream.headers.get('content-type') || '');
+  if (!/^application\/json(?:[\t ]*;[\t ]*charset[\t ]*=[\t ]*(?:utf-8|"utf-8"))?[\t ]*$/i.test(contentType)) {
+    await cancelBody(upstream.body, 'Offertory pastoral response media type was invalid');
+    return json({error: 'Pastoral request temporarily unavailable'}, 502, scopeHeaders);
+  }
+  let payload;
+  try { payload = JSON.parse(await boundedWorkerBodyText(upstream, MAX_OFFERTORY_PASTORAL_BODY)); }
+  catch { return json({error: 'Pastoral request temporarily unavailable'}, 502, scopeHeaders); }
+  const normalized = normalizeOffertoryPastoralPayload(payload, {
+    request: requestValue,
+    status: upstream.status
+  });
+  return normalized
+    ? json(normalized, upstream.status, scopeHeaders)
+    : json({error: 'Pastoral request temporarily unavailable'}, 502, scopeHeaders);
+}
+
+async function exactOffertoryGivingPayload(upstream, acceptedStatuses, absenceMessage) {
+  const scopeHeaders = {'X-Offertory-Scope': 'CATHOLIC'};
+  if (!acceptedStatuses.includes(upstream.status)) {
+    await cancelBody(upstream.body, 'Offertory giving response status was not successful');
+    const status = upstream.status === 404 ? 404 : [400, 409].includes(upstream.status) ? upstream.status : 503;
+    return {
+      response: json(
+        {error: status === 404 ? absenceMessage : status === 503 ? 'Offertory giving temporarily unavailable' : 'Offertory giving request was not accepted'},
+        status,
+        scopeHeaders
+      )
+    };
+  }
+  if (upstream.headers.get('X-Offertory-Scope') !== 'CATHOLIC') {
+    await cancelBody(upstream.body, 'Offertory giving response scope was invalid');
+    return {response: json({error: 'Offertory giving temporarily unavailable'}, 502, scopeHeaders)};
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    await cancelBody(upstream.body, 'Offertory giving response media type was invalid');
+    return {response: json({error: 'Offertory giving temporarily unavailable'}, 502, scopeHeaders)};
+  }
+  try {
+    return {payload: JSON.parse(await boundedWorkerBodyText(upstream, MAX_OFFERTORY_GIVING_BODY))};
+  } catch {
+    return {response: json({error: 'Offertory giving temporarily unavailable'}, 502, scopeHeaders)};
+  }
+}
+
+async function offertoryIntentContractOutput(upstream, requestValue) {
+  const scopeHeaders = {'X-Offertory-Scope': 'CATHOLIC'};
+  const parsed = await exactOffertoryGivingPayload(upstream, [200, 201], 'Offertory fund not found');
+  if (parsed.response) return parsed.response;
+  const payload = parsed.payload;
+  const keys = payload && typeof payload === 'object' && !Array.isArray(payload) ? Object.keys(payload) : [];
+  if (!requestValue || keys.length !== OFFERTORY_INTENT_UPSTREAM_FIELDS.length
+    || keys.some(key => !OFFERTORY_INTENT_UPSTREAM_FIELDS.includes(key))
+    || !OFFERTORY_DONOR_REFERENCE.test(payload.donor_reference || '')
+    || !OFFERTORY_PUBLIC_ID.test(payload.intent_id || '')
+    || !OFFERTORY_PUBLIC_ID.test(payload.parish_id || '')
+    || payload.fund_id !== requestValue.fund_id
+    || !OFFERTORY_PUBLIC_ID.test(payload.confirmation_id || '')
+    || payload.amount_cents !== requestValue.amount_cents
+    || payload.currency_code !== 'USD' || payload.cadence !== 'ONE_TIME'
+    || payload.status !== 'INTENT_RECORDED' || payload.visibility !== 'ANONYMOUS'
+    || payload.payment_attempted !== false || payload.charged !== false
+    || payload.commerce_checkout !== false || payload.faith_scope !== 'CATHOLIC'
+    || payload.channel !== 'IN_APP' || payload.email_sent !== false || payload.live_email !== false
+    || payload.notice !== OFFERTORY_CONFIRMATION_NOTICE
+    || typeof payload.idempotent !== 'boolean'
+    || (upstream.status === 200) !== payload.idempotent) {
+    return json({error: 'Offertory giving temporarily unavailable'}, 502, scopeHeaders);
+  }
+  return json({
+    donor_reference: payload.donor_reference,
+    status: 'INTENT_RECORDED',
+    amount_cents: requestValue.amount_cents,
+    currency_code: 'USD',
+    payment_attempted: false,
+    charged: false,
+    email_sent: false,
+    faith_scope: 'CATHOLIC',
+    notice: OFFERTORY_CONFIRMATION_NOTICE,
+    idempotent: payload.idempotent
+  }, upstream.status, scopeHeaders);
+}
+
+async function offertoryConfirmationContractOutput(upstream, route) {
+  const scopeHeaders = {'X-Offertory-Scope': 'CATHOLIC'};
+  const parsed = await exactOffertoryGivingPayload(upstream, [200], 'Offertory confirmation not found');
+  if (parsed.response) return parsed.response;
+  const payload = parsed.payload;
+  const keys = payload && typeof payload === 'object' && !Array.isArray(payload) ? Object.keys(payload) : [];
+  if (keys.length !== OFFERTORY_CONFIRMATION_UPSTREAM_FIELDS.length
+    || keys.some(key => !OFFERTORY_CONFIRMATION_UPSTREAM_FIELDS.includes(key))
+    || !OFFERTORY_PUBLIC_ID.test(payload.confirmation_id || '')
+    || payload.donor_reference !== route.expectedReference
+    || !OFFERTORY_PUBLIC_ID.test(payload.intent_id || '')
+    || !OFFERTORY_PUBLIC_ID.test(payload.parish_id || '')
+    || !OFFERTORY_PUBLIC_ID.test(payload.fund_id || '')
+    || !Number.isSafeInteger(payload.amount_cents) || payload.amount_cents < 100 || payload.amount_cents > 100_000_000
+    || payload.currency_code !== 'USD' || payload.cadence !== 'ONE_TIME'
+    || payload.status !== 'RECORDED' || payload.intent_status !== 'INTENT_RECORDED'
+    || payload.channel !== 'IN_APP' || payload.email_sent !== false || payload.live_email !== false
+    || payload.payment_attempted !== false || payload.charged !== false
+    || payload.commerce_checkout !== false || payload.notice !== OFFERTORY_CONFIRMATION_NOTICE
+    || payload.faith_scope !== 'CATHOLIC') {
+    return json({error: 'Offertory giving temporarily unavailable'}, 502, scopeHeaders);
+  }
+  return json({
+    donor_reference: route.expectedReference,
+    status: 'RECORDED',
+    channel: 'IN_APP',
+    email_sent: false,
+    payment_attempted: false,
+    charged: false,
+    amount_cents: payload.amount_cents,
+    currency_code: 'USD',
+    faith_scope: 'CATHOLIC',
+    notice: OFFERTORY_CONFIRMATION_NOTICE
+  }, 200, scopeHeaders);
+}
+
+const OFFERTORY_STATEMENT_FIELDS = Object.freeze([
+  'statement_id', 'donor_reference', 'statement_year', 'is_payment_receipt',
+  'is_tax_substantiation', 'charged', 'payment_attempted', 'disclaimer',
+  'intent_count', 'recorded_amount_cents', 'currency_code', 'items',
+  'faith_scope', 'content_hash', 'idempotent'
+]);
+const OFFERTORY_STATEMENT_ITEM_FIELDS = Object.freeze([
+  'kind', 'intent_id', 'parish_id', 'fund_id', 'amount_cents', 'currency_code',
+  'cadence', 'status', 'charged', 'payment_attempted', 'created_at'
+]);
+
+function exactOffertoryStatementItem(value, expectedYear) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const keys = Object.keys(value);
+  if (keys.length !== OFFERTORY_STATEMENT_ITEM_FIELDS.length
+    || keys.some(key => !OFFERTORY_STATEMENT_ITEM_FIELDS.includes(key))
+    || value.kind !== 'DONATION_INTENT'
+    || !OFFERTORY_PUBLIC_ID.test(value.intent_id || '')
+    || !OFFERTORY_PUBLIC_ID.test(value.parish_id || '')
+    || !OFFERTORY_PUBLIC_ID.test(value.fund_id || '')
+    || !Number.isSafeInteger(value.amount_cents) || value.amount_cents < 100 || value.amount_cents > 100_000_000
+    || value.currency_code !== 'USD' || value.cadence !== 'ONE_TIME'
+    || value.status !== 'INTENT_RECORDED'
+    || value.charged !== false || value.payment_attempted !== false
+    || !Number.isSafeInteger(value.created_at) || value.created_at < 0 || value.created_at > 10_000_000_000
+    || new Date(value.created_at * 1000).getUTCFullYear() !== expectedYear) return null;
+  return {
+    kind: 'DONATION_INTENT',
+    amount_cents: value.amount_cents,
+    currency_code: 'USD',
+    cadence: 'ONE_TIME',
+    status: 'INTENT_RECORDED',
+    charged: false,
+    payment_attempted: false,
+    created_at: value.created_at
+  };
+}
+
+async function offertoryStatementContractOutput(upstream, route, requestUrl) {
+  const scopeHeaders = {'X-Offertory-Scope': 'CATHOLIC'};
+  const unavailable = (status = 502, message = 'Offertory statement temporarily unavailable') => json(
+    {error: message},
+    status,
+    scopeHeaders
+  );
+  if (upstream.status !== 200) {
+    await cancelBody(upstream.body, 'Offertory statement response status was not successful');
+    return upstream.status === 404
+      ? unavailable(404, 'Offertory statement not found')
+      : unavailable(503);
+  }
+  if (upstream.headers.get('X-Offertory-Scope') !== 'CATHOLIC') {
+    await cancelBody(upstream.body, 'Offertory statement response scope was invalid');
+    return unavailable();
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    await cancelBody(upstream.body, 'Offertory statement response media type was invalid');
+    return unavailable();
+  }
+  let payload;
+  try { payload = JSON.parse(await boundedWorkerBodyText(upstream, MAX_OFFERTORY_STATEMENT_BODY)); }
+  catch { return unavailable(); }
+
+  const expectedYear = Number(requestUrl.searchParams.get('year'));
+  const keys = payload && typeof payload === 'object' && !Array.isArray(payload) ? Object.keys(payload) : [];
+  if (keys.length !== OFFERTORY_STATEMENT_FIELDS.length
+    || keys.some(key => !OFFERTORY_STATEMENT_FIELDS.includes(key))
+    || !OFFERTORY_PUBLIC_ID.test(payload.statement_id || '')
+    || payload.donor_reference !== route.expectedReference
+    || !Number.isSafeInteger(expectedYear) || expectedYear < 2000 || expectedYear > 2100
+    || payload.statement_year !== expectedYear
+    || payload.is_payment_receipt !== false || payload.is_tax_substantiation !== false
+    || payload.charged !== false || payload.payment_attempted !== false
+    || payload.disclaimer !== OFFERTORY_STATEMENT_DISCLAIMER
+    || !Array.isArray(payload.items) || payload.items.length < 1 || payload.items.length > 2_000
+    || payload.intent_count !== payload.items.length
+    || !Number.isSafeInteger(payload.recorded_amount_cents) || payload.recorded_amount_cents < 100
+    || payload.currency_code !== 'USD' || payload.faith_scope !== 'CATHOLIC'
+    || !/^[a-f0-9]{64}$/.test(payload.content_hash || '')
+    || typeof payload.idempotent !== 'boolean') return unavailable();
+
+  const items = [];
+  const intentIds = new Set();
+  let recordedAmount = 0;
+  let previousCreatedAt = -1;
+  for (let index = 0; index < payload.items.length; index += 1) {
+    const source = payload.items[index];
+    const item = exactOffertoryStatementItem(source, expectedYear);
+    if (!item || intentIds.has(source.intent_id) || item.created_at < previousCreatedAt) return unavailable();
+    intentIds.add(source.intent_id);
+    previousCreatedAt = item.created_at;
+    recordedAmount += item.amount_cents;
+    if (!Number.isSafeInteger(recordedAmount)) return unavailable();
+    items.push(item);
+  }
+  if (recordedAmount !== payload.recorded_amount_cents) return unavailable();
+  return json({
+    donor_reference: route.expectedReference,
+    statement_year: expectedYear,
+    is_payment_receipt: false,
+    is_tax_substantiation: false,
+    charged: false,
+    payment_attempted: false,
+    disclaimer: OFFERTORY_STATEMENT_DISCLAIMER,
+    intent_count: items.length,
+    recorded_amount_cents: recordedAmount,
+    currency_code: 'USD',
+    items,
+    faith_scope: 'CATHOLIC'
+  }, 200, scopeHeaders);
+}
+
+const CHECKOUT_STATUS_QUOTE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
+const CHECKOUT_STATUS_IDEMPOTENCY_KEY = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,159}$/;
+const CHECKOUT_STATUS_OPERATION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,119}$/;
+const STRIPE_PROVIDER_OBJECT_ID = /^(?:acct|ch|cs|evt|pi|pm|py|re|tr|txr)_/i;
+
+async function serverCartContractOutput(upstream, route) {
+  const scopeHeaders = {'X-Storefront-Scope': route.expectedScope};
+  if (upstream.status !== 200 && upstream.status !== 201) {
+    await cancelBody(upstream.body, 'Server cart response status was not successful.');
+    const status = upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502;
+    const message = status === 404
+      ? 'Cart not found'
+      : status === 409
+        ? 'Cart changed'
+        : status === 400
+          ? 'Cart request is invalid'
+          : 'Cart temporarily unavailable';
+    return json({error: message}, status, scopeHeaders);
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/json(?:\s*;\s*charset\s*=\s*utf-8)?$/i.test(contentType)) {
+    await cancelBody(upstream.body, 'Server cart response media type was invalid.');
+    return json({error: 'Cart temporarily unavailable'}, 502, scopeHeaders);
+  }
+  let payload;
+  try {
+    payload = JSON.parse(await boundedWorkerBodyText(upstream, MAX_SERVER_CART_RESPONSE_BODY));
+  } catch {
+    return json({error: 'Cart temporarily unavailable'}, 502, scopeHeaders);
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return json({error: 'Cart temporarily unavailable'}, 502, scopeHeaders);
+  }
+  return json(payload, upstream.status, scopeHeaders);
+}
+
+function exactCheckoutRequest(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const keys = Object.keys(value);
+  if (keys.length !== 2 || !Object.hasOwn(value, 'quote_id') || !Object.hasOwn(value, 'idempotency_key')) return null;
+  if (!CHECKOUT_STATUS_QUOTE_ID.test(value.quote_id) || !CHECKOUT_STATUS_IDEMPOTENCY_KEY.test(value.idempotency_key)) return null;
+  return {quote_id: value.quote_id, idempotency_key: value.idempotency_key};
+}
+
+function exactStripeCheckoutUrl(value) {
+  if (typeof value !== 'string' || !value || value.length > 2048) return null;
+  let parsed;
+  try { parsed = new URL(value); } catch { parsed = null; }
+  if (
+    !parsed || parsed.protocol !== 'https:' || parsed.hostname !== 'checkout.stripe.com' ||
+    parsed.username || parsed.password || parsed.port
+  ) return null;
+  return parsed.href;
+}
+
+async function checkoutContractOutput(upstream, route) {
+  const scopeHeaders = {'X-Storefront-Scope': route.expectedScope};
+  if (upstream.status !== 200) {
+    const status = upstream.status >= 400 && upstream.status < 500 ? upstream.status : 503;
+    const message = status === 404
+      ? 'Checkout attempt not found'
+      : status === 409
+        ? 'Checkout conflict'
+        : status === 400
+          ? 'Checkout request is invalid'
+      : 'Checkout temporarily unavailable';
+    return json({error: message}, status, scopeHeaders);
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    return json({error: 'Checkout temporarily unavailable'}, 503, scopeHeaders);
+  }
+  let payload;
+  try {
+    payload = JSON.parse(await boundedWorkerBodyText(upstream, 8 * 1024));
+  } catch {
+    return json({error: 'Checkout temporarily unavailable'}, 503, scopeHeaders);
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return json({error: 'Checkout temporarily unavailable'}, 503, scopeHeaders);
+  }
+  const keys = Object.keys(payload);
+  const allowed = new Set(['status', 'provider', 'livemode', 'checkout_url', 'operation_id']);
+  const status = payload.status;
+  const operationId = payload.operation_id;
+  if (
+    keys.length !== 5 || keys.some((key) => !allowed.has(key)) ||
+    !['ready','unknown','processing','complete','failed','refunded'].includes(status) ||
+    payload.provider !== 'stripe' || payload.livemode !== false ||
+    !CHECKOUT_STATUS_OPERATION_ID.test(operationId) || STRIPE_PROVIDER_OBJECT_ID.test(operationId)
+  ) return json({error: 'Checkout temporarily unavailable'}, 503, scopeHeaders);
+  const checkoutUrl = status === 'ready' ? exactStripeCheckoutUrl(payload.checkout_url) : null;
+  if ((status === 'ready' && !checkoutUrl) || (status !== 'ready' && payload.checkout_url !== null)) {
+    return json({error: 'Checkout temporarily unavailable'}, 503, scopeHeaders);
+  }
+  return json({
+    status,
+    provider: 'stripe',
+    livemode: false,
+    checkout_url: checkoutUrl,
+    operation_id: operationId
+  }, 200, scopeHeaders);
+}
+
+const SHIPMENT_STATUS_ORDER_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/;
+const SHIPMENT_STATUS_TRACKING_REFERENCE = /^[A-Za-z0-9](?:[A-Za-z0-9._:/+ -]{2,78}[A-Za-z0-9])$/;
+const SHIPMENT_STATUS_CARRIER = /^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$/;
+const SHIPMENT_STATUS_VALUES = new Set(['CREATED', 'IN_TRANSIT', 'DELIVERED', 'EXCEPTION']);
+
+function exactShipmentStatusRequest(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const keys = Object.keys(value);
+  if (keys.length !== 2 || !Object.hasOwn(value, 'order_ref') || !Object.hasOwn(value, 'tracking_reference')) return null;
+  const orderReference = value.order_ref;
+  const trackingReference = value.tracking_reference;
+  if (
+    typeof orderReference !== 'string' || typeof trackingReference !== 'string' ||
+    orderReference.normalize('NFKC') !== orderReference || trackingReference.normalize('NFKC') !== trackingReference ||
+    !SHIPMENT_STATUS_ORDER_REFERENCE.test(orderReference) ||
+    !SHIPMENT_STATUS_TRACKING_REFERENCE.test(trackingReference) ||
+    trackingReference.trim() !== trackingReference || / {2,}/.test(trackingReference)
+  ) return null;
+  return {order_ref: orderReference, tracking_reference: trackingReference};
+}
+
+async function shipmentStatusContractOutput(upstream, route, expectedRequest) {
+  const scopeHeaders = {'X-Storefront-Scope': route.expectedScope};
+  if (upstream.status !== 200) {
+    // The request has already passed this edge's exact media, size, grammar,
+    // and identity checks. Preserve a not-found result only when the current
+    // application contract proves ownership of the response with the Catholic
+    // scope header. An older/missing route is unscoped and must remain a sealed
+    // availability failure during a public-only rollout.
+    const scopedMiss = upstream.status === 404
+      && upstream.headers.get('X-Storefront-Scope') === route.expectedScope;
+    const status = scopedMiss ? 404 : 503;
+    const message = scopedMiss ? 'Shipment not found' : 'Shipment status temporarily unavailable';
+    return json({error: message}, status, scopeHeaders);
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    return json({error: 'Shipment status temporarily unavailable'}, 502, scopeHeaders);
+  }
+  let payload;
+  try {
+    payload = JSON.parse(await boundedWorkerBodyText(upstream, 4 * 1024));
+  } catch {
+    return json({error: 'Shipment status temporarily unavailable'}, 502, scopeHeaders);
+  }
+  const allowed = new Set([
+    'order_reference', 'status', 'carrier_code', 'tracking_reference_masked', 'recorded_at', 'carrier_api_called'
+  ]);
+  const keys = payload && typeof payload === 'object' && !Array.isArray(payload) ? Object.keys(payload) : [];
+  const expectedMask = expectedRequest
+    ? `••••${Array.from(expectedRequest.tracking_reference).slice(-4).join('')}`
+    : '';
+  if (
+    keys.length !== 6 || keys.some((key) => !allowed.has(key)) ||
+    !expectedRequest || payload.order_reference !== expectedRequest.order_ref ||
+    !SHIPMENT_STATUS_VALUES.has(payload.status) || !SHIPMENT_STATUS_CARRIER.test(payload.carrier_code) ||
+    payload.tracking_reference_masked !== expectedMask ||
+    !Number.isSafeInteger(payload.recorded_at) || payload.recorded_at < 0 || payload.recorded_at > 10_000_000_000 ||
+    payload.carrier_api_called !== false
+  ) return json({error: 'Shipment status temporarily unavailable'}, 502, scopeHeaders);
+  return json({
+    order_reference: payload.order_reference,
+    status: payload.status,
+    carrier_code: payload.carrier_code,
+    tracking_reference_masked: payload.tracking_reference_masked,
+    recorded_at: payload.recorded_at,
+    carrier_api_called: false
+  }, 200, scopeHeaders);
+}
+
+const SUPPORT_INTAKE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+const SUPPORT_INTAKE_UNSAFE = /[\p{Cc}\p{Cs}]|[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/u;
+
+function exactSupportText(value, minimum, maximum) {
+  if (typeof value !== 'string') return null;
+  let canonical;
+  try { canonical = value.normalize('NFKC').trim().replace(/\s+/gu, ' '); }
+  catch { return null; }
+  const length = Array.from(canonical).length;
+  if (canonical !== value || length < minimum || length > maximum || SUPPORT_INTAKE_UNSAFE.test(canonical)) return null;
+  return canonical;
+}
+
+function exactSupportIntakeRequest(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const allowed = new Set(['request_id', 'order_ref', 'tracking_reference', 'subject_summary', 'body_summary']);
+  const keys = Object.keys(value);
+  if (keys.length !== allowed.size || keys.some((key) => !allowed.has(key))) return null;
+  const proof = exactShipmentStatusRequest({
+    order_ref: value.order_ref,
+    tracking_reference: value.tracking_reference
+  });
+  const subject = exactSupportText(value.subject_summary, 4, 160);
+  const body = exactSupportText(value.body_summary, 1, 400);
+  if (!SUPPORT_INTAKE_ID.test(value.request_id) || !proof || subject == null || body == null) return null;
+  return {
+    request_id: value.request_id,
+    order_ref: proof.order_ref,
+    tracking_reference: proof.tracking_reference,
+    subject_summary: subject,
+    body_summary: body
+  };
+}
+
+async function supportIntakeContractOutput(upstream, route, expectedRequest) {
+  const scopeHeaders = {'X-Storefront-Scope': route.expectedScope};
+  if (upstream.status !== 200 && upstream.status !== 201) {
+    // Request correction has already completed at this edge. Upstream
+    // 400/413/415 therefore means contract drift, not customer input error.
+    // A scoped 404/409 is also a version handshake: older/missing application
+    // routes return unscoped errors and must never be presented as case state.
+    const upstreamScope = upstream.headers.get('X-Storefront-Scope');
+    const scopedCustomerState = upstreamScope === route.expectedScope
+      && (upstream.status === 404 || upstream.status === 409);
+    const status = scopedCustomerState ? upstream.status : 503;
+    const message = status === 404
+      ? 'Shipment not found'
+      : status === 409
+        ? 'Support case retry conflicts with the original request'
+        : 'Support case temporarily unavailable';
+    return json({error: message}, status, scopeHeaders);
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    return json({error: 'Support case temporarily unavailable'}, 502, scopeHeaders);
+  }
+  let payload;
+  try {
+    payload = JSON.parse(await boundedWorkerBodyText(upstream, 4 * 1024));
+  } catch {
+    return json({error: 'Support case temporarily unavailable'}, 502, scopeHeaders);
+  }
+  const allowed = new Set([
+    'status', 'case_id', 'operation_id', 'initial_message_received', 'live_email_sent'
+  ]);
+  const keys = payload && typeof payload === 'object' && !Array.isArray(payload) ? Object.keys(payload) : [];
+  if (
+    keys.length !== allowed.size || keys.some((key) => !allowed.has(key)) ||
+    !expectedRequest || payload.status !== 'OPEN' || !SUPPORT_INTAKE_ID.test(payload.case_id) ||
+    payload.operation_id !== expectedRequest.request_id || payload.initial_message_received !== true ||
+    payload.live_email_sent !== false
+  ) return json({error: 'Support case temporarily unavailable'}, 502, scopeHeaders);
+  return json({
+    status: 'OPEN',
+    case_id: payload.case_id,
+    operation_id: payload.operation_id,
+    initial_message_received: true,
+    live_email_sent: false
+  }, upstream.status, scopeHeaders);
+}
+
+const ARTISAN_INTAKE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+const ARTISAN_INTAKE_LANGUAGE = /^[a-z]{2}(?:-[a-z0-9]{2,8}){0,3}$/;
+const ARTISAN_INTAKE_COMMUNICATION = new Set(['email', 'phone', 'assisted']);
+const ARTISAN_INTAKE_STATUS = new Set(['RECEIVED', 'UNDER_REVIEW', 'NEEDS_INFO', 'ACCEPTED', 'DECLINED', 'WITHDRAWN']);
+const ARTISAN_INTAKE_CONSENT = 'artisan-inquiry-consent-v1';
+const ARTISAN_INTAKE_HEADERS = Object.freeze({'X-Nyahsark-Artisan-Contract': 'v1'});
+const ARTISAN_INTAKE_UNSAFE = /[\u00ad\u200b-\u200d\u2060-\u2064\ufeff]/u;
+
+function exactArtisanText(value, {minimum = 0, maximum}) {
+  if (typeof value !== 'string') return null;
+  let canonical;
+  try { canonical = value.normalize('NFKC').trim().replace(/\s+/gu, ' '); }
+  catch { return null; }
+  if (canonical !== value || ARTISAN_INTAKE_UNSAFE.test(canonical)) return null;
+  return unicodeText(canonical, {minimum, maximum, maximumBytes: maximum * 4});
+}
+
+function exactArtisanInquiryRequest(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const allowed = new Set([
+    'request_id', 'contact', 'preferred_language', 'communication_preference',
+    'interests', 'accommodations_note', 'consent_version', 'website'
+  ]);
+  const keys = Object.keys(value);
+  if (keys.length !== allowed.size || keys.some((key) => !allowed.has(key))) return null;
+  const contact = exactArtisanText(value.contact, {minimum: 3, maximum: 320});
+  const preferredLanguage = exactArtisanText(value.preferred_language, {minimum: 2, maximum: 16});
+  const accommodationsNote = exactArtisanText(value.accommodations_note, {minimum: 0, maximum: 2000});
+  const website = exactArtisanText(value.website, {minimum: 0, maximum: 200});
+  if (!ARTISAN_INTAKE_ID.test(value.request_id) || !contact || !preferredLanguage
+    || !ARTISAN_INTAKE_LANGUAGE.test(preferredLanguage)
+    || !ARTISAN_INTAKE_COMMUNICATION.has(value.communication_preference)
+    || accommodationsNote == null || website == null || value.consent_version !== ARTISAN_INTAKE_CONSENT
+    || !Array.isArray(value.interests) || value.interests.length > 12) return null;
+  const interests = [];
+  for (const interest of value.interests) {
+    const exact = exactArtisanText(interest, {minimum: 1, maximum: 80});
+    if (!exact || interests.includes(exact)) return null;
+    interests.push(exact);
+  }
+  return {
+    request_id: value.request_id,
+    contact,
+    preferred_language: preferredLanguage,
+    communication_preference: value.communication_preference,
+    interests,
+    accommodations_note: accommodationsNote,
+    consent_version: ARTISAN_INTAKE_CONSENT,
+    website
+  };
+}
+
+async function boundedArtisanResponseBytes(response, maximumBytes) {
+  return boundedWorkerBodyBytes(response, maximumBytes);
+}
+
+async function artisanIntakeContractOutput(upstream) {
+  if (upstream.status !== 200 && upstream.status !== 201) {
+    try { await upstream.body?.cancel?.(); } catch { /* terminal response is intentionally unread */ }
+    const status = [400, 409, 429].includes(upstream.status) ? upstream.status : 503;
+    const message = status === 400
+      ? 'Artisan inquiry request is invalid'
+      : status === 409
+        ? 'Artisan inquiry retry conflicts with the original request'
+        : status === 429
+          ? 'Too many artisan inquiries were sent. Wait before sending another.'
+          : 'Artisan inquiry is temporarily unavailable';
+    const headers = {...ARTISAN_INTAKE_HEADERS};
+    const retryAfter = upstream.headers.get('Retry-After');
+    if (status === 429 && /^\d{1,3}$/.test(retryAfter || '') && Number(retryAfter) >= 1 && Number(retryAfter) <= 900) {
+      headers['Retry-After'] = retryAfter;
+    }
+    return json({error: message}, status, headers);
+  }
+  const contentType = String(upstream.headers.get('content-type') || '').trim();
+  if (!/^application\/(?:json|[a-z0-9!#$&^_.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    try { await upstream.body?.cancel?.(); } catch { /* terminal response is intentionally unread */ }
+    return json({error: 'Artisan inquiry is temporarily unavailable'}, 502, ARTISAN_INTAKE_HEADERS);
+  }
+  const declared = upstream.headers.get('content-length');
+  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > 4 * 1024)) {
+    try { await upstream.body?.cancel?.(); } catch { /* terminal response is intentionally unread */ }
+    return json({error: 'Artisan inquiry is temporarily unavailable'}, 502, ARTISAN_INTAKE_HEADERS);
+  }
+  let payload;
+  try {
+    const bytes = await boundedArtisanResponseBytes(upstream, 4 * 1024);
+    payload = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes));
+  } catch {
+    return json({error: 'Artisan inquiry is temporarily unavailable'}, 502, ARTISAN_INTAKE_HEADERS);
+  }
+  const allowed = new Set(['application_id', 'status', 'created_at', 'idempotent']);
+  const keys = payload && typeof payload === 'object' && !Array.isArray(payload) ? Object.keys(payload) : [];
+  if (keys.length !== allowed.size || keys.some((key) => !allowed.has(key))
+    || !ARTISAN_INTAKE_ID.test(payload.application_id) || !ARTISAN_INTAKE_STATUS.has(payload.status)
+    || !Number.isSafeInteger(payload.created_at) || payload.created_at < 0 || payload.created_at > 10_000_000_000
+    || typeof payload.idempotent !== 'boolean') {
+    return json({error: 'Artisan inquiry is temporarily unavailable'}, 502, ARTISAN_INTAKE_HEADERS);
+  }
+  return json({
+    application_id: payload.application_id,
+    status: payload.status,
+    created_at: payload.created_at,
+    idempotent: payload.idempotent
+  }, upstream.status, ARTISAN_INTAKE_HEADERS);
 }
 
 function responseHeaders(upstream, route) {
@@ -3789,13 +5628,21 @@ function responseHeaders(upstream, route) {
     const cookie = upstream.headers.get('Set-Cookie');
     if (cookie) headers.set('Set-Cookie', cookie);
   }
+  if (route.successScope && upstream.status >= 200 && upstream.status < 300
+    && upstream.headers.get('X-Storefront-Scope') === route.successScope) {
+    headers.set('X-Storefront-Scope', route.successScope);
+  }
   if (route.expectedScope) headers.set('X-Storefront-Scope', route.expectedScope);
+  const catalogMode = upstream.headers.get('X-Nyahsark-Catalog-Mode');
+  if (route.kind === 'catalog' && catalogMode === STATIC_CATALOG_FALLBACK_MODE) {
+    headers.set('X-Nyahsark-Catalog-Mode', catalogMode);
+  }
   const retryAfter = upstream.headers.get('Retry-After');
   if (retryAfter) headers.set('Retry-After', retryAfter);
   return headers;
 }
 
-function hardenedAssetResponse(response) {
+function hardenedAssetResponse(response, method = 'GET') {
   const headers = new Headers(response.headers);
   headers.set('Strict-Transport-Security', STRICT_TRANSPORT_SECURITY);
   headers.set('X-Content-Type-Options', 'nosniff');
@@ -3803,21 +5650,112 @@ function hardenedAssetResponse(response) {
   headers.set('X-Frame-Options', 'DENY');
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   headers.set('Content-Security-Policy', HTML_ASSET_CSP);
-  return new Response(response.body, {
+  if (response.status === 404) {
+    headers.delete('Content-Encoding');
+    headers.delete('Content-Length');
+    headers.delete('ETag');
+    headers.delete('Last-Modified');
+    headers.set('Content-Type', 'text/html; charset=utf-8');
+    headers.set('Cache-Control', 'no-store');
+    headers.set('Referrer-Policy', 'no-referrer');
+    headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return new Response(method === 'HEAD' ? null : PUBLIC_NOT_FOUND_HTML, {
+      status: 404,
+      statusText: response.statusText,
+      headers
+    });
+  }
+  return new Response(method === 'HEAD' ? null : response.body, {
     status: response.status,
     statusText: response.statusText,
     headers
   });
 }
 
+function catholicDetailHref(value) {
+  try {
+    const url = new URL(value);
+    if (url.origin !== PUBLIC_CANONICAL_ORIGIN || url.pathname !== '/catholic/artwork.html'
+      || [...url.searchParams.keys()].some(key => key !== 'id')
+      || url.searchParams.getAll('id').length !== 1
+      || !PUBLIC_ARTWORK_ID.test(url.searchParams.get('id') || '')) return '';
+    return `${url.pathname}?id=${encodeURIComponent(url.searchParams.get('id'))}`;
+  } catch {
+    return '';
+  }
+}
+
+function staticCatholicCatalogCard(item) {
+  const href = catholicDetailHref(item?.url);
+  if (!href || typeof item?.title !== 'string' || !item.title.trim()
+    || typeof item?.content_text !== 'string') return null;
+  let image = '';
+  if (item.image) {
+    try {
+      const parsed = new URL(item.image);
+      if (parsed.origin !== PUBLIC_CANONICAL_ORIGIN) return null;
+      image = `<a class="gallery-image" href="${htmlText(href)}" aria-label="View ${htmlText(item.title)}"><img src="${htmlText(parsed.href)}" alt="${htmlText(item.title)}" loading="lazy" decoding="async"></a>`;
+    } catch {
+      return null;
+    }
+  }
+  const description = item.content_text
+    ? `<p>${htmlText(item.content_text)}</p>`
+    : '<p>A public description has not been published for this artwork.</p>';
+  return `<article class="gallery-card">${image}<div class="gallery-copy"><span class="number">Display-only artwork</span><h3><a href="${htmlText(href)}">${htmlText(item.title)}</a></h3>${description}<p class="gallery-coming" dir="ltr">Not offered for sale</p></div></article>`;
+}
+
+function staticCatholicCatalogBody(items) {
+  if (!Array.isArray(items) || items.length !== 9) return null;
+  const cards = items.map(staticCatholicCatalogCard);
+  if (cards.some(card => card == null)) return null;
+  return `<p id="catalog-status" class="catalog-status" role="status" aria-live="polite" dir="ltr">Showing 1–${items.length} of ${items.length} artworks. Browsing remains available while ordering is temporarily unavailable.</p><div id="gallery-grid" class="gallery-grid" aria-live="polite" data-server-rendered="true">${cards.join('')}</div><nav id="catalog-pagination" class="pagination" aria-label="Collection pages" dir="ltr" hidden><button type="button" data-page-action="previous">Previous</button><span id="catalog-page-summary"></span><button type="button" data-page-action="next">Next</button></nav><noscript><div class="status"><strong>This display-only collection is available without JavaScript.</strong><p>Search and filters require JavaScript. Prices, cart, ordering, and checkout remain unavailable.</p></div></noscript>`;
+}
+
+async function staticCatholicCatalogPageResponse(request, env) {
+  if (env?.PUBLIC_CATALOG_FALLBACK_MODE !== STATIC_CATALOG_FALLBACK_MODE || !env?.ASSETS?.fetch
+    || !['GET', 'HEAD'].includes(request.method)) return null;
+  const requestUrl = new URL(request.url);
+  if (!['/catholic', '/catholic/'].includes(requestUrl.pathname) || requestUrl.search) return null;
+  let origin;
+  try { origin = exactHttpsOrigin(env.CATALOG_PUBLIC_ORIGIN || env.GALLERY_ORIGIN || requestUrl.origin); }
+  catch { return null; }
+  const scope = publicCatalogScope('catholic-christian');
+  if (!scope) return null;
+  try {
+    const assetRequest = new Request(new URL('/catholic/', requestUrl.origin), {
+      method: 'GET',
+      headers: {Accept: 'text/html'},
+      redirect: 'manual'
+    });
+    const [asset, items] = await Promise.all([
+      env.ASSETS.fetch(assetRequest),
+      distributionItems(env, origin, scope, PUBLIC_CANONICAL_ORIGIN)
+    ]);
+    if (!asset || asset.status !== 200 || asset.headers.get('location')) return null;
+    const template = await boundedWorkerBodyText(asset, MAX_CATALOG_TEMPLATE_BODY);
+    const body = staticCatholicCatalogBody(items);
+    const rendered = body == null ? null : exactMarkerReplacement(template, CATALOG_BODY_START, CATALOG_BODY_END, body);
+    if (rendered == null || new TextEncoder().encode(rendered).byteLength > MAX_CATALOG_OUTPUT_BODY) return null;
+    const headers = new Headers(asset.headers);
+    headers.delete('Content-Length');
+    headers.set('Content-Type', 'text/html; charset=utf-8');
+    headers.set('Cache-Control', 'no-store');
+    headers.set('X-Storefront-Scope', CATHOLIC_PUBLIC_SCOPE);
+    headers.set('X-Nyahsark-Catalog-Mode', STATIC_CATALOG_FALLBACK_MODE);
+    return hardenedAssetResponse(new Response(request.method === 'HEAD' ? null : rendered, {status: 200, headers}));
+  } catch {
+    return null;
+  }
+}
+
 async function validatedRootAssetResponse(response, method) {
   if (!response || response.status !== 200 || response.headers.get('location')) return null;
   if (method === 'HEAD') return hardenedAssetResponse(new Response(null, {status: 200, headers: response.headers}));
-  const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > 128 * 1024) return null;
-  const body = await response.text();
-  if (!body || new TextEncoder().encode(body).byteLength > 128 * 1024
-    || !body.includes('data-storefront-choice="catholic-christian"')
+  let body;
+  try { body = await boundedWorkerBodyText(response, MAX_ROOT_ASSET_BODY); }
+  catch { return null; }
+  if (!body.includes('data-storefront-choice="catholic-christian"')
     || !body.includes('href="/catholic"')
     || !body.includes('data-storefront-choice="hebrew-jewish"')
     || !body.includes('href="/jewish"')) return null;
@@ -3830,6 +5768,39 @@ export async function proxyPublicRequest(request, env) {
   const url = new URL(request.url);
   const route = publicRoute(url.pathname, request.method);
   if (!route) return json({ error: 'Not found' }, 404);
+  const checkoutContractRoute = route.kind === 'checkout' || route.kind === 'checkout-status';
+  const legacyCartQuoteContractRoute = route.contract === 'legacy-cart-quote';
+  const serverCartContractRoute = route.contract === 'server-cart';
+  const shipmentStatusContractRoute = route.contract === 'shipment-status';
+  const supportIntakeContractRoute = route.contract === 'support-intake';
+  const artisanIntakeContractRoute = route.contract === 'artisan-intake';
+  const listShellContractRoute = route.contract === 'list-shell';
+  const opportunityContractRoute = route.contract === 'opportunity-list' || route.contract === 'opportunity-detail';
+  const offertoryParishContractRoute = route.contract === 'offertory-parish-list' || route.contract === 'offertory-travel';
+  const offertoryFundsContractRoute = route.contract === 'offertory-funds';
+  const offertoryScheduleContractRoute = route.contract === 'offertory-schedule';
+  const offertoryPostsContractRoute = route.contract === 'offertory-posts';
+  const offertoryResourcesContractRoute = route.contract === 'offertory-resources';
+  const offertoryPastoralContractRoute = route.contract === 'offertory-pastoral-intake';
+  const offertoryStatementContractRoute = route.contract === 'offertory-statement';
+  const offertoryIntentContractRoute = route.contract === 'offertory-intent';
+  const offertoryConfirmationContractRoute = route.contract === 'offertory-confirmation';
+  const offertoryGivingContractRoute = offertoryIntentContractRoute || offertoryConfirmationContractRoute;
+  if (checkoutContractRoute && url.href !== `${url.origin}${url.pathname}`) {
+    return json({error: 'Not found'}, 404, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+  }
+  if (serverCartContractRoute && url.href !== `${url.origin}${url.pathname}`) {
+    return json({error: 'Not found'}, 404, {'X-Storefront-Scope': route.expectedScope});
+  }
+  if (shipmentStatusContractRoute && request.method === 'POST' && url.href !== `${url.origin}${url.pathname}`) {
+    return json({error: 'Not found'}, 404, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+  }
+  if (supportIntakeContractRoute && url.href !== `${url.origin}${url.pathname}`) {
+    return json({error: 'Not found'}, 404, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+  }
+  if (artisanIntakeContractRoute && url.href !== `${url.origin}${url.pathname}`) {
+    return json({error: 'Not found'}, 404, ARTISAN_INTAKE_HEADERS);
+  }
   if ((route.kind === 'feed' || route.kind === 'sitemap' || route.kind === 'sitemap-index')
     && url.href !== `${url.origin}${url.pathname}`) return json({error: 'Not found'}, 404);
   const hasScopeAuthority = url.searchParams.has('storefront') || url.searchParams.has('storefront_key');
@@ -3838,27 +5809,151 @@ export async function proxyPublicRequest(request, env) {
   }
   const catalogSearch = route.kind === 'catalog' ? sanitizedCatalogSearch(url, route) : '';
   if (route.kind === 'catalog' && catalogSearch == null) return json({ error: 'Catalog not found' }, 404);
-  const memberSearch = route.kind === 'member-app' ? sanitizedMemberAppSearch(url) : '';
+  const memberSearch = route.kind === 'member-app' ? sanitizedMemberAppSearch(url, request.method) : '';
   if (route.kind === 'member-app' && memberSearch == null) return json({ error: 'Not found' }, 404);
-  if (!env?.PUBLISHED_CATALOG?.fetch) return json({ error: 'Catalog temporarily unavailable' }, 503);
+  const publicServiceSearch = route.kind === 'public-service' ? sanitizedPublicServiceSearch(url, route) : '';
+  if (route.kind === 'public-service' && publicServiceSearch == null) return json({ error: 'Not found' }, 404);
+  let shipmentStatusRequest = shipmentStatusContractRoute && request.method === 'GET'
+    ? exactShipmentStatusRequest({
+        order_ref: url.searchParams.get('order_ref'),
+        tracking_reference: url.searchParams.get('tracking_reference')
+      })
+    : null;
+  let supportIntakeRequest = null;
+  let offertoryIntentRequest = null;
+  let offertoryPastoralRequest = null;
+  if (shipmentStatusContractRoute && request.method === 'GET' && !shipmentStatusRequest) {
+    return json({error: 'Shipment status request is invalid'}, 400, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+  }
+  if (route.kind === 'catalog') {
+    const fallback = staticCatalogFallbackResponse(
+      new URL(url.pathname + catalogSearch, url.origin),
+      env,
+      route.expectedScope
+    );
+    if (fallback) return fallback;
+  }
 
   let origin;
   try {
     origin = exactHttpsOrigin(env.CATALOG_PUBLIC_ORIGIN || env.GALLERY_ORIGIN || url.origin);
   } catch {
+    if (checkoutContractRoute) {
+      return json({error: 'Checkout temporarily unavailable'}, 503, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (serverCartContractRoute) {
+      return json({error: 'Cart temporarily unavailable'}, 503, {'X-Storefront-Scope': route.expectedScope});
+    }
+    if (shipmentStatusContractRoute) {
+      return json({error: 'Shipment status temporarily unavailable'}, 503, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (supportIntakeContractRoute) {
+      return json({error: 'Support case temporarily unavailable'}, 503, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (artisanIntakeContractRoute) {
+      return json({error: 'Artisan inquiry is temporarily unavailable'}, 503, ARTISAN_INTAKE_HEADERS);
+    }
+    if (listShellContractRoute) {
+      return json({error: 'List shell temporarily unavailable'}, 503, {'X-Storefront-Scope': route.expectedScope});
+    }
+    if (opportunityContractRoute) {
+      return json({error: 'Opportunities temporarily unavailable'}, 503, {'X-Faith-Scope': 'CATHOLIC'});
+    }
+    if (offertoryParishContractRoute) {
+      return json({error: route.contract === 'offertory-travel'
+        ? 'Travel parish search temporarily unavailable'
+        : 'Parish directory temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryFundsContractRoute) {
+      return json({error: 'Parish funds temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryScheduleContractRoute) {
+      return json({error: 'Parish schedule temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryPostsContractRoute) {
+      return json({error: 'Parish posts temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryResourcesContractRoute) {
+      return json({error: 'Pastoral resources temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryPastoralContractRoute) {
+      return json({error: 'Pastoral request temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryStatementContractRoute) {
+      return json({error: 'Offertory statement temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryGivingContractRoute) {
+      return json({error: 'Offertory giving temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
     return json({ error: 'Catalog temporarily unavailable' }, 503);
   }
   if (route.kind === 'feed' || route.kind === 'sitemap' || route.kind === 'sitemap-index') {
     return distributionOutput(request, env, route, origin, PUBLIC_CANONICAL_ORIGIN);
   }
+  if (!env?.PUBLISHED_CATALOG?.fetch) {
+    if (checkoutContractRoute) {
+      return json({error: 'Checkout temporarily unavailable'}, 503, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (serverCartContractRoute) {
+      return json({error: 'Cart temporarily unavailable'}, 503, {'X-Storefront-Scope': route.expectedScope});
+    }
+    if (shipmentStatusContractRoute) {
+      return json({error: 'Shipment status temporarily unavailable'}, 503, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (supportIntakeContractRoute) {
+      return json({error: 'Support case temporarily unavailable'}, 503, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (artisanIntakeContractRoute) {
+      return json({error: 'Artisan inquiry is temporarily unavailable'}, 503, ARTISAN_INTAKE_HEADERS);
+    }
+    if (listShellContractRoute) {
+      return json({error: 'List shell temporarily unavailable'}, 503, {'X-Storefront-Scope': route.expectedScope});
+    }
+    if (opportunityContractRoute) {
+      return json({error: 'Opportunities temporarily unavailable'}, 503, {'X-Faith-Scope': 'CATHOLIC'});
+    }
+    if (offertoryParishContractRoute) {
+      return json({error: route.contract === 'offertory-travel'
+        ? 'Travel parish search temporarily unavailable'
+        : 'Parish directory temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryFundsContractRoute) {
+      return json({error: 'Parish funds temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryScheduleContractRoute) {
+      return json({error: 'Parish schedule temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryPostsContractRoute) {
+      return json({error: 'Parish posts temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryResourcesContractRoute) {
+      return json({error: 'Pastoral resources temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryPastoralContractRoute) {
+      return json({error: 'Pastoral request temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryStatementContractRoute) {
+      return json({error: 'Offertory statement temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryGivingContractRoute) {
+      return json({error: 'Offertory giving temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    return json({ error: 'Catalog temporarily unavailable' }, 503);
+  }
   const target = new URL(
-    (route.upstreamPath || url.pathname) + (route.kind === 'catalog' ? catalogSearch : memberSearch),
+    (route.upstreamPath || url.pathname) + (route.kind === 'catalog'
+      ? catalogSearch
+      : route.kind === 'member-app'
+        ? memberSearch
+        : publicServiceSearch),
     origin
   );
   const headers = new Headers({ Accept: route.kind === 'media' ? 'image/avif,image/webp,image/*,*/*;q=0.5' : 'application/json' });
   const capability = request.headers.get('X-Nyahsark-Cart-Capability');
   if (route.kind === 'cart') {
-    if (typeof capability !== 'string' || !capability) return json({ error: 'Cart not found' }, 404);
+    if (typeof capability !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(capability)) {
+      return json({ error: 'Cart not found' }, 404, {'X-Storefront-Scope': route.expectedScope});
+    }
     headers.set('X-Nyahsark-Cart-Capability', capability);
   }
   if (route.kind === 'member-app' || route.kind === 'artisan-application') {
@@ -3873,16 +5968,81 @@ export async function proxyPublicRequest(request, env) {
     const connectingIp = request.headers.get('CF-Connecting-IP');
     if (connectingIp && route.kind === 'artisan-application') headers.set('CF-Connecting-IP', connectingIp);
   }
-  const init = { method: request.method, headers, redirect: 'error' };
-  if (request.method === 'POST' || (route.kind === 'member-app' && request.method === 'DELETE' && request.headers.get('content-type'))) {
+  const init = { method: request.method, headers, redirect: 'manual' };
+  if (request.method === 'POST' || request.method === 'PUT'
+    || (route.kind === 'member-app' && request.method === 'DELETE' && request.headers.get('content-type'))) {
     try {
-      init.body = JSON.stringify(await boundedJson(request));
+      const body = await boundedJson(request, route.maximumBody || MAX_PUBLIC_BODY);
+      const forwarded = checkoutContractRoute
+        ? exactCheckoutRequest(body)
+        : legacyCartQuoteContractRoute
+          ? normalizeLegacyCartQuoteRequest(body)
+        : serverCartContractRoute
+          ? normalizeServerCartRequest(url.pathname, body)
+        : shipmentStatusContractRoute
+          ? exactShipmentStatusRequest(body)
+          : supportIntakeContractRoute
+            ? exactSupportIntakeRequest(body)
+            : artisanIntakeContractRoute
+              ? exactArtisanInquiryRequest(body)
+            : offertoryPastoralContractRoute
+              ? normalizeOffertoryPastoralRequest(body)
+              : offertoryIntentContractRoute
+                ? exactOffertoryIntentRequest(body)
+                : body;
+      if (!forwarded) {
+        const message = legacyCartQuoteContractRoute
+          ? 'Cart quote request is invalid'
+          : serverCartContractRoute
+            ? 'Cart request is invalid'
+          : shipmentStatusContractRoute
+          ? 'Shipment status request is invalid'
+          : supportIntakeContractRoute
+            ? 'Support case request is invalid'
+            : artisanIntakeContractRoute
+              ? 'Artisan inquiry request is invalid'
+            : offertoryPastoralContractRoute
+              ? 'Pastoral request is invalid'
+              : offertoryIntentContractRoute
+                ? 'Offertory intent request is invalid'
+                : 'Checkout request is invalid';
+        return json({error: message}, 400, artisanIntakeContractRoute
+          ? ARTISAN_INTAKE_HEADERS
+          : legacyCartQuoteContractRoute
+            ? {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE}
+          : serverCartContractRoute
+            ? {'X-Storefront-Scope': route.expectedScope}
+          : offertoryIntentContractRoute || offertoryPastoralContractRoute
+            ? {'X-Offertory-Scope': 'CATHOLIC'}
+            : {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+      }
+      if (shipmentStatusContractRoute) shipmentStatusRequest = forwarded;
+      if (supportIntakeContractRoute) supportIntakeRequest = forwarded;
+      if (offertoryIntentContractRoute) offertoryIntentRequest = forwarded;
+      if (offertoryPastoralContractRoute) offertoryPastoralRequest = forwarded;
+      init.body = JSON.stringify(forwarded);
       headers.set('Content-Type', 'application/json');
     } catch (error) {
       if (request.method === 'DELETE' && error.status === 400) {
         /* empty sign-out body is allowed */
       } else {
-        return json({ error: error.message }, error.status || 400);
+        return json(
+          { error: artisanIntakeContractRoute
+            ? 'Artisan inquiry request is invalid'
+            : offertoryIntentContractRoute
+              ? 'Offertory intent request is invalid'
+              : error.message },
+          error.status || 400,
+          artisanIntakeContractRoute
+            ? ARTISAN_INTAKE_HEADERS
+            : checkoutContractRoute || shipmentStatusContractRoute || supportIntakeContractRoute
+              ? {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE}
+              : serverCartContractRoute
+                ? {'X-Storefront-Scope': route.expectedScope}
+              : offertoryIntentContractRoute || offertoryPastoralContractRoute
+                ? {'X-Offertory-Scope': 'CATHOLIC'}
+                : {}
+        );
       }
     }
   }
@@ -3891,10 +6051,108 @@ export async function proxyPublicRequest(request, env) {
   try {
     upstream = await env.PUBLISHED_CATALOG.fetch(new Request(target, init));
   } catch {
-    return json({ error: 'Catalog temporarily unavailable' }, 503);
+    const fallback = route.kind === 'catalog'
+      ? staticCatalogFallbackResponse(target, env, route.expectedScope)
+      : null;
+    if (checkoutContractRoute) {
+      return json({error: 'Checkout temporarily unavailable'}, 503, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (serverCartContractRoute) {
+      return json({error: 'Cart temporarily unavailable'}, 503, {'X-Storefront-Scope': route.expectedScope});
+    }
+    if (shipmentStatusContractRoute) {
+      return json({error: 'Shipment status temporarily unavailable'}, 503, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (supportIntakeContractRoute) {
+      return json({error: 'Support case temporarily unavailable'}, 503, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (artisanIntakeContractRoute) {
+      return json({error: 'Artisan inquiry is temporarily unavailable'}, 503, ARTISAN_INTAKE_HEADERS);
+    }
+    if (listShellContractRoute) {
+      return json({error: 'List shell temporarily unavailable'}, 503, {'X-Storefront-Scope': route.expectedScope});
+    }
+    if (opportunityContractRoute) {
+      return json({error: 'Opportunities temporarily unavailable'}, 503, {'X-Faith-Scope': 'CATHOLIC'});
+    }
+    if (offertoryParishContractRoute) {
+      return json({error: route.contract === 'offertory-travel'
+        ? 'Travel parish search temporarily unavailable'
+        : 'Parish directory temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryFundsContractRoute) {
+      return json({error: 'Parish funds temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryScheduleContractRoute) {
+      return json({error: 'Parish schedule temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryPostsContractRoute) {
+      return json({error: 'Parish posts temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryResourcesContractRoute) {
+      return json({error: 'Pastoral resources temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryPastoralContractRoute) {
+      return json({error: 'Pastoral request temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryStatementContractRoute) {
+      return json({error: 'Offertory statement temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    if (offertoryGivingContractRoute) {
+      return json({error: 'Offertory giving temporarily unavailable'}, 503, {'X-Offertory-Scope': 'CATHOLIC'});
+    }
+    return fallback || json({ error: 'Catalog temporarily unavailable' }, 503);
   }
+  if (route.kind === 'catalog' && shouldUseStaticCatalogFallback(upstream, route.expectedScope)) {
+    upstream = staticCatalogFallbackResponse(target, env, route.expectedScope) || upstream;
+  }
+  if (listShellContractRoute) return listShellContractOutput(upstream, route);
+  if (opportunityContractRoute) return opportunityContractOutput(upstream, route, url);
+  if (offertoryParishContractRoute) return offertoryParishContractOutput(upstream, route, url);
+  if (offertoryFundsContractRoute) return offertoryFundsContractOutput(upstream, route);
+  if (offertoryScheduleContractRoute) return offertoryScheduleContractOutput(upstream, route);
+  if (offertoryPostsContractRoute) return offertoryPostsContractOutput(upstream, route, url);
+  if (offertoryResourcesContractRoute) return offertoryResourcesContractOutput(upstream, url);
+  if (offertoryPastoralContractRoute) return offertoryPastoralContractOutput(upstream, offertoryPastoralRequest);
+  if (offertoryStatementContractRoute) return offertoryStatementContractOutput(upstream, route, url);
+  if (offertoryIntentContractRoute) return offertoryIntentContractOutput(upstream, offertoryIntentRequest);
+  if (offertoryConfirmationContractRoute) return offertoryConfirmationContractOutput(upstream, route);
   if (upstream.status >= 300 && upstream.status < 400) {
+    if (checkoutContractRoute) {
+      return json({error: 'Checkout temporarily unavailable'}, 503, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (serverCartContractRoute) {
+      return json({error: 'Cart temporarily unavailable'}, 502, {'X-Storefront-Scope': route.expectedScope});
+    }
+    if (shipmentStatusContractRoute) {
+      return json({error: 'Shipment status temporarily unavailable'}, 502, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (supportIntakeContractRoute) {
+      return json({error: 'Support case temporarily unavailable'}, 502, {'X-Storefront-Scope': CATHOLIC_PUBLIC_SCOPE});
+    }
+    if (artisanIntakeContractRoute) {
+      return json({error: 'Artisan inquiry is temporarily unavailable'}, 502, ARTISAN_INTAKE_HEADERS);
+    }
     return json({ error: 'Unexpected catalog response' }, 502);
+  }
+  if (checkoutContractRoute && upstream.status !== 200) {
+    return checkoutContractOutput(upstream, route);
+  }
+  if (shipmentStatusContractRoute && upstream.status !== 200) {
+    return shipmentStatusContractOutput(upstream, route, shipmentStatusRequest);
+  }
+  if (supportIntakeContractRoute && upstream.status !== 200 && upstream.status !== 201) {
+    return supportIntakeContractOutput(upstream, route, supportIntakeRequest);
+  }
+  if (artisanIntakeContractRoute) return artisanIntakeContractOutput(upstream);
+  if (route.successScope && upstream.status >= 200 && upstream.status < 300
+    && upstream.headers.get('X-Storefront-Scope') !== route.successScope) {
+    await cancelBody(upstream.body, 'Member response scope was invalid');
+    return json(
+      {error: 'Member request temporarily unavailable'},
+      502,
+      {'X-Storefront-Scope': route.successScope}
+    );
   }
   if (route.expectedScope) {
     const upstreamScope = upstream.headers.get('X-Storefront-Scope');
@@ -3907,6 +6165,10 @@ export async function proxyPublicRequest(request, env) {
       return json({error: 'Unexpected catalog response'}, 502, {'X-Storefront-Scope': route.expectedScope});
     }
   }
+  if (checkoutContractRoute) return checkoutContractOutput(upstream, route);
+  if (serverCartContractRoute) return serverCartContractOutput(upstream, route);
+  if (shipmentStatusContractRoute) return shipmentStatusContractOutput(upstream, route, shipmentStatusRequest);
+  if (supportIntakeContractRoute) return supportIntakeContractOutput(upstream, route, supportIntakeRequest);
   return new Response(upstream.body, {
     status: upstream.status,
     headers: responseHeaders(upstream, route)
@@ -3917,6 +6179,8 @@ export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
+      const health = publicHealthResponse(request, env);
+      if (health) return health;
       if (env?.GALLERY_ORIGIN && url.origin !== exactHttpsOrigin(env.GALLERY_ORIGIN)) {
         return json({ error: 'Not found' }, 404);
       }
@@ -3941,13 +6205,18 @@ export default {
           return rootFallbackResponse(request);
         }
       }
+      if ((url.pathname === '/catholic' || url.pathname === '/catholic/')
+        && ['GET', 'HEAD'].includes(request.method)) {
+        const fallbackCatalog = await staticCatholicCatalogPageResponse(request, env);
+        if (fallbackCatalog) return fallbackCatalog;
+      }
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/catalog-media/') || Object.hasOwn(DISTRIBUTION_ROUTES, url.pathname)) {
         return proxyPublicRequest(request, env);
       }
       if (!env.ASSETS?.fetch || !['GET', 'HEAD'].includes(request.method)) {
         return json({ error: 'Not found' }, 404);
       }
-      return hardenedAssetResponse(await env.ASSETS.fetch(request));
+      return hardenedAssetResponse(await env.ASSETS.fetch(request), request.method);
     } catch {
       return json({ error: 'Request could not be completed' }, 500);
     }

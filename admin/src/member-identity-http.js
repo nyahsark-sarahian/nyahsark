@@ -46,6 +46,8 @@ import {
   createMemberFamilyInvitation,
   createMemberFamilyArchiveRecord,
   createMemberFamilyCalendarEvent,
+  createMemberFamilyHouseholdCalendarEvent,
+  createMemberFamilyHouseholdMemory,
   createMemberFamilyTimelineEvent,
   createMemberFamilyComment,
   createMemberFamilyPerson,
@@ -97,6 +99,7 @@ import {
   getMemberFamilyReunionRsvp,
   getMemberFamilyReunionVote,
   getMemberFamilyRsvp,
+  getMemberFamilyHousehold,
   getMemberFamilySpace,
   getMemberFamilyTimeline,
   getMemberFamilyTree,
@@ -123,6 +126,10 @@ import {
   listMemberArtisanSubmissions,
   listMemberArtisanTimeEntries,
   listMemberFamilyArchiveRecords,
+  listMemberFamilyHouseholdCalendar,
+  listMemberFamilyHouseholdMembers,
+  listMemberFamilyHouseholdMemories,
+  listMemberFamilyHouseholds,
   listMemberFamilyBallots,
   listMemberFamilyInvitations,
   listMemberFamilyMemorials,
@@ -749,6 +756,67 @@ import {
   openMemberVerifiedReview,
   searchMemberContractorArtists
 } from './website-journey-service.js';
+import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
+import {
+  cancelMyWorksPastoralRequest,
+  createMyWorksPastoralRequest,
+  getMyWorksPastoralRequest,
+  listMyWorksPastoralRequests
+} from './myworks-pastoral-request-service.js';
+import {
+  createMyWorksPrayerIntention,
+  getPrivateMyWorksPrayerIntention,
+  listPrivateMyWorksPrayerIntentions
+} from './myworks-prayer-intention-service.js';
+import {getPublicMyWorksChurch, listPublicMyWorksChurches} from './myworks-church-service.js';
+import {
+  getMyWorksOpportunityPublic,
+  listMyWorksOpportunityPublic
+} from './myworks-opportunity-public-service.js';
+import {
+  createPrivateMyWorksVolunteerSignup,
+  getPrivateMyWorksVolunteerSignup,
+  listPrivateMyWorksVolunteerSignups
+} from './myworks-mercy-opportunity-service.js';
+import {cancelPrivateMyWorksVolunteerSignup} from './myworks-volunteer-review-service.js';
+import {
+  clearOffertoryHomeParish,
+  getOffertoryHomeParish,
+  listOffertorySavedParishes,
+  removeOffertorySavedParish,
+  saveOffertoryParish,
+  setOffertoryHomeParish
+} from './offertory-home-parish-service.js';
+import {
+  getOffertoryPrivacyPreferences,
+  revokeOffertoryPrivacyConsents,
+  updateOffertoryPrivacyPreferences
+} from './offertory-privacy-preferences-service.js';
+import {
+  cancelPastoralRequest as cancelMemberOffertoryPastoralRequest,
+  getPastoralRequest as getMemberOffertoryPastoralRequest,
+  listPastoralRequests as listMemberOffertoryPastoralRequests,
+  submitPastoralRequest as submitMemberOffertoryPastoralRequest
+} from './offertory-pastoral-resource-service.js';
+import {getRosaryAccount} from './rosary-account-service.js';
+import {
+  getPrivateRosaryPrayerSession,
+  listPrivateRosaryPrayerSessions,
+  startPrivateRosaryPrayerSession
+} from './rosary-prayer-service.js';
+import {listParishServiceCategories} from './parish-assistance-category-service.js';
+import {
+  cancelParishAssistanceRequest,
+  createParishAssistanceRequest,
+  getParishAssistanceRequest,
+  listParishAssistanceRequests
+} from './parish-assistance-request-service.js';
+import {listPrivateParishRequestStatusEvents} from './parish-assistance-status-service.js';
+import {
+  getCatholicCustomerOperation,
+  getCatholicCustomerOrder,
+  requestCatholicReturnReview
+} from './storefront-customer-order-service.js';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const MEMBER_PATHS = new Set([
@@ -757,6 +825,38 @@ const MEMBER_PATHS = new Set([
   '/api/app/bootstrap',
   '/api/app/members',
   '/api/app/password-change',
+  '/api/app/offertory/saved-parishes',
+  '/api/app/offertory/saved-parish',
+  '/api/app/offertory/saved-parishes/remove',
+  '/api/app/offertory/home-parish',
+  '/api/app/offertory/home-parish/clear',
+  '/api/app/offertory/pastoral-requests',
+  '/api/app/offertory/pastoral-request',
+  '/api/app/offertory/pastoral-request/cancel',
+  '/api/app/offertory/privacy-preferences',
+  '/api/app/offertory/privacy-preferences/revoke',
+  '/api/app/rosary/account',
+  '/api/app/rosary/prayer-sessions',
+  '/api/app/rosary/prayer-session',
+  '/api/app/parish-assistance/categories',
+  '/api/app/parish-assistance/requests',
+  '/api/app/parish-assistance/request',
+  '/api/app/parish-assistance/request/status-events',
+  '/api/app/parish-assistance/request/cancel',
+  '/api/app/myworks/profile',
+  '/api/app/myworks/profile/detail',
+  '/api/app/myworks/requests',
+  '/api/app/myworks/request',
+  '/api/app/myworks/request/cancel',
+  '/api/app/myworks/intentions',
+  '/api/app/myworks/intention',
+  '/api/app/myworks/churches',
+  '/api/app/myworks/church',
+  '/api/app/myworks/opportunities',
+  '/api/app/myworks/opportunity',
+  '/api/app/myworks/volunteer-signups',
+  '/api/app/myworks/volunteer-signup',
+  '/api/app/myworks/volunteer-signup/cancel',
   '/api/app/cart',
   '/api/app/cart/lines',
   '/api/app/cart/lines/quantity',
@@ -767,6 +867,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/catalog/item',
   '/api/app/checkouts',
   '/api/app/checkout',
+  '/api/app/orders/item',
+  '/api/app/orders/return-reviews',
+  '/api/app/orders/operation',
   '/api/app/family',
   '/api/app/family/invitations',
   '/api/app/family/invitation',
@@ -774,6 +877,11 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/invitations/decline',
   '/api/app/family/tree',
   '/api/app/family/calendar',
+  '/api/app/family/households',
+  '/api/app/family/household',
+  '/api/app/family/household/calendar',
+  '/api/app/family/household/members',
+  '/api/app/family/household/memories',
   '/api/app/family/event',
   '/api/app/family/person',
   '/api/app/family/post',
@@ -1279,8 +1387,26 @@ const MEMBER_PATHS = new Set([
 const SEARCH_PATHS = new Set([
   '/api/app/home',
   '/api/app/session',
+  '/api/app/rosary/prayer-session',
+  '/api/app/offertory/saved-parish',
+  '/api/app/offertory/pastoral-request',
+  '/api/app/myworks/profile/detail',
+  '/api/app/myworks/request',
+  '/api/app/myworks/intention',
+  '/api/app/myworks/churches',
+  '/api/app/myworks/church',
+  '/api/app/myworks/opportunities',
+  '/api/app/myworks/opportunity',
+  '/api/app/myworks/volunteer-signup',
+  '/api/app/parish-assistance/request',
+  '/api/app/parish-assistance/request/status-events',
   '/api/app/family/tree',
   '/api/app/family/calendar',
+  '/api/app/family/households',
+  '/api/app/family/household',
+  '/api/app/family/household/calendar',
+  '/api/app/family/household/members',
+  '/api/app/family/household/memories',
   '/api/app/family/forum',
   '/api/app/family/invitation',
   '/api/app/family/person',
@@ -1316,6 +1442,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/catalog',
   '/api/app/catalog/item',
   '/api/app/checkout',
+  '/api/app/orders/item',
+  '/api/app/orders/operation',
   '/api/app/cart',
   '/api/app/cart/quote',
   '/api/app/cart/lines',
@@ -1812,6 +1940,298 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/language-preservation/review'
 ]);
 
+const FAMILY_HOUSEHOLD_QUERY_PATHS = new Set([
+  '/api/app/family/households',
+  '/api/app/family/household',
+  '/api/app/family/household/calendar',
+  '/api/app/family/household/members',
+  '/api/app/family/household/memories'
+]);
+
+function requireCanonicalFamilyHouseholdQuery(url) {
+  if (!FAMILY_HOUSEHOLD_QUERY_PATHS.has(url.pathname)) return;
+  const paged = url.pathname !== '/api/app/family/household';
+  const allowed = new Set(paged
+    ? ['family_id', ...(url.pathname === '/api/app/family/households' ? [] : ['household_id']), 'page', 'page_size']
+    : ['family_id', 'household_id']);
+  for (const key of url.searchParams.keys()) {
+    if (!allowed.has(key) || url.searchParams.getAll(key).length !== 1) throw new HttpError(404, 'Not found');
+  }
+}
+
+const MYWORKS_QUERY_KEYS = new Map([
+  ['/api/app/myworks/profile/detail', new Set(['profile_id'])],
+  ['/api/app/myworks/request', new Set(['request_id'])],
+  ['/api/app/myworks/intention', new Set(['intention_id'])],
+  ['/api/app/myworks/churches', new Set(['city', 'region', 'country'])],
+  ['/api/app/myworks/church', new Set(['slug'])],
+  ['/api/app/myworks/opportunities', new Set(['work_category', 'limit'])],
+  ['/api/app/myworks/opportunity', new Set(['opportunity_id', 'public_slug'])],
+  ['/api/app/myworks/volunteer-signup', new Set(['signup_id'])]
+]);
+
+function requireCanonicalMyWorksQuery(url) {
+  const allowed = MYWORKS_QUERY_KEYS.get(url.pathname);
+  if (!allowed) return;
+  for (const key of url.searchParams.keys()) {
+    const values = url.searchParams.getAll(key);
+    if (!allowed.has(key) || values.length !== 1 || !values[0].trim()) {
+      throw new HttpError(404, 'Not found');
+    }
+  }
+  if (url.pathname === '/api/app/myworks/profile/detail' && !url.searchParams.has('profile_id')) {
+    throw new HttpError(404, 'Not found');
+  }
+  if (url.pathname === '/api/app/myworks/request' && !url.searchParams.has('request_id')) {
+    throw new HttpError(404, 'Not found');
+  }
+  if (url.pathname === '/api/app/myworks/intention') {
+    const intentionId = url.searchParams.get('intention_id');
+    if (!url.searchParams.has('intention_id')
+      || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(intentionId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+  }
+  if (url.pathname === '/api/app/myworks/church' && !url.searchParams.has('slug')) {
+    throw new HttpError(404, 'Not found');
+  }
+  if (url.pathname === '/api/app/myworks/opportunity') {
+    const identifierCount = Number(url.searchParams.has('opportunity_id'))
+      + Number(url.searchParams.has('public_slug'));
+    if (identifierCount !== 1) throw new HttpError(404, 'Not found');
+  }
+  if (url.pathname === '/api/app/myworks/volunteer-signup') {
+    const signupId = url.searchParams.get('signup_id');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(signupId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+  }
+}
+
+const PARISH_ASSISTANCE_MEMBER_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+
+function requireCanonicalParishAssistanceQuery(url) {
+  if (url.pathname !== '/api/app/parish-assistance/request'
+    && url.pathname !== '/api/app/parish-assistance/request/status-events') return;
+  const keys = [...url.searchParams.keys()];
+  const requestId = url.searchParams.get('request_id');
+  if (keys.length !== 1
+    || keys[0] !== 'request_id'
+    || url.searchParams.getAll('request_id').length !== 1
+    || !PARISH_ASSISTANCE_MEMBER_ID.test(requestId || '')) {
+    throw new HttpError(404, 'Not found');
+  }
+}
+
+const ROSARY_MEMBER_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+
+function requireCanonicalRosaryQuery(url) {
+  if (url.pathname !== '/api/app/rosary/prayer-session') return;
+  const keys = [...url.searchParams.keys()];
+  const sessionId = url.searchParams.get('session_id');
+  if (keys.length !== 1
+    || keys[0] !== 'session_id'
+    || url.searchParams.getAll('session_id').length !== 1
+    || !ROSARY_MEMBER_ID.test(sessionId || '')) {
+    throw new HttpError(404, 'Not found');
+  }
+}
+
+function exactMemberBody(body, allowed, required = allowed) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new HttpError(400, 'Request body is invalid');
+  }
+  const allowedKeys = new Set(allowed);
+  const keys = Object.keys(body);
+  if (keys.some((key) => !allowedKeys.has(key)) || required.some((key) => !keys.includes(key))) {
+    throw new HttpError(400, 'Request body is invalid');
+  }
+  return body;
+}
+
+function exactProvisioningBody(body, {role = false} = {}) {
+  const exact = exactMemberBody(
+    body,
+    ['request_id', 'handle', 'password', 'provider_subject', ...(role ? ['role'] : [])],
+    ['request_id', 'handle', ...(role ? ['role'] : [])]
+  );
+  const managed = exact.provider_subject != null;
+  const hasPassword = Object.hasOwn(exact, 'password');
+  if (managed === hasPassword) throw new HttpError(400, 'Request body is invalid');
+  return exact;
+}
+
+const OFFERTORY_MEMBER_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+
+function requireCanonicalOffertoryQuery(url) {
+  if (url.pathname === '/api/app/offertory/saved-parish') {
+    const keys = [...url.searchParams.keys()];
+    const parishId = url.searchParams.get('parish_id');
+    if (keys.length !== 1
+      || keys[0] !== 'parish_id'
+      || url.searchParams.getAll('parish_id').length !== 1
+      || !OFFERTORY_MEMBER_ID.test(parishId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+    return;
+  }
+  if (url.pathname === '/api/app/offertory/pastoral-request') {
+    const keys = [...url.searchParams.keys()];
+    const pastoralRequestId = url.searchParams.get('pastoral_request_id');
+    if (keys.length !== 1
+      || keys[0] !== 'pastoral_request_id'
+      || url.searchParams.getAll('pastoral_request_id').length !== 1
+      || !OFFERTORY_MEMBER_ID.test(pastoralRequestId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+  }
+}
+
+async function getMemberOffertorySavedParish(database, accountSubject, parishId) {
+  const row = await database.prepare(
+    `SELECT s.parish_id,s.is_home,s.created_at,
+            p.public_slug,p.display_name,p.city,p.region,p.country_code,p.directory_status
+     FROM offertory_saved_parishes s
+     JOIN offertory_parishes p ON p.id=s.parish_id
+     WHERE s.account_subject=? AND s.parish_id=?
+     LIMIT 1`
+  ).bind(accountSubject, parishId).first();
+  if (!row) throw new HttpError(404, 'Saved parish not found');
+  return {
+    parish_id: row.parish_id,
+    is_home: Number(row.is_home) === 1,
+    public_slug: row.public_slug,
+    display_name: row.display_name,
+    city: row.city,
+    region: row.region,
+    country_code: row.country_code,
+    directory_status: row.directory_status,
+    created_at: Number(row.created_at),
+    faith_scope: 'CATHOLIC',
+    grants_staff_access: false,
+    canonical_registration: false
+  };
+}
+
+function myWorksListLimit(value) {
+  if (value == null) return undefined;
+  if (!/^[1-9][0-9]{0,2}$/.test(value)) throw new HttpError(404, 'Not found');
+  const limit = Number(value);
+  if (limit > 100) throw new HttpError(404, 'Not found');
+  return limit;
+}
+
+function myWorksHumanRouting(payload) {
+  return {
+    ...payload,
+    dispatch: false,
+    routing: 'HUMAN',
+    immediate_availability_promised: false
+  };
+}
+
+function myWorksPrivateIntentionProjection(payload) {
+  const {content_hash: _contentHash, ...safe} = payload;
+  return {
+    ...safe,
+    privacy_scope: 'PRIVATE',
+    moderation_state: 'PRIVATE_ONLY',
+    dispatch: false,
+    published: false,
+    shared: false,
+    moderation_requested: false,
+    ai_processing: false,
+    clergy_review_requested: false
+  };
+}
+
+function parishAssistanceMemberProjection(payload) {
+  return {
+    ...payload,
+    privacy_level: 'PRIVATE',
+    dispatch: false,
+    routing: 'HUMAN',
+    live_routing_enabled: false,
+    automatic_assignment: false,
+    emergency_services_dispatched: false,
+    immediate_availability_promised: false
+  };
+}
+
+function offertoryPastoralMemberProjection(payload) {
+  const project = (item) => ({
+    ...item,
+    privacy_visibility: 'PRIVATE',
+    human_follow_up_only: true,
+    routing: 'HUMAN',
+    dispatch: false,
+    automatic_assignment: false,
+    clergy_assignment_promised: false,
+    emergency_services_dispatched: false,
+    immediate_availability_promised: false,
+    payment_fields: false,
+    donation_prerequisite: false
+  });
+  if (Array.isArray(payload?.items)) {
+    return {...payload, privacy_visibility: 'PRIVATE', items: payload.items.map(project)};
+  }
+  return project(payload);
+}
+
+function offertoryPrivacyMemberProjection(payload) {
+  const {
+    account_subject: _accountSubject,
+    content_hash: _contentHash,
+    directory_enforced: _directoryEnforced,
+    marketing_enforced: _marketingEnforced,
+    export_enforced: _exportEnforced,
+    ...safe
+  } = payload || {};
+  return {
+    ...safe,
+    exists: payload?.exists === false ? false : true,
+    privacy_visibility: 'PRIVATE',
+    directory_display: false,
+    marketing_opt_in: false,
+    export_consent: false,
+    faith_scope: 'CATHOLIC',
+    live_email_enabled: false,
+    live_email_sent: false,
+    directory_enforced: false,
+    marketing_enforced: false,
+    export_enforced: false,
+    email_delivery_enabled: false
+  };
+}
+
+const NATIVE_BEARER_WRITE_PATHS = new Set([
+  '/api/app/myworks/profile',
+  '/api/app/myworks/requests',
+  '/api/app/myworks/request/cancel',
+  '/api/app/myworks/intentions',
+  '/api/app/myworks/volunteer-signups',
+  '/api/app/myworks/volunteer-signup/cancel',
+  '/api/app/offertory/saved-parishes',
+  '/api/app/offertory/saved-parishes/remove',
+  '/api/app/offertory/home-parish',
+  '/api/app/offertory/home-parish/clear',
+  '/api/app/offertory/pastoral-requests',
+  '/api/app/offertory/pastoral-request/cancel',
+  '/api/app/offertory/privacy-preferences',
+  '/api/app/offertory/privacy-preferences/revoke',
+  '/api/app/parish-assistance/requests',
+  '/api/app/parish-assistance/request/cancel',
+  '/api/app/family/household/calendar',
+  '/api/app/family/household/memories',
+  '/api/app/rosary/prayer-sessions'
+]);
+
+function isNativeBearerWrite(request, url) {
+  return request.method === 'POST'
+    && NATIVE_BEARER_WRITE_PATHS.has(url.pathname)
+    && /^Bearer [A-Za-z0-9._-]{1,16000}$/.test(request.headers.get('Authorization') || '');
+}
+
 function equalSecret(provided, expected) {
   const left = Buffer.from(String(provided || ''), 'utf8');
   const right = Buffer.from(String(expected || ''), 'utf8');
@@ -1846,6 +2266,11 @@ async function dispatchMember(request, env, url) {
   if (url.search && !SEARCH_PATHS.has(url.pathname)) {
     throw new HttpError(404, 'Not found');
   }
+  requireCanonicalFamilyHouseholdQuery(url);
+  requireCanonicalMyWorksQuery(url);
+  requireCanonicalOffertoryQuery(url);
+  requireCanonicalParishAssistanceQuery(url);
+  requireCanonicalRosaryQuery(url);
   if (url.searchParams.has('storefront') || url.searchParams.has('storefront_key') || url.searchParams.has('role')) {
     if (url.pathname !== '/api/app/home'
       && url.pathname !== '/api/app/session'
@@ -1856,14 +2281,16 @@ async function dispatchMember(request, env, url) {
   if (STOREFRONT_QUERY_PATHS.has(url.pathname) && url.searchParams.has('role')) {
     throw new HttpError(404, 'Not found');
   }
-  if (WRITE.has(request.method)) requireOrigin(request, env.STOREFRONT_ORIGIN);
+  if (WRITE.has(request.method) && !isNativeBearerWrite(request, url)) {
+    requireOrigin(request, env.STOREFRONT_ORIGIN);
+  }
   if (request.method === 'POST' && url.pathname === '/api/app/bootstrap') {
     const secret = env?.MEMBER_BOOTSTRAP_SECRET;
     if (typeof secret !== 'string' || secret.length < 32) throw new HttpError(503, 'Member bootstrap secret is missing');
     if (!equalSecret(request.headers.get('X-Nyahsark-Bootstrap'), secret)) {
       throw new HttpError(401, 'Authentication required');
     }
-    const body = await readJson(request, 8 * 1024);
+    const body = exactProvisioningBody(await readJson(request, 8 * 1024));
     const result = await bootstrapOwner(env.DB, {
       requestId: body.request_id,
       handle: body.handle,
@@ -1915,12 +2342,13 @@ async function dispatchMember(request, env, url) {
   }
   if (request.method === 'POST' && url.pathname === '/api/app/members') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
-    const body = await readJson(request, 8 * 1024);
+    const body = exactProvisioningBody(await readJson(request, 8 * 1024), {role: true});
     const result = await createMemberWithRole(env.DB, {
       requestId: body.request_id,
       handle: body.handle,
       password: body.password,
-      role: body.role
+      role: body.role,
+      providerSubject: body.provider_subject
     }, principal, env);
     return publicJson(result, result.idempotent ? 200 : 201);
   }
@@ -1928,6 +2356,421 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const home = await getAppHome(env.DB, principal);
     return publicJson({...home, journeys: memberJourneyCards(principal)});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/saved-parishes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listOffertorySavedParishes(env.DB, principal.subject));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/saved-parish') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberOffertorySavedParish(
+      env.DB,
+      principal.subject,
+      url.searchParams.get('parish_id')
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/offertory/saved-parishes') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 8 * 1024), ['request_id', 'parish_id']);
+    const result = await saveOffertoryParish(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id
+    }, principal);
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/offertory/saved-parishes/remove') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 8 * 1024), ['request_id', 'parish_id']);
+    const result = await removeOffertorySavedParish(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id
+    }, principal);
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/home-parish') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getOffertoryHomeParish(env.DB, principal.subject));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/offertory/home-parish') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 8 * 1024), ['request_id', 'parish_id']);
+    const result = await setOffertoryHomeParish(env.DB, {
+      requestId: body.request_id,
+      parishId: body.parish_id,
+      privacyVisibility: 'PRIVATE'
+    }, principal);
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/offertory/home-parish/clear') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 8 * 1024), ['request_id']);
+    const result = await clearOffertoryHomeParish(env.DB, {
+      requestId: body.request_id
+    }, principal);
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/offertory/pastoral-requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'request_kind', 'summary']
+    );
+    const result = await submitMemberOffertoryPastoralRequest(env.DB, {
+      requestId: body.request_id,
+      requestKind: body.request_kind,
+      summary: body.summary,
+      preferredContact: 'IN_APP'
+    }, {subject: principal.subject, ownerSubject: principal.subject});
+    return publicJson(offertoryPastoralMemberProjection(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/pastoral-requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const result = await listMemberOffertoryPastoralRequests(
+      env.DB,
+      {},
+      {subject: principal.subject, ownerSubject: principal.subject}
+    );
+    return publicJson(offertoryPastoralMemberProjection(result));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/pastoral-request') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const result = await getMemberOffertoryPastoralRequest(
+      env.DB,
+      url.searchParams.get('pastoral_request_id'),
+      {subject: principal.subject, ownerSubject: principal.subject}
+    );
+    return publicJson(offertoryPastoralMemberProjection(result));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/offertory/pastoral-request/cancel') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'pastoral_request_id']
+    );
+    const result = await cancelMemberOffertoryPastoralRequest(env.DB, {
+      requestId: body.request_id,
+      pastoralRequestId: body.pastoral_request_id
+    }, {subject: principal.subject, ownerSubject: principal.subject});
+    return publicJson(offertoryPastoralMemberProjection(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/privacy-preferences') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const result = await getOffertoryPrivacyPreferences(
+      env.DB,
+      principal.subject,
+      {subject: principal.subject, ownerSubject: principal.subject}
+    );
+    return publicJson(offertoryPrivacyMemberProjection(result));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/offertory/privacy-preferences') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'expected_version']
+    );
+    if (!Number.isInteger(body.expected_version) || body.expected_version < 0) {
+      throw new HttpError(400, 'Request body is invalid');
+    }
+    const result = await updateOffertoryPrivacyPreferences(env.DB, {
+      requestId: body.request_id,
+      accountSubject: principal.subject,
+      privacyVisibility: 'PRIVATE',
+      channelPreference: 'IN_APP',
+      directoryDisplay: false,
+      marketingOptIn: false,
+      exportConsent: false,
+      consentVersion: 'offertory-privacy-v1',
+      expectedVersion: body.expected_version,
+      storefrontKey: 'CATHOLIC_CHRISTIAN',
+      faithScope: 'CATHOLIC'
+    }, {subject: principal.subject, ownerSubject: principal.subject});
+    return publicJson(offertoryPrivacyMemberProjection(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/offertory/privacy-preferences/revoke') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 8 * 1024), ['request_id']);
+    const result = await revokeOffertoryPrivacyConsents(env.DB, {
+      requestId: body.request_id,
+      accountSubject: principal.subject,
+      storefrontKey: 'CATHOLIC_CHRISTIAN',
+      faithScope: 'CATHOLIC'
+    }, {subject: principal.subject, ownerSubject: principal.subject});
+    return publicJson(offertoryPrivacyMemberProjection(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/rosary/account') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getRosaryAccount(env.DB, principal.subject));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/rosary/prayer-sessions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'mystery_set']
+    );
+    const result = await startPrivateRosaryPrayerSession(env.DB, {
+      requestId: body.request_id,
+      mysterySet: body.mystery_set
+    }, {subject: principal.subject});
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/rosary/prayer-sessions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listPrivateRosaryPrayerSessions(env.DB, {subject: principal.subject}));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/rosary/prayer-session') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getPrivateRosaryPrayerSession(
+      env.DB,
+      url.searchParams.get('session_id'),
+      {subject: principal.subject}
+    ));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/categories') {
+    await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listParishServiceCategories(env.DB));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/parish-assistance/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'category_id', 'summary', 'for_self', 'authority_note'],
+      ['request_id', 'category_id', 'summary', 'for_self']
+    );
+    if (typeof body.for_self !== 'boolean'
+      || (body.for_self && Object.prototype.hasOwnProperty.call(body, 'authority_note'))
+      || (!body.for_self && !Object.prototype.hasOwnProperty.call(body, 'authority_note'))) {
+      throw new HttpError(400, 'Request body is invalid');
+    }
+    const result = await createParishAssistanceRequest(env.DB, {
+      requestId: body.request_id,
+      categoryId: body.category_id,
+      requesterSubject: principal.subject,
+      summary: body.summary,
+      forSelf: body.for_self,
+      authorityNote: body.authority_note
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    return publicJson(parishAssistanceMemberProjection(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const listed = await listParishAssistanceRequests(env.DB, principal.subject, {
+      subject: principal.subject
+    });
+    return publicJson({
+      ...parishAssistanceMemberProjection(listed),
+      items: listed.items.map(parishAssistanceMemberProjection)
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/request') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(parishAssistanceMemberProjection(await getParishAssistanceRequest(
+      env.DB,
+      url.searchParams.get('request_id'),
+      {subject: principal.subject}
+    )));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/request/status-events') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listPrivateParishRequestStatusEvents(
+      env.DB,
+      url.searchParams.get('request_id'),
+      {subject: principal.subject}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/parish-assistance/request/cancel') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'assistance_request_id']
+    );
+    const result = await cancelParishAssistanceRequest(env.DB, {
+      requestId: body.request_id,
+      assistanceRequestId: body.assistance_request_id
+    }, {subject: principal.subject});
+    return publicJson(parishAssistanceMemberProjection(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/myworks/profile') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 8 * 1024), ['request_id', 'display_name']);
+    const result = await createMyWorksProfile(env.DB, {
+      requestId: body.request_id,
+      displayName: body.display_name,
+      accountSubject: principal.subject
+    }, principal);
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/profile') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMyWorksProfile(env.DB, principal.subject));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/profile/detail') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const profile = await getMyWorksProfile(env.DB, principal.subject);
+    if (profile.profile_id !== url.searchParams.get('profile_id')) throw new HttpError(404, 'MyWorks profile not found');
+    return publicJson(profile);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/myworks/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'category', 'summary', 'for_self', 'authority_note'],
+      ['request_id', 'category', 'summary', 'for_self']
+    );
+    if (typeof body.for_self !== 'boolean'
+      || (body.for_self && Object.prototype.hasOwnProperty.call(body, 'authority_note'))) {
+      throw new HttpError(400, 'Request body is invalid');
+    }
+    const result = await createMyWorksPastoralRequest(env.DB, {
+      requestId: body.request_id,
+      category: body.category,
+      summary: body.summary,
+      forSelf: body.for_self,
+      authorityNote: body.authority_note
+    }, {subject: principal.subject});
+    return publicJson(myWorksHumanRouting(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/requests') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const listed = await listMyWorksPastoralRequests(
+      env.DB,
+      principal.subject,
+      {subject: principal.subject}
+    );
+    return publicJson({
+      ...listed,
+      dispatch: false,
+      routing: 'HUMAN',
+      items: listed.items.map(myWorksHumanRouting)
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/request') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(myWorksHumanRouting(await getMyWorksPastoralRequest(
+      env.DB,
+      url.searchParams.get('request_id'),
+      {subject: principal.subject}
+    )));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/myworks/request/cancel') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'assistance_request_id']
+    );
+    const result = await cancelMyWorksPastoralRequest(env.DB, {
+      requestId: body.request_id,
+      assistanceRequestId: body.assistance_request_id
+    }, {subject: principal.subject});
+    return publicJson(myWorksHumanRouting(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/myworks/intentions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'intention_text']
+    );
+    const result = await createMyWorksPrayerIntention(env.DB, {
+      requestId: body.request_id,
+      intentionText: body.intention_text,
+      ownerSubject: principal.subject,
+      privacyScope: 'PRIVATE',
+      consentRecorded: true
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    return publicJson(
+      myWorksPrivateIntentionProjection(result),
+      result.idempotent ? 200 : 201
+    );
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/intentions') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const listed = await listPrivateMyWorksPrayerIntentions(
+      env.DB,
+      principal.subject,
+      {subject: principal.subject}
+    );
+    return publicJson({
+      ...myWorksPrivateIntentionProjection(listed),
+      items: listed.items.map(myWorksPrivateIntentionProjection)
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/intention') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(myWorksPrivateIntentionProjection(await getPrivateMyWorksPrayerIntention(
+      env.DB,
+      url.searchParams.get('intention_id'),
+      principal.subject,
+      {subject: principal.subject}
+    )));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/churches') {
+    await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listPublicMyWorksChurches(env.DB, {
+      city: url.searchParams.get('city') || undefined,
+      region: url.searchParams.get('region') || undefined,
+      countryCode: url.searchParams.get('country') || undefined
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/church') {
+    await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getPublicMyWorksChurch(env.DB, url.searchParams.get('slug')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/opportunities') {
+    await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMyWorksOpportunityPublic(env.DB, {
+      workCategory: url.searchParams.get('work_category') || undefined,
+      limit: myWorksListLimit(url.searchParams.get('limit'))
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/opportunity') {
+    await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMyWorksOpportunityPublic(
+      env.DB,
+      url.searchParams.get('opportunity_id') || url.searchParams.get('public_slug')
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/myworks/volunteer-signups') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'opportunity_id']
+    );
+    const result = await createPrivateMyWorksVolunteerSignup(env.DB, {
+      requestId: body.request_id,
+      opportunityId: body.opportunity_id
+    }, {subject: principal.subject});
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/volunteer-signups') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listPrivateMyWorksVolunteerSignups(env.DB, {
+      subject: principal.subject
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/volunteer-signup') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getPrivateMyWorksVolunteerSignup(
+      env.DB,
+      url.searchParams.get('signup_id'),
+      {subject: principal.subject}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/myworks/volunteer-signup/cancel') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'signup_id']
+    );
+    const result = await cancelPrivateMyWorksVolunteerSignup(env.DB, {
+      requestId: body.request_id,
+      signupId: body.signup_id
+    }, {subject: principal.subject});
+    return publicJson(result, result.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/app/cart') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
@@ -2048,6 +2891,41 @@ async function dispatchMember(request, env, url) {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getCatholicCustomerOrder(env.DB, url.searchParams.get('order_ref'), {
+      subject: principal.subject,
+      ownerSubject: env.ownerSubject || env.SARAH_AUTH_SUB
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/return-reviews') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Return review body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'expected_version', 'resolution', 'details',
+      'idempotency_key', 'live_refund_executed', 'ai_determination'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Return review field is not allowed');
+    const result = await requestCatholicReturnReview(env.DB, {
+      requestId: body.request_id || body.idempotency_key,
+      orderRef: body.order_ref,
+      expectedVersion: body.expected_version,
+      resolution: body.resolution,
+      details: body.details,
+      liveRefundExecuted: body.live_refund_executed,
+      aiDetermination: body.ai_determination
+    }, {subject: principal.subject});
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/operation') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getCatholicCustomerOperation(env.DB, url.searchParams.get('operation_reference'), {
+      subject: principal.subject,
+      ownerSubject: env.ownerSubject || env.SARAH_AUTH_SUB
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/family/invitations') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberFamilyInvitations(env.DB, principal));
@@ -2108,6 +2986,87 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/family/space') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilySpace(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/households') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyHouseholds(
+      env.DB,
+      principal,
+      url.searchParams.get('family_id'),
+      {page: url.searchParams.get('page'), pageSize: url.searchParams.get('page_size')}
+    ));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/household') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberFamilyHousehold(
+      env.DB,
+      principal,
+      url.searchParams.get('family_id'),
+      url.searchParams.get('household_id')
+    ));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/household/calendar') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyHouseholdCalendar(
+      env.DB,
+      principal,
+      url.searchParams.get('family_id'),
+      url.searchParams.get('household_id'),
+      {page: url.searchParams.get('page'), pageSize: url.searchParams.get('page_size')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/household/calendar') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'family_id', 'household_id', 'title', 'starts_at', 'timezone']
+    );
+    const result = await createMemberFamilyHouseholdCalendarEvent(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      householdId: body.household_id,
+      title: body.title,
+      startsAt: body.starts_at,
+      timezone: body.timezone
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/household/members') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyHouseholdMembers(
+      env.DB,
+      principal,
+      url.searchParams.get('family_id'),
+      url.searchParams.get('household_id'),
+      {page: url.searchParams.get('page'), pageSize: url.searchParams.get('page_size')}
+    ));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/household/memories') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberFamilyHouseholdMemories(
+      env.DB,
+      principal,
+      url.searchParams.get('family_id'),
+      url.searchParams.get('household_id'),
+      {page: url.searchParams.get('page'), pageSize: url.searchParams.get('page_size')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/household/memories') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'family_id', 'household_id', 'title', 'note']
+    );
+    const result = await createMemberFamilyHouseholdMemory(env.DB, principal, {
+      requestId: body.request_id,
+      familyId: body.family_id,
+      householdId: body.household_id,
+      title: body.title,
+      note: body.note
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/relationship') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

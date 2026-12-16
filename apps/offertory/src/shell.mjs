@@ -1736,6 +1736,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.content_hash && recordedWeekly?.content_hash && recordedWeekly.content_hash !== created.content_hash) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.timezone && recordedWeekly?.timezone && recordedWeekly.timezone !== created.timezone) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), weekly);
         if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -1765,6 +1768,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.content_hash && selectedPlan?.content_hash && selectedPlan.content_hash !== created.content_hash) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.timezone && selectedPlan?.timezone && selectedPlan.timezone !== created.timezone) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'plan';

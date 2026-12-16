@@ -1915,6 +1915,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/artisan/application',
     '/api/app/artisan/artifacts',
     '/api/app/artisan/artifacts/publications',
+    '/api/app/artisan/artifacts/publications/approve',
     '/api/app/artisan/artifacts/publications/content-review',
     '/api/app/artisan/artifacts/rights-clear',
     '/api/app/artisan/settlements',

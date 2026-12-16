@@ -195,6 +195,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/family/reunion',
   '/api/app/family/reunions/expense',
   '/api/app/family/reunions/expenses/distribute',
+  '/api/app/family/reunions/expenses/ledger',
   '/api/app/family/reunions/location',
   '/api/app/family/reunions/rsvp',
   '/api/app/family/reunions/vote',

@@ -422,6 +422,20 @@
       </label>
       <button class="button" type="submit">Submit proof</button>
     </form>
+    <form id="proof-price-form" class="panel">
+      <h2>Price a quote proof</h2>
+      <p>Owner only. Records a Catholic price and a lead time. The amount stays off this page. Checkout stays off and no payment is taken.</p>
+      <label>Proof
+        <input name="proof_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Amount in cents
+        <input name="priced_cents" type="number" required min="0" max="100000000" step="1" inputmode="numeric">
+      </label>
+      <label>Lead time in days
+        <input name="lead_time_days" type="number" required min="0" max="365" step="1" value="14" inputmode="numeric">
+      </label>
+      <button class="button" type="submit">Price proof</button>
+    </form>
 
     <section id="queue-list" class="panel" data-state="empty">
       <h2>Made-to-order queue</h2>

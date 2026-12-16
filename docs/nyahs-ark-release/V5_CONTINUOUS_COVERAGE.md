@@ -99,6 +99,7 @@
 | family tv media grant | FamilyTies TV media grant | LOCAL_TESTED |
 | family tv media audio | FamilyTies TV audio route | LOCAL_TESTED |
 | family tv media revoke | FamilyTies TV media grant revocation | LOCAL_TESTED |
+| quote proof price | Catholic quote proof price | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.

@@ -126,6 +126,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | family tv media grant | FamilyTies TV media grant | FamilyTies HTTP 1/1 |
 | family tv media audio | FamilyTies TV audio route | FamilyTies HTTP 1/1 |
 | family tv media revoke | FamilyTies TV media grant revocation | FamilyTies HTTP 1/1 |
+| quote proof price | Catholic quote proof price | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

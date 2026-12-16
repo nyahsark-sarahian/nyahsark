@@ -1217,6 +1217,91 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(proofDetail.payload.checkout_allowed, false);
   assert.equal('priced_cents' in proofDetail.payload, false);
   assert.equal((await call(env, '/api/app/orders/proofs', {token: maker.token})).response.status, 403);
+  const priceBody = {
+    request_id: 'http-proof-price-0001',
+    proof_id: savedProof.payload.proof_id,
+    priced_cents: 4500,
+    lead_time_days: 14
+  };
+  assert.equal((await call(env, '/api/app/orders/proofs/price', {
+    method: 'POST',
+    token: buyer.token,
+    body: priceBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/proofs/price', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...priceBody, request_id: 'http-proof-price-miss', proof_id: 'qproof-missing-0000000000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/proofs/price', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...priceBody, request_id: 'http-proof-price-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/proofs/price', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...priceBody, request_id: 'http-proof-price-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs/price', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...priceBody, photo: 'proof.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs/price', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...priceBody, request_id: 'http-proof-price-bad', priced_cents: -1}
+  })).response.status, 400);
+  const pricedProof = await call(env, '/api/app/orders/proofs/price', {
+    method: 'POST',
+    token: ownerToken,
+    body: priceBody
+  });
+  assert.equal(pricedProof.response.status, 201);
+  assert.equal(pricedProof.payload.proof_id, savedProof.payload.proof_id);
+  assert.equal(pricedProof.payload.status, 'PRICED');
+  assert.equal(pricedProof.payload.lead_time_days, 14);
+  assert.equal(Number.isSafeInteger(pricedProof.payload.expires_at), true);
+  assert.equal(pricedProof.payload.checkout_allowed, false);
+  assert.equal(pricedProof.payload.price_returned, false);
+  assert.equal(pricedProof.payload.payment_executed, false);
+  assert.equal(pricedProof.payload.photo_uploaded, false);
+  assert.equal(pricedProof.payload.order_placed, false);
+  assert.equal(pricedProof.payload.live_email_sent, false);
+  assert.equal(pricedProof.payload.faith_scope, 'CATHOLIC');
+  assert.equal(pricedProof.payload.idempotent, false);
+  assert.equal('priced_cents' in pricedProof.payload, false);
+  assert.equal(JSON.stringify(pricedProof.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(pricedProof.payload).includes('4500'), false);
+  const pricedReplay = await call(env, '/api/app/orders/proofs/price', {
+    method: 'POST',
+    token: ownerToken,
+    body: priceBody
+  });
+  assert.equal(pricedReplay.response.status, 200);
+  assert.equal(pricedReplay.payload.proof_id, savedProof.payload.proof_id);
+  assert.equal(pricedReplay.payload.status, 'PRICED');
+  assert.equal(pricedReplay.payload.price_returned, false);
+  assert.equal(pricedReplay.payload.idempotent, true);
+  assert.equal('priced_cents' in pricedReplay.payload, false);
+  assert.equal((await call(env, '/api/app/orders/proofs/price', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...priceBody, lead_time_days: 21}
+  })).response.status, 409);
+  const pricedAgain = await call(env, '/api/app/orders/proofs/price', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...priceBody, request_id: 'http-proof-price-0002', priced_cents: 4600, lead_time_days: 21}
+  });
+  assert.equal(pricedAgain.response.status, 201);
+  assert.equal(pricedAgain.payload.status, 'PRICED');
+  assert.equal(pricedAgain.payload.lead_time_days, 21);
+  assert.equal(pricedAgain.payload.checkout_allowed, false);
+  assert.equal(pricedAgain.payload.price_returned, false);
+  assert.equal('priced_cents' in pricedAgain.payload, false);
+  assert.equal(JSON.stringify(pricedAgain.payload).includes('4600'), false);
   const queueReservation = await reserveMtoCapacity(env.DB, {
     requestId: 'http-queue-rsv-0001',
     membershipId: delayMembership,

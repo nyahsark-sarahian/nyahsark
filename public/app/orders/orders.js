@@ -1218,6 +1218,35 @@ document.getElementById('proof-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('proof-price-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/proofs/price', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('quote-proof-price'),
+        proof_id: form.elements.namedItem('proof_id').value,
+        priced_cents: Number(form.elements.namedItem('priced_cents').value),
+        lead_time_days: Number(form.elements.namedItem('lead_time_days').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Quote proof priced. The amount stays off this page, checkout stays off, and no payment was taken.'
+        : (result?.error || 'Quote proof could not be priced.')
+    );
+    if (response.ok) await loadProofs();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadQueue() {
   const panel = document.getElementById('queue-list');
   if (!panel) return;

@@ -416,6 +416,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /No email was sent/);
   assert.match(orders, /proof-list/);
   assert.match(orders, /\/api\/app\/orders\/proofs/);
+  assert.match(orders, /proof-price-form/);
+  assert.match(orders, /\/api\/app\/orders\/proofs\/price/);
+  assert.match(orders, /The amount stays off this page/);
   assert.match(orders, /No price is set/);
   assert.match(orders, /queue-list/);
   assert.match(orders, /\/api\/app\/orders\/queue/);
@@ -5183,6 +5186,16 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   const proofList = await proxyPublicRequest(request('/api/app/orders/proofs', {headers}), env);
   assert.equal(proofList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/proofs?foo=1', {headers}), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/proofs/price', {
+    method: 'POST',
+    headers: {...headers, 'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/proofs/price?foo=1', {
+    method: 'POST',
+    headers: {...headers, 'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   const proofItem = await proxyPublicRequest(
     request('/api/app/orders/proof?proof_id=qproof-0123456789abcdef0123456789abcd', {headers}),
     env

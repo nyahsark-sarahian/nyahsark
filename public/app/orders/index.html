@@ -344,6 +344,17 @@
       <p>Owner only. Reads whether local reconciliation markers are complete. This does not publish a listing, take payment, or reveal evidence hashes.</p>
       <button class="button" type="submit">Check readiness markers</button>
     </form>
+    <form id="store-order-form" class="panel">
+      <h2>Save the Catholic store order</h2>
+      <p>Owner only. Reorders artworks already in the store order. This does not add a listing, publish one, take payment, or upload a photo.</p>
+      <label>Expected version
+        <input name="expected_version" type="number" required min="0" step="1" value="0">
+      </label>
+      <label>Artwork ids, one per line
+        <textarea name="ordered_artwork_ids" maxlength="4000"></textarea>
+      </label>
+      <button class="button" type="submit">Save store order</button>
+    </form>
     <form id="engraving-profile-form" class="panel">
       <h2>Save an engraving limit</h2>
       <p>Owner only. No payment and no photo.</p>

@@ -1472,6 +1472,97 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(localReadiness.payload.theology_decided, false);
   assert.equal(JSON.stringify(localReadiness.payload).includes('evidence_hash'), false);
   assert.equal(JSON.stringify(localReadiness.payload).includes('8d492b37'), false);
+  const currentOrder = sqlite.prepare(`SELECT o.artwork_id AS artwork_id
+    FROM catalog_store_order o JOIN catalog_artworks a ON a.id=o.artwork_id
+    ORDER BY o.position, a.stable_id`).all().map((row) => row.artwork_id);
+  const orderVersion = sqlite.prepare('SELECT version FROM catalog_store_order_state WHERE id=1').get().version;
+  const mismatchedIds = currentOrder.length ? [] : ['http-art-arch1'];
+  assert.equal((await call(env, '/api/app/orders/store-order?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-order-query-1', expected_version: orderVersion, ordered_artwork_ids: currentOrder}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-order-buyer-1', expected_version: orderVersion, ordered_artwork_ids: currentOrder}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'short', expected_version: orderVersion, ordered_artwork_ids: currentOrder}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-order-shape-1', expected_version: orderVersion}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-order-hebr-1',
+      expected_version: orderVersion,
+      ordered_artwork_ids: currentOrder,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-order-pay-1',
+      expected_version: orderVersion,
+      ordered_artwork_ids: currentOrder,
+      payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-order-photo-1',
+      expected_version: orderVersion,
+      ordered_artwork_ids: currentOrder,
+      photo: 'order.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-order-mismatch-1', expected_version: orderVersion, ordered_artwork_ids: mismatchedIds}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-order-stale-1', expected_version: orderVersion + 9, ordered_artwork_ids: currentOrder}
+  })).response.status, 409);
+  const savedOrder = await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-order-0001', expected_version: orderVersion, ordered_artwork_ids: currentOrder}
+  });
+  assert.equal(savedOrder.response.status, 201);
+  assert.equal(savedOrder.payload.saved, true);
+  assert.equal(savedOrder.payload.version, orderVersion + 1);
+  assert.equal(savedOrder.payload.item_count, currentOrder.length);
+  assert.equal(savedOrder.payload.catalog_published, false);
+  assert.equal(savedOrder.payload.payment_executed, false);
+  assert.equal(savedOrder.payload.theology_decided, false);
+  assert.equal('ordered_artwork_ids' in savedOrder.payload, false);
+  assert.equal(currentOrder.every((id) => !JSON.stringify(savedOrder.payload).includes(id)), true);
+  const replayedOrder = await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-order-0001', expected_version: orderVersion, ordered_artwork_ids: currentOrder}
+  });
+  assert.equal(replayedOrder.response.status, 200);
+  assert.equal(replayedOrder.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/store-order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-order-0001', expected_version: orderVersion + 1, ordered_artwork_ids: currentOrder}
+  })).response.status, 409);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

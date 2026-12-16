@@ -933,6 +933,37 @@ document.getElementById('reconciliation-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('store-order-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const orderedArtworkIds = form.elements.namedItem('ordered_artwork_ids').value
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const {response, payload: result} = await authorizedJson('/api/app/orders/store-order', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('store-order'),
+        expected_version: Number(form.elements.namedItem('expected_version').value),
+        ordered_artwork_ids: orderedArtworkIds
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Store order saved. No listing was published and no payment was taken.'
+        : (result?.error || 'The store order could not be saved.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

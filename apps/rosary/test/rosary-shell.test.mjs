@@ -1923,6 +1923,118 @@ test('Rosary claim-proof refusal refuses live email on the write', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary device pairing refuses a device that is already connected', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async listCapabilities() {
+        return {
+          items: [{capability_id: 'rosary-cap-aaaaaaaa', pairing_supported: true, lighting_supported: false}],
+          hardware: false,
+          lighting: false,
+          illuminated: false
+        };
+      },
+      async registerDevice() {
+        return {
+          device_id: 'rosary-dev-aaaaaaaa',
+          connection_status: 'CONNECTED',
+          pairing_supported: true,
+          lighting_supported: false,
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false
+        };
+      },
+      async listDevices() {
+        reads += 1;
+        return {items: [], hardware: false, lighting: false, illuminated: false};
+      },
+      async getDevice() {
+        reads += 1;
+        return {device_id: 'rosary-dev-aaaaaaaa', connection_status: 'REGISTERED', hardware: false};
+      }
+    }
+  });
+  const paired = shell.pairDevice();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await paired;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary device reload refuses a lighting-on capability', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async listCapabilities() {
+        return {
+          items: [{capability_id: 'rosary-cap-aaaaaaaa', pairing_supported: true, lighting_supported: false}],
+          hardware: false,
+          lighting: false,
+          illuminated: false
+        };
+      },
+      async registerDevice() {
+        return {
+          device_id: 'rosary-dev-aaaaaaaa',
+          connection_status: 'REGISTERED',
+          pairing_supported: true,
+          lighting_supported: false,
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false
+        };
+      },
+      async listDevices() {
+        return {
+          items: [{
+            device_id: 'rosary-dev-aaaaaaaa',
+            connection_status: 'REGISTERED',
+            pairing_supported: true,
+            lighting_supported: false,
+            hardware: false
+          }],
+          hardware: false,
+          lighting: false,
+          illuminated: false
+        };
+      },
+      async getDevice() {
+        reads += 1;
+        return {
+          device_id: 'rosary-dev-aaaaaaaa',
+          connection_status: 'REGISTERED',
+          pairing_supported: true,
+          lighting_supported: true,
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const paired = shell.pairDevice();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await paired;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary device pairing refuses hardware on the capability list', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

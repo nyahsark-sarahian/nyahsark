@@ -1375,6 +1375,9 @@ export function createRosaryShell({session, client} = {}) {
         if (registered.hardware_claim_verified || registered.lighting || registered.illuminated || registered.hardware || registered.live_email) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if ((registered.connection_status && registered.connection_status !== 'REGISTERED') || registered.lighting_supported === true || registered.pairing_supported === false) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         const payload = await client.listDevices();
         if (payload.hardware || payload.lighting || payload.illuminated || payload.live_email) {
           throw new Error('Rosary app refused a hardware lighting claim.');
@@ -1383,8 +1386,15 @@ export function createRosaryShell({session, client} = {}) {
         if (devices.some((item) => item?.hardware || item?.lighting || item?.illuminated || item?.hardware_claim_verified || item?.live_email)) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        const recorded = devices.find((item) => item?.device_id === registered.device_id);
+        if (recorded && ((recorded.connection_status && recorded.connection_status !== 'REGISTERED') || recorded.lighting_supported === true || recorded.pairing_supported === false)) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         selectedDevice = await client.getDevice(registered.device_id);
         if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware || selectedDevice.live_email) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if ((selectedDevice.connection_status && selectedDevice.connection_status !== 'REGISTERED') || selectedDevice.lighting_supported === true || selectedDevice.pairing_supported === false) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         route = 'device';

@@ -1844,7 +1844,14 @@ export function createRosaryShell({session, client} = {}) {
     async submitMemorial() {
       return run(async () => {
         route = 'memorial';
-        const created = rejectMemorialClosed(rejectMemorialWrite(await client.createMemorial({requestId: newRequestId('ros')})));
+        const sentAmount = 100;
+        const created = rejectMemorialClosed(rejectMemorialWrite(await client.createMemorial({
+          requestId: newRequestId('ros'),
+          amountCents: sentAmount
+        })));
+        if (created.amount_cents != null && Number(created.amount_cents) !== sentAmount) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
         const memorialId = created.memorial_id || created.intent_id;
         const listed = rejectMemorialList(rejectMemorialWrite(await client.listMemorials()), memorialId);
         memorials = Array.isArray(listed.items) ? listed.items : [];
@@ -1857,6 +1864,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a charged memorial checkout.');
         }
         if (created.intent_id && selectedMemorial?.intent_id && selectedMemorial.intent_id !== created.intent_id) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (selectedMemorial?.amount_cents != null && Number(selectedMemorial.amount_cents) !== sentAmount) {
           throw new Error('Rosary app refused a charged memorial checkout.');
         }
         route = 'memorial';

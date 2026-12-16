@@ -1937,6 +1937,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/orders/variant',
     '/api/app/orders/boundaries',
     '/api/app/orders/boundary',
+    '/api/app/orders/confirmations',
+    '/api/app/orders/confirmations/retry',
     '/api/app/orders/boundaries/catholic-only',
     '/api/app/orders/boundaries/marketplace',
     '/api/app/orders/boundaries/publication-target',

@@ -269,6 +269,8 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/orders/boundaries/publication-target',
   '/api/app/orders/boundaries/publication-targets',
   '/api/app/orders/boundary',
+  '/api/app/orders/confirmations',
+  '/api/app/orders/confirmations/retry',
   '/api/app/orders/delay',
   '/api/app/orders/delays',
   '/api/app/orders/delays/acknowledge',

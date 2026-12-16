@@ -2512,6 +2512,61 @@ test('Rosary device pairing refuses hardware on the write', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary group join refuses a private group kind', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinGroup() {
+        return {group_id: 'rosary-grp-aaaaaaaa', role: 'MEMBER', status: 'ACTIVE', group_kind: 'PRIVATE', hardware: false, live_email: false};
+      },
+      async listGroups() {
+        reads += 1;
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', role: 'MEMBER', membership_status: 'ACTIVE', group_kind: 'PARISH', hardware: false};
+      }
+    }
+  });
+  const joined = shell.joinOpenGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group join list refuses an owner role', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinGroup() {
+        return {group_id: 'rosary-grp-aaaaaaaa', role: 'MEMBER', status: 'ACTIVE', group_kind: 'PARISH', hardware: false, live_email: false};
+      },
+      async listGroups() {
+        return {items: [{group_id: 'rosary-grp-aaaaaaaa', role: 'OWNER', group_kind: 'PARISH', status: 'ACTIVE', hardware: false}]};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', role: 'MEMBER', membership_status: 'ACTIVE', group_kind: 'PARISH', hardware: false};
+      }
+    }
+  });
+  const joined = shell.joinOpenGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary group join refuses hardware on the write', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

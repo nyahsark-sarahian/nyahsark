@@ -2655,6 +2655,115 @@ test('Rosary device pairing refuses hardware on the write', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary group join refuses a different group', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinGroup() {
+        return {group_id: 'rosary-grp-bbbbbbbb', membership_id: 'rosary-gm-aaaaaaaa', role: 'MEMBER', status: 'ACTIVE', group_kind: 'PARISH', hardware: false, live_email: false};
+      },
+      async listGroups() {
+        reads += 1;
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', role: 'MEMBER', membership_status: 'ACTIVE', group_kind: 'PARISH', hardware: false};
+      }
+    }
+  });
+  const joined = shell.joinOpenGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group join list refuses a different membership', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinGroup() {
+        return {group_id: 'rosary-grp-aaaaaaaa', membership_id: 'rosary-gm-aaaaaaaa', role: 'MEMBER', status: 'ACTIVE', group_kind: 'PARISH', hardware: false, live_email: false};
+      },
+      async listGroups() {
+        return {items: [{group_id: 'rosary-grp-aaaaaaaa', membership_id: 'rosary-gm-bbbbbbbb', role: 'MEMBER', group_kind: 'PARISH', status: 'ACTIVE', hardware: false}]};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', role: 'MEMBER', membership_status: 'ACTIVE', group_kind: 'PARISH', hardware: false};
+      }
+    }
+  });
+  const joined = shell.joinOpenGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group join reload refuses a different group', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinGroup() {
+        return {group_id: 'rosary-grp-aaaaaaaa', membership_id: 'rosary-gm-aaaaaaaa', role: 'MEMBER', status: 'ACTIVE', group_kind: 'PARISH', hardware: false, live_email: false};
+      },
+      async listGroups() {
+        return {items: [{group_id: 'rosary-grp-aaaaaaaa', membership_id: 'rosary-gm-aaaaaaaa', role: 'MEMBER', group_kind: 'PARISH', status: 'ACTIVE', hardware: false}]};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-bbbbbbbb', membership_id: 'rosary-gm-aaaaaaaa', role: 'MEMBER', membership_status: 'ACTIVE', group_kind: 'PARISH', status: 'ACTIVE', hardware: false};
+      }
+    }
+  });
+  const joined = shell.joinOpenGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group leave reload refuses a different membership', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async leaveGroup() {
+        return {group_id: 'rosary-grp-aaaaaaaa', membership_id: 'rosary-gm-aaaaaaaa', status: 'ACTIVE', membership_status: 'LEFT', hardware: false, live_email: false};
+      },
+      async listGroups() {
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', membership_id: 'rosary-gm-bbbbbbbb', status: 'ACTIVE', membership_status: 'LEFT', hardware: false};
+      }
+    }
+  });
+  const left = shell.leaveGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await left;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary group join refuses a private group kind', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

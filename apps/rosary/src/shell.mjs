@@ -1050,10 +1050,16 @@ export function createRosaryShell({session, client} = {}) {
         if (joined?.group_kind && joined.group_kind !== 'PARISH') {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        if (joined?.group_id && joined.group_id !== groupId) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
         const listed = groups.find((item) => item?.group_id === groupId);
         if ((listed?.role && listed.role !== 'MEMBER') || (listed?.group_kind && listed.group_kind !== 'PARISH')) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (joined?.membership_id && listed?.membership_id && listed.membership_id !== joined.membership_id) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         selectedGroup = rejectGroupWrite(await client.getGroup(groupId));
@@ -1061,6 +1067,12 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         if (selectedGroup?.group_kind && selectedGroup.group_kind !== 'PARISH') {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (selectedGroup?.group_id && selectedGroup.group_id !== groupId) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (joined?.membership_id && selectedGroup?.membership_id && selectedGroup.membership_id !== joined.membership_id) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         route = 'group';
@@ -1096,6 +1108,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         if (selectedGroup?.group_id && selectedGroup.group_id !== value) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (left?.membership_id && selectedGroup?.membership_id && selectedGroup.membership_id !== left.membership_id) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         route = 'group';

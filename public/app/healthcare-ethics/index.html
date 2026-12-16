@@ -83,6 +83,14 @@
       </label>
       <button class="button" type="submit">Publish directive</button>
     </form>
+    <form id="directive-command-read-form" class="panel">
+      <h2>Read a directive command</h2>
+      <p>Owner only. Reads a sandbox healthcare directive that was already recorded. A project stays off this read. The directive list stays a list. The directive, slug, title, issuer, and checksum stay hidden. This published record is not a project and it is not an uploaded file. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read directive command</button>
+    </form>
     <section id="directive-list" class="panel" data-state="empty">
       <h2>Directives</h2>
       <p id="directive-list-copy" data-surface-copy>No healthcare directives are listed. Software has no teaching authority.</p>

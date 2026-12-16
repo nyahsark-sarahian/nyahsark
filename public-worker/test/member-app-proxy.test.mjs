@@ -1350,6 +1350,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(healthcare, /health-project-command-read-form/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/project/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/directives/);
+  assert.match(healthcare, /directive-command-read-form/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/directive/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/findings/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/finding/);
@@ -5107,6 +5108,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?project_id=hlth-prj-project-0000000001');
   const healthDirectives = await proxyPublicRequest(request('/api/app/healthcare-ethics/directives'), env);
   assert.equal(healthDirectives.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/directives?request_id=http-hlth-dir-00000001'), env)).status, 404);
+  const healthDirectiveCommand = await proxyPublicRequest(
+    request('/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001'),
+    env
+  );
+  assert.equal(healthDirectiveCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/healthcare-ethics/directives/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-hlth-dir-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/directives/command'), env)).status, 404);
+  const healthDirectivesStill = await proxyPublicRequest(request('/api/app/healthcare-ethics/directives'), env);
+  assert.equal(healthDirectivesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/healthcare-ethics/directives');
+  assert.equal(new URL(observed.url).search, '');
   const healthDirective = await proxyPublicRequest(
     request('/api/app/healthcare-ethics/directive?directive_id=hlth-dir-directive-00000001'),
     env

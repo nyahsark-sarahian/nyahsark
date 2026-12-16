@@ -344,6 +344,7 @@
 | Translation issue command read | Translation issue command read | LOCAL_TESTED |
 | Translation resolve command read | Translation resolve command read | LOCAL_TESTED |
 | Healthcare project command read | Healthcare project command read | LOCAL_TESTED |
+| Healthcare directive command read | Healthcare directive command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

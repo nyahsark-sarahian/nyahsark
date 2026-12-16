@@ -24678,6 +24678,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       content_checksum: '9'.repeat(64)
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-dir-00000001').first(), null);
   const healthChecksum = '9'.repeat(64);
   const healthFrom = Math.floor(Date.now() / 1000) - 1000;
   const healthDirective = await call(env, '/api/app/healthcare-ethics/directives', {
@@ -24717,6 +24720,82 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(healthProjectCommandAfterDirective.payload).includes(healthProject.payload.project_id), false);
   assert.equal(healthDirective.payload.status, 'PUBLISHED');
   assert.equal(healthDirective.payload.file_uploaded, false);
+  const storedHealthDirectiveCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-dir-00000001').first();
+  assert.equal(storedHealthDirectiveCommand.action, 'PUBLISH_DIRECTIVE');
+  assert.equal(JSON.parse(storedHealthDirectiveCommand.result_json).status, 'PUBLISHED');
+  assert.equal(JSON.parse(storedHealthDirectiveCommand.result_json).faith_scope, 'CATHOLIC');
+  assert.equal(JSON.parse(storedHealthDirectiveCommand.result_json).file_uploaded, undefined);
+  assert.equal(JSON.parse(storedHealthDirectiveCommand.result_json).live_storage, undefined);
+  assert.equal(JSON.parse(storedHealthDirectiveCommand.result_json).public, undefined);
+  assert.equal(JSON.parse(storedHealthDirectiveCommand.result_json).clinical_advice, undefined);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=missing-hlth-dir-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives?request_id=http-hlth-dir-00000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directive?request_id=http-hlth-dir-00000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-prj-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-trn-res-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readHealthDirectiveCommand = await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001', {token: ownerToken});
+  assert.equal(readHealthDirectiveCommand.response.status, 200);
+  assert.equal(readHealthDirectiveCommand.payload.found, true);
+  assert.equal(readHealthDirectiveCommand.payload.status, 'PUBLISHED');
+  assert.equal(readHealthDirectiveCommand.payload.public, false);
+  assert.equal(readHealthDirectiveCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHealthDirectiveCommand.payload.clinical_advice, false);
+  assert.equal(readHealthDirectiveCommand.payload.file_uploaded, false);
+  assert.equal(readHealthDirectiveCommand.payload.live_storage, false);
+  assert.equal(readHealthDirectiveCommand.payload.autonomous_theology, false);
+  assert.equal(readHealthDirectiveCommand.payload.teaching_authority, false);
+  assert.equal(readHealthDirectiveCommand.payload.can_publish, false);
+  assert.equal(readHealthDirectiveCommand.payload.canonical_outcome, false);
+  assert.equal(readHealthDirectiveCommand.payload.internal_notes_exposed, false);
+  assert.equal(readHealthDirectiveCommand.payload.kyc_live, false);
+  assert.equal(readHealthDirectiveCommand.payload.payments_enabled, false);
+  assert.equal(readHealthDirectiveCommand.payload.emergency_dispatch, false);
+  assert.equal(readHealthDirectiveCommand.payload.identity_verified, false);
+  assert.equal(readHealthDirectiveCommand.payload.live_email, false);
+  assert.equal(readHealthDirectiveCommand.payload.live_email_sent, false);
+  assert.equal(readHealthDirectiveCommand.payload.faith_inferred, false);
+  assert.equal(readHealthDirectiveCommand.payload.photo_attached, false);
+  assert.equal(readHealthDirectiveCommand.payload.payment_executed, false);
+  assert.equal(readHealthDirectiveCommand.payload.catalog_published, false);
+  assert.equal(readHealthDirectiveCommand.payload.mark_paid, false);
+  assert.equal(readHealthDirectiveCommand.payload.theology_decided, false);
+  assert.equal(readHealthDirectiveCommand.payload.directive_id, undefined);
+  assert.equal(readHealthDirectiveCommand.payload.public_slug, undefined);
+  assert.equal(readHealthDirectiveCommand.payload.title, undefined);
+  assert.equal(readHealthDirectiveCommand.payload.issuer_label, undefined);
+  assert.equal(readHealthDirectiveCommand.payload.content_checksum, undefined);
+  assert.equal(readHealthDirectiveCommand.payload.edition_label, undefined);
+  assert.equal(readHealthDirectiveCommand.payload.content_hash, undefined);
+  assert.equal(readHealthDirectiveCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readHealthDirectiveCommand.payload).includes(healthDirective.payload.directive_id), false);
+  assert.equal(JSON.stringify(readHealthDirectiveCommand.payload).includes('Ethical and Religious'), false);
+  assert.equal(JSON.stringify(readHealthDirectiveCommand.payload).includes('erds-demo'), false);
+  assert.equal(JSON.stringify(readHealthDirectiveCommand.payload).includes('HTTP issuer'), false);
+  assert.equal(JSON.stringify(readHealthDirectiveCommand.payload).includes('HTTP edition'), false);
+  assert.equal(JSON.stringify(readHealthDirectiveCommand.payload).includes(healthChecksum), false);
+  assert.equal(JSON.stringify(readHealthDirectiveCommand.payload).includes('CREATE_PROJECT'), false);
+  assert.equal(JSON.stringify(readHealthDirectiveCommand.payload).includes('OPEN'), false);
+  assert.equal(JSON.stringify(readHealthDirectiveCommand.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readHealthDirectiveCommand.payload).includes('RESOLVE_ISSUE'), false);
+  const healthDirectiveListCommandStill = await call(env, '/api/app/healthcare-ethics/directives', {token: buyer.token});
+  assert.equal(healthDirectiveListCommandStill.response.status, 200);
+  assert.equal(healthDirectiveListCommandStill.payload.state, 'ready');
+  assert.equal(healthDirectiveListCommandStill.payload.file_uploaded, false);
+  assert.equal(healthDirectiveListCommandStill.payload.clinical_advice, false);
+  assert.equal(healthDirectiveListCommandStill.payload.items[0].title, 'Ethical and Religious Directives HTTP');
+  assert.equal(healthDirectiveListCommandStill.payload.items[0].public_slug, 'erds-demo-http');
+  assert.equal(healthDirectiveListCommandStill.payload.items[0].directive_id, healthDirective.payload.directive_id);
   const healthDirectiveDetail = await call(
     env,
     `/api/app/healthcare-ethics/directive?directive_id=${healthDirective.payload.directive_id}`,
@@ -24754,6 +24833,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       content_checksum: healthChecksum
     }
   })).response.status, 409);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-dir-00000003').first(), null);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000003', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/healthcare-ethics/directives', {
     method: 'POST',
     token: ownerToken,
@@ -24769,6 +24852,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       photo: 'directive.png'
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-dir-00000004').first(), null);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000004', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/healthcare-ethics/directive', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/healthcare-ethics/directive?directive_id=hlth-dir-missing-directive-02', {token: buyer.token})).response.status, 404);
   const vacantHealthFindings = await call(env, '/api/app/healthcare-ethics/findings', {token: buyer.token});
@@ -24788,6 +24875,25 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(healthFinding.response.status, 201);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-fnd-00000001', {token: ownerToken})).response.status, 404);
+  const healthDirectiveCommandAfterFinding = await call(env, '/api/app/healthcare-ethics/directives/command?request_id=http-hlth-dir-00000001', {token: ownerToken});
+  assert.equal(healthDirectiveCommandAfterFinding.response.status, 200);
+  assert.equal(healthDirectiveCommandAfterFinding.payload.status, 'PUBLISHED');
+  assert.equal(healthDirectiveCommandAfterFinding.payload.file_uploaded, false);
+  assert.equal(healthDirectiveCommandAfterFinding.payload.live_storage, false);
+  assert.equal(healthDirectiveCommandAfterFinding.payload.clinical_advice, false);
+  assert.equal(healthDirectiveCommandAfterFinding.payload.catalog_published, false);
+  assert.equal(healthDirectiveCommandAfterFinding.payload.mark_paid, false);
+  assert.equal(healthDirectiveCommandAfterFinding.payload.emergency_dispatch, false);
+  assert.equal(healthDirectiveCommandAfterFinding.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(healthDirectiveCommandAfterFinding.payload).includes('RECORD_FINDING'), false);
+  assert.equal(JSON.stringify(healthDirectiveCommandAfterFinding.payload).includes('BLOCKED'), false);
+  assert.equal(JSON.stringify(healthDirectiveCommandAfterFinding.payload).includes('CREATE_PROJECT'), false);
+  assert.equal(JSON.stringify(healthDirectiveCommandAfterFinding.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(healthDirectiveCommandAfterFinding.payload).includes('Ordinary and extraordinary'), false);
+  assert.equal(JSON.stringify(healthDirectiveCommandAfterFinding.payload).includes('Ethical and Religious'), false);
+  assert.equal(JSON.stringify(healthDirectiveCommandAfterFinding.payload).includes(healthChecksum), false);
+  assert.equal(JSON.stringify(healthDirectiveCommandAfterFinding.payload).includes(healthDirective.payload.directive_id), false);
   assert.equal(healthFinding.payload.status, 'BLOCKED');
   assert.equal(healthFinding.payload.publication_allowed, false);
   assert.equal(healthFinding.payload.diagnosis_or_treatment, false);

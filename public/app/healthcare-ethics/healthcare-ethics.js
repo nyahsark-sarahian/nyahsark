@@ -171,6 +171,27 @@ document.getElementById('project-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('directive-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/healthcare-ethics/directives/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('directive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Directive command read. The directive, slug, title, issuer, and checksum stay hidden. This is not an uploaded file. Faith was not inferred.'
+        : (payload?.error || 'The directive command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('directive-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

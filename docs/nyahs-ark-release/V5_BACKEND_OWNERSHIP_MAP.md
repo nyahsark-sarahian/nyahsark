@@ -144,6 +144,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | earnings approval | Artisan earnings approval | persona HTTP 1/1 |
 | shipment support message | Catholic shipment support message | persona HTTP 1/1 |
 | shipment support case | Catholic shipment support case | persona HTTP 1/1 |
+| shipment support intake | Catholic shipment support intake | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

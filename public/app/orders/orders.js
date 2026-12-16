@@ -1832,6 +1832,35 @@ document.getElementById('shipment-case-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('shipment-intake-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/support-cases/shipment-intake', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('shipment-intake'),
+        order_ref: form.elements.namedItem('order_ref').value,
+        tracking_reference: form.elements.namedItem('tracking_reference').value,
+        subject_summary: form.elements.namedItem('subject_summary').value,
+        body_summary: form.elements.namedItem('body_summary').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Shipment intake opened in the app. No email was sent and no refund was made.'
+        : (result?.error || 'Shipment intake could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('order-snapshot-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

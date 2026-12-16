@@ -2860,6 +2860,102 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(openedShipmentCase.status, 'OPEN');
   assert.equal(openedShipmentCase.order_ref, 'HTTP-ORDER-0001');
   assert.equal(shipmentOpenList.payload.live_email_sent === true, false);
+  const shipmentIntakeBody = {
+    request_id: 'http-ship-intake-0001',
+    order_ref: 'HTTP-ORDER-0001',
+    tracking_reference: trackingNumber,
+    subject_summary: 'Box has not arrived',
+    body_summary: 'Please check the recorded shipment.'
+  };
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: buyer.token,
+    body: shipmentIntakeBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: shipmentIntakeBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentIntakeBody, request_id: 'short'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentIntakeBody, request_id: 'http-ship-intake-track', tracking_reference: 'MISSING-TRACK'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentIntakeBody, request_id: 'http-ship-intake-subj', subject_summary: 'Hi'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentIntakeBody, request_id: 'http-ship-intake-empty', body_summary: ''}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentIntakeBody, request_id: 'http-ship-intake-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentIntakeBody, request_id: 'http-ship-intake-refund', live_refund_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentIntakeBody, request_id: 'http-ship-intake-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentIntakeBody, photo: 'bench.jpg'}
+  })).response.status, 400);
+  const savedShipmentIntake = await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: shipmentIntakeBody
+  });
+  assert.equal(savedShipmentIntake.response.status, 201);
+  assert.equal(savedShipmentIntake.payload.order_ref, 'HTTP-ORDER-0001');
+  assert.equal(savedShipmentIntake.payload.status, 'OPEN');
+  assert.equal(savedShipmentIntake.payload.operation_id, 'http-ship-intake-0001');
+  assert.equal(savedShipmentIntake.payload.initial_message_received, true);
+  assert.equal(savedShipmentIntake.payload.faith_scope, 'CATHOLIC');
+  assert.equal(savedShipmentIntake.payload.live_email_sent, false);
+  assert.equal(savedShipmentIntake.payload.live_refund_executed, false);
+  assert.equal(savedShipmentIntake.payload.payment_executed, false);
+  assert.equal(savedShipmentIntake.payload.catalog_published, false);
+  assert.equal(savedShipmentIntake.payload.idempotent, false);
+  assert.equal(JSON.stringify(savedShipmentIntake.payload).includes(trackingNumber), false);
+  assert.equal(JSON.stringify(savedShipmentIntake.payload).includes('content_hash'), false);
+  const shipmentIntakeReplay = await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: shipmentIntakeBody
+  });
+  assert.equal(shipmentIntakeReplay.response.status, 200);
+  assert.equal(shipmentIntakeReplay.payload.case_id, savedShipmentIntake.payload.case_id);
+  assert.equal(shipmentIntakeReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentIntakeBody, body_summary: 'A different first message'}
+  })).response.status, 409);
+  const shipmentIntakeDetail = await call(env, `/api/app/orders/support-cases/item?case_id=${savedShipmentIntake.payload.case_id}`, {token: ownerToken});
+  assert.equal(shipmentIntakeDetail.response.status, 200);
+  assert.equal(shipmentIntakeDetail.payload.status, 'OPEN');
+  assert.equal(shipmentIntakeDetail.payload.subject_summary, 'Box has not arrived');
+  assert.equal(shipmentIntakeDetail.payload.messages.some((message) => message.body_summary === 'Please check the recorded shipment.'), true);
+  assert.equal(JSON.stringify(shipmentIntakeDetail.payload).includes(trackingNumber), false);
+  assert.equal(shipmentIntakeDetail.payload.live_email_sent, false);
+  assert.equal(shipmentIntakeDetail.payload.live_refund_executed, false);
   const snapshotBody = {
     request_id: 'http-snap-0001',
     order_ref: 'HTTP-ORDER-NOTE1',

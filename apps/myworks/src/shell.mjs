@@ -1257,6 +1257,10 @@ export function createMyWorksShell({
         const payload = rejectIntentionClosed(await client.listIntentions());
         intentions = Array.isArray(payload.items) ? payload.items : [];
         intentions.forEach((item) => rejectIntentionClosed(item));
+        const listedIntention = intentions.find((item) => item?.intention_id === created.intention_id);
+        if (listedIntention?.intention_text && listedIntention.intention_text !== text) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedIntention = rejectIntentionClosed(await client.getIntention(created.intention_id));
         if (created.intention_id && selectedIntention?.intention_id && selectedIntention.intention_id !== created.intention_id) {
           throw new Error('MyWorks app refused a dispatch promise.');

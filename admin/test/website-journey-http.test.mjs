@@ -3444,6 +3444,92 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: contributor.token,
     body: {...mediaBody, request_id: 'http-fam-tv-media-0002'}
   })).response.status, 409);
+  const audioBody = {
+    request_id: 'http-fam-tv-audio-0001',
+    grant_id: mediaGrant.payload.grant_id,
+    audio_route: 'TV_OUTPUT'
+  };
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: invitee.token,
+    body: audioBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...audioBody, request_id: 'http-fam-tv-audio-miss', grant_id: 'fttvmed-missing-000000000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...audioBody, request_id: 'http-fam-tv-audio-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...audioBody, request_id: 'http-fam-tv-audio-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...audioBody, request_id: 'http-fam-tv-audio-live', live_sfu_bound: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...audioBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...audioBody, token_material: 'secret-token'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...audioBody, request_id: 'http-fam-tv-audio-bad', audio_route: 'SPEAKERS'}
+  })).response.status, 400);
+  const audioRoute = await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: audioBody
+  });
+  assert.equal(audioRoute.response.status, 201);
+  assert.equal(audioRoute.payload.grant_id, mediaGrant.payload.grant_id);
+  assert.equal(audioRoute.payload.room_id, mediaRoom.payload.room_id);
+  assert.equal(audioRoute.payload.audio_route, 'TV_OUTPUT');
+  assert.equal(audioRoute.payload.live_sfu_bound, false);
+  assert.equal(audioRoute.payload.token_issued, false);
+  assert.equal(audioRoute.payload.unrestricted_admin, false);
+  assert.equal(audioRoute.payload.photo_attached, false);
+  assert.equal(audioRoute.payload.live_email_sent, false);
+  assert.equal(audioRoute.payload.idempotent, false);
+  assert.equal(JSON.stringify(audioRoute.payload).includes('token_material'), false);
+  assert.equal(JSON.stringify(audioRoute.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(audioRoute.payload).includes('price'), false);
+  const audioReplay = await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: audioBody
+  });
+  assert.equal(audioReplay.response.status, 200);
+  assert.equal(audioReplay.payload.grant_id, mediaGrant.payload.grant_id);
+  assert.equal(audioReplay.payload.audio_route, 'TV_OUTPUT');
+  assert.equal(audioReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: ownerToken,
+    body: audioBody
+  })).response.status, 409);
+  const audioAgain = await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...audioBody, request_id: 'http-fam-tv-audio-0002', audio_route: 'PHONE_HEADSET'}
+  });
+  assert.equal(audioAgain.response.status, 201);
+  assert.equal(audioAgain.payload.audio_route, 'PHONE_HEADSET');
+  assert.equal(audioAgain.payload.live_sfu_bound, false);
+  assert.equal(audioAgain.payload.token_issued, false);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

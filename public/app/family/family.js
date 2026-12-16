@@ -1400,6 +1400,33 @@ document.getElementById('family-tv-media-grant-form')?.addEventListener('submit'
   }
 });
 
+document.getElementById('family-tv-media-audio-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Setting TV audio route…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/media/audio-route', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-media-audio'),
+        grant_id: form.elements.grant_id.value,
+        audio_route: form.elements.audio_route.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The audio route could not be set.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'Audio route saved. No token was issued, no email was sent, and live video stays off.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -12107,6 +12107,51 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(assignmentDetail.response.status, 200);
   assert.equal(assignmentDetail.payload.title, 'HTTP supported task');
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-set-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readAcceptance = await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-00001', {token: ownerToken});
+  assert.equal(readAcceptance.response.status, 200);
+  assert.equal(readAcceptance.payload.found, true);
+  assert.equal(readAcceptance.payload.status, 'ACCEPTED');
+  assert.equal(readAcceptance.payload.support_needed, false);
+  assert.equal(readAcceptance.payload.identity_verified, false);
+  assert.equal(readAcceptance.payload.live_email_sent, false);
+  assert.equal(readAcceptance.payload.faith_inferred, false);
+  assert.equal(readAcceptance.payload.photo_attached, false);
+  assert.equal(readAcceptance.payload.payment_executed, false);
+  assert.equal(readAcceptance.payload.catalog_published, false);
+  assert.equal(readAcceptance.payload.mark_paid, false);
+  assert.equal(readAcceptance.payload.theology_decided, false);
+  assert.equal('assignment_id' in readAcceptance.payload, false);
+  assert.equal('participant_id' in readAcceptance.payload, false);
+  assert.equal('title' in readAcceptance.payload, false);
+  assert.equal(JSON.stringify(readAcceptance.payload).includes(assignmentAccepted.payload.assignment_id), false);
+  assert.equal(JSON.stringify(readAcceptance.payload).includes(profiled.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readAcceptance.payload).includes('HTTP supported task'), false);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-acc-query',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      action: 'ACCEPT'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-query', {token: ownerToken})).response.status, 404);
+  const assignmentStill = await call(
+    env,
+    `/api/app/artisan/assignment?assignment_id=${assigned.payload.assignments[0].assignment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(assignmentStill.response.status, 200);
+  assert.equal(assignmentStill.payload.title, 'HTTP supported task');
   assert.equal((await call(env, '/api/app/artisan/assignment?assignment_id=artisan-asg-missing-assignment01', {token: maker.token})).response.status, 404);
   const emptyWorkProgress = await call(env, '/api/app/artisan/progress', {token: maker.token});
   assert.equal(emptyWorkProgress.response.status, 200);
@@ -13136,6 +13181,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(declined.response.status, 200);
   assert.equal(declined.payload.status, 'DECLINED');
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-help-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-dec-00001', {token: ownerToken})).response.status, 404);
+  const acceptanceAfterSiblings = await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-00001', {token: ownerToken});
+  assert.equal(acceptanceAfterSiblings.response.status, 200);
+  assert.equal(acceptanceAfterSiblings.payload.status, 'ACCEPTED');
+  assert.equal(JSON.stringify(acceptanceAfterSiblings.payload).includes('HTTP declined task'), false);
+  assert.equal(JSON.stringify(acceptanceAfterSiblings.payload).includes('HTTP supported task'), false);
   const declinedDetail = await call(
     env,
     `/api/app/artisan/assignment?assignment_id=${declined.payload.assignment_id}`,

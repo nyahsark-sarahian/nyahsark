@@ -721,7 +721,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/volunteer-signup/cancel': ['POST'],
       '/api/app/artisan/workspace': ['GET'],
       '/api/app/artisan/assignments': ['GET', 'POST'],
-      '/api/app/artisan/assignments/respond': ['POST'],
+      '/api/app/artisan/assignments/respond': ['GET', 'POST'],
       '/api/app/artisan/assignments/owner-decision': ['POST'],
       '/api/app/artisan/times': ['GET', 'POST'],
       '/api/app/artisan/submissions': ['GET', 'POST'],
@@ -2070,6 +2070,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/artisan/profile') {
     if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/assignments/respond') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    if (!params.has('request_id')) return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

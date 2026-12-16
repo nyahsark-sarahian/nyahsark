@@ -103,6 +103,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | shipment list | Catholic recorded shipment list | persona HTTP 1/1 |
 | order snapshot | Catholic pending order snapshot | persona HTTP 1/1 |
 | staff support note | Catholic staff support note | persona HTTP 1/1 |
+| owner support case | Catholic owner support case | persona HTTP 1/1 |
 | help acknowledgment | Catholic artisan help acknowledgment | persona HTTP 1/1 |
 | assignment offer | Catholic artisan assignment offer | persona HTTP 1/1 |
 | family space | FamilyTies invitation-only family space | FamilyTies HTTP 1/1 |

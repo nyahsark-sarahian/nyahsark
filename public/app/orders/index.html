@@ -535,6 +535,17 @@
       </label>
       <button class="button" type="submit">Record pending order</button>
     </form>
+    <form id="owner-support-case-form" class="panel">
+      <h2>Open a Catholic support case</h2>
+      <p>Owner only. Opens one in-app case with no customer message. No email is sent and no refund is made.</p>
+      <label>Order
+        <input name="order_ref" type="text" required minlength="4" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Subject
+        <input name="subject_summary" type="text" required minlength="4" maxlength="160" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Open support case</button>
+    </form>
     <form id="staff-support-note-form" class="panel">
       <h2>Add a staff support note</h2>
       <p>Owner only. Adds an in-app note to a Catholic support case. No email is sent and no refund is made.</p>

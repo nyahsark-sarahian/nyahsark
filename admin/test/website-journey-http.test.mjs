@@ -1544,6 +1544,59 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(staffNoteReplay.response.status, 200);
   assert.equal(staffNoteReplay.payload.idempotent, true);
+  const ownerCaseBody = {
+    request_id: 'http-owner-case-0001',
+    order_ref: 'HTTP-ORDER-OPEN1',
+    subject_summary: 'Owner opened case'
+  };
+  assert.equal((await call(env, '/api/app/orders/support-cases/open', {
+    method: 'POST',
+    token: buyer.token,
+    body: ownerCaseBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/open', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerCaseBody, request_id: 'http-owner-case-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/open', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerCaseBody, request_id: 'http-owner-case-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/open', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerCaseBody, customer_message: 'A customer wrote this'}
+  })).response.status, 400);
+  const ownerCase = await call(env, '/api/app/orders/support-cases/open', {
+    method: 'POST',
+    token: ownerToken,
+    body: ownerCaseBody
+  });
+  assert.equal(ownerCase.response.status, 201);
+  assert.equal(ownerCase.payload.status, 'OPEN');
+  assert.equal(ownerCase.payload.order_ref, 'HTTP-ORDER-OPEN1');
+  assert.equal(ownerCase.payload.faith_scope, 'CATHOLIC');
+  assert.equal(ownerCase.payload.customer_message_added, false);
+  assert.equal(ownerCase.payload.live_email_sent, false);
+  assert.equal(ownerCase.payload.live_refund_executed, false);
+  assert.equal(ownerCase.payload.idempotent, false);
+  assert.equal(JSON.stringify(ownerCase.payload).includes('price'), false);
+  assert.equal(JSON.stringify(ownerCase.payload).includes('content_hash'), false);
+  const ownerCaseReplay = await call(env, '/api/app/orders/support-cases/open', {
+    method: 'POST',
+    token: ownerToken,
+    body: ownerCaseBody
+  });
+  assert.equal(ownerCaseReplay.response.status, 200);
+  assert.equal(ownerCaseReplay.payload.case_id, ownerCase.payload.case_id);
+  assert.equal(ownerCaseReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/support-cases/open', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerCaseBody, subject_summary: 'A different subject'}
+  })).response.status, 409);
   const resolvedCase = await call(env, '/api/app/orders/support-cases/resolve', {
     method: 'POST',
     token: ownerToken,

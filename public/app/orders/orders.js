@@ -1459,6 +1459,33 @@ document.getElementById('confirmation-queue-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('owner-support-case-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/support-cases/open', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('owner-case'),
+        order_ref: form.elements.namedItem('order_ref').value,
+        subject_summary: form.elements.namedItem('subject_summary').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Support case opened in the app. No customer message was added, no email was sent, and no refund was made.'
+        : (result?.error || 'Support case could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('staff-support-note-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

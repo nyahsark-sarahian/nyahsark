@@ -76,6 +76,7 @@
 | shipment list | Catholic recorded shipment list | LOCAL_TESTED |
 | order snapshot | Catholic pending order snapshot | LOCAL_TESTED |
 | staff support note | Catholic staff support note | LOCAL_TESTED |
+| owner support case | Catholic owner support case | LOCAL_TESTED |
 | help acknowledgment | Catholic artisan help acknowledgment | LOCAL_TESTED |
 | assignment offer | Catholic artisan assignment offer | LOCAL_TESTED |
 | family space | FamilyTies invitation-only family space | LOCAL_TESTED |

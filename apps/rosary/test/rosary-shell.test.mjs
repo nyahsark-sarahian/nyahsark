@@ -3339,6 +3339,81 @@ test('Rosary invite and notice inspects stay empty until a closed row is chosen'
   assert.equal(notice.selectedDeviceNotice.live_email, false);
 });
 
+test('Rosary reminder save refuses a moved timezone', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'UTC',
+          local_hour: 8,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {preference_id: 'rosary-rem-aaaaaaaa', channel: 'NONE', enabled: false, timezone: 'America/New_York', local_hour: 8};
+      }
+    }
+  });
+  const saved = shell.saveRemindersOff();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary reminder reload refuses a moved hour', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 9,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveRemindersOff();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary invite, notice, and reminder saves show loading then error', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

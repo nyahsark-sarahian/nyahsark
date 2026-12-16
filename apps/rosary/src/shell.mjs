@@ -51,6 +51,12 @@ function rejectLiveReminder(saved) {
   if (saved?.live_email || saved?.enabled || saved?.delivery_guaranteed || saved?.hardware || (saved?.channel && saved.channel !== 'NONE')) {
     throw new Error('Rosary app refused a live reminder channel.');
   }
+  if (saved?.timezone && saved.timezone !== 'America/New_York') {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (Number.isInteger(saved?.local_hour) && saved.local_hour !== 8) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
   return saved;
 }
 

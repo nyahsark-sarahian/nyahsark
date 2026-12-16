@@ -2009,6 +2009,9 @@ export function createOffertoryShell({client, session} = {}) {
         intents = Array.isArray(listed.items) ? listed.items : [];
         const matched = intents.find((item) => item?.intent_id === created.intent_id);
         if (matched) rejectNamedIntent(matched, {display: 'PENDING'});
+        if (matched?.amount_cents != null && Number(matched.amount_cents) !== amountCents) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedIntent = rejectNamedIntent(await client.getIntent(created.intent_id), {display: 'PENDING'});
         if (created.intent_id && selectedIntent?.intent_id && selectedIntent.intent_id !== created.intent_id) {
           throw new Error('Offertory app refused a charged or emailed response');

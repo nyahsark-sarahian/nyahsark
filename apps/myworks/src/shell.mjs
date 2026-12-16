@@ -38,6 +38,19 @@ export const PASTORAL_CATEGORIES = [
 export const WORK_CATEGORIES = ['', 'CORPORAL', 'SPIRITUAL'];
 const PUBLIC_ROUTES = new Set(['welcome', 'sign-in', 'churches', 'church']);
 
+function rejectCancelledSignup(row) {
+  if (row?.status && row.status !== 'CANCELLED') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.human_confirmed === true) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  return row;
+}
+
 function rejectConfirmedSignup(row) {
   if (row?.status && row.status !== 'CONFIRMED') {
     throw new Error('MyWorks app refused a dispatch promise.');
@@ -1270,10 +1283,12 @@ export function createMyWorksShell({
         if (cancelled.dispatch || cancelled.live_email || cancelled.served) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        rejectCancelledSignup(cancelled);
         selectedSignup = await client.getSignup(value);
         if (selectedSignup.dispatch || selectedSignup.live_email || selectedSignup.served) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        rejectCancelledSignup(selectedSignup);
         route = 'signup';
         phase = 'success';
         status = selectedSignup.status === 'CANCELLED'

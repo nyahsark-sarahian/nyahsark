@@ -1104,8 +1104,15 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.intent_id && selectedIntent?.intent_id && selectedIntent.intent_id !== created.intent_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        selectedCampaign = rejectCharged(await client.getCampaign(selectedCampaign.campaign_id));
+        const campaignId = selectedCampaign.campaign_id;
+        selectedCampaign = rejectCharged(await client.getCampaign(campaignId));
         if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0 || selectedCampaign.accepting_gifts === false || selectedCampaign.status === 'CLOSED' || (selectedCampaign.received_basis && selectedCampaign.received_basis !== 'NO_PAYMENTS_PROCESSED')) {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
+        if (campaignId && selectedCampaign?.campaign_id && selectedCampaign.campaign_id !== campaignId) {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
+        if (created.campaign_id && selectedCampaign?.campaign_id && selectedCampaign.campaign_id !== created.campaign_id) {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
         route = 'intent';

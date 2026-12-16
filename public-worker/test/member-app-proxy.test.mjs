@@ -1228,6 +1228,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(toolkit, /\/api\/app\/support-toolkit\/resource/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/guides/);
   assert.match(toolkit, /guide-command-read-form/);
+  assert.match(toolkit, /request-command-read-form/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/guide/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/requests/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/request/);
@@ -4366,6 +4367,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?guide_id=pct-gde-guidance-000000001');
   const toolkitRequests = await proxyPublicRequest(request('/api/app/support-toolkit/requests'), env);
   assert.equal(toolkitRequests.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/requests?request_id=http-pct-sup-0000001'), env)).status, 404);
+  const toolkitRequestCommand = await proxyPublicRequest(
+    request('/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001'),
+    env
+  );
+  assert.equal(toolkitRequestCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/support-toolkit/requests/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-pct-sup-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/requests/command'), env)).status, 404);
+  const toolkitRequestsStill = await proxyPublicRequest(request('/api/app/support-toolkit/requests'), env);
+  assert.equal(toolkitRequestsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/support-toolkit/requests');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/requests?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

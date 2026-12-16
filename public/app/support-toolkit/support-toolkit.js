@@ -262,6 +262,27 @@ document.getElementById('publish-guide-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('request-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/support-toolkit/requests/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('request-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Support request command read. The support request, requester, and need summary stay hidden. This submitted request is not a published guide. Safety is not guaranteed. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The support request command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('request-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -20658,6 +20658,83 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       preferred_contact: 'IN_APP'
     }
   })).response.status, 404);
+  for (const missedRequest of ['http-pct-sup-0000002', 'http-pct-sup-0000003', 'http-pct-sup-0000004', 'http-pct-sup-0000005', 'http-pct-sup-0000006']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM support_toolkit_commands WHERE request_id=?'
+    ).bind(missedRequest).first(), null);
+  }
+  const storedSupportCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM support_toolkit_commands WHERE request_id=?'
+  ).bind('http-pct-sup-0000001').first();
+  assert.equal(storedSupportCommand.action, 'SUBMIT_SUPPORT');
+  assert.equal(JSON.parse(storedSupportCommand.result_json).status, 'SUBMITTED');
+  assert.equal(JSON.parse(storedSupportCommand.result_json).region_code, 'US-NY');
+  assert.equal(JSON.parse(storedSupportCommand.result_json).safety_guaranteed, false);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=missing-pct-support-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests?request_id=http-pct-sup-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/request?request_id=http-pct-sup-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-gde-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-res-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000006', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readSupportCommand = await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001', {token: ownerToken});
+  assert.equal(readSupportCommand.response.status, 200);
+  assert.equal(readSupportCommand.payload.found, true);
+  assert.equal(readSupportCommand.payload.status, 'SUBMITTED');
+  assert.equal(readSupportCommand.payload.region_code, 'US-NY');
+  assert.equal(readSupportCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSupportCommand.payload.safety_guaranteed, false);
+  assert.equal(readSupportCommand.payload.dispatch_promised, false);
+  assert.equal(readSupportCommand.payload.anonymity_promised, false);
+  assert.equal(readSupportCommand.payload.can_publish, false);
+  assert.equal(readSupportCommand.payload.file_uploaded, false);
+  assert.equal(readSupportCommand.payload.live_storage, false);
+  assert.equal(readSupportCommand.payload.kyc_live, false);
+  assert.equal(readSupportCommand.payload.payments_enabled, false);
+  assert.equal(readSupportCommand.payload.emergency_dispatch, false);
+  assert.equal(readSupportCommand.payload.identity_verified, false);
+  assert.equal(readSupportCommand.payload.live_email_sent, false);
+  assert.equal(readSupportCommand.payload.faith_inferred, false);
+  assert.equal(readSupportCommand.payload.photo_attached, false);
+  assert.equal(readSupportCommand.payload.payment_executed, false);
+  assert.equal(readSupportCommand.payload.catalog_published, false);
+  assert.equal(readSupportCommand.payload.mark_paid, false);
+  assert.equal(readSupportCommand.payload.theology_decided, false);
+  assert.equal(readSupportCommand.payload.law_evasion, false);
+  assert.equal(readSupportCommand.payload.support_request_id, undefined);
+  assert.equal(readSupportCommand.payload.requester_subject, undefined);
+  assert.equal(readSupportCommand.payload.need_summary, undefined);
+  assert.equal(readSupportCommand.payload.preferred_contact, undefined);
+  assert.equal(readSupportCommand.payload.content_hash, undefined);
+  assert.equal(readSupportCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readSupportCommand.payload).includes(toolkitRequest.payload.support_request_id), false);
+  assert.equal(JSON.stringify(readSupportCommand.payload).includes('discreet prayer'), false);
+  assert.equal(JSON.stringify(readSupportCommand.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readSupportCommand.payload).includes('PUBLISH_GUIDE'), false);
+  assert.equal(JSON.stringify(readSupportCommand.payload).includes('PUBLISH_RESOURCE'), false);
+  assert.equal(JSON.stringify(readSupportCommand.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readSupportCommand.payload).includes('IN_APP'), false);
+  const toolkitRequestListStill = await call(env, '/api/app/support-toolkit/requests', {token: buyer.token});
+  assert.equal(toolkitRequestListStill.response.status, 200);
+  assert.equal(toolkitRequestListStill.payload.state, 'ready');
+  assert.equal('need_summary' in toolkitRequestListStill.payload.items[0], false);
+  const guideCommandStillRequest = await call(env, '/api/app/support-toolkit/guides/command?request_id=http-pct-gde-0000001', {token: ownerToken});
+  assert.equal(guideCommandStillRequest.response.status, 200);
+  assert.equal(guideCommandStillRequest.payload.status, 'PUBLISHED');
+  assert.equal(guideCommandStillRequest.payload.law_evasion, false);
+  assert.equal(guideCommandStillRequest.payload.catalog_published, false);
   const vacantVolunteerApplications = await call(env, '/api/app/volunteer/applications', {token: buyer.token});
   assert.equal(vacantVolunteerApplications.response.status, 200);
   assert.equal(vacantVolunteerApplications.payload.state, 'empty');
@@ -20673,6 +20750,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(volunteerApplication.response.status, 201);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/command?request_id=http-vol-app-0000001', {token: ownerToken})).response.status, 404);
+  const supportCommandAfterVolunteer = await call(env, '/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001', {token: ownerToken});
+  assert.equal(supportCommandAfterVolunteer.response.status, 200);
+  assert.equal(supportCommandAfterVolunteer.payload.status, 'SUBMITTED');
+  assert.equal(supportCommandAfterVolunteer.payload.region_code, 'US-NY');
+  assert.equal(supportCommandAfterVolunteer.payload.catalog_published, false);
+  assert.equal(supportCommandAfterVolunteer.payload.mark_paid, false);
+  assert.equal(supportCommandAfterVolunteer.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(supportCommandAfterVolunteer.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(supportCommandAfterVolunteer.payload).includes('St. Mark'), false);
+  assert.equal(JSON.stringify(supportCommandAfterVolunteer.payload).includes('Hospitality'), false);
+  assert.equal(JSON.stringify(supportCommandAfterVolunteer.payload).includes('discreet prayer'), false);
   assert.equal(volunteerApplication.payload.status, 'SUBMITTED');
   assert.equal(volunteerApplication.payload.self, true);
   assert.equal('applicant_subject' in volunteerApplication.payload, false);

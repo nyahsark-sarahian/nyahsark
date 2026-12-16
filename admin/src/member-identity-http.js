@@ -1485,6 +1485,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/support-toolkit/guides/command',
   '/api/app/support-toolkit/guide',
   '/api/app/support-toolkit/requests',
+  '/api/app/support-toolkit/requests/command',
   '/api/app/support-toolkit/request',
   '/api/app/volunteer/applications',
   '/api/app/volunteer/application',
@@ -2179,6 +2180,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/support-toolkit/guides',
   '/api/app/support-toolkit/guides/command',
   '/api/app/support-toolkit/guide',
+  '/api/app/support-toolkit/requests/command',
   '/api/app/support-toolkit/request',
   '/api/app/volunteer/application',
   '/api/app/volunteer/training',
@@ -18965,6 +18967,7 @@ async function dispatchMember(request, env, url) {
     });
   }
   if (request.method === 'GET' && url.pathname === '/api/app/support-toolkit/requests') {
+    if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberToolkitRequests(
       env.DB,
@@ -18984,6 +18987,59 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/support-toolkit/requests/command') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const row = await env.DB.prepare(
+      `SELECT action,result_json FROM support_toolkit_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    if (!row) throw new HttpError(404, 'Not found');
+    let saved;
+    try { saved = JSON.parse(row.result_json); } catch { throw new HttpError(404, 'Not found'); }
+    if (row.action !== 'SUBMIT_SUPPORT' || saved.status !== 'SUBMITTED' || saved.safety_guaranteed !== false || saved.faith_scope !== 'CATHOLIC' || !/^[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}$/.test(saved.region_code || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'SUBMITTED',
+      region_code: saved.region_code,
+      faith_scope: 'CATHOLIC',
+      safety_guaranteed: false,
+      dispatch_promised: false,
+      anonymity_promised: false,
+      can_publish: false,
+      file_uploaded: false,
+      live_storage: false,
+      kyc_live: false,
+      payments_enabled: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false,
+      law_evasion: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/support-toolkit/requests') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

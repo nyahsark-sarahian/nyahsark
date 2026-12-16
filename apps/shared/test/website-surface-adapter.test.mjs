@@ -1894,7 +1894,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
   const {client, fetched} = adapter();
   assert.ok(LEFTOVER_ITEM_PATHS.length > 200);
   assert.equal(new Set(LEFTOVER_ITEM_PATHS).size, LEFTOVER_ITEM_PATHS.length);
-  const fileBytes = /manuscript-transcription\/|vault\/(archives|archive|backup|backups|document)|\/download|appointment-dossiers\/documents?$|archive-verification\/(archives|archive|documents|document)$/;
+  const fileBytes = /manuscript-transcription\/|vault\/(?:archives|archive|backup|backups|documents(?!\/command$)|document(?!s\/command$))|\/download|appointment-dossiers\/documents?$|archive-verification\/(archives|archive|documents|document)$/;
   for (const path of LEFTOVER_ITEM_PATHS) {
     assert.match(path, /^\/api\/app\//);
     assert.doesNotMatch(path, fileBytes);
@@ -2051,7 +2051,9 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/family/tv/rooms/snapshot',
     '/api/app/financial-integrity/fund/activity',
     '/api/app/myworks/resources',
-    '/api/app/session/auth-readiness'
+    '/api/app/session/auth-readiness',
+    '/api/app/vault/documents/command',
+    '/api/app/vault/folders/command'
   ]) {
     assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
   }

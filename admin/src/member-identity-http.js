@@ -870,7 +870,9 @@ import {
   releaseMemberMtoReservation,
   expireMemberMtoReservation,
   getMemberMaterialCode,
+  getMemberWorkDate,
   listMemberMaterialCodes,
+  listMemberWorkDates,
   listMemberSubjectTags,
   saveMemberSubjectTags
 } from './website-journey-service.js';
@@ -1047,6 +1049,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/queue/expire',
   '/api/app/orders/materials',
   '/api/app/orders/material',
+  '/api/app/orders/work-dates',
+  '/api/app/orders/work-date',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -1684,6 +1688,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/proof',
   '/api/app/orders/queue/item',
   '/api/app/orders/material',
+  '/api/app/orders/work-date',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -3629,6 +3634,24 @@ async function dispatchMember(request, env, url) {
       env.DB,
       principal,
       url.searchParams.get('material_code')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/work-dates') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberWorkDates(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/work-date') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'work_date' || url.searchParams.getAll('work_date').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberWorkDate(
+      env.DB,
+      principal,
+      url.searchParams.get('work_date')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/support-cases') {

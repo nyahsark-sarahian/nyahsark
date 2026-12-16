@@ -404,6 +404,41 @@ export async function getMtoMaterialCode(database, materialCode) {
   };
 }
 
+export async function listMtoWorkDates(database) {
+  if (!database?.prepare) throw new HttpError(503, 'MTO capacity is temporarily unavailable');
+  const rows = await database.prepare(
+    `SELECT id,work_date
+     FROM commerce_mto_capacity_slots
+     WHERE storefront_id=?
+     ORDER BY work_date`
+  ).bind(CATHOLIC_STOREFRONT_ID).all();
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    items: (rows?.results || []).map((row) => ({
+      capacity_slot_id: row.id,
+      work_date: row.work_date,
+      faith_scope: 'CATHOLIC'
+    }))
+  };
+}
+
+export async function getMtoWorkDate(database, workDate) {
+  if (!database?.prepare) throw new HttpError(503, 'MTO capacity is temporarily unavailable');
+  if (typeof workDate !== 'string' || !DATE_PATTERN.test(workDate)) invalid('Work date is invalid');
+  const row = await database.prepare(
+    `SELECT id,work_date
+     FROM commerce_mto_capacity_slots
+     WHERE storefront_id=? AND work_date=?`
+  ).bind(CATHOLIC_STOREFRONT_ID, workDate).first();
+  if (!row) throw new HttpError(404, 'Work date not found');
+  return {
+    capacity_slot_id: row.id,
+    work_date: row.work_date,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false
+  };
+}
+
 export async function getMtoReservation(database, reservationId) {
   if (!database?.prepare) throw new HttpError(503, 'MTO queue is temporarily unavailable');
   if (typeof reservationId !== 'string' || !ID_PATTERN.test(reservationId)) invalid('Reservation is invalid');

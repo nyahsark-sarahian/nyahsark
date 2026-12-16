@@ -1230,4 +1230,24 @@ if (document.getElementById('boundary-list')) void loadBoundaries();
 if (document.getElementById('delay-list')) void loadDelays();
 if (document.getElementById('proof-list')) void loadProofs();
 if (document.getElementById('queue-list')) void loadQueue();
+async function loadWorkDates() {
+  const panel = document.getElementById('work-date-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic work dates…');
+  const listed = await authorizedJson('/api/app/orders/work-dates');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Work dates could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.map((item) => item.work_date).join(', ')}. Capacity counts stay hidden.`
+      : 'No Catholic work date is listed. Capacity counts stay hidden.'
+  );
+}
+
 if (document.getElementById('material-list')) void loadMaterials();
+if (document.getElementById('work-date-list')) void loadWorkDates();

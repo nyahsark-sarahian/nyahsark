@@ -426,6 +426,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /material-list/);
   assert.match(orders, /\/api\/app\/orders\/materials/);
   assert.match(orders, /Counts stay hidden/);
+  assert.match(orders, /work-date-list/);
+  assert.match(orders, /\/api\/app\/orders\/work-dates/);
+  assert.match(orders, /Capacity counts stay hidden/);
   assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
@@ -4912,6 +4915,16 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal(materialItem.status, 200);
   assert.equal(new URL(observed.url).search, '?material_code=oak-bead');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/material?material_code=oak-bead&foo=1', {headers}), env)).status, 404);
+  const workDateList = await proxyPublicRequest(request('/api/app/orders/work-dates', {headers}), env);
+  assert.equal(workDateList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/work-dates?foo=1', {headers}), env)).status, 404);
+  const workDateItem = await proxyPublicRequest(
+    request('/api/app/orders/work-date?work_date=2026-12-20', {headers}),
+    env
+  );
+  assert.equal(workDateItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?work_date=2026-12-20');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/work-date?work_date=2026-12-20&foo=1', {headers}), env)).status, 404);
   const tagList = await proxyPublicRequest(
     request('/api/app/catalog/tags?membership_id=http-mem-tags', {headers}),
     env

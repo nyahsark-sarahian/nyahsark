@@ -1327,6 +1327,19 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(materialDetail.payload.counts_hidden, true);
   assert.equal((await call(env, '/api/app/orders/material?material_code=missing-code', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/materials', {token: maker.token})).response.status, 403);
+  const workDates = await call(env, '/api/app/orders/work-dates', {token: buyer.token});
+  assert.equal(workDates.response.status, 200);
+  assert.equal(workDates.payload.counts_hidden, true);
+  assert.equal(workDates.payload.items.some((item) => item.work_date === '2026-12-20'), true);
+  assert.equal('capacity_units' in workDates.payload.items[0], false);
+  assert.equal('reserved_units' in workDates.payload.items[0], false);
+  assert.equal((await call(env, '/api/app/orders/work-dates?foo=1', {token: buyer.token})).response.status, 404);
+  const workDate = await call(env, '/api/app/orders/work-date?work_date=2026-12-20', {token: buyer.token});
+  assert.equal(workDate.response.status, 200);
+  assert.equal(workDate.payload.work_date, '2026-12-20');
+  assert.equal(workDate.payload.counts_hidden, true);
+  assert.equal((await call(env, '/api/app/orders/work-date?work_date=1999-01-01', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/work-dates', {token: maker.token})).response.status, 403);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

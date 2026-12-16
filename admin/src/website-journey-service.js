@@ -509,7 +509,9 @@ import {
   expireMtoReservation,
   getMtoMaterialCode,
   getMtoReservation,
+  getMtoWorkDate,
   listMtoMaterialCodes,
+  listMtoWorkDates,
   listMtoProductionQueue,
   releaseMtoReservation
 } from './storefront-stock-mto-service.js';
@@ -1276,6 +1278,36 @@ export async function listMemberMaterialCodes(database, principal, input = {}) {
     payment_executed: false,
     items
   };
+}
+
+function workDatePayload(row) {
+  return {
+    capacity_slot_id: row.capacity_slot_id,
+    work_date: row.work_date,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    counts_hidden: true
+  };
+}
+
+export async function listMemberWorkDates(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const listed = await listMtoWorkDates(database);
+  const items = (listed.items || []).map(workDatePayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    counts_hidden: true,
+    payment_executed: false,
+    items
+  };
+}
+
+export async function getMemberWorkDate(database, principal, workDate) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return workDatePayload(await getMtoWorkDate(database, workDate));
 }
 
 export async function getMemberMaterialCode(database, principal, materialCode) {

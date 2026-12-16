@@ -552,6 +552,8 @@ function publicRoute(pathname, method) {
       '/api/app/orders/queue/expire': ['POST'],
       '/api/app/orders/materials': ['GET'],
       '/api/app/orders/material': ['GET'],
+      '/api/app/orders/work-dates': ['GET'],
+      '/api/app/orders/work-date': ['GET'],
       '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
@@ -2184,6 +2186,16 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const orderRef = params.get('order_ref');
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)
       ? `?order_ref=${encodeURIComponent(orderRef)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/work-dates') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/work-date') {
+    const workDate = params.get('work_date');
+    if (!workDate || params.getAll('work_date').length !== 1 || [...params].length !== 1) return null;
+    return /^\d{4}-\d{2}-\d{2}$/.test(workDate)
+      ? `?work_date=${encodeURIComponent(workDate)}`
       : null;
   }
   if (url.pathname === '/api/app/orders/materials') {

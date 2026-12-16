@@ -197,6 +197,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic promise delay read | Catholic promise delay read | persona HTTP 1/1 |
 | Catholic delay acknowledgement read | Catholic delay acknowledgement read | persona HTTP 1/1 |
 | Catholic technology offering read | Catholic technology offering read | persona HTTP 1/1 |
+| Catholic quote proof read | Catholic quote proof read | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

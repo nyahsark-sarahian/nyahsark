@@ -2147,6 +2147,27 @@ document.getElementById('proof-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('proof-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/proofs?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Quote proof read. The inscription stays hidden, no price is set, and checkout stays off.'
+        : (result?.error || 'The quote proof could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('proof-price-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

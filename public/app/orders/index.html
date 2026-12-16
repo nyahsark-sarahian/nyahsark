@@ -817,6 +817,14 @@
       </label>
       <button class="button" type="submit">Submit proof</button>
     </form>
+    <form id="proof-read-form" class="panel">
+      <h2>Read a submitted quote proof</h2>
+      <p>Owner only. Reads a sandbox proof that was already submitted. The inscription and the membership stay hidden. No price is set and checkout stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read quote proof</button>
+    </form>
     <form id="proof-price-form" class="panel">
       <h2>Price a quote proof</h2>
       <p>Owner only. Records a Catholic price and a lead time. The amount stays off this page. Checkout stays off and no payment is taken.</p>

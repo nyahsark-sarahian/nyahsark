@@ -1506,6 +1506,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /enrollment-command-read-form/);
   assert.match(seminary, /module-command-read-form/);
   assert.match(seminary, /assignment-command-read-form/);
+  assert.match(seminary, /submission-command-read-form/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/program/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/enrollments/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/assignments/);
@@ -6232,6 +6233,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?assignment_id=sfc-asg-assign-00000000001');
   const seminarySubmissions = await proxyPublicRequest(request('/api/app/seminary-formation/submissions'), env);
   assert.equal(seminarySubmissions.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/submissions');
+  assert.equal(new URL(observed.url).search, '');
+  const seminarySubmissionCommand = await proxyPublicRequest(request('/api/app/seminary-formation/submissions/command?request_id=http-sfc-sub-000000001'), env);
+  assert.equal(seminarySubmissionCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/submissions/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sfc-sub-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/submissions/command?request_id=http-sfc-sub-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/submissions/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/submissions?request_id=http-sfc-sub-000000001'), env)).status, 404);
+  const seminarySubmissionsStill = await proxyPublicRequest(request('/api/app/seminary-formation/submissions'), env);
+  assert.equal(seminarySubmissionsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/submissions');
+  assert.equal(new URL(observed.url).search, '');
   const seminarySubmissionRow = await proxyPublicRequest(
     request('/api/app/seminary-formation/submission?submission_id=sfc-sub-submit-00000000001'),
     env

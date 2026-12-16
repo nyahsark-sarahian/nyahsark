@@ -450,6 +450,27 @@ document.getElementById('assign-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('submission-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const submissionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/submissions/command?request_id=${encodeURIComponent(submissionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('submission-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Submission command read. The submission, assignment, learner, and evidence stay hidden. A later review does not change this command.'
+        : (payload?.error || 'The submission command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('submit-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

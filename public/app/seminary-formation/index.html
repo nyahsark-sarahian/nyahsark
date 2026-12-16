@@ -157,6 +157,13 @@
       </label>
       <button class="button" type="submit">Submit work</button>
     </form>
+    <form id="submission-command-read-form" class="panel">
+      <label>Submission request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read submission command</button>
+      <p class="form-note">The submission, assignment, learner, and evidence stay hidden. A later review does not change this command.</p>
+    </form>
     <section id="submission-list" class="panel" data-state="empty">
       <h2>Submissions</h2>
       <p id="submission-list-copy" data-surface-copy>No submissions are listed.</p>

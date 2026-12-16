@@ -1301,6 +1301,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(scheduling, /prep-command-read-form/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/item/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offers/);
+  assert.match(scheduling, /offer-command-read-form/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offer/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/accept/);
   assert.match(scheduling, /Appointment is not implied/);
@@ -4787,6 +4788,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?preparation_item_id=sac-prep-item-0000000000001');
   const schedulingOffers = await proxyPublicRequest(request('/api/app/sacramental-scheduling/offers'), env);
   assert.equal(schedulingOffers.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offers?request_id=http-sac-slot-0000001'), env)).status, 404);
+  const schedulingOfferCommand = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/offers/command?request_id=http-sac-slot-0000001'),
+    env
+  );
+  assert.equal(schedulingOfferCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-scheduling/offers/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sac-slot-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offers/command?request_id=http-sac-slot-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offers/command'), env)).status, 404);
+  const schedulingOffersStill = await proxyPublicRequest(request('/api/app/sacramental-scheduling/offers'), env);
+  assert.equal(schedulingOffersStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-scheduling/offers');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/accept?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

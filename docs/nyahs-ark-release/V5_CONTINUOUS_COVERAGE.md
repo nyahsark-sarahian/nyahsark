@@ -332,6 +332,7 @@
 | Sacramental offering command read | Sacramental offering command read | LOCAL_TESTED |
 | Sacramental request command read | Sacramental request command read | LOCAL_TESTED |
 | Sacramental preparation command read | Sacramental preparation command read | LOCAL_TESTED |
+| Sacramental offer command read | Sacramental offer command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

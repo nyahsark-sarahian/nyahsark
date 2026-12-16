@@ -29627,6 +29627,90 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const publicRecordCommandAfterContribution = await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001', {token: ownerToken});
   assert.equal(publicRecordCommandAfterContribution.response.status, 200);
   assert.equal(publicRecordCommandAfterContribution.payload.status, 'APPROVED_PUBLIC');
+  const contributionStored = await env.DB.prepare(
+    'SELECT action, result_json FROM religious_institute_knowledge_commands WHERE request_id=?'
+  ).bind('http-rik-dep-000000001').first();
+  const contributionPrior = JSON.parse(contributionStored.result_json);
+  assert.equal(contributionStored.action, 'SUBMIT_CONTRIBUTION');
+  assert.equal(contributionPrior.status, 'QUARANTINED');
+  assert.equal(contributionPrior.self_published, false);
+  assert.equal(contributionPrior.consent_version, 'v1');
+  assert.equal(contributionPrior.faith_scope, 'CATHOLIC');
+  assert.equal(contributionPrior.file_uploaded, undefined);
+  assert.equal(contributionPrior.public, undefined);
+  assert.equal(contributionPrior.autonomous, undefined);
+  assert.equal(contributionPrior.money_moved, undefined);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions?request_id=http-rik-dep-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contribution?request_id=http-rik-dep-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-rec-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-rec-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readContributionCommand = await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001', {token: ownerToken});
+  assert.equal(readContributionCommand.response.status, 200);
+  assert.equal(readContributionCommand.payload.found, true);
+  assert.equal(readContributionCommand.payload.action, 'SUBMIT_CONTRIBUTION');
+  assert.equal(readContributionCommand.payload.status, 'QUARANTINED');
+  assert.equal(readContributionCommand.payload.self_published, false);
+  assert.equal(readContributionCommand.payload.consent_version, 'v1');
+  assert.equal(readContributionCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readContributionCommand.payload.autonomous, false);
+  assert.equal(readContributionCommand.payload.autonomous_theology, false);
+  assert.equal(readContributionCommand.payload.teaching_authority, false);
+  assert.equal(readContributionCommand.payload.canonical_outcome, false);
+  assert.equal(readContributionCommand.payload.live_email, false);
+  assert.equal(readContributionCommand.payload.live_email_sent, false);
+  assert.equal(readContributionCommand.payload.internal_notes_exposed, false);
+  assert.equal(readContributionCommand.payload.public, false);
+  assert.equal(readContributionCommand.payload.faith_inferred, false);
+  assert.equal(readContributionCommand.payload.photo_attached, false);
+  assert.equal(readContributionCommand.payload.payment_executed, false);
+  assert.equal(readContributionCommand.payload.catalog_published, false);
+  assert.equal(readContributionCommand.payload.theology_decided, false);
+  assert.equal(readContributionCommand.payload.mark_paid, false);
+  assert.equal(readContributionCommand.payload.emergency_dispatch, false);
+  assert.equal(readContributionCommand.payload.identity_verified, false);
+  assert.equal(readContributionCommand.payload.kyc_live, false);
+  assert.equal(readContributionCommand.payload.payments_enabled, false);
+  assert.equal(readContributionCommand.payload.file_uploaded, false);
+  assert.equal(readContributionCommand.payload.live_storage, false);
+  assert.equal(readContributionCommand.payload.money_moved, false);
+  assert.equal(readContributionCommand.payload.can_publish, false);
+  assert.equal(readContributionCommand.payload.contribution_id, undefined);
+  assert.equal(readContributionCommand.payload.institute_id, undefined);
+  assert.equal(readContributionCommand.payload.contributor_subject, undefined);
+  assert.equal(readContributionCommand.payload.title, undefined);
+  assert.equal(readContributionCommand.payload.summary, undefined);
+  assert.equal(readContributionCommand.payload.content_hash, undefined);
+  assert.equal(readContributionCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readContributionCommand.payload).includes(contribution.payload.contribution_id), false);
+  assert.equal(JSON.stringify(readContributionCommand.payload).includes(institute.payload.institute_id), false);
+  assert.equal(JSON.stringify(readContributionCommand.payload).includes('Oral history'), false);
+  assert.equal(JSON.stringify(readContributionCommand.payload).includes('appraisal'), false);
+  assert.equal(JSON.stringify(readContributionCommand.payload).includes('RESTRICTED'), false);
+  assert.equal(JSON.stringify(readContributionCommand.payload).includes('APPROVED_PUBLIC'), false);
+  assert.equal(JSON.stringify(readContributionCommand.payload).includes('CATALOG_APPROVED'), false);
+  const contributionListCommand = await call(env, '/api/app/institute-knowledge/contributions', {token: buyer.token});
+  assert.equal(contributionListCommand.response.status, 200);
+  assert.equal('summary' in contributionListCommand.payload.items[0], false);
+  assert.equal(contributionListCommand.payload.items[0].status, 'QUARANTINED');
+  assert.equal(contributionListCommand.payload.items[0].self_published, false);
+  assert.equal(contributionListCommand.payload.items[0].title, 'Oral history note');
+  assert.equal(contributionListCommand.payload.items[0].consent_version, 'v1');
+  assert.equal(contributionListCommand.payload.items[0].contribution_id, contribution.payload.contribution_id);
+  const restrictedCommandStillRestricted = await call(env, '/api/app/institute-knowledge/records/restricted/command?request_id=http-rik-rec-000000003', {token: ownerToken});
+  assert.equal(restrictedCommandStillRestricted.response.status, 200);
+  assert.equal(restrictedCommandStillRestricted.payload.action, 'CREATE_RECORD');
+  assert.equal(restrictedCommandStillRestricted.payload.status, 'RESTRICTED');
+  assert.equal(restrictedCommandStillRestricted.payload.access_class, 'RESTRICTED');
   const preservation = await call(env, '/api/app/institute-knowledge/preservation', {
     method: 'POST',
     token: ownerToken,
@@ -29640,6 +29724,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(preservation.response.status, 201);
   assert.equal(preservation.payload.result, 'PASSED');
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-pre-000000001', {token: ownerToken})).response.status, 404);
+  const contributionCommandAfterPreservation = await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001', {token: ownerToken});
+  assert.equal(contributionCommandAfterPreservation.response.status, 200);
+  assert.equal(contributionCommandAfterPreservation.payload.action, 'SUBMIT_CONTRIBUTION');
+  assert.equal(contributionCommandAfterPreservation.payload.status, 'QUARANTINED');
+  assert.equal(contributionCommandAfterPreservation.payload.self_published, false);
+  assert.equal(JSON.stringify(contributionCommandAfterPreservation.payload).includes('RECORD_PRESERVATION'), false);
+  assert.equal(JSON.stringify(contributionCommandAfterPreservation.payload).includes('RESTRICTED'), false);
+  assert.equal(JSON.stringify(contributionCommandAfterPreservation.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(contributionCommandAfterPreservation.payload).includes('FIXITY'), false);
+  assert.equal(JSON.stringify(contributionCommandAfterPreservation.payload).includes('Oral history'), false);
+  assert.equal(JSON.stringify(contributionCommandAfterPreservation.payload).includes(contribution.payload.contribution_id), false);
+  const restrictedCommandAfterPreservation = await call(env, '/api/app/institute-knowledge/records/restricted/command?request_id=http-rik-rec-000000003', {token: ownerToken});
+  assert.equal(restrictedCommandAfterPreservation.response.status, 200);
+  assert.equal(restrictedCommandAfterPreservation.payload.status, 'RESTRICTED');
   assert.equal((await call(
     env,
     `/api/app/institute-knowledge/institute?institute_id=${institute.payload.institute_id}&storefront_key=HEBREW_JEWISH`,
@@ -29700,6 +29799,19 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       consent_version: 'v1'
     }
   })).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM religious_institute_knowledge_commands WHERE request_id=?'
+  ).bind('http-rik-dep-000000005').first(), null);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000005', {token: ownerToken})).response.status, 404);
+  const contributionCommandAfterExtra = await call(env, '/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001', {token: ownerToken});
+  assert.equal(contributionCommandAfterExtra.response.status, 200);
+  assert.equal(contributionCommandAfterExtra.payload.action, 'SUBMIT_CONTRIBUTION');
+  assert.equal(contributionCommandAfterExtra.payload.status, 'QUARANTINED');
+  assert.equal(contributionCommandAfterExtra.payload.self_published, false);
+  assert.equal(JSON.stringify(contributionCommandAfterExtra.payload).includes('RESTRICTED'), false);
+  assert.equal(JSON.stringify(contributionCommandAfterExtra.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(contributionCommandAfterExtra.payload).includes('Extra query'), false);
+  assert.equal(JSON.stringify(contributionCommandAfterExtra.payload).includes(contribution.payload.contribution_id), false);
   assert.equal((await call(env, '/api/app/crisis-coordination/reports', {token: buyer.token})).payload.state, 'empty');
   const crisisReport = await call(env, '/api/app/crisis-coordination/reports', {
     method: 'POST',

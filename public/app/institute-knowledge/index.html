@@ -165,6 +165,13 @@
       </label>
       <button class="button" type="submit">Submit contribution</button>
     </form>
+    <form id="contribution-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded contribution</button>
+      <p class="form-note">The contribution, institute, contributor, title, and summary stay hidden. It stays quarantined. Faith is not inferred.</p>
+    </form>
     <section id="contribution-list" class="panel" data-state="empty">
       <h2>Your contributions</h2>
       <p id="contribution-list-copy" data-surface-copy>No contributions are listed. Self-publication is not allowed.</p>

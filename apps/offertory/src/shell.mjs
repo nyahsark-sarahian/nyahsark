@@ -1986,7 +1986,8 @@ export function createOffertoryShell({client, session} = {}) {
         }
         await refreshPlanList(planId, 'Plan cancelled. Nothing was charged.', 'CANCELLED', {
           amountCents: cancelled.amount_cents,
-          weekday: cancelled.weekday
+          weekday: cancelled.weekday,
+          monthDay: cancelled.month_day
         });
       });
     },

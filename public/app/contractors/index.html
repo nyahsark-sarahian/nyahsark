@@ -111,6 +111,14 @@
       </label>
       <button class="button" type="submit" aria-describedby="contractor-listing-recovery" aria-controls="listing-result">Save sandbox description</button>
     </form>
+    <form id="listing-command-read-form" class="panel">
+      <h2>Read a listing command</h2>
+      <p>Owner only. Reads a sandbox product description that was already recorded. An application and a storefront stay off this read. The listing list stays a list. The listing, storefront, account, title, and description stay hidden. No photograph is uploaded. No price is set. No file is uploaded. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read listing command</button>
+    </form>
     <section id="listing-result" class="panel" data-state="empty">
       <h2>Description</h2>
       <p id="listing-result-copy" data-surface-copy>No product description is open. Photos and prices stay off. Live KYC is off. Live payment is off.</p>

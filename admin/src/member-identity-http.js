@@ -1407,6 +1407,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/contractor/storefronts/command',
   '/api/app/contractor/storefront',
   '/api/app/contractor/listings',
+  '/api/app/contractor/listings/command',
   '/api/app/contractor/listing',
   '/api/app/contractor/customizations',
   '/api/app/contractor/customization',
@@ -2093,6 +2094,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/contractor/storefront',
   '/api/app/contractor/storefronts/command',
   '/api/app/contractor/listing',
+  '/api/app/contractor/listings/command',
   '/api/app/contractor/customization',
   '/api/app/contractor/availability',
   '/api/app/contractor/catalog',
@@ -16600,6 +16602,59 @@ async function dispatchMember(request, env, url) {
       url.searchParams.get('listing_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/listings/command') {
+    if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM contractor_qualification_listing_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved || typeof saved !== 'object' || prior.action !== 'DESCRIBE_LISTING' || saved.status !== 'DRAFT'
+      || saved.photo_uploaded !== false || saved.price_set !== false || saved.file_uploaded !== false
+    ) {
+      throw new HttpError(404, 'Contractor listing command not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'DRAFT',
+      photo_uploaded: false,
+      price_set: false,
+      file_uploaded: false,
+      kyc_live: false,
+      payments_enabled: false,
+      live_storage: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false
+    }, 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }

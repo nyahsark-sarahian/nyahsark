@@ -3512,6 +3512,54 @@ test('Rosary settings save refuses a non-English member', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary settings reload refuses a different account', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveSettings() {
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          faith_scope: 'CATHOLIC',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {preference_id: 'ros-pref-aaaaaaaa', channel: 'NONE', enabled: false}
+        };
+      },
+      async getSettings() {
+        reads += 1;
+        return {
+          account_id: 'ros-account-other',
+          preferred_language: 'en',
+          faith_scope: 'CATHOLIC',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {preference_id: 'ros-pref-other', channel: 'NONE', enabled: false}
+        };
+      }
+    }
+  });
+  const saved = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary settings reload refuses a dropped large-text choice', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

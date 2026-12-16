@@ -1883,6 +1883,12 @@ export function createRosaryShell({session, client} = {}) {
         }
         rejectRosarySettings(settings);
         assertSettingsSaveClosed(settings);
+        if (saved.account_id && settings?.account_id && settings.account_id !== saved.account_id) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (saved.reminders?.preference_id && settings?.reminders?.preference_id && settings.reminders.preference_id !== saved.reminders.preference_id) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         reminders = settings.reminders || reminders;
         route = 'settings';
         const kept = Boolean(settings?.account_id || settings?.preferred_language);

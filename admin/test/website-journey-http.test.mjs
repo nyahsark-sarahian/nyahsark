@@ -1862,6 +1862,50 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(Array.isArray(catalogOrder.payload.items), true);
   assert.equal(JSON.stringify(catalogOrder.payload).includes('total_cents'), false);
   assert.equal(JSON.stringify(catalogOrder.payload).includes('price'), false);
+  const rankedOrder = sqlite.prepare(
+    `SELECT membership_id FROM catalog_storefront_membership_order WHERE storefront_id=? ORDER BY position ASC`
+  ).all('00000000-0000-5100-8000-000000000001');
+  assert.equal(rankedOrder.length >= 2, true);
+  const moveBody = {
+    request_id: 'http-order-move-0001',
+    expected_version: catalogOrder.payload.order_version,
+    membership_id: rankedOrder[1].membership_id,
+    place_before: rankedOrder[0].membership_id,
+    note: 'Move one Catholic title.'
+  };
+  assert.equal((await call(env, '/api/app/catalog/order', {
+    method: 'POST',
+    token: buyer.token,
+    body: {...moveBody, request_id: 'http-order-move-buyer'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...moveBody, request_id: 'http-order-move-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/order', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...moveBody, request_id: 'http-order-move-pay', live_payment_executed: true}
+  })).response.status, 400);
+  const movedOrder = await call(env, '/api/app/catalog/order', {
+    method: 'POST',
+    token: ownerToken,
+    body: moveBody
+  });
+  assert.equal(movedOrder.response.status, 201);
+  assert.equal(movedOrder.payload.moved_membership_id, rankedOrder[1].membership_id);
+  assert.equal(movedOrder.payload.payment_executed, false);
+  assert.equal(movedOrder.payload.hebrew_goods_invented, false);
+  assert.equal(JSON.stringify(movedOrder.payload).includes('price'), false);
+  const movedRead = await call(env, '/api/app/catalog/order?page=1', {token: ownerToken});
+  assert.equal(movedRead.response.status, 200);
+  assert.equal(movedRead.payload.items[0].membership_id, rankedOrder[1].membership_id);
+  assert.equal((await call(env, '/api/app/catalog/order', {
+    method: 'POST',
+    token: ownerToken,
+    body: moveBody
+  })).response.status, 409);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

@@ -505,6 +505,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /\/api\/app\/cart\/switch\/checks/);
   assert.match(cart, /No goods were created/);
   assert.match(cart, /catalog-order-list/);
+  assert.match(cart, /catalog-order-form/);
+  assert.match(cart, /No payment was taken/);
   assert.match(cart, /\/api\/app\/catalog\/order/);
   assert.match(family, /\/app\/family/);
   assert.match(family, /id="family-picker"/);
@@ -5017,6 +5019,16 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/order?page=1', {headers}), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/order?page=0', {headers}), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/order?foo=1', {headers}), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/catalog/order', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/catalog/order?foo=1', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/list-shell', {headers}), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/list-shell?foo=1', {headers}), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/list-shell', {

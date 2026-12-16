@@ -833,6 +833,36 @@ async function loadCatalogOrder() {
   );
 }
 
+document.getElementById('catalog-order-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/catalog/order', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('catalog-order'),
+        membership_id: form.elements.namedItem('membership_id').value,
+        place_before: form.elements.namedItem('place_before').value,
+        expected_version: Number(form.elements.namedItem('expected_version').value),
+        note: form.elements.namedItem('note').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('catalog-order-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catholic catalog order saved. No payment was taken.'
+        : (result?.error || 'Catalog order could not be saved.')
+    );
+    if (response.ok) await loadCatalogOrder();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 loadCart();
 if (document.getElementById('catalog-order-list')) void loadCatalogOrder();
 if (document.getElementById('retention-list')) void loadRetention();

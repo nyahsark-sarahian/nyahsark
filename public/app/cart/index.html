@@ -179,6 +179,23 @@
       <h2>Sandbox receipt</h2>
       <p id="checkout-receipt-copy" data-surface-copy>No sandbox checkout is open. No payment is taken.</p>
     </section>
+    <form id="catalog-order-form" class="panel">
+      <h2>Move a Catholic catalog title</h2>
+      <p>Owner only. Moves one Catholic title before another. It does not invent Hebrew/Jewish goods or take payment.</p>
+      <label>Title to move
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Place before
+        <input name="place_before" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Expected version
+        <input name="expected_version" type="number" required min="0" step="1" value="0">
+      </label>
+      <label>Note
+        <input name="note" type="text" required minlength="8" maxlength="240" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Move title</button>
+    </form>
     <section id="catalog-order-list" class="panel" data-state="empty">
       <h2>Catholic catalog order</h2>
       <p id="catalog-order-list-copy" data-surface-copy>No Catholic catalog order is open. Titles stay in their saved order. No payment is taken and Hebrew/Jewish goods are not invented.</p>

@@ -959,7 +959,10 @@ import {
   publishStorefrontListShell,
   withdrawStorefrontListShell
 } from './storefront-list-shell-service.js';
-import {getStorefrontMembershipOrder} from './storefront-membership-ordering-service.js';
+import {
+  executeStorefrontMembershipOrder,
+  getStorefrontMembershipOrder
+} from './storefront-membership-ordering-service.js';
 import {
   exportCatholicStaffOrders,
   getCatholicStaffOrder,
@@ -3324,6 +3327,73 @@ async function dispatchMember(request, env, url) {
         publication_state: item.publication_state
       }))
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/catalog/order') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Catalog order body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'expected_version', 'membership_id', 'place_before', 'note',
+      'storefront_key', 'storefront', 'live_payment_executed'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Catalog order field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront || 'CATHOLIC_CHRISTIAN';
+    if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish catalog goods are not available');
+    }
+    if (body.live_payment_executed === true) throw new HttpError(400, 'Live payment stays off');
+    const idPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+    if (typeof body.membership_id !== 'string' || !idPattern.test(body.membership_id)) {
+      throw new HttpError(400, 'Membership is invalid');
+    }
+    if (typeof body.place_before !== 'string' || !idPattern.test(body.place_before)) {
+      throw new HttpError(400, 'Place-before membership is invalid');
+    }
+    if (body.membership_id === body.place_before) throw new HttpError(400, 'Catalog order move is invalid');
+    const actor = {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    };
+    const ids = [];
+    let version = null;
+    let page = 1;
+    let pages = 1;
+    do {
+      const listed = await getStorefrontMembershipOrder(env.DB, {
+        storefrontKey: 'CATHOLIC_CHRISTIAN',
+        page,
+        pageSize: 500
+      }, actor);
+      version = listed.order_version;
+      pages = listed.pages;
+      ids.push(...listed.items.map((item) => item.membership_id));
+      page += 1;
+    } while (page <= pages && page <= 10);
+    if (!Number.isInteger(body.expected_version) || body.expected_version !== version) {
+      throw new HttpError(409, 'Storefront order changed');
+    }
+    const from = ids.indexOf(body.membership_id);
+    const before = ids.indexOf(body.place_before);
+    if (from < 0 || before < 0) throw new HttpError(404, 'Membership not found');
+    ids.splice(from, 1);
+    ids.splice(ids.indexOf(body.place_before), 0, body.membership_id);
+    const moved = await executeStorefrontMembershipOrder(env.DB, {
+      storefrontKey: 'CATHOLIC_CHRISTIAN',
+      requestId: body.request_id,
+      expectedVersion: body.expected_version,
+      orderedMembershipIds: ids,
+      note: body.note
+    }, actor);
+    return publicJson({
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      order_version: moved.order_version,
+      moved_membership_id: body.membership_id,
+      placed_before: body.place_before,
+      payment_executed: false,
+      hebrew_goods_invented: false,
+      idempotent: moved.idempotent === true
+    }, moved.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catalog/item') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

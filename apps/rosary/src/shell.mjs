@@ -97,6 +97,33 @@ function rejectLiveWrite(row) {
   return row;
 }
 
+function rejectLiveShape(row, expected = {}) {
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (expected.status && row?.status && row.status !== expected.status) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (expected.statuses && row?.status && !expected.statuses.includes(row.status)) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (expected.mystery && row?.mystery_set && row.mystery_set !== expected.mystery) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (expected.participation && row?.participation_status && row.participation_status !== expected.participation) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  return row;
+}
+
+function rejectLiveListItem(payload, sessionId, expected) {
+  if (!sessionId) return payload;
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  const match = items.find((item) => item?.session_id === sessionId);
+  if (match) rejectLiveShape(match, expected);
+  return payload;
+}
+
 function rejectMemorialWrite(row) {
   const items = Array.isArray(row?.items) ? row.items : [];
   const charged = (item) => item?.charged || item?.payment_attempted || item?.commerce_checkout || item?.live_email || item?.hardware;
@@ -999,15 +1026,15 @@ export function createRosaryShell({session, client} = {}) {
     async createLiveSession() {
       return run(async () => {
         route = 'live';
-        const created = rejectLiveWrite(await client.createLiveSession({
+        const created = rejectLiveShape(rejectLiveWrite(await client.createLiveSession({
           requestId: newRequestId('ros'),
           title: 'Local coordinated prayer',
           mysterySet: 'JOYFUL',
           startsAt: Math.floor(Date.now() / 1000) + 3600
-        }));
-        const payload = rejectLiveWrite(await client.listLiveSessions());
+        })), {status: 'LIVE', mystery: 'JOYFUL'});
+        const payload = rejectLiveListItem(rejectLiveShape(rejectLiveWrite(await client.listLiveSessions())), created.session_id, {status: 'LIVE', mystery: 'JOYFUL'});
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
-        selectedLiveSession = rejectLiveWrite(await client.getLiveSession(created.session_id));
+        selectedLiveSession = rejectLiveShape(rejectLiveWrite(await client.getLiveSession(created.session_id)), {status: 'LIVE', mystery: 'JOYFUL', participation: 'NONE'});
         rememberLiveParticipation(created.session_id, selectedLiveSession);
         route = 'live-session';
         phase = 'success';
@@ -1020,18 +1047,18 @@ export function createRosaryShell({session, client} = {}) {
         const alreadyJoined = joinedLiveIds.includes(sessionId);
         if (!alreadyJoined) {
           try {
-            rejectLiveWrite(await client.joinLiveSession({
+            rejectLiveShape(rejectLiveWrite(await client.joinLiveSession({
               requestId: newRequestId('ros'),
               sessionId
-            }));
+            })), {statuses: ['JOINED', 'LIVE'], participation: 'JOINED'});
           } catch (caught) {
             if (!/already joined/i.test(caught.message || '')) throw caught;
           }
           if (!joinedLiveIds.includes(sessionId)) joinedLiveIds = [...joinedLiveIds, sessionId];
         }
-        const payload = rejectLiveWrite(await client.listLiveSessions());
+        const payload = rejectLiveListItem(rejectLiveShape(rejectLiveWrite(await client.listLiveSessions())), sessionId, {status: 'LIVE'});
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
-        selectedLiveSession = rejectLiveWrite(await client.getLiveSession(sessionId));
+        selectedLiveSession = rejectLiveShape(rejectLiveWrite(await client.getLiveSession(sessionId)), {status: 'LIVE', participation: 'JOINED'});
         rememberLiveParticipation(sessionId, selectedLiveSession);
         route = 'live-session';
         phase = 'success';
@@ -1047,14 +1074,14 @@ export function createRosaryShell({session, client} = {}) {
           ? String(selectedLiveSession?.session_id || '').trim()
           : String(sessionId || '').trim();
         if (!value) throw new Error('Choose a coordinated prayer session first.');
-        rejectLiveWrite(await client.leaveLiveSession({
+        rejectLiveShape(rejectLiveWrite(await client.leaveLiveSession({
           requestId: newRequestId('ros'),
           sessionId: value
-        }));
+        })), {status: 'LIVE', participation: 'LEFT'});
         joinedLiveIds = joinedLiveIds.filter((id) => id !== value);
-        const payload = rejectLiveWrite(await client.listLiveSessions());
+        const payload = rejectLiveListItem(rejectLiveShape(rejectLiveWrite(await client.listLiveSessions())), value, {status: 'LIVE'});
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
-        selectedLiveSession = rejectLiveWrite(await client.getLiveSession(value));
+        selectedLiveSession = rejectLiveShape(rejectLiveWrite(await client.getLiveSession(value)), {status: 'LIVE', participation: 'LEFT'});
         rememberLiveParticipation(value, selectedLiveSession);
         route = 'live-session';
         phase = 'success';

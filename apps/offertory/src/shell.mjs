@@ -1275,6 +1275,9 @@ export function createOffertoryShell({client, session} = {}) {
           amountCents
         }), {status: 'INTENT_RECORDED'});
         confirmation = rejectAnonymousGive(await client.getConfirmation(created.donor_reference), {status: 'RECORDED'});
+        if (created.donor_reference && confirmation?.donor_reference && confirmation.donor_reference !== created.donor_reference) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         phase = 'success';
         status = 'Daily set-aside recorded as an uncharged intent. Money is not held.';
       });
@@ -2408,6 +2411,9 @@ export function createOffertoryShell({client, session} = {}) {
           amountCents
         }), {status: 'INTENT_RECORDED'});
         confirmation = rejectAnonymousGive(await client.getConfirmation(created.donor_reference), {status: 'RECORDED'});
+        if (created.donor_reference && confirmation?.donor_reference && confirmation.donor_reference !== created.donor_reference) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         phase = 'success';
         status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
       });

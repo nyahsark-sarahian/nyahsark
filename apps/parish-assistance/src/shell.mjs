@@ -95,6 +95,12 @@ export function createParishAssistanceShell({session, client} = {}) {
     if (row?.state && row.state !== expected) {
       throw new Error('Parish assistance app refused live email.');
     }
+    if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    if (row?.timezone && row.timezone !== 'America/New_York') {
+      throw new Error('Parish assistance app refused live email.');
+    }
     return row;
   }
 

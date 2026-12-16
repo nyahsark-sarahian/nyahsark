@@ -606,6 +606,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.nextDueDate && listedPlan?.next_due_date && listedPlan.next_due_date !== expected.nextDueDate) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.planStatus && listedPlan?.status && listedPlan.status !== expected.planStatus) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -642,6 +645,9 @@ export function createOffertoryShell({client, session} = {}) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       if (expected.nextDueDate && selectedPlan?.next_due_date && selectedPlan.next_due_date !== expected.nextDueDate) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
+      if (expected.planStatus && selectedPlan?.status && selectedPlan.status !== expected.planStatus) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       route = 'plan';
@@ -1886,7 +1892,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (changed?.amount_cents != null && Number(changed.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id, cadence: changed.cadence, nextDueDate: changed.next_due_date, weekday: changed.weekday, monthDay: changed.month_day});
+        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id, cadence: changed.cadence, nextDueDate: changed.next_due_date, weekday: changed.weekday, monthDay: changed.month_day, planStatus: changed.status});
       });
     },
     async changeFirstPlanAmount() {
@@ -1908,7 +1914,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (changed?.amount_cents != null && Number(changed.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id, cadence: changed.cadence, nextDueDate: changed.next_due_date, weekday: changed.weekday, monthDay: changed.month_day});
+        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id, cadence: changed.cadence, nextDueDate: changed.next_due_date, weekday: changed.weekday, monthDay: changed.month_day, planStatus: changed.status});
       });
     },
     async changePlanSchedule(planId, expectedVersion, monthDay, effectiveFrom = '2026-12-15') {

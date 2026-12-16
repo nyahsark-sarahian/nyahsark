@@ -75,7 +75,7 @@ function rejectLiveWrite(row) {
 
 function rejectMemorialWrite(row) {
   const items = Array.isArray(row?.items) ? row.items : [];
-  const charged = (item) => item?.charged || item?.payment_attempted || item?.live_email || item?.hardware;
+  const charged = (item) => item?.charged || item?.payment_attempted || item?.commerce_checkout || item?.live_email || item?.hardware;
   if (charged(row) || items.some(charged)) {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }

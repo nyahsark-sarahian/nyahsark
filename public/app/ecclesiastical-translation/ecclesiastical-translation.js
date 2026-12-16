@@ -372,6 +372,27 @@ document.getElementById('issue-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('resolve-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/translation/resolve/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('issue-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Resolution command read. The issue and project stay hidden. The project was not approved. Machine output was not approved. Faith was not inferred.'
+        : (payload?.error || 'The resolution command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('resolve-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

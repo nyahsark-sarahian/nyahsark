@@ -369,6 +369,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Translation project command read | Translation project command read | FamilyTies HTTP 1/1 |
 | Translation term command read | Translation term command read | FamilyTies HTTP 1/1 |
 | Translation issue command read | Translation issue command read | FamilyTies HTTP 1/1 |
+| Translation resolve command read | Translation resolve command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

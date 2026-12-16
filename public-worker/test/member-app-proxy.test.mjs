@@ -1339,6 +1339,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(translation, /\/api\/app\/translation\/issues/);
   assert.match(translation, /issue-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/resolve/);
+  assert.match(translation, /resolve-command-read-form/);
   assert.match(translation, /Machine output is never approved/);
   assert.match(translation, /This is not autonomous theology/);
   assert.match(translation, /Software has no teaching authority/);
@@ -5043,6 +5044,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/translation/issues/command'), env)).status, 404);
   const translationIssuesStill = await proxyPublicRequest(request('/api/app/translation/issues'), env);
   assert.equal(translationIssuesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/issues');
+  assert.equal(new URL(observed.url).search, '');
+  const translationResolveCommand = await proxyPublicRequest(
+    request('/api/app/translation/resolve/command?request_id=http-trn-res-00000001'),
+    env
+  );
+  assert.equal(translationResolveCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/resolve/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-trn-res-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/resolve/command?request_id=http-trn-res-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/resolve/command'), env)).status, 404);
+  const translationIssuesAfterResolve = await proxyPublicRequest(request('/api/app/translation/issues'), env);
+  assert.equal(translationIssuesAfterResolve.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/translation/issues');
   assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/translation/issues?foo=1', {

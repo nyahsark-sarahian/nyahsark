@@ -1892,6 +1892,9 @@ export function createOffertoryShell({client, session} = {}) {
         const matched = pastoralRequests.find((item) => item?.request_id === created.request_id);
         if (matched) rejectPastoralClosed(matched, {forSelf: true, category});
         selectedPastoral = rejectPastoralClosed(await client.getPastoralRequest(created.request_id), {forSelf: true, category});
+        if (created.request_id && selectedPastoral?.request_id && selectedPastoral.request_id !== created.request_id) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
         route = 'pastoral-request';
         phase = 'success';
         status = 'Pastoral request submitted for human routing. No payment. Not dispatched.';
@@ -1918,6 +1921,9 @@ export function createOffertoryShell({client, session} = {}) {
         const matched = pastoralRequests.find((item) => item?.request_id === created.request_id);
         if (matched) rejectPastoralClosed(matched, {forSelf: false, category});
         selectedPastoral = rejectPastoralClosed(await client.getPastoralRequest(created.request_id), {forSelf: false, category});
+        if (created.request_id && selectedPastoral?.request_id && selectedPastoral.request_id !== created.request_id) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
         route = 'pastoral-request';
         phase = 'success';
         status = 'Pastoral request for another person submitted for human routing. No payment. Not dispatched.';

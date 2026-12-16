@@ -2208,6 +2208,64 @@ test('MyWorks question list refuses a missing consent', async () => {
   assert.equal(reads, 0);
 });
 
+test('MyWorks question reload refuses a different question', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createQuestion() {
+        return {
+          question_id: 'question-aaaaaaaa',
+          intention_id: 'question-aaaaaaaa',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          faith_scope: 'CATHOLIC',
+          theological_question: true,
+          safety_review: true,
+          privacy_scope: 'PARISH_MODERATED',
+          moderation_state: 'PENDING_REVIEW',
+          review_state: 'SUBMITTED',
+          delivered: false,
+          consent_recorded: true
+        };
+      },
+      async listQuestions() {
+        return {autonomous_answer: false, dispatch: false, live_email: false, human_review: true, items: []};
+      },
+      async getQuestion() {
+        reads += 1;
+        return {
+          question_id: 'question-other',
+          intention_id: 'question-other',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          faith_scope: 'CATHOLIC',
+          theological_question: true,
+          safety_review: true,
+          privacy_scope: 'PARISH_MODERATED',
+          moderation_state: 'PENDING_REVIEW',
+          review_state: 'SUBMITTED',
+          delivered: false,
+          consent_recorded: true
+        };
+      }
+    }
+  });
+  shell.setQuestionText('What does the parish teach?');
+  const saved = shell.submitQuestion();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks question reload refuses an early delivery flag', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

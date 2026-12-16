@@ -1847,6 +1847,16 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         rejectQuestionShape(selectedQuestion, {review: 'SUBMITTED', delivered: false});
+        const loadedQuestionId = selectedQuestion?.question_id || selectedQuestion?.intention_id;
+        if (createdId && loadedQuestionId && loadedQuestionId !== createdId) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.question_id && selectedQuestion?.question_id && selectedQuestion.question_id !== created.question_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.intention_id && selectedQuestion?.intention_id && selectedQuestion.intention_id !== created.intention_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'question';
         phase = 'success';
         status = 'Theological question queued for human review. No autonomous answer.';

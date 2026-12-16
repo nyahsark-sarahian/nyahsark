@@ -1411,6 +1411,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(finance, /batch-command-read-form/);
   assert.match(finance, /report-command-read-form/);
   assert.match(finance, /anomaly-command-read-form/);
+  assert.match(finance, /resolve-command-read-form/);
   assert.match(finance, /fund-activity-form/);
   assert.match(finance, /\/api\/app\/financial-integrity\/fund\/activity/);
   assert.match(finance, /\/api\/app\/financial-integrity\/batches/);
@@ -5553,6 +5554,12 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(financeAnomaliesStill.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/anomalies');
   assert.equal(new URL(observed.url).search, '');
+  const financeResolveCommand = await proxyPublicRequest(request('/api/app/financial-integrity/anomalies/resolve/command?request_id=http-fin-res-000000001'), env);
+  assert.equal(financeResolveCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/anomalies/resolve/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fin-res-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/anomalies/resolve/command?request_id=http-fin-res-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/anomalies/resolve/command'), env)).status, 404);
   const financeAnomaly = await proxyPublicRequest(
     request('/api/app/financial-integrity/anomaly?anomaly_id=fin-anm-anomaly-0000000001'),
     env

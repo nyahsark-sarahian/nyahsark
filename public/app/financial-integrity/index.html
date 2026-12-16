@@ -173,6 +173,13 @@
       </label>
       <button class="button" type="submit">Record resolution</button>
     </form>
+    <form id="resolve-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded resolution</button>
+      <p class="form-note">The anomaly and explanation stay hidden. Automated action stays off. Faith is not inferred.</p>
+    </form>
     <section id="anomaly-list" class="panel" data-state="empty">
       <h2>Anomalies</h2>
       <p id="anomaly-list-copy" data-surface-copy>No anomalies are listed. This is not an accusation.</p>

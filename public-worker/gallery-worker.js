@@ -1015,6 +1015,7 @@ function publicRoute(pathname, method) {
       '/api/app/financial-integrity/anomalies/command': ['GET'],
       '/api/app/financial-integrity/anomaly': ['GET'],
       '/api/app/financial-integrity/anomalies/resolve': ['POST'],
+      '/api/app/financial-integrity/anomalies/resolve/command': ['GET'],
       '/api/app/financial-integrity/funds': ['GET', 'POST'],
       '/api/app/financial-integrity/funds/command': ['GET'],
       '/api/app/financial-integrity/fund': ['GET'],
@@ -2469,6 +2470,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/financial-integrity/anomalies/resolve/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/financial-integrity/anomalies/command') {

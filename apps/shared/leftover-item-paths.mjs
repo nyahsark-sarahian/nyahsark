@@ -92,6 +92,8 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/cart',
   '/api/app/cart/lines/quantity',
   '/api/app/cart/lines/remove',
+  '/api/app/cart/retention',
+  '/api/app/cart/retention/run',
   '/api/app/catholic-charities/charity',
   '/api/app/catholic-charities/comparison',
   '/api/app/catholic-charities/inquiry',

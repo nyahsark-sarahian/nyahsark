@@ -896,6 +896,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /publication-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts\/publications/);
   assert.match(artisan, /content-review-form/);
+  assert.match(artisan, /content-review-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts\/publications\/content-review/);
   assert.match(artisan, /publication-approve-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts\/publications\/approve/);
@@ -1815,6 +1816,15 @@ test('member listing, folder, and submission searches fail closed except exact T
     }),
     env
   )).status, 200);
+  const contentReviewCommand = await proxyPublicRequest(
+    request('/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001'),
+    env
+  );
+  assert.equal(contentReviewCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/artifacts/publications/content-review');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-review-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/artifacts/publications/content-review'), env)).status, 404);
   assert.equal((await proxyPublicRequest(
     request('/api/app/artisan/artifacts/publications/content-review?foo=1', {
       method: 'POST',

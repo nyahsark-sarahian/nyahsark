@@ -14761,6 +14761,49 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: {...reviewBody, request_id: 'http-artisan-review-next'}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=missing-content-review', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-miss', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-held', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-pay', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-mail', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-live', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-stat', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-next', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-pub-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-artf-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-rights-clear-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readPublicationReview = await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001', {token: ownerToken});
+  assert.equal(readPublicationReview.response.status, 200);
+  assert.equal(readPublicationReview.payload.found, true);
+  assert.equal(readPublicationReview.payload.status, 'CONTENT_REVIEW');
+  assert.equal(readPublicationReview.payload.published, false);
+  assert.equal(readPublicationReview.payload.emergency_dispatch, false);
+  assert.equal(readPublicationReview.payload.identity_verified, false);
+  assert.equal(readPublicationReview.payload.live_email_sent, false);
+  assert.equal(readPublicationReview.payload.faith_inferred, false);
+  assert.equal(readPublicationReview.payload.photo_attached, false);
+  assert.equal(readPublicationReview.payload.payment_executed, false);
+  assert.equal(readPublicationReview.payload.catalog_published, false);
+  assert.equal(readPublicationReview.payload.mark_paid, false);
+  assert.equal(readPublicationReview.payload.theology_decided, false);
+  assert.equal(readPublicationReview.payload.publication_id, undefined);
+  assert.equal(readPublicationReview.payload.artifact_id, undefined);
+  assert.equal(readPublicationReview.payload.public_title, undefined);
+  assert.equal(JSON.stringify(readPublicationReview.payload).includes(createdDraft.payload.publication_id), false);
+  assert.equal(JSON.stringify(readPublicationReview.payload).includes(rightsArtifact.artifact_id), false);
+  assert.equal(JSON.stringify(readPublicationReview.payload).includes('HTTP practice draft'), false);
+  assert.equal(JSON.stringify(readPublicationReview.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readPublicationReview.payload).includes('CATALOG_APPROVED'), false);
   const catalogApproveBody = {
     request_id: 'http-artisan-approve-0001',
     publication_id: createdDraft.payload.publication_id
@@ -14960,6 +15003,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(publicationDraftStill.payload).includes('PUBLISHED'), false);
   assert.equal(JSON.stringify(publicationDraftStill.payload).includes('CATALOG_APPROVED'), false);
   assert.equal(JSON.stringify(publicationDraftStill.payload).includes('HTTP practice draft'), false);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-approve-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-catalog-0001', {token: ownerToken})).response.status, 404);
+  const publicationReviewStill = await call(env, '/api/app/artisan/artifacts/publications/content-review?request_id=http-artisan-review-0001', {token: ownerToken});
+  assert.equal(publicationReviewStill.response.status, 200);
+  assert.equal(publicationReviewStill.payload.status, 'CONTENT_REVIEW');
+  assert.equal(publicationReviewStill.payload.published, false);
+  assert.equal(publicationReviewStill.payload.catalog_published, false);
+  assert.equal(JSON.stringify(publicationReviewStill.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(publicationReviewStill.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(publicationReviewStill.payload).includes('HTTP practice draft'), false);
 
   await createVaultProject(env.DB, {
     requestId: 'http-vault-create-0001',

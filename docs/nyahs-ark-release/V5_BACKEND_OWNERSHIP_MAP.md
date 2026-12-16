@@ -304,6 +304,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Assignment decision command read | Assignment decision command read | FamilyTies HTTP 1/1 |
 | Submission command read | Submission command read | FamilyTies HTTP 1/1 |
 | Review command read | Review command read | FamilyTies HTTP 1/1 |
+| Artifact command read | Artifact command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

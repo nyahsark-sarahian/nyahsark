@@ -1,4 +1,9 @@
 import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {createSandboxSupportRequestClient} from './sandbox-support-request.js';
+
+const REQUEST_RECOVERY_MESSAGE = 'The support request could not be confirmed. Choose Submit request again with the same details on this open page to recover the original request safely.';
+const REQUEST_REFRESH_MESSAGE = 'The support request was confirmed, but the request list could not be refreshed. The confirmed receipt is preserved below.';
+const sandboxSupportRequestClient = createSandboxSupportRequestClient({request: authorizedJson});
 
 async function showResource(resourceId) {
   const panel = document.getElementById('resource-result');
@@ -38,20 +43,22 @@ async function showGuide(guideId) {
 
 async function showRequest(supportRequestId) {
   const panel = document.getElementById('request-result');
+  if (!panel) return false;
   paintSurface(panel, 'loading', 'Loading support request…');
   const {response, payload} = await authorizedJson(
     `/api/app/support-toolkit/request?support_request_id=${encodeURIComponent(supportRequestId)}`
   );
-  if (!requireSession(response, payload)) return;
+  if (!requireSession(response, payload)) return false;
   if (!response.ok) {
     paintSurface(panel, 'error', payload?.error || 'That support request could not be loaded.');
-    return;
+    return false;
   }
   paintSurface(
     panel,
     'ready',
     `${payload.status} · ${payload.region_code}. Dispatch is not promised. Live email is off.`
   );
+  return true;
 }
 
 async function loadResources() {
@@ -108,15 +115,15 @@ async function loadRequests() {
   const panel = document.getElementById('request-list');
   paintSurface(panel, 'loading', 'Loading support requests…');
   const listed = await authorizedJson('/api/app/support-toolkit/requests');
-  if (!requireSession(listed.response, listed.payload)) return;
+  if (!requireSession(listed.response, listed.payload)) return false;
   if (!listed.response.ok) {
     paintSurface(panel, 'error', listed.payload?.error || 'Support requests could not be loaded.');
-    return;
+    return false;
   }
   const items = listed.payload.items || [];
   if (!items.length) {
     paintSurface(panel, 'empty', 'No support requests are listed. Dispatch is not promised.');
-    return;
+    return true;
   }
   paintSurface(
     panel,
@@ -125,6 +132,7 @@ async function loadRequests() {
       + '. Live email is off. Anonymity is not promised.'
   );
   if (items[0]?.support_request_id) await showRequest(items[0].support_request_id);
+  return true;
 }
 
 async function loadSupportToolkit() {
@@ -150,6 +158,27 @@ async function loadSupportToolkit() {
   if (query.get('guide_id')) await showGuide(query.get('guide_id'));
   if (query.get('support_request_id')) await showRequest(query.get('support_request_id'));
 }
+
+document.getElementById('resource-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/support-toolkit/resources/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('resource-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Resource command read. The resource, slug, title, summary, and account stay hidden. Safety is not guaranteed. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The resource command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
 
 document.getElementById('publish-resource-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -220,23 +249,38 @@ document.getElementById('request-form')?.addEventListener('submit', async (event
   button.disabled = true;
   paintSurface(panel, 'loading', 'Submitting support request…');
   try {
-    const {response, payload} = await authorizedJson('/api/app/support-toolkit/requests', {
-      method: 'POST',
-      body: JSON.stringify({
-        request_id: requestId('pct-support'),
-        region_code: form.elements.region_code.value,
-        need_summary: form.elements.need_summary.value,
-        preferred_contact: form.elements.preferred_contact.value
-      })
-    });
-    if (!requireSession(response, payload)) return;
-    if (!response.ok) {
-      paintSurface(panel, 'error', payload?.error || 'The support request could not be submitted.');
+    const outcome = await sandboxSupportRequestClient.submit(
+      form.elements.region_code.value,
+      form.elements.need_summary.value
+    );
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      paintSurface(panel, 'error', 'Enter a valid region and an identified in-app need summary of 400 characters or fewer.');
       return;
     }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      paintSurface(panel, 'error', outcome.payload?.error || 'The support request could not be submitted.');
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(panel, 'error', REQUEST_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = `${outcome.receipt.status} · ${outcome.receipt.region_code}. Contact remains IN_APP. Safety and anonymity are not guaranteed; dispatch and live email remain off.`;
+    paintSurface(panel, 'ready', confirmed);
     form.elements.need_summary.value = '';
-    await loadRequests();
-    if (payload.support_request_id) await showRequest(payload.support_request_id);
+    try {
+      let refreshed = await loadRequests();
+      if (refreshed) refreshed = await showRequest(outcome.receipt.support_request_id);
+      paintSurface(panel, 'ready', confirmed);
+      if (!refreshed) renderJourneyState('error', REQUEST_REFRESH_MESSAGE);
+    } catch {
+      paintSurface(panel, 'ready', confirmed);
+      renderJourneyState('error', REQUEST_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(panel, 'error', REQUEST_RECOVERY_MESSAGE);
   } finally {
     button.disabled = false;
   }

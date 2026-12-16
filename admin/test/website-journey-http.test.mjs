@@ -20343,6 +20343,79 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   )).response.status, 403);
   assert.equal((await call(env, '/api/app/support-toolkit/resource', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/support-toolkit/resource?resource_id=pct-res-missing-resource-0002', {token: buyer.token})).response.status, 404);
+  const storedToolkitResourceCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM support_toolkit_commands WHERE request_id=?'
+  ).bind('http-pct-res-0000001').first();
+  assert.equal(storedToolkitResourceCommand.action, 'PUBLISH_RESOURCE');
+  assert.equal(JSON.parse(storedToolkitResourceCommand.result_json).status, 'PUBLISHED');
+  assert.equal(JSON.parse(storedToolkitResourceCommand.result_json).resource_kind, 'PRAYER');
+  assert.equal(JSON.parse(storedToolkitResourceCommand.result_json).discreet_mode, true);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=missing-pct-resource-001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources?request_id=http-pct-res-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/resource?request_id=http-pct-res-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-cyc-chk-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readToolkitResourceCommand = await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001', {token: ownerToken});
+  assert.equal(readToolkitResourceCommand.response.status, 200);
+  assert.equal(readToolkitResourceCommand.payload.found, true);
+  assert.equal(readToolkitResourceCommand.payload.status, 'PUBLISHED');
+  assert.equal(readToolkitResourceCommand.payload.resource_kind, 'PRAYER');
+  assert.equal(readToolkitResourceCommand.payload.discreet_mode, true);
+  assert.equal(readToolkitResourceCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readToolkitResourceCommand.payload.safety_guaranteed, false);
+  assert.equal(readToolkitResourceCommand.payload.dispatch_promised, false);
+  assert.equal(readToolkitResourceCommand.payload.anonymity_promised, false);
+  assert.equal(readToolkitResourceCommand.payload.law_evasion, false);
+  assert.equal(readToolkitResourceCommand.payload.can_publish, false);
+  assert.equal(readToolkitResourceCommand.payload.file_uploaded, false);
+  assert.equal(readToolkitResourceCommand.payload.live_storage, false);
+  assert.equal(readToolkitResourceCommand.payload.kyc_live, false);
+  assert.equal(readToolkitResourceCommand.payload.payments_enabled, false);
+  assert.equal(readToolkitResourceCommand.payload.emergency_dispatch, false);
+  assert.equal(readToolkitResourceCommand.payload.identity_verified, false);
+  assert.equal(readToolkitResourceCommand.payload.live_email_sent, false);
+  assert.equal(readToolkitResourceCommand.payload.faith_inferred, false);
+  assert.equal(readToolkitResourceCommand.payload.photo_attached, false);
+  assert.equal(readToolkitResourceCommand.payload.payment_executed, false);
+  assert.equal(readToolkitResourceCommand.payload.catalog_published, false);
+  assert.equal(readToolkitResourceCommand.payload.mark_paid, false);
+  assert.equal(readToolkitResourceCommand.payload.theology_decided, false);
+  assert.equal(readToolkitResourceCommand.payload.resource_id, undefined);
+  assert.equal(readToolkitResourceCommand.payload.public_slug, undefined);
+  assert.equal(readToolkitResourceCommand.payload.title, undefined);
+  assert.equal(readToolkitResourceCommand.payload.summary, undefined);
+  assert.equal(readToolkitResourceCommand.payload.content_hash, undefined);
+  assert.equal(readToolkitResourceCommand.payload.account_id, undefined);
+  assert.equal(readToolkitResourceCommand.payload.account_subject, undefined);
+  assert.equal(readToolkitResourceCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readToolkitResourceCommand.payload).includes(toolkitResource.payload.resource_id), false);
+  assert.equal(JSON.stringify(readToolkitResourceCommand.payload).includes('quiet-prayer-http'), false);
+  assert.equal(JSON.stringify(readToolkitResourceCommand.payload).includes('Quiet prayer'), false);
+  assert.equal(JSON.stringify(readToolkitResourceCommand.payload).includes('discreet reminder'), false);
+  assert.equal(JSON.stringify(readToolkitResourceCommand.payload).includes('PUBLISH_GUIDE'), false);
+  assert.equal(JSON.stringify(readToolkitResourceCommand.payload).includes('SUBMIT_SUPPORT'), false);
+  assert.equal(JSON.stringify(readToolkitResourceCommand.payload).includes('CATALOG_APPROVED'), false);
+  const toolkitResourceListStill = await call(
+    env,
+    '/api/app/support-toolkit/resources?resource_kind=PRAYER&discreet=1',
+    {token: buyer.token}
+  );
+  assert.equal(toolkitResourceListStill.response.status, 200);
+  assert.equal(toolkitResourceListStill.payload.state, 'ready');
+  const checkCommandStillResource = await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001', {token: ownerToken});
+  assert.equal(checkCommandStillResource.response.status, 200);
+  assert.equal(checkCommandStillResource.payload.status, 'ASSESSED');
+  assert.equal(checkCommandStillResource.payload.channel, 'CHAT');
+  assert.equal(checkCommandStillResource.payload.catalog_published, false);
   const vacantToolkitGuides = await call(env, '/api/app/support-toolkit/guides', {token: buyer.token});
   assert.equal(vacantToolkitGuides.response.status, 200);
   assert.equal(vacantToolkitGuides.payload.state, 'empty');
@@ -20369,6 +20442,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(toolkitGuide.response.status, 201);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-gde-0000001', {token: ownerToken})).response.status, 404);
+  const resourceCommandAfterGuide = await call(env, '/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001', {token: ownerToken});
+  assert.equal(resourceCommandAfterGuide.response.status, 200);
+  assert.equal(resourceCommandAfterGuide.payload.status, 'PUBLISHED');
+  assert.equal(resourceCommandAfterGuide.payload.resource_kind, 'PRAYER');
+  assert.equal(resourceCommandAfterGuide.payload.discreet_mode, true);
+  assert.equal(resourceCommandAfterGuide.payload.safety_guaranteed, false);
+  assert.equal(resourceCommandAfterGuide.payload.law_evasion, false);
+  assert.equal(resourceCommandAfterGuide.payload.catalog_published, false);
+  assert.equal(resourceCommandAfterGuide.payload.mark_paid, false);
+  assert.equal(resourceCommandAfterGuide.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(resourceCommandAfterGuide.payload).includes('Safer messaging'), false);
+  assert.equal(JSON.stringify(resourceCommandAfterGuide.payload).includes('quiet-prayer-http'), false);
+  assert.equal(JSON.stringify(resourceCommandAfterGuide.payload).includes(toolkitResource.payload.resource_id), false);
+  assert.equal(JSON.stringify(resourceCommandAfterGuide.payload).includes('CATALOG_APPROVED'), false);
   assert.equal(toolkitGuide.payload.law_evasion, false);
   const toolkitGuideDetail = await call(
     env,

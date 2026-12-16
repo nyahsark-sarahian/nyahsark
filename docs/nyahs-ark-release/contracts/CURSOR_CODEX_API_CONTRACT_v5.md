@@ -285,6 +285,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Cyber coach module command read | `GET /api/app/cyber-coach/modules/command?request_id=` | LOCAL_TESTED |
 | Cyber coach guidance command read | `GET /api/app/cyber-coach/guidance/command?request_id=` | LOCAL_TESTED |
 | Cyber coach check command read | `GET /api/app/cyber-coach/checks/command?request_id=` | LOCAL_TESTED |
+| Support toolkit resource command read | `GET /api/app/support-toolkit/resources/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

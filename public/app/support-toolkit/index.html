@@ -67,6 +67,14 @@
       </label>
       <button class="button" type="submit">Publish resource</button>
     </form>
+    <form id="resource-command-read-form" class="panel">
+      <h2>Read a resource command</h2>
+      <p>Owner only. Reads a sandbox toolkit resource that was already recorded. A guide and a support request stay off this read. The resource list stays a list. The resource, slug, title, summary, and account stay hidden. The resource kind and discreet mode stay with the command. This published resource is not an artisan catalog approval. Safety is not guaranteed. Dispatch is not promised. Anonymity is not promised. This does not teach law evasion. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read resource command</button>
+    </form>
     <section id="guide-list" class="panel" data-state="empty">
       <h2>Communication guides</h2>
       <p id="guide-list-copy" data-surface-copy>No published communication guides are listed. This does not teach law evasion.</p>
@@ -95,6 +103,7 @@
     <form id="request-form" class="panel">
       <h2>Submit a support request</h2>
       <p>Identified IN_APP requests only. Anonymous intake is refused. Live email is off. Dispatch is not promised. Safety is not guaranteed. Anonymity is not promised.</p>
+      <p id="support-request-recovery" class="help">If a result cannot be confirmed, keep this page open and choose Submit request again without changing any details. The same in-memory request is retried; it is not stored across tabs or page reloads.</p>
       <label>Region
         <input name="region_code" type="text" required minlength="2" maxlength="16" pattern="[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}" value="US-NY">
       </label>
@@ -106,7 +115,7 @@
           <option value="IN_APP">In app</option>
         </select>
       </label>
-      <button class="button" type="submit">Submit request</button>
+      <button class="button" type="submit" aria-describedby="support-request-recovery" aria-controls="request-result">Submit request</button>
     </form>
     <section id="request-list" class="panel" data-state="empty">
       <h2>Your requests</h2>

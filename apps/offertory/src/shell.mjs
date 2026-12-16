@@ -609,6 +609,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.planStatus && listedPlan?.status && listedPlan.status !== expected.planStatus) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.contentHash && listedPlan?.content_hash && listedPlan.content_hash !== expected.contentHash) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -648,6 +651,9 @@ export function createOffertoryShell({client, session} = {}) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       if (expected.planStatus && selectedPlan?.status && selectedPlan.status !== expected.planStatus) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
+      if (expected.contentHash && selectedPlan?.content_hash && selectedPlan.content_hash !== expected.contentHash) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       route = 'plan';
@@ -2119,7 +2125,8 @@ export function createOffertoryShell({client, session} = {}) {
           fundId: paused.fund_id,
           cadence: paused.cadence,
           nextDueDate: paused.next_due_date,
-          planStatus: paused.status
+          planStatus: paused.status,
+          contentHash: paused.content_hash
         });
       });
     },

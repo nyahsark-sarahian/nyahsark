@@ -4786,6 +4786,30 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedShipmentOpen.payload.idempotent, false);
   assert.equal(JSON.stringify(savedShipmentOpen.payload).includes(trackingNumber), false);
   assert.equal(JSON.stringify(savedShipmentOpen.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-cases?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-cases?request_id=http-ship-case-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-cases?request_id=http-ship-case-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-cases?request_id=http-ship-case-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-cases?request_id=http-ship-case-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readShipmentCase = await call(env, '/api/app/orders/support-cases/shipment-cases?request_id=http-ship-case-0001', {token: ownerToken});
+  assert.equal(readShipmentCase.response.status, 200);
+  assert.equal(readShipmentCase.payload.found, true);
+  assert.equal(readShipmentCase.payload.status, 'OPEN');
+  assert.equal(readShipmentCase.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readShipmentCase.payload.live_email_sent, false);
+  assert.equal(readShipmentCase.payload.live_refund_executed, false);
+  assert.equal(readShipmentCase.payload.payment_executed, false);
+  assert.equal(readShipmentCase.payload.catalog_published, false);
+  assert.equal(readShipmentCase.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readShipmentCase.payload).includes('Where is the box'), false);
+  assert.equal(JSON.stringify(readShipmentCase.payload).includes('subject_summary'), false);
+  assert.equal(JSON.stringify(readShipmentCase.payload).includes(trackingNumber), false);
+  assert.equal(JSON.stringify(readShipmentCase.payload).includes('HTTP-ORDER-0001'), false);
+  assert.equal(JSON.stringify(readShipmentCase.payload).includes('order_ref'), false);
+  assert.equal(JSON.stringify(readShipmentCase.payload).includes('case_id'), false);
+  assert.equal(JSON.stringify(readShipmentCase.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(readShipmentCase.payload).includes('notice'), false);
+  assert.equal(JSON.stringify(readShipmentCase.payload).includes('Staff follow-up'), false);
   const shipmentOpenReplay = await call(env, '/api/app/orders/support-cases/shipment-cases', {
     method: 'POST',
     token: ownerToken,

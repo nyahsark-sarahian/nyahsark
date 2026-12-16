@@ -216,6 +216,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic staff note read | Catholic staff note read | persona HTTP 1/1 |
 | Catholic owner case read | Catholic owner case read | persona HTTP 1/1 |
 | Catholic shipment message read | Catholic shipment message read | persona HTTP 1/1 |
+| Catholic shipment case read | Catholic shipment case read | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

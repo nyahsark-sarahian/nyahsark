@@ -1006,7 +1006,7 @@ import {executeStorefrontMembershipSeo} from './storefront-membership-seo-servic
 import {approveStorefrontQuoteProof, priceStorefrontQuoteProof} from './storefront-quote-proof-service.js';
 import {bindApprovedQuoteProofToCheckout} from './storefront-quote-proof-checkout-service.js';
 import {buildCheckoutContext, upsertCheckoutShippingOption, upsertCheckoutTaxProfile} from './storefront-checkout-context-service.js';
-import {reserveMtoCapacity, upsertMtoCapacitySlot, upsertMtoMaterialPool} from './storefront-stock-mto-service.js';
+import {reserveMtoCapacity, setMembershipStockPolicy, upsertMtoCapacitySlot, upsertMtoMaterialPool} from './storefront-stock-mto-service.js';
 import {advanceArtisanCatalogPublication, clearArtisanArtifactRights, createArtisanArtifact, createArtisanCatalogPublication} from './artisan-catalog-bridge-service.js';
 import {
   exportCatholicStaffOrders,
@@ -1158,6 +1158,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/material',
   '/api/app/orders/work-dates',
   '/api/app/orders/holds',
+  '/api/app/orders/stock-policies',
   '/api/app/orders/work-date',
   '/api/app/technology-offerings',
   '/api/app/family',
@@ -4737,6 +4738,46 @@ async function dispatchMember(request, env, url) {
       catalog_published: false,
       payment_executed: false,
       live_email_sent: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/stock-policies') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Stock policy body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'membership_id', 'stock_policy', 'lead_time_days_estimate',
+      'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Stock policy field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const result = await setMembershipStockPolicy(env.DB, {
+      requestId: body.request_id,
+      membershipId: body.membership_id,
+      stockPolicy: body.stock_policy,
+      leadTimeDaysEstimate: body.lead_time_days_estimate
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      membership_id: result.membership_id,
+      stock_policy: result.stock_policy,
+      lead_time_days_estimate: result.lead_time_days_estimate,
+      estimate_kind: result.stock_policy === 'MADE_TO_ORDER' ? 'MANUFACTURING_ESTIMATE' : 'NOT_APPLICABLE',
+      guaranteed: false,
+      faith_scope: 'CATHOLIC',
+      counts_hidden: true,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      shipment_created: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

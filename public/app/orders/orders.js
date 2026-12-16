@@ -845,6 +845,41 @@ document.getElementById('lead-time-save-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('stock-policy-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const membershipId = form.elements.namedItem('membership_id').value;
+    const leadTime = form.elements.namedItem('lead_time_days_estimate').value;
+    const body = {
+      request_id: requestId('stock-policy'),
+      membership_id: membershipId,
+      stock_policy: form.elements.namedItem('stock_policy').value
+    };
+    if (leadTime !== '') body.lead_time_days_estimate = Number(leadTime);
+    const {response, payload: result} = await authorizedJson('/api/app/orders/stock-policies', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('lead-time-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stock policy saved. The membership stays unpublished. No payment was taken.'
+        : (result?.error || 'Stock policy could not be saved.')
+    );
+    if (response.ok) {
+      await loadLeadTimes();
+      await openLeadTime(membershipId);
+    }
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadProductKinds() {
   const panel = document.getElementById('product-kind-list');
   if (!panel) return;

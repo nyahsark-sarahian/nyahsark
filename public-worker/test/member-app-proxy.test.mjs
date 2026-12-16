@@ -401,6 +401,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /apparel-list/);
   assert.match(orders, /\/api\/app\/orders\/apparel/);
   assert.match(orders, /lead-time-list/);
+  assert.match(orders, /stock-policy-form/);
+  assert.match(orders, /\/api\/app\/orders\/stock-policies/);
   assert.match(orders, /\/api\/app\/orders\/lead-times/);
   assert.match(orders, /Not a delivery guarantee/);
   assert.match(orders, /product-kind-list/);
@@ -5258,6 +5260,16 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   const leadList = await proxyPublicRequest(request('/api/app/orders/lead-times', {headers}), env);
   assert.equal(leadList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/lead-times?foo=1', {headers}), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/stock-policies', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/stock-policies?foo=1', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   const leadItem = await proxyPublicRequest(
     request('/api/app/orders/lead-time?membership_id=http-mem-lead', {headers}),
     env

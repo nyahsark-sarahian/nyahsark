@@ -2083,6 +2083,140 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(addedHold.status, 'ACTIVE');
   assert.equal('material_units' in addedHold, false);
   assert.equal('capacity_units' in addedHold, false);
+  const policyMembership = seedPublishedCatholic(sqlite, 'policy');
+  const policyMtoMembership = seedPublishedCatholic(sqlite, 'policy-mto');
+  const policyBody = {
+    request_id: 'http-stock-policy-01',
+    membership_id: policyMembership,
+    stock_policy: 'STOCKED'
+  };
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: buyer.token,
+    body: policyBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/stock-policies?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: policyBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...policyBody, request_id: 'http-stock-policy-short', membership_id: 'short'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...policyBody, request_id: 'http-stock-policy-miss', membership_id: 'http-mem-absent'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...policyBody, request_id: 'http-stock-policy-pub', stock_policy: 'PUBLISHED'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...policyBody, request_id: 'http-stock-policy-days', stock_policy: 'MADE_TO_ORDER'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...policyBody, request_id: 'http-stock-policy-long', stock_policy: 'MADE_TO_ORDER', lead_time_days_estimate: 400}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...policyBody, request_id: 'http-stock-policy-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...policyBody, request_id: 'http-stock-policy-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...policyBody, photo: 'bench.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...policyBody, request_id: 'http-stock-policy-mail', live_email_sent: true}
+  })).response.status, 400);
+  const savedPolicy = await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: policyBody
+  });
+  assert.equal(savedPolicy.response.status, 201);
+  assert.equal(savedPolicy.payload.membership_id, policyMembership);
+  assert.equal(savedPolicy.payload.stock_policy, 'STOCKED');
+  assert.equal(savedPolicy.payload.lead_time_days_estimate, null);
+  assert.equal(savedPolicy.payload.estimate_kind, 'NOT_APPLICABLE');
+  assert.equal(savedPolicy.payload.guaranteed, false);
+  assert.equal(savedPolicy.payload.faith_scope, 'CATHOLIC');
+  assert.equal(savedPolicy.payload.counts_hidden, true);
+  assert.equal(savedPolicy.payload.catalog_published, false);
+  assert.equal(savedPolicy.payload.payment_executed, false);
+  assert.equal(savedPolicy.payload.live_email_sent, false);
+  assert.equal(savedPolicy.payload.shipment_created, false);
+  assert.equal(savedPolicy.payload.idempotent, false);
+  assert.equal(JSON.stringify(savedPolicy.payload).includes('content_hash'), false);
+  const policyReplay = await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: policyBody
+  });
+  assert.equal(policyReplay.response.status, 200);
+  assert.equal(policyReplay.payload.membership_id, policyMembership);
+  assert.equal(policyReplay.payload.stock_policy, 'STOCKED');
+  assert.equal(policyReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...policyBody, stock_policy: 'QUOTE_REQUIRED'}
+  })).response.status, 409);
+  const listedPolicy = await call(env, '/api/app/orders/lead-times', {token: buyer.token});
+  const addedPolicy = listedPolicy.payload.items.find((item) => item.membership_id === policyMembership);
+  assert.equal(addedPolicy.stock_policy, 'STOCKED');
+  assert.equal(addedPolicy.estimate_kind, 'NOT_APPLICABLE');
+  assert.equal(addedPolicy.guaranteed, false);
+  assert.equal(addedPolicy.shipment_created, false);
+  const savedPolicyMto = await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-stock-policy-mto',
+      membership_id: policyMtoMembership,
+      stock_policy: 'MADE_TO_ORDER',
+      lead_time_days_estimate: 21
+    }
+  });
+  assert.equal(savedPolicyMto.response.status, 201);
+  assert.equal(savedPolicyMto.payload.stock_policy, 'MADE_TO_ORDER');
+  assert.equal(savedPolicyMto.payload.lead_time_days_estimate, 21);
+  assert.equal(savedPolicyMto.payload.estimate_kind, 'MANUFACTURING_ESTIMATE');
+  assert.equal(savedPolicyMto.payload.guaranteed, false);
+  assert.equal(savedPolicyMto.payload.catalog_published, false);
+  assert.equal(savedPolicyMto.payload.payment_executed, false);
+  const policyQuoteMembership = seedPublishedCatholic(sqlite, 'policy-quote');
+  const savedPolicyQuote = await call(env, '/api/app/orders/stock-policies', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-stock-policy-quote',
+      membership_id: policyQuoteMembership,
+      stock_policy: 'QUOTE_REQUIRED'
+    }
+  });
+  assert.equal(savedPolicyQuote.response.status, 201);
+  assert.equal(savedPolicyQuote.payload.stock_policy, 'QUOTE_REQUIRED');
+  assert.equal(savedPolicyQuote.payload.lead_time_days_estimate, null);
+  assert.equal(savedPolicyQuote.payload.estimate_kind, 'NOT_APPLICABLE');
+  assert.equal(savedPolicyQuote.payload.catalog_published, false);
+  assert.equal(savedPolicyQuote.payload.shipment_created, false);
   assert.equal((await call(env, '/api/app/orders/boundaries/publication-target', {
     method: 'POST',
     token: buyer.token,

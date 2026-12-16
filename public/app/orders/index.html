@@ -244,6 +244,24 @@
       </label>
       <button class="button" type="submit">Save estimate</button>
     </form>
+    <form id="stock-policy-form" class="panel">
+      <h2>Save a stock policy</h2>
+      <p>Owner only. Records a Catholic stock policy. It does not publish the membership, take payment, or create a shipment.</p>
+      <label>Membership
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Policy
+        <select name="stock_policy" required>
+          <option value="STOCKED">Stocked</option>
+          <option value="MADE_TO_ORDER">Made to order</option>
+          <option value="QUOTE_REQUIRED">Quote required</option>
+        </select>
+      </label>
+      <label>Estimate in days
+        <input name="lead_time_days_estimate" type="number" min="0" max="365" step="1">
+      </label>
+      <button class="button" type="submit">Save stock policy</button>
+    </form>
 
     <section id="product-kind-list" class="panel" data-state="empty">
       <h2>Catholic product kinds</h2>

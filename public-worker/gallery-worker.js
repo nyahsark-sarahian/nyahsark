@@ -581,6 +581,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/material': ['GET'],
       '/api/app/orders/work-dates': ['GET', 'POST'],
       '/api/app/orders/holds': ['POST'],
+      '/api/app/orders/stock-policies': ['POST'],
       '/api/app/orders/work-date': ['GET'],
       '/api/app/technology-offerings': ['GET', 'POST'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
@@ -1281,6 +1282,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/orders/materials'
           || pathname === '/api/app/orders/work-dates'
           || pathname === '/api/app/orders/holds'
+          || pathname === '/api/app/orders/stock-policies'
           || pathname === '/api/app/catalog/tags'
           || pathname === '/api/app/catalog/list-shell'
           || pathname === '/api/app/catalog/list-shell/withdraw'
@@ -2429,6 +2431,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       : null;
   }
   if (url.pathname === '/api/app/orders/holds') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/stock-policies') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/materials') {

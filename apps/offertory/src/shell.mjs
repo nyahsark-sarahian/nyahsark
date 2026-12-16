@@ -1374,8 +1374,14 @@ export function createOffertoryShell({client, session} = {}) {
         if (posted.budget_id && listed?.budget_id && listed.budget_id !== posted.budget_id) {
           throw new Error('Offertory app refused a charged budget.');
         }
+        if (posted.donor_subject && listed?.donor_subject && listed.donor_subject !== posted.donor_subject) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
         budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id || listed.budget_id), {year, annualBudgetCents});
         if (posted.budget_id && budget?.budget_id && budget.budget_id !== posted.budget_id) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
+        if (posted.donor_subject && budget?.donor_subject && budget.donor_subject !== posted.donor_subject) {
           throw new Error('Offertory app refused a charged budget.');
         }
         route = 'budget-record';

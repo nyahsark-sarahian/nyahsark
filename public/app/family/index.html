@@ -405,6 +405,14 @@
       </label>
       <button class="button" type="submit">Read invitation command</button>
     </form>
+    <form id="family-invitation-decline-read-form" class="panel">
+      <h2>Read a declined invitation</h2>
+      <p>Owner only. Reads a sandbox decline that was already saved. The invitation, family, and account stay hidden. No email is sent and faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read decline</button>
+    </form>
     <form id="invite-form" class="panel" hidden>
       <h2>Invite a member</h2>
       <p>Family administrators can invite a signed-in handle. Faith is never inferred. The invitation token is not shown here.</p>

@@ -1468,6 +1468,77 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(reviewQueue.payload.items[0].state, 'NEEDS_INFORMATION');
   assert.equal(reviewQueue.payload.live_refund_executed, false);
   assert.equal((await call(env, '/api/app/orders/return-reviews?foo=1', {token: ownerToken})).response.status, 404);
+  const openedCase = await call(env, '/api/app/orders/support-cases', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-support-open-0001',
+      order_ref: 'HTTP-ORDER-0001',
+      subject_summary: 'Question about the order',
+      body_summary: 'Please look at this in the app.'
+    }
+  });
+  assert.equal(openedCase.response.status, 201);
+  assert.equal(openedCase.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/orders/support-cases', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/resolve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-support-buyer', case_id: openedCase.payload.case_id, resolution_note: 'Buyer cannot resolve'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/resolve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-support-mail',
+      case_id: openedCase.payload.case_id,
+      resolution_note: 'Do not email',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/resolve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-support-hebr',
+      case_id: openedCase.payload.case_id,
+      resolution_note: 'Hebrew stays closed',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const resolvedCase = await call(env, '/api/app/orders/support-cases/resolve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-support-resolve-0001',
+      case_id: openedCase.payload.case_id,
+      resolution_note: 'Resolved in the app.'
+    }
+  });
+  assert.equal(resolvedCase.response.status, 201);
+  assert.equal(resolvedCase.payload.status, 'RESOLVED');
+  assert.equal(resolvedCase.payload.live_email_sent, false);
+  assert.equal(resolvedCase.payload.live_refund_executed, false);
+  const supportQueue = await call(env, '/api/app/orders/support-cases', {token: ownerToken});
+  assert.equal(supportQueue.response.status, 200);
+  assert.equal(supportQueue.payload.items.some((item) => item.case_id === openedCase.payload.case_id && item.status === 'RESOLVED'), true);
+  const supportDetail = await call(
+    env,
+    `/api/app/orders/support-cases/item?case_id=${openedCase.payload.case_id}`,
+    {token: ownerToken}
+  );
+  assert.equal(supportDetail.response.status, 200);
+  assert.equal(supportDetail.payload.messages.length, 1);
+  assert.equal((await call(env, '/api/app/orders/support-cases?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/resolve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-support-again',
+      case_id: openedCase.payload.case_id,
+      resolution_note: 'Already closed.'
+    }
+  })).response.status, 409);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

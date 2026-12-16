@@ -944,8 +944,11 @@ import {
 } from './storefront-customer-order-service.js';
 import {
   addCatholicMemberSupportMessage,
+  getCatholicAdminSupportCase,
   getCatholicMemberSupportCase,
-  openCatholicMemberSupportCase
+  listCatholicSupportCases,
+  openCatholicMemberSupportCase,
+  resolveCatholicSupportCase
 } from './storefront-order-support-service.js';
 import {listCatholicTechnologyOfferings} from './storefront-technology-offering-service.js';
 import {getCatholicMemberOrderConfirmation} from './storefront-snapshot-confirmation-service.js';
@@ -1025,7 +1028,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/operation',
   '/api/app/orders/support-case',
   '/api/app/orders/support-cases',
+  '/api/app/orders/support-cases/item',
   '/api/app/orders/support-cases/messages',
+  '/api/app/orders/support-cases/resolve',
   '/api/app/orders/confirmation',
   '/api/app/orders/shipment',
   '/api/app/orders/engraving',
@@ -1681,8 +1686,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/item',
   '/api/app/orders/operation',
   '/api/app/orders/support-case',
-  '/api/app/orders/support-cases',
-  '/api/app/orders/support-cases/messages',
+  '/api/app/orders/support-cases/item',
   '/api/app/orders/confirmation',
   '/api/app/orders/shipment',
   '/api/app/orders/engraving/profile',
@@ -3794,6 +3798,84 @@ async function dispatchMember(request, env, url) {
       executeRefund: body.execute_refund
     }, {subject: principal.subject});
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/support-cases') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const listed = await listCatholicSupportCases(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      state: listed.items.length ? 'ready' : 'empty',
+      faith_scope: 'CATHOLIC',
+      live_email_sent: false,
+      live_refund_executed: false,
+      items: listed.items.map((item) => ({
+        case_id: item.case_id,
+        order_ref: item.order_ref,
+        status: item.status,
+        subject_summary: item.subject_summary,
+        live_email_sent: false,
+        live_refund_executed: false
+      }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/support-cases/item') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'case_id' || url.searchParams.getAll('case_id').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const detail = await getCatholicAdminSupportCase(env.DB, url.searchParams.get('case_id'), {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      case_id: detail.case_id,
+      order_ref: detail.order_ref,
+      status: detail.status,
+      subject_summary: detail.subject_summary,
+      faith_scope: 'CATHOLIC',
+      live_email_sent: false,
+      live_refund_executed: false,
+      messages: detail.messages
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/support-cases/resolve') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support resolve body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'case_id', 'resolution_note', 'storefront_key', 'storefront',
+      'live_email_sent', 'live_refund_executed', 'execute_refund'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support resolve field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish customer orders are not available');
+    }
+    const result = await resolveCatholicSupportCase(env.DB, {
+      requestId: body.request_id,
+      caseId: body.case_id,
+      resolutionNote: body.resolution_note,
+      liveEmailSent: body.live_email_sent,
+      liveRefundExecuted: body.live_refund_executed,
+      executeRefund: body.execute_refund
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      case_id: result.case_id,
+      order_ref: result.order_ref,
+      status: result.status,
+      faith_scope: 'CATHOLIC',
+      live_email_sent: false,
+      live_refund_executed: false,
+      idempotent: result.idempotent
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/technology-offerings') {
     if (url.search) throw new HttpError(404, 'Not found');

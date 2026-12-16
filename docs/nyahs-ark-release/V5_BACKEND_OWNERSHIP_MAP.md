@@ -87,5 +87,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0113 map | Catholic work dates | persona HTTP 1/1 |
 | 0115 map | Catholic publication targets | persona HTTP 1/1 |
 | customer orders | Catholic return decisions | persona HTTP 1/1 |
+| support cases | Catholic support resolution | persona HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

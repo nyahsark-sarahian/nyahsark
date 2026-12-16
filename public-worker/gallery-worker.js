@@ -522,8 +522,10 @@ function publicRoute(pathname, method) {
       '/api/app/orders/return-reviews/decision': ['POST'],
       '/api/app/orders/operation': ['GET'],
       '/api/app/orders/support-case': ['GET'],
-      '/api/app/orders/support-cases': ['POST'],
+      '/api/app/orders/support-cases': ['GET', 'POST'],
+      '/api/app/orders/support-cases/item': ['GET'],
       '/api/app/orders/support-cases/messages': ['POST'],
+      '/api/app/orders/support-cases/resolve': ['POST'],
       '/api/app/orders/confirmation': ['GET'],
       '/api/app/orders/shipment': ['GET'],
       '/api/app/orders/engraving': ['GET', 'POST'],
@@ -1236,6 +1238,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/orders/support-cases' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/support-cases/messages' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/support-cases/resolve' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
       ...((pathname.startsWith('/api/app/parish-assistance/')
@@ -2315,8 +2319,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?profile_code=${encodeURIComponent(profileCode)}`
       : null;
   }
-  if (url.pathname === '/api/app/orders/support-cases' || url.pathname === '/api/app/orders/support-cases/messages') {
+  if (url.pathname === '/api/app/orders/support-cases' || url.pathname === '/api/app/orders/support-cases/messages' || url.pathname === '/api/app/orders/support-cases/resolve') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/support-cases/item') {
+    const caseId = params.get('case_id');
+    if (!caseId || params.getAll('case_id').length !== 1 || [...params].length !== 1) return null;
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(caseId)
+      ? `?case_id=${encodeURIComponent(caseId)}`
+      : null;
   }
   if (url.pathname === '/api/app/technology-offerings') {
     return [...params].length === 0 ? '' : null;

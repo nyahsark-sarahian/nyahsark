@@ -1326,7 +1326,59 @@ if (document.getElementById('lead-time-list')) {
 if (document.getElementById('product-kind-list')) void loadProductKinds();
 if (document.getElementById('variant-list')) void loadVariants('ROSARY');
 if (document.getElementById('boundary-list')) void loadBoundaries();
+async function loadSupportQueue() {
+  const panel = document.getElementById('support-queue');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic support cases…');
+  const listed = await authorizedJson('/api/app/orders/support-cases');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (listed.response.status === 403) {
+    paintSurface(panel, 'empty', 'The support queue is for the owner. No email is sent.');
+    return;
+  }
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Support cases could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.map((item) => `${item.order_ref} ${item.status}`).join(', ')}. Live email no. Live refund no.`
+      : 'No Catholic support case is waiting. Resolving a case does not email anyone or move money.'
+  );
+}
+
+document.getElementById('support-resolve-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/support-cases/resolve', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('support-resolve'),
+        case_id: form.elements.namedItem('case_id').value,
+        resolution_note: form.elements.namedItem('resolution_note').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('support-queue'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Support case resolved. No email was sent and no refund was taken.'
+        : (result?.error || 'Support case could not be resolved.')
+    );
+    if (response.ok) await loadSupportQueue();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 if (document.getElementById('review-queue')) void loadReturnQueue();
+if (document.getElementById('support-queue')) void loadSupportQueue();
 if (document.getElementById('target-list')) void loadPublicationTargets();
 if (document.getElementById('delay-list')) void loadDelays();
 if (document.getElementById('proof-list')) void loadProofs();

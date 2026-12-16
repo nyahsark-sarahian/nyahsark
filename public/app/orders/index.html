@@ -440,6 +440,22 @@
       <p id="work-date-detail-copy" data-surface-copy>No work date is open. Capacity counts stay hidden.</p>
     </section>
 
+    <section id="support-queue" class="panel" data-state="empty">
+      <h2>Support queue</h2>
+      <p id="support-queue-copy" data-surface-copy>No Catholic support case is waiting. Resolving a case does not email anyone or move money.</p>
+    </section>
+    <form id="support-resolve-form" class="panel">
+      <h2>Resolve a support case</h2>
+      <p>Owner only. The case closes in the app. No email is sent and no refund is taken.</p>
+      <label>Case
+        <input name="case_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Note
+        <input name="resolution_note" type="text" maxlength="240" value="Resolved in-app. No refund or email was executed.">
+      </label>
+      <button class="button" type="submit">Resolve case</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

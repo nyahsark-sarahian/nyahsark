@@ -101,6 +101,14 @@
       </label>
       <button class="button" type="submit">Record completion</button>
     </form>
+    <form id="completion-command-read-form" class="panel">
+      <h2>Read a completion command</h2>
+      <p>Owner only. Reads a sandbox training completion that was already recorded. A training module and a renewal notice stay off this read. The completion list stays a list. The completion, applicant, and training module stay hidden. This completed training is not published and it is not catalog approval. Safeguarding is not guaranteed. This is not an employment decision. A background check is not adjudicated. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read completion command</button>
+    </form>
     <section id="completion-list" class="panel" data-state="empty">
       <h2>Your completions</h2>
       <p id="completion-list-copy" data-surface-copy>No training completions are listed. Safeguarding is not guaranteed.</p>

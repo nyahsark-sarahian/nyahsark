@@ -292,6 +292,27 @@ document.getElementById('publish-training-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('completion-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/volunteer/completions/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('completion-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Completion command read. The completion, applicant, and training module stay hidden. This completed training is not published. Safeguarding is not guaranteed. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The completion command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('complete-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

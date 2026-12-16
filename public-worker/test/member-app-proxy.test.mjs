@@ -1243,6 +1243,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(volunteer, /\/api\/app\/volunteer\/applications/);
   assert.match(volunteer, /application-command-read-form/);
   assert.match(volunteer, /training-command-read-form/);
+  assert.match(volunteer, /completion-command-read-form/);
   assert.match(volunteer, /\/api\/app\/volunteer\/application/);
   assert.match(volunteer, /\/api\/app\/volunteer\/training/);
   assert.match(volunteer, /\/api\/app\/volunteer\/module/);
@@ -4462,6 +4463,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?training_module_id=vol-trn-training-00000000001');
   const volunteerCompletions = await proxyPublicRequest(request('/api/app/volunteer/completions'), env);
   assert.equal(volunteerCompletions.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/completions?request_id=http-vol-cmp-0000001'), env)).status, 404);
+  const volunteerCompletionCommand = await proxyPublicRequest(
+    request('/api/app/volunteer/completions/command?request_id=http-vol-cmp-0000001'),
+    env
+  );
+  assert.equal(volunteerCompletionCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/completions/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vol-cmp-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/completions/command?request_id=http-vol-cmp-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/completions/command'), env)).status, 404);
+  const volunteerCompletionsStill = await proxyPublicRequest(request('/api/app/volunteer/completions'), env);
+  assert.equal(volunteerCompletionsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/completions');
+  assert.equal(new URL(observed.url).search, '');
   const volunteerCompletion = await proxyPublicRequest(
     request('/api/app/volunteer/completion?completion_id=vol-cmp-completion-000000001'),
     env

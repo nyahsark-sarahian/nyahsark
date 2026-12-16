@@ -10980,6 +10980,54 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(messageDetail.response.status, 200);
   assert.equal(messageDetail.payload.notification_status, 'QUEUED');
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-mail', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-sgr-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-sgr-revoke-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readMessage = await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-0001', {token: ownerToken});
+  assert.equal(readMessage.response.status, 200);
+  assert.equal(readMessage.payload.found, true);
+  assert.equal(readMessage.payload.notification_status, 'QUEUED');
+  assert.equal(readMessage.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readMessage.payload.live_email_sent, false);
+  assert.equal(readMessage.payload.faith_inferred, false);
+  assert.equal(readMessage.payload.photo_attached, false);
+  assert.equal(readMessage.payload.payment_executed, false);
+  assert.equal(readMessage.payload.catalog_published, false);
+  assert.equal(readMessage.payload.theology_decided, false);
+  assert.equal('message_id' in readMessage.payload, false);
+  assert.equal('grant_id' in readMessage.payload, false);
+  assert.equal('participant_id' in readMessage.payload, false);
+  assert.equal('body_summary' in readMessage.payload, false);
+  assert.equal('content_hash' in readMessage.payload, false);
+  assert.equal(JSON.stringify(readMessage.payload).includes(sentMessage.payload.message_id), false);
+  assert.equal(JSON.stringify(readMessage.payload).includes(granted.payload.grant_id), false);
+  assert.equal(JSON.stringify(readMessage.payload).includes('Checking in about tomorrow schedule accommodation.'), false);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-smsg-query',
+      grant_id: granted.payload.grant_id,
+      body_summary: 'Checking in about tomorrow schedule accommodation.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-query', {token: ownerToken})).response.status, 404);
+  const messagesStill = await call(env, '/api/app/artisan/support-messages', {token: maker.token});
+  assert.equal(messagesStill.response.status, 200);
+  assert.equal(messagesStill.payload.items[0].message_id, sentMessage.payload.message_id);
+  const messageStill = await call(
+    env,
+    `/api/app/artisan/support-message?message_id=${sentMessage.payload.message_id}`,
+    {token: maker.token}
+  );
+  assert.equal(messageStill.response.status, 200);
+  assert.equal(messageStill.payload.body_summary, 'Checking in about tomorrow schedule accommodation.');
   assert.equal((await call(env, '/api/app/artisan/support-message', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/support-grants/revoke', {
     method: 'POST',
@@ -10997,6 +11045,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const grantCommandStill = await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-0001', {token: ownerToken});
   assert.equal(grantCommandStill.response.status, 200);
   assert.equal(grantCommandStill.payload.status, 'ACTIVE');
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-sgr-revoke-0001', {token: ownerToken})).response.status, 404);
+  const messageCommandStill = await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-0001', {token: ownerToken});
+  assert.equal(messageCommandStill.response.status, 200);
+  assert.equal(messageCommandStill.payload.notification_status, 'QUEUED');
   assert.equal(revokedGrant.payload.live_email_sent, false);
   assert.equal((await call(env, '/api/app/artisan/support-grants/revoke?foo=1', {
     method: 'POST',

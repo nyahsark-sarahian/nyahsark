@@ -1034,6 +1034,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /support-grants\/revoke/);
   assert.match(artisan, /\/api\/app\/artisan\/support-grants/);
   assert.match(artisan, /support-message-list/);
+  assert.match(artisan, /support-message-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
   assert.match(artisan, /earnings-list/);
   assert.match(artisan, /earnings-approve-form/);
@@ -2753,6 +2754,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   }), env)).status, 404);
   const messagesList = await proxyPublicRequest(request('/api/app/artisan/support-messages'), env);
   assert.equal(messagesList.status, 200);
+  const messageCommand = await proxyPublicRequest(
+    request('/api/app/artisan/support-messages?request_id=http-artisan-smsg-0001'),
+    env
+  );
+  assert.equal(messageCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/support-messages');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-smsg-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-messages?request_id=http-artisan-smsg-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-messages?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-messages?foo=1', {
     method: 'POST',

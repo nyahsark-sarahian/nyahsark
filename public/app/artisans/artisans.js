@@ -790,6 +790,27 @@ document.getElementById('support-revoke-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('support-message-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/support-messages?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('support-message-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Support message command read. The message, grant, participant, and body stay hidden. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The support message could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadSupportMessageList() {
   const panel = document.getElementById('support-message-list');
   paintSurface(panel, 'loading', 'Loading support messages…');

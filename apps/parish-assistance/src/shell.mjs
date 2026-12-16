@@ -1383,11 +1383,11 @@ export function createParishAssistanceShell({session, client} = {}) {
           requestId: newRequestId('pas'),
           deliveryId: value
         });
-        if (failed.live_email || failed.delivery_state === 'SENT' || failed.sensitive_payload) {
+        if (failed.live_email || failed.sensitive_payload || (failed.delivery_state && failed.delivery_state !== 'FAILED')) {
           throw new Error('Parish assistance app refused live email.');
         }
         selectedNotice = await client.getNotice(value);
-        if (selectedNotice.live_email || selectedNotice.sensitive_payload || selectedNotice.delivery_state === 'SENT') {
+        if (selectedNotice.live_email || selectedNotice.sensitive_payload || (selectedNotice.delivery_state && selectedNotice.delivery_state !== 'FAILED')) {
           throw new Error('Parish assistance app refused live email.');
         }
         route = 'notice';

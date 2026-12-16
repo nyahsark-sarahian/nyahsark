@@ -228,6 +228,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic catalog search-text read | Catholic catalog search-text read | persona HTTP 1/1 |
 | Catholic subject label read | Catholic subject label read | persona HTTP 1/1 |
 | Family invitation acceptance read | Family invitation acceptance read | FamilyTies HTTP 1/1 |
+| Family space read | Family space read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

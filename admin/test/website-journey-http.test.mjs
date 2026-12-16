@@ -6110,6 +6110,30 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(startedSpace.payload.live_email_sent, false);
   assert.equal(startedSpace.payload.payment_executed, false);
   assert.equal(JSON.stringify(startedSpace.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/family/space?request_id=http-fam-space-0001&family_id=extra-family', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/space?request_id=http-fam-space-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/space?request_id=http-fam-space-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/space?request_id=http-family-accept-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/space?request_id=http-fam-space-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/space?request_id=http-fam-space-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readSpace = await call(env, '/api/app/family/space?request_id=http-fam-space-0001', {token: ownerToken});
+  assert.equal(readSpace.response.status, 200);
+  assert.equal(readSpace.payload.found, true);
+  assert.equal(readSpace.payload.status, 'ACTIVE');
+  assert.equal(readSpace.payload.invitation_only, true);
+  assert.equal(readSpace.payload.faith_inferred, false);
+  assert.equal(readSpace.payload.live_email_sent, false);
+  assert.equal(readSpace.payload.payment_executed, false);
+  assert.equal(readSpace.payload.catalog_published, false);
+  assert.equal(readSpace.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readSpace.payload).includes('HTTP contributor family'), false);
+  assert.equal(JSON.stringify(readSpace.payload).includes(startedSpace.payload.family_id), false);
+  assert.equal(JSON.stringify(readSpace.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readSpace.payload).includes('display_name'), false);
+  assert.equal(JSON.stringify(readSpace.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readSpace.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readSpace.payload).includes('creator_subject'), false);
+  assert.equal(JSON.stringify(readSpace.payload).includes('content_hash'), false);
   const spaceReplay = await call(env, '/api/app/family/space', {
     method: 'POST',
     token: contributor.token,

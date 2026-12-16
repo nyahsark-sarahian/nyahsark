@@ -201,6 +201,7 @@
 | Catholic catalog search-text read | Catholic catalog search-text read | LOCAL_TESTED |
 | Catholic subject label read | Catholic subject label read | LOCAL_TESTED |
 | Family invitation acceptance read | Family invitation acceptance read | LOCAL_TESTED |
+| Family space read | Family space read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

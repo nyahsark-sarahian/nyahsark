@@ -1483,6 +1483,27 @@ document.getElementById('family-space-form')?.addEventListener('submit', async (
   }
 });
 
+document.getElementById('family-space-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/space?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Family space read. The name and account stay hidden. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The family space could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

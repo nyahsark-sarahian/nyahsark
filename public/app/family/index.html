@@ -243,6 +243,14 @@
       </label>
       <button class="button" type="submit">Start family space</button>
     </form>
+    <form id="family-space-read-form" class="panel">
+      <h2>Read a family space</h2>
+      <p>Owner only. Reads a sandbox space that was already recorded. The name, account, and family stay hidden. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read family space</button>
+    </form>
     <form id="family-picker" class="panel" hidden>
       <h2>Family space</h2>
       <label>Family<select name="family_id" required></select></label>

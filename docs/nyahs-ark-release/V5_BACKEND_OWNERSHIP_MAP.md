@@ -434,6 +434,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Heritage need command read | Heritage need command read | FamilyTies HTTP 1/1 |
 | Heritage transition command read | Heritage transition command read | FamilyTies HTTP 1/1 |
 | Heritage inventory command read | Heritage inventory command read | FamilyTies HTTP 1/1 |
+| Heritage entry command read | Heritage entry command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

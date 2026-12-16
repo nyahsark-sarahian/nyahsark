@@ -407,6 +407,7 @@
 | Heritage need command read | Heritage need command read | LOCAL_TESTED |
 | Heritage transition command read | Heritage transition command read | LOCAL_TESTED |
 | Heritage inventory command read | Heritage inventory command read | LOCAL_TESTED |
+| Heritage entry command read | Heritage entry command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

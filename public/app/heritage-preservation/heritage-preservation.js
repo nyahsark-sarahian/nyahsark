@@ -462,6 +462,27 @@ document.getElementById('inventory-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('entry-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const entryRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/entries/command?request_id=${encodeURIComponent(entryRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('entry-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Entry command read. The entry, run, artifact, and note stay hidden. The open inventory command stays open.'
+        : (payload?.error || 'The entry command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('entry-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

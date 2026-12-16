@@ -1131,6 +1131,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (sentParishId && pledged?.parish_id && pledged.parish_id !== sentParishId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (pledged?.amount_cents != null && Number(pledged.amount_cents) !== amountCents) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedIntent = rejectCampaignGift(await client.getIntent(created.intent_id));
         if (created.intent_id && selectedIntent?.intent_id && selectedIntent.intent_id !== created.intent_id) {
           throw new Error('Offertory app refused a charged or emailed response');

@@ -570,6 +570,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/store-order': ['POST'],
       '/api/app/orders/draft-check': ['POST'],
       '/api/app/orders/ai-budget': ['GET'],
+      '/api/app/orders/ai-budget/policy': ['GET'],
       '/api/app/orders/ai-budget/fail': ['POST'],
       '/api/app/orders/assessments/review': ['POST'],
       '/api/app/orders/apparel': ['GET', 'POST'],
@@ -2143,6 +2144,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       '/api/app/cart/quote',
       '/api/app/catalog',
       '/api/app/catalog/legacy-count',
+      '/api/app/orders/ai-budget/policy',
       '/api/app/catalog/item',
       '/api/app/catalog/tags',
       '/api/app/contractor/application',
@@ -2729,6 +2731,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/ai-budget') {
+    if ([...params].length === 0) return '';
+    const storefrontKey = params.get('storefront_key');
+    if (!storefrontKey || params.getAll('storefront_key').length !== 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'storefront_key')) return null;
+    if (!/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
+  }
+  if (url.pathname === '/api/app/orders/ai-budget/policy') {
     if ([...params].length === 0) return '';
     const storefrontKey = params.get('storefront_key');
     if (!storefrontKey || params.getAll('storefront_key').length !== 1 || params.get('storefront')) return null;

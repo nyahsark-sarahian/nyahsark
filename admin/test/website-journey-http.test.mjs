@@ -1687,6 +1687,21 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(imageBudget.payload.theology_decided, false);
   assert.equal(JSON.stringify(imageBudget.payload).includes('cents'), false);
   assert.equal(JSON.stringify(imageBudget.payload).includes('microusd'), false);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/policy?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/policy', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/policy?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/policy?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/policy?photo=1', {token: ownerToken})).response.status, 400);
+  const imagePolicy = await call(env, '/api/app/orders/ai-budget/policy', {token: ownerToken});
+  assert.equal(imagePolicy.response.status, 200);
+  assert.equal(imagePolicy.payload.monthly_image_cap, 100);
+  assert.equal(imagePolicy.payload.max_images_per_action, 4);
+  assert.equal(imagePolicy.payload.model_called, false);
+  assert.equal(imagePolicy.payload.catalog_published, false);
+  assert.equal(imagePolicy.payload.payment_executed, false);
+  assert.equal(imagePolicy.payload.theology_decided, false);
+  assert.equal(JSON.stringify(imagePolicy.payload).includes('cents'), false);
+  assert.equal(JSON.stringify(imagePolicy.payload).includes('microusd'), false);
   const budgetCreatedAt = Math.floor(Date.now() / 1000);
   const budgetMonth = new Date(budgetCreatedAt * 1000).toISOString().slice(0, 7);
   sqlite.prepare(`INSERT OR IGNORE INTO catalog_ai_budget_months(

@@ -1030,6 +1030,26 @@ document.getElementById('ai-budget-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('ai-budget-policy-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/ai-budget/policy');
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Image ceiling opened. ${result.monthly_image_cap} image requests are allowed this month. No model was called and no payment was taken.`
+        : (result?.error || 'The image ceiling could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('ai-budget-fail-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

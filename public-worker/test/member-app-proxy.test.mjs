@@ -438,6 +438,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/catalog\/legacy-count/);
   assert.match(orders, /ai-budget-form/);
   assert.match(orders, /\/api\/app\/orders\/ai-budget/);
+  assert.match(orders, /ai-budget-policy-form/);
+  assert.match(orders, /\/api\/app\/orders\/ai-budget\/policy/);
   assert.match(orders, /ai-budget-fail-form/);
   assert.match(orders, /\/api\/app\/orders\/ai-budget\/fail/);
   assert.match(orders, /\/api\/app\/orders\/engraving\/validate/);
@@ -5526,6 +5528,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal((await proxyPublicRequest(request('/api/app/orders/ai-budget?foo=1', {headers}), env)).status, 404);
   const imageBudget = await proxyPublicRequest(request('/api/app/orders/ai-budget', {headers}), env);
   assert.equal(imageBudget.status, 200);
+  assert.equal(new URL(observed.url).search, '');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/ai-budget/policy?foo=1', {headers}), env)).status, 404);
+  const imagePolicy = await proxyPublicRequest(request('/api/app/orders/ai-budget/policy', {headers}), env);
+  assert.equal(imagePolicy.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/ai-budget/policy');
   assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/ai-budget/fail?foo=1', {
     method: 'POST',

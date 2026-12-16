@@ -1757,6 +1757,66 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(offeringList.response.status, 200);
   assert.equal(offeringList.payload.native_apps_listed, false);
   assert.equal(offeringList.payload.items.some((item) => item.slug === 'local-order-desk' && item.href === '/app/orders'), true);
+  const unpublishedShell = await call(env, '/api/app/catalog/list-shell', {token: buyer.token});
+  assert.equal(unpublishedShell.response.status, 200);
+  assert.equal(unpublishedShell.payload.status, 'UNPUBLISHED');
+  assert.equal(unpublishedShell.payload.cart_merge_forbidden, true);
+  assert.equal(unpublishedShell.payload.catalog_items_invented, false);
+  assert.equal((await call(env, '/api/app/catalog/list-shell?foo=1', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-shell-buyer', storefront_key: 'CATHOLIC_CHRISTIAN'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-shell-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-shell-pay', live_payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-shell-invent', invent_inventory: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-shell-merge', cart_merge_allowed: true}
+  })).response.status, 409);
+  const publishedShell = await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-shell-0001',
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      locale_note: 'Catholic list shell. Carts stay separate.'
+    }
+  });
+  assert.equal(publishedShell.response.status, 201);
+  assert.equal(publishedShell.payload.status, 'PUBLISHED');
+  assert.equal(publishedShell.payload.live_payment_executed, false);
+  assert.equal(publishedShell.payload.proposed_copy_production_approved, false);
+  assert.equal(publishedShell.payload.other_cart_preserved, true);
+  const shellReplay = await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-shell-0001',
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      locale_note: 'Catholic list shell. Carts stay separate.'
+    }
+  });
+  assert.equal(shellReplay.response.status, 200);
+  assert.equal(shellReplay.payload.idempotent, true);
+  const readyShell = await call(env, '/api/app/catalog/list-shell', {token: buyer.token});
+  assert.equal(readyShell.response.status, 200);
+  assert.equal(readyShell.payload.published, true);
+  assert.equal(readyShell.payload.locale_note, 'Catholic list shell. Carts stay separate.');
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

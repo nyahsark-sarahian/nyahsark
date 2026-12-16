@@ -92,5 +92,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | order shipments | Catholic recorded shipment | persona HTTP 1/1 |
 | staff orders | Catholic staff export mark | persona HTTP 1/1 |
 | technology offerings | Catholic technology offering publish | persona HTTP 1/1 |
+| list shell | Catholic list shell publish | persona HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

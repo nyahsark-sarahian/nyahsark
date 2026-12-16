@@ -65,6 +65,7 @@
 | order shipments | Catholic recorded shipment | LOCAL_TESTED |
 | staff orders | Catholic staff export mark | LOCAL_TESTED |
 | technology offerings | Catholic technology offering publish | LOCAL_TESTED |
+| list shell | Catholic list shell publish | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

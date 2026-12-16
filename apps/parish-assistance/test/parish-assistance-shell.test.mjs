@@ -2354,6 +2354,127 @@ test('Parish assistance appointment propose refuses a confirmed state', async ()
   assert.equal(reads, 0);
 });
 
+test('Parish assistance approval refuses a declined referral', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getReferral() {
+        reads += 1;
+        return {referral_id: 'ref-aaaaaaaa', status: 'PENDING_CONSENT', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideReferral() {
+        return {referral_id: 'ref-aaaaaaaa', status: 'DECLINED', aid_promised: false, emergency: false, live_email: false};
+      }
+    }
+  });
+  await shell.openReferral('ref-aaaaaaaa');
+  const before = reads;
+  const approved = shell.approveReferral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await approved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, before);
+});
+
+test('Parish assistance approval reload refuses a pending referral', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getReferral() {
+        reads += 1;
+        if (reads === 1) {
+          return {referral_id: 'ref-aaaaaaaa', status: 'PENDING_CONSENT', aid_promised: false, emergency: false, live_email: false};
+        }
+        return {referral_id: 'ref-aaaaaaaa', status: 'PENDING_CONSENT', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideReferral() {
+        return {referral_id: 'ref-aaaaaaaa', status: 'APPROVED', aid_promised: false, emergency: false, live_email: false};
+      }
+    }
+  });
+  await shell.openReferral('ref-aaaaaaaa');
+  const before = reads;
+  const approved = shell.approveReferral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await approved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, before + 1);
+});
+
+test('Parish assistance triage refuses an autonomous decision', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', aid_promised: false, emergency: false, live_email: false};
+      },
+      async getTriage() {
+        reads += 1;
+        return {triage_request_id: 'triage-aaaaaaaa', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideTriage() {
+        return {decision_id: 'dec-aaaaaaaa', status: 'RECORDED', autonomous: true, aid_promised: false, emergency: false, live_email: false};
+      }
+    }
+  });
+  shell.setNotes('Need a human coordinator review when a minister is available.');
+  await shell.submitTriage();
+  const before = reads;
+  const decided = shell.decideTriage();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await decided;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, before);
+});
+
+test('Parish assistance referral create refuses an approved status', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', aid_promised: false, emergency: false, live_email: false};
+      },
+      async getTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideTriage() {
+        return {decision_id: 'dec-aaaaaaaa', status: 'RECORDED', autonomous: false, aid_promised: false, emergency: false, live_email: false};
+      },
+      async createReferral() {
+        return {referral_id: 'ref-aaaaaaaa', status: 'APPROVED', aid_promised: false, emergency: false, live_email: false};
+      },
+      async getReferral() {
+        reads += 1;
+        return {referral_id: 'ref-aaaaaaaa', status: 'PENDING_CONSENT', aid_promised: false, emergency: false, live_email: false};
+      }
+    }
+  });
+  shell.setNotes('Need a human coordinator review when a minister is available.');
+  await shell.submitTriage();
+  await shell.decideTriage();
+  const created = shell.createReferral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 0);
+});
+
 test('Parish assistance appointment cancel refuses a live request', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

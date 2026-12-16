@@ -98,6 +98,13 @@ export function createParishAssistanceShell({session, client} = {}) {
     return row;
   }
 
+  function rejectRecordedStatus(row, expected) {
+    if ((row?.status && row.status !== expected) || row?.autonomous === true) {
+      throw new Error('Parish assistance app refused automated aid.');
+    }
+    return row;
+  }
+
   function assertRequestListClosed(mine) {
     if (mine?.live_email || mine?.emergency || mine?.aid_promised) {
       throw new Error('Parish assistance app refused live email.');
@@ -1193,11 +1200,11 @@ export function createParishAssistanceShell({session, client} = {}) {
       return run(async () => {
         if (!triage?.triage_request_id) throw new Error('Submit triage first.');
         route = 'triage';
-        const decision = await client.decideTriage({
+        const decision = rejectRecordedStatus(await client.decideTriage({
           requestId: newRequestId('pas'),
           triageRequestId: triage.triage_request_id,
           rationale: 'Human coordinator recorded a triage decision. No aid promised.'
-        });
+        }), 'RECORDED');
         if (decision.aid_promised || decision.emergency || decision.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
@@ -1216,15 +1223,15 @@ export function createParishAssistanceShell({session, client} = {}) {
     async createReferral() {
       return run(async () => {
         if (!triage?.triage_request_id) throw new Error('Submit triage first.');
-        const created = await client.createReferral({
+        const created = rejectRecordedStatus(await client.createReferral({
           requestId: newRequestId('pas'),
           triageRequestId: triage.triage_request_id,
           sharedFields: ['need_summary', 'safe_contact_preference']
-        });
+        }), 'PENDING_CONSENT');
         if (created.aid_promised || created.emergency || created.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
-        referral = await client.getReferral(created.referral_id);
+        referral = rejectRecordedStatus(await client.getReferral(created.referral_id), 'PENDING_CONSENT');
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
@@ -1259,15 +1266,15 @@ export function createParishAssistanceShell({session, client} = {}) {
     async approveReferral() {
       return run(async () => {
         if (!referral?.referral_id) throw new Error('Create a referral first.');
-        const decided = await client.decideReferral({
+        const decided = rejectRecordedStatus(await client.decideReferral({
           requestId: newRequestId('pas'),
           referralId: referral.referral_id,
           decision: 'APPROVED'
-        });
+        }), 'APPROVED');
         if (decided.aid_promised || decided.emergency || decided.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
-        referral = await client.getReferral(referral.referral_id);
+        referral = rejectRecordedStatus(await client.getReferral(referral.referral_id), 'APPROVED');
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
@@ -1279,15 +1286,15 @@ export function createParishAssistanceShell({session, client} = {}) {
     async declineReferral() {
       return run(async () => {
         if (!referral?.referral_id) throw new Error('Create a referral first.');
-        const decided = await client.decideReferral({
+        const decided = rejectRecordedStatus(await client.decideReferral({
           requestId: newRequestId('pas'),
           referralId: referral.referral_id,
           decision: 'DECLINED'
-        });
+        }), 'DECLINED');
         if (decided.aid_promised || decided.emergency || decided.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
-        referral = await client.getReferral(referral.referral_id);
+        referral = rejectRecordedStatus(await client.getReferral(referral.referral_id), 'DECLINED');
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
@@ -1299,15 +1306,15 @@ export function createParishAssistanceShell({session, client} = {}) {
     async withdrawReferral() {
       return run(async () => {
         if (!referral?.referral_id) throw new Error('Create a referral first.');
-        const decided = await client.decideReferral({
+        const decided = rejectRecordedStatus(await client.decideReferral({
           requestId: newRequestId('pas'),
           referralId: referral.referral_id,
           decision: 'WITHDRAWN'
-        });
+        }), 'WITHDRAWN');
         if (decided.aid_promised || decided.emergency || decided.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
-        referral = await client.getReferral(referral.referral_id);
+        referral = rejectRecordedStatus(await client.getReferral(referral.referral_id), 'WITHDRAWN');
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }

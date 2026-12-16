@@ -253,6 +253,7 @@
 | Support grant command read | Support grant command read | LOCAL_TESTED |
 | Support message command read | Support message command read | LOCAL_TESTED |
 | Employment agreement command read | Employment agreement command read | LOCAL_TESTED |
+| Earnings entry command read | Earnings entry command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

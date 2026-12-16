@@ -1038,6 +1038,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
   assert.match(artisan, /agreement-command-read-form/);
   assert.match(artisan, /earnings-list/);
+  assert.match(artisan, /earnings-command-read-form/);
   assert.match(artisan, /earnings-approve-form/);
   assert.match(artisan, /earnings-ledger-form/);
   assert.match(artisan, /\/api\/app\/artisan\/earnings\/ledger/);
@@ -2783,6 +2784,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(messagesPost.status, 200);
   const earningsList = await proxyPublicRequest(request('/api/app/artisan/earnings'), env);
   assert.equal(earningsList.status, 200);
+  const earningsCommand = await proxyPublicRequest(
+    request('/api/app/artisan/earnings?request_id=http-artisan-earn-0001'),
+    env
+  );
+  assert.equal(earningsCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/earnings');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-earn-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/earnings?request_id=http-artisan-earn-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/earnings?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/earnings?foo=1', {
     method: 'POST',

@@ -869,6 +869,27 @@ async function openSupportMessage(messageId) {
   );
 }
 
+document.getElementById('earnings-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/earnings?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('earnings-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Earnings command read. The entry, participant, agreement, source, and amount stay hidden. Nothing was marked paid. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The earnings entry could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadEarningsList() {
   const panel = document.getElementById('earnings-list');
   paintSurface(panel, 'loading', 'Loading earnings…');

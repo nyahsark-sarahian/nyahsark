@@ -1873,6 +1873,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           ? String(selectedNotice?.delivery_id || '').trim()
           : String(deliveryId || '').trim();
         if (!value) throw new Error('Choose a queued notice first.');
+        const expectedRequestId = selectedNotice?.delivery_id === value
+          ? String(selectedNotice.request_id || '')
+          : '';
         const failed = await client.failNotice({
           requestId: newRequestId('pas'),
           deliveryId: value
@@ -1886,6 +1889,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (failed.delivery_id && failed.delivery_id !== value) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (expectedRequestId && failed.request_id && failed.request_id !== expectedRequestId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selectedNotice = await client.getNotice(value);
         if (selectedNotice.live_email || selectedNotice.sensitive_payload || (selectedNotice.delivery_state && selectedNotice.delivery_state !== 'FAILED')) {
           throw new Error('Parish assistance app refused live email.');
@@ -1894,6 +1900,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (selectedNotice.delivery_id && selectedNotice.delivery_id !== value) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (expectedRequestId && selectedNotice?.request_id && selectedNotice.request_id !== expectedRequestId) {
           throw new Error('Parish assistance app refused live email.');
         }
         route = 'notice';

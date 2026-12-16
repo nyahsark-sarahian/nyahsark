@@ -300,6 +300,27 @@ document.getElementById('alert-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('task-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const assignedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/crisis-coordination/tasks/command?request_id=${encodeURIComponent(assignedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('task-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Task command read. The task, incident, assignee, and instruction stay hidden.'
+        : (payload?.error || 'The task command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('task-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

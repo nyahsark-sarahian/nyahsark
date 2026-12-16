@@ -1470,6 +1470,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(crisis, /report-command-read-form/);
   assert.match(crisis, /incident-command-read-form/);
   assert.match(crisis, /alert-command-read-form/);
+  assert.match(crisis, /task-command-read-form/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/report/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/incidents/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/alerts/);
@@ -5960,6 +5961,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?alert_id=crs-alt-alert-00000000001');
   const tasks = await proxyPublicRequest(request('/api/app/crisis-coordination/tasks'), env);
   assert.equal(tasks.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/tasks');
+  assert.equal(new URL(observed.url).search, '');
+  const crisisTaskCommand = await proxyPublicRequest(request('/api/app/crisis-coordination/tasks/command?request_id=http-crs-tsk-000000001'), env);
+  assert.equal(crisisTaskCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/tasks/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-crs-tsk-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/tasks/command?request_id=http-crs-tsk-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/tasks/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/tasks?request_id=http-crs-tsk-000000001'), env)).status, 404);
+  const crisisTasksStill = await proxyPublicRequest(request('/api/app/crisis-coordination/tasks'), env);
+  assert.equal(crisisTasksStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/tasks');
+  assert.equal(new URL(observed.url).search, '');
   const taskRow = await proxyPublicRequest(
     request('/api/app/crisis-coordination/task?task_id=crs-tsk-task-000000000001'),
     env

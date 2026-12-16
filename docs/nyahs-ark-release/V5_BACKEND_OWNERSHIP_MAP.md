@@ -408,6 +408,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Crisis report command read | Crisis report command read | FamilyTies HTTP 1/1 |
 | Incident command read | Incident command read | FamilyTies HTTP 1/1 |
 | Alert command read | Alert command read | FamilyTies HTTP 1/1 |
+| Task command read | Task command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

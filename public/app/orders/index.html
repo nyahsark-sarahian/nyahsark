@@ -1051,6 +1051,14 @@
       </label>
       <button class="button" type="submit">Save work date</button>
     </form>
+    <form id="work-date-read-form" class="panel">
+      <h2>Read a saved work date</h2>
+      <p>Owner only. Reads a sandbox work date that was already recorded. Capacity counts stay hidden. No payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read work date</button>
+    </form>
 
     <section id="work-date-list" class="panel" data-state="empty">
       <h2>Work dates</h2>

@@ -511,6 +511,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /material-list/);
   assert.match(orders, /material-pool-form/);
   assert.match(orders, /material-pool-read-form/);
+  assert.match(orders, /work-date-read-form/);
   assert.match(orders, /\/api\/app\/orders\/materials/);
   assert.match(orders, /Counts stay hidden/);
   assert.match(orders, /work-date-list/);
@@ -5905,6 +5906,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   const workDateList = await proxyPublicRequest(request('/api/app/orders/work-dates', {headers}), env);
   assert.equal(workDateList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/work-dates?foo=1', {headers}), env)).status, 404);
+  const workDateRead = await proxyPublicRequest(request('/api/app/orders/work-dates?request_id=http-capacity-slot-0001', {headers}), env);
+  assert.equal(workDateRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/work-dates');
+  assert.equal(new URL(observed.url).search, '?request_id=http-capacity-slot-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/work-dates', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

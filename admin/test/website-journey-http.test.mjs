@@ -3695,6 +3695,26 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal('reserved_units' in savedWorkCapacity.payload, false);
   assert.equal('available_units' in savedWorkCapacity.payload, false);
   assert.equal(JSON.stringify(savedWorkCapacity.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/work-dates?request_id=http-capacity-slot-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/work-dates?request_id=http-capacity-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/work-dates?request_id=http-capacity-slot-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/work-dates?request_id=http-capacity-slot-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readWorkDate = await call(env, '/api/app/orders/work-dates?request_id=http-capacity-slot-0001', {token: ownerToken});
+  assert.equal(readWorkDate.response.status, 200);
+  assert.equal(readWorkDate.payload.found, true);
+  assert.equal(readWorkDate.payload.work_date, '2026-12-21');
+  assert.equal(readWorkDate.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readWorkDate.payload.counts_hidden, true);
+  assert.equal(readWorkDate.payload.catalog_published, false);
+  assert.equal(readWorkDate.payload.payment_executed, false);
+  assert.equal(readWorkDate.payload.live_email_sent, false);
+  assert.equal(readWorkDate.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readWorkDate.payload).includes('3'), false);
+  assert.equal(JSON.stringify(readWorkDate.payload).includes('capacity_units'), false);
+  assert.equal(JSON.stringify(readWorkDate.payload).includes('reserved_units'), false);
+  assert.equal(JSON.stringify(readWorkDate.payload).includes('available_units'), false);
+  assert.equal(JSON.stringify(readWorkDate.payload).includes('capacity_slot_id'), false);
+  assert.equal(JSON.stringify(readWorkDate.payload).includes('content_hash'), false);
   const workCapacityReplay = await call(env, '/api/app/orders/work-dates', {
     method: 'POST',
     token: ownerToken,

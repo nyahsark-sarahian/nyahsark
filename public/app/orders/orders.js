@@ -3190,6 +3190,27 @@ document.getElementById('work-date-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('work-date-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/work-dates?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('work-date-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Work date read. Capacity counts stay hidden. No payment was taken.'
+        : (result?.error || 'The work date could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadWorkDates() {
   const panel = document.getElementById('work-date-list');
   if (!panel) return;

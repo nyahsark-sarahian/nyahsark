@@ -181,6 +181,7 @@
 | Catholic made-to-order hold read | Catholic made-to-order hold read | LOCAL_TESTED |
 | Catholic reservation release read | Catholic reservation release read | LOCAL_TESTED |
 | Catholic material pool read | Catholic material pool read | LOCAL_TESTED |
+| Catholic work date read | Catholic work date read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

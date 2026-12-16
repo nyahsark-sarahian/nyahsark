@@ -165,6 +165,33 @@
       <button class="button" type="submit">Save size</button>
     </form>
 
+    <section id="lead-time-list" class="panel" data-state="empty">
+      <h2>Manufacturing estimates</h2>
+      <p id="lead-time-list-copy" data-surface-copy>No Catholic manufacturing estimate is listed. An estimate is not a delivery guarantee and does not create a shipment.</p>
+    </section>
+    <section id="lead-time-history" class="panel" data-state="empty">
+      <h2>Estimate detail</h2>
+      <p id="lead-time-history-copy" data-surface-copy>No manufacturing estimate is open. Payment stays off.</p>
+    </section>
+    <form id="lead-time-form" class="panel">
+      <h2>Look up an estimate</h2>
+      <label>Membership
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Load estimate</button>
+    </form>
+    <form id="lead-time-save-form" class="panel">
+      <h2>Save a manufacturing estimate</h2>
+      <p>Owner only. Catholic made-to-order memberships. This does not take payment, create a shipment, or invent Hebrew/Jewish goods.</p>
+      <label>Membership
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Estimate in days
+        <input name="lead_time_days_estimate" type="number" required min="0" max="365" value="14">
+      </label>
+      <button class="button" type="submit">Save estimate</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

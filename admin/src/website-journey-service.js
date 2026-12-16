@@ -460,6 +460,11 @@ import {
   resolveApparelOptionCompatibility,
   upsertApparelOption
 } from './storefront-apparel-option-service.js';
+import {
+  getMembershipLeadTimeEstimate,
+  listMembershipLeadTimeEstimates,
+  setMembershipStockPolicy
+} from './storefront-stock-mto-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -697,6 +702,55 @@ export async function checkMemberApparelOption(database, principal, input) {
     colorCode: input?.colorCode || input?.color_code
   });
   return {...apparelPayload(resolved), available: true};
+}
+
+function leadTimePayload(row) {
+  return {
+    membership_id: row.membership_id,
+    stock_policy: row.stock_policy,
+    lead_time_days_estimate: row.lead_time_days_estimate,
+    estimate_kind: row.estimate_kind || (row.stock_policy === 'MADE_TO_ORDER' ? 'MANUFACTURING_ESTIMATE' : 'NOT_APPLICABLE'),
+    guaranteed: false,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    shipment_created: false
+  };
+}
+
+function refuseLeadTimeCommerce(input) {
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.paymentExecuted === true || input?.payment_executed === true || input?.price || input?.photo || input?.tracking || input?.carrier) {
+    fail(400, 'Lead times do not take payment or create a shipment');
+  }
+}
+
+export async function listMemberLeadTimes(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseLeadTimeCommerce(input);
+  const listed = await listMembershipLeadTimeEstimates(database);
+  const items = (listed.items || []).map(leadTimePayload);
+  return {state: items.length ? 'ready' : 'empty', faith_scope: 'CATHOLIC', payment_executed: false, shipment_created: false, items};
+}
+
+export async function getMemberLeadTime(database, principal, membershipId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseLeadTimeCommerce(input);
+  return leadTimePayload(await getMembershipLeadTimeEstimate(database, membershipId));
+}
+
+export async function saveMemberLeadTime(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseLeadTimeCommerce(input);
+  const saved = await setMembershipStockPolicy(database, {
+    requestId: requestId(input?.requestId),
+    membershipId: input?.membershipId || input?.membership_id,
+    stockPolicy: input?.stockPolicy || input?.stock_policy,
+    leadTimeDaysEstimate: input?.leadTimeDaysEstimate ?? input?.lead_time_days_estimate
+  }, memberActor(principal));
+  return {...leadTimePayload(saved), idempotent: saved.idempotent};
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

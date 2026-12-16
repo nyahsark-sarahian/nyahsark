@@ -719,6 +719,80 @@ document.getElementById('apparel-option-form')?.addEventListener('submit', async
   }
 });
 
+async function loadLeadTimes() {
+  const panel = document.getElementById('lead-time-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic manufacturing estimates…');
+  const listed = await authorizedJson('/api/app/orders/lead-times');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Manufacturing estimates could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No Catholic manufacturing estimate is listed. An estimate is not a delivery guarantee.'
+      : `${listed.payload.items.map((item) => item.membership_id).join(', ')}. Not a shipment.`
+  );
+}
+
+async function openLeadTime(membershipId) {
+  const panel = document.getElementById('lead-time-history');
+  paintSurface(panel, 'loading', 'Loading manufacturing estimate…');
+  const detail = await authorizedJson(
+    `/api/app/orders/lead-time?membership_id=${encodeURIComponent(membershipId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Manufacturing estimate could not be loaded.');
+    return;
+  }
+  const days = detail.payload.lead_time_days_estimate;
+  paintSurface(
+    panel,
+    'ready',
+    days == null
+      ? 'No manufacturing estimate applies. Payment stays off. Not a shipment.'
+      : `About ${days} days to make. Not a delivery guarantee. Payment stays off.`
+  );
+}
+
+document.getElementById('lead-time-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  await openLeadTime(event.currentTarget.elements.namedItem('membership_id').value);
+});
+
+document.getElementById('lead-time-save-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const membershipId = form.elements.namedItem('membership_id').value;
+    const {response, payload: result} = await authorizedJson('/api/app/orders/lead-times', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('lead-time'),
+        membership_id: membershipId,
+        stock_policy: 'MADE_TO_ORDER',
+        lead_time_days_estimate: Number(form.elements.namedItem('lead_time_days_estimate').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('lead-time-history'), 'error', result?.error || 'Manufacturing estimate could not be saved.');
+      return;
+    }
+    await loadLeadTimes();
+    await openLeadTime(membershipId);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 const engravingParams = new URLSearchParams(location.search);
 if (document.getElementById('engraving-list')) {
   void loadEngravingList();
@@ -727,4 +801,8 @@ if (document.getElementById('engraving-list')) {
 if (document.getElementById('apparel-list')) {
   void loadApparelList();
   if (engravingParams.get('option_code')) void openApparel(engravingParams.get('option_code'));
+}
+if (document.getElementById('lead-time-list')) {
+  void loadLeadTimes();
+  if (engravingParams.get('membership_id')) void openLeadTime(engravingParams.get('membership_id'));
 }

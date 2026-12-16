@@ -342,8 +342,31 @@ export async function getMembershipLeadTimeEstimate(database, membershipId) {
     lead_time_days_estimate: policy.lead_time_days_estimate,
     estimate_kind: policy.stock_policy === 'MADE_TO_ORDER' ? 'MANUFACTURING_ESTIMATE' : 'NOT_APPLICABLE',
     guaranteed: false,
-    faith_scope: 'CATHOLIC'
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    shipment_created: false
   };
+}
+
+export async function listMembershipLeadTimeEstimates(database) {
+  if (!database?.prepare) throw new HttpError(503, 'Lead times are temporarily unavailable');
+  const listed = await database.prepare(
+    `SELECT membership_id,stock_policy,lead_time_days_estimate
+     FROM commerce_membership_stock_policies
+     WHERE storefront_id=?
+     ORDER BY membership_id ASC LIMIT 20`
+  ).bind(CATHOLIC_STOREFRONT_ID).all();
+  const items = (listed.results || []).map((row) => ({
+    membership_id: row.membership_id,
+    stock_policy: row.stock_policy,
+    lead_time_days_estimate: row.lead_time_days_estimate == null ? null : Number(row.lead_time_days_estimate),
+    estimate_kind: row.stock_policy === 'MADE_TO_ORDER' ? 'MANUFACTURING_ESTIMATE' : 'NOT_APPLICABLE',
+    guaranteed: false,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    shipment_created: false
+  }));
+  return {state: items.length ? 'ready' : 'empty', faith_scope: 'CATHOLIC', payment_executed: false, shipment_created: false, items};
 }
 
 export async function listMtoProductionQueue(database, {workDate = null} = {}) {

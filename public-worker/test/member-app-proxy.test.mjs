@@ -400,6 +400,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/engraving/);
   assert.match(orders, /apparel-list/);
   assert.match(orders, /\/api\/app\/orders\/apparel/);
+  assert.match(orders, /lead-time-list/);
+  assert.match(orders, /\/api\/app\/orders\/lead-times/);
+  assert.match(orders, /Not a delivery guarantee/);
   assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
@@ -4769,6 +4772,15 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const leadList = await proxyPublicRequest(request('/api/app/orders/lead-times', {headers}), env);
+  assert.equal(leadList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/lead-times?foo=1', {headers}), env)).status, 404);
+  const leadItem = await proxyPublicRequest(
+    request('/api/app/orders/lead-time?membership_id=http-mem-lead', {headers}),
+    env
+  );
+  assert.equal(leadItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?membership_id=http-mem-lead');
   const opened = await proxyPublicRequest(request('/api/app/orders/support-cases', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

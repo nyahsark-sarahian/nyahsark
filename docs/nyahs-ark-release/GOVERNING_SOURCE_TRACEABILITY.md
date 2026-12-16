@@ -58,7 +58,7 @@ The source locators are zero-based paragraph coordinates from the verified DOCX 
 | `SRC-05-F011` | Order religious apparel. | `p144` | `COM-11` | `docs/nyahs-ark-release/source/05_Catholic_Commerce_PRD.md` | `TESTED` |
 | `SRC-05-F012` | Order engraved and personalized products. | `p145` | `COM-12` | `docs/nyahs-ark-release/source/05_Catholic_Commerce_PRD.md` | `TESTED` |
 | `SRC-05-F013` | Order made-to-order merchandise. | `p146` | `COM-13` | `docs/nyahs-ark-release/source/05_Catholic_Commerce_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
-| `SRC-05-F014` | View estimated manufacturing and delivery times. | `p147` | `COM-14` | `docs/nyahs-ark-release/source/05_Catholic_Commerce_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
+| `SRC-05-F014` | View estimated manufacturing and delivery times. | `p147` | `COM-14` | `docs/nyahs-ark-release/source/05_Catholic_Commerce_PRD.md` | `TESTED` |
 | `SRC-05-F015` | Purchase temporary memorial and grave markers. | `p148` | `COM-15` | `docs/nyahs-ark-release/source/05_Catholic_Commerce_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
 | `SRC-05-F016` | Browse artwork by saint, religious subject or devotion. | `p149` | `COM-16` | `docs/nyahs-ark-release/source/05_Catholic_Commerce_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
 | `SRC-05-F017` | Browse products by price and category. | `p150` | `COM-17` | `docs/nyahs-ark-release/source/05_Catholic_Commerce_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |

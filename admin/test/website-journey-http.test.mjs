@@ -686,6 +686,65 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     body: {size_code: 'XL', color_code: 'gold'}
   })).response.status, 409);
   assert.equal((await call(env, '/api/app/orders/apparel/option', {token: buyer.token})).response.status, 400);
+  const emptyLead = await call(env, '/api/app/orders/lead-times', {token: buyer.token});
+  assert.equal(emptyLead.response.status, 200);
+  assert.equal(emptyLead.payload.state, 'empty');
+  assert.equal(emptyLead.payload.shipment_created, false);
+  assert.equal((await call(env, '/api/app/orders/lead-times?foo=1', {token: buyer.token})).response.status, 404);
+  const leadMembership = seedPublishedCatholic(sqlite, 'lead');
+  assert.equal((await call(env, '/api/app/orders/lead-times', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-lead-buyer',
+      membership_id: leadMembership,
+      stock_policy: 'MADE_TO_ORDER',
+      lead_time_days_estimate: 14
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/lead-times', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lead-pay',
+      membership_id: leadMembership,
+      stock_policy: 'MADE_TO_ORDER',
+      lead_time_days_estimate: 14,
+      payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/lead-times', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lead-hebr',
+      membership_id: leadMembership,
+      stock_policy: 'MADE_TO_ORDER',
+      lead_time_days_estimate: 14,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const savedLead = await call(env, '/api/app/orders/lead-times', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lead-0001',
+      membership_id: leadMembership,
+      stock_policy: 'MADE_TO_ORDER',
+      lead_time_days_estimate: 14
+    }
+  });
+  assert.equal(savedLead.response.status, 201);
+  assert.equal(savedLead.payload.lead_time_days_estimate, 14);
+  assert.equal(savedLead.payload.guaranteed, false);
+  assert.equal(savedLead.payload.shipment_created, false);
+  const listedLead = await call(env, '/api/app/orders/lead-times', {token: buyer.token});
+  assert.equal(listedLead.payload.items[0].membership_id, leadMembership);
+  const leadDetail = await call(env, `/api/app/orders/lead-time?membership_id=${leadMembership}`, {token: buyer.token});
+  assert.equal(leadDetail.response.status, 200);
+  assert.equal(leadDetail.payload.estimate_kind, 'MANUFACTURING_ESTIMATE');
+  assert.equal((await call(env, '/api/app/orders/lead-time?membership_id=http-mem-missing', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/lead-times', {token: maker.token})).response.status, 403);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

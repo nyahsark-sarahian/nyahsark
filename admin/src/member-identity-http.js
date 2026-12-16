@@ -839,7 +839,10 @@ import {
   checkMemberApparelOption,
   getMemberApparelOption,
   listMemberApparelOptions,
-  saveMemberApparelOption
+  saveMemberApparelOption,
+  getMemberLeadTime,
+  listMemberLeadTimes,
+  saveMemberLeadTime
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -989,6 +992,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/apparel',
   '/api/app/orders/apparel/option',
   '/api/app/orders/apparel/check',
+  '/api/app/orders/lead-times',
+  '/api/app/orders/lead-time',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -1616,6 +1621,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/shipment',
   '/api/app/orders/engraving/profile',
   '/api/app/orders/apparel/option',
+  '/api/app/orders/lead-time',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -3232,6 +3238,38 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/lead-times') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberLeadTimes(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/lead-time') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberLeadTime(
+      env.DB,
+      principal,
+      url.searchParams.get('membership_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/lead-times') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await saveMemberLeadTime(env.DB, principal, {
+      requestId: body.request_id,
+      membershipId: body.membership_id,
+      stockPolicy: body.stock_policy,
+      leadTimeDaysEstimate: body.lead_time_days_estimate,
+      paymentExecuted: body.payment_executed,
+      price: body.price,
+      photo: body.photo,
+      tracking: body.tracking,
+      carrier: body.carrier,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/support-cases') {
     if (url.search) throw new HttpError(404, 'Not found');

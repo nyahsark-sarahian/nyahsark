@@ -1517,7 +1517,7 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         joinedLiveIds = joinedLiveIds.filter((id) => id !== value);
-        const payload = rejectLiveListItem(rejectLiveShape(rejectLiveWrite(await client.listLiveSessions())), value, {status: 'LIVE'});
+        const payload = rejectLiveListItem(rejectLiveShape(rejectLiveWrite(await client.listLiveSessions())), value, {status: 'LIVE', participation: 'LEFT'});
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
         selectedLiveSession = rejectLiveShape(rejectLiveWrite(await client.getLiveSession(value)), {status: 'LIVE', participation: 'LEFT'});
         if (selectedLiveSession?.session_id && selectedLiveSession.session_id !== value) {

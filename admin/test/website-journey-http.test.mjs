@@ -20159,6 +20159,93 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       redacted_excerpt: 'Extra query refused.'
     }
   })).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM cyber_coach_commands WHERE request_id=?'
+  ).bind('http-cyc-chk-0000002').first(), null);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM cyber_coach_commands WHERE request_id=?'
+  ).bind('http-cyc-chk-0000003').first(), null);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM cyber_coach_commands WHERE request_id=?'
+  ).bind('http-cyc-chk-0000004').first(), null);
+  const storedCheckCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM cyber_coach_commands WHERE request_id=?'
+  ).bind('http-cyc-chk-0000001').first();
+  assert.equal(storedCheckCommand.action, 'SUBMIT_CHECK');
+  assert.equal(JSON.parse(storedCheckCommand.result_json).status, 'ASSESSED');
+  assert.equal(JSON.parse(storedCheckCommand.result_json).channel, 'CHAT');
+  assert.equal(JSON.parse(storedCheckCommand.result_json).assessed_risk, 'HIGH');
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=missing-cyc-check-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks?request_id=http-cyc-chk-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/check?request_id=http-cyc-chk-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-mod-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-gde-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCheckCommand = await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001', {token: ownerToken});
+  assert.equal(readCheckCommand.response.status, 200);
+  assert.equal(readCheckCommand.payload.found, true);
+  assert.equal(readCheckCommand.payload.status, 'ASSESSED');
+  assert.equal(readCheckCommand.payload.channel, 'CHAT');
+  assert.equal(readCheckCommand.payload.assessed_risk, 'HIGH');
+  assert.equal(readCheckCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readCheckCommand.payload.safety_guaranteed, false);
+  assert.equal(readCheckCommand.payload.automated_account_action, false);
+  assert.equal(readCheckCommand.payload.exploit_payload, false);
+  assert.equal(readCheckCommand.payload.dispatch_promised, false);
+  assert.equal(readCheckCommand.payload.can_publish, false);
+  assert.equal(readCheckCommand.payload.file_uploaded, false);
+  assert.equal(readCheckCommand.payload.live_storage, false);
+  assert.equal(readCheckCommand.payload.kyc_live, false);
+  assert.equal(readCheckCommand.payload.payments_enabled, false);
+  assert.equal(readCheckCommand.payload.emergency_dispatch, false);
+  assert.equal(readCheckCommand.payload.identity_verified, false);
+  assert.equal(readCheckCommand.payload.live_email_sent, false);
+  assert.equal(readCheckCommand.payload.faith_inferred, false);
+  assert.equal(readCheckCommand.payload.photo_attached, false);
+  assert.equal(readCheckCommand.payload.payment_executed, false);
+  assert.equal(readCheckCommand.payload.catalog_published, false);
+  assert.equal(readCheckCommand.payload.mark_paid, false);
+  assert.equal(readCheckCommand.payload.theology_decided, false);
+  assert.equal(readCheckCommand.payload.check_id, undefined);
+  assert.equal(readCheckCommand.payload.requester_subject, undefined);
+  assert.equal(readCheckCommand.payload.guidance_id, undefined);
+  assert.equal(readCheckCommand.payload.guidance_title, undefined);
+  assert.equal(readCheckCommand.payload.guidance_body, undefined);
+  assert.equal(readCheckCommand.payload.redacted_excerpt, undefined);
+  assert.equal(readCheckCommand.payload.content_hash, undefined);
+  assert.equal(readCheckCommand.payload.account_id, undefined);
+  assert.equal(readCheckCommand.payload.account_subject, undefined);
+  assert.equal(readCheckCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readCheckCommand.payload).includes(coachCheck.payload.check_id), false);
+  assert.equal(JSON.stringify(readCheckCommand.payload).includes(coachGuidance.payload.guidance_id), false);
+  assert.equal(JSON.stringify(readCheckCommand.payload).includes('click here immediately'), false);
+  assert.equal(JSON.stringify(readCheckCommand.payload).includes('verify your password'), false);
+  assert.equal(JSON.stringify(readCheckCommand.payload).includes('High-risk message'), false);
+  assert.equal(JSON.stringify(readCheckCommand.payload).includes('Do not click'), false);
+  assert.equal(JSON.stringify(readCheckCommand.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readCheckCommand.payload).includes('PUBLISH_MODULE'), false);
+  assert.equal(JSON.stringify(readCheckCommand.payload).includes('PUBLISH_GUIDANCE'), false);
+  assert.equal(JSON.stringify(readCheckCommand.payload).includes('CATALOG_APPROVED'), false);
+  const cyberCheckListStill = await call(env, '/api/app/cyber-coach/checks', {token: buyer.token});
+  assert.equal(cyberCheckListStill.response.status, 200);
+  assert.equal(cyberCheckListStill.payload.state, 'ready');
+  assert.equal('redacted_excerpt' in cyberCheckListStill.payload.items[0], false);
+  const guidanceCommandStillCheck = await call(env, '/api/app/cyber-coach/guidance/command?request_id=http-cyc-gde-0000001', {token: ownerToken});
+  assert.equal(guidanceCommandStillCheck.response.status, 200);
+  assert.equal(guidanceCommandStillCheck.payload.status, 'PUBLISHED');
+  assert.equal(guidanceCommandStillCheck.payload.risk_level, 'HIGH');
+  assert.equal(guidanceCommandStillCheck.payload.catalog_published, false);
   const vacantToolkitResources = await call(env, '/api/app/support-toolkit/resources', {token: buyer.token});
   assert.equal(vacantToolkitResources.response.status, 200);
   assert.equal(vacantToolkitResources.payload.state, 'empty');
@@ -20192,6 +20279,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(toolkitResource.response.status, 201);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/command?request_id=http-pct-res-0000001', {token: ownerToken})).response.status, 404);
+  const checkCommandAfterResource = await call(env, '/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001', {token: ownerToken});
+  assert.equal(checkCommandAfterResource.response.status, 200);
+  assert.equal(checkCommandAfterResource.payload.status, 'ASSESSED');
+  assert.equal(checkCommandAfterResource.payload.channel, 'CHAT');
+  assert.equal(checkCommandAfterResource.payload.assessed_risk, 'HIGH');
+  assert.equal(checkCommandAfterResource.payload.safety_guaranteed, false);
+  assert.equal(checkCommandAfterResource.payload.catalog_published, false);
+  assert.equal(checkCommandAfterResource.payload.mark_paid, false);
+  assert.equal(checkCommandAfterResource.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(checkCommandAfterResource.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(checkCommandAfterResource.payload).includes('Quiet prayer'), false);
+  assert.equal(JSON.stringify(checkCommandAfterResource.payload).includes('click here immediately'), false);
+  assert.equal(JSON.stringify(checkCommandAfterResource.payload).includes(coachCheck.payload.check_id), false);
+  assert.equal(JSON.stringify(checkCommandAfterResource.payload).includes('CATALOG_APPROVED'), false);
   assert.equal(toolkitResource.payload.safety_guaranteed, false);
   assert.equal(toolkitResource.payload.self, true);
   assert.equal('content_hash' in toolkitResource.payload, false);

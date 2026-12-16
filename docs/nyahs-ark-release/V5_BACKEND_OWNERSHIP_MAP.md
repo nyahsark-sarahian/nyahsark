@@ -342,6 +342,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic charity inquiry command read | Catholic charity inquiry command read | FamilyTies HTTP 1/1 |
 | Cyber coach module command read | Cyber coach module command read | FamilyTies HTTP 1/1 |
 | Cyber coach guidance command read | Cyber coach guidance command read | FamilyTies HTTP 1/1 |
+| Cyber coach check command read | Cyber coach check command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

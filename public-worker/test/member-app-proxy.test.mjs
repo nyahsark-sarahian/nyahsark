@@ -1216,6 +1216,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cyber, /guidance-command-read-form/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/guide/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/checks/);
+  assert.match(cyber, /check-command-read-form/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/check/);
   assert.match(cyber, /This does not guarantee a message is safe/);
   assert.match(cyber, /Live email is off/);
@@ -4275,6 +4276,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?guidance_id=cyc-gde-guidance-000000001');
   const cyberChecks = await proxyPublicRequest(request('/api/app/cyber-coach/checks'), env);
   assert.equal(cyberChecks.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/checks?request_id=http-cyc-chk-0000001'), env)).status, 404);
+  const cyberCheckCommand = await proxyPublicRequest(
+    request('/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001'),
+    env
+  );
+  assert.equal(cyberCheckCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cyber-coach/checks/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-cyc-chk-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/checks/command?request_id=http-cyc-chk-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/checks/command'), env)).status, 404);
+  const cyberChecksStill = await proxyPublicRequest(request('/api/app/cyber-coach/checks'), env);
+  assert.equal(cyberChecksStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cyber-coach/checks');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/checks?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

@@ -1223,7 +1223,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault/document/version': ['GET'],
       '/api/app/vault/document/submit': ['GET', 'POST'],
       '/api/app/vault/document/archive': ['GET', 'POST'],
-      '/api/app/vault/document/restore': ['POST'],
+      '/api/app/vault/document/restore': ['GET', 'POST'],
       '/api/app/vault/archives': ['GET'],
       '/api/app/vault/archive': ['GET'],
       '/api/app/vault/backups': ['GET', 'POST'],
@@ -2341,6 +2341,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/artisan/submissions') {
     if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/vault/document/restore') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    if (!params.has('request_id')) return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

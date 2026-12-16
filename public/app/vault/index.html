@@ -150,6 +150,14 @@
       </label>
       <button class="button" type="submit">Restore metadata</button>
     </form>
+    <form id="restore-command-read-form" class="panel">
+      <h2>Read a restore command</h2>
+      <p>Owner only. Reads a sandbox restore command that was already recorded. An archive, a backup, and a backup check stay off this read. The archive list stays a list. The archive, project, document, version, reason, and authority stay hidden. No file is uploaded and live storage stays off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read restore command</button>
+    </form>
     <form id="backup-form" class="panel" hidden>
       <h2>Record backup manifest</h2>
       <p>Sandbox manifest reference only. No file is uploaded. Live storage is off.</p>

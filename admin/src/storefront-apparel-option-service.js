@@ -135,3 +135,32 @@ export async function resolveApparelOptionCompatibility(database, input) {
     payment_executed: false
   };
 }
+
+function requireActor(actor) {
+  if (!actor?.subject) throw new HttpError(401, 'Authentication required');
+}
+
+export async function getApparelOption(database, optionCode, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Apparel options are temporarily unavailable');
+  requireActor(actor);
+  if (typeof optionCode !== 'string' || !CODE_PATTERN.test(optionCode) || optionCode.length < 2) {
+    invalid('Option code is invalid');
+  }
+  const row = await database.prepare(
+    `SELECT id,option_code,size_code,color_code,label,enabled
+     FROM commerce_apparel_options
+     WHERE option_code=? AND faith_scope='CATHOLIC' AND enabled=1`
+  ).bind(optionCode).first();
+  if (!row) throw new HttpError(404, 'Apparel option not found');
+  return {
+    option_id: row.id,
+    option_code: row.option_code,
+    size_code: row.size_code,
+    color_code: row.color_code,
+    label: row.label,
+    enabled: true,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    photo_uploaded: false
+  };
+}

@@ -454,6 +454,12 @@ import {
   previewEngravingText,
   upsertEngravingConstraintProfile
 } from './storefront-engraving-constraint-service.js';
+import {
+  getApparelOption,
+  listApparelOptions,
+  resolveApparelOptionCompatibility,
+  upsertApparelOption
+} from './storefront-apparel-option-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -626,6 +632,71 @@ export async function previewMemberEngravingText(database, principal, input) {
     order_placed: false,
     idempotent: preview.idempotent
   };
+}
+
+function apparelPayload(row) {
+  return {
+    option_id: row.option_id,
+    option_code: row.option_code,
+    size_code: row.size_code,
+    color_code: row.color_code,
+    label: row.label,
+    enabled: row.enabled !== false,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    photo_uploaded: false,
+    order_placed: false
+  };
+}
+
+function refuseApparelCommerce(input) {
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.paymentExecuted === true || input?.payment_executed === true || input?.price || input?.photo || input?.file || input?.stock) {
+    fail(400, 'Apparel options do not take payment, photos, or stock');
+  }
+}
+
+export async function listMemberApparelOptions(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseApparelCommerce(input);
+  const listed = await listApparelOptions(database);
+  const items = (listed.items || []).map(apparelPayload);
+  return {state: items.length ? 'ready' : 'empty', faith_scope: 'CATHOLIC', payment_executed: false, photo_uploaded: false, order_placed: false, items};
+}
+
+export async function getMemberApparelOption(database, principal, optionCode, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseApparelCommerce(input);
+  return apparelPayload(await getApparelOption(database, optionCode, memberActor(principal)));
+}
+
+export async function saveMemberApparelOption(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseApparelCommerce(input);
+  const saved = await upsertApparelOption(database, {
+    requestId: requestId(input?.requestId),
+    optionCode: input?.optionCode || input?.option_code,
+    sizeCode: input?.sizeCode || input?.size_code,
+    colorCode: input?.colorCode || input?.color_code,
+    label: input?.label,
+    enabled: input?.enabled
+  }, memberActor(principal));
+  const detail = await getApparelOption(database, saved.option_code, memberActor(principal));
+  return {...apparelPayload(detail), idempotent: saved.idempotent};
+}
+
+export async function checkMemberApparelOption(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseApparelCommerce(input);
+  const resolved = await resolveApparelOptionCompatibility(database, {
+    sizeCode: input?.sizeCode || input?.size_code,
+    colorCode: input?.colorCode || input?.color_code
+  });
+  return {...apparelPayload(resolved), available: true};
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

@@ -612,6 +612,80 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     }
   })).response.status, 409);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
+  const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
+  assert.equal(emptyApparel.response.status, 200);
+  assert.equal(emptyApparel.payload.state, 'empty');
+  assert.equal(emptyApparel.payload.photo_uploaded, false);
+  assert.equal(emptyApparel.payload.order_placed, false);
+  assert.equal((await call(env, '/api/app/orders/apparel?foo=1', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/apparel', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-apparel-buyer',
+      option_code: 'parish-tee-m-navy',
+      size_code: 'M',
+      color_code: 'navy',
+      label: 'Buyer cannot save'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/apparel', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-apparel-photo',
+      option_code: 'parish-tee-m-navy',
+      size_code: 'M',
+      color_code: 'navy',
+      label: 'Would attach a photo',
+      photo: 'shirt.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/apparel', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-apparel-hebr',
+      option_code: 'parish-tee-m-navy',
+      size_code: 'M',
+      color_code: 'navy',
+      label: 'Would invent Hebrew goods',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const savedApparel = await call(env, '/api/app/orders/apparel', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-apparel-0001',
+      option_code: 'parish-tee-m-navy',
+      size_code: 'M',
+      color_code: 'navy',
+      label: 'Parish tee, medium navy'
+    }
+  });
+  assert.equal(savedApparel.response.status, 201);
+  assert.equal(savedApparel.payload.payment_executed, false);
+  assert.equal(savedApparel.payload.photo_uploaded, false);
+  const listedApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
+  assert.equal(listedApparel.payload.items[0].option_code, 'parish-tee-m-navy');
+  const apparelDetail = await call(env, '/api/app/orders/apparel/option?option_code=parish-tee-m-navy', {token: buyer.token});
+  assert.equal(apparelDetail.response.status, 200);
+  assert.equal(apparelDetail.payload.size_code, 'M');
+  const checkedApparel = await call(env, '/api/app/orders/apparel/check', {
+    method: 'POST',
+    token: buyer.token,
+    body: {size_code: 'M', color_code: 'navy'}
+  });
+  assert.equal(checkedApparel.response.status, 200);
+  assert.equal(checkedApparel.payload.available, true);
+  assert.equal(checkedApparel.payload.order_placed, false);
+  assert.equal((await call(env, '/api/app/orders/apparel/check', {
+    method: 'POST',
+    token: buyer.token,
+    body: {size_code: 'XL', color_code: 'gold'}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/apparel/option', {token: buyer.token})).response.status, 400);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

@@ -128,6 +128,43 @@
       <button class="button" type="submit">Save limit</button>
     </form>
 
+    <section id="apparel-list" class="panel" data-state="empty">
+      <h2>Apparel sizes</h2>
+      <p id="apparel-list-copy" data-surface-copy>No Catholic apparel size is listed. This does not place an order, set a price, or upload a photo.</p>
+    </section>
+    <section id="apparel-history" class="panel" data-state="empty">
+      <h2>Apparel size check</h2>
+      <p id="apparel-history-copy" data-surface-copy>No size and color combination has been checked. Payment stays off.</p>
+    </section>
+    <form id="apparel-form" class="panel">
+      <h2>Check a size and color</h2>
+      <p>Catholic size and color codes only. No order, price, stock count, or photo. Hebrew/Jewish goods are not invented.</p>
+      <label>Size
+        <input name="size_code" type="text" required maxlength="16" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Color
+        <input name="color_code" type="text" required maxlength="32" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Check combination</button>
+    </form>
+    <form id="apparel-option-form" class="panel">
+      <h2>Save an apparel size</h2>
+      <p>Owner only. No payment, price, stock count, or photo.</p>
+      <label>Option code
+        <input name="option_code" type="text" required minlength="2" maxlength="64" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Size
+        <input name="size_code" type="text" required maxlength="16" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Color
+        <input name="color_code" type="text" required maxlength="32" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Label
+        <input name="label" type="text" required maxlength="120">
+      </label>
+      <button class="button" type="submit">Save size</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

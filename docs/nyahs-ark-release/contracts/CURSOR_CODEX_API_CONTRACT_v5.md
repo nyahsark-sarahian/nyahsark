@@ -65,6 +65,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Inclusive Artisan member QC feedback | `GET\|POST /api/app/artisan/reviews`, `GET /api/app/artisan/review` | LOCAL_TESTED (0023 map) |
 | Inclusive Artisan member counselor referrals | `GET\|POST /api/app/artisan/benefits/referrals`, `GET /api/app/artisan/benefits/referral` | LOCAL_TESTED (0141 map) |
 | Catholic engraving constraints | `GET\|POST /api/app/orders/engraving`, `GET /api/app/orders/engraving/profile`, `POST /api/app/orders/engraving/preview` | LOCAL_TESTED (0120 map) |
+| Catholic apparel size options | `GET\|POST /api/app/orders/apparel`, `GET /api/app/orders/apparel/option`, `POST /api/app/orders/apparel/check` | LOCAL_TESTED (0119 map) |
 
 ### Rosary reminder delivery (0149)
 

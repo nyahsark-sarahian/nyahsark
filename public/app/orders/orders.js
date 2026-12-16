@@ -624,8 +624,107 @@ document.getElementById('engraving-profile-form')?.addEventListener('submit', as
   }
 });
 
+async function loadApparelList() {
+  const panel = document.getElementById('apparel-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic apparel sizes…');
+  const listed = await authorizedJson('/api/app/orders/apparel');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Apparel sizes could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No Catholic apparel size is listed. This does not place an order or set a price.'
+      : `${listed.payload.items.map((item) => item.option_code).join(', ')}. Payment stays off.`
+  );
+}
+
+async function openApparel(optionCode) {
+  const panel = document.getElementById('apparel-history');
+  paintSurface(panel, 'loading', 'Loading apparel size…');
+  const detail = await authorizedJson(
+    `/api/app/orders/apparel/option?option_code=${encodeURIComponent(optionCode)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Apparel size could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.label}. ${detail.payload.size_code} / ${detail.payload.color_code}. Payment stays off.`
+  );
+}
+
+document.getElementById('apparel-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/apparel/check', {
+      method: 'POST',
+      body: JSON.stringify({
+        size_code: form.elements.namedItem('size_code').value,
+        color_code: form.elements.namedItem('color_code').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('apparel-history'), 'error', result?.error || 'That size and color are unavailable.');
+      return;
+    }
+    paintSurface(
+      document.getElementById('apparel-history'),
+      'ready',
+      `${result.label}. Payment stays off. No order was placed.`
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('apparel-option-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const optionCode = form.elements.namedItem('option_code').value;
+    const {response, payload: result} = await authorizedJson('/api/app/orders/apparel', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('apparel-size'),
+        option_code: optionCode,
+        size_code: form.elements.namedItem('size_code').value,
+        color_code: form.elements.namedItem('color_code').value,
+        label: form.elements.namedItem('label').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('apparel-history'), 'error', result?.error || 'Apparel size could not be saved.');
+      return;
+    }
+    await loadApparelList();
+    await openApparel(optionCode);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 const engravingParams = new URLSearchParams(location.search);
 if (document.getElementById('engraving-list')) {
   void loadEngravingList();
   if (engravingParams.get('profile_code')) void openEngraving(engravingParams.get('profile_code'));
+}
+if (document.getElementById('apparel-list')) {
+  void loadApparelList();
+  if (engravingParams.get('option_code')) void openApparel(engravingParams.get('option_code'));
 }

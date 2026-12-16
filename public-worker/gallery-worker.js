@@ -524,6 +524,9 @@ function publicRoute(pathname, method) {
       '/api/app/orders/engraving': ['GET', 'POST'],
       '/api/app/orders/engraving/profile': ['GET'],
       '/api/app/orders/engraving/preview': ['POST'],
+      '/api/app/orders/apparel': ['GET', 'POST'],
+      '/api/app/orders/apparel/option': ['GET'],
+      '/api/app/orders/apparel/check': ['POST'],
       '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
@@ -2133,8 +2136,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?order_ref=${encodeURIComponent(orderRef)}`
       : null;
   }
-  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview') {
+  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/apparel/option') {
+    const optionCode = params.get('option_code');
+    if (!optionCode || params.getAll('option_code').length !== 1 || [...params].length !== 1) return null;
+    return /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/.test(optionCode)
+      ? `?option_code=${encodeURIComponent(optionCode)}`
+      : null;
   }
   if (url.pathname === '/api/app/orders/engraving/profile') {
     const profileCode = params.get('profile_code');

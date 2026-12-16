@@ -398,6 +398,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/item/);
   assert.match(orders, /engraving-list/);
   assert.match(orders, /\/api\/app\/orders\/engraving/);
+  assert.match(orders, /apparel-list/);
+  assert.match(orders, /\/api\/app\/orders\/apparel/);
   assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
@@ -4749,6 +4751,20 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     body: '{}'
   }), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/engraving/preview', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  const apparelList = await proxyPublicRequest(request('/api/app/orders/apparel', {headers}), env);
+  assert.equal(apparelList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/apparel?foo=1', {headers}), env)).status, 404);
+  const apparelOption = await proxyPublicRequest(
+    request('/api/app/orders/apparel/option?option_code=parish-tee-m-navy', {headers}),
+    env
+  );
+  assert.equal(apparelOption.status, 200);
+  assert.equal(new URL(observed.url).search, '?option_code=parish-tee-m-navy');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/apparel/check', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'

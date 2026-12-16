@@ -835,7 +835,11 @@ import {
   getMemberEngravingProfile,
   listMemberEngravingProfiles,
   previewMemberEngravingText,
-  saveMemberEngravingProfile
+  saveMemberEngravingProfile,
+  checkMemberApparelOption,
+  getMemberApparelOption,
+  listMemberApparelOptions,
+  saveMemberApparelOption
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -982,6 +986,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/engraving',
   '/api/app/orders/engraving/profile',
   '/api/app/orders/engraving/preview',
+  '/api/app/orders/apparel',
+  '/api/app/orders/apparel/option',
+  '/api/app/orders/apparel/check',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -1608,6 +1615,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/confirmation',
   '/api/app/orders/shipment',
   '/api/app/orders/engraving/profile',
+  '/api/app/orders/apparel/option',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -3177,6 +3185,53 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/apparel') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberApparelOptions(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/apparel/option') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberApparelOption(
+      env.DB,
+      principal,
+      url.searchParams.get('option_code'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/apparel') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await saveMemberApparelOption(env.DB, principal, {
+      requestId: body.request_id,
+      optionCode: body.option_code,
+      sizeCode: body.size_code,
+      colorCode: body.color_code,
+      label: body.label,
+      enabled: body.enabled,
+      paymentExecuted: body.payment_executed,
+      price: body.price,
+      photo: body.photo,
+      stock: body.stock,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/apparel/check') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await checkMemberApparelOption(env.DB, principal, {
+      sizeCode: body.size_code,
+      colorCode: body.color_code,
+      paymentExecuted: body.payment_executed,
+      price: body.price,
+      photo: body.photo,
+      stock: body.stock,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/support-cases') {
     if (url.search) throw new HttpError(404, 'Not found');

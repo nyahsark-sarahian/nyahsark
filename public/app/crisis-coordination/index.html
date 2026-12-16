@@ -85,6 +85,13 @@
       </label>
       <button class="button" type="submit">Declare incident</button>
     </form>
+    <form id="incident-command-read-form" class="panel">
+      <label>Declared request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read declared incident</button>
+      <p class="form-note">The incident, report, organization, and commander stay hidden. Automation cannot dispatch. Faith is not inferred.</p>
+    </form>
     <section id="incident-list" class="panel" data-state="empty">
       <h2>Incidents</h2>
       <p id="incident-list-copy" data-surface-copy>No incidents are listed. Automation cannot dispatch.</p>

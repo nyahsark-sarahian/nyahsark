@@ -1468,6 +1468,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(institute), false);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/reports/);
   assert.match(crisis, /report-command-read-form/);
+  assert.match(crisis, /incident-command-read-form/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/report/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/incidents/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/alerts/);
@@ -5916,6 +5917,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?report_id=crs-rpt-report-00000000001');
   const incidents = await proxyPublicRequest(request('/api/app/crisis-coordination/incidents'), env);
   assert.equal(incidents.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/incidents');
+  assert.equal(new URL(observed.url).search, '');
+  const crisisIncidentCommand = await proxyPublicRequest(request('/api/app/crisis-coordination/incidents/command?request_id=http-crs-inc-000000001'), env);
+  assert.equal(crisisIncidentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/incidents/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-crs-inc-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/incidents/command?request_id=http-crs-inc-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/incidents/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/incidents?request_id=http-crs-inc-000000001'), env)).status, 404);
+  const incidentsStill = await proxyPublicRequest(request('/api/app/crisis-coordination/incidents'), env);
+  assert.equal(incidentsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/incidents');
+  assert.equal(new URL(observed.url).search, '');
   const incidentRow = await proxyPublicRequest(
     request('/api/app/crisis-coordination/incident?incident_id=crs-inc-incident-000000001'),
     env

@@ -199,6 +199,27 @@ document.getElementById('report-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('incident-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const declaredRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/crisis-coordination/incidents/command?request_id=${encodeURIComponent(declaredRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('incident-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Incident command read. The incident, report, organization, and commander stay hidden. Automation cannot dispatch.'
+        : (payload?.error || 'The incident command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('incident-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

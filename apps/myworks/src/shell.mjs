@@ -746,12 +746,18 @@ export function createMyWorksShell({
         if (created.privacy_level && created.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
+        if ((created.status && created.status !== 'ACTIVE') || (created.faith_scope && created.faith_scope !== 'CATHOLIC') || (created.preferred_language && created.preferred_language !== 'en')) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         profile = created.profile_id ? await client.getProfile(created.profile_id) : created;
         if (profile.storefront_inferred || profile.dispatch || profile.live_email) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public lay profile.');
+        }
+        if ((profile.status && profile.status !== 'ACTIVE') || (profile.faith_scope && profile.faith_scope !== 'CATHOLIC') || (profile.preferred_language && profile.preferred_language !== 'en')) {
+          throw new Error('MyWorks app refused a dispatch promise.');
         }
         workspaceState = workspaceAccess.startSession({subject: session.getSession()?.subject});
         route = profile.profile_id ? 'profile' : 'home';

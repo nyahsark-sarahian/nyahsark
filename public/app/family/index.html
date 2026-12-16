@@ -865,6 +865,14 @@
       <label>Occurs on<input name="occurs_on" type="date" required></label>
       <button class="button" type="submit">Queue in-app notice</button>
     </form>
+    <form id="family-timeline-command-read-form" class="panel">
+      <h2>Read a family timeline command</h2>
+      <p>Owner only. Reads a sandbox timeline note that was already saved for a person. The record, family, person, and title stay hidden. No file is uploaded. Faith is not inferred and no payment runs. The person timeline stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read timeline command</button>
+    </form>
     <form id="timeline-form" class="panel" hidden>
       <h2>Add a life event</h2>
       <p>Person-linked birth, marriage, death, diploma, certificate, and accomplishment notes. Metadata only. No file is uploaded. Faith is never inferred.</p>

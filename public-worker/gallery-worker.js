@@ -5788,6 +5788,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
+  if (url.pathname === '/api/app/family/timeline' && method === 'GET' && params.has('request_id')) {
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
   if (url.pathname === '/api/app/family/person' || url.pathname === '/api/app/family/memorial' || url.pathname === '/api/app/family/timeline') {
     const personId = params.get('person_id');
     if (!personId || params.getAll('person_id').length !== 1) return null;

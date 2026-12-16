@@ -9460,6 +9460,47 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(timelineEvent.payload.file_uploaded, false);
   assert.equal(timelineEvent.payload.live_storage, false);
   assert.equal('object_key' in timelineEvent.payload, false);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-timeline-0002', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-timeline-0002&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-timeline-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-timeline-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-timeline-photo', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-archive-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-archive-diploma', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-timeline-0002&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-timeline-0002&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-timeline-0002&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-timeline-0002&object_key=notes/certificate.txt', {token: ownerToken})).response.status, 400);
+  const readTimeline = await call(env, '/api/app/family/timeline?request_id=http-family-timeline-0002', {token: ownerToken});
+  assert.equal(readTimeline.response.status, 200);
+  assert.equal(readTimeline.payload.found, true);
+  assert.equal(readTimeline.payload.record_type, 'CERTIFICATE');
+  assert.equal(readTimeline.payload.status, 'ACTIVE');
+  assert.equal(readTimeline.payload.file_uploaded, false);
+  assert.equal(readTimeline.payload.live_storage, false);
+  assert.equal(readTimeline.payload.faith_inferred, false);
+  assert.equal(readTimeline.payload.photo_attached, false);
+  assert.equal(readTimeline.payload.live_email_sent, false);
+  assert.equal(readTimeline.payload.payment_executed, false);
+  assert.equal(readTimeline.payload.catalog_published, false);
+  assert.equal(readTimeline.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes(timelineEvent.payload.record_id), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes(memorialPerson.payload.person_id), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes('HTTP service certificate'), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes('Recorded from family memory'), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes('record_id'), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes('person_id'), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes('title'), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes('note'), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes('object_key'), false);
+  assert.equal(JSON.stringify(readTimeline.payload).includes('content_hash'), false);
+  const archiveOfTimeline = await call(env, '/api/app/family/archive?request_id=http-family-timeline-0002', {token: ownerToken});
+  assert.equal(archiveOfTimeline.response.status, 200);
+  assert.equal(archiveOfTimeline.payload.record_type, 'CERTIFICATE');
+  assert.equal(JSON.stringify(archiveOfTimeline.payload).includes(memorialPerson.payload.person_id), false);
   const timelineDetail = await call(
     env,
     `/api/app/family/timeline?person_id=${memorialPerson.payload.person_id}`,

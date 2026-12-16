@@ -2719,6 +2719,27 @@ occasionForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-timeline-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/timeline?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('timeline-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Timeline command read. The record, family, person, and title stay hidden. No file was uploaded. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The timeline event could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 timelineForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = timelineForm.querySelector('button[type="submit"]');

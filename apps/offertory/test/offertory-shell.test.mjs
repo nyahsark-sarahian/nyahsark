@@ -6857,6 +6857,168 @@ test('Offertory budget record refuses a different planned total', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory budget read refuses a different remaining amount', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() {
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          version: 1,
+          daily_set_aside_cents: 500,
+          recurring_annualized_cents: 2400,
+          recurring_active_plan_count: 1,
+          one_time_pledged_cents: 2500,
+          one_time_intent_count: 1,
+          planned_total_cents: 4900,
+          remaining_cents: 100,
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
+        };
+      },
+      async setBudget() {
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          version: 1,
+          daily_set_aside_cents: 500,
+          recurring_annualized_cents: 2400,
+          recurring_active_plan_count: 1,
+          one_time_pledged_cents: 2500,
+          one_time_intent_count: 1,
+          planned_total_cents: 4900,
+          remaining_cents: -2400,
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC'
+        };
+      },
+      async getBudgetRecord() {
+        reads += 1;
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          version: 1,
+          daily_set_aside_cents: 500,
+          recurring_annualized_cents: 2400,
+          recurring_active_plan_count: 1,
+          one_time_pledged_cents: 2500,
+          one_time_intent_count: 1,
+          planned_total_cents: 4900,
+          remaining_cents: -2400,
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
+        };
+      }
+    }
+  });
+  shell.setBudgetText('25.00');
+  const saved = shell.saveBudget();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged budget/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory budget record refuses a different remaining amount', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() {
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          version: 1,
+          daily_set_aside_cents: 500,
+          recurring_annualized_cents: 2400,
+          recurring_active_plan_count: 1,
+          one_time_pledged_cents: 2500,
+          one_time_intent_count: 1,
+          planned_total_cents: 4900,
+          remaining_cents: -2400,
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
+        };
+      },
+      async setBudget() {
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          version: 1,
+          daily_set_aside_cents: 500,
+          recurring_annualized_cents: 2400,
+          recurring_active_plan_count: 1,
+          one_time_pledged_cents: 2500,
+          one_time_intent_count: 1,
+          planned_total_cents: 4900,
+          remaining_cents: -2400,
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC'
+        };
+      },
+      async getBudgetRecord() {
+        reads += 1;
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          version: 1,
+          daily_set_aside_cents: 500,
+          recurring_annualized_cents: 2400,
+          recurring_active_plan_count: 1,
+          one_time_pledged_cents: 2500,
+          one_time_intent_count: 1,
+          planned_total_cents: 4900,
+          remaining_cents: 100,
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
+        };
+      }
+    }
+  });
+  shell.setBudgetText('25.00');
+  const saved = shell.saveBudget();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged budget/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory budget reload refuses a different year', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

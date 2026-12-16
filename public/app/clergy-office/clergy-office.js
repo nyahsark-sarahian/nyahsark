@@ -517,6 +517,27 @@ document.getElementById('draft-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('task-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const taskRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/clergy-office/tasks/command?request_id=${encodeURIComponent(taskRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('task-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Task command read. The task, office, owner, and title stay hidden. This open task is not the draft command.'
+        : (payload?.error || 'The task command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('task-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

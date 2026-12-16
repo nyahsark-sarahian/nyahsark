@@ -208,6 +208,13 @@
       </label>
       <button class="button" type="submit">Create task</button>
     </form>
+    <form id="task-command-read-form" class="panel">
+      <label>Task request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read task command</button>
+      <p class="form-note">The task, office, owner, and title stay hidden. This open task is not the draft command. Tasks stay cancelable.</p>
+    </form>
     <section id="task-list" class="panel" data-state="empty">
       <h2>Tasks</h2>
       <p id="task-list-copy" data-surface-copy>No office tasks are listed. This is not autonomous theology.</p>

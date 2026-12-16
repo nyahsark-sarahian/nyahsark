@@ -1488,6 +1488,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(clergy, /accept-command-read-form/);
   assert.match(clergy, /correspondence-command-read-form/);
   assert.match(clergy, /draft-command-read-form/);
+  assert.match(clergy, /task-command-read-form/);
   assert.match(clergy, /\/api\/app\/clergy-office\/office/);
   assert.match(clergy, /\/api\/app\/clergy-office\/appointments/);
   assert.match(clergy, /\/api\/app\/clergy-office\/offers/);
@@ -6111,6 +6112,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?draft_id=caa-dft-draft-00000000001');
   const clergyTasks = await proxyPublicRequest(request('/api/app/clergy-office/tasks'), env);
   assert.equal(clergyTasks.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/tasks');
+  assert.equal(new URL(observed.url).search, '');
+  const clergyTaskCommand = await proxyPublicRequest(request('/api/app/clergy-office/tasks/command?request_id=http-caa-tsk-000000001'), env);
+  assert.equal(clergyTaskCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/tasks/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-caa-tsk-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/tasks/command?request_id=http-caa-tsk-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/tasks/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/tasks?request_id=http-caa-tsk-000000001'), env)).status, 404);
+  const clergyTasksStill = await proxyPublicRequest(request('/api/app/clergy-office/tasks'), env);
+  assert.equal(clergyTasksStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/tasks');
+  assert.equal(new URL(observed.url).search, '');
   const clergyTaskRow = await proxyPublicRequest(
     request('/api/app/clergy-office/task?task_id=caa-tsk-task-000000000001'),
     env

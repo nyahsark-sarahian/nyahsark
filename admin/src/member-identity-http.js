@@ -5,6 +5,7 @@ import {createArtisanAssignment, respondToArtisanAssignment} from './artisan-ass
 import {createFamilySpace} from './family-invitation-service.js';
 import {listFamilyArchiveRecords} from './family-archive-service.js';
 import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
+import {validateEngravingText} from './storefront-engraving-constraint-service.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1141,6 +1142,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/engraving',
   '/api/app/orders/engraving/profile',
   '/api/app/orders/engraving/preview',
+  '/api/app/orders/engraving/validate',
   '/api/app/orders/apparel',
   '/api/app/orders/apparel/option',
   '/api/app/orders/apparel/check',
@@ -4163,6 +4165,44 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/engraving/validate') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Engraving validation body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'profile_code', 'text', 'storefront_key', 'storefront',
+      'payment_executed', 'live_payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Engraving validation field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (body.payment_executed === true || body.live_payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const result = await validateEngravingText(env.DB, {
+      requestId: body.request_id,
+      profileCode: body.profile_code,
+      text: body.text
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles?.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      profile_code: result.profile_code,
+      status: result.status,
+      max_chars: result.max_chars,
+      allowed_charset: result.allowed_charset,
+      character_count: result.character_count,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      order_placed: false,
+      catalog_published: false,
+      live_email_sent: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/apparel') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

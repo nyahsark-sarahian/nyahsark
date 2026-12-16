@@ -617,6 +617,33 @@ async function openEngraving(profileCode) {
   );
 }
 
+document.getElementById('engraving-validate-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/engraving/validate', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('engraving-validate'),
+        profile_code: form.elements.namedItem('profile_code').value,
+        text: form.elements.namedItem('text').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('engraving-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Engraving check recorded. No order was placed and no payment was taken.'
+        : (result?.error || 'The engraving check could not be recorded.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

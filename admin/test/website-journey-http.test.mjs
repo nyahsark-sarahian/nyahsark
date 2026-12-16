@@ -627,6 +627,102 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
       text: 'This inscription is too long'
     }
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-engrave-valid-q', profile_code: 'rosary-cross', text: 'Ave Maria'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-engrave-valid-b', profile_code: 'rosary-cross', text: 'Ave Maria'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'short', profile_code: 'rosary-cross', text: 'Ave Maria'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-engrave-valid-miss', profile_code: 'missing-profile', text: 'Ave Maria'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-engrave-valid-hebr',
+      profile_code: 'rosary-cross',
+      text: 'Ave Maria',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-engrave-valid-pay',
+      profile_code: 'rosary-cross',
+      text: 'Ave Maria',
+      payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-engrave-valid-mail',
+      profile_code: 'rosary-cross',
+      text: 'Ave Maria',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-engrave-valid-photo',
+      profile_code: 'rosary-cross',
+      text: 'Ave Maria',
+      photo: 'cross.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-engrave-valid-long', profile_code: 'rosary-cross', text: 'This inscription is too long'}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-engrave-valid-set', profile_code: 'rosary-cross', text: 'שלום'}
+  })).response.status, 409);
+  const recordedEngraving = await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-engrave-valid-1', profile_code: 'rosary-cross', text: 'Ave Maria'}
+  });
+  assert.equal(recordedEngraving.response.status, 201);
+  assert.equal(recordedEngraving.payload.status, 'ACCEPTED');
+  assert.equal(recordedEngraving.payload.character_count, 9);
+  assert.equal(recordedEngraving.payload.payment_executed, false);
+  assert.equal(recordedEngraving.payload.order_placed, false);
+  assert.equal(recordedEngraving.payload.catalog_published, false);
+  assert.equal('text' in recordedEngraving.payload, false);
+  assert.equal(JSON.stringify(recordedEngraving.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(recordedEngraving.payload).includes('Ave Maria'), false);
+  const replayedEngraving = await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-engrave-valid-1', profile_code: 'rosary-cross', text: 'Ave Maria'}
+  });
+  assert.equal(replayedEngraving.response.status, 200);
+  assert.equal(replayedEngraving.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-engrave-valid-1', profile_code: 'rosary-cross', text: 'Amen'}
+  })).response.status, 409);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

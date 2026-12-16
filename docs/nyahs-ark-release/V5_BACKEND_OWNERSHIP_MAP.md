@@ -153,6 +153,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | artisan submission queue | Catholic artisan submission queue | persona HTTP 1/1 |
 | family archive type list | Family archive type list | persona HTTP 1/1 |
 | family reunion expense ledger | Family reunion expense ledger | persona HTTP 1/1 |
+| Catholic engraving text validation | Catholic engraving text validation | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

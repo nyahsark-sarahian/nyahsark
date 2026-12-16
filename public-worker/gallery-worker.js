@@ -553,6 +553,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/engraving': ['GET', 'POST'],
       '/api/app/orders/engraving/profile': ['GET'],
       '/api/app/orders/engraving/preview': ['POST'],
+      '/api/app/orders/engraving/validate': ['POST'],
       '/api/app/orders/apparel': ['GET', 'POST'],
       '/api/app/orders/apparel/option': ['GET'],
       '/api/app/orders/apparel/check': ['POST'],
@@ -2541,7 +2542,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?artifact_id=${encodeURIComponent(artifactId)}`
       : null;
   }
-  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times' || url.pathname === '/api/app/orders/product-kinds' || url.pathname === '/api/app/orders/boundaries' || url.pathname === '/api/app/orders/boundaries/catholic-only' || url.pathname === '/api/app/orders/boundaries/marketplace') {
+  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/engraving/validate' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times' || url.pathname === '/api/app/orders/product-kinds' || url.pathname === '/api/app/orders/boundaries' || url.pathname === '/api/app/orders/boundaries/catholic-only' || url.pathname === '/api/app/orders/boundaries/marketplace') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/boundary') {

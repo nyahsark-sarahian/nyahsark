@@ -184,6 +184,14 @@
       <input name="backup_id" type="hidden">
       <button class="button" type="submit">Verify manifest</button>
     </form>
+    <form id="verify-command-read-form" class="panel">
+      <h2>Read a backup check</h2>
+      <p>Owner only. Reads a sandbox backup check that was already recorded. An archive, a restore, and a backup record stay off this read. The backup list stays a list. The backup, project, manifest, object count, content hash, and actor stay hidden. No file is uploaded and live storage stays off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read backup check</button>
+    </form>
     <form id="decide-form" class="panel" hidden>
       <h2>Decide approval run</h2>
       <p>Sandbox decision only. No file is uploaded. Live storage is off.</p>

@@ -16066,6 +16066,60 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       backup_id: backup.payload.backup_id
     }
   })).response.status, 404);
+  const storedVerifyCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM vault_archive_commands WHERE request_id=?'
+  ).bind('http-vault-verify-0001').first();
+  assert.equal(storedVerifyCommand.action, 'VERIFY_BACKUP');
+  assert.equal(JSON.parse(storedVerifyCommand.result_json).verification_state, 'VERIFIED');
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=missing-vault-verify-command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/verify', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups?request_id=http-vault-verify-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-verify-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-backup-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-archive-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-restore-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readVerifyCommand = await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0001', {token: ownerToken});
+  assert.equal(readVerifyCommand.response.status, 200);
+  assert.equal(readVerifyCommand.payload.found, true);
+  assert.equal(readVerifyCommand.payload.verification_state, 'VERIFIED');
+  assert.equal(readVerifyCommand.payload.file_uploaded, false);
+  assert.equal(readVerifyCommand.payload.live_storage, false);
+  assert.equal(readVerifyCommand.payload.emergency_dispatch, false);
+  assert.equal(readVerifyCommand.payload.identity_verified, false);
+  assert.equal(readVerifyCommand.payload.live_email_sent, false);
+  assert.equal(readVerifyCommand.payload.faith_inferred, false);
+  assert.equal(readVerifyCommand.payload.photo_attached, false);
+  assert.equal(readVerifyCommand.payload.payment_executed, false);
+  assert.equal(readVerifyCommand.payload.catalog_published, false);
+  assert.equal(readVerifyCommand.payload.mark_paid, false);
+  assert.equal(readVerifyCommand.payload.theology_decided, false);
+  assert.equal(readVerifyCommand.payload.backup_id, undefined);
+  assert.equal(readVerifyCommand.payload.project_id, undefined);
+  assert.equal(readVerifyCommand.payload.manifest_ref, undefined);
+  assert.equal(readVerifyCommand.payload.object_count, undefined);
+  assert.equal(readVerifyCommand.payload.content_hash, undefined);
+  assert.equal(readVerifyCommand.payload.actor, undefined);
+  assert.equal(readVerifyCommand.payload.authority_subject, undefined);
+  assert.equal(JSON.stringify(readVerifyCommand.payload).includes(backup.payload.backup_id), false);
+  assert.equal(JSON.stringify(readVerifyCommand.payload).includes(vault.payload.items[0].project_id), false);
+  assert.equal(JSON.stringify(readVerifyCommand.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readVerifyCommand.payload).includes('sandbox-manifest-0001'), false);
+  assert.equal(JSON.stringify(readVerifyCommand.payload).includes('RECORDED'), false);
+  const backupListAfterVerify = await call(env, '/api/app/vault/backups', {token: contributor.token});
+  assert.equal(backupListAfterVerify.response.status, 200);
+  assert.equal(backupListAfterVerify.payload.state, 'ready');
+  const backupCommandStillRecorded = await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0001', {token: ownerToken});
+  assert.equal(backupCommandStillRecorded.response.status, 200);
+  assert.equal(backupCommandStillRecorded.payload.verification_state, 'RECORDED');
   const vacantSearch = await call(
     env,
     `/api/app/vault/search?project_id=${vault.payload.items[0].project_id}&q=notes`,
@@ -16086,6 +16140,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(vaultIndexed.payload.file_uploaded, false);
   assert.equal(vaultIndexed.payload.live_storage, false);
   assert.equal('content_hash' in vaultIndexed.payload, false);
+  assert.equal((await call(env, '/api/app/vault/backups/verify?request_id=http-vault-index-0001', {token: ownerToken})).response.status, 404);
+  const verifyCommandAfterIndex = await call(env, '/api/app/vault/backups/verify?request_id=http-vault-verify-0001', {token: ownerToken});
+  assert.equal(verifyCommandAfterIndex.response.status, 200);
+  assert.equal(verifyCommandAfterIndex.payload.verification_state, 'VERIFIED');
+  assert.equal(verifyCommandAfterIndex.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(verifyCommandAfterIndex.payload).includes('http notes'), false);
+  assert.equal(JSON.stringify(verifyCommandAfterIndex.payload).includes('RECORDED'), false);
   const vaultSearchHit = await call(
     env,
     `/api/app/vault/search/hit?search_id=${vaultIndexed.payload.search_id}`,

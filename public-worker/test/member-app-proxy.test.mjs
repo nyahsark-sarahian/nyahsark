@@ -1685,6 +1685,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /\/api\/app\/vault\/approvals/);
   assert.match(vault, /\/api\/app\/vault\/approval/);
   assert.match(vault, /verify-form/);
+  assert.match(vault, /verify-command-read-form/);
   assert.match(vault, /Verify manifest/);
   assert.match(vault, /\/api\/app\/vault\/backups\/verify/);
   assert.match(vault, /decide-form/);
@@ -6147,6 +6148,18 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(vaultVerifyPost.status, 200);
+  const vaultVerifyCommand = await proxyPublicRequest(
+    request('/api/app/vault/backups/verify?request_id=http-vault-verify-0001'),
+    env
+  );
+  assert.equal(vaultVerifyCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/backups/verify');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vault-verify-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/backups/verify?request_id=http-vault-verify-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/backups/verify'), env)).status, 404);
+  const vaultBackupsAfterVerify = await proxyPublicRequest(request('/api/app/vault/backups'), env);
+  assert.equal(vaultBackupsAfterVerify.status, 200);
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/vault/approvals/decide?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

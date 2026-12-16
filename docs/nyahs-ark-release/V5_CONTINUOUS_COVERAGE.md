@@ -391,6 +391,7 @@
 | Office task command read | Office task command read | LOCAL_TESTED |
 | Program command read | Program command read | LOCAL_TESTED |
 | Enrollment command read | Enrollment command read | LOCAL_TESTED |
+| Module command read | Module command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

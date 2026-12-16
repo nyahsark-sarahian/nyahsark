@@ -360,6 +360,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Office task command read | `GET /api/app/clergy-office/tasks/command?request_id=` | LOCAL_TESTED |
 | Program command read | `GET /api/app/seminary-formation/programs/command?request_id=` | LOCAL_TESTED |
 | Enrollment command read | `GET /api/app/seminary-formation/enrollments/command?request_id=` | LOCAL_TESTED |
+| Module command read | `GET /api/app/seminary-formation/modules/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

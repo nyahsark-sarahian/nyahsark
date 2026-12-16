@@ -1504,6 +1504,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /\/api\/app\/seminary-formation\/programs/);
   assert.match(seminary, /program-command-read-form/);
   assert.match(seminary, /enrollment-command-read-form/);
+  assert.match(seminary, /module-command-read-form/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/program/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/enrollments/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/assignments/);
@@ -6188,6 +6189,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?enrollment_id=sfc-enr-enroll-00000000001');
   const seminaryModules = await proxyPublicRequest(request('/api/app/seminary-formation/modules'), env);
   assert.equal(seminaryModules.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/modules');
+  assert.equal(new URL(observed.url).search, '');
+  const seminaryModuleCommand = await proxyPublicRequest(request('/api/app/seminary-formation/modules/command?request_id=http-sfc-mod-000000001'), env);
+  assert.equal(seminaryModuleCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/modules/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sfc-mod-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/modules/command?request_id=http-sfc-mod-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/modules/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/modules?request_id=http-sfc-mod-000000001'), env)).status, 404);
+  const seminaryModulesStill = await proxyPublicRequest(request('/api/app/seminary-formation/modules'), env);
+  assert.equal(seminaryModulesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/modules');
+  assert.equal(new URL(observed.url).search, '');
   const seminaryModuleRow = await proxyPublicRequest(
     request('/api/app/seminary-formation/module?module_id=sfc-mod-module-00000000001'),
     env

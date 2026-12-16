@@ -102,6 +102,13 @@
       </label>
       <button class="button" type="submit">Publish module</button>
     </form>
+    <form id="module-command-read-form" class="panel">
+      <label>Module request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read published module</button>
+      <p class="form-note">The module, program, title, and readings stay hidden. The due time stays unset. This published module is not an active enrollment.</p>
+    </form>
     <section id="module-list" class="panel" data-state="empty">
       <h2>Modules</h2>
       <p id="module-list-copy" data-surface-copy>No study modules are listed.</p>

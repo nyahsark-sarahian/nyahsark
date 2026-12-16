@@ -349,6 +349,27 @@ document.getElementById('enroll-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('module-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const moduleRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/modules/command?request_id=${encodeURIComponent(moduleRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('module-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Module command read. The module, program, title, and readings stay hidden. The due time stays unset.'
+        : (payload?.error || 'The module command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('module-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

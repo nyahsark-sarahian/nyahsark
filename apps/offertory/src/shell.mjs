@@ -2843,6 +2843,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.donor_subject && listed?.donor_subject && listed.donor_subject !== created.donor_subject) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.content_hash && listed?.content_hash && listed.content_hash !== created.content_hash) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         memorials = Array.isArray(listed.items) ? listed.items : [];
         if (memorials.some((item) => (item?.dedication_visibility && item.dedication_visibility !== 'PRIVATE') || item?.dedication_consent_recorded === false)) {
           throw new Error('Offertory app refused a public memorial dedication.');
@@ -2862,6 +2865,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.donor_subject && listedMemorial?.donor_subject && listedMemorial.donor_subject !== created.donor_subject) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.content_hash && listedMemorial?.content_hash && listedMemorial.content_hash !== created.content_hash) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         selectedMemorial = rejectCharged(await client.getMemorial(created.memorial_id || created.intent_id));
@@ -2890,6 +2896,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.donor_subject && selectedMemorial?.donor_subject && selectedMemorial.donor_subject !== created.donor_subject) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.content_hash && selectedMemorial?.content_hash && selectedMemorial.content_hash !== created.content_hash) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'memorial';

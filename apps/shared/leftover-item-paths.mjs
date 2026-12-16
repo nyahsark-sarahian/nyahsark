@@ -38,6 +38,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/archive-rights/work',
   '/api/app/archive-verification/archives/command',
   '/api/app/archive-verification/classify',
+  '/api/app/archive-verification/classify/command',
   '/api/app/archive-verification/documents/command',
   '/api/app/archive-verification/inconsistency',
   '/api/app/archive-verification/inconsistencies/command',

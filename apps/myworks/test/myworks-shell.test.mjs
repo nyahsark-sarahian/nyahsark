@@ -4650,6 +4650,90 @@ test('MyWorks intention save refuses live email on the intention list', async ()
   assert.equal(reads, 0);
 });
 
+test('MyWorks intention save refuses a different intention text', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createIntention() {
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          intention_text: 'A different intention.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      },
+      async listIntentions() {
+        reads += 1;
+        return {items: [], dispatch: false, live_email: false, faith_scope: 'CATHOLIC'};
+      },
+      async getIntention() {
+        reads += 1;
+        return {intention_id: 'intention-aaaaaaaa', intention_text: 'For the parish.', dispatch: false, live_email: false, privacy_scope: 'PRIVATE', faith_scope: 'CATHOLIC', moderation_state: 'PRIVATE_ONLY', consent_recorded: true};
+      }
+    }
+  });
+  shell.setIntentionText('For the parish.');
+  const saved = shell.submitIntention();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks intention reload refuses a different intention text', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createIntention() {
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          intention_text: 'For the parish.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      },
+      async listIntentions() {
+        return {items: [], dispatch: false, live_email: false, faith_scope: 'CATHOLIC'};
+      },
+      async getIntention() {
+        reads += 1;
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          intention_text: 'A different intention.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      }
+    }
+  });
+  shell.setIntentionText('For the parish.');
+  const saved = shell.submitIntention();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks confirmed signup refuses a different opportunity', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

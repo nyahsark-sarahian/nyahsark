@@ -1199,12 +1199,18 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           intentionText: text
         }));
+        if (created.intention_text && created.intention_text !== text) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         intentionText = '';
         const payload = rejectIntentionClosed(await client.listIntentions());
         intentions = Array.isArray(payload.items) ? payload.items : [];
         intentions.forEach((item) => rejectIntentionClosed(item));
         selectedIntention = rejectIntentionClosed(await client.getIntention(created.intention_id));
         if (created.intention_id && selectedIntention?.intention_id && selectedIntention.intention_id !== created.intention_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedIntention?.intention_text && selectedIntention.intention_text !== text) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'intention';

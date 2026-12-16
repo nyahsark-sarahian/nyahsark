@@ -77,6 +77,23 @@ function rejectIntentList(listed) {
   return listed;
 }
 
+function rejectNamedIntent(row, expected = {}) {
+  rejectCharged(row);
+  if (row?.status && row.status !== 'INTENT_RECORDED') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.visibility && row.visibility !== 'NAMED') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (expected.display && row?.display_status && row.display_status !== expected.display) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
 function rejectParishWrite(row) {
   if (row?.grants_staff_access || row?.canonical_registration || row?.charged || row?.live_email) {
     throw new Error('Offertory app refused a canonical registration claim.');
@@ -1546,14 +1563,16 @@ export function createOffertoryShell({client, session} = {}) {
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
         route = 'intent';
-        const created = rejectCharged(await client.createNamedIntent({
+        const created = rejectNamedIntent(await client.createNamedIntent({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents
         }));
         const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
-        selectedIntent = rejectCharged(await client.getIntent(created.intent_id));
+        const matched = intents.find((item) => item?.intent_id === created.intent_id);
+        if (matched) rejectNamedIntent(matched, {display: 'PENDING'});
+        selectedIntent = rejectNamedIntent(await client.getIntent(created.intent_id), {display: 'PENDING'});
         route = 'intent';
         phase = 'success';
         status = selectedIntent.display_status

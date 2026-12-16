@@ -3145,6 +3145,96 @@ test('Offertory canceled event refuses live email on the post list', async () =>
   assert.match(done.error, /charged or emailed/i);
 });
 
+test('Offertory named intent refuses a settled gift', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createNamedIntent() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'SETTLED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          payment_attempted: false
+        };
+      },
+      async listIntents() {
+        reads += 1;
+        return {items: []};
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', status: 'INTENT_RECORDED', visibility: 'NAMED', display_status: 'PENDING', charged: false};
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitNamedIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory named intent reload refuses a failed label', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createNamedIntent() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          payment_attempted: false
+        };
+      },
+      async listIntents() {
+        return {
+          items: [{
+            intent_id: 'intent-aaaaaaaa',
+            status: 'INTENT_RECORDED',
+            visibility: 'NAMED',
+            display_status: 'PENDING',
+            faith_scope: 'CATHOLIC',
+            charged: false
+          }]
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'FAILED',
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          payment_attempted: false
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitNamedIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory pastoral save refuses a request that is not still submitted', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

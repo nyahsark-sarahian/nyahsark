@@ -77,5 +77,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0118 map | Catholic size and material labels | persona HTTP 1/1 |
 | 0115 map | Catholic catalog boundary checks | persona HTTP 1/1 |
 | 0148 map | Catholic cart retention marks | persona HTTP 1/1 |
+| 0116 map | Catholic cart switch checks | persona HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

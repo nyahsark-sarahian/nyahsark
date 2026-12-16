@@ -711,5 +711,52 @@ document.getElementById('retention-form')?.addEventListener('submit', async (eve
   }
 });
 
+async function loadSwitchChecks() {
+  const panel = document.getElementById('switch-check-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading cart switch checks…');
+  const listed = await authorizedJson('/api/app/cart/switch/checks');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Switch checks could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.length} switch check${listed.payload.items.length === 1 ? '' : 's'}. The other cart stays. No goods were created.`
+      : 'No switch check is recorded. The other cart stays. No goods are created.'
+  );
+}
+
+document.getElementById('switch-check-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = event.currentTarget.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/cart/switch/checks', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('cart-switch-check'),
+        from_storefront_key: 'CATHOLIC_CHRISTIAN',
+        to_storefront_key: 'HEBREW_JEWISH'
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('switch-check-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'The other cart stays. No goods were created and no payment was taken.'
+        : (result?.error || 'Switch check could not be recorded.')
+    );
+    if (response.ok) await loadSwitchChecks();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 loadCart();
 if (document.getElementById('retention-list')) void loadRetention();
+if (document.getElementById('switch-check-list')) void loadSwitchChecks();

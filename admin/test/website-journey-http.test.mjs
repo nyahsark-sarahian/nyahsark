@@ -958,6 +958,62 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(retentionDetail.response.status, 200);
   assert.equal(retentionDetail.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
   assert.equal((await call(env, '/api/app/cart/retention', {token: maker.token})).response.status, 403);
+  const emptySwitch = await call(env, '/api/app/cart/switch/checks', {token: buyer.token});
+  assert.equal(emptySwitch.response.status, 200);
+  assert.equal(emptySwitch.payload.state, 'empty');
+  assert.equal(emptySwitch.payload.goods_invented, false);
+  assert.equal(emptySwitch.payload.merge_performed, false);
+  assert.equal((await call(env, '/api/app/cart/switch/checks?foo=1', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/switch/checks', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-switch-buyer',
+      from_storefront_key: 'CATHOLIC_CHRISTIAN',
+      to_storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/switch/checks', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-switch-merge',
+      from_storefront_key: 'CATHOLIC_CHRISTIAN',
+      to_storefront_key: 'HEBREW_JEWISH',
+      merge_requested: true
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/cart/switch/checks', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-switch-pay',
+      from_storefront_key: 'CATHOLIC_CHRISTIAN',
+      to_storefront_key: 'HEBREW_JEWISH',
+      payment_executed: true
+    }
+  })).response.status, 400);
+  const savedSwitch = await call(env, '/api/app/cart/switch/checks', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-switch-0001',
+      from_storefront_key: 'CATHOLIC_CHRISTIAN',
+      to_storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(savedSwitch.response.status, 201);
+  assert.equal(savedSwitch.payload.other_cart_preserved, true);
+  assert.equal(savedSwitch.payload.merge_performed, false);
+  assert.equal(savedSwitch.payload.discard_performed, false);
+  assert.equal(savedSwitch.payload.hebrew_inventory, false);
+  assert.equal(savedSwitch.payload.goods_invented, false);
+  assert.equal(savedSwitch.payload.payment_executed, false);
+  const listedSwitch = await call(env, '/api/app/cart/switch/checks', {token: buyer.token});
+  assert.equal(listedSwitch.payload.state, 'ready');
+  assert.equal(listedSwitch.payload.items[0].from_storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(listedSwitch.payload.items[0].to_storefront_key, 'HEBREW_JEWISH');
+  assert.equal((await call(env, '/api/app/cart/switch/checks', {token: maker.token})).response.status, 403);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

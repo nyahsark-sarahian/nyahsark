@@ -451,6 +451,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /retention-list/);
   assert.match(cart, /\/api\/app\/cart\/retention/);
   assert.match(cart, /The other cart stays/);
+  assert.match(cart, /switch-check-list/);
+  assert.match(cart, /\/api\/app\/cart\/switch\/checks/);
+  assert.match(cart, /No goods were created/);
   assert.match(family, /\/app\/family/);
   assert.match(family, /id="family-picker"/);
   assert.match(family, /\/api\/app\/family\/people/);
@@ -2027,6 +2030,15 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(retentionPost.status, 200);
+  const switchChecks = await proxyPublicRequest(request('/api/app/cart/switch/checks', {headers}), env);
+  assert.equal(switchChecks.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/switch/checks?foo=1', {headers}), env)).status, 404);
+  const switchPost = await proxyPublicRequest(request('/api/app/cart/switch/checks', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(switchPost.status, 200);
   const privacyGet = await proxyPublicRequest(request('/api/app/privacy/preferences'), env);
   assert.equal(privacyGet.status, 200);
   const privacyAccess = await proxyPublicRequest(request('/api/app/privacy/accessibility'), env);

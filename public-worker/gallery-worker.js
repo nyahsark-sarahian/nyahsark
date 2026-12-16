@@ -503,6 +503,7 @@ function publicRoute(pathname, method) {
       '/api/app/cart/controls/reconcile': ['POST'],
       '/api/app/cart/retention': ['GET', 'POST'],
       '/api/app/cart/retention/run': ['GET'],
+      '/api/app/cart/switch/checks': ['GET', 'POST'],
       '/api/app/privacy/preferences': ['GET', 'POST'],
       '/api/app/privacy/preferences/revoke': ['POST'],
       '/api/app/privacy/accessibility': ['GET'],
@@ -1197,6 +1198,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/cart/controls/recovery'
           || pathname === '/api/app/cart/controls/reconcile'
           || pathname === '/api/app/cart/retention'
+          || pathname === '/api/app/cart/switch/checks'
           || pathname === '/api/app/privacy/preferences'
           || pathname === '/api/app/privacy/preferences/revoke'
           || pathname === '/api/app/ops-health/snapshots'
@@ -2149,7 +2151,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?order_ref=${encodeURIComponent(orderRef)}`
       : null;
   }
-  if (url.pathname === '/api/app/cart/retention') {
+  if (url.pathname === '/api/app/cart/switch/checks' || url.pathname === '/api/app/cart/retention') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/cart/retention/run') {

@@ -217,6 +217,30 @@ export async function buildCheckoutContext(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listCartSwitchAssertions(database) {
+  if (!database?.prepare) throw new HttpError(503, 'Cart switch assertion is temporarily unavailable');
+  const rows = await database.prepare(
+    `SELECT id,result_json,created_at
+     FROM commerce_checkout_context_commands
+     WHERE action='ASSERT_CART_SWITCH'
+     ORDER BY created_at DESC, id`
+  ).all();
+  return {
+    items: (rows?.results || []).map((row) => {
+      const stored = JSON.parse(row.result_json);
+      return {
+        command_id: row.id,
+        from_storefront_key: stored.from_storefront_key,
+        to_storefront_key: stored.to_storefront_key,
+        other_cart_preserved: true,
+        merge_performed: false,
+        discard_performed: false,
+        created_at: Number(row.created_at)
+      };
+    })
+  };
+}
+
 export async function assertCartSwitchPreservation(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Cart switch assertion is temporarily unavailable');
   requireOwner(actor);

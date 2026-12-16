@@ -855,7 +855,9 @@ import {
   listMemberModuleBoundaries,
   expireMemberCartRetention,
   getMemberCartRetention,
-  listMemberCartRetention
+  listMemberCartRetention,
+  listMemberCartSwitchChecks,
+  recordMemberCartSwitchCheck
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -972,6 +974,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/lines/remove',
   '/api/app/cart/quote',
   '/api/app/cart/switch',
+  '/api/app/cart/switch/checks',
   '/api/app/cart/controls',
   '/api/app/cart/controls/item',
   '/api/app/cart/controls/reserve',
@@ -3940,6 +3943,28 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/cart/switch') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberCartSwitchPolicy(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/switch/checks') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCartSwitchChecks(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/switch/checks') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    const result = await recordMemberCartSwitchCheck(env.DB, principal, {
+      requestId: body.request_id,
+      fromStorefrontKey: body.from_storefront_key,
+      toStorefrontKey: body.to_storefront_key,
+      mergeRequested: body.merge_requested,
+      discardOtherCart: body.discard_other_cart,
+      paymentExecuted: body.payment_executed
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }

@@ -486,6 +486,10 @@ import {
   getCartRetentionRun,
   listCartRetentionRuns
 } from './storefront-cart-retention-service.js';
+import {
+  assertCartSwitchPreservation,
+  listCartSwitchAssertions
+} from './storefront-checkout-context-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -3207,6 +3211,59 @@ export async function getMemberFamilyPost(database, principal, postId) {
     };
   }
   fail(404, 'Post not found');
+}
+
+function switchCheckPayload(row) {
+  return {
+    command_id: row.command_id || null,
+    from_storefront_key: row.from_storefront_key,
+    to_storefront_key: row.to_storefront_key,
+    other_cart_preserved: true,
+    merge_performed: false,
+    discard_performed: false,
+    hebrew_inventory: false,
+    goods_invented: false,
+    payment_executed: false
+  };
+}
+
+export async function listMemberCartSwitchChecks(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  const listed = await listCartSwitchAssertions(database);
+  const items = (listed.items || []).map(switchCheckPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    other_cart_preserved: true,
+    merge_performed: false,
+    discard_performed: false,
+    hebrew_inventory: false,
+    goods_invented: false,
+    payment_executed: false,
+    items
+  };
+}
+
+export async function recordMemberCartSwitchCheck(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  if (input?.mergeRequested === true || input?.merge_requested === true) {
+    fail(409, 'Cart merge across storefronts is not allowed');
+  }
+  if (input?.discardOtherCart === true || input?.discard_other_cart === true) {
+    fail(409, 'Discarding the other storefront cart is not allowed');
+  }
+  if (input?.paymentExecuted === true || input?.payment_executed === true) {
+    fail(400, 'A cart switch check does not take payment');
+  }
+  const saved = await assertCartSwitchPreservation(database, {
+    requestId: requestId(input?.requestId),
+    fromStorefrontKey: input?.fromStorefrontKey || input?.from_storefront_key,
+    toStorefrontKey: input?.toStorefrontKey || input?.to_storefront_key,
+    mergeRequested: false,
+    discardOtherCart: false
+  }, memberActor(principal));
+  return {...switchCheckPayload(saved), idempotent: saved.idempotent};
 }
 
 export async function getMemberCartSwitchPolicy(database, principal) {

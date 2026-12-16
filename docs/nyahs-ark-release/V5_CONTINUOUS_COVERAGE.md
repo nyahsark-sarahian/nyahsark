@@ -50,6 +50,7 @@
 | 0118 map | Catholic size and material labels | LOCAL_TESTED |
 | 0115 map | Catholic catalog boundary checks | LOCAL_TESTED |
 | 0148 map | Catholic cart retention marks | LOCAL_TESTED |
+| 0116 map | Catholic cart switch checks | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

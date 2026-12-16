@@ -109,6 +109,13 @@
       </label>
       <button class="button" type="submit">Record plan</button>
     </form>
+    <form id="plan-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded plan</button>
+      <p class="form-note">The plan and reason stay hidden. Software does not approve or deny. Diagnosis is not captured. Faith is not inferred.</p>
+    </form>
     <section id="plan-list" class="panel" data-state="empty">
       <h2>Plans</h2>
       <p id="plan-list-copy" data-surface-copy>No accommodation plans are listed.</p>

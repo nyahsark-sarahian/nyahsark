@@ -4031,6 +4031,62 @@ test('Offertory post reload refuses a subscription that stayed on', async () => 
   assert.match(done.error, /charged or emailed/i);
 });
 
+test('Offertory cancel refuses a different post', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async cancelPost() {
+        return {post_id: 'post-other', post_type: 'EVENT', canceled: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', canceled: true, live_email: false, charged: false};
+      },
+      async getPosts() {
+        reads += 1;
+        return {items: [], live_email: false, charged: false};
+      }
+    }
+  });
+  const canceled = shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await canceled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory cancel reload refuses a different post', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async cancelPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', canceled: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-other', post_type: 'EVENT', canceled: true, live_email: false, charged: false};
+      },
+      async getPosts() {
+        reads += 1;
+        return {items: [], live_email: false, charged: false};
+      }
+    }
+  });
+  const canceled = shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await canceled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory cancel refuses an announcement labeled canceled', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

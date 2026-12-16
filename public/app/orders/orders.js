@@ -1432,6 +1432,32 @@ document.getElementById('staff-fulfillment-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('staff-export-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/staff/export', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('staff-export'),
+        staff_role: 'OWNER'
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Export recorded for ${result.item_count} Catholic orders. No file was emailed and no price is shown.`
+        : (result?.error || 'Export could not be recorded.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 if (document.getElementById('support-queue')) void loadSupportQueue();
 document.getElementById('shipment-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();

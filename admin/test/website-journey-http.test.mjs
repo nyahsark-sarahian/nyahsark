@@ -1604,6 +1604,40 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(staffAudit.response.status, 200);
   assert.equal(staffAudit.payload.items.some((item) => item.to_fulfillment === 'SHIPPED'), true);
   assert.equal((await call(env, '/api/app/orders/staff?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-export-buyer', staff_role: 'OWNER'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-export-mail', staff_role: 'OWNER', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-export-hebr', staff_role: 'OWNER', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  const exported = await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-export-0001', staff_role: 'OWNER'}
+  });
+  assert.equal(exported.response.status, 201);
+  assert.equal(exported.payload.live_email_sent, false);
+  assert.equal(exported.payload.live_refund_executed, false);
+  assert.equal(exported.payload.hebrew_orders_invented, false);
+  assert.equal(exported.payload.items.some((item) => item.order_reference === 'HTTP-ORDER-0001' && item.fulfillment_state === 'SHIPPED'), true);
+  assert.equal(JSON.stringify(exported.payload).includes('total_cents'), false);
+  assert.equal(JSON.stringify(exported.payload).includes('USD'), false);
+  const exportReplay = await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-export-0001', staff_role: 'OWNER'}
+  });
+  assert.equal(exportReplay.response.status, 200);
+  assert.equal(exportReplay.payload.idempotent, true);
   const trackingNumber = 'USPS1A2B3C4D';
   assert.equal((await call(env, '/api/app/orders/shipments', {
     method: 'POST',

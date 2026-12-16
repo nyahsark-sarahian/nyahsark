@@ -63,6 +63,7 @@
 | support cases | Catholic support resolution | LOCAL_TESTED |
 | staff orders | Catholic fulfillment status | LOCAL_TESTED |
 | order shipments | Catholic recorded shipment | LOCAL_TESTED |
+| staff orders | Catholic staff export mark | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

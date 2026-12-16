@@ -3407,6 +3407,69 @@ test('Offertory pastoral save refuses a non-human route on the write', async () 
   assert.equal(reads, 0);
 });
 
+test('Offertory support save refuses a case that is already closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return {case_id: 'support-aaaaaaaa', state: 'CLOSED', charged: false, live_email: false, card_on_file: false, automated_resolution: false, human_handling: true};
+      },
+      async listSupport() {
+        reads += 1;
+        return {items: [], charged: false, live_email: false, card_on_file: false, human_handling: true};
+      },
+      async getSupport() {
+        reads += 1;
+        return {case_id: 'support-aaaaaaaa', state: 'OPEN', charged: false, live_email: false, automated_resolution: false, human_handling: true};
+      }
+    }
+  });
+  shell.setSupportNotes('Need a receipt copy.');
+  const saved = shell.submitSupport();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory support reload refuses a case that is already closed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return {case_id: 'support-aaaaaaaa', state: 'OPEN', charged: false, live_email: false, card_on_file: false, automated_resolution: false, human_handling: true};
+      },
+      async listSupport() {
+        return {
+          charged: false,
+          live_email: false,
+          card_on_file: false,
+          human_handling: true,
+          items: [{case_id: 'support-aaaaaaaa', state: 'OPEN', charged: false, live_email: false, automated_resolution: false, human_handling: true}]
+        };
+      },
+      async getSupport() {
+        reads += 1;
+        return {case_id: 'support-aaaaaaaa', state: 'CLOSED', charged: false, live_email: false, automated_resolution: false, human_handling: true};
+      }
+    }
+  });
+  shell.setSupportNotes('Need a receipt copy.');
+  const saved = shell.submitSupport();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory support save refuses an automated resolution on the case list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

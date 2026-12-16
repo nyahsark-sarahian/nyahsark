@@ -697,6 +697,55 @@ document.getElementById('review-escalation-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('assessment-review-list-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const revisionId = form.elements.namedItem('revision_id').value;
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/assessments?revision_id=${encodeURIComponent(revisionId)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('assessment-review-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Assessment opened. The listing stays unpublished and no payment was taken.'
+        : (result?.error || 'The assessment could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('assessment-review-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/assessments/review', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('assessment-review'),
+        assessment_id: form.elements.namedItem('assessment_id').value,
+        decision: 'request_information',
+        note: form.elements.namedItem('note').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('assessment-review-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Information requested. The listing stays unpublished and no payment was taken.'
+        : (result?.error || 'The information request could not be recorded.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

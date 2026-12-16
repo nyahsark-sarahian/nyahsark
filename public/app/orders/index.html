@@ -237,6 +237,29 @@
       </label>
       <button class="button" type="submit">Record consultation</button>
     </form>
+    <section id="assessment-review-list" class="panel" data-state="empty">
+      <h2>Listing assessment</h2>
+      <p id="assessment-review-copy" data-surface-copy>No assessment is open. This does not approve or publish a listing.</p>
+    </section>
+    <form id="assessment-review-list-form" class="panel">
+      <h2>Open a listing assessment</h2>
+      <p>Owner only. Reads one Catholic listing assessment. Approval and publication stay off.</p>
+      <label>Revision
+        <input name="revision_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Open assessment</button>
+    </form>
+    <form id="assessment-review-form" class="panel">
+      <h2>Ask for listing information</h2>
+      <p>Owner only. Records that more information is needed. This does not approve the listing, publish it, or take payment.</p>
+      <label>Assessment
+        <input name="assessment_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Note
+        <textarea name="note" required minlength="8" maxlength="4000"></textarea>
+      </label>
+      <button class="button" type="submit">Ask for information</button>
+    </form>
     <form id="engraving-profile-form" class="panel">
       <h2>Save an engraving limit</h2>
       <p>Owner only. No payment and no photo.</p>

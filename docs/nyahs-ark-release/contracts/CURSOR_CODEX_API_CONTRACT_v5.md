@@ -97,6 +97,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Family reunion expense ledger | `GET /api/app/family/reunions/expenses/ledger` | LOCAL_TESTED |
 | Catholic engraving text validation | `POST /api/app/orders/engraving/validate` | LOCAL_TESTED |
 | Catholic listing consultation | `GET /api/app/orders/review-escalations`, `POST /api/app/orders/review-escalations` | LOCAL_TESTED |
+| Catholic listing information request | `GET /api/app/orders/assessments`, `POST /api/app/orders/assessments/review` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

@@ -915,6 +915,156 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(escalationList.payload.items[0].stage, 'seller_clarification');
   assert.equal(escalationList.payload.catalog_published, false);
   assert.equal(JSON.stringify(escalationList.payload).includes(escalationNote), false);
+  const openAssessment = await call(env, '/api/app/orders/assessments?revision_id=http-rev-escal1', {token: ownerToken});
+  assert.equal(openAssessment.response.status, 200);
+  assert.equal(openAssessment.payload.decision, 'review');
+  assert.equal(openAssessment.payload.effective_decision, 'review');
+  assert.equal(openAssessment.payload.catalog_published, false);
+  assert.equal((await call(env, '/api/app/orders/assessments?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/assessments', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/assessments?revision_id=short', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/assessments?revision_id=http-rev-missing1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/assessments?revision_id=http-rev-escal1&storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
+  const reviewNote = 'Need the listing facts before any decision.';
+  assert.equal((await call(env, '/api/app/orders/assessments/review?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-assess-review-q',
+      assessment_id: 'http-assess-escal1',
+      decision: 'request_information',
+      note: reviewNote
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-assess-review-b',
+      assessment_id: 'http-assess-escal1',
+      decision: 'request_information',
+      note: reviewNote
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'short',
+      assessment_id: 'http-assess-escal1',
+      decision: 'request_information',
+      note: reviewNote
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-assess-review-miss',
+      assessment_id: 'http-assess-missing1',
+      decision: 'request_information',
+      note: reviewNote
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-assess-review-hebr',
+      assessment_id: 'http-assess-escal1',
+      decision: 'request_information',
+      note: reviewNote,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-assess-review-pay',
+      assessment_id: 'http-assess-escal1',
+      decision: 'request_information',
+      note: reviewNote,
+      payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-assess-review-mail',
+      assessment_id: 'http-assess-escal1',
+      decision: 'request_information',
+      note: reviewNote,
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-assess-review-photo',
+      assessment_id: 'http-assess-escal1',
+      decision: 'request_information',
+      note: reviewNote,
+      photo: 'listing.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-assess-review-ok',
+      assessment_id: 'http-assess-escal1',
+      decision: 'approve',
+      note: reviewNote
+    }
+  })).response.status, 409);
+  const recordedReview = await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-assess-review-1',
+      assessment_id: 'http-assess-escal1',
+      decision: 'request_information',
+      note: reviewNote
+    }
+  });
+  assert.equal(recordedReview.response.status, 201);
+  assert.equal(recordedReview.payload.effective_decision, 'request_information');
+  assert.equal(recordedReview.payload.decision, 'review');
+  assert.equal(recordedReview.payload.catalog_published, false);
+  assert.equal(recordedReview.payload.faith_inferred, false);
+  assert.equal('note' in recordedReview.payload, false);
+  assert.equal(JSON.stringify(recordedReview.payload).includes(reviewNote), false);
+  assert.equal(JSON.stringify(recordedReview.payload).includes('disclosure_hash'), false);
+  const replayedReview = await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-assess-review-1',
+      assessment_id: 'http-assess-escal1',
+      decision: 'request_information',
+      note: reviewNote
+    }
+  });
+  assert.equal(replayedReview.response.status, 200);
+  assert.equal(replayedReview.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-assess-review-1',
+      assessment_id: 'http-assess-escal1',
+      decision: 'request_information',
+      note: 'A different note would change the request.'
+    }
+  })).response.status, 409);
+  const reviewedAssessment = await call(env, '/api/app/orders/assessments?revision_id=http-rev-escal1', {token: ownerToken});
+  assert.equal(reviewedAssessment.response.status, 200);
+  assert.equal(reviewedAssessment.payload.effective_decision, 'request_information');
+  assert.equal(reviewedAssessment.payload.catalog_published, false);
+  assert.equal(JSON.stringify(reviewedAssessment.payload).includes(reviewNote), false);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

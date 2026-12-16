@@ -7,6 +7,7 @@ import {listFamilyArchiveRecords} from './family-archive-service.js';
 import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
 import {validateEngravingText} from './storefront-engraving-constraint-service.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
+import {getAssessment, saveHumanReview} from './compliance.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1145,6 +1146,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/engraving/preview',
   '/api/app/orders/engraving/validate',
   '/api/app/orders/review-escalations',
+  '/api/app/orders/assessments',
+  '/api/app/orders/assessments/review',
   '/api/app/orders/apparel',
   '/api/app/orders/apparel/option',
   '/api/app/orders/apparel/check',
@@ -1848,6 +1851,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/shipments',
   '/api/app/orders/engraving/profile',
   '/api/app/orders/review-escalations',
+  '/api/app/orders/assessments',
   '/api/app/orders/apparel/option',
   '/api/app/orders/lead-time',
   '/api/app/orders/product-kind',
@@ -2144,6 +2148,7 @@ const SEARCH_PATHS = new Set([
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/orders/review-escalations',
+  '/api/app/orders/assessments',
   '/api/app/artisan/earnings/ledger',
   '/api/app/artisan/submissions/queue',
   '/api/app/family/archive/by-type',
@@ -4300,6 +4305,105 @@ async function dispatchMember(request, env, url) {
       `INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json)
        VALUES(?,?,'member_review_escalation_command',?)`
     ).bind(artwork.artwork_id, principal.subject, JSON.stringify({
+      request_id: body.request_id,
+      request_hash: requestHash,
+      projection
+    })).run();
+    return publicJson(projection, 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/assessments') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['revision_id', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    const revisionId = url.searchParams.get('revision_id');
+    if (!revisionId) throw new HttpError(400, 'Revision is required');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(revisionId)) throw new HttpError(400, 'Revision is invalid');
+    const row = await getAssessment(env.DB, revisionId);
+    if (!row) throw new HttpError(404, 'Assessment not found');
+    return publicJson({
+      assessment_id: row.id,
+      revision_id: row.revision_id,
+      decision: row.decision,
+      effective_decision: row.effective_decision,
+      source: row.source,
+      state: 'ready',
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/assessments/review') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Assessment review body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'assessment_id', 'decision', 'note',
+      'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Assessment review field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    if (body.decision === 'approve') throw new HttpError(409, 'Approval stays off this route');
+    if (body.decision !== 'request_information') throw new HttpError(400, 'Review decision is invalid');
+    const reviewId = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+    if (typeof body.request_id !== 'string' || !reviewId.test(body.request_id)) throw new HttpError(400, 'Request is invalid');
+    if (typeof body.assessment_id !== 'string' || !reviewId.test(body.assessment_id)) throw new HttpError(400, 'Assessment is invalid');
+    const requestHash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({
+      request_id: body.request_id,
+      assessment_id: body.assessment_id,
+      decision: body.decision,
+      note: body.note,
+      actor: principal.subject
+    }))))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const prior = await env.DB.prepare(
+      `SELECT details_json FROM catalog_audit_events
+       WHERE action='member_assessment_review_command' AND json_extract(details_json,'$.request_id')=?
+       ORDER BY id DESC LIMIT 1`
+    ).bind(body.request_id).first();
+    if (prior?.details_json) {
+      const saved = JSON.parse(prior.details_json);
+      if (saved.request_hash !== requestHash) throw new HttpError(409, 'Assessment review retry conflicts with the original request');
+      return publicJson({...saved.projection, idempotent: true}, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
+    const result = await saveHumanReview(env.DB, {
+      assessment_id: body.assessment_id,
+      decision: body.decision,
+      note: body.note
+    }, principal.subject);
+    const projection = {
+      assessment_id: result.id,
+      revision_id: result.revision_id,
+      decision: result.decision,
+      effective_decision: result.effective_decision,
+      source: result.source,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      idempotent: false
+    };
+    await env.DB.prepare(
+      `INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json)
+       VALUES(?,?,'member_assessment_review_command',?)`
+    ).bind(result.artwork_id, principal.subject, JSON.stringify({
       request_id: body.request_id,
       request_hash: requestHash,
       projection

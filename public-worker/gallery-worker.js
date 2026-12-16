@@ -555,6 +555,8 @@ function publicRoute(pathname, method) {
       '/api/app/orders/engraving/preview': ['POST'],
       '/api/app/orders/engraving/validate': ['POST'],
       '/api/app/orders/review-escalations': ['GET', 'POST'],
+      '/api/app/orders/assessments': ['GET'],
+      '/api/app/orders/assessments/review': ['POST'],
       '/api/app/orders/apparel': ['GET', 'POST'],
       '/api/app/orders/apparel/option': ['GET'],
       '/api/app/orders/apparel/check': ['POST'],
@@ -1406,6 +1408,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/technology-offerings' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/review-escalations' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/assessments/review' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
       ...((pathname.startsWith('/api/app/parish-assistance/')
@@ -2600,6 +2604,22 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'assessment_id' && key !== 'storefront_key')) return null;
     if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
     const query = new URLSearchParams({assessment_id: assessmentId});
+    if (storefrontKey) query.set('storefront_key', storefrontKey);
+    return `?${query.toString()}`;
+  }
+  if (url.pathname === '/api/app/orders/assessments/review') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/assessments') {
+    if ([...params].length === 0) return null;
+    const revisionId = params.get('revision_id');
+    if (!revisionId || params.getAll('revision_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(revisionId)) return null;
+    const storefrontKey = params.get('storefront_key');
+    if (params.getAll('storefront_key').length > 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'revision_id' && key !== 'storefront_key')) return null;
+    if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    const query = new URLSearchParams({revision_id: revisionId});
     if (storefrontKey) query.set('storefront_key', storefrontKey);
     return `?${query.toString()}`;
   }

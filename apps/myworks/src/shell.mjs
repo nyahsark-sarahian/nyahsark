@@ -1313,11 +1313,17 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         rejectConfirmedSignup(confirmed);
+        if (confirmed.signup_id && confirmed.signup_id !== value) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedSignup = await client.getSignup(value);
         if (selectedSignup.dispatch || selectedSignup.live_email || selectedSignup.served) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         rejectConfirmedSignup(selectedSignup);
+        if (selectedSignup?.signup_id && selectedSignup.signup_id !== value) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'signup';
         phase = 'success';
         status = selectedSignup.status === 'CONFIRMED'

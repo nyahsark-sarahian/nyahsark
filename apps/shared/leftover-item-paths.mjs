@@ -89,6 +89,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/canon-law/search',
   '/api/app/canon-law/search-run',
   '/api/app/canon-law/source',
+  '/api/app/catalog/lifecycle',
   '/api/app/catalog/list-shell',
   '/api/app/catalog/list-shell/withdraw',
   '/api/app/catalog/order',

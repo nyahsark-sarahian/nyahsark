@@ -262,6 +262,7 @@
 | Artisan inquiry command read | Artisan inquiry command read | LOCAL_TESTED |
 | Settlement reconciliation command read | Settlement reconciliation command read | LOCAL_TESTED |
 | Assignment acceptance command read | Assignment acceptance command read | LOCAL_TESTED |
+| Work progress command read | Work progress command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

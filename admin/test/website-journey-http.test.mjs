@@ -12200,6 +12200,87 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(workProgressDetail.response.status, 200);
   assert.equal(workProgressDetail.payload.progress_percent, 40);
+  assert.equal(workProgressDetail.payload.note_summary, 'Completed the first region.');
+  sqlite.prepare(`INSERT INTO artisan_video_progress_commands(
+    id,request_id,request_hash,action,result_json
+  ) VALUES(?,?,?,?,?)`).run(
+    'artisan-vpc-publish-probe',
+    'http-artisan-vid-pub-0001',
+    'b'.repeat(64),
+    'PUBLISH_VIDEO',
+    JSON.stringify({status: 'PUBLISHED', video_id: 'artisan-vid-probe-0001'})
+  );
+  sqlite.prepare(`INSERT INTO artisan_video_progress_commands(
+    id,request_id,request_hash,action,result_json
+  ) VALUES(?,?,?,?,?)`).run(
+    'artisan-vpc-grant-probe',
+    'http-artisan-vid-grant-01',
+    'c'.repeat(64),
+    'GRANT_VIDEO_ACCESS',
+    JSON.stringify({status: 'GRANTED', grant_id: 'artisan-grant-probe-0001'})
+  );
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-prg-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-prg-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-prg-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-prg-rank', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-prg-other', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-vid-pub-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-vid-grant-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-acc-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-prg-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-prg-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-prg-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const storedProgress = JSON.parse(sqlite.prepare(
+    `SELECT result_json FROM artisan_video_progress_commands WHERE request_id=?`
+  ).get('http-artisan-prg-0001').result_json);
+  const readProgress = await call(env, '/api/app/artisan/progress?request_id=http-artisan-prg-0001', {token: ownerToken});
+  assert.equal(readProgress.response.status, 200);
+  assert.equal(readProgress.payload.found, true);
+  assert.equal(readProgress.payload.status, 'IN_PROGRESS');
+  assert.equal(readProgress.payload.public_ranking, false);
+  assert.equal(readProgress.payload.file_uploaded, false);
+  assert.equal(readProgress.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readProgress.payload.live_email_sent, false);
+  assert.equal(readProgress.payload.faith_inferred, false);
+  assert.equal(readProgress.payload.photo_attached, false);
+  assert.equal(readProgress.payload.payment_executed, false);
+  assert.equal(readProgress.payload.catalog_published, false);
+  assert.equal(readProgress.payload.mark_paid, false);
+  assert.equal(readProgress.payload.theology_decided, false);
+  assert.equal('progress_id' in readProgress.payload, false);
+  assert.equal('assignment_id' in readProgress.payload, false);
+  assert.equal('participant_subject' in readProgress.payload, false);
+  assert.equal('note_summary' in readProgress.payload, false);
+  assert.equal('progress_percent' in readProgress.payload, false);
+  assert.equal(JSON.stringify(readProgress.payload).includes(storedProgress.progress_id), false);
+  assert.equal(JSON.stringify(readProgress.payload).includes(storedProgress.assignment_id), false);
+  assert.equal(JSON.stringify(readProgress.payload).includes(storedProgress.participant_subject), false);
+  assert.equal(JSON.stringify(readProgress.payload).includes('Completed the first region'), false);
+  assert.equal(JSON.stringify(readProgress.payload).includes('artisan-vid-probe-0001'), false);
+  assert.equal(JSON.stringify(readProgress.payload).includes('"PUBLISHED"'), false);
+  assert.equal((await call(env, '/api/app/artisan/progress?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-prg-query',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      progress_percent: 40,
+      note_summary: 'Completed the first region.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/progress?request_id=http-artisan-prg-query', {token: ownerToken})).response.status, 404);
+  const progressStill = await call(env, '/api/app/artisan/progress', {token: maker.token});
+  assert.equal(progressStill.response.status, 200);
+  assert.equal(progressStill.payload.public_ranking, false);
+  assert.equal(progressStill.payload.items[0].progress_id, recordedWorkProgress.payload.progress_id);
+  const progressDetailStill = await call(
+    env,
+    `/api/app/artisan/progress/item?progress_id=${recordedWorkProgress.payload.progress_id}`,
+    {token: maker.token}
+  );
+  assert.equal(progressDetailStill.response.status, 200);
+  assert.equal(progressDetailStill.payload.progress_percent, 40);
+  assert.equal(progressDetailStill.payload.note_summary, 'Completed the first region.');
   assert.equal((await call(env, '/api/app/artisan/progress/item', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/time?time_entry_id=artisan-time-missing-entry-0001', {token: maker.token})).response.status, 404);
   const timed = await call(env, '/api/app/artisan/times', {

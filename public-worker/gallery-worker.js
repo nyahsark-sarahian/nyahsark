@@ -3769,6 +3769,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reconciliationId)) return null;
     return `?reconciliation_id=${encodeURIComponent(reconciliationId)}`;
   }
+  if (url.pathname === '/api/app/artisan/progress') {
+    if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
   if (url.pathname === '/api/app/artisan/progress/item') {
     const progressId = params.get('progress_id');
     if (!progressId || params.getAll('progress_id').length !== 1) return null;

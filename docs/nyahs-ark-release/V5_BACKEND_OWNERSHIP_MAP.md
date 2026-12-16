@@ -289,6 +289,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Artisan inquiry command read | Artisan inquiry command read | FamilyTies HTTP 1/1 |
 | Settlement reconciliation command read | Settlement reconciliation command read | FamilyTies HTTP 1/1 |
 | Assignment acceptance command read | Assignment acceptance command read | FamilyTies HTTP 1/1 |
+| Work progress command read | Work progress command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

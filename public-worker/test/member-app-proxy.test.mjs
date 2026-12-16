@@ -1069,6 +1069,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/settlements/);
   assert.match(artisan, /Live payment stays off/);
   assert.match(artisan, /progress-list/);
+  assert.match(artisan, /progress-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/progress/);
   assert.match(artisan, /Public ranking stays off/);
   assert.match(market, /Test mode/);
@@ -3010,6 +3011,15 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(settlementsPost.status, 200);
   const progressList = await proxyPublicRequest(request('/api/app/artisan/progress'), env);
   assert.equal(progressList.status, 200);
+  const progressCommand = await proxyPublicRequest(
+    request('/api/app/artisan/progress?request_id=http-artisan-prg-0001'),
+    env
+  );
+  assert.equal(progressCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/progress');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-prg-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/progress?request_id=http-artisan-prg-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/progress?foo=1'), env)).status, 404);
   const progressItem = await proxyPublicRequest(
     request('/api/app/artisan/progress/item?progress_id=artisan-prg-http-progress-0001'),
     env

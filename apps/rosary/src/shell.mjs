@@ -1554,6 +1554,9 @@ export function createRosaryShell({session, client} = {}) {
         if (leftLive?.starts_at != null && listedLive?.starts_at != null && Number(listedLive.starts_at) !== Number(leftLive.starts_at)) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
+        if (leftLive?.participant_count != null && listedLive?.participant_count != null && Number(listedLive.participant_count) !== Number(leftLive.participant_count)) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
         selectedLiveSession = rejectLiveShape(rejectLiveWrite(await client.getLiveSession(value)), {status: 'LIVE', participation: 'LEFT'});
         if (selectedLiveSession?.session_id && selectedLiveSession.session_id !== value) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
@@ -1565,6 +1568,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         if (leftLive?.starts_at != null && selectedLiveSession?.starts_at != null && Number(selectedLiveSession.starts_at) !== Number(leftLive.starts_at)) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (leftLive?.participant_count != null && selectedLiveSession?.participant_count != null && Number(selectedLiveSession.participant_count) !== Number(leftLive.participant_count)) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         rememberLiveParticipation(value, selectedLiveSession);

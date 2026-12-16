@@ -1751,6 +1751,65 @@ test('MyWorks question screen shows loading then error on dispatch', async () =>
   assert.match(done.error, /dispatch/i);
 });
 
+test('MyWorks signup refuses a served claim on the write', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {signup_id: 'signup-aaaaaaaa', dispatch: false, live_email: false, served: true, human_confirmed: false, status: 'REQUESTED'};
+      },
+      async listOpportunities() {
+        reads += 1;
+        return {dispatch: false, live_email: false, items: []};
+      },
+      async getOpportunity() {
+        reads += 1;
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED'};
+      }
+    }
+  });
+  const saved = shell.signupOpportunity('opp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks signup reload refuses a premature human confirmation', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {signup_id: 'signup-aaaaaaaa', dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED'};
+      },
+      async listOpportunities() {
+        return {dispatch: false, live_email: false, served: false, human_confirmed: false, items: [{opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false}]};
+      },
+      async getOpportunity() {
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false, volunteer_subjects_exposed: false, live_payment_executed: false, ai_eligibility: false};
+      },
+      async getSignup() {
+        return {signup_id: 'signup-aaaaaaaa', dispatch: false, live_email: false, served: false, human_confirmed: true, status: 'REQUESTED'};
+      }
+    }
+  });
+  const saved = shell.signupOpportunity('opp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
 test('MyWorks signup refuses live email on the opportunity list', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

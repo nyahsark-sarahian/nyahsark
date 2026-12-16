@@ -1132,14 +1132,14 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           opportunityId
         });
-        if (created.dispatch || created.live_email) throw new Error('MyWorks app refused a dispatch promise.');
+        if (created.dispatch || created.live_email || created.served || created.human_confirmed) throw new Error('MyWorks app refused a dispatch promise.');
         const payload = await client.listOpportunities({workCategory});
-        if (payload.dispatch || payload.live_email) throw new Error('MyWorks app refused a dispatch promise.');
+        if (payload.dispatch || payload.live_email || payload.served || payload.human_confirmed) throw new Error('MyWorks app refused a dispatch promise.');
         if (payload.volunteer_subjects_exposed || payload.accommodation_notes_exposed || payload.live_payment_executed || payload.ai_eligibility) {
           throw new Error('MyWorks app refused a public opportunity leak.');
         }
         opportunities = Array.isArray(payload.items) ? payload.items : [];
-        if (opportunities.some((item) => item?.dispatch || item?.live_email)) {
+        if (opportunities.some((item) => item?.dispatch || item?.live_email || item?.served || item?.human_confirmed)) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (opportunities.some((item) => item?.volunteer_subjects_exposed || item?.live_payment_executed)) {
@@ -1150,7 +1150,7 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedSignup = created.signup_id ? await client.getSignup(created.signup_id) : created;
-        if (selectedSignup.dispatch || selectedSignup.live_email) {
+        if (selectedSignup.dispatch || selectedSignup.live_email || selectedSignup.served || selectedSignup.human_confirmed) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'signup';

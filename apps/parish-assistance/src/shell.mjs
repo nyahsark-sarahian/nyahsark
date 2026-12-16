@@ -1672,11 +1672,17 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         rejectReferralConsent(created);
+        if (created.triage_request_id && created.triage_request_id !== triage.triage_request_id) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         referral = rejectRecordedStatus(await client.getReferral(created.referral_id), 'PENDING_CONSENT');
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         rejectReferralConsent(referral);
+        if (referral?.triage_request_id && referral.triage_request_id !== triage.triage_request_id) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         route = 'referral';
         phase = 'success';
         status = 'Human referral pending consent. No aid promised.';

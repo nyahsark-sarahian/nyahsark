@@ -9474,6 +9474,40 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(ballotCommandStill.payload).includes(ballotVote.payload.vote_id), false);
   assert.equal(ballotVote.payload.self, true);
   assert.equal('voter_subject' in ballotVote.payload, false);
+  assert.equal((await call(env, '/api/app/family/ballots/votes', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/ballots/votes?request_id=http-family-ballot-vote-0002', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/ballots/votes?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {request_id: 'http-family-ballot-vote-query', ballot_id: ballot.payload.ballot_id, proposal_id: familyProposal.payload.proposal_id, vote_value: 'FOR'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/ballots/votes?request_id=http-family-ballot-vote-0002&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/ballots/votes?request_id=http-family-ballot-vote-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/ballots/votes?request_id=http-family-ballot-vote-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/ballots/votes?request_id=http-family-ballot-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/ballots/votes?request_id=http-family-proposal-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/ballots/votes?request_id=http-family-ballot-vote-0002&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/ballots/votes?request_id=http-family-ballot-vote-0002&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/ballots/votes?request_id=http-family-ballot-vote-0002&photo=1', {token: ownerToken})).response.status, 400);
+  const readBallotVote = await call(env, '/api/app/family/ballots/votes?request_id=http-family-ballot-vote-0002', {token: ownerToken});
+  assert.equal(readBallotVote.response.status, 200);
+  assert.equal(readBallotVote.payload.found, true);
+  assert.equal(readBallotVote.payload.vote_value, 'FOR');
+  assert.equal(readBallotVote.payload.faith_inferred, false);
+  assert.equal(readBallotVote.payload.photo_attached, false);
+  assert.equal(readBallotVote.payload.live_email_sent, false);
+  assert.equal(readBallotVote.payload.payment_executed, false);
+  assert.equal(readBallotVote.payload.catalog_published, false);
+  assert.equal(readBallotVote.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readBallotVote.payload).includes(ballotVote.payload.vote_id), false);
+  assert.equal(JSON.stringify(readBallotVote.payload).includes(ballot.payload.ballot_id), false);
+  assert.equal(JSON.stringify(readBallotVote.payload).includes(familyProposal.payload.proposal_id), false);
+  assert.equal(JSON.stringify(readBallotVote.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readBallotVote.payload).includes('vote_id'), false);
+  assert.equal(JSON.stringify(readBallotVote.payload).includes('ballot_id'), false);
+  assert.equal(JSON.stringify(readBallotVote.payload).includes('proposal_id'), false);
+  assert.equal(JSON.stringify(readBallotVote.payload).includes('voter'), false);
+  assert.equal(JSON.stringify(readBallotVote.payload).includes('content_hash'), false);
   const ballotVoteDetail = await call(
     env,
     `/api/app/family/ballots/vote?vote_id=${ballotVote.payload.vote_id}`,

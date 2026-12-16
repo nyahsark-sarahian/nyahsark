@@ -107,6 +107,12 @@
       </form>
     </section>
 
+    <form id="auth-readiness-form" class="panel" data-api="/api/app/session/auth-readiness">
+      <h2>Check managed sign-in</h2>
+      <p>Owner only. Reads whether managed sign-in is configured. This does not change a password, reveal an issuer, or take payment.</p>
+      <button class="button" type="submit">Check managed sign-in</button>
+    </form>
+
     <p id="app-status" class="catalog-status" data-state="empty" role="status" aria-live="polite">Sign in to load your authorized workspace.</p>
     <div id="app-loading" class="state-panel" hidden data-app-state="loading">Loading your workspace…</div>
     <div id="app-empty" class="state-panel" hidden data-app-state="empty">

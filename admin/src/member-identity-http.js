@@ -1,6 +1,7 @@
 import {timingSafeEqual} from 'node:crypto';
 import {HttpError, publicJson, readJson, requireOrigin, routeError} from './http.js';
 import {getDesignatedFundActivity} from './church-financial-integrity-service.js';
+import {managedMemberAuthReadiness} from './member-managed-auth.js';
 import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
 import {enforceArtisanApplicationAbuse, submitArtisanApplication} from './artisan-application-service.js';
 import {createArtisanAssignment, respondToArtisanAssignment} from './artisan-assignment-service.js';
@@ -1047,6 +1048,7 @@ import {
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const MEMBER_PATHS = new Set([
   '/api/app/session',
+  '/api/app/session/auth-readiness',
   '/api/app/home',
   '/api/app/bootstrap',
   '/api/app/members',
@@ -2810,6 +2812,23 @@ async function dispatchMember(request, env, url) {
       roles: principal.roles,
       source: principal.source,
       must_change_password: principal.mustChangePassword
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/session/auth-readiness') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const readiness = managedMemberAuthReadiness(env);
+    return publicJson({
+      configured: readiness.configured === true,
+      state: readiness.state,
+      reason: typeof readiness.reason === 'string' ? readiness.reason : null,
+      issuer_revealed: false,
+      payment_executed: false,
+      live_email_sent: false,
+      catalog_published: false,
+      faith_inferred: false,
+      theology_decided: false
     });
   }
   if (request.method === 'DELETE' && url.pathname === '/api/app/session') {

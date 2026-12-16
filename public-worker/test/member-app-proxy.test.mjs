@@ -40,6 +40,15 @@ test('member app APIs forward session credentials and keep catalog credential st
   assert.equal(observed.headers.get('cookie'), 'nyahsark_member_session=nya1.local-session-token-value');
   assert.equal(observed.headers.get('x-nyahsark-role'), null);
   assert.match(response.headers.get('set-cookie') || '', /HttpOnly/i);
+  assert.equal((await proxyPublicRequest(request('/api/app/session/auth-readiness?foo=1', {
+    headers: {Authorization: 'Bearer nya1.local-session-token-value'}
+  }), env)).status, 404);
+  const authReadiness = await proxyPublicRequest(request('/api/app/session/auth-readiness', {
+    headers: {Authorization: 'Bearer nya1.local-session-token-value'}
+  }), env);
+  assert.equal(authReadiness.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/session/auth-readiness');
+  assert.equal(new URL(observed.url).search, '');
 
   let catalogObserved;
   const catalogEnv = environment(async (req) => {
@@ -379,6 +388,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /data-app-state="error"/);
   assert.match(html, /data-app-state="ready"/);
   assert.match(html, /id="sign-in-form"/);
+  assert.match(html, /id="auth-readiness-form"/);
+  assert.match(html, /\/api\/app\/session\/auth-readiness/);
   assert.match(html, /href="\/app\/orders"/);
   assert.match(html, /href="\/app\/privacy"/);
   assert.match(html, /href="\/app\/ops-health"/);

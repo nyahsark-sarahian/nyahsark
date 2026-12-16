@@ -484,6 +484,7 @@ function publicRoute(pathname, method) {
   if (pathname.startsWith('/api/app/')) {
     const memberMethods = {
       '/api/app/session': ['GET', 'POST', 'DELETE'],
+      '/api/app/session/auth-readiness': ['GET'],
       '/api/app/home': ['GET'],
       '/api/app/bootstrap': ['POST'],
       '/api/app/members': ['POST'],
@@ -2121,6 +2122,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?${output.join('&')}`;
   }
   if (!url.search) return '';
+  if (url.pathname === '/api/app/session/auth-readiness') {
+    return [...params].length === 0 ? '' : null;
+  }
   if (url.pathname === '/api/app/home' || url.pathname === '/api/app/session') return '';
   if (params.has('role')) return null;
   if ((params.has('storefront') || params.has('storefront_key'))

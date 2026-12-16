@@ -4273,6 +4273,24 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(staffNote.payload.live_refund_executed, false);
   assert.equal(staffNote.payload.payment_executed, false);
   assert.equal(JSON.stringify(staffNote.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/orders/support-cases/staff-notes?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/staff-notes?request_id=http-staff-note-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/staff-notes?request_id=http-staff-note-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/staff-notes?request_id=http-staff-note-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/staff-notes?request_id=http-staff-note-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readStaffNote = await call(env, '/api/app/orders/support-cases/staff-notes?request_id=http-staff-note-0001', {token: ownerToken});
+  assert.equal(readStaffNote.response.status, 200);
+  assert.equal(readStaffNote.payload.found, true);
+  assert.equal(readStaffNote.payload.author_role, 'STAFF');
+  assert.equal(readStaffNote.payload.live_email_sent, false);
+  assert.equal(readStaffNote.payload.live_refund_executed, false);
+  assert.equal(readStaffNote.payload.payment_executed, false);
+  assert.equal(readStaffNote.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readStaffNote.payload).includes('Staff note in the app'), false);
+  assert.equal(JSON.stringify(readStaffNote.payload).includes('body_summary'), false);
+  assert.equal(JSON.stringify(readStaffNote.payload).includes('message_id'), false);
+  assert.equal(JSON.stringify(readStaffNote.payload).includes('case_id'), false);
+  assert.equal(JSON.stringify(readStaffNote.payload).includes('content_hash'), false);
   const staffNoteReplay = await call(env, '/api/app/orders/support-cases/staff-notes', {
     method: 'POST',
     token: ownerToken,

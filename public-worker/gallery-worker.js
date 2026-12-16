@@ -537,7 +537,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/support-cases': ['GET', 'POST'],
       '/api/app/orders/support-cases/item': ['GET'],
       '/api/app/orders/support-cases/messages': ['POST'],
-      '/api/app/orders/support-cases/staff-notes': ['POST'],
+      '/api/app/orders/support-cases/staff-notes': ['GET', 'POST'],
       '/api/app/orders/support-cases/open': ['POST'],
       '/api/app/orders/support-cases/shipment-messages': ['POST'],
       '/api/app/orders/support-cases/shipment-cases': ['POST'],
@@ -3104,7 +3104,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
-  if (url.pathname === '/api/app/orders/support-cases/messages' || url.pathname === '/api/app/orders/support-cases/staff-notes' || url.pathname === '/api/app/orders/support-cases/open' || url.pathname === '/api/app/orders/support-cases/shipment-messages' || url.pathname === '/api/app/orders/support-cases/shipment-cases' || url.pathname === '/api/app/orders/support-cases/shipment-intake' || url.pathname === '/api/app/orders/support-cases/shipment-lookup') {
+  if (url.pathname === '/api/app/orders/support-cases/staff-notes') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/orders/support-cases/messages' || url.pathname === '/api/app/orders/support-cases/open' || url.pathname === '/api/app/orders/support-cases/shipment-messages' || url.pathname === '/api/app/orders/support-cases/shipment-cases' || url.pathname === '/api/app/orders/support-cases/shipment-intake' || url.pathname === '/api/app/orders/support-cases/shipment-lookup') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/support-cases/item') {

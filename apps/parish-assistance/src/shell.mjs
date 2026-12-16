@@ -1586,13 +1586,20 @@ export function createParishAssistanceShell({session, client} = {}) {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the need before triage.');
         route = 'triage';
+        const sentNeed = text.normalize('NFKC').replace(/\s+/g, ' ');
         const created = rejectTriageSubmit(await client.submitTriage({
           requestId: newRequestId('pas'),
           needSummary: text,
           safeContactPreference: 'in-app'
         }));
+        if (created.need_summary && created.need_summary !== sentNeed) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         notes = '';
         triage = rejectTriageSubmit(await client.getTriage(created.triage_request_id));
+        if (triage?.need_summary && triage.need_summary !== sentNeed) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         route = 'triage';
         phase = 'success';
         status = 'Triage submitted for a human coordinator. No aid promised.';

@@ -199,6 +199,14 @@
       <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Save document metadata</button>
     </form>
+    <form id="document-command-read-form" class="panel">
+      <h2>Read a vault document command</h2>
+      <p>Owner only. Reads a sandbox document command that was already recorded. The document list stays on the project. A submitted version stays off this read. The document, version, project, folder, title, and storage key stay hidden. No file is uploaded and live storage stays off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read document command</button>
+    </form>
   </main>
   <script type="module" src="/app/vault/vault.js"></script>
 </body>

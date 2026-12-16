@@ -1375,6 +1375,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/vault/folders',
   '/api/app/vault/folders/command',
   '/api/app/vault/documents',
+  '/api/app/vault/documents/command',
   '/api/app/vault/folder',
   '/api/app/vault/document',
   '/api/app/vault/document/versions',
@@ -2063,6 +2064,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/vault/folders/command',
   '/api/app/vault/document',
   '/api/app/vault/documents',
+  '/api/app/vault/documents/command',
   '/api/app/vault/document/versions',
   '/api/app/vault/document/version',
   '/api/app/vault/archive',
@@ -15798,6 +15800,57 @@ async function dispatchMember(request, env, url) {
       displayName: body.display_name
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/documents/command') {
+    if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM vault_document_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior.action !== 'CREATE_DOCUMENT'
+      || saved.status !== 'ACTIVE'
+      || saved.approval_state !== 'DRAFT'
+    ) {
+      throw new HttpError(404, 'Vault document command not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'ACTIVE',
+      approval_state: 'DRAFT',
+      file_uploaded: false,
+      live_storage: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false
+    });
   }
   if (request.method === 'POST' && url.pathname === '/api/app/vault/documents') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

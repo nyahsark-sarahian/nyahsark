@@ -1650,6 +1650,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /folder-list/);
   assert.match(vault, /folder-command-read-form/);
   assert.match(vault, /document-list/);
+  assert.match(vault, /document-command-read-form/);
   assert.match(vault, /\/api\/app\/vault\/document\/versions/);
   assert.match(vault, /\/api\/app\/vault\/document\/version/);
   assert.match(vault, /\/api\/app\/vault\/project/);
@@ -2345,6 +2346,15 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(foldersStill.status, 200);
   assert.equal(new URL(observed.url).search, '?project_id=vault-prj-project-00000001');
+  const documentCommand = await proxyPublicRequest(
+    request('/api/app/vault/documents/command?request_id=http-vault-doc-000001'),
+    env
+  );
+  assert.equal(documentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/documents/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vault-doc-000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/documents/command?request_id=http-vault-doc-000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/documents/command'), env)).status, 404);
   const version = await proxyPublicRequest(
     request('/api/app/vault/document/version?version_id=vault-ver-version-00000001'),
     env

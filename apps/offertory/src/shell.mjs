@@ -1882,16 +1882,27 @@ export function createOffertoryShell({client, session} = {}) {
         const text = String(supportNotes || '').trim();
         if (!text) throw new Error('Describe the donor support request.');
         if (!SUPPORT_CATEGORIES.includes(supportCategory)) throw new Error('Donor support category is invalid.');
+        const category = supportCategory;
         route = 'support-case';
         const created = rejectSupportAutomation(await client.createSupport({
           requestId: newRequestId('ofr'),
-          category: supportCategory,
+          category,
           summary: text
         }));
+        if (created?.category && created.category !== category) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         supportNotes = '';
         const listed = rejectSupportAutomation(await client.listSupport());
         supportCases = Array.isArray(listed.items) ? listed.items.map((item) => rejectSupportAutomation(item)) : [created];
+        const opened = supportCases.find((item) => item?.case_id === created.case_id);
+        if (opened?.category && opened.category !== category) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedSupport = rejectSupportAutomation(await client.getSupport(created.case_id));
+        if (selectedSupport?.category && selectedSupport.category !== category) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'support-case';
         phase = 'success';
         status = 'Donor support case opened for human handling. No stored card. No live email.';

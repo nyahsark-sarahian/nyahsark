@@ -2851,6 +2851,29 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: contributor.token,
     body: removeBody
   })).response.status, 409);
+  const snapshotPath = `/api/app/family/tv/rooms/snapshot?room_id=${openedRoom.payload.room_id}`;
+  assert.equal((await call(env, snapshotPath, {token: invitee.token})).response.status, 404);
+  assert.equal((await call(env, `${snapshotPath}&storefront=HEBREW_JEWISH`, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, `${snapshotPath}&foo=1`, {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/snapshot?room_id=missing-room-000000000001', {
+    token: contributor.token
+  })).response.status, 404);
+  const snapshot = await call(env, snapshotPath, {token: contributor.token});
+  assert.equal(snapshot.response.status, 200);
+  assert.equal(snapshot.payload.room_id, openedRoom.payload.room_id);
+  assert.equal(snapshot.payload.family_id, startedSpace.payload.family_id);
+  assert.equal(snapshot.payload.title, 'HTTP family gathering');
+  assert.equal(snapshot.payload.status, 'CLOSED');
+  assert.equal(snapshot.payload.live_sfu_bound, false);
+  assert.equal(snapshot.payload.public_discovery, false);
+  assert.equal(snapshot.payload.photo_attached, false);
+  assert.equal(snapshot.payload.live_email_sent, false);
+  const guestSeat = snapshot.payload.memberships.find((row) => row.family_id === family.family_id);
+  assert.equal(guestSeat.status, 'REMOVED');
+  assert.equal(guestSeat.seat_number, null);
+  assert.equal(JSON.stringify(snapshot.payload).includes('host_subject'), false);
+  assert.equal(JSON.stringify(snapshot.payload).includes('price'), false);
+  assert.equal(JSON.stringify(snapshot.payload).includes('content_hash'), false);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

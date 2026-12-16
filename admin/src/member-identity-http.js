@@ -6,6 +6,7 @@ import {createFamilySpace} from './family-invitation-service.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
+  getFamilyTvRoomSnapshot,
   inviteFamilyTvRoomHousehold,
   closeFamilyTvRoom,
   lockFamilyTvRoom,
@@ -1147,6 +1148,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/post',
   '/api/app/family/space',
   '/api/app/family/tv/rooms',
+  '/api/app/family/tv/rooms/snapshot',
   '/api/app/family/tv/rooms/invite',
   '/api/app/family/tv/rooms/join',
   '/api/app/family/tv/rooms/admit',
@@ -1722,6 +1724,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/event',
   '/api/app/family/post',
   '/api/app/family/space',
+  '/api/app/family/tv/rooms/snapshot',
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/rsvp',
@@ -2060,6 +2063,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/language-preservation/review'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
+  '/api/app/family/tv/rooms/snapshot',
   '/api/app/marketplace/listing',
   '/api/app/marketplace/interest',
   '/api/app/marketplace/listings',
@@ -4826,6 +4830,43 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/family/space') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilySpace(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/tv/rooms/snapshot') {
+    const allowed = new Set(['room_id', 'storefront', 'storefront_key']);
+    for (const key of url.searchParams.keys()) {
+      if (!allowed.has(key) || url.searchParams.getAll(key).length !== 1) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.has('storefront') && url.searchParams.has('storefront_key')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family rooms are not available');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const result = await getFamilyTvRoomSnapshot(env.DB, url.searchParams.get('room_id'), {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      room_id: result.room_id,
+      family_id: result.host_family_space_id,
+      title: result.title,
+      status: result.status,
+      max_households: result.max_households,
+      admitted_count: result.admitted_count,
+      synthetic_media: result.synthetic_media === true,
+      live_sfu_bound: false,
+      public_discovery: false,
+      photo_attached: false,
+      live_email_sent: false,
+      memberships: result.memberships.map((row) => ({
+        membership_id: row.membership_id,
+        family_id: row.household_family_id,
+        status: row.status,
+        seat_number: row.seat_number
+      }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/family/tv/rooms') {
     if (url.search) throw new HttpError(404, 'Not found');

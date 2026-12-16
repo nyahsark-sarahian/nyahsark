@@ -1146,6 +1146,27 @@ document.getElementById('family-tv-remove-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('family-tv-snapshot-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Reading TV room…');
+  try {
+    const roomId = form.elements.room_id.value;
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms/snapshot?room_id=${encodeURIComponent(roomId)}`);
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The TV room could not be read.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'TV room loaded. No email was sent and live video stays off.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

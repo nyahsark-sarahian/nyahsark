@@ -959,6 +959,7 @@ import {
   publishStorefrontListShell,
   withdrawStorefrontListShell
 } from './storefront-list-shell-service.js';
+import {getStorefrontMembershipOrder} from './storefront-membership-ordering-service.js';
 import {
   exportCatholicStaffOrders,
   getCatholicStaffOrder,
@@ -1040,6 +1041,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/catalog/tags',
   '/api/app/catalog/list-shell',
   '/api/app/catalog/list-shell/withdraw',
+  '/api/app/catalog/order',
   '/api/app/checkouts',
   '/api/app/checkout',
   '/api/app/orders/item',
@@ -1708,6 +1710,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/catalog',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
+  '/api/app/catalog/order',
   '/api/app/checkout',
   '/api/app/orders/item',
   '/api/app/orders/operation',
@@ -2021,6 +2024,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/catalog',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
+  '/api/app/catalog/order',
   '/api/app/contractor/application',
   '/api/app/contractor/storefront',
   '/api/app/contractor/listing',
@@ -3279,6 +3283,47 @@ async function dispatchMember(request, env, url) {
       live_payment_executed: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catalog/order') {
+    const keys = [...url.searchParams.keys()];
+    const allowed = new Set(['page', 'storefront_key', 'storefront']);
+    if (url.searchParams.has('storefront_key') && url.searchParams.has('storefront')) {
+      throw new HttpError(404, 'Not found');
+    }
+    if (keys.some((key) => !allowed.has(key) || url.searchParams.getAll(key).length !== 1)) {
+      throw new HttpError(404, 'Not found');
+    }
+    const pageText = url.searchParams.get('page');
+    if (pageText != null && !/^[1-9][0-9]{0,5}$/.test(pageText)) throw new HttpError(404, 'Not found');
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront') || 'CATHOLIC_CHRISTIAN';
+    if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish catalog goods are not available');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const order = await getStorefrontMembershipOrder(env.DB, {
+      storefrontKey: 'CATHOLIC_CHRISTIAN',
+      page: pageText == null ? 1 : Number(pageText),
+      pageSize: 20
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      order_version: order.order_version,
+      page: order.page,
+      page_size: order.page_size,
+      total: order.total,
+      pages: order.pages,
+      payment_executed: false,
+      hebrew_goods_invented: false,
+      items: order.items.map((item) => ({
+        membership_id: item.membership_id,
+        store_position: item.store_position,
+        public_title: item.public_title,
+        publication_state: item.publication_state
+      }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catalog/item') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

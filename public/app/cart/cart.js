@@ -811,6 +811,29 @@ document.getElementById('switch-check-form')?.addEventListener('submit', async (
   }
 });
 
+async function loadCatalogOrder() {
+  const panel = document.getElementById('catalog-order-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading the Catholic catalog order…');
+  const listed = await authorizedJson('/api/app/catalog/order');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (listed.response.status === 403) {
+    paintSurface(panel, 'empty', 'Owner only. Catholic catalog order. No payment is taken.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  paintSurface(
+    panel,
+    listed.response.ok && items.length ? 'ready' : (listed.response.ok ? 'empty' : 'error'),
+    listed.response.ok
+      ? (items.length
+        ? items.map((item) => `${item.store_position}. ${item.public_title}`).join(', ') + '. No payment is taken.'
+        : 'No Catholic catalog order is open. Titles stay in their saved order. No payment is taken and Hebrew/Jewish goods are not invented.')
+      : (listed.payload?.error || 'Catalog order could not be loaded.')
+  );
+}
+
 loadCart();
+if (document.getElementById('catalog-order-list')) void loadCatalogOrder();
 if (document.getElementById('retention-list')) void loadRetention();
 if (document.getElementById('switch-check-list')) void loadSwitchChecks();

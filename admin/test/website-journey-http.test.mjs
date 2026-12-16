@@ -1851,6 +1851,17 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   const hiddenShell = await call(env, '/api/app/catalog/list-shell', {token: buyer.token});
   assert.equal(hiddenShell.response.status, 200);
   assert.equal(hiddenShell.payload.published, false);
+  assert.equal((await call(env, '/api/app/catalog/order', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/order?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/order?foo=1', {token: ownerToken})).response.status, 404);
+  const catalogOrder = await call(env, '/api/app/catalog/order?page=1', {token: ownerToken});
+  assert.equal(catalogOrder.response.status, 200);
+  assert.equal(catalogOrder.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(catalogOrder.payload.payment_executed, false);
+  assert.equal(catalogOrder.payload.hebrew_goods_invented, false);
+  assert.equal(Array.isArray(catalogOrder.payload.items), true);
+  assert.equal(JSON.stringify(catalogOrder.payload).includes('total_cents'), false);
+  assert.equal(JSON.stringify(catalogOrder.payload).includes('price'), false);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

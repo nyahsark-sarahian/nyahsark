@@ -517,6 +517,7 @@ function publicRoute(pathname, method) {
       '/api/app/catalog/tags': ['GET', 'POST'],
       '/api/app/catalog/list-shell': ['GET', 'POST'],
       '/api/app/catalog/list-shell/withdraw': ['POST'],
+      '/api/app/catalog/order': ['GET'],
       '/api/app/checkouts': ['GET'],
       '/api/app/checkout': ['GET', 'POST'],
       '/api/app/orders/item': ['GET'],
@@ -2171,6 +2172,23 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     }
     if ([...params].length !== 1) return null;
     return `?membership_id=${encodeURIComponent(membershipId)}`;
+  }
+  if (url.pathname === '/api/app/catalog/order') {
+    if (params.has('storefront_key') && params.has('storefront')) return null;
+    const keys = [...params.keys()];
+    const allowed = new Set(['page', 'storefront_key', 'storefront']);
+    if (keys.some((key) => !allowed.has(key) || params.getAll(key).length !== 1)) return null;
+    const page = params.get('page');
+    if (page != null && !/^[1-9][0-9]{0,5}$/.test(page)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH' && storefrontKey !== 'catholic-christian') {
+      return null;
+    }
+    if (keys.length === 0) return '';
+    const parts = [];
+    if (page) parts.push(`page=${encodeURIComponent(page)}`);
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    return `?${parts.join('&')}`;
   }
   if (url.pathname === '/api/app/catalog/item') {
     const membershipId = params.get('membership_id');

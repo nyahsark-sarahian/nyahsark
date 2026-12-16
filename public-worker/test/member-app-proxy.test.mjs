@@ -1385,6 +1385,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /decision-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/referrals/);
   assert.match(triage, /referral-command-read-form/);
+  assert.match(triage, /decide-command-read-form/);
   assert.match(triage, /Aid is not promised/);
   assert.match(triage, /This is not emergency dispatch/);
   assert.match(triage, /This is not autonomous theology/);
@@ -5351,6 +5352,12 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(triageReferralsStill.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/referrals');
   assert.equal(new URL(observed.url).search, '');
+  const triageDecideCommand = await proxyPublicRequest(request('/api/app/assistance-triage/referrals/decide/command?request_id=http-triage-ok-0000001'), env);
+  assert.equal(triageDecideCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/referrals/decide/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-triage-ok-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals/decide/command?request_id=http-triage-ok-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals/decide/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

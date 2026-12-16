@@ -283,6 +283,27 @@ document.getElementById('publish-resource-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('referral-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/safeguarding/referrals/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('referral-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Safeguarding referral command read. The referral, report, partner, note, and account stay hidden. AI triage stays off. Emergency dispatch stays off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The safeguarding referral command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('referral-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

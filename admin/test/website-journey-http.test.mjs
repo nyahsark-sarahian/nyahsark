@@ -18768,6 +18768,70 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       referral_note: 'Human-selected referral for civil reporting guidance.'
     }
   })).response.status, 404);
+  const storedReferralCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM safeguarding_commands WHERE request_id=?'
+  ).bind('http-safe-ref-0000002').first();
+  assert.equal(storedReferralCommand.action, 'RECORD_REFERRAL');
+  assert.equal(JSON.parse(storedReferralCommand.result_json).status, 'SENT_QUEUED');
+  assert.equal(JSON.parse(storedReferralCommand.result_json).ai_triage, false);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=missing-safe-referral-001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals?request_id=http-safe-ref-0000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referral?request_id=http-safe-ref-0000002', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-rep-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-res-0000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readReferralCommand = await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002', {token: ownerToken});
+  assert.equal(readReferralCommand.response.status, 200);
+  assert.equal(readReferralCommand.payload.found, true);
+  assert.equal(readReferralCommand.payload.status, 'SENT_QUEUED');
+  assert.equal(readReferralCommand.payload.ai_triage, false);
+  assert.equal(readReferralCommand.payload.file_uploaded, false);
+  assert.equal(readReferralCommand.payload.live_storage, false);
+  assert.equal(readReferralCommand.payload.kyc_live, false);
+  assert.equal(readReferralCommand.payload.payments_enabled, false);
+  assert.equal(readReferralCommand.payload.emergency_dispatch, false);
+  assert.equal(readReferralCommand.payload.identity_verified, false);
+  assert.equal(readReferralCommand.payload.live_email_sent, false);
+  assert.equal(readReferralCommand.payload.faith_inferred, false);
+  assert.equal(readReferralCommand.payload.photo_attached, false);
+  assert.equal(readReferralCommand.payload.payment_executed, false);
+  assert.equal(readReferralCommand.payload.catalog_published, false);
+  assert.equal(readReferralCommand.payload.mark_paid, false);
+  assert.equal(readReferralCommand.payload.theology_decided, false);
+  assert.equal(readReferralCommand.payload.referral_id, undefined);
+  assert.equal(readReferralCommand.payload.report_id, undefined);
+  assert.equal(readReferralCommand.payload.referred_by_subject, undefined);
+  assert.equal(readReferralCommand.payload.partner_label, undefined);
+  assert.equal(readReferralCommand.payload.referral_note, undefined);
+  assert.equal(readReferralCommand.payload.content_hash, undefined);
+  assert.equal(readReferralCommand.payload.account_id, undefined);
+  assert.equal(readReferralCommand.payload.account_subject, undefined);
+  assert.equal(readReferralCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readReferralCommand.payload).includes(referral.payload.referral_id), false);
+  assert.equal(JSON.stringify(readReferralCommand.payload).includes(report.payload.report_id), false);
+  assert.equal(JSON.stringify(readReferralCommand.payload).includes('Independent intake'), false);
+  assert.equal(JSON.stringify(readReferralCommand.payload).includes('civil reporting guidance'), false);
+  assert.equal(JSON.stringify(readReferralCommand.payload).includes('SUBMIT_REPORT'), false);
+  assert.equal(JSON.stringify(readReferralCommand.payload).includes('PUBLISH_RESOURCE'), false);
+  assert.equal(JSON.stringify(readReferralCommand.payload).includes('CATALOG_APPROVED'), false);
+  const referralListStill = await call(env, '/api/app/safeguarding/referrals', {token: buyer.token});
+  assert.equal(referralListStill.response.status, 200);
+  assert.equal(referralListStill.payload.state, 'ready');
+  const resourceCommandStillReferral = await call(env, '/api/app/safeguarding/resources/command?request_id=http-safe-res-0000002', {token: ownerToken});
+  assert.equal(resourceCommandStillReferral.response.status, 200);
+  assert.equal(resourceCommandStillReferral.payload.status, 'PUBLISHED');
+  assert.equal(resourceCommandStillReferral.payload.catalog_published, false);
   const vacantCustodians = await call(env, '/api/app/sacramental-records/custodians', {token: buyer.token});
   assert.equal(vacantCustodians.response.status, 200);
   assert.equal(vacantCustodians.payload.state, 'empty');
@@ -18800,6 +18864,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(custodian.response.status, 201);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/command?request_id=http-sac-cus-0000002', {token: ownerToken})).response.status, 404);
+  const referralCommandAfterCustodian = await call(env, '/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002', {token: ownerToken});
+  assert.equal(referralCommandAfterCustodian.response.status, 200);
+  assert.equal(referralCommandAfterCustodian.payload.status, 'SENT_QUEUED');
+  assert.equal(referralCommandAfterCustodian.payload.ai_triage, false);
+  assert.equal(referralCommandAfterCustodian.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(referralCommandAfterCustodian.payload).includes('St. Mark'), false);
+  assert.equal(JSON.stringify(referralCommandAfterCustodian.payload).includes('Independent intake'), false);
+  assert.equal(JSON.stringify(referralCommandAfterCustodian.payload).includes(referral.payload.referral_id), false);
   assert.equal(custodian.payload.person_match_returned, false);
   assert.equal('content_hash' in custodian.payload, false);
   const custodianDetail = await call(

@@ -127,6 +127,14 @@
       </label>
       <button class="button" type="submit">Record referral</button>
     </form>
+    <form id="referral-command-read-form" class="panel">
+      <h2>Read a safeguarding referral command</h2>
+      <p>Owner only. Reads a sandbox referral that was already recorded. A report and a resource stay off this read. The referral list stays a list. The referral, report, partner, note, and account stay hidden. AI triage stays off. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read referral command</button>
+    </form>
     <section id="referral-list" class="panel" data-state="empty">
       <h2>Referrals</h2>
       <p id="referral-list-copy" data-surface-copy>No safeguarding referrals are listed. AI triage is off.</p>

@@ -306,6 +306,7 @@
 | Accessibility accommodation command read | Accessibility accommodation command read | LOCAL_TESTED |
 | Safeguarding report command read | Safeguarding report command read | LOCAL_TESTED |
 | Safeguarding resource command read | Safeguarding resource command read | LOCAL_TESTED |
+| Safeguarding referral command read | Safeguarding referral command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

@@ -328,6 +328,27 @@ async function openAssessment(assessmentId) {
   }
 }
 
+document.getElementById('schedule-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/schedules?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('schedule-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Schedule command read. The schedule, participant, hours, and note stay hidden. There is no emergency dispatch. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The schedule could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadScheduleList() {
   const panel = document.getElementById('schedule-list');
   paintSurface(panel, 'loading', 'Loading schedule…');

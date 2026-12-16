@@ -928,6 +928,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Save schedule/);
   assert.match(artisan, /schedule-history/);
   assert.match(artisan, /schedule-list/);
+  assert.match(artisan, /schedule-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/schedules/);
   assert.match(artisan, /\/api\/app\/artisan\/schedule/);
   assert.match(artisan, /profile-form/);
@@ -2353,6 +2354,15 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(helpsPost.status, 200);
   const schedules = await proxyPublicRequest(request('/api/app/artisan/schedules'), env);
   assert.equal(schedules.status, 200);
+  const scheduleCommand = await proxyPublicRequest(
+    request('/api/app/artisan/schedules?request_id=http-artisan-sched-00001'),
+    env
+  );
+  assert.equal(scheduleCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/schedules');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-sched-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/schedules?request_id=http-artisan-sched-00001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/schedules?foo=1'), env)).status, 404);
   const schedule = await proxyPublicRequest(
     request('/api/app/artisan/schedule?schedule_id=artisan-sched-sched-0000000001'),
     env

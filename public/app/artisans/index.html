@@ -318,6 +318,14 @@
       <h2>Schedule list</h2>
       <p id="schedule-list-copy" data-surface-copy>No schedule entries are listed yet.</p>
     </section>
+    <form id="schedule-command-read-form" class="panel">
+      <h2>Read a schedule command</h2>
+      <p>Owner only. Reads a sandbox schedule that was already recorded. A change request stays off this read. The schedule, participant, hours, and note stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The schedule list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read schedule</button>
+    </form>
     <section id="schedule-history" class="panel" data-state="empty">
       <h2>Schedule</h2>
       <p id="schedule-history-copy" data-surface-copy>No schedule entry is open.</p>

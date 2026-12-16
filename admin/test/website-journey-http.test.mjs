@@ -12695,6 +12695,52 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       ends_at: 1_800_020_600
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-coach-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readSchedule = await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00001', {token: ownerToken});
+  assert.equal(readSchedule.response.status, 200);
+  assert.equal(readSchedule.payload.found, true);
+  assert.equal(readSchedule.payload.status, 'SCHEDULED');
+  assert.equal(readSchedule.payload.category, 'WORK');
+  assert.equal(readSchedule.payload.emergency_dispatch, false);
+  assert.equal(readSchedule.payload.identity_verified, false);
+  assert.equal(readSchedule.payload.live_email_sent, false);
+  assert.equal(readSchedule.payload.faith_inferred, false);
+  assert.equal(readSchedule.payload.photo_attached, false);
+  assert.equal(readSchedule.payload.payment_executed, false);
+  assert.equal(readSchedule.payload.catalog_published, false);
+  assert.equal(readSchedule.payload.mark_paid, false);
+  assert.equal(readSchedule.payload.theology_decided, false);
+  assert.equal('schedule_id' in readSchedule.payload, false);
+  assert.equal('participant_id' in readSchedule.payload, false);
+  assert.equal('note' in readSchedule.payload, false);
+  assert.equal('starts_at' in readSchedule.payload, false);
+  assert.equal('ends_at' in readSchedule.payload, false);
+  assert.equal(JSON.stringify(readSchedule.payload).includes(scheduled.payload.schedule_id), false);
+  assert.equal(JSON.stringify(readSchedule.payload).includes(profiled.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readSchedule.payload).includes('HTTP studio morning'), false);
+  assert.equal(JSON.stringify(readSchedule.payload).includes('1800000000'), false);
+  const schedulesStill = await call(env, '/api/app/artisan/schedules', {token: maker.token});
+  assert.equal(schedulesStill.response.status, 200);
+  assert.equal(schedulesStill.payload.items[0].schedule_id, scheduled.payload.schedule_id);
+  const scheduleStill = await call(
+    env,
+    `/api/app/artisan/schedule?schedule_id=${scheduled.payload.schedule_id}`,
+    {token: maker.token}
+  );
+  assert.equal(scheduleStill.response.status, 200);
+  assert.equal(scheduleStill.payload.note, 'HTTP studio morning');
   assert.equal((await call(env, '/api/app/artisan/schedules/changes', {
     method: 'POST',
     token: maker.token,
@@ -12728,6 +12774,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(changed.response.status, 201);
   assert.equal(changed.payload.status, 'REQUESTED');
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-schg-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-schg-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-schg-00003', {token: ownerToken})).response.status, 404);
+  const scheduleAfterChange = await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00001', {token: ownerToken});
+  assert.equal(scheduleAfterChange.response.status, 200);
+  assert.equal(scheduleAfterChange.payload.status, 'SCHEDULED');
+  assert.equal(scheduleAfterChange.payload.catalog_published, false);
+  assert.equal(scheduleAfterChange.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(scheduleAfterChange.payload).includes('HTTP studio morning'), false);
+  assert.equal(JSON.stringify(scheduleAfterChange.payload).includes('Need a later studio morning'), false);
+  assert.equal(JSON.stringify(scheduleAfterChange.payload).includes(scheduled.payload.schedule_id), false);
   assert.equal(changed.payload.self, true);
   assert.equal(changed.payload.identity_verification.enabled, false);
   assert.equal('participant_id' in changed.payload, false);

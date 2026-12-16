@@ -1405,6 +1405,33 @@ document.getElementById('review-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('artifact-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/artifacts', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-artifact'),
+        submission_id: form.elements.namedItem('submission_id').value,
+        title: form.elements.namedItem('title').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('review-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Private artifact saved. It stays off the public catalog. No payment was taken.'
+        : (result?.error || 'Artifact could not be saved.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('rights-clear-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

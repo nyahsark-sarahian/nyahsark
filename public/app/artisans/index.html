@@ -156,6 +156,17 @@
       </label>
       <button class="button" type="submit">Save feedback</button>
     </form>
+    <form id="artifact-form" class="panel">
+      <h2>Save a private artifact</h2>
+      <p>Owner only. Records one artifact from a QC-approved submission. It stays off the public catalog. No payment is taken.</p>
+      <label>Submission
+        <input name="submission_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Title
+        <input name="title" type="text" required maxlength="200" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Save artifact</button>
+    </form>
     <form id="rights-clear-form" class="panel">
       <h2>Clear artifact rights</h2>
       <p>Owner only. Clears rights for one private artifact. It stays off the public catalog. No payment is taken.</p>

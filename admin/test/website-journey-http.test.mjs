@@ -7466,11 +7466,89 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       feedback: 'QC approved for a private artifact.'
     }
   })).response.status, 201);
-  const rightsArtifact = await createArtisanArtifact(env.DB, {
-    requestId: 'http-artisan-artf-0001',
-    submissionId: rightsSubmission.payload.submission_id,
+  const artifactBody = {
+    request_id: 'http-artisan-artf-0001',
+    submission_id: rightsSubmission.payload.submission_id,
     title: 'HTTP practice panel'
-  }, {subject: ownerSubject, ownerSubject});
+  };
+  assert.equal((await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: maker.token,
+    body: artifactBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...artifactBody, request_id: 'http-artisan-artf-miss', submission_id: 'artisan-sub-missing-submission01'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...artifactBody, request_id: 'http-artisan-artf-open', submission_id: submitted.payload.submission_id}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...artifactBody, request_id: 'http-artisan-artf-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...artifactBody, request_id: 'http-artisan-artf-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...artifactBody, photo: 'panel.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...artifactBody, request_id: 'http-artisan-artf-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...artifactBody, request_id: 'http-artisan-artf-pub', public_title: 'Public panel'}
+  })).response.status, 400);
+  const createdArtifact = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: artifactBody
+  });
+  assert.equal(createdArtifact.response.status, 201);
+  assert.equal(createdArtifact.payload.submission_id, rightsSubmission.payload.submission_id);
+  assert.equal(createdArtifact.payload.title, 'HTTP practice panel');
+  assert.equal(createdArtifact.payload.rights_status, 'PENDING');
+  assert.equal(createdArtifact.payload.consent_status, 'NONE');
+  assert.equal(createdArtifact.payload.catalog_unassigned, true);
+  assert.equal(createdArtifact.payload.catalog_published, false);
+  assert.equal(createdArtifact.payload.payment_executed, false);
+  assert.equal(createdArtifact.payload.live_email_sent, false);
+  assert.equal(createdArtifact.payload.idempotent, false);
+  assert.equal('participant_id' in createdArtifact.payload, false);
+  assert.equal(JSON.stringify(createdArtifact.payload).includes('content_hash'), false);
+  const artifactReplay = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: artifactBody
+  });
+  assert.equal(artifactReplay.response.status, 200);
+  assert.equal(artifactReplay.payload.artifact_id, createdArtifact.payload.artifact_id);
+  assert.equal(artifactReplay.payload.catalog_unassigned, true);
+  assert.equal(artifactReplay.payload.catalog_published, false);
+  assert.equal(artifactReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...artifactBody, title: 'HTTP practice panel revised'}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...artifactBody, request_id: 'http-artisan-artf-again'}
+  })).response.status, 409);
+  const rightsArtifact = createdArtifact.payload;
   const otherRightsSubmission = await call(env, '/api/app/artisan/submissions', {
     method: 'POST',
     token: maker.token,

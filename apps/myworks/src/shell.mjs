@@ -964,18 +964,29 @@ export function createMyWorksShell({
         if (category === 'URGENT_DISPATCH') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        const sentSummary = text.normalize('NFKC').replace(/\s+/g, ' ');
         const created = rejectPastoralWrite(await client.createRequest({
           requestId: newRequestId('myw'),
           category,
           summary: text
         }), {status: 'SUBMITTED', forSelf: true});
+        if (created.summary && created.summary !== sentSummary) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         notes = '';
         const listed = rejectPastoralWrite(await client.listRequests(), {status: 'SUBMITTED'});
         requests = Array.isArray(listed.items) ? listed.items : [created];
         requests.forEach((item) => rejectPastoralWrite(item, {status: 'SUBMITTED'}));
-        rejectPastoralWrite(requests.find((item) => item?.request_id === created.request_id), {status: 'SUBMITTED', forSelf: true});
+        const matched = requests.find((item) => item?.request_id === created.request_id);
+        rejectPastoralWrite(matched, {status: 'SUBMITTED', forSelf: true});
+        if (matched?.summary && matched.summary !== sentSummary) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = rejectPastoralWrite(await client.getRequest(created.request_id), {status: 'SUBMITTED', forSelf: true});
         if (created.request_id && selectedRequest?.request_id && selectedRequest.request_id !== created.request_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedRequest?.summary && selectedRequest.summary !== sentSummary) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedRequest = {
@@ -995,6 +1006,7 @@ export function createMyWorksShell({
       return run(async () => {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the request before submitting.');
+        const sentSummary = text.normalize('NFKC').replace(/\s+/g, ' ');
         const created = rejectPastoralWrite(await client.createRequest({
           requestId: newRequestId('myw'),
           category: 'HOMEBOUND_COMMUNION',
@@ -1002,13 +1014,23 @@ export function createMyWorksShell({
           forSelf: false,
           authorityNote: 'Requesting for a household member with their consent. No dispatch.'
         }), {status: 'SUBMITTED', forSelf: false});
+        if (created.summary && created.summary !== sentSummary) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         notes = '';
         const listed = rejectPastoralWrite(await client.listRequests(), {status: 'SUBMITTED'});
         requests = Array.isArray(listed.items) ? listed.items : [created];
         requests.forEach((item) => rejectPastoralWrite(item, {status: 'SUBMITTED'}));
-        rejectPastoralWrite(requests.find((item) => item?.request_id === created.request_id), {status: 'SUBMITTED', forSelf: false});
+        const matched = requests.find((item) => item?.request_id === created.request_id);
+        rejectPastoralWrite(matched, {status: 'SUBMITTED', forSelf: false});
+        if (matched?.summary && matched.summary !== sentSummary) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = rejectPastoralWrite(await client.getRequest(created.request_id), {status: 'SUBMITTED', forSelf: false});
         if (created.request_id && selectedRequest?.request_id && selectedRequest.request_id !== created.request_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedRequest?.summary && selectedRequest.summary !== sentSummary) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedRequest = {

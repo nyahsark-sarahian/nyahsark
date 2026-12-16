@@ -736,6 +736,27 @@ document.getElementById('retention-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('retention-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/cart/retention?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('retention-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Retention mark read. Cart ids stay hidden, the other cart stays, and no payment was taken.'
+        : (result?.error || 'The retention mark could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadSwitchChecks() {
   const panel = document.getElementById('switch-check-list');
   if (!panel) return;

@@ -164,6 +164,7 @@
 | Catholic consultation read | Catholic consultation read | LOCAL_TESTED |
 | Catholic marketplace gate read | Catholic marketplace gate read | LOCAL_TESTED |
 | Catholic publication target read | Catholic publication target read | LOCAL_TESTED |
+| Catholic cart retention read | Catholic cart retention read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

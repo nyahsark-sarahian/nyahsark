@@ -175,6 +175,14 @@
       </label>
       <button class="button" type="submit">Mark abandoned carts</button>
     </form>
+    <form id="retention-read-form" class="panel">
+      <h2>Read a Catholic retention mark</h2>
+      <p>Owner only. Reads a sandbox mark that was already recorded. Cart ids stay hidden. Rows stay, carts stay separate, and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read retention mark</button>
+    </form>
     <section id="checkout-receipt" class="panel" data-state="empty">
       <h2>Sandbox receipt</h2>
       <p id="checkout-receipt-copy" data-surface-copy>No sandbox checkout is open. No payment is taken.</p>

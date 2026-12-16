@@ -2654,6 +2654,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/orders/boundaries/publication-target') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (requestId) {
+      if (params.getAll('request_id').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+      if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+      return `?request_id=${encodeURIComponent(requestId)}`;
+    }
     const artifactId = params.get('artifact_id');
     if (!artifactId || params.getAll('artifact_id').length !== 1 || [...params].length !== 1) return null;
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(artifactId)

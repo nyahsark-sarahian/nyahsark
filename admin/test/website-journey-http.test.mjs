@@ -3690,6 +3690,26 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedTarget.payload.catholic_approval_state, 'PENDING');
   assert.equal(savedTarget.payload.faith_inferred, false);
   assert.equal(savedTarget.payload.listing_published, false);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-target?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-target?request_id=http-target-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-target?request_id=http-target-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-target?request_id=http-target-0001&artifact_id=http-artifact-target-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-target?request_id=http-target-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-target?request_id=http-target-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readTarget = await call(env, '/api/app/orders/boundaries/publication-target?request_id=http-target-0001', {token: ownerToken});
+  assert.equal(readTarget.response.status, 200);
+  assert.equal(readTarget.payload.found, true);
+  assert.equal(readTarget.payload.catholic_target, true);
+  assert.equal(readTarget.payload.hebrew_target, false);
+  assert.equal(readTarget.payload.catholic_approval_state, 'PENDING');
+  assert.equal(readTarget.payload.faith_inferred, false);
+  assert.equal(readTarget.payload.listing_published, false);
+  assert.equal(readTarget.payload.catalog_published, false);
+  assert.equal(readTarget.payload.payment_executed, false);
+  assert.equal(readTarget.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readTarget.payload).includes('http-artifact-target-0001'), false);
+  assert.equal(JSON.stringify(readTarget.payload).includes('artifact_id'), false);
+  assert.equal(JSON.stringify(readTarget.payload).includes('content_hash'), false);
   sqlite.prepare(`INSERT INTO commerce_artisan_publication_targets(
     id,artifact_id,catholic_target,hebrew_target,catholic_approval_state,hebrew_approval_state,content_hash
   ) VALUES('http-he-target','http-artifact-hebrew-0001',0,1,'NONE','PENDING',?)`).run('e'.repeat(64));

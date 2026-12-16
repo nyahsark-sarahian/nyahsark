@@ -1874,6 +1874,27 @@ document.getElementById('target-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('target-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/boundaries/publication-target?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('target-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catholic target read. The artifact id stays hidden and nothing was published.'
+        : (result?.error || 'The publication target could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('boundary-market-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const submit = event.currentTarget.querySelector('button[type="submit"]');

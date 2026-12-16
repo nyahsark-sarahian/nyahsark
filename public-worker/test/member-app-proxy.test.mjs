@@ -517,6 +517,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/work-dates/);
   assert.match(orders, /Capacity counts stay hidden/);
   assert.match(orders, /target-form/);
+  assert.match(orders, /target-read-form/);
   assert.match(orders, /boundary-market-read-form/);
   assert.match(orders, /\/api\/app\/orders\/boundaries\/publication-target/);
   assert.match(orders, /Catholic target recorded/);
@@ -5857,6 +5858,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   );
   assert.equal(targetItem.status, 200);
   assert.equal(new URL(observed.url).search, '?artifact_id=http-artifact-target-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/boundaries/publication-target?foo=1', {headers}), env)).status, 404);
+  const targetCommandRead = await proxyPublicRequest(request('/api/app/orders/boundaries/publication-target?request_id=http-target-0001', {headers}), env);
+  assert.equal(targetCommandRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/boundaries/publication-target');
+  assert.equal(new URL(observed.url).search, '?request_id=http-target-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/boundaries/publication-target', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

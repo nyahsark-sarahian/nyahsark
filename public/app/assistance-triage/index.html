@@ -79,6 +79,13 @@
       </label>
       <button class="button" type="submit">Publish ministry</button>
     </form>
+    <form id="ministry-command-read-form" class="panel">
+      <label>Recorded ministry
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded ministry</button>
+      <p class="form-note">The ministry, slug, and display name stay hidden. Aid is not promised. This is not emergency dispatch. Faith is not inferred.</p>
+    </form>
     <section id="ministry-list" class="panel" data-state="empty">
       <h2>Ministries</h2>
       <p id="ministry-list-copy" data-surface-copy>No ministries are listed. Capacity is not a promise of aid.</p>

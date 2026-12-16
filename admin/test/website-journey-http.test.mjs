@@ -25997,6 +25997,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       capacity_note: 'Weekday distribution; capacity limited'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM assistance_triage_commands WHERE request_id=?'
+  ).bind('http-triage-min-0000001').first(), null);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001', {token: ownerToken})).response.status, 404);
   const triageMinistry = await call(env, '/api/app/assistance-triage/ministries', {
     method: 'POST',
     token: ownerToken,
@@ -26011,6 +26015,78 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(triageMinistry.response.status, 201);
   assert.equal(triageMinistry.payload.status, 'PUBLISHED');
+  const storedTriageMinistryCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM assistance_triage_commands WHERE request_id=?'
+  ).bind('http-triage-min-0000001').first();
+  assert.equal(storedTriageMinistryCommand.action, 'PUBLISH_MINISTRY');
+  assert.equal(JSON.parse(storedTriageMinistryCommand.result_json).status, 'PUBLISHED');
+  assert.equal(JSON.parse(storedTriageMinistryCommand.result_json).faith_scope, 'CATHOLIC');
+  assert.equal(JSON.parse(storedTriageMinistryCommand.result_json).aid_promised, undefined);
+  assert.equal(JSON.parse(storedTriageMinistryCommand.result_json).public, undefined);
+  assert.equal(JSON.parse(storedTriageMinistryCommand.result_json).file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=missing-triage-min-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries?request_id=http-triage-min-0000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministry?request_id=http-triage-min-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-req-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readTriageMinistryCommand = await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001', {token: ownerToken});
+  assert.equal(readTriageMinistryCommand.response.status, 200);
+  assert.equal(readTriageMinistryCommand.payload.found, true);
+  assert.equal(readTriageMinistryCommand.payload.action, 'PUBLISH_MINISTRY');
+  assert.equal(readTriageMinistryCommand.payload.status, 'PUBLISHED');
+  assert.equal(readTriageMinistryCommand.payload.aid_promised, false);
+  assert.equal(readTriageMinistryCommand.payload.public, false);
+  assert.equal(readTriageMinistryCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readTriageMinistryCommand.payload.file_uploaded, false);
+  assert.equal(readTriageMinistryCommand.payload.live_storage, false);
+  assert.equal(readTriageMinistryCommand.payload.autonomous_theology, false);
+  assert.equal(readTriageMinistryCommand.payload.teaching_authority, false);
+  assert.equal(readTriageMinistryCommand.payload.can_publish, false);
+  assert.equal(readTriageMinistryCommand.payload.canonical_outcome, false);
+  assert.equal(readTriageMinistryCommand.payload.internal_notes_exposed, false);
+  assert.equal(readTriageMinistryCommand.payload.kyc_live, false);
+  assert.equal(readTriageMinistryCommand.payload.payments_enabled, false);
+  assert.equal(readTriageMinistryCommand.payload.emergency_dispatch, false);
+  assert.equal(readTriageMinistryCommand.payload.identity_verified, false);
+  assert.equal(readTriageMinistryCommand.payload.live_email, false);
+  assert.equal(readTriageMinistryCommand.payload.live_email_sent, false);
+  assert.equal(readTriageMinistryCommand.payload.faith_inferred, false);
+  assert.equal(readTriageMinistryCommand.payload.photo_attached, false);
+  assert.equal(readTriageMinistryCommand.payload.payment_executed, false);
+  assert.equal(readTriageMinistryCommand.payload.catalog_published, false);
+  assert.equal(readTriageMinistryCommand.payload.mark_paid, false);
+  assert.equal(readTriageMinistryCommand.payload.theology_decided, false);
+  assert.equal(readTriageMinistryCommand.payload.ministry_id, undefined);
+  assert.equal(readTriageMinistryCommand.payload.public_slug, undefined);
+  assert.equal(readTriageMinistryCommand.payload.display_name, undefined);
+  assert.equal(readTriageMinistryCommand.payload.parish_id, undefined);
+  assert.equal(readTriageMinistryCommand.payload.service_area, undefined);
+  assert.equal(readTriageMinistryCommand.payload.capacity_note, undefined);
+  assert.equal(readTriageMinistryCommand.payload.content_hash, undefined);
+  assert.equal(readTriageMinistryCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readTriageMinistryCommand.payload).includes(triageMinistry.payload.ministry_id), false);
+  assert.equal(JSON.stringify(readTriageMinistryCommand.payload).includes('HTTP Food Pantry'), false);
+  assert.equal(JSON.stringify(readTriageMinistryCommand.payload).includes('st-demo-food-pantry'), false);
+  assert.equal(JSON.stringify(readTriageMinistryCommand.payload).includes('SUBMIT_REQUEST'), false);
+  assert.equal(JSON.stringify(readTriageMinistryCommand.payload).includes('SUBMITTED'), false);
+  assert.equal(JSON.stringify(readTriageMinistryCommand.payload).includes('RECORD_TRIAGE'), false);
+  assert.equal(JSON.stringify(readTriageMinistryCommand.payload).includes('RECORDED'), false);
+  assert.equal(JSON.stringify(readTriageMinistryCommand.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readTriageMinistryCommand.payload).includes('EMERGENCY'), false);
+  const triageMinistryListCommandStill = await call(env, '/api/app/assistance-triage/ministries', {token: buyer.token});
+  assert.equal(triageMinistryListCommandStill.response.status, 200);
+  assert.equal(triageMinistryListCommandStill.payload.state, 'ready');
+  assert.equal(triageMinistryListCommandStill.payload.items[0].status, 'PUBLISHED');
+  assert.equal(triageMinistryListCommandStill.payload.items[0].display_name, 'HTTP Food Pantry');
+  assert.equal(triageMinistryListCommandStill.payload.items[0].ministry_id, triageMinistry.payload.ministry_id);
   assert.equal((await call(env, '/api/app/assistance-triage/requests/command?request_id=http-triage-min-0000001', {token: ownerToken})).response.status, 404);
   const triageRequestCommandAfterMinistry = await call(env, '/api/app/assistance-triage/requests/command?request_id=http-triage-req-0000001', {token: ownerToken});
   assert.equal(triageRequestCommandAfterMinistry.response.status, 200);
@@ -26056,6 +26132,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       capacity_note: 'Weekday distribution; capacity limited'
     }
   })).response.status, 409);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM assistance_triage_commands WHERE request_id=?'
+  ).bind('http-triage-min-0000003').first(), null);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000003', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/assistance-triage/ministry', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/assistance-triage/ministry?ministry_id=triage-min-missing-ministry-002', {token: buyer.token})).response.status, 404);
   const vacantTriageDecisions = await call(env, '/api/app/assistance-triage/decisions', {token: buyer.token});
@@ -26096,6 +26176,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(triageDecision.response.status, 201);
   assert.equal(triageDecision.payload.status, 'RECORDED');
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-dec-0000001', {token: ownerToken})).response.status, 404);
+  const triageMinistryCommandAfterDecision = await call(env, '/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001', {token: ownerToken});
+  assert.equal(triageMinistryCommandAfterDecision.response.status, 200);
+  assert.equal(triageMinistryCommandAfterDecision.payload.status, 'PUBLISHED');
+  assert.equal(triageMinistryCommandAfterDecision.payload.aid_promised, false);
+  assert.equal(triageMinistryCommandAfterDecision.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(triageMinistryCommandAfterDecision.payload).includes('RECORD_TRIAGE'), false);
+  assert.equal(JSON.stringify(triageMinistryCommandAfterDecision.payload).includes('RECORDED'), false);
+  assert.equal(JSON.stringify(triageMinistryCommandAfterDecision.payload).includes('HTTP Food Pantry'), false);
+  assert.equal(JSON.stringify(triageMinistryCommandAfterDecision.payload).includes('Human match'), false);
+  assert.equal(JSON.stringify(triageMinistryCommandAfterDecision.payload).includes(triageMinistry.payload.ministry_id), false);
   assert.equal(triageDecision.payload.autonomous, false);
   const triageDecisionDetail = await call(
     env,

@@ -1381,6 +1381,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /request-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/request/);
   assert.match(triage, /\/api\/app\/assistance-triage\/ministries/);
+  assert.match(triage, /ministry-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/referrals/);
   assert.match(triage, /Aid is not promised/);
   assert.match(triage, /This is not emergency dispatch/);
@@ -5299,6 +5300,17 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?triage_request_id=triage-req-request-0000000001');
   const triageMinistries = await proxyPublicRequest(request('/api/app/assistance-triage/ministries'), env);
   assert.equal(triageMinistries.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/ministries?request_id=http-triage-min-0000001'), env)).status, 404);
+  const triageMinistryCommand = await proxyPublicRequest(request('/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001'), env);
+  assert.equal(triageMinistryCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/ministries/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-triage-min-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/ministries/command'), env)).status, 404);
+  const triageMinistriesStill = await proxyPublicRequest(request('/api/app/assistance-triage/ministries'), env);
+  assert.equal(triageMinistriesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/ministries');
+  assert.equal(new URL(observed.url).search, '');
   const triageMinistry = await proxyPublicRequest(
     request('/api/app/assistance-triage/ministry?ministry_id=triage-min-ministry-0000000001'),
     env

@@ -305,6 +305,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/homily-research/scripture-search',
   '/api/app/homily-research/work',
   '/api/app/institute-knowledge/collection',
+  '/api/app/institute-knowledge/collections/command',
   '/api/app/institute-knowledge/contribution',
   '/api/app/institute-knowledge/event',
   '/api/app/institute-knowledge/institute',

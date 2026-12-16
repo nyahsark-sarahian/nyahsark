@@ -624,6 +624,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/tv/pairing': ['POST'],
       '/api/app/family/tv/pairing/approve': ['POST'],
       '/api/app/family/tv/pairing/revoke': ['POST'],
+      '/api/app/family/tv/pairing/status': ['GET'],
       '/api/app/family/relationship': ['GET'],
       '/api/app/family/comment': ['GET'],
       '/api/app/family/people': ['POST'],
@@ -1954,6 +1955,24 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if ((url.pathname === '/api/app/family/tv/rooms' || url.pathname === '/api/app/family/tv/rooms/invite' || url.pathname === '/api/app/family/tv/rooms/join' || url.pathname === '/api/app/family/tv/rooms/admit' || url.pathname === '/api/app/family/tv/rooms/lock' || url.pathname === '/api/app/family/tv/rooms/close' || url.pathname === '/api/app/family/tv/rooms/remove' || url.pathname === '/api/app/family/tv/rooms/privacy' || url.pathname === '/api/app/family/tv/rooms/captions' || url.pathname === '/api/app/family/tv/rooms/recording-preview' || url.pathname === '/api/app/family/tv/pairing' || url.pathname === '/api/app/family/tv/pairing/approve' || url.pathname === '/api/app/family/tv/pairing/revoke') && method === 'POST') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/family/tv/pairing/status') {
+    const challengeId = params.get('challenge_id');
+    if (!challengeId || params.getAll('challenge_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(challengeId)) return null;
+    const allowed = new Set(['challenge_id', 'storefront', 'storefront_key']);
+    for (const key of params.keys()) {
+      if (!allowed.has(key) || params.getAll(key).length !== 1) return null;
+    }
+    if (params.has('storefront') && params.has('storefront_key')) return null;
+    const storefront = params.get('storefront') || params.get('storefront_key');
+    if (storefront && storefront !== 'CATHOLIC_CHRISTIAN' && storefront !== 'catholic-christian' && storefront !== 'HEBREW_JEWISH' && storefront !== 'hebrew-jewish') {
+      return null;
+    }
+    const output = [`challenge_id=${encodeURIComponent(challengeId)}`];
+    if (params.has('storefront')) output.push(`storefront=${encodeURIComponent(storefront)}`);
+    if (params.has('storefront_key')) output.push(`storefront_key=${encodeURIComponent(storefront)}`);
+    return `?${output.join('&')}`;
   }
   if (url.pathname === '/api/app/family/tv/rooms/snapshot') {
     const roomId = params.get('room_id');

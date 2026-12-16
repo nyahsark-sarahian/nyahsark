@@ -3297,6 +3297,38 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: contributor.token,
     body: {...revokeBody, request_id: 'http-fam-tv-revk-0002'}
   })).response.status, 409);
+  const statusPath = `/api/app/family/tv/pairing/status?challenge_id=${paired.payload.challenge_id}`;
+  assert.equal((await call(env, statusPath, {token: invitee.token})).response.status, 404);
+  assert.equal((await call(env, `${statusPath}&storefront=HEBREW_JEWISH`, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, `${statusPath}&foo=1`, {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, `${statusPath}&live_email_sent=true`, {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/status?challenge_id=missing-challenge-0000000001', {
+    token: contributor.token
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/status', {token: contributor.token})).response.status, 404);
+  const challengeStatus = await call(env, statusPath, {token: contributor.token});
+  assert.equal(challengeStatus.response.status, 200);
+  assert.equal(challengeStatus.payload.challenge_id, paired.payload.challenge_id);
+  assert.equal(challengeStatus.payload.family_id, startedSpace.payload.family_id);
+  assert.equal(challengeStatus.payload.device_id, approved.payload.device_id);
+  assert.equal(Number.isSafeInteger(challengeStatus.payload.expires_at), true);
+  assert.equal(challengeStatus.payload.status, 'CONSUMED');
+  assert.equal(challengeStatus.payload.pairing_code_returned, false);
+  assert.equal(challengeStatus.payload.unrestricted_admin, false);
+  assert.equal(challengeStatus.payload.live_sfu_bound, false);
+  assert.equal(challengeStatus.payload.photo_attached, false);
+  assert.equal(challengeStatus.payload.live_email_sent, false);
+  assert.equal(JSON.stringify(challengeStatus.payload).includes('482913'), false);
+  assert.equal(JSON.stringify(challengeStatus.payload).includes('display_code'), false);
+  assert.equal(JSON.stringify(challengeStatus.payload).includes('code_hash'), false);
+  assert.equal(JSON.stringify(challengeStatus.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(challengeStatus.payload).includes('approved_by'), false);
+  assert.equal(JSON.stringify(challengeStatus.payload).includes('price'), false);
+  const ownerStatus = await call(env, statusPath, {token: ownerToken});
+  assert.equal(ownerStatus.response.status, 200);
+  assert.equal(ownerStatus.payload.challenge_id, paired.payload.challenge_id);
+  assert.equal(ownerStatus.payload.status, 'CONSUMED');
+  assert.equal(ownerStatus.payload.pairing_code_returned, false);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

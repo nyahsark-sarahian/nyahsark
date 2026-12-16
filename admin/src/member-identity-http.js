@@ -22,6 +22,7 @@ import {
 import {
   approveFamilyTvPairChallenge,
   createFamilyTvPairChallenge,
+  getFamilyTvPairChallengeStatus,
   revokeFamilyTvReceiverGrant
 } from './familyties-tv-pairing-service.js';
 import {
@@ -1172,6 +1173,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/tv/pairing',
   '/api/app/family/tv/pairing/approve',
   '/api/app/family/tv/pairing/revoke',
+  '/api/app/family/tv/pairing/status',
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/people',
@@ -1743,6 +1745,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/space',
   '/api/app/family/tv/rooms/snapshot',
   '/api/app/family/tv/rooms/privacy',
+  '/api/app/family/tv/pairing/status',
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/rsvp',
@@ -2083,6 +2086,7 @@ const SEARCH_PATHS = new Set([
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/family/tv/rooms/snapshot',
   '/api/app/family/tv/rooms/privacy',
+  '/api/app/family/tv/pairing/status',
   '/api/app/marketplace/listing',
   '/api/app/marketplace/interest',
   '/api/app/marketplace/listings',
@@ -5392,6 +5396,36 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/tv/pairing/status') {
+    const allowed = new Set(['challenge_id', 'storefront', 'storefront_key']);
+    for (const key of url.searchParams.keys()) {
+      if (!allowed.has(key) || url.searchParams.getAll(key).length !== 1) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.has('storefront') && url.searchParams.has('storefront_key')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family rooms are not available');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const result = await getFamilyTvPairChallengeStatus(env.DB, url.searchParams.get('challenge_id'), {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      challenge_id: result.challenge_id,
+      family_id: result.family_space_id,
+      device_id: result.device_id,
+      expires_at: result.expires_at,
+      status: result.status,
+      pairing_code_returned: false,
+      unrestricted_admin: false,
+      live_sfu_bound: false,
+      photo_attached: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/family/space') {
     if (url.search) throw new HttpError(404, 'Not found');

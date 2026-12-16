@@ -1350,6 +1350,27 @@ document.getElementById('family-tv-pairing-revoke-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('family-tv-pairing-status-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Reading TV pairing challenge…');
+  try {
+    const challengeId = form.elements.challenge_id.value;
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/pairing/status?challenge_id=${encodeURIComponent(challengeId)}`);
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The pairing challenge could not be read.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'Pairing challenge loaded. The code stays off this page, no email was sent, and live video stays off.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

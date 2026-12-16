@@ -561,6 +561,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-pairing-form/);
   assert.match(family, /family-tv-pairing-approve-form/);
   assert.match(family, /family-tv-pairing-revoke-form/);
+  assert.match(family, /family-tv-pairing-status-form/);
+  assert.match(family, /\/api\/app\/family\/tv\/pairing\/status/);
   assert.match(family, /\/api\/app\/family\/tv\/pairing\/revoke/);
   assert.match(family, /\/api\/app\/family\/tv\/pairing\/approve/);
   assert.match(family, /\/api\/app\/family\/tv\/pairing/);
@@ -1653,6 +1655,9 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing/status?challenge_id=fttvchal-000000000000000000000001'), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing/status?challenge_id=fttvchal-000000000000000000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing/status'), env)).status, 404);
   const spaceRead = await proxyPublicRequest(
     request('/api/app/family/space?family_id=family-space-000000000001'),
     env

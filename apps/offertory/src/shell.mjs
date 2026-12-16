@@ -2010,8 +2010,20 @@ export function createOffertoryShell({client, session} = {}) {
         if (queued.live_email || queued.automatic_commitment || queued.human_follow_up_queued === false) {
           throw new Error('Offertory app refused a legal or cemetery product.');
         }
+        if (queued.resource_id && queued.resource_id !== value) {
+          throw new Error('Offertory app refused a legal or cemetery product.');
+        }
+        if (queued.post_id && queued.post_id !== value) {
+          throw new Error('Offertory app refused a legal or cemetery product.');
+        }
         selectedResource = rejectLegalResource(await client.getResource(value));
         if (selectedResource.human_follow_up_queued === false) {
+          throw new Error('Offertory app refused a legal or cemetery product.');
+        }
+        if (selectedResource?.resource_id && selectedResource.resource_id !== value) {
+          throw new Error('Offertory app refused a legal or cemetery product.');
+        }
+        if (selectedResource?.post_id && selectedResource.post_id !== value) {
           throw new Error('Offertory app refused a legal or cemetery product.');
         }
         route = 'resource';

@@ -382,6 +382,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Assistance decision command read | Assistance decision command read | FamilyTies HTTP 1/1 |
 | Assistance referral command read | Assistance referral command read | FamilyTies HTTP 1/1 |
 | Assistance referral approval command read | Assistance referral approval command read | FamilyTies HTTP 1/1 |
+| Accessibility profile command read | Accessibility profile command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

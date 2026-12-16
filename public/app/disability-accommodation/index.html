@@ -45,6 +45,13 @@
       </label>
       <button class="button" type="submit">Save profile</button>
     </form>
+    <form id="profile-command-read-form" class="panel">
+      <label>Recorded profile
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded profile</button>
+      <p class="form-note">The profile, preferences, and barriers stay hidden. Diagnosis is not captured. The profile stays private. Faith is not inferred.</p>
+    </form>
     <section id="profile-list" class="panel" data-state="empty">
       <h2>Your profiles</h2>
       <p id="profile-list-copy" data-surface-copy>No accessibility profiles are listed. Diagnosis is not captured.</p>

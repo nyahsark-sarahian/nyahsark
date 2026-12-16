@@ -1393,6 +1393,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(triage), false);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/profiles/);
+  assert.match(accommodate, /profile-command-read-form/);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/profile/);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/requests/);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/resources/);
@@ -5377,6 +5378,18 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?referral_id=triage-ref-referral-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referral?foo=1'), env)).status, 404);
   const accommodateProfiles = await proxyPublicRequest(request('/api/app/disability-accommodation/profiles'), env);
+  assert.equal(accommodateProfiles.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/profiles?request_id=http-acc-prf-000000001'), env)).status, 404);
+  const accommodateProfileCommand = await proxyPublicRequest(request('/api/app/disability-accommodation/profiles/command?request_id=http-acc-prf-000000001'), env);
+  assert.equal(accommodateProfileCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/disability-accommodation/profiles/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-acc-prf-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/profiles/command?request_id=http-acc-prf-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/profiles/command'), env)).status, 404);
+  const accommodateProfilesStill = await proxyPublicRequest(request('/api/app/disability-accommodation/profiles'), env);
+  assert.equal(accommodateProfilesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/disability-accommodation/profiles');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal(accommodateProfiles.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/profiles?foo=1', {
     method: 'POST',

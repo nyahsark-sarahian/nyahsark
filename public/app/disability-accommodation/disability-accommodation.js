@@ -148,6 +148,27 @@ async function loadAccommodation() {
   await loadResources();
 }
 
+document.getElementById('profile-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/disability-accommodation/profiles/command?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('profile-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Profile command read. The profile and preferences stay hidden. Diagnosis was not captured.'
+        : (payload?.error || 'The profile command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

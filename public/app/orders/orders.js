@@ -1999,6 +1999,32 @@ document.getElementById('shipment-record-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('shipment-status-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/shipment-status', {
+      method: 'POST',
+      body: JSON.stringify({
+        order_ref: form.elements.namedItem('order_ref').value,
+        tracking_reference: form.elements.namedItem('tracking_reference').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('order-shipment'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Recorded shipment is ${result.status}. No carrier was called, no email was sent, and no refund was made.`
+        : (result?.error || 'Recorded shipment could not be checked.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 if (document.getElementById('staff-list')) void loadStaffOrders();
 if (document.getElementById('target-list')) void loadPublicationTargets();
 if (document.getElementById('delay-list')) void loadDelays();

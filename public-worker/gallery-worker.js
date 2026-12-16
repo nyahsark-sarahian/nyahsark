@@ -547,6 +547,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/shipment': ['GET'],
       '/api/app/orders/shipments': ['GET', 'POST'],
       '/api/app/orders/shipment-records': ['POST'],
+      '/api/app/orders/shipment-status': ['POST'],
       '/api/app/orders/snapshots': ['POST'],
       '/api/app/orders/engraving': ['GET', 'POST'],
       '/api/app/orders/engraving/profile': ['GET'],
@@ -1325,6 +1326,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/orders/shipments' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/shipment-records' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/shipment-status' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/snapshots' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
@@ -2568,7 +2571,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   if (url.pathname === '/api/app/orders/snapshots') {
     return [...params].length === 0 ? '' : null;
   }
-  if (url.pathname === '/api/app/orders/shipment-records') {
+  if (url.pathname === '/api/app/orders/shipment-records' || url.pathname === '/api/app/orders/shipment-status') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/shipments') {

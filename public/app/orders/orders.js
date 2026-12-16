@@ -3210,6 +3210,27 @@ document.getElementById('order-snapshot-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('order-snapshot-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/snapshots?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Pending order read. No payment was taken and no price is shown.'
+        : (result?.error || 'The pending order could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('staff-export-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

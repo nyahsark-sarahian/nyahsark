@@ -5288,6 +5288,29 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(recordedSnapshot.payload.payment_executed, false);
   assert.equal(JSON.stringify(recordedSnapshot.payload).includes('total_cents'), false);
   assert.equal(JSON.stringify(recordedSnapshot.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/orders/snapshots?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/snapshots?request_id=http-snap-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/snapshots?request_id=http-snap-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/snapshots?request_id=http-snap-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/snapshots?request_id=http-snap-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readSnapshot = await call(env, '/api/app/orders/snapshots?request_id=http-snap-0001', {token: ownerToken});
+  assert.equal(readSnapshot.response.status, 200);
+  assert.equal(readSnapshot.payload.found, true);
+  assert.equal(readSnapshot.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readSnapshot.payload.financial_state, 'PENDING');
+  assert.equal(readSnapshot.payload.paid, false);
+  assert.equal(readSnapshot.payload.pending_not_paid, true);
+  assert.equal(readSnapshot.payload.payment_executed, false);
+  assert.equal(readSnapshot.payload.live_email_sent, false);
+  assert.equal(readSnapshot.payload.live_refund_executed, false);
+  assert.equal(readSnapshot.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readSnapshot.payload).includes('HTTP-ORDER-NOTE1'), false);
+  assert.equal(JSON.stringify(readSnapshot.payload).includes('order_reference'), false);
+  assert.equal(JSON.stringify(readSnapshot.payload).includes('HTTP print'), false);
+  assert.equal(JSON.stringify(readSnapshot.payload).includes('customer_subject'), false);
+  assert.equal(JSON.stringify(readSnapshot.payload).includes('total_cents'), false);
+  assert.equal(JSON.stringify(readSnapshot.payload).includes('price'), false);
+  assert.equal(JSON.stringify(readSnapshot.payload).includes('content_hash'), false);
   const snapshotReplay = await call(env, '/api/app/orders/snapshots', {
     method: 'POST',
     token: ownerToken,
@@ -5308,6 +5331,7 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     totalCents: 1000,
     lines: [{title: 'HTTP print', configuration_label: 'Plain', seller_display_name: 'Studio', quantity: 1, line_total_cents: 1000}]
   }, {subject: ownerSubject, ownerSubject});
+  assert.equal((await call(env, '/api/app/orders/snapshots?request_id=http-conf-seed-0001', {token: ownerToken})).response.status, 404);
   const queueBody = {request_id: 'http-conf-queue-0001', order_ref: 'HTTP-ORDER-PAID1'};
   assert.equal((await call(env, '/api/app/orders/confirmations', {
     method: 'POST',

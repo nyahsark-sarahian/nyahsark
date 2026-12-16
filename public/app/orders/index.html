@@ -1169,6 +1169,14 @@
       </label>
       <button class="button" type="submit">Record pending order</button>
     </form>
+    <form id="order-snapshot-read-form" class="panel">
+      <h2>Read a pending Catholic order</h2>
+      <p>Owner only. Reads a sandbox order that was already recorded as pending. The order, the customer, and the line stay hidden. No price is shown, no email is sent, and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read pending order</button>
+    </form>
     <form id="owner-support-case-form" class="panel">
       <h2>Open a Catholic support case</h2>
       <p>Owner only. Opens one in-app case with no customer message. No email is sent and no refund is made.</p>

@@ -559,6 +559,10 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.category_id && created.category_id !== categoryId) {
           throw new Error('Parish assistance app refused live email.');
         }
+        const sentSummary = text.normalize('NFKC').replace(/\s+/g, ' ');
+        if (created.summary && created.summary !== sentSummary) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         notes = '';
         const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
@@ -569,6 +573,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (listed?.category_id && listed.category_id !== categoryId) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (listed?.summary && listed.summary !== sentSummary) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         returnRoute = 'home';
         route = 'request-detail';
         selected = await client.getRequest(created.request_id || requests[0]?.request_id);
@@ -577,6 +584,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (selected?.category_id && selected.category_id !== categoryId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selected?.summary && selected.summary !== sentSummary) {
           throw new Error('Parish assistance app refused live email.');
         }
         selected = {...selected, public_directory: false, live_email: false};

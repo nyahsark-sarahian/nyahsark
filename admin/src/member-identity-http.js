@@ -19,6 +19,7 @@ import {
   publishFamilyTvRoomCaption,
   setFamilyTvRoomPrivacy
 } from './familyties-tv-privacy-service.js';
+import {createFamilyTvPairChallenge} from './familyties-tv-pairing-service.js';
 import {
   createMyWorksEducationalResource,
   listMyWorksEducationalResources
@@ -1164,6 +1165,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/tv/rooms/privacy',
   '/api/app/family/tv/rooms/captions',
   '/api/app/family/tv/rooms/recording-preview',
+  '/api/app/family/tv/pairing',
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/people',
@@ -5271,6 +5273,45 @@ async function dispatchMember(request, env, url) {
       recording_default_off: true,
       live_recording_executed: false,
       media_bytes_stored: false,
+      photo_attached: false,
+      live_email_sent: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/tv/pairing') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV pairing body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'family_id', 'device_label', 'display_code',
+      'storefront_key', 'storefront', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV pairing field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family rooms are not available');
+    }
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const result = await createFamilyTvPairChallenge(env.DB, {
+      requestId: body.request_id,
+      familySpaceId: body.family_id,
+      deviceLabel: body.device_label,
+      displayCode: body.display_code
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      challenge_id: result.challenge_id,
+      device_id: result.device_id,
+      family_id: result.family_space_id,
+      device_label: result.device_label,
+      status: result.status,
+      expires_at: result.expires_at,
+      ttl_seconds: result.ttl_seconds,
+      pairing_code_returned: false,
+      live_sfu_bound: false,
       photo_attached: false,
       live_email_sent: false,
       idempotent: result.idempotent === true

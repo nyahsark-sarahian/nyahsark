@@ -3095,6 +3095,69 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(privacyRead.payload).includes('price'), false);
   assert.equal(JSON.stringify(privacyRead.payload).includes('content_hash'), false);
   assert.equal(JSON.stringify(privacyRead.payload).includes('track_ref'), false);
+  const pairBody = {
+    request_id: 'http-fam-tv-pair-0001',
+    family_id: startedSpace.payload.family_id,
+    device_label: 'HTTP living room',
+    display_code: '482913'
+  };
+  assert.equal((await call(env, '/api/app/family/tv/pairing', {
+    method: 'POST',
+    token: invitee.token,
+    body: pairBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...pairBody, request_id: 'http-fam-tv-pair-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/pairing', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...pairBody, request_id: 'http-fam-tv-pair-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/pairing', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...pairBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  const paired = await call(env, '/api/app/family/tv/pairing', {
+    method: 'POST',
+    token: contributor.token,
+    body: pairBody
+  });
+  assert.equal(paired.response.status, 201);
+  assert.equal(paired.payload.family_id, startedSpace.payload.family_id);
+  assert.equal(paired.payload.device_label, 'HTTP living room');
+  assert.equal(paired.payload.status, 'OPEN');
+  assert.equal(paired.payload.ttl_seconds, 120);
+  assert.equal(paired.payload.pairing_code_returned, false);
+  assert.equal(paired.payload.live_sfu_bound, false);
+  assert.equal(paired.payload.photo_attached, false);
+  assert.equal(paired.payload.live_email_sent, false);
+  assert.equal(paired.payload.idempotent, false);
+  assert.equal(typeof paired.payload.challenge_id, 'string');
+  assert.equal(typeof paired.payload.device_id, 'string');
+  assert.equal(typeof paired.payload.expires_at, 'number');
+  assert.equal(JSON.stringify(paired.payload).includes('482913'), false);
+  assert.equal(JSON.stringify(paired.payload).includes('display_code'), false);
+  assert.equal(JSON.stringify(paired.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(paired.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/family/tv/pairing', {
+    method: 'POST',
+    token: contributor.token,
+    body: pairBody
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/family/tv/pairing', {
+    method: 'POST',
+    token: ownerToken,
+    body: pairBody
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/family/tv/pairing', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...pairBody, request_id: 'http-fam-tv-pair-0002'}
+  })).response.status, 409);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

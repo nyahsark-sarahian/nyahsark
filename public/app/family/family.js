@@ -1270,6 +1270,34 @@ document.getElementById('family-tv-preview-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('family-tv-pairing-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Opening TV pairing challenge…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/pairing', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-pairing'),
+        family_id: form.elements.family_id.value,
+        device_label: form.elements.device_label.value,
+        display_code: form.elements.display_code.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The pairing challenge could not be opened.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'Pairing challenge opened. The code stays on this form, no email was sent, and live video stays off.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

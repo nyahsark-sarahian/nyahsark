@@ -44,9 +44,20 @@ function rejectSettledBudget(payload) {
   return payload;
 }
 
+function rejectPlanFaith(row) {
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
 function rejectPlanList(listed) {
   rejectCharged(listed);
-  (Array.isArray(listed?.items) ? listed.items : []).forEach((item) => rejectCharged(item));
+  rejectPlanFaith(listed);
+  (Array.isArray(listed?.items) ? listed.items : []).forEach((item) => {
+    rejectCharged(item);
+    rejectPlanFaith(item);
+  });
   return listed;
 }
 
@@ -58,6 +69,7 @@ function planStatusMatches(row, expected) {
 
 function rejectPlanStatus(row, expected) {
   rejectCharged(row);
+  rejectPlanFaith(row);
   if (!planStatusMatches(row, expected)) {
     throw new Error('Offertory app refused a charged or emailed response');
   }

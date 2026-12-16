@@ -1485,6 +1485,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (statement.is_payment_receipt || statement.is_tax_substantiation) {
           throw new Error('Offertory app refused a payment receipt or tax substantiation.');
         }
+        if (statement.donor_reference && statement.donor_reference !== value) {
+          throw new Error('Offertory app refused a payment receipt or tax substantiation.');
+        }
         route = 'statement';
         phase = statement.empty || !statement.intent_count ? 'empty' : 'success';
         status = statement.disclaimer || 'Recorded intents only. Not a payment receipt.';
@@ -1503,6 +1506,9 @@ export function createOffertoryShell({client, session} = {}) {
           year: 2026
         }));
         if (statement.downloaded === false || statement.is_payment_receipt || statement.is_tax_substantiation || statement.live_email) {
+          throw new Error('Offertory app refused a payment receipt or tax substantiation.');
+        }
+        if (statement.donor_reference && statement.donor_reference !== value) {
           throw new Error('Offertory app refused a payment receipt or tax substantiation.');
         }
         route = 'statement';

@@ -434,6 +434,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/store-order/);
   assert.match(orders, /draft-check-form/);
   assert.match(orders, /\/api\/app\/orders\/draft-check/);
+  assert.match(orders, /draft-check-read-form/);
   assert.match(orders, /legacy-catalog-count-form/);
   assert.match(orders, /\/api\/app\/catalog\/legacy-count/);
   assert.match(orders, /legacy-catalog-item-form/);
@@ -5534,6 +5535,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/draft-check?foo=1', {headers}), env)).status, 404);
+  const draftCheckRead = await proxyPublicRequest(request('/api/app/orders/draft-check?request_id=http-draft-check-1', {headers}), env);
+  assert.equal(draftCheckRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/draft-check');
+  assert.equal(new URL(observed.url).search, '?request_id=http-draft-check-1');
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/legacy-count?foo=1', {headers}), env)).status, 404);
   const legacyCount = await proxyPublicRequest(request('/api/app/catalog/legacy-count', {headers}), env);
   assert.equal(legacyCount.status, 200);

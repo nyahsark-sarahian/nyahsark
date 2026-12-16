@@ -181,6 +181,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic catalog scope | Catholic catalog scope | persona HTTP 1/1 |
 | Catholic catalog membership count | Catholic catalog membership count | persona HTTP 1/1 |
 | Catholic catalog search scope | Catholic catalog search scope | persona HTTP 1/1 |
+| Catholic draft check read | Catholic draft check read | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

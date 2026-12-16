@@ -1640,6 +1640,25 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {request_id: 'http-draft-check-1', offered_for_sale: true}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/draft-check?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/draft-check', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/draft-check', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/draft-check?request_id=http-draft-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/draft-check?request_id=http-draft-check-1&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/draft-check?request_id=http-draft-check-1&photo=1', {token: ownerToken})).response.status, 400);
+  const readDisplayDraft = await call(env, '/api/app/orders/draft-check?request_id=http-draft-check-1', {token: ownerToken});
+  assert.equal(readDisplayDraft.response.status, 200);
+  assert.equal(readDisplayDraft.payload.found, true);
+  assert.equal(readDisplayDraft.payload.valid, true);
+  assert.equal(readDisplayDraft.payload.offered_for_sale, false);
+  assert.equal(readDisplayDraft.payload.field_error_count, 0);
+  assert.equal(readDisplayDraft.payload.catalog_published, false);
+  assert.equal(readDisplayDraft.payload.payment_executed, false);
+  assert.equal(readDisplayDraft.payload.live_email_sent, false);
+  assert.equal(readDisplayDraft.payload.photo_accepted, false);
+  assert.equal(readDisplayDraft.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readDisplayDraft.payload).includes('request_hash'), false);
+  assert.equal(JSON.stringify(readDisplayDraft.payload).includes('title'), false);
   assert.equal((await call(env, '/api/app/catalog/legacy-count?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/catalog/legacy-count', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/catalog/legacy-count?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);

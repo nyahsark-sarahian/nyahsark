@@ -990,6 +990,27 @@ document.getElementById('draft-check-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('draft-check-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/draft-check?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Draft check read opened. No listing was published and no payment was taken.'
+        : (result?.error || 'The draft check could not be read.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('legacy-catalog-count-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

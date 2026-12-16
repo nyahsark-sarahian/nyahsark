@@ -1939,8 +1939,12 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/orders/boundary',
     '/api/app/orders/boundaries/catholic-only',
     '/api/app/orders/boundaries/marketplace',
+    '/api/app/orders/delay',
+    '/api/app/orders/delays',
+    '/api/app/orders/delays/acknowledge',
     '/api/app/cart/retention',
-    '/api/app/cart/retention/run'
+    '/api/app/cart/retention/run',
+    '/api/app/cart/switch/checks'
   ]) {
     assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
   }

@@ -212,6 +212,27 @@ document.getElementById('register-source-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('project-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/translation/projects/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('project-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Project command read. The project, source, title, and segment text stay hidden. Machine output was not approved. No file was uploaded. Faith was not inferred.'
+        : (payload?.error || 'The project command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('project-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

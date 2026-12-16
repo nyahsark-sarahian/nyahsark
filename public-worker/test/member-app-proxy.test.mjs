@@ -1332,6 +1332,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(translation, /source-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/source/);
   assert.match(translation, /\/api\/app\/translation\/projects/);
+  assert.match(translation, /project-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/project/);
   assert.match(translation, /\/api\/app\/translation\/terms/);
   assert.match(translation, /\/api\/app\/translation\/issues/);
@@ -4964,6 +4965,22 @@ test('member listing, folder, and submission searches fail closed except exact T
   const translationSourcesStill = await proxyPublicRequest(request('/api/app/translation/sources'), env);
   assert.equal(translationSourcesStill.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/translation/sources');
+  assert.equal(new URL(observed.url).search, '');
+  const translationProjects = await proxyPublicRequest(request('/api/app/translation/projects'), env);
+  assert.equal(translationProjects.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/projects?request_id=http-trn-prj-00000001'), env)).status, 404);
+  const translationProjectCommand = await proxyPublicRequest(
+    request('/api/app/translation/projects/command?request_id=http-trn-prj-00000001'),
+    env
+  );
+  assert.equal(translationProjectCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/projects/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-trn-prj-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/projects/command?request_id=http-trn-prj-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/projects/command'), env)).status, 404);
+  const translationProjectsStill = await proxyPublicRequest(request('/api/app/translation/projects'), env);
+  assert.equal(translationProjectsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/projects');
   assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/translation/projects?foo=1', {
     method: 'POST',

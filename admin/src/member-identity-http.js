@@ -852,7 +852,10 @@ import {
   checkMemberMarketplaceGate,
   checkMemberOffertoryBoundary,
   getMemberModuleBoundary,
-  listMemberModuleBoundaries
+  listMemberModuleBoundaries,
+  expireMemberCartRetention,
+  getMemberCartRetention,
+  listMemberCartRetention
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -976,6 +979,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/controls/event',
   '/api/app/cart/controls/recovery',
   '/api/app/cart/controls/reconcile',
+  '/api/app/cart/retention',
+  '/api/app/cart/retention/run',
   '/api/app/privacy/preferences',
   '/api/app/privacy/preferences/revoke',
   '/api/app/privacy/accessibility',
@@ -1649,6 +1654,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cart/quote',
   '/api/app/cart/lines',
   '/api/app/cart/controls/item',
+  '/api/app/cart/retention/run',
   '/api/app/ops-health/alert',
   '/api/app/artisan/submission',
   '/api/app/artisan/review',
@@ -4036,6 +4042,38 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront,
       livePaymentExecuted: body.live_payment_executed,
       liveRefundExecuted: body.live_refund_executed
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/retention') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberCartRetention(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/retention/run') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'run_id' || url.searchParams.getAll('run_id').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberCartRetention(
+      env.DB,
+      principal,
+      url.searchParams.get('run_id')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/cart/retention') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    const result = await expireMemberCartRetention(env.DB, principal, {
+      requestId: body.request_id,
+      asOf: body.as_of,
+      paymentExecuted: body.payment_executed,
+      storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'

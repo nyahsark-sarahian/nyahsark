@@ -663,4 +663,53 @@ controlReconcileForm?.addEventListener('submit', async (event) => {
   }
 });
 
+async function loadRetention() {
+  const panel = document.getElementById('retention-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic cart retention marks…');
+  const listed = await authorizedJson('/api/app/cart/retention');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Retention marks could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.length} Catholic retention mark${listed.payload.items.length === 1 ? '' : 's'}. The other cart stays. No payment.`
+      : 'No Catholic cart has been marked expired. The other cart stays. No payment.'
+  );
+}
+
+document.getElementById('retention-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/cart/retention', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('cart-retention'),
+        as_of: Number(form.elements.namedItem('as_of').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('retention-detail'), 'error', result?.error || 'Retention mark could not be saved.');
+      return;
+    }
+    paintSurface(
+      document.getElementById('retention-detail'),
+      'ready',
+      `Marked ${result.expired_count} Catholic cart${result.expired_count === 1 ? '' : 's'}. The other cart stays. Rows were not deleted.`
+    );
+    await loadRetention();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 loadCart();
+if (document.getElementById('retention-list')) void loadRetention();

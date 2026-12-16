@@ -134,6 +134,22 @@
       <p id="cart-remove-recovery">If a removal cannot be confirmed, choose Remove from cart again on this open page. The same in-memory request is retried; an exact Catholic not-found result confirms the line is already absent.</p>
       <p id="line-detail-copy" data-surface-copy>No Catholic cart line is open. Hebrew/Jewish inventory is not created here.</p>
     </section>
+    <section id="retention-list" class="panel" data-state="empty">
+      <h2>Abandoned-cart marks</h2>
+      <p id="retention-list-copy" data-surface-copy>No Catholic cart has been marked expired. The other storefront cart stays. Rows are not deleted. No payment is taken.</p>
+    </section>
+    <section id="retention-detail" class="panel" data-state="empty">
+      <h2>Retention mark</h2>
+      <p id="retention-detail-copy" data-surface-copy>No retention mark is open. Carts are not merged.</p>
+    </section>
+    <form id="retention-form" class="panel">
+      <h2>Mark abandoned Catholic carts</h2>
+      <p>Owner only. Marks one Catholic storefront. The other cart stays. Base cart rows stay. No payment.</p>
+      <label>As of (unix seconds)
+        <input name="as_of" type="number" min="0" required>
+      </label>
+      <button class="button" type="submit">Mark abandoned carts</button>
+    </form>
     <section id="checkout-receipt" class="panel" data-state="empty">
       <h2>Sandbox receipt</h2>
       <p id="checkout-receipt-copy" data-surface-copy>No sandbox checkout is open. No payment is taken.</p>

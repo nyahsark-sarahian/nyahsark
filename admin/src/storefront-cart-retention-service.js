@@ -29,6 +29,53 @@ async function priorCommand(database, requestId, requestHash) {
   return {...JSON.parse(prior.result_json), idempotent: true};
 }
 
+export async function listCartRetentionRuns(database, storefrontKey = 'CATHOLIC_CHRISTIAN') {
+  if (!database?.prepare) throw new HttpError(503, 'Cart retention is temporarily unavailable');
+  if (storefrontKey !== 'CATHOLIC_CHRISTIAN') invalid('Storefront is invalid');
+  const storefront = await database.prepare(
+    'SELECT id FROM commerce_storefronts WHERE storefront_key=?'
+  ).bind(storefrontKey).first();
+  if (!storefront) throw new HttpError(404, 'Storefront not found');
+  const rows = await database.prepare(
+    `SELECT id,as_of,expired_count,other_storefront_touched,rows_deleted,created_at
+     FROM commerce_cart_retention_runs
+     WHERE storefront_id=?
+     ORDER BY created_at DESC, id`
+  ).bind(storefront.id).all();
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    items: (rows?.results || []).map((row) => ({
+      run_id: row.id,
+      as_of: Number(row.as_of),
+      expired_count: Number(row.expired_count),
+      other_storefront_touched: false,
+      rows_deleted: false,
+      created_at: Number(row.created_at)
+    }))
+  };
+}
+
+export async function getCartRetentionRun(database, runId) {
+  if (!database?.prepare) throw new HttpError(503, 'Cart retention is temporarily unavailable');
+  if (typeof runId !== 'string' || !ID_PATTERN.test(runId)) invalid('Retention run is invalid');
+  const row = await database.prepare(
+    `SELECT run.id,run.as_of,run.expired_count,front.storefront_key
+     FROM commerce_cart_retention_runs run
+     JOIN commerce_storefronts front ON front.id=run.storefront_id
+     WHERE run.id=?`
+  ).bind(runId).first();
+  if (!row || row.storefront_key !== 'CATHOLIC_CHRISTIAN') throw new HttpError(404, 'Retention run not found');
+  return {
+    run_id: row.id,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    as_of: Number(row.as_of),
+    expired_count: Number(row.expired_count),
+    other_storefront_touched: false,
+    rows_deleted: false,
+    payment_executed: false
+  };
+}
+
 export async function expireAbandonedStorefrontCarts(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Cart retention is temporarily unavailable');

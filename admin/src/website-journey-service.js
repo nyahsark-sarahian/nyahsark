@@ -481,6 +481,11 @@ import {
   getModuleBoundary,
   listModuleBoundaries
 } from './storefront-module-boundary-service.js';
+import {
+  expireAbandonedStorefrontCarts,
+  getCartRetentionRun,
+  listCartRetentionRuns
+} from './storefront-cart-retention-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -948,6 +953,61 @@ export async function checkMemberMarketplaceGate(database, principal, input) {
     dependency_gated: checked.dependency_gated === true,
     listing_published: false,
     idempotent: checked.idempotent
+  };
+}
+
+function retentionPayload(row) {
+  return {
+    run_id: row.run_id,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    as_of: row.as_of,
+    expired_count: row.expired_count,
+    other_storefront_touched: false,
+    rows_deleted: false,
+    carts_merged: false,
+    payment_executed: false
+  };
+}
+
+export async function listMemberCartRetention(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const listed = await listCartRetentionRuns(database, 'CATHOLIC_CHRISTIAN');
+  const items = (listed.items || []).map(retentionPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    other_storefront_touched: false,
+    rows_deleted: false,
+    carts_merged: false,
+    payment_executed: false,
+    items
+  };
+}
+
+export async function getMemberCartRetention(database, principal, runId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return retentionPayload(await getCartRetentionRun(database, runId));
+}
+
+export async function expireMemberCartRetention(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.paymentExecuted === true || input?.payment_executed === true) {
+    fail(400, 'Cart retention does not take payment');
+  }
+  const asOf = Number(input?.asOf ?? input?.as_of);
+  const saved = await expireAbandonedStorefrontCarts(database, {
+    requestId: requestId(input?.requestId),
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    asOf
+  }, memberActor(principal));
+  return {
+    ...retentionPayload(saved),
+    idempotent: saved.idempotent
   };
 }
 

@@ -448,6 +448,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /\/api\/app\/cart\/controls\/reserve/);
   assert.match(cart, /\/api\/app\/cart\/controls\/reconcile/);
   assert.match(cart, /Shared stock and reconciliation/);
+  assert.match(cart, /retention-list/);
+  assert.match(cart, /\/api\/app\/cart\/retention/);
+  assert.match(cart, /The other cart stays/);
   assert.match(family, /\/app\/family/);
   assert.match(family, /id="family-picker"/);
   assert.match(family, /\/api\/app\/family\/people/);
@@ -2009,6 +2012,21 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(cartReconcilePost.status, 200);
+  const retentionList = await proxyPublicRequest(request('/api/app/cart/retention', {headers}), env);
+  assert.equal(retentionList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/retention?foo=1', {headers}), env)).status, 404);
+  const retentionRun = await proxyPublicRequest(
+    request('/api/app/cart/retention/run?run_id=cartrun-0123456789abcdef0123456789abcd', {headers}),
+    env
+  );
+  assert.equal(retentionRun.status, 200);
+  assert.equal(new URL(observed.url).search, '?run_id=cartrun-0123456789abcdef0123456789abcd');
+  const retentionPost = await proxyPublicRequest(request('/api/app/cart/retention', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(retentionPost.status, 200);
   const privacyGet = await proxyPublicRequest(request('/api/app/privacy/preferences'), env);
   assert.equal(privacyGet.status, 200);
   const privacyAccess = await proxyPublicRequest(request('/api/app/privacy/accessibility'), env);

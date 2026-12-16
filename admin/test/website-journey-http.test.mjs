@@ -915,6 +915,49 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(checkedMarket.payload.seller_registration_allowed, false);
   assert.equal(checkedMarket.payload.listing_published, false);
   assert.equal((await call(env, '/api/app/orders/boundaries', {token: maker.token})).response.status, 403);
+  const emptyRetention = await call(env, '/api/app/cart/retention', {token: buyer.token});
+  assert.equal(emptyRetention.response.status, 200);
+  assert.equal(emptyRetention.payload.state, 'empty');
+  assert.equal(emptyRetention.payload.rows_deleted, false);
+  assert.equal(emptyRetention.payload.carts_merged, false);
+  assert.equal((await call(env, '/api/app/cart/retention?foo=1', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-ret-buyer', as_of: 1}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-ret-hebr', as_of: 1, storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-ret-pay', as_of: 1, payment_executed: true}
+  })).response.status, 400);
+  const savedRetention = await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-ret-0001', as_of: 1}
+  });
+  assert.equal(savedRetention.response.status, 201);
+  assert.equal(savedRetention.payload.expired_count, 0);
+  assert.equal(savedRetention.payload.other_storefront_touched, false);
+  assert.equal(savedRetention.payload.rows_deleted, false);
+  assert.equal(savedRetention.payload.payment_executed, false);
+  assert.equal('expired_cart_ids' in savedRetention.payload, false);
+  const listedRetention = await call(env, '/api/app/cart/retention', {token: buyer.token});
+  assert.equal(listedRetention.payload.state, 'ready');
+  assert.equal(listedRetention.payload.items[0].run_id, savedRetention.payload.run_id);
+  const retentionDetail = await call(
+    env,
+    `/api/app/cart/retention/run?run_id=${savedRetention.payload.run_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(retentionDetail.response.status, 200);
+  assert.equal(retentionDetail.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal((await call(env, '/api/app/cart/retention', {token: maker.token})).response.status, 403);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

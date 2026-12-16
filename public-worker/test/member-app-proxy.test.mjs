@@ -443,6 +443,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /Fulfillment recorded/);
   assert.match(orders, /staff-export-form/);
   assert.match(orders, /order-snapshot-form/);
+  assert.match(orders, /staff-support-note-form/);
+  assert.match(orders, /\/api\/app\/orders\/support-cases\/staff-notes/);
   assert.match(orders, /\/api\/app\/orders\/snapshots/);
   assert.match(orders, /\/api\/app\/orders\/staff\/export/);
   assert.match(orders, /shipment-form/);
@@ -5000,6 +5002,16 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   );
   assert.equal(supportItem.status, 200);
   assert.equal(new URL(observed.url).search, '?case_id=csup-0123456789abcdef0123456789abcd');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/support-cases/staff-notes', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/support-cases/staff-notes?foo=1', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/support-cases/resolve', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

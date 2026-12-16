@@ -1459,6 +1459,33 @@ document.getElementById('confirmation-queue-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('staff-support-note-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/support-cases/staff-notes', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('staff-note'),
+        case_id: form.elements.namedItem('case_id').value,
+        body_summary: form.elements.namedItem('body_summary').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Staff note added in the app. No email was sent and no refund was made.'
+        : (result?.error || 'Staff note could not be added.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('order-snapshot-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -945,6 +945,7 @@ import {
 } from './storefront-customer-order-service.js';
 import {
   addCatholicMemberSupportMessage,
+  addSupportCaseMessage,
   getCatholicAdminSupportCase,
   getCatholicMemberSupportCase,
   listCatholicSupportCases,
@@ -1065,6 +1066,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/support-cases',
   '/api/app/orders/support-cases/item',
   '/api/app/orders/support-cases/messages',
+  '/api/app/orders/support-cases/staff-notes',
   '/api/app/orders/support-cases/resolve',
   '/api/app/orders/staff',
   '/api/app/orders/staff/item',
@@ -4327,6 +4329,43 @@ async function dispatchMember(request, env, url) {
       executeRefund: body.execute_refund
     }, {subject: principal.subject});
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/support-cases/staff-notes') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Staff note body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'case_id', 'body_summary', 'storefront_key', 'storefront',
+      'live_email_sent', 'live_refund_executed'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Staff note field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish customer orders are not available');
+    }
+    if (body.live_email_sent === true || body.live_refund_executed === true) {
+      throw new HttpError(400, 'Live refund and email stay off');
+    }
+    const result = await addSupportCaseMessage(env.DB, {
+      requestId: body.request_id,
+      caseId: body.case_id,
+      authorRole: 'STAFF',
+      bodySummary: body.body_summary
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      message_id: result.message_id,
+      case_id: result.case_id,
+      author_role: 'STAFF',
+      body_summary: result.body_summary,
+      live_email_sent: false,
+      live_refund_executed: false,
+      payment_executed: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/support-cases') {
     if (url.search) throw new HttpError(404, 'Not found');

@@ -1506,6 +1506,44 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
       storefront_key: 'HEBREW_JEWISH'
     }
   })).response.status, 403);
+  const staffNoteBody = {
+    request_id: 'http-staff-note-0001',
+    case_id: openedCase.payload.case_id,
+    body_summary: 'Staff note in the app.'
+  };
+  assert.equal((await call(env, '/api/app/orders/support-cases/staff-notes', {
+    method: 'POST',
+    token: buyer.token,
+    body: {...staffNoteBody, request_id: 'http-staff-note-buyer'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/staff-notes', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...staffNoteBody, request_id: 'http-staff-note-hebr1', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/staff-notes', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...staffNoteBody, request_id: 'http-staff-note-mail1', live_email_sent: true}
+  })).response.status, 400);
+  const staffNote = await call(env, '/api/app/orders/support-cases/staff-notes', {
+    method: 'POST',
+    token: ownerToken,
+    body: staffNoteBody
+  });
+  assert.equal(staffNote.response.status, 201);
+  assert.equal(staffNote.payload.author_role, 'STAFF');
+  assert.equal(staffNote.payload.live_email_sent, false);
+  assert.equal(staffNote.payload.live_refund_executed, false);
+  assert.equal(staffNote.payload.payment_executed, false);
+  assert.equal(JSON.stringify(staffNote.payload).includes('price'), false);
+  const staffNoteReplay = await call(env, '/api/app/orders/support-cases/staff-notes', {
+    method: 'POST',
+    token: ownerToken,
+    body: staffNoteBody
+  });
+  assert.equal(staffNoteReplay.response.status, 200);
+  assert.equal(staffNoteReplay.payload.idempotent, true);
   const resolvedCase = await call(env, '/api/app/orders/support-cases/resolve', {
     method: 'POST',
     token: ownerToken,
@@ -1528,7 +1566,8 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     {token: ownerToken}
   );
   assert.equal(supportDetail.response.status, 200);
-  assert.equal(supportDetail.payload.messages.length, 1);
+  assert.equal(supportDetail.payload.messages.length, 2);
+  assert.equal(supportDetail.payload.messages.some((message) => message.author_role === 'STAFF'), true);
   assert.equal((await call(env, '/api/app/orders/support-cases?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/support-cases/resolve', {
     method: 'POST',

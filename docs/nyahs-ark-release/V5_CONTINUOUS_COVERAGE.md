@@ -75,6 +75,7 @@
 | catalog seo revision | Catholic catalog search revision | LOCAL_TESTED |
 | shipment list | Catholic recorded shipment list | LOCAL_TESTED |
 | order snapshot | Catholic pending order snapshot | LOCAL_TESTED |
+| staff support note | Catholic staff support note | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

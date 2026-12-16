@@ -2087,6 +2087,27 @@ relationshipForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-forum-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/forum?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('post-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Post command read. The post, family, and title stay hidden. Faith was not inferred.'
+        : (payload?.error || 'The post could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 forumForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = forumForm.querySelector('button[type="submit"]');

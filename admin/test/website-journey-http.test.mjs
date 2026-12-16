@@ -8033,6 +8033,36 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(post.response.status, 201);
+  assert.equal((await call(env, '/api/app/family/forum?request_id=http-family-forum-00001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/forum?request_id=http-family-forum-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/forum?request_id=http-family-forum-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/forum?request_id=http-family-event-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/forum?request_id=http-family-forum-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/forum?request_id=http-family-forum-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/forum?request_id=http-family-forum-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readPost = await call(env, '/api/app/family/forum?request_id=http-family-forum-00001', {token: ownerToken});
+  assert.equal(readPost.response.status, 200);
+  assert.equal(readPost.payload.found, true);
+  assert.equal(readPost.payload.post_kind, 'DISCUSSION');
+  assert.equal(readPost.payload.visibility, 'FAMILY_ONLY');
+  assert.equal(readPost.payload.moderation_state, 'VISIBLE');
+  assert.equal(readPost.payload.faith_inferred, false);
+  assert.equal(readPost.payload.photo_attached, false);
+  assert.equal(readPost.payload.live_email_sent, false);
+  assert.equal(readPost.payload.payment_executed, false);
+  assert.equal(readPost.payload.catalog_published, false);
+  assert.equal(readPost.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readPost.payload).includes(post.payload.post_id), false);
+  assert.equal(JSON.stringify(readPost.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readPost.payload).includes('HTTP welcome'), false);
+  assert.equal(JSON.stringify(readPost.payload).includes('A private family note'), false);
+  assert.equal(JSON.stringify(readPost.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readPost.payload).includes('post_id'), false);
+  assert.equal(JSON.stringify(readPost.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readPost.payload).includes('title'), false);
+  assert.equal(JSON.stringify(readPost.payload).includes('body_text'), false);
+  assert.equal(JSON.stringify(readPost.payload).includes('author_subject'), false);
+  assert.equal(JSON.stringify(readPost.payload).includes('content_hash'), false);
   const forumReady = await call(env, `/api/app/family/forum?family_id=${family.family_id}`, {
     token: contributor.token
   });
@@ -8130,6 +8160,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(comment.response.status, 201);
+  assert.equal((await call(env, '/api/app/family/forum?request_id=http-family-cmt-00001', {token: ownerToken})).response.status, 404);
+  const postCommandStill = await call(env, '/api/app/family/forum?request_id=http-family-forum-00001', {token: ownerToken});
+  assert.equal(postCommandStill.response.status, 200);
+  assert.equal(postCommandStill.payload.post_kind, 'DISCUSSION');
+  assert.equal(JSON.stringify(postCommandStill.payload).includes('HTTP welcome'), false);
+  assert.equal(JSON.stringify(postCommandStill.payload).includes('HTTP family reply'), false);
   const relationshipDetail = await call(
     env,
     `/api/app/family/relationship?relationship_id=${relationship.payload.relationship_id}`,

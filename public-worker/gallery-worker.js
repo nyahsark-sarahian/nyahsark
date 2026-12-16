@@ -932,6 +932,7 @@ function publicRoute(pathname, method) {
       '/api/app/tribunal/cases/command': ['GET'],
       '/api/app/tribunal/case': ['GET'],
       '/api/app/tribunal/grants': ['GET', 'POST'],
+      '/api/app/tribunal/grants/command': ['GET'],
       '/api/app/tribunal/grant': ['GET'],
       '/api/app/tribunal/documents': ['GET', 'POST'],
       '/api/app/tribunal/document': ['GET'],
@@ -2435,6 +2436,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/vault/documents/command') {
+    if (!params.has('request_id')) return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/tribunal/grants/command') {
     if (!params.has('request_id')) return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;

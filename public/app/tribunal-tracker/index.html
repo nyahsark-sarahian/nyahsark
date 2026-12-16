@@ -87,6 +87,18 @@
       </label>
       <button class="button" type="submit">Grant access</button>
     </form>
+    <form id="grant-command-read-form" class="panel">
+      <h2>Read a grant command</h2>
+      <p>Owner only. Reads a sandbox tribunal grant that was already recorded. A case stays off this read. The grant list stays a list. The grant, case, and grantee stay hidden. This active grant is not the open case and it is not a canonical outcome. Live email stays off. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read grant command</button>
+    </form>
+    <section id="grant-list" class="panel" data-state="empty">
+      <h2>Case grants</h2>
+      <p id="grant-list-copy" data-surface-copy>No tribunal grants are listed. Canonical outcome is not implied.</p>
+    </section>
     <form id="document-form" class="panel">
       <h2>Submit filing metadata</h2>
       <p>Checksum and file name only. No file is uploaded. Filings stay private.</p>

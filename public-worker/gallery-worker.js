@@ -674,6 +674,8 @@ function publicRoute(pathname, method) {
       '/api/app/contractor/availability': ['GET'],
       '/api/app/contractor/catalog': ['GET'],
       '/api/app/contractor/catalog/item': ['GET'],
+      '/api/app/contractor/community-merchandise': ['GET'],
+      '/api/app/contractor/community-merchandise/item': ['GET'],
       '/api/app/contractor/artists': ['GET'],
       '/api/app/contractor/seller': ['GET'],
       '/api/app/contractor/protections': ['GET'],
@@ -1821,6 +1823,8 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       '/api/app/contractor/availability',
       '/api/app/contractor/catalog',
       '/api/app/contractor/catalog/item',
+      '/api/app/contractor/community-merchandise',
+      '/api/app/contractor/community-merchandise/item',
       '/api/app/contractor/artists',
       '/api/app/contractor/seller',
       '/api/app/contractor/protections',
@@ -2352,10 +2356,10 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     }
     return `?availability_id=${encodeURIComponent(availabilityId)}`;
   }
-  if (url.pathname === '/api/app/contractor/catalog') {
+  if (url.pathname === '/api/app/contractor/catalog' || url.pathname === '/api/app/contractor/community-merchandise') {
     return sanitizedStorefrontQuery(params);
   }
-  if (url.pathname === '/api/app/contractor/catalog/item') {
+  if (url.pathname === '/api/app/contractor/catalog/item' || url.pathname === '/api/app/contractor/community-merchandise/item') {
     const listingId = params.get('listing_id');
     if (!listingId || params.getAll('listing_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(listingId)) return null;

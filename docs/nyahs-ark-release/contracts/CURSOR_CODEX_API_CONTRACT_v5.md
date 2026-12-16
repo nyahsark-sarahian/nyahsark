@@ -59,6 +59,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Inclusive Artisan member templates/materials/incidents | `GET\|POST /api/app/artisan/templates`, `GET /api/app/artisan/template`, `GET\|POST /api/app/artisan/materials`, `GET /api/app/artisan/material`, `GET\|POST /api/app/artisan/incidents`, `GET /api/app/artisan/incident` | LOCAL_TESTED (0110 map) |
 | Inclusive Artisan member application review | `GET\|POST /api/app/artisan/applications`, `GET /api/app/artisan/application` | LOCAL_TESTED (0018 map) |
 | Inclusive Artisan member sandbox settlements | `GET\|POST /api/app/artisan/settlements`, `GET /api/app/artisan/settlement` | LOCAL_TESTED (0110 map) |
+| Catholic community merchandise metadata | `GET /api/app/contractor/community-merchandise`, `GET /api/app/contractor/community-merchandise/item` | LOCAL_TESTED (0133 map) |
 
 ### Rosary reminder delivery (0149)
 

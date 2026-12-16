@@ -4880,6 +4880,29 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   )).response.status, 403);
   assert.equal((await call(env, '/api/app/contractor/catalog/item', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/contractor/catalog/item?listing_id=ctr-lst-missing-listing-00000002', {token: buyer.token})).response.status, 404);
+  const community = await call(env, '/api/app/contractor/community-merchandise', {token: buyer.token});
+  assert.equal(community.response.status, 200);
+  assert.equal(community.payload.religious_community_attested, false);
+  assert.equal(community.payload.metadata_only, true);
+  assert.equal(community.payload.photo_uploaded, false);
+  assert.equal(community.payload.price_set, false);
+  assert.equal(community.payload.payments_enabled, false);
+  assert.equal(community.payload.items.some((item) => item.listing_id === contractorListing.payload.listing_id), true);
+  assert.equal(community.payload.items.some((item) => item.listing_id === makerListing.payload.listing_id), false);
+  assert.equal(community.payload.items.every((item) => item.seller.seller_type === 'MERCHANT'), true);
+  assert.equal((await call(env, '/api/app/contractor/community-merchandise?storefront_key=HEBREW_JEWISH', {token: buyer.token})).response.status, 403);
+  const communityItem = await call(
+    env,
+    `/api/app/contractor/community-merchandise/item?listing_id=${contractorListing.payload.listing_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(communityItem.response.status, 200);
+  assert.equal(communityItem.payload.religious_community_attested, false);
+  assert.equal((await call(
+    env,
+    `/api/app/contractor/community-merchandise/item?listing_id=${makerListing.payload.listing_id}`,
+    {token: buyer.token}
+  )).response.status, 404);
   assert.equal((await call(env, '/api/app/contractor/seller', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/contractor/seller?storefront_id=ctr-sft-missing-storefront-00002', {token: buyer.token})).response.status, 404);
   const protections = await call(env, '/api/app/contractor/protections', {token: buyer.token});

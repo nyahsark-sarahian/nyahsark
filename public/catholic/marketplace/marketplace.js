@@ -1,23 +1,34 @@
-import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '/app/journey.js';
+import {authorizedJson, paintSurface, renderJourneyState, requireSession} from '/app/journey.js';
+import {createSandboxMarketplaceInterestClient} from './sandbox-marketplace-interest.js';
+import {createSandboxMarketplaceListingClient} from './sandbox-marketplace-listing.js';
+
+const PREVIEW_NOTICE = 'Preview only. Photographs, pricing, identity verification, and payments remain disabled.';
+const INTEREST_RECOVERY_MESSAGE = 'The TEST_ONLY interest could not be confirmed. Choose Record test interest again for the same listing on this open page to recover the original request safely.';
+const INTEREST_REFRESH_MESSAGE = 'The TEST_ONLY interest was confirmed, but the listing view could not be refreshed. The confirmed receipt is preserved below.';
+const LISTING_RECOVERY_MESSAGE = 'The TEST_ONLY listing could not be confirmed. Choose Save TEST_ONLY listing again with the same title on this open page to recover the original request safely.';
+const LISTING_REFRESH_MESSAGE = 'The TEST_ONLY listing was confirmed, but the marketplace view could not be refreshed. The confirmed receipt is preserved below.';
+const sandboxMarketplaceInterestClient = createSandboxMarketplaceInterestClient({request: authorizedJson});
+const sandboxMarketplaceListingClient = createSandboxMarketplaceListingClient({request: authorizedJson});
 
 const listingDetail = document.getElementById('listing-detail');
 const listingDetailCopy = document.getElementById('listing-detail-copy');
+const interestDetail = document.getElementById('interest-detail');
 
 async function showListing(listingId) {
-  if (!listingDetail) return;
+  if (!listingDetail) return false;
   paintSurface(listingDetail, 'loading', 'Loading TEST_ONLY listing…');
   const params = new URLSearchParams(location.search);
   const storefront = params.get('storefront_key') || params.get('storefront');
   let path = `/api/app/marketplace/listing?listing_id=${encodeURIComponent(listingId)}`;
   if (storefront) path += `&storefront_key=${encodeURIComponent(storefront)}`;
   const {response, payload} = await authorizedJson(path);
-  if (!requireSession(response, payload)) return;
-  if (!listingDetailCopy) return;
+  if (!requireSession(response, payload)) return false;
+  if (!listingDetailCopy) return false;
   if (!response.ok) {
     const interest = listingDetail.querySelector('[data-interest]');
     if (interest) interest.hidden = true;
     paintSurface(listingDetail, 'error', payload?.error || 'That listing could not be loaded.');
-    return;
+    return false;
   }
   paintSurface(
     listingDetail,
@@ -34,30 +45,47 @@ async function showListing(listingId) {
   }
   interest.hidden = false;
   interest.textContent = payload.interested ? 'Duplicate interest is refused' : 'Record test interest';
+  interest.setAttribute('aria-describedby', 'marketplace-interest-recovery');
+  interest.setAttribute('aria-controls', 'interest-detail');
   interest.onclick = async () => {
     interest.disabled = true;
+    paintSurface(interestDetail, 'loading', 'Recording TEST_ONLY interest…');
     try {
-      const recorded = await authorizedJson('/api/app/marketplace/interest', {
-        method: 'POST',
-        body: JSON.stringify({
-          request_id: requestId('market-interest'),
-          listing_id: payload.listing_id
-        })
-      });
-      if (!requireSession(recorded.response, recorded.payload)) return;
-      if (recorded.response.status === 409) {
-        paintSurface(listingDetail, 'error', recorded.payload?.error || 'Duplicate TEST_ONLY interest is refused.');
+      const outcome = await sandboxMarketplaceInterestClient.submit(payload.listing_id);
+      if (outcome.state === 'stale') return;
+      if (outcome.state === 'correction') {
+        paintSurface(interestDetail, 'error', 'That TEST_ONLY listing cannot accept an interest request.');
         return;
       }
-      if (!recorded.response.ok) {
-        paintSurface(listingDetail, 'error', recorded.payload?.error || 'Test interest could not be recorded.');
+      if (outcome.state === 'rejected') {
+        if (!requireSession(outcome.response, outcome.payload)) return;
+        const message = outcome.response.status === 409
+          ? outcome.payload?.error || 'Duplicate TEST_ONLY interest is refused.'
+          : outcome.payload?.error || 'Test interest could not be recorded.';
+        paintSurface(interestDetail, 'error', message);
         return;
       }
-      await showListing(payload.listing_id);
+      if (outcome.state !== 'confirmed') {
+        paintSurface(interestDetail, 'error', INTEREST_RECOVERY_MESSAGE);
+        return;
+      }
+      const confirmed = `${outcome.receipt.status} interest confirmed for this Catholic listing. Payments off. Live selling off. Hebrew/Jewish goods are not invented.`;
+      paintSurface(interestDetail, 'ready', confirmed);
+      try {
+        const refreshed = await showListing(outcome.receipt.listing_id);
+        paintSurface(interestDetail, 'ready', confirmed);
+        if (!refreshed) renderJourneyState('error', INTEREST_REFRESH_MESSAGE);
+      } catch {
+        paintSurface(interestDetail, 'ready', confirmed);
+        renderJourneyState('error', INTEREST_REFRESH_MESSAGE);
+      }
+    } catch {
+      paintSurface(interestDetail, 'error', INTEREST_RECOVERY_MESSAGE);
     } finally {
       interest.disabled = false;
     }
   };
+  return true;
 }
 
 async function showInterest(interestId) {
@@ -155,7 +183,7 @@ async function showVendorItem(listingId) {
   paintSurface(
     panel,
     'ready',
-    `${payload.title} · ${payload.availability_status || 'no availability'} · seller ${seller.display_name} (${seller.seller_type}, /${seller.slug}). Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no. Hebrew/Jewish goods are not invented.`
+    `${payload.title} · ${payload.availability_status || 'no availability'} · seller ${seller.display_name} (${seller.seller_type}, /${seller.slug}). ${PREVIEW_NOTICE} Hebrew/Jewish goods are not invented.`
   );
   if (seller.storefront_id) await showVendorSeller(seller.storefront_id);
 }
@@ -174,7 +202,7 @@ async function showVendorSeller(storefrontId) {
   paintSurface(
     panel,
     'ready',
-    `${payload.display_name} (${payload.seller_type}, /${payload.slug}). Counsel copy is COUNSEL_COPY_PLACEHOLDER. Faith is never inferred. Account subjects stay off. Photo no. Price no.`
+    `${payload.display_name} (${payload.seller_type}, /${payload.slug}). ${PREVIEW_NOTICE} Faith is never inferred, and account subjects remain private.`
   );
 }
 
@@ -196,9 +224,30 @@ async function loadVendorCatalog() {
     panel,
     'ready',
     items.map((item) => `${item.title} · ${item.seller?.display_name || 'seller'} (${item.seller?.seller_type || ''})`).join('; ')
-      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no.'
+      + `. ${PREVIEW_NOTICE}`
   );
   if (items[0]?.listing_id) await showVendorItem(items[0].listing_id);
+}
+
+async function loadCommunityMerchandise() {
+  const panel = document.getElementById('community-merchandise');
+  paintSurface(panel, 'loading', 'Loading religious-community merchandise metadata…');
+  const listed = await authorizedJson('/api/app/contractor/community-merchandise');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Community merchandise metadata could not be loaded.');
+    return;
+  }
+  const items = listed.payload.items || [];
+  if (!items.length) {
+    paintSurface(panel, 'empty', 'No Catholic merchant description is listed. Religious-community production is not attested. Photos and prices stay off. Hebrew/Jewish goods are not invented.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${items.map((item) => `${item.title} · ${item.seller?.display_name || 'seller'}`).join('; ')}. Religious-community production is not attested. ${PREVIEW_NOTICE}`
+  );
 }
 
 async function loadBuyerProtections() {
@@ -213,28 +262,30 @@ async function loadBuyerProtections() {
   paintSurface(
     panel,
     'ready',
-    `Buyer protections are ${payload.buyer_protections}. Customer service is ${payload.customer_service}. Counsel copy is ${payload.counsel_copy}. Live KYC is off. Payments stay off. Photo no. Price no. Hebrew/Jewish goods are not invented.`
+    `Transactions are disabled in this preview. Published buyer-protection, returns, and customer-service terms must be displayed before live checkout is enabled. ${PREVIEW_NOTICE} Hebrew/Jewish goods are not invented.`
   );
 }
 
 async function loadMarketplace() {
   renderJourneyState('loading', 'Loading marketplace test mode…');
   const {response, payload} = await authorizedJson('/api/app/marketplace');
-  if (!requireSession(response, payload)) return;
+  if (!requireSession(response, payload)) return false;
   if (!response.ok) {
     renderJourneyState('error', payload?.error || 'Marketplace test mode could not be loaded.');
-    return;
+    return false;
   }
   const listingForm = document.getElementById('listing-form');
   if (listingForm) listingForm.hidden = payload.can_write !== true;
   renderListings(payload);
   await loadListings();
   await loadVendorCatalog();
+  await loadCommunityMerchandise();
   await loadBuyerProtections();
   const query = new URLSearchParams(location.search);
   if (query.get('listing_id')) await showListing(query.get('listing_id'));
   if (query.get('interest_id')) await showInterest(query.get('interest_id'));
   if (query.get('vendor_listing_id')) await showVendorItem(query.get('vendor_listing_id'));
+  return true;
 }
 
 document.getElementById('listing-form')?.addEventListener('submit', async (event) => {
@@ -245,30 +296,38 @@ document.getElementById('listing-form')?.addEventListener('submit', async (event
   button.disabled = true;
   paintSurface(write, 'loading', 'Saving TEST_ONLY listing…');
   try {
-    const {response, payload} = await authorizedJson('/api/app/marketplace/listings', {
-      method: 'POST',
-      body: JSON.stringify({
-        request_id: requestId('market-listing'),
-        title: form.elements.title.value
-      })
-    });
-    if (!requireSession(response, payload)) return;
-    if (response.status === 403) {
-      paintSurface(write, 'error', payload?.error || 'TEST_ONLY listing writes stay Catholic sandbox-only.');
+    const outcome = await sandboxMarketplaceListingClient.submit(form.elements.title.value);
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      paintSurface(write, 'error', 'Enter a valid TEST_ONLY listing title of 160 characters or fewer.');
       return;
     }
-    if (!response.ok) {
-      paintSurface(write, 'error', payload?.error || 'The TEST_ONLY listing could not be saved.');
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      const message = outcome.response.status === 403
+        ? outcome.payload?.error || 'TEST_ONLY listing writes stay Catholic sandbox-only.'
+        : outcome.payload?.error || 'The TEST_ONLY listing could not be saved.';
+      paintSurface(write, 'error', message);
       return;
     }
-    paintSurface(
-      write,
-      'ready',
-      `${payload.title} · ${payload.status}. Payments off. Live selling off. Hebrew/Jewish goods are not invented.`
-    );
+    if (outcome.state !== 'confirmed') {
+      paintSurface(write, 'error', LISTING_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = `${outcome.receipt.title} · ${outcome.receipt.status}. Payments off. Live selling off. Hebrew/Jewish goods are not invented.`;
+    paintSurface(write, 'ready', confirmed);
     form.reset();
-    await loadMarketplace();
-    if (payload.listing_id) await showListing(payload.listing_id);
+    try {
+      const refreshed = await loadMarketplace();
+      if (refreshed && outcome.receipt.listing_id) await showListing(outcome.receipt.listing_id);
+      paintSurface(write, 'ready', confirmed);
+      if (!refreshed) renderJourneyState('error', LISTING_REFRESH_MESSAGE);
+    } catch {
+      paintSurface(write, 'ready', confirmed);
+      renderJourneyState('error', LISTING_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(write, 'error', LISTING_RECOVERY_MESSAGE);
   } finally {
     button.disabled = false;
   }
@@ -297,7 +356,7 @@ document.getElementById('artist-search-form')?.addEventListener('submit', async 
     panel,
     'ready',
     items.map((item) => `${item.display_name} (/${item.slug}, ${item.seller_type})`).join('; ')
-      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no.'
+      + `. ${PREVIEW_NOTICE}`
   );
   if (items[0]?.storefront_id) await showVendorSeller(items[0].storefront_id);
 });

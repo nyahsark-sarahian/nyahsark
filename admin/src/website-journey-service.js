@@ -6714,6 +6714,46 @@ export async function listMemberContractorCatalog(database, principal, storefron
   };
 }
 
+function communityMerchandiseItem(item) {
+  return {
+    ...item,
+    religious_community_attested: false,
+    metadata_only: true,
+    photo_uploaded: false,
+    price_set: false,
+    payments_enabled: false,
+    kyc_live: false,
+    hebrew_invented: false
+  };
+}
+
+export async function listMemberContractorCommunityMerchandise(database, principal, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
+  const items = (await listContractorCatalogRows(database))
+    .filter((item) => item.seller?.seller_type === 'MERCHANT')
+    .map(communityMerchandiseItem);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    religious_community_attested: false,
+    metadata_only: true,
+    ...catalogFlags(),
+    items
+  };
+}
+
+export async function getMemberContractorCommunityMerchandise(database, principal, listingId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:marketplace:read');
+  rejectHebrewStorefront(storefrontKey);
+  const wanted = idValue(listingId, 'Listing');
+  const listed = await listMemberContractorCommunityMerchandise(database, principal);
+  const found = (listed.items || []).find((item) => item.listing_id === wanted);
+  if (!found) fail(404, 'Community merchandise description not found');
+  return {state: 'ready', ...found};
+}
+
 export async function getMemberContractorCatalogItem(database, principal, listingId, storefrontKey) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:marketplace:read');

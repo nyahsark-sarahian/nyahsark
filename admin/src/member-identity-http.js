@@ -812,6 +812,8 @@ import {
   getMemberVerifiedReview,
   listMemberContractorAvailability,
   listMemberContractorCatalog,
+  listMemberContractorCommunityMerchandise,
+  getMemberContractorCommunityMerchandise,
   listMemberContractorCustomizations,
   listMemberContractorListings,
   listMemberContractorQualifications,
@@ -1113,6 +1115,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/contractor/availability',
   '/api/app/contractor/catalog',
   '/api/app/contractor/catalog/item',
+  '/api/app/contractor/community-merchandise',
+  '/api/app/contractor/community-merchandise/item',
   '/api/app/contractor/artists',
   '/api/app/contractor/seller',
   '/api/app/contractor/protections',
@@ -1634,6 +1638,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/contractor/availability',
   '/api/app/contractor/catalog',
   '/api/app/contractor/catalog/item',
+  '/api/app/contractor/community-merchandise',
+  '/api/app/contractor/community-merchandise/item',
   '/api/app/contractor/artists',
   '/api/app/contractor/seller',
   '/api/app/contractor/protections',
@@ -1870,6 +1876,8 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/contractor/availability',
   '/api/app/contractor/catalog',
   '/api/app/contractor/catalog/item',
+  '/api/app/contractor/community-merchandise',
+  '/api/app/contractor/community-merchandise/item',
   '/api/app/contractor/artists',
   '/api/app/contractor/seller',
   '/api/app/contractor/protections',
@@ -5017,6 +5025,27 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/contractor/catalog/item') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberContractorCatalogItem(
+      env.DB,
+      principal,
+      url.searchParams.get('listing_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/community-merchandise') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberContractorCommunityMerchandise(
+      env.DB,
+      principal,
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/community-merchandise/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberContractorCommunityMerchandise(
       env.DB,
       principal,
       url.searchParams.get('listing_id'),

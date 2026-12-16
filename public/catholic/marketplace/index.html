@@ -42,6 +42,7 @@
     <section id="listing-detail" class="panel" data-state="empty">
       <h2>Listing detail</h2>
       <p id="listing-detail-copy" data-surface-copy>No TEST_ONLY listing is open. Payments stay off.</p>
+      <p id="marketplace-interest-recovery" class="help">If an interest result cannot be confirmed, keep this page open and choose Record test interest again for the same listing. The same in-memory request is retried; it is not stored across tabs or page reloads.</p>
     </section>
     <section id="interest-detail" class="panel" data-state="empty">
       <h2>Test interest</h2>
@@ -50,8 +51,9 @@
     <form id="listing-form" class="panel" hidden>
       <h2>Add a Catholic TEST_ONLY listing</h2>
       <p>Buyers can save TEST_ONLY listings. Payments stay off. Live selling stays off. This never creates Hebrew/Jewish goods.</p>
+      <p id="marketplace-listing-recovery" class="help">If a result cannot be confirmed, keep this page open and choose Save TEST_ONLY listing again without changing the title. The same in-memory request is retried; it is not stored across tabs or page reloads.</p>
       <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
-      <button class="button" type="submit">Save TEST_ONLY listing</button>
+      <button class="button" type="submit" aria-describedby="marketplace-listing-recovery" aria-controls="listing-write">Save TEST_ONLY listing</button>
     </form>
     <section id="vendor-catalog" class="panel" data-state="empty">
       <h2>Catholic vendor descriptions</h2>
@@ -64,6 +66,10 @@
     <section id="vendor-seller" class="panel" data-state="empty">
       <h2>Actual seller</h2>
       <p id="vendor-seller-copy" data-surface-copy>No seller is open. Faith is never inferred. Account subjects stay off.</p>
+    </section>
+    <section id="community-merchandise" class="panel" data-state="empty">
+      <h2>Religious-community merchandise</h2>
+      <p id="community-merchandise-copy" data-surface-copy>No Catholic merchant description is listed. Religious-community production is not attested. Photos and prices stay off. Hebrew/Jewish goods are not invented.</p>
     </section>
     <form id="artist-search-form" class="panel">
       <h2>Search independent religious artists</h2>
@@ -79,7 +85,7 @@
     </section>
     <section id="buyer-protections" class="panel" data-state="empty">
       <h2>Buyer protections</h2>
-      <p id="buyer-protections-copy" data-surface-copy>Buyer protections and customer service copy is not loaded. Counsel stays COUNSEL_COPY_PLACEHOLDER. Live KYC is off. Payments stay off.</p>
+      <p id="buyer-protections-copy" data-surface-copy>Transactions are disabled in this preview. Published buyer-protection, returns, and customer-service terms must be shown for review before any live checkout is enabled.</p>
     </section>
   </main>
   <script type="module" src="/catholic/marketplace/marketplace.js"></script>

@@ -697,6 +697,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(market, /\/api\/app\/contractor\/artists/);
   assert.match(market, /\/api\/app\/contractor\/seller/);
   assert.match(market, /vendor-catalog/);
+  assert.match(market, /community-merchandise/);
+  assert.match(market, /\/api\/app\/contractor\/community-merchandise/);
+  assert.match(market, /Religious-community production is not attested/);
   assert.match(market, /Search independent religious artists/);
   assert.match(market, /Actual seller/);
   assert.match(market, /\/api\/app\/contractor\/protections/);
@@ -2115,6 +2118,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewContractorCatalogItem.status, 200);
   assert.equal(new URL(observed.url).search, '?listing_id=ctr-lst-listing-00000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/catalog/item?foo=1'), env)).status, 404);
+  const communityMerchandise = await proxyPublicRequest(request('/api/app/contractor/community-merchandise'), env);
+  assert.equal(communityMerchandise.status, 200);
+  const communityItem = await proxyPublicRequest(
+    request('/api/app/contractor/community-merchandise/item?listing_id=ctr-lst-listing-00000000001'),
+    env
+  );
+  assert.equal(communityItem.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/community-merchandise/item?foo=1'), env)).status, 404);
   const contractorArtists = await proxyPublicRequest(request('/api/app/contractor/artists?q=Artist'), env);
   assert.equal(contractorArtists.status, 200);
   assert.equal(new URL(observed.url).search, '?q=Artist');

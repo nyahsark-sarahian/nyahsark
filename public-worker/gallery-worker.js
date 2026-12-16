@@ -810,6 +810,7 @@ function publicRoute(pathname, method) {
       '/api/app/contractor/customizations/command': ['GET'],
       '/api/app/contractor/customization': ['GET'],
       '/api/app/contractor/availabilities': ['GET', 'POST'],
+      '/api/app/contractor/availabilities/command': ['GET'],
       '/api/app/contractor/availability': ['GET'],
       '/api/app/contractor/catalog': ['GET'],
       '/api/app/contractor/catalog/item': ['GET'],
@@ -2397,6 +2398,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/vault/documents/command') {
+    if (!params.has('request_id')) return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/contractor/availabilities/command') {
     if (!params.has('request_id')) return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;

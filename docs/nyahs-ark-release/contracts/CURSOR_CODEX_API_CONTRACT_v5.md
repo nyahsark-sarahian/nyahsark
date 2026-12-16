@@ -266,6 +266,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Contractor storefront command read | `GET /api/app/contractor/storefronts/command?request_id=` | LOCAL_TESTED |
 | Contractor listing command read | `GET /api/app/contractor/listings/command?request_id=` | LOCAL_TESTED |
 | Contractor customization command read | `GET /api/app/contractor/customizations/command?request_id=` | LOCAL_TESTED |
+| Contractor availability command read | `GET /api/app/contractor/availabilities/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

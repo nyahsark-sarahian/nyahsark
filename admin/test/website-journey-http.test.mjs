@@ -17210,6 +17210,74 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       availability_status: 'UNAVAILABLE'
     }
   })).response.status, 404);
+  const storedAvailabilityCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM contractor_qualification_availability_commands WHERE request_id=?'
+  ).bind('http-contractor-avl-0001').first();
+  assert.equal(storedAvailabilityCommand.action, 'SET_AVAILABILITY');
+  assert.equal(JSON.parse(storedAvailabilityCommand.result_json).status, 'DRAFT');
+  assert.equal(JSON.parse(storedAvailabilityCommand.result_json).availability_status, 'MADE_TO_ORDER');
+  assert.equal(JSON.parse(storedAvailabilityCommand.result_json).photo_uploaded, false);
+  assert.equal(JSON.parse(storedAvailabilityCommand.result_json).price_set, false);
+  assert.equal(JSON.parse(storedAvailabilityCommand.result_json).file_uploaded, false);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=missing-contractor-avail', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities?request_id=http-contractor-avl-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-sft-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-lst-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-cst-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0006', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readAvailabilityCommand = await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001', {token: ownerToken});
+  assert.equal(readAvailabilityCommand.response.status, 200);
+  assert.equal(readAvailabilityCommand.payload.found, true);
+  assert.equal(readAvailabilityCommand.payload.status, 'DRAFT');
+  assert.equal(readAvailabilityCommand.payload.availability_status, 'MADE_TO_ORDER');
+  assert.equal(readAvailabilityCommand.payload.photo_uploaded, false);
+  assert.equal(readAvailabilityCommand.payload.price_set, false);
+  assert.equal(readAvailabilityCommand.payload.file_uploaded, false);
+  assert.equal(readAvailabilityCommand.payload.kyc_live, false);
+  assert.equal(readAvailabilityCommand.payload.payments_enabled, false);
+  assert.equal(readAvailabilityCommand.payload.live_storage, false);
+  assert.equal(readAvailabilityCommand.payload.emergency_dispatch, false);
+  assert.equal(readAvailabilityCommand.payload.identity_verified, false);
+  assert.equal(readAvailabilityCommand.payload.live_email_sent, false);
+  assert.equal(readAvailabilityCommand.payload.faith_inferred, false);
+  assert.equal(readAvailabilityCommand.payload.photo_attached, false);
+  assert.equal(readAvailabilityCommand.payload.payment_executed, false);
+  assert.equal(readAvailabilityCommand.payload.catalog_published, false);
+  assert.equal(readAvailabilityCommand.payload.mark_paid, false);
+  assert.equal(readAvailabilityCommand.payload.theology_decided, false);
+  assert.equal(readAvailabilityCommand.payload.availability_id, undefined);
+  assert.equal(readAvailabilityCommand.payload.listing_id, undefined);
+  assert.equal(readAvailabilityCommand.payload.account_id, undefined);
+  assert.equal(readAvailabilityCommand.payload.account_subject, undefined);
+  assert.equal(readAvailabilityCommand.payload.note, undefined);
+  assert.equal(readAvailabilityCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readAvailabilityCommand.payload).includes(contractorAvailability.payload.availability_id), false);
+  assert.equal(JSON.stringify(readAvailabilityCommand.payload).includes(contractorListing.payload.listing_id), false);
+  assert.equal(JSON.stringify(readAvailabilityCommand.payload).includes(buyerSubject), false);
+  assert.equal(JSON.stringify(readAvailabilityCommand.payload).includes('Hand-finished'), false);
+  assert.equal(JSON.stringify(readAvailabilityCommand.payload).includes('OFFER_CUSTOMIZATION'), false);
+  assert.equal(JSON.stringify(readAvailabilityCommand.payload).includes('APPLIED'), false);
+  const availabilityListStill = await call(env, '/api/app/contractor/availabilities', {token: buyer.token});
+  assert.equal(availabilityListStill.response.status, 200);
+  assert.equal(availabilityListStill.payload.state, 'ready');
+  const customizationCommandStillAvailability = await call(env, '/api/app/contractor/customizations/command?request_id=http-contractor-cst-0001', {token: ownerToken});
+  assert.equal(customizationCommandStillAvailability.response.status, 200);
+  assert.equal(customizationCommandStillAvailability.payload.status, 'DRAFT');
+  assert.equal(customizationCommandStillAvailability.payload.lead_time_days, 14);
   const makerStorefront = await call(env, '/api/app/contractor/storefronts', {
     method: 'POST',
     token: maker.token,
@@ -17254,6 +17322,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(catalogItem.response.status, 200);
   assert.equal(catalogItem.payload.seller.display_name, 'HTTP Artist Studio');
   assert.equal(catalogItem.payload.seller.seller_type, 'ARTIST');
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-art-lst-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-art-sft-01', {token: ownerToken})).response.status, 404);
+  const availabilityCommandAfterCatalog = await call(env, '/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001', {token: ownerToken});
+  assert.equal(availabilityCommandAfterCatalog.response.status, 200);
+  assert.equal(availabilityCommandAfterCatalog.payload.status, 'DRAFT');
+  assert.equal(availabilityCommandAfterCatalog.payload.availability_status, 'MADE_TO_ORDER');
+  assert.equal(availabilityCommandAfterCatalog.payload.photo_uploaded, false);
+  assert.equal(availabilityCommandAfterCatalog.payload.price_set, false);
+  assert.equal(availabilityCommandAfterCatalog.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(availabilityCommandAfterCatalog.payload).includes('Hand-finished'), false);
+  assert.equal(JSON.stringify(availabilityCommandAfterCatalog.payload).includes('HTTP prayer card'), false);
+  assert.equal(JSON.stringify(availabilityCommandAfterCatalog.payload).includes('HTTP Artist Studio'), false);
   assert.equal(catalogItem.payload.photo_uploaded, false);
   assert.equal(catalogItem.payload.price_set, false);
   assert.equal('price' in catalogItem.payload, false);

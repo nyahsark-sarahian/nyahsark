@@ -19271,6 +19271,82 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   )).response.status, 403);
   assert.equal((await call(env, '/api/app/catholic-charities/charity', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/catholic-charities/charity?charity_id=chn-chr-missing-charity-00002', {token: buyer.token})).response.status, 404);
+  const storedCharityCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM charity_navigator_commands WHERE request_id=?'
+  ).bind('http-chn-chr-0000001').first();
+  assert.equal(storedCharityCommand.action, 'PUBLISH_CHARITY');
+  assert.equal(JSON.parse(storedCharityCommand.result_json).status, 'PUBLISHED');
+  assert.equal(JSON.parse(storedCharityCommand.result_json).focus_area, 'HOUSING');
+  assert.equal(JSON.parse(storedCharityCommand.result_json).region_code, 'US-NY');
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=missing-chn-charity-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catholic-charities/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catholic-charities?request_id=http-chn-chr-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catholic-charities/charity?request_id=http-chn-chr-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-sac-req-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCharityCommand = await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000001', {token: ownerToken});
+  assert.equal(readCharityCommand.response.status, 200);
+  assert.equal(readCharityCommand.payload.found, true);
+  assert.equal(readCharityCommand.payload.status, 'PUBLISHED');
+  assert.equal(readCharityCommand.payload.focus_area, 'HOUSING');
+  assert.equal(readCharityCommand.payload.region_code, 'US-NY');
+  assert.equal(readCharityCommand.payload.aid_promised, false);
+  assert.equal(readCharityCommand.payload.eligibility_guaranteed, false);
+  assert.equal(readCharityCommand.payload.live_payment, false);
+  assert.equal(readCharityCommand.payload.can_publish, false);
+  assert.equal(readCharityCommand.payload.file_uploaded, false);
+  assert.equal(readCharityCommand.payload.live_storage, false);
+  assert.equal(readCharityCommand.payload.kyc_live, false);
+  assert.equal(readCharityCommand.payload.payments_enabled, false);
+  assert.equal(readCharityCommand.payload.emergency_dispatch, false);
+  assert.equal(readCharityCommand.payload.identity_verified, false);
+  assert.equal(readCharityCommand.payload.live_email_sent, false);
+  assert.equal(readCharityCommand.payload.faith_inferred, false);
+  assert.equal(readCharityCommand.payload.photo_attached, false);
+  assert.equal(readCharityCommand.payload.payment_executed, false);
+  assert.equal(readCharityCommand.payload.catalog_published, false);
+  assert.equal(readCharityCommand.payload.mark_paid, false);
+  assert.equal(readCharityCommand.payload.theology_decided, false);
+  assert.equal(readCharityCommand.payload.charity_id, undefined);
+  assert.equal(readCharityCommand.payload.public_slug, undefined);
+  assert.equal(readCharityCommand.payload.display_name, undefined);
+  assert.equal(readCharityCommand.payload.mission_summary, undefined);
+  assert.equal(readCharityCommand.payload.content_hash, undefined);
+  assert.equal(readCharityCommand.payload.account_id, undefined);
+  assert.equal(readCharityCommand.payload.account_subject, undefined);
+  assert.equal(readCharityCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readCharityCommand.payload).includes(charityA.payload.charity_id), false);
+  assert.equal(JSON.stringify(readCharityCommand.payload).includes('mercy-house-http'), false);
+  assert.equal(JSON.stringify(readCharityCommand.payload).includes('Mercy House'), false);
+  assert.equal(JSON.stringify(readCharityCommand.payload).includes('Housing outreach'), false);
+  assert.equal(JSON.stringify(readCharityCommand.payload).includes('PUBLISH_PROGRAM'), false);
+  assert.equal(JSON.stringify(readCharityCommand.payload).includes('COMPARE'), false);
+  assert.equal(JSON.stringify(readCharityCommand.payload).includes('SUBMIT_INQUIRY'), false);
+  assert.equal(JSON.stringify(readCharityCommand.payload).includes('CATALOG_APPROVED'), false);
+  const readSecondCharityCommand = await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000002', {token: ownerToken});
+  assert.equal(readSecondCharityCommand.response.status, 200);
+  assert.equal(readSecondCharityCommand.payload.focus_area, 'POVERTY');
+  assert.equal(readSecondCharityCommand.payload.catalog_published, false);
+  assert.equal(JSON.stringify(readSecondCharityCommand.payload).includes('Mercy House'), false);
+  assert.equal(JSON.stringify(readSecondCharityCommand.payload).includes('loaves-outreach-http'), false);
+  const charityListStill = await call(
+    env,
+    '/api/app/catholic-charities?focus_area=HOUSING&region_code=US-NY',
+    {token: buyer.token}
+  );
+  assert.equal(charityListStill.response.status, 200);
+  assert.equal(charityListStill.payload.state, 'ready');
+  const recordRequestCommandStillCharity = await call(env, '/api/app/sacramental-records/requests/command?request_id=http-sac-req-0000001', {token: ownerToken});
+  assert.equal(recordRequestCommandStillCharity.response.status, 200);
+  assert.equal(recordRequestCommandStillCharity.payload.status, 'SUBMITTED');
   const vacantCharityPrograms = await call(env, '/api/app/catholic-charities/programs', {token: buyer.token});
   assert.equal(vacantCharityPrograms.response.status, 200);
   assert.equal(vacantCharityPrograms.payload.state, 'empty');
@@ -19299,6 +19375,20 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(charityProgram.response.status, 201);
+  assert.equal((await call(env, '/api/app/catholic-charities/command?request_id=http-chn-prg-0000001', {token: ownerToken})).response.status, 404);
+  const charityCommandAfterProgram = await call(env, '/api/app/catholic-charities/command?request_id=http-chn-chr-0000001', {token: ownerToken});
+  assert.equal(charityCommandAfterProgram.response.status, 200);
+  assert.equal(charityCommandAfterProgram.payload.status, 'PUBLISHED');
+  assert.equal(charityCommandAfterProgram.payload.focus_area, 'HOUSING');
+  assert.equal(charityCommandAfterProgram.payload.aid_promised, false);
+  assert.equal(charityCommandAfterProgram.payload.live_payment, false);
+  assert.equal(charityCommandAfterProgram.payload.catalog_published, false);
+  assert.equal(charityCommandAfterProgram.payload.mark_paid, false);
+  assert.equal(charityCommandAfterProgram.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(charityCommandAfterProgram.payload).includes('Mercy housing help'), false);
+  assert.equal(JSON.stringify(charityCommandAfterProgram.payload).includes('mercy-house-http'), false);
+  assert.equal(JSON.stringify(charityCommandAfterProgram.payload).includes(charityA.payload.charity_id), false);
+  assert.equal(JSON.stringify(charityCommandAfterProgram.payload).includes('CATALOG_APPROVED'), false);
   assert.equal(charityProgram.payload.eligibility_guaranteed, false);
   const charityProgramDetail = await call(
     env,

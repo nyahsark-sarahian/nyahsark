@@ -1192,6 +1192,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(sacramental, /Live KYC is off/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(sacramental), false);
   assert.match(charities, /\/api\/app\/catholic-charities/);
+  assert.match(charities, /charity-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/charity/);
   assert.match(charities, /\/api\/app\/catholic-charities\/programs/);
   assert.match(charities, /\/api\/app\/catholic-charities\/program/);
@@ -4088,6 +4089,23 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(catholicCharitiesNy.status, 200);
   assert.equal(new URL(observed.url).search, '?focus_area=HOUSING&region_code=US-NY');
   assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities?request_id=http-chn-chr-0000001'), env)).status, 404);
+  const catholicCharityCommand = await proxyPublicRequest(
+    request('/api/app/catholic-charities/command?request_id=http-chn-chr-0000001'),
+    env
+  );
+  assert.equal(catholicCharityCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-chn-chr-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/command?request_id=http-chn-chr-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/command'), env)).status, 404);
+  const catholicCharitiesStill = await proxyPublicRequest(
+    request('/api/app/catholic-charities?focus_area=HOUSING&region_code=US-NY'),
+    env
+  );
+  assert.equal(catholicCharitiesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities');
+  assert.equal(new URL(observed.url).search, '?focus_area=HOUSING&region_code=US-NY');
   const catholicCharity = await proxyPublicRequest(
     request('/api/app/catholic-charities/charity?charity_id=chn-chr-charity-00000000001'),
     env

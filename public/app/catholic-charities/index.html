@@ -67,6 +67,14 @@
       </label>
       <button class="button" type="submit">Publish charity</button>
     </form>
+    <form id="charity-command-read-form" class="panel">
+      <h2>Read a charity command</h2>
+      <p>Owner only. Reads a sandbox charity that was already recorded. A program, a comparison, and an inquiry stay off this read. The charity list stays a list. The charity, slug, name, mission, and account stay hidden. This published charity is not an artisan catalog approval. Aid is not promised. Eligibility is not guaranteed. Live payment is off. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read charity command</button>
+    </form>
     <form id="publish-program-form" class="panel" hidden>
       <h2>Publish a program</h2>
       <p>Owner-only sandbox publish. Eligibility is not guaranteed.</p>

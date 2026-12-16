@@ -1866,16 +1866,24 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused an interview without consent.');
         }
         const listed = await client.listInterviews();
-        if (listed.dispatch || listed.live_email || listed.published) {
-          throw new Error('MyWorks app refused a published interview.');
+        if (listed.dispatch || listed.live_email || listed.published || listed.consent_recorded === false) {
+          throw new Error(listed.consent_recorded === false
+            ? 'MyWorks app refused an interview without consent.'
+            : 'MyWorks app refused a published interview.');
         }
         interviews = Array.isArray(listed.items) ? listed.items : [];
         if (interviews.some((item) => item?.dispatch || item?.live_email || item?.published)) {
           throw new Error('MyWorks app refused a published interview.');
         }
+        if (interviews.some((item) => item?.consent_recorded !== true)) {
+          throw new Error('MyWorks app refused an interview without consent.');
+        }
         selectedInterview = await client.getInterview(created.interview_id);
         if (selectedInterview.dispatch || selectedInterview.live_email || selectedInterview.published) {
           throw new Error('MyWorks app refused a published interview.');
+        }
+        if (selectedInterview.consent_recorded !== true) {
+          throw new Error('MyWorks app refused an interview without consent.');
         }
         route = 'interview';
         phase = 'success';

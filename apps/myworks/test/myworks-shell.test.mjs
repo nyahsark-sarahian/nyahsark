@@ -1820,6 +1820,67 @@ test('MyWorks interview save refuses a published interview list', async () => {
   assert.equal(reads, 0);
 });
 
+test('MyWorks interview save refuses a draft without consent', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createInterview() {
+        return {interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: false, consent_recorded: true};
+      },
+      async listInterviews() {
+        return {
+          dispatch: false,
+          live_email: false,
+          published: false,
+          items: [{interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: false, consent_recorded: false}]
+        };
+      },
+      async getInterview() {
+        reads += 1;
+        return {interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: false, consent_recorded: true};
+      }
+    }
+  });
+  const saved = shell.submitInterview();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /without consent/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks interview save refuses a missing consent on the saved draft', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createInterview() {
+        return {interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: false, consent_recorded: true};
+      },
+      async listInterviews() {
+        return {
+          dispatch: false,
+          live_email: false,
+          published: false,
+          items: [{interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: false, consent_recorded: true}]
+        };
+      },
+      async getInterview() {
+        return {interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: false, consent_recorded: false};
+      }
+    }
+  });
+  const saved = shell.submitInterview();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /without consent/i);
+});
+
 test('MyWorks request save refuses live email on the write', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

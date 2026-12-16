@@ -1632,6 +1632,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (decision.rationale && decision.rationale !== sentRationale) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        if (decision.triage_request_id && decision.triage_request_id !== triage.triage_request_id) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         const loaded = await client.getTriage(triage.triage_request_id);
         if (loaded?.faith_scope && loaded.faith_scope !== 'CATHOLIC') {
           throw new Error('Parish assistance app refused automated aid.');
@@ -1640,6 +1643,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         if (loaded?.decision?.rationale && loaded.decision.rationale !== sentRationale) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        if (loaded?.triage_request_id && loaded.triage_request_id !== triage.triage_request_id) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         triage = {

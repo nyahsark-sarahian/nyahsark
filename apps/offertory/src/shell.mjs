@@ -2255,6 +2255,11 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a memorial without dedication consent.');
         }
         rejectMemorialShape(selectedMemorial);
+        const recordedId = created.memorial_id || created.intent_id;
+        const loadedId = selectedMemorial?.memorial_id || selectedMemorial?.intent_id;
+        if (recordedId && loadedId && loadedId !== recordedId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'memorial';
         phase = 'success';
         status = 'Uncharged memorial contribution recorded. Dedication stays PRIVATE. Nothing was charged.';

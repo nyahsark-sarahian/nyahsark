@@ -105,6 +105,7 @@
 | checkout shipping option | Catholic checkout shipping option | LOCAL_TESTED |
 | checkout tax profile | Catholic checkout tax profile | LOCAL_TESTED |
 | checkout context | Catholic checkout context | LOCAL_TESTED |
+| artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.

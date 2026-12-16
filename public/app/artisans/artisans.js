@@ -1405,6 +1405,32 @@ document.getElementById('review-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('rights-clear-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/artifacts/rights-clear', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-rights'),
+        artifact_id: form.elements.namedItem('artifact_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('review-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Artifact rights cleared. The artifact stays off the public catalog. No payment was taken.'
+        : (result?.error || 'Artifact rights could not be cleared.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadWorkspace() {
   renderJourneyState('loading', 'Loading artisan workspace…');
   const {response, payload} = await authorizedJson('/api/app/artisan/workspace');

@@ -17,6 +17,7 @@ import {
   requestCatholicReturnReview,
   seedCatholicCustomerOrder
 } from '../src/storefront-customer-order-service.js';
+import {createArtisanArtifact} from '../src/artisan-catalog-bridge-service.js';
 import {
   buildCheckoutContext,
   upsertCheckoutShippingOption,
@@ -7445,6 +7446,120 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       storefront_key: 'HEBREW_JEWISH'
     }
   })).response.status, 403);
+  const rightsSubmission = await call(env, '/api/app/artisan/submissions', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sub-rights1',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      note: 'HTTP rights note'
+    }
+  });
+  assert.equal(rightsSubmission.response.status, 201);
+  assert.equal((await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-qc-rights1',
+      submission_id: rightsSubmission.payload.submission_id,
+      decision: 'APPROVE',
+      feedback: 'QC approved for a private artifact.'
+    }
+  })).response.status, 201);
+  const rightsArtifact = await createArtisanArtifact(env.DB, {
+    requestId: 'http-artisan-artf-0001',
+    submissionId: rightsSubmission.payload.submission_id,
+    title: 'HTTP practice panel'
+  }, {subject: ownerSubject, ownerSubject});
+  const otherRightsSubmission = await call(env, '/api/app/artisan/submissions', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-sub-rights2',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      note: 'HTTP rights note two'
+    }
+  });
+  assert.equal(otherRightsSubmission.response.status, 201);
+  assert.equal((await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-qc-rights2',
+      submission_id: otherRightsSubmission.payload.submission_id,
+      decision: 'APPROVE',
+      feedback: 'QC approved for a second private artifact.'
+    }
+  })).response.status, 201);
+  const otherRightsArtifact = await createArtisanArtifact(env.DB, {
+    requestId: 'http-artisan-artf-0002',
+    submissionId: otherRightsSubmission.payload.submission_id,
+    title: 'HTTP practice panel two'
+  }, {subject: ownerSubject, ownerSubject});
+  const rightsBody = {
+    request_id: 'http-rights-clear-0001',
+    artifact_id: rightsArtifact.artifact_id
+  };
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear', {
+    method: 'POST',
+    token: maker.token,
+    body: rightsBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...rightsBody, request_id: 'http-rights-clear-miss', artifact_id: 'artisan-artf-missing-000000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...rightsBody, request_id: 'http-rights-clear-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...rightsBody, request_id: 'http-rights-clear-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...rightsBody, photo: 'panel.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...rightsBody, request_id: 'http-rights-clear-mail', live_email_sent: true}
+  })).response.status, 400);
+  const clearedRights = await call(env, '/api/app/artisan/artifacts/rights-clear', {
+    method: 'POST',
+    token: ownerToken,
+    body: rightsBody
+  });
+  assert.equal(clearedRights.response.status, 201);
+  assert.equal(clearedRights.payload.artifact_id, rightsArtifact.artifact_id);
+  assert.equal(clearedRights.payload.rights_status, 'CLEARED');
+  assert.equal(clearedRights.payload.consent_status, 'ITEM_SPECIFIC');
+  assert.equal(clearedRights.payload.disability_exposed, false);
+  assert.equal(clearedRights.payload.faith_inferred, false);
+  assert.equal(clearedRights.payload.catalog_published, false);
+  assert.equal(clearedRights.payload.payment_executed, false);
+  assert.equal(clearedRights.payload.live_email_sent, false);
+  assert.equal(clearedRights.payload.idempotent, false);
+  assert.equal(JSON.stringify(clearedRights.payload).includes('content_hash'), false);
+  const clearedReplay = await call(env, '/api/app/artisan/artifacts/rights-clear', {
+    method: 'POST',
+    token: ownerToken,
+    body: rightsBody
+  });
+  assert.equal(clearedReplay.response.status, 200);
+  assert.equal(clearedReplay.payload.artifact_id, rightsArtifact.artifact_id);
+  assert.equal(clearedReplay.payload.rights_status, 'CLEARED');
+  assert.equal(clearedReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...rightsBody, artifact_id: otherRightsArtifact.artifact_id}
+  })).response.status, 409);
 
   await createVaultProject(env.DB, {
     requestId: 'http-vault-create-0001',

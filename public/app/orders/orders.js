@@ -2028,6 +2028,27 @@ document.getElementById('delay-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('delay-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/delays?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('delay-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Delay notice read. The reservation stays hidden, no email was sent, and no money moved.'
+        : (result?.error || 'The delay notice could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('delay-ack-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

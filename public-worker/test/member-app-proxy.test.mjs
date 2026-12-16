@@ -520,6 +520,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /target-read-form/);
   assert.match(orders, /apparel-option-read-form/);
   assert.match(orders, /engraving-profile-read-form/);
+  assert.match(orders, /delay-read-form/);
   assert.match(orders, /boundary-market-read-form/);
   assert.match(orders, /\/api\/app\/orders\/boundaries\/publication-target/);
   assert.match(orders, /Catholic target recorded/);
@@ -5724,6 +5725,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   const delayList = await proxyPublicRequest(request('/api/app/orders/delays', {headers}), env);
   assert.equal(delayList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/delays?foo=1', {headers}), env)).status, 404);
+  const delayCommandRead = await proxyPublicRequest(request('/api/app/orders/delays?request_id=http-delay-0001', {headers}), env);
+  assert.equal(delayCommandRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/delays');
+  assert.equal(new URL(observed.url).search, '?request_id=http-delay-0001');
   const delayItem = await proxyPublicRequest(
     request('/api/app/orders/delay?notice_id=mtodelay-0123456789abcdef0123456789ab', {headers}),
     env

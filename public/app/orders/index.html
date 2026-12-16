@@ -765,6 +765,14 @@
       </label>
       <button class="button" type="submit">Record delay</button>
     </form>
+    <form id="delay-read-form" class="panel">
+      <h2>Read a recorded promise delay</h2>
+      <p>Owner only. Reads a sandbox notice that was already recorded. The reservation stays hidden. No email is sent and no money moves.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read delay notice</button>
+    </form>
     <form id="delay-ack-form" class="panel">
       <h2>Acknowledge a delay</h2>
       <p>Owner only. Acknowledgement stays in the app. The customer is not emailed.</p>

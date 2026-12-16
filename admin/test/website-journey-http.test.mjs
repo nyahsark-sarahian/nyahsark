@@ -2617,6 +2617,26 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedDelay.payload.customer_notified, false);
   assert.equal(savedDelay.payload.money_moved, false);
   assert.equal(savedDelay.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/orders/delays?request_id=http-delay-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/delays?request_id=http-delay-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/delays?request_id=http-delay-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/delays?request_id=http-delay-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readDelay = await call(env, '/api/app/orders/delays?request_id=http-delay-0001', {token: ownerToken});
+  assert.equal(readDelay.response.status, 200);
+  assert.equal(readDelay.payload.found, true);
+  assert.equal(readDelay.payload.previous_promise_date, savedDelay.payload.previous_promise_date);
+  assert.equal(readDelay.payload.new_promise_date, '2026-12-27');
+  assert.equal(readDelay.payload.reason_code, 'MATERIAL_DELAY');
+  assert.equal(readDelay.payload.staff_task_status, 'OPEN');
+  assert.equal(readDelay.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readDelay.payload.customer_notified, false);
+  assert.equal(readDelay.payload.money_moved, false);
+  assert.equal(readDelay.payload.live_email_sent, false);
+  assert.equal(readDelay.payload.payment_executed, false);
+  assert.equal(readDelay.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readDelay.payload).includes('notice_id'), false);
+  assert.equal(JSON.stringify(readDelay.payload).includes('reservation_id'), false);
+  assert.equal(JSON.stringify(readDelay.payload).includes('content_hash'), false);
   const listedDelays = await call(env, '/api/app/orders/delays', {token: buyer.token});
   assert.equal(listedDelays.payload.items[0].notice_id, savedDelay.payload.notice_id);
   const delayDetail = await call(

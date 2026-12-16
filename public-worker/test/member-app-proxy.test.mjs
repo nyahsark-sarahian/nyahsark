@@ -1442,6 +1442,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /\/api\/app\/ai-literacy\/attempts/);
   assert.match(literacy, /Synthetic data only/);
   assert.match(literacy, /course-command-read-form/);
+  assert.match(literacy, /lesson-command-read-form/);
   assert.match(literacy, /This is not autonomous theology/);
   assert.match(literacy, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(literacy, /data-app-state="empty"/);
@@ -5685,6 +5686,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?course_id=ail-crs-course-00000000001');
   const literacyLessons = await proxyPublicRequest(request('/api/app/ai-literacy/lessons'), env);
   assert.equal(literacyLessons.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/lessons');
+  assert.equal(new URL(observed.url).search, '');
+  const literacyLessonCommand = await proxyPublicRequest(request('/api/app/ai-literacy/lessons/command?request_id=http-ail-lsn-000000001'), env);
+  assert.equal(literacyLessonCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/lessons/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ail-lsn-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/lessons/command?request_id=http-ail-lsn-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/lessons/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/lessons?request_id=http-ail-lsn-000000001'), env)).status, 404);
+  const literacyLessonsStill = await proxyPublicRequest(request('/api/app/ai-literacy/lessons'), env);
+  assert.equal(literacyLessonsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/lessons');
+  assert.equal(new URL(observed.url).search, '');
   const literacyLesson = await proxyPublicRequest(
     request('/api/app/ai-literacy/lesson?lesson_id=ail-lsn-lesson-00000000001'),
     env

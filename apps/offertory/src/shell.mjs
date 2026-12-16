@@ -1583,13 +1583,16 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async changePlanAmount(planId, expectedVersion, amountCents) {
       return run(async () => {
-        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
+        const changed = rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
           action: 'CHANGE_AMOUNT',
           amountCents
         }), 'OPEN'), 'CHANGE_AMOUNT');
+        if (planId && changed?.plan_id && changed.plan_id !== planId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.', 'OPEN');
       });
     },
@@ -1599,19 +1602,22 @@ export function createOffertoryShell({client, session} = {}) {
         if (!plan) throw new Error('No active plan.');
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
+        const changed = rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId: plan.plan_id,
           expectedVersion: plan.version,
           action: 'CHANGE_AMOUNT',
           amountCents
         }), 'OPEN'), 'CHANGE_AMOUNT');
+        if (plan.plan_id && changed?.plan_id && changed.plan_id !== plan.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.', 'OPEN');
       });
     },
     async changePlanSchedule(planId, expectedVersion, monthDay, effectiveFrom = '2026-12-15') {
       return run(async () => {
-        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
+        const changed = rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
@@ -1619,12 +1625,15 @@ export function createOffertoryShell({client, session} = {}) {
           monthDay,
           effectiveFrom
         }), 'OPEN'), 'CHANGE_SCHEDULE');
+        if (planId && changed?.plan_id && changed.plan_id !== planId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         await refreshPlanList(planId, 'Plan schedule changed. Nothing was charged.', 'OPEN');
       });
     },
     async changePlanWeekday(planId, expectedVersion, weekday, effectiveFrom = '2026-12-15') {
       return run(async () => {
-        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
+        const changed = rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
@@ -1632,6 +1641,9 @@ export function createOffertoryShell({client, session} = {}) {
           weekday,
           effectiveFrom
         }), 'OPEN'), 'CHANGE_SCHEDULE');
+        if (planId && changed?.plan_id && changed.plan_id !== planId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         await refreshPlanList(planId, 'Weekly plan weekday changed. Nothing was charged.', 'OPEN');
       });
     },

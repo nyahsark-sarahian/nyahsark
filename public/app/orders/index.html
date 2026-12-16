@@ -1164,6 +1164,14 @@
       </label>
       <button class="button" type="submit">Open support case</button>
     </form>
+    <form id="support-case-read-form" class="panel">
+      <h2>Read an opened support case</h2>
+      <p>Owner only. Reads a sandbox case that was already recorded. The subject, the message, and the order stay hidden. No email is sent and no refund is made.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read support case</button>
+    </form>
     <form id="staff-support-note-form" class="panel">
       <h2>Add a staff support note</h2>
       <p>Owner only. Adds an in-app note to a Catholic support case. No email is sent and no refund is made.</p>

@@ -4195,6 +4195,27 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(openedCase.response.status, 201);
   assert.equal(openedCase.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/orders/support-cases?request_id=http-support-open-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases?request_id=http-support-open-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases?request_id=http-support-open-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases?request_id=http-support-open-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readSupport = await call(env, '/api/app/orders/support-cases?request_id=http-support-open-0001', {token: ownerToken});
+  assert.equal(readSupport.response.status, 200);
+  assert.equal(readSupport.payload.found, true);
+  assert.equal(readSupport.payload.status, 'OPEN');
+  assert.equal(readSupport.payload.initial_message_received, true);
+  assert.equal(readSupport.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSupport.payload.live_email_sent, false);
+  assert.equal(readSupport.payload.live_refund_executed, false);
+  assert.equal(readSupport.payload.payment_executed, false);
+  assert.equal(readSupport.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readSupport.payload).includes('Question about the order'), false);
+  assert.equal(JSON.stringify(readSupport.payload).includes('Please look at this in the app'), false);
+  assert.equal(JSON.stringify(readSupport.payload).includes('HTTP-ORDER-0001'), false);
+  assert.equal(JSON.stringify(readSupport.payload).includes('subject_summary'), false);
+  assert.equal(JSON.stringify(readSupport.payload).includes('order_ref'), false);
+  assert.equal(JSON.stringify(readSupport.payload).includes('case_id'), false);
+  assert.equal(JSON.stringify(readSupport.payload).includes('content_hash'), false);
   assert.equal((await call(env, '/api/app/orders/support-cases', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/orders/support-cases/resolve', {
     method: 'POST',

@@ -559,6 +559,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/support-cases\/shipment-cases/);
   assert.match(orders, /\/api\/app\/orders\/support-cases\/shipment-messages/);
   assert.match(orders, /owner-support-case-form/);
+  assert.match(orders, /support-case-read-form/);
   assert.match(orders, /\/api\/app\/orders\/support-cases\/open/);
   assert.match(orders, /\/api\/app\/orders\/support-cases\/staff-notes/);
   assert.match(orders, /\/api\/app\/orders\/snapshots/);
@@ -5967,6 +5968,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   const supportQueue = await proxyPublicRequest(request('/api/app/orders/support-cases', {headers}), env);
   assert.equal(supportQueue.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/support-cases?foo=1', {headers}), env)).status, 404);
+  const supportCaseRead = await proxyPublicRequest(request('/api/app/orders/support-cases?request_id=http-support-open-0001', {headers}), env);
+  assert.equal(supportCaseRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/support-cases');
+  assert.equal(new URL(observed.url).search, '?request_id=http-support-open-0001');
   const supportItem = await proxyPublicRequest(
     request('/api/app/orders/support-cases/item?case_id=csup-0123456789abcdef0123456789abcd', {headers}),
     env

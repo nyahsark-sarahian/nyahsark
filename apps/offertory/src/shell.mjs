@@ -575,6 +575,9 @@ export function createOffertoryShell({client, session} = {}) {
     }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
+      if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
       route = 'plan';
       phase = 'success';
     } else {
@@ -1532,12 +1535,15 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async pausePlan(planId, expectedVersion) {
       return run(async () => {
-        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
+        const paused = rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
           action: 'PAUSE'
         }), 'PAUSED'), 'PAUSE');
+        if (planId && paused?.plan_id && paused.plan_id !== planId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         await refreshPlanList(planId, 'Plan paused. Scheduled charge stays disabled.', 'PAUSED');
       });
     },
@@ -1628,12 +1634,15 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async cancelPlan(planId, expectedVersion) {
       return run(async () => {
-        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
+        const cancelled = rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
           action: 'CANCEL'
         }), 'CANCELLED'), 'CANCEL');
+        if (planId && cancelled?.plan_id && cancelled.plan_id !== planId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         await refreshPlanList(planId, 'Plan cancelled. Nothing was charged.', 'CANCELLED');
       });
     },

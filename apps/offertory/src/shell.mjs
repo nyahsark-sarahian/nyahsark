@@ -114,6 +114,17 @@ function rejectNamedIntent(row, expected = {}) {
   return row;
 }
 
+function rejectHistoryLabel(row, expected) {
+  rejectNamedIntent(row, {display: expected});
+  if (expected === 'FAILED' && (row?.failed === false || row?.refunded === true || row?.pending === true)) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (expected === 'REFUNDED' && (row?.refunded === false || row?.failed === true || row?.pending === true)) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
 function rejectParishWrite(row) {
   if (row?.grants_staff_access || row?.canonical_registration || row?.charged || row?.live_email) {
     throw new Error('Offertory app refused a canonical registration claim.');
@@ -1542,12 +1553,12 @@ export function createOffertoryShell({client, session} = {}) {
           ? String(selectedIntent?.intent_id || '').trim()
           : String(intentId || '').trim();
         if (!value) throw new Error('Choose a named uncharged intent first.');
-        rejectCharged(await client.setHistoryStatus({
+        rejectHistoryLabel(await client.setHistoryStatus({
           requestId: newRequestId('ofr'),
           intentId: value,
           displayStatus: 'FAILED'
-        }));
-        selectedIntent = rejectCharged(await client.getIntent(value));
+        }), 'FAILED');
+        selectedIntent = rejectHistoryLabel(await client.getIntent(value), 'FAILED');
         const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
         route = 'intent';
@@ -1562,12 +1573,12 @@ export function createOffertoryShell({client, session} = {}) {
           ? String(selectedIntent?.intent_id || '').trim()
           : String(intentId || '').trim();
         if (!value) throw new Error('Choose a named uncharged intent first.');
-        rejectCharged(await client.setHistoryStatus({
+        rejectHistoryLabel(await client.setHistoryStatus({
           requestId: newRequestId('ofr'),
           intentId: value,
           displayStatus: 'REFUNDED'
-        }));
-        selectedIntent = rejectCharged(await client.getIntent(value));
+        }), 'REFUNDED');
+        selectedIntent = rejectHistoryLabel(await client.getIntent(value), 'REFUNDED');
         const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
         route = 'intent';

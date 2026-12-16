@@ -3929,6 +3929,121 @@ test('Offertory memorial save refuses a missing dedication consent on the reload
   assert.match(done.error, /dedication consent/i);
 });
 
+test('Offertory history label refuses a failed gift that stayed pending', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async setHistoryStatus() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'PENDING',
+          failed: false,
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', display_status: 'FAILED', failed: true, charged: false};
+      },
+      async listIntents() { return {items: []}; }
+    }
+  });
+  const labeled = shell.markHistoryFailed('intent-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await labeled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory history reload refuses a failed gift that was refunded', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async setHistoryStatus() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'FAILED',
+          failed: true,
+          refunded: false,
+          pending: false,
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'REFUNDED',
+          failed: false,
+          refunded: true,
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async listIntents() { return {items: []}; }
+    }
+  });
+  const labeled = shell.markHistoryFailed('intent-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await labeled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory refund label refuses a gift that stayed failed', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async setHistoryStatus() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'FAILED',
+          failed: true,
+          refunded: false,
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', display_status: 'REFUNDED', refunded: true, charged: false};
+      },
+      async listIntents() { return {items: []}; }
+    }
+  });
+  const labeled = shell.markHistoryRefunded('intent-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await labeled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
 test('Offertory history label refuses a charged intent list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

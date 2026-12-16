@@ -1308,7 +1308,7 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedTestimony = await client.getTestimony(value);
-        if (selectedTestimony.dispatch || selectedTestimony.live_email) {
+        if (selectedTestimony.dispatch || selectedTestimony.live_email || selectedTestimony.published) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         const payload = await client.searchTestimonies(String(testimonyQuery || '').trim() || 'mercy');

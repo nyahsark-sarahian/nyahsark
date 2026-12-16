@@ -518,6 +518,23 @@
       </label>
       <button class="button" type="submit">Queue confirmation</button>
     </form>
+    <form id="order-snapshot-form" class="panel">
+      <h2>Record a pending Catholic order</h2>
+      <p>Owner only. Saves an unpaid Catholic order. No price is shown, no email is sent, and no payment is taken.</p>
+      <label>Order
+        <input name="order_ref" type="text" required minlength="4" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Customer subject
+        <input name="customer_subject" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Line
+        <input name="line_title" type="text" required maxlength="160" autocomplete="off">
+      </label>
+      <label>Quantity
+        <input name="quantity" type="number" required min="1" max="100" step="1" value="1">
+      </label>
+      <button class="button" type="submit">Record pending order</button>
+    </form>
     <form id="staff-export-form" class="panel">
       <h2>Record a staff export</h2>
       <p>Owner only. This marks an in-app Catholic order list. It does not email a file, show a price, or move money.</p>

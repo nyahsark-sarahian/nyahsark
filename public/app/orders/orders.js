@@ -1459,6 +1459,35 @@ document.getElementById('confirmation-queue-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('order-snapshot-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/snapshots', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('order-snapshot'),
+        order_ref: form.elements.namedItem('order_ref').value,
+        customer_subject: form.elements.namedItem('customer_subject').value,
+        line_title: form.elements.namedItem('line_title').value,
+        quantity: Number(form.elements.namedItem('quantity').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `${result.order_reference} recorded as pending. No payment was taken and no price is shown.`
+        : (result?.error || 'Pending order could not be recorded.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('staff-export-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

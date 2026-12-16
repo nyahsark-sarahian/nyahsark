@@ -1713,6 +1713,57 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(shipmentList.payload.live_carrier_tracking, false);
   assert.equal(shipmentList.payload.payment_executed, false);
   assert.equal(JSON.stringify(shipmentList.payload).includes(trackingNumber), false);
+  const snapshotBody = {
+    request_id: 'http-snap-0001',
+    order_ref: 'HTTP-ORDER-NOTE1',
+    customer_subject: buyerSubject,
+    line_title: 'HTTP print',
+    quantity: 1
+  };
+  assert.equal((await call(env, '/api/app/orders/snapshots', {
+    method: 'POST',
+    token: buyer.token,
+    body: {...snapshotBody, request_id: 'http-snap-buyer-01'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/snapshots', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...snapshotBody, request_id: 'http-snap-hebr-001', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/snapshots', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...snapshotBody, request_id: 'http-snap-mail-001', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/snapshots', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...snapshotBody, request_id: 'http-snap-paid-001', financial_state: 'PAID'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/snapshots', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...snapshotBody, request_id: 'http-snap-cent-001', total_cents: 1000}
+  })).response.status, 400);
+  const recordedSnapshot = await call(env, '/api/app/orders/snapshots', {
+    method: 'POST',
+    token: ownerToken,
+    body: snapshotBody
+  });
+  assert.equal(recordedSnapshot.response.status, 201);
+  assert.equal(recordedSnapshot.payload.financial_state, 'PENDING');
+  assert.equal(recordedSnapshot.payload.paid, false);
+  assert.equal(recordedSnapshot.payload.pending_not_paid, true);
+  assert.equal(recordedSnapshot.payload.payment_executed, false);
+  assert.equal(JSON.stringify(recordedSnapshot.payload).includes('total_cents'), false);
+  assert.equal(JSON.stringify(recordedSnapshot.payload).includes('price'), false);
+  const snapshotReplay = await call(env, '/api/app/orders/snapshots', {
+    method: 'POST',
+    token: ownerToken,
+    body: snapshotBody
+  });
+  assert.equal(snapshotReplay.response.status, 200);
+  assert.equal(snapshotReplay.payload.idempotent, true);
   await seedCatholicCustomerOrder(env.DB, {
     requestId: 'http-conf-seed-0001',
     orderRef: 'HTTP-ORDER-PAID1',

@@ -940,7 +940,8 @@ import {
   getCatholicCustomerOrder,
   decideCatholicReturnReview,
   listCatholicReturnReviews,
-  requestCatholicReturnReview
+  requestCatholicReturnReview,
+  seedCatholicCustomerOrder
 } from './storefront-customer-order-service.js';
 import {
   addCatholicMemberSupportMessage,
@@ -1075,6 +1076,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/confirmations/retry',
   '/api/app/orders/shipment',
   '/api/app/orders/shipments',
+  '/api/app/orders/snapshots',
   '/api/app/orders/engraving',
   '/api/app/orders/engraving/profile',
   '/api/app/orders/engraving/preview',
@@ -3785,6 +3787,62 @@ async function dispatchMember(request, env, url) {
       carrier_api_called: false,
       live_carrier_tracking: false,
       idempotent: result.idempotent
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/snapshots') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Order snapshot body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'customer_subject', 'line_title', 'quantity',
+      'storefront_key', 'storefront', 'live_email_sent', 'live_refund_executed', 'financial_state'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Order snapshot field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish customer orders are not available');
+    }
+    if (body.live_email_sent === true || body.live_refund_executed === true) {
+      throw new HttpError(400, 'Live refund and email stay off');
+    }
+    if (body.financial_state && String(body.financial_state).toUpperCase() !== 'PENDING') {
+      throw new HttpError(400, 'Live payment stays off');
+    }
+    const result = await seedCatholicCustomerOrder(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      customerSubject: body.customer_subject,
+      storefrontKey: 'CATHOLIC_CHRISTIAN',
+      currency: 'USD',
+      financialState: 'PENDING',
+      fulfillmentState: 'PROCESSING',
+      merchandiseSubtotalCents: 0,
+      shippingCents: 0,
+      taxCents: 0,
+      totalCents: 0,
+      lines: [{
+        title: body.line_title,
+        configuration_label: 'Plain',
+        seller_display_name: 'Studio',
+        quantity: body.quantity,
+        line_total_cents: 0
+      }]
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      order_reference: result.order_reference,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      version: result.version,
+      financial_state: result.financial_state,
+      paid: false,
+      pending_not_paid: true,
+      live_email_sent: false,
+      live_refund_executed: false,
+      payment_executed: false,
+      idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/engraving') {

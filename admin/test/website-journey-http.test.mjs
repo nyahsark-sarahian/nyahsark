@@ -22924,6 +22924,68 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(offerCommandAfterAccept.payload).includes(String(httpSlotStart)), false);
   assert.equal(acceptedSchedulingOffer.payload.status, 'ACCEPTED');
   assert.equal(acceptedSchedulingOffer.payload.notification_status, 'SENT_QUEUED');
+  const storedSchedulingAcceptCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM sacramental_scheduling_commands WHERE request_id=?'
+  ).bind('http-sac-acc-0000001').first();
+  assert.equal(storedSchedulingAcceptCommand.action, 'ACCEPT_OFFER');
+  assert.equal(JSON.parse(storedSchedulingAcceptCommand.result_json).status, 'ACCEPTED');
+  assert.equal(JSON.parse(storedSchedulingAcceptCommand.result_json).request_status, 'CONFIRMED');
+  assert.equal(JSON.parse(storedSchedulingAcceptCommand.result_json).notification_status, 'SENT_QUEUED');
+  assert.equal(JSON.parse(storedSchedulingAcceptCommand.result_json).live_email, undefined);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=missing-sac-acc-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offers?request_id=http-sac-acc-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offer?request_id=http-sac-acc-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-slot-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readSchedulingAcceptCommand = await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001', {token: ownerToken});
+  assert.equal(readSchedulingAcceptCommand.response.status, 200);
+  assert.equal(readSchedulingAcceptCommand.payload.found, true);
+  assert.equal(readSchedulingAcceptCommand.payload.status, 'ACCEPTED');
+  assert.equal(readSchedulingAcceptCommand.payload.request_status, 'CONFIRMED');
+  assert.equal(readSchedulingAcceptCommand.payload.notification_status, 'SENT_QUEUED');
+  assert.equal(readSchedulingAcceptCommand.payload.live_email, false);
+  assert.equal(readSchedulingAcceptCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSchedulingAcceptCommand.payload.autonomous_theology, false);
+  assert.equal(readSchedulingAcceptCommand.payload.teaching_authority, false);
+  assert.equal(readSchedulingAcceptCommand.payload.can_publish, false);
+  assert.equal(readSchedulingAcceptCommand.payload.file_uploaded, false);
+  assert.equal(readSchedulingAcceptCommand.payload.live_storage, false);
+  assert.equal(readSchedulingAcceptCommand.payload.kyc_live, false);
+  assert.equal(readSchedulingAcceptCommand.payload.payments_enabled, false);
+  assert.equal(readSchedulingAcceptCommand.payload.emergency_dispatch, false);
+  assert.equal(readSchedulingAcceptCommand.payload.identity_verified, false);
+  assert.equal(readSchedulingAcceptCommand.payload.live_email_sent, false);
+  assert.equal(readSchedulingAcceptCommand.payload.faith_inferred, false);
+  assert.equal(readSchedulingAcceptCommand.payload.photo_attached, false);
+  assert.equal(readSchedulingAcceptCommand.payload.payment_executed, false);
+  assert.equal(readSchedulingAcceptCommand.payload.catalog_published, false);
+  assert.equal(readSchedulingAcceptCommand.payload.mark_paid, false);
+  assert.equal(readSchedulingAcceptCommand.payload.theology_decided, false);
+  assert.equal(readSchedulingAcceptCommand.payload.offer_id, undefined);
+  assert.equal(readSchedulingAcceptCommand.payload.appointment_request_id, undefined);
+  assert.equal(readSchedulingAcceptCommand.payload.slot_start_at, undefined);
+  assert.equal(readSchedulingAcceptCommand.payload.content_hash, undefined);
+  assert.equal(readSchedulingAcceptCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readSchedulingAcceptCommand.payload).includes(schedulingOffer.payload.offer_id), false);
+  assert.equal(JSON.stringify(readSchedulingAcceptCommand.payload).includes(schedulingRequest.payload.appointment_request_id), false);
+  assert.equal(JSON.stringify(readSchedulingAcceptCommand.payload).includes(String(httpSlotStart)), false);
+  assert.equal(JSON.stringify(readSchedulingAcceptCommand.payload).includes('OFFER_SLOT'), false);
+  assert.equal(JSON.stringify(readSchedulingAcceptCommand.payload).includes('OFFERED'), false);
+  assert.equal(JSON.stringify(readSchedulingAcceptCommand.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readSchedulingAcceptCommand.payload).includes('CATALOG_APPROVED'), false);
+  const schedulingAcceptListStill = await call(env, '/api/app/sacramental-scheduling/offers', {token: buyer.token});
+  assert.equal(schedulingAcceptListStill.response.status, 200);
+  assert.equal(schedulingAcceptListStill.payload.state, 'ready');
+  assert.equal(schedulingAcceptListStill.payload.items[0].offer_id, schedulingOffer.payload.offer_id);
+  assert.equal(schedulingAcceptListStill.payload.items[0].slot_start_at, httpSlotStart);
   assert.equal((await call(env, '/api/app/sacramental-scheduling/offers', {
     method: 'POST',
     token: ownerToken,
@@ -22958,6 +23020,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       offer_id: schedulingOffer.payload.offer_id
     }
   })).response.status, 404);
+  for (const missedAcceptance of ['http-sac-acc-0000003', 'http-sac-acc-0000004']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM sacramental_scheduling_commands WHERE request_id=?'
+    ).bind(missedAcceptance).first(), null);
+  }
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000004', {token: ownerToken})).response.status, 404);
   const vacantTribunalCases = await call(env, '/api/app/tribunal/cases', {token: buyer.token});
   assert.equal(vacantTribunalCases.response.status, 200);
   assert.equal(vacantTribunalCases.payload.state, 'empty');
@@ -22985,6 +23054,26 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(tribunalCase.response.status, 201);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-tri-case-0000001', {token: ownerToken})).response.status, 404);
+  const acceptCommandAfterTribunal = await call(env, '/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001', {token: ownerToken});
+  assert.equal(acceptCommandAfterTribunal.response.status, 200);
+  assert.equal(acceptCommandAfterTribunal.payload.status, 'ACCEPTED');
+  assert.equal(acceptCommandAfterTribunal.payload.request_status, 'CONFIRMED');
+  assert.equal(acceptCommandAfterTribunal.payload.notification_status, 'SENT_QUEUED');
+  assert.equal(acceptCommandAfterTribunal.payload.live_email, false);
+  assert.equal(acceptCommandAfterTribunal.payload.live_email_sent, false);
+  assert.equal(acceptCommandAfterTribunal.payload.catalog_published, false);
+  assert.equal(acceptCommandAfterTribunal.payload.mark_paid, false);
+  assert.equal(acceptCommandAfterTribunal.payload.emergency_dispatch, false);
+  assert.equal(acceptCommandAfterTribunal.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(acceptCommandAfterTribunal.payload).includes('OFFER_SLOT'), false);
+  assert.equal(JSON.stringify(acceptCommandAfterTribunal.payload).includes('OFFERED'), false);
+  assert.equal(JSON.stringify(acceptCommandAfterTribunal.payload).includes('OPEN_CASE'), false);
+  assert.equal(JSON.stringify(acceptCommandAfterTribunal.payload).includes('NULLITY'), false);
+  assert.equal(JSON.stringify(acceptCommandAfterTribunal.payload).includes('Intake received'), false);
+  assert.equal(JSON.stringify(acceptCommandAfterTribunal.payload).includes('CASE-HTTP'), false);
+  assert.equal(JSON.stringify(acceptCommandAfterTribunal.payload).includes(schedulingOffer.payload.offer_id), false);
+  assert.equal(JSON.stringify(acceptCommandAfterTribunal.payload).includes(String(httpSlotStart)), false);
   assert.equal(tribunalCase.payload.status, 'OPEN');
   assert.equal((await call(
     env,

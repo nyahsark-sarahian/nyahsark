@@ -400,6 +400,27 @@ document.getElementById('offer-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('accept-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-scheduling/accept/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('offer-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Acceptance command read. The offer, appointment request, and slot time stay hidden. Notification stays queued. Live email stays off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The acceptance command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

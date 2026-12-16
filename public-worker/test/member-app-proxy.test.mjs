@@ -1304,6 +1304,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(scheduling, /offer-command-read-form/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offer/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/accept/);
+  assert.match(scheduling, /accept-command-read-form/);
   assert.match(scheduling, /Appointment is not implied/);
   assert.match(scheduling, /Eligibility is not implied/);
   assert.match(scheduling, /Live email is off/);
@@ -4807,6 +4808,19 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const schedulingAcceptCommand = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001'),
+    env
+  );
+  assert.equal(schedulingAcceptCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-scheduling/accept/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sac-acc-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/accept/command?request_id=http-sac-acc-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/accept/command'), env)).status, 404);
+  const schedulingOffersAfterAcceptCommand = await proxyPublicRequest(request('/api/app/sacramental-scheduling/offers'), env);
+  assert.equal(schedulingOffersAfterAcceptCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-scheduling/offers');
+  assert.equal(new URL(observed.url).search, '');
   const schedulingOffer = await proxyPublicRequest(
     request('/api/app/sacramental-scheduling/offer?offer_id=sac-slot-offer-000000000001'),
     env

@@ -206,6 +206,13 @@
       </label>
       <button class="button" type="submit">Classify inconsistency</button>
     </form>
+    <form id="classify-command-read-form" class="panel">
+      <label>Classification request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read classification command</button>
+      <p class="form-note">The review, inconsistency, reviewer, and rationale stay hidden. The candidate command stays a candidate.</p>
+    </form>
   </main>
   <script type="module" src="/app/archive-verification/archive-verification.js"></script>
 </body>

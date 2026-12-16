@@ -428,6 +428,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Segment command read | Segment command read | FamilyTies HTTP 1/1 |
 | Verification command read | Verification command read | FamilyTies HTTP 1/1 |
 | Inconsistency command read | Inconsistency command read | FamilyTies HTTP 1/1 |
+| Classification command read | Classification command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

@@ -1382,6 +1382,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /\/api\/app\/assistance-triage\/request/);
   assert.match(triage, /\/api\/app\/assistance-triage\/ministries/);
   assert.match(triage, /ministry-command-read-form/);
+  assert.match(triage, /decision-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/referrals/);
   assert.match(triage, /Aid is not promised/);
   assert.match(triage, /This is not emergency dispatch/);
@@ -5319,6 +5320,17 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?ministry_id=triage-min-ministry-0000000001');
   const triageDecisions = await proxyPublicRequest(request('/api/app/assistance-triage/decisions'), env);
   assert.equal(triageDecisions.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/decisions?request_id=http-triage-dec-0000001'), env)).status, 404);
+  const triageDecisionCommand = await proxyPublicRequest(request('/api/app/assistance-triage/decisions/command?request_id=http-triage-dec-0000001'), env);
+  assert.equal(triageDecisionCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/decisions/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-triage-dec-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/decisions/command?request_id=http-triage-dec-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/decisions/command'), env)).status, 404);
+  const triageDecisionsStill = await proxyPublicRequest(request('/api/app/assistance-triage/decisions'), env);
+  assert.equal(triageDecisionsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/decisions');
+  assert.equal(new URL(observed.url).search, '');
   const triageDecision = await proxyPublicRequest(
     request('/api/app/assistance-triage/decision?decision_id=triage-dec-decision-0000000001'),
     env

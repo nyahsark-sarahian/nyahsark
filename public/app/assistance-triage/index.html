@@ -108,6 +108,13 @@
       </label>
       <button class="button" type="submit">Record decision</button>
     </form>
+    <form id="decision-command-read-form" class="panel">
+      <label>Recorded decision
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded decision</button>
+      <p class="form-note">The decision and rationale stay hidden, including the ministry name. The match is not autonomous. Aid is not promised. Faith is not inferred.</p>
+    </form>
     <section id="decision-list" class="panel" data-state="empty">
       <h2>Decisions</h2>
       <p id="decision-list-copy" data-surface-copy>No triage decisions are listed.</p>

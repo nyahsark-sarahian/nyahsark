@@ -263,6 +263,27 @@ document.getElementById('ministry-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('decision-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/assistance-triage/decisions/command?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('decision-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Decision command read. The decision and rationale stay hidden. The match is not autonomous.'
+        : (payload?.error || 'The decision command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('decision-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

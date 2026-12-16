@@ -24244,6 +24244,81 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(translationIssue.payload.status, 'OPEN');
   assert.equal(translationIssue.payload.project_status, 'BLOCKED');
   assert.equal(translationIssue.payload.machine_approved, false);
+  const storedTranslationIssueCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM translation_commands WHERE request_id=?'
+  ).bind('http-trn-iss-00000001').first();
+  assert.equal(storedTranslationIssueCommand.action, 'FLAG_ISSUE');
+  assert.equal(JSON.parse(storedTranslationIssueCommand.result_json).status, 'OPEN');
+  assert.equal(JSON.parse(storedTranslationIssueCommand.result_json).project_status, 'BLOCKED');
+  assert.equal(JSON.parse(storedTranslationIssueCommand.result_json).issue_type, 'THEOLOGICAL_RISK');
+  assert.equal(JSON.parse(storedTranslationIssueCommand.result_json).risk_level, 'HIGH');
+  assert.equal(JSON.parse(storedTranslationIssueCommand.result_json).machine_approved, false);
+  assert.equal(JSON.parse(storedTranslationIssueCommand.result_json).file_uploaded, undefined);
+  assert.equal(JSON.parse(storedTranslationIssueCommand.result_json).live_storage, undefined);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=missing-trn-iss-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/issues/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/issues?request_id=http-trn-iss-00000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/issue?request_id=http-trn-iss-00000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-trm-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-prj-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readTranslationIssueCommand = await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000001', {token: ownerToken});
+  assert.equal(readTranslationIssueCommand.response.status, 200);
+  assert.equal(readTranslationIssueCommand.payload.found, true);
+  assert.equal(readTranslationIssueCommand.payload.status, 'OPEN');
+  assert.equal(readTranslationIssueCommand.payload.project_status, 'BLOCKED');
+  assert.equal(readTranslationIssueCommand.payload.issue_type, 'THEOLOGICAL_RISK');
+  assert.equal(readTranslationIssueCommand.payload.risk_level, 'HIGH');
+  assert.equal(readTranslationIssueCommand.payload.machine_approved, false);
+  assert.equal(readTranslationIssueCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readTranslationIssueCommand.payload.public, false);
+  assert.equal(readTranslationIssueCommand.payload.file_uploaded, false);
+  assert.equal(readTranslationIssueCommand.payload.live_storage, false);
+  assert.equal(readTranslationIssueCommand.payload.autonomous_theology, false);
+  assert.equal(readTranslationIssueCommand.payload.teaching_authority, false);
+  assert.equal(readTranslationIssueCommand.payload.can_publish, false);
+  assert.equal(readTranslationIssueCommand.payload.canonical_outcome, false);
+  assert.equal(readTranslationIssueCommand.payload.internal_notes_exposed, false);
+  assert.equal(readTranslationIssueCommand.payload.kyc_live, false);
+  assert.equal(readTranslationIssueCommand.payload.payments_enabled, false);
+  assert.equal(readTranslationIssueCommand.payload.emergency_dispatch, false);
+  assert.equal(readTranslationIssueCommand.payload.identity_verified, false);
+  assert.equal(readTranslationIssueCommand.payload.live_email, false);
+  assert.equal(readTranslationIssueCommand.payload.live_email_sent, false);
+  assert.equal(readTranslationIssueCommand.payload.faith_inferred, false);
+  assert.equal(readTranslationIssueCommand.payload.photo_attached, false);
+  assert.equal(readTranslationIssueCommand.payload.payment_executed, false);
+  assert.equal(readTranslationIssueCommand.payload.catalog_published, false);
+  assert.equal(readTranslationIssueCommand.payload.mark_paid, false);
+  assert.equal(readTranslationIssueCommand.payload.theology_decided, false);
+  assert.equal(readTranslationIssueCommand.payload.issue_id, undefined);
+  assert.equal(readTranslationIssueCommand.payload.project_id, undefined);
+  assert.equal(readTranslationIssueCommand.payload.segment_id, undefined);
+  assert.equal(readTranslationIssueCommand.payload.summary, undefined);
+  assert.equal(readTranslationIssueCommand.payload.content_hash, undefined);
+  assert.equal(readTranslationIssueCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readTranslationIssueCommand.payload).includes(translationIssue.payload.issue_id), false);
+  assert.equal(JSON.stringify(readTranslationIssueCommand.payload).includes(translationProject.payload.project_id), false);
+  assert.equal(JSON.stringify(readTranslationIssueCommand.payload).includes(translationProject.payload.segments[0].segment_id), false);
+  assert.equal(JSON.stringify(readTranslationIssueCommand.payload).includes('Christological'), false);
+  assert.equal(JSON.stringify(readTranslationIssueCommand.payload).includes('COMPARE_TERM'), false);
+  assert.equal(JSON.stringify(readTranslationIssueCommand.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(readTranslationIssueCommand.payload).includes('RESOLVED'), false);
+  assert.equal(JSON.stringify(readTranslationIssueCommand.payload).includes('CATALOG_APPROVED'), false);
+  const translationIssueListCommandStill = await call(env, '/api/app/translation/issues', {token: buyer.token});
+  assert.equal(translationIssueListCommandStill.response.status, 200);
+  assert.equal(translationIssueListCommandStill.payload.state, 'ready');
+  assert.equal(translationIssueListCommandStill.payload.machine_approved, false);
+  assert.equal('summary' in translationIssueListCommandStill.payload.items[0], false);
+  assert.equal(translationIssueListCommandStill.payload.items[0].issue_id, translationIssue.payload.issue_id);
+  assert.equal(translationIssueListCommandStill.payload.items[0].issue_type, 'THEOLOGICAL_RISK');
   const translationIssueDetail = await call(
     env,
     `/api/app/translation/issue?issue_id=${translationIssue.payload.issue_id}`,
@@ -24283,6 +24358,25 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(resolvedTranslationIssue.response.status, 201);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-res-00000001', {token: ownerToken})).response.status, 404);
+  const issueCommandAfterResolve = await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000001', {token: ownerToken});
+  assert.equal(issueCommandAfterResolve.response.status, 200);
+  assert.equal(issueCommandAfterResolve.payload.status, 'OPEN');
+  assert.equal(issueCommandAfterResolve.payload.project_status, 'BLOCKED');
+  assert.equal(issueCommandAfterResolve.payload.issue_type, 'THEOLOGICAL_RISK');
+  assert.equal(issueCommandAfterResolve.payload.machine_approved, false);
+  assert.equal(issueCommandAfterResolve.payload.file_uploaded, false);
+  assert.equal(issueCommandAfterResolve.payload.live_storage, false);
+  assert.equal(issueCommandAfterResolve.payload.catalog_published, false);
+  assert.equal(issueCommandAfterResolve.payload.mark_paid, false);
+  assert.equal(issueCommandAfterResolve.payload.emergency_dispatch, false);
+  assert.equal(issueCommandAfterResolve.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(issueCommandAfterResolve.payload).includes('RESOLVE_ISSUE'), false);
+  assert.equal(JSON.stringify(issueCommandAfterResolve.payload).includes('RESOLVED'), false);
+  assert.equal(JSON.stringify(issueCommandAfterResolve.payload).includes('COMPARE_TERM'), false);
+  assert.equal(JSON.stringify(issueCommandAfterResolve.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(issueCommandAfterResolve.payload).includes('Christological'), false);
+  assert.equal(JSON.stringify(issueCommandAfterResolve.payload).includes(translationIssue.payload.issue_id), false);
   assert.equal(resolvedTranslationIssue.payload.status, 'RESOLVED');
   assert.equal(resolvedTranslationIssue.payload.machine_approved, false);
   const resolvedTranslationIssueDetail = await call(
@@ -24343,6 +24437,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       risk_level: 'HIGH'
     }
   })).response.status, 404);
+  for (const missedTranslationIssue of ['http-trn-iss-00000002', 'http-trn-iss-00000003', 'http-trn-iss-00000004']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM translation_commands WHERE request_id=?'
+    ).bind(missedTranslationIssue).first(), null);
+  }
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/issues/command?request_id=http-trn-iss-00000004', {token: ownerToken})).response.status, 404);
   const vacantHealthProjects = await call(env, '/api/app/healthcare-ethics/projects', {token: buyer.token});
   assert.equal(vacantHealthProjects.response.status, 200);
   assert.equal(vacantHealthProjects.payload.state, 'empty');

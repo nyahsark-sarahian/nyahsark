@@ -178,6 +178,14 @@
       </label>
       <button class="button" type="submit">Flag issue</button>
     </form>
+    <form id="issue-command-read-form" class="panel">
+      <h2>Read an issue command</h2>
+      <p>Owner only. Reads a sandbox translation issue that was already recorded. A term stays off this read. The issue list stays a list. The issue, project, segment, and summary stay hidden. This open issue is not a terminology approval and it is not a resolution. The project stays blocked. Machine output is never approved. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read issue command</button>
+    </form>
     <form id="resolve-form" class="panel" hidden>
       <h2>Resolve an issue</h2>
       <p>Owner-only. Machine draft cannot be approved.</p>

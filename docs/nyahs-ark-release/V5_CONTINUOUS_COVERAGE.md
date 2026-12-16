@@ -341,6 +341,7 @@
 | Translation source command read | Translation source command read | LOCAL_TESTED |
 | Translation project command read | Translation project command read | LOCAL_TESTED |
 | Translation term command read | Translation term command read | LOCAL_TESTED |
+| Translation issue command read | Translation issue command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

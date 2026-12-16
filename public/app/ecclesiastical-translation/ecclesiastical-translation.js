@@ -320,6 +320,27 @@ document.getElementById('term-form')?.addEventListener('submit', async (event) =
   }
 });
 
+document.getElementById('issue-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/translation/issues/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('issue-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Issue command read. The issue, project, segment, and summary stay hidden. Machine output was not approved. Faith was not inferred.'
+        : (payload?.error || 'The issue command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('issue-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

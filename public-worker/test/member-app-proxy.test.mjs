@@ -1337,6 +1337,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(translation, /\/api\/app\/translation\/terms/);
   assert.match(translation, /term-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/issues/);
+  assert.match(translation, /issue-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/resolve/);
   assert.match(translation, /Machine output is never approved/);
   assert.match(translation, /This is not autonomous theology/);
@@ -5030,6 +5031,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?terminology_entry_id=trn-trm-term-0000000000001');
   const translationIssues = await proxyPublicRequest(request('/api/app/translation/issues'), env);
   assert.equal(translationIssues.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/issues?request_id=http-trn-iss-00000001'), env)).status, 404);
+  const translationIssueCommand = await proxyPublicRequest(
+    request('/api/app/translation/issues/command?request_id=http-trn-iss-00000001'),
+    env
+  );
+  assert.equal(translationIssueCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/issues/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-trn-iss-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/issues/command?request_id=http-trn-iss-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/issues/command'), env)).status, 404);
+  const translationIssuesStill = await proxyPublicRequest(request('/api/app/translation/issues'), env);
+  assert.equal(translationIssuesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/issues');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/translation/issues?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

@@ -118,6 +118,13 @@
       </label>
       <button class="button" type="submit">Record review</button>
     </form>
+    <form id="review-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded review</button>
+      <p class="form-note">The review, project, and rationale stay hidden. Ranking stays off. Faith is not inferred.</p>
+    </form>
     <section id="review-list" class="panel" data-state="empty">
       <h2>Reviews</h2>
       <p id="review-list-copy" data-surface-copy>No reviews are listed. Unresolved objection blocks publication.</p>

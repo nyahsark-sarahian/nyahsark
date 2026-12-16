@@ -1430,6 +1430,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ecumenical, /Ranking is not allowed/);
   assert.match(ecumenical, /project-command-read-form/);
   assert.match(ecumenical, /source-command-read-form/);
+  assert.match(ecumenical, /review-command-read-form/);
   assert.match(ecumenical, /This is not autonomous theology/);
   assert.match(ecumenical, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(ecumenical, /data-app-state="empty"/);
@@ -5630,6 +5631,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?source_id=ecu-src-source-000000000001');
   const ecumenicalReviews = await proxyPublicRequest(request('/api/app/ecumenical-research/reviews'), env);
   assert.equal(ecumenicalReviews.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/reviews');
+  assert.equal(new URL(observed.url).search, '');
+  const ecumenicalReviewCommand = await proxyPublicRequest(request('/api/app/ecumenical-research/reviews/command?request_id=http-ecu-rev-000000001'), env);
+  assert.equal(ecumenicalReviewCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/reviews/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ecu-rev-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/reviews/command?request_id=http-ecu-rev-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/reviews/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/reviews?request_id=http-ecu-rev-000000001'), env)).status, 404);
+  const ecumenicalReviewsStill = await proxyPublicRequest(request('/api/app/ecumenical-research/reviews'), env);
+  assert.equal(ecumenicalReviewsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/reviews');
+  assert.equal(new URL(observed.url).search, '');
   const ecumenicalReview = await proxyPublicRequest(
     request('/api/app/ecumenical-research/review?review_id=ecu-rev-review-000000000001'),
     env

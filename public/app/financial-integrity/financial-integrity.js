@@ -282,6 +282,27 @@ document.getElementById('batch-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('report-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/financial-integrity/reports/command?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('report-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Report command read. The report, checksum, and amounts stay hidden. Money was not moved.'
+        : (payload?.error || 'The report command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('report-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

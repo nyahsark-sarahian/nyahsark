@@ -1409,6 +1409,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(finance, /\/api\/app\/financial-integrity\/funds/);
   assert.match(finance, /fund-command-read-form/);
   assert.match(finance, /batch-command-read-form/);
+  assert.match(finance, /report-command-read-form/);
   assert.match(finance, /fund-activity-form/);
   assert.match(finance, /\/api\/app\/financial-integrity\/fund\/activity/);
   assert.match(finance, /\/api\/app\/financial-integrity\/batches/);
@@ -5521,6 +5522,17 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?batch_id=fin-bat-batch-000000000001');
   const financeReports = await proxyPublicRequest(request('/api/app/financial-integrity/reports'), env);
   assert.equal(financeReports.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/reports?request_id=http-fin-rpt-000000001'), env)).status, 404);
+  const financeReportCommand = await proxyPublicRequest(request('/api/app/financial-integrity/reports/command?request_id=http-fin-rpt-000000001'), env);
+  assert.equal(financeReportCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/reports/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fin-rpt-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/reports/command?request_id=http-fin-rpt-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/reports/command'), env)).status, 404);
+  const financeReportsStill = await proxyPublicRequest(request('/api/app/financial-integrity/reports'), env);
+  assert.equal(financeReportsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/reports');
+  assert.equal(new URL(observed.url).search, '');
   const financeReport = await proxyPublicRequest(
     request('/api/app/financial-integrity/report?report_id=fin-rpt-report-00000000001'),
     env

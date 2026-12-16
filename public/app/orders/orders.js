@@ -1444,6 +1444,27 @@ document.getElementById('engraving-profile-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('engraving-profile-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/engraving?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('engraving-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Engraving limit read. The label stays hidden and no order was placed.'
+        : (result?.error || 'The engraving limit could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadApparelList() {
   const panel = document.getElementById('apparel-list');
   if (!panel) return;

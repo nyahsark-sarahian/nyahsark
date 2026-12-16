@@ -166,6 +166,7 @@
 | Catholic publication target read | Catholic publication target read | LOCAL_TESTED |
 | Catholic cart retention read | Catholic cart retention read | LOCAL_TESTED |
 | Catholic apparel size read | Catholic apparel size read | LOCAL_TESTED |
+| Catholic engraving limit read | Catholic engraving limit read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

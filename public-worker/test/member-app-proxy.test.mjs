@@ -519,6 +519,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /target-form/);
   assert.match(orders, /target-read-form/);
   assert.match(orders, /apparel-option-read-form/);
+  assert.match(orders, /engraving-profile-read-form/);
   assert.match(orders, /boundary-market-read-form/);
   assert.match(orders, /\/api\/app\/orders\/boundaries\/publication-target/);
   assert.match(orders, /Catholic target recorded/);
@@ -5401,6 +5402,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   const engravingList = await proxyPublicRequest(request('/api/app/orders/engraving', {headers}), env);
   assert.equal(engravingList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/engraving?foo=1', {headers}), env)).status, 404);
+  const engravingCommandRead = await proxyPublicRequest(request('/api/app/orders/engraving?request_id=http-engrave-0001', {headers}), env);
+  assert.equal(engravingCommandRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/engraving');
+  assert.equal(new URL(observed.url).search, '?request_id=http-engrave-0001');
   const engravingProfile = await proxyPublicRequest(
     request('/api/app/orders/engraving/profile?profile_code=rosary-cross', {headers}),
     env

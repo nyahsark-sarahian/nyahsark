@@ -6907,6 +6907,35 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(removed.payload.idempotent, false);
   assert.equal(JSON.stringify(removed.payload).includes('price'), false);
   assert.equal(JSON.stringify(removed.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove?request_id=http-fam-tv-remove-01', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove?request_id=http-fam-tv-remove-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove?request_id=http-fam-tv-close-001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove?request_id=http-fam-tv-remove-01&live_sfu_bound=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove?request_id=http-fam-tv-remove-01&photo=1', {token: ownerToken})).response.status, 400);
+  const readRemove = await call(env, '/api/app/family/tv/rooms/remove?request_id=http-fam-tv-remove-01', {token: ownerToken});
+  assert.equal(readRemove.response.status, 200);
+  assert.equal(readRemove.payload.found, true);
+  assert.equal(readRemove.payload.status, 'REMOVED');
+  assert.equal(readRemove.payload.media_revoked, true);
+  assert.equal(readRemove.payload.joins_accepted, false);
+  assert.equal(readRemove.payload.live_sfu_bound, false);
+  assert.equal(readRemove.payload.photo_attached, false);
+  assert.equal(readRemove.payload.live_email_sent, false);
+  assert.equal(readRemove.payload.payment_executed, false);
+  assert.equal(readRemove.payload.faith_inferred, false);
+  assert.equal(readRemove.payload.catalog_published, false);
+  assert.equal(readRemove.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readRemove.payload).includes(openedRoom.payload.room_id), false);
+  assert.equal(JSON.stringify(readRemove.payload).includes(removed.payload.family_id), false);
+  assert.equal(JSON.stringify(readRemove.payload).includes(removed.payload.membership_id), false);
+  assert.equal(JSON.stringify(readRemove.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readRemove.payload).includes('room_id'), false);
+  assert.equal(JSON.stringify(readRemove.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readRemove.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readRemove.payload).includes('content_hash'), false);
+  const stillClosed = await call(env, '/api/app/family/tv/rooms/close?request_id=http-fam-tv-close-001', {token: ownerToken});
+  assert.equal(stillClosed.payload.status, 'CLOSED');
   assert.equal((await call(env, '/api/app/family/tv/rooms/remove', {
     method: 'POST',
     token: contributor.token,

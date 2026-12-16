@@ -149,6 +149,14 @@
       </label>
       <button class="button" type="submit">Remove household</button>
     </form>
+    <form id="family-tv-remove-read-form" class="panel">
+      <h2>Read a household removal</h2>
+      <p>Owner only. Reads a sandbox removal that was already recorded. The room, household, and membership stay hidden. The seat stays cleared, no email is sent, and live video stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read household removal</button>
+    </form>
     <form id="family-tv-snapshot-form" class="panel">
       <h2>Read a TV room</h2>
       <p>Host or owner. Shows the room and its households. No email is sent and live video stays off.</p>

@@ -1276,6 +1276,27 @@ document.getElementById('family-tv-remove-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('family-tv-remove-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms/remove?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Household removal read. The room and household stay hidden. The seat stays cleared, no email was sent, and live video stays off.'
+        : (payload?.error || 'The household could not be removed.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-snapshot-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

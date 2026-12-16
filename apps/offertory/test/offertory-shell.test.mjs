@@ -3938,6 +3938,54 @@ test('Offertory post reload refuses a dropped subscription', async () => {
   assert.match(done.error, /charged or emailed/i);
 });
 
+test('Offertory post unsubscribe refuses a different post', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async unsubscribePost() {
+        return {post_id: 'post-other', subscribed: false, post_type: 'ANNOUNCEMENT', live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', subscribed: false, post_type: 'ANNOUNCEMENT', live_email: false, charged: false};
+      }
+    }
+  });
+  const saved = shell.unsubscribePost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory post unsubscribe reload refuses a different post', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async unsubscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: false, post_type: 'ANNOUNCEMENT', live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-other', subscribed: false, post_type: 'ANNOUNCEMENT', live_email: false, charged: false};
+      }
+    }
+  });
+  const saved = shell.unsubscribePost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory post unsubscribe refuses a subscription that stayed on', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

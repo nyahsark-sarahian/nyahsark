@@ -955,9 +955,15 @@ export function createOffertoryShell({client, session} = {}) {
         if (cleared.post_type && cleared.post_type !== 'EVENT' && cleared.post_type !== 'ANNOUNCEMENT') {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (cleared.post_id && cleared.post_id !== value) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedPost = rejectCharged(await client.getPost(value));
         if (selectedPost.subscribed === true) throw new Error('Offertory app refused a charged or emailed response');
         if (selectedPost.post_type && selectedPost.post_type !== 'EVENT' && selectedPost.post_type !== 'ANNOUNCEMENT') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (selectedPost?.post_id && selectedPost.post_id !== value) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'post';

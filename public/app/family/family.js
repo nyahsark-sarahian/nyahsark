@@ -1606,6 +1606,27 @@ document.getElementById('family-tv-pairing-revoke-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('family-tv-pairing-revoke-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/pairing/revoke?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Revocation read. The family, device, and grant stay hidden. No email was sent and live video stays off.'
+        : (payload?.error || 'TV pairing revocation could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-pairing-status-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

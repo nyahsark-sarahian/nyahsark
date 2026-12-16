@@ -712,6 +712,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-pairing-approve-form/);
   assert.match(family, /family-tv-pairing-approve-read-form/);
   assert.match(family, /family-tv-pairing-revoke-form/);
+  assert.match(family, /family-tv-pairing-revoke-read-form/);
   assert.match(family, /family-tv-pairing-status-form/);
   assert.match(family, /family-tv-media-grant-form/);
   assert.match(family, /family-tv-media-audio-form/);
@@ -2000,6 +2001,12 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const revokeRead = await proxyPublicRequest(request('/api/app/family/tv/pairing/revoke?request_id=http-fam-tv-revk-0001'), env);
+  assert.equal(revokeRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/pairing/revoke');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fam-tv-revk-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing/revoke?request_id=http-fam-tv-revk-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing/revoke'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing/status?challenge_id=fttvchal-000000000000000000000001'), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing/status?challenge_id=fttvchal-000000000000000000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing/status'), env)).status, 404);

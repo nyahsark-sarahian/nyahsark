@@ -7328,6 +7328,37 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(revoked.payload).includes('display_code'), false);
   assert.equal(JSON.stringify(revoked.payload).includes('content_hash'), false);
   assert.equal(JSON.stringify(revoked.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/revoke?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/revoke?request_id=http-fam-tv-revk-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/revoke?request_id=http-fam-tv-revk-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/revoke?request_id=http-fam-tv-appr-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/revoke?request_id=http-fam-tv-pair-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/approve?request_id=http-fam-tv-revk-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/revoke?request_id=http-fam-tv-revk-0001&live_sfu_bound=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/revoke?request_id=http-fam-tv-revk-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/revoke?request_id=http-fam-tv-revk-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readRevoke = await call(env, '/api/app/family/tv/pairing/revoke?request_id=http-fam-tv-revk-0001', {token: ownerToken});
+  assert.equal(readRevoke.response.status, 200);
+  assert.equal(readRevoke.payload.found, true);
+  assert.equal(readRevoke.payload.status, 'REVOKED');
+  assert.equal(readRevoke.payload.unrestricted_admin, false);
+  assert.equal(readRevoke.payload.live_sfu_bound, false);
+  assert.equal(readRevoke.payload.photo_attached, false);
+  assert.equal(readRevoke.payload.live_email_sent, false);
+  assert.equal(readRevoke.payload.payment_executed, false);
+  assert.equal(readRevoke.payload.faith_inferred, false);
+  assert.equal(readRevoke.payload.catalog_published, false);
+  assert.equal(readRevoke.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readRevoke.payload).includes('482913'), false);
+  assert.equal(JSON.stringify(readRevoke.payload).includes(startedSpace.payload.family_id), false);
+  assert.equal(JSON.stringify(readRevoke.payload).includes(revoked.payload.device_id), false);
+  assert.equal(JSON.stringify(readRevoke.payload).includes(revoked.payload.grant_id), false);
+  assert.equal(JSON.stringify(readRevoke.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readRevoke.payload).includes('device_id'), false);
+  assert.equal(JSON.stringify(readRevoke.payload).includes('grant_id'), false);
+  assert.equal(JSON.stringify(readRevoke.payload).includes('content_hash'), false);
+  const approvalStillRecorded = await call(env, '/api/app/family/tv/pairing/approve?request_id=http-fam-tv-appr-0001', {token: ownerToken});
+  assert.equal(approvalStillRecorded.payload.status, 'APPROVED');
   const revokeReplay = await call(env, '/api/app/family/tv/pairing/revoke', {
     method: 'POST',
     token: contributor.token,

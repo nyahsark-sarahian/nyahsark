@@ -276,6 +276,14 @@
       </label>
       <button class="button" type="submit">Revoke grant</button>
     </form>
+    <form id="family-tv-pairing-revoke-read-form" class="panel">
+      <h2>Read a pairing revocation</h2>
+      <p>Owner only. Reads a sandbox revocation that was already saved. The family, device, and grant stay hidden. No email is sent and live video stays off. The challenge lookup below stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read revocation</button>
+    </form>
     <form id="family-tv-pairing-status-form" class="panel">
       <h2>Read a TV pairing challenge</h2>
       <p>Household member only. Shows whether that challenge is open, consumed, or expired. The pairing code stays off this page. No email is sent and live video stays off.</p>

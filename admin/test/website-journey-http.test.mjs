@@ -10057,6 +10057,48 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(profileDetail.response.status, 200);
   assert.equal(profileDetail.payload.state, 'ready');
   assert.equal(profileDetail.payload.participant.display_name, 'HTTP maker');
+  assert.equal((await call(env, '/api/app/artisan/profile?request_id=http-artisan-profile-01', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/profile?request_id=http-artisan-profile-01&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/profile?request_id=http-artisan-profile-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/profile?request_id=http-artisan-profile-bad1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/profile?request_id=http-artisan-profile-01&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/profile?request_id=http-artisan-profile-01&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/profile?request_id=http-artisan-profile-01&photo=1', {token: ownerToken})).response.status, 400);
+  const readProfile = await call(env, '/api/app/artisan/profile?request_id=http-artisan-profile-01', {token: ownerToken});
+  assert.equal(readProfile.response.status, 200);
+  assert.equal(readProfile.payload.found, true);
+  assert.equal(readProfile.payload.privacy_level, 'PRIVATE');
+  assert.equal(readProfile.payload.communication_preference, 'email');
+  assert.equal(readProfile.payload.preferred_language, 'en');
+  assert.equal(readProfile.payload.content_version, 1);
+  assert.equal(readProfile.payload.identity_verification_enabled, false);
+  assert.equal(readProfile.payload.faith_inferred, false);
+  assert.equal(readProfile.payload.photo_attached, false);
+  assert.equal(readProfile.payload.live_email_sent, false);
+  assert.equal(readProfile.payload.payment_executed, false);
+  assert.equal(readProfile.payload.catalog_published, false);
+  assert.equal(readProfile.payload.theology_decided, false);
+  assert.equal('participant_id' in readProfile.payload, false);
+  assert.equal('display_name' in readProfile.payload, false);
+  assert.equal('content_hash' in readProfile.payload, false);
+  assert.equal('account_subject' in readProfile.payload, false);
+  assert.equal(JSON.stringify(readProfile.payload).includes(createdProfile.payload.participant_id), false);
+  assert.equal(JSON.stringify(readProfile.payload).includes('HTTP maker'), false);
+  assert.equal((await call(env, '/api/app/artisan/profile?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-profile-query',
+      display_name: 'HTTP maker',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/profile?request_id=http-artisan-profile-query', {token: ownerToken})).response.status, 404);
+  const profileStill = await call(env, '/api/app/artisan/profile', {token: maker.token});
+  assert.equal(profileStill.response.status, 200);
+  assert.equal(profileStill.payload.state, 'ready');
+  assert.equal(profileStill.payload.participant.display_name, 'HTTP maker');
   const replayedProfile = await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,

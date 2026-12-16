@@ -1997,6 +1997,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/help',
   '/api/app/artisan/schedule',
   '/api/app/artisan/schedules/change',
+  '/api/app/artisan/profile',
   '/api/app/artisan/assessment',
   '/api/app/artisan/ability',
   '/api/app/artisan/instruction',
@@ -12710,10 +12711,66 @@ async function dispatchMember(request, env, url) {
     return publicJson(await getMemberArtisanScheduleChange(env.DB, principal, url.searchParams.get('change_id')));
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/profile') {
+    if (url.searchParams.has('request_id')) {
+      const requestId = url.searchParams.get('request_id');
+      const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+      if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+      const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+      for (const key of url.searchParams.keys()) {
+        if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+        if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+      }
+      if (
+        url.searchParams.get('payment_executed') === 'true'
+        || url.searchParams.get('live_email_sent') === 'true'
+        || url.searchParams.get('faith_inferred') === 'true'
+      ) {
+        throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+      }
+      if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+      const prior = await env.DB.prepare(
+        `SELECT expected_content_version, expected_content_hash, result_json
+         FROM artisan_participant_commands WHERE request_id=?`
+      ).bind(requestId).first();
+      let saved = null;
+      try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+      const communication = new Set(['email', 'phone', 'assisted']);
+      if (
+        !saved
+        || typeof saved !== 'object'
+        || prior.expected_content_version != null
+        || prior.expected_content_hash != null
+        || saved.privacy_level !== 'PRIVATE'
+        || saved.content_version !== 1
+        || !communication.has(saved.communication_preference)
+        || typeof saved.preferred_language !== 'string'
+        || !/^[a-z]{2}(?:-[A-Za-z0-9]{2,8}){0,3}$/.test(saved.preferred_language)
+        || typeof saved.display_name !== 'string'
+        || saved.display_name.length < 1
+      ) {
+        throw new HttpError(404, 'Artisan profile not found');
+      }
+      return publicJson({
+        found: true,
+        privacy_level: 'PRIVATE',
+        communication_preference: saved.communication_preference,
+        preferred_language: saved.preferred_language,
+        content_version: 1,
+        identity_verification_enabled: false,
+        faith_inferred: false,
+        photo_attached: false,
+        live_email_sent: false,
+        payment_executed: false,
+        catalog_published: false,
+        theology_decided: false
+      }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanProfile(env.DB, principal));
   }
   if (request.method === 'POST' && url.pathname === '/api/app/artisan/profile') {
+    if (url.search) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
     const result = await createMemberArtisanProfile(env.DB, principal, {

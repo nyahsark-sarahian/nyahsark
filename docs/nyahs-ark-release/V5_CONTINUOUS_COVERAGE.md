@@ -241,6 +241,7 @@
 | Family household memory command read | Family household memory command read | LOCAL_TESTED |
 | Family RSVP command read | Family RSVP command read | LOCAL_TESTED |
 | Family relationship command read | Family relationship command read | LOCAL_TESTED |
+| Artisan profile command read | Artisan profile command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

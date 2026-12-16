@@ -2068,6 +2068,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     || url.pathname === '/api/app/rosary/prayer-sessions') {
     return [...params].length === 0 ? '' : null;
   }
+  if (url.pathname === '/api/app/artisan/profile') {
+    if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
   if (url.pathname === '/api/app/artisan/assignments' && method === 'POST') {
     return [...params].length === 0 ? '' : null;
   }

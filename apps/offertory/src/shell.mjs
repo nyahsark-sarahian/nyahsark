@@ -1838,7 +1838,8 @@ export function createOffertoryShell({client, session} = {}) {
           amountCents: paused.amount_cents,
           weekday: paused.weekday,
           monthDay: paused.month_day,
-          effectiveFrom: paused.effective_from
+          effectiveFrom: paused.effective_from,
+          lastPaymentStatus: paused.last_payment_status
         });
       });
     },

@@ -29373,6 +29373,95 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(instituteCommandAfterRecord.response.status, 200);
   assert.equal(instituteCommandAfterRecord.payload.action, 'REGISTER_INSTITUTE');
   assert.equal(instituteCommandAfterRecord.payload.status, 'ACTIVE');
+  const publicRecordStored = await env.DB.prepare(
+    'SELECT action, result_json FROM religious_institute_knowledge_commands WHERE request_id=?'
+  ).bind('http-rik-rec-000000001').first();
+  const publicRecordPrior = JSON.parse(publicRecordStored.result_json);
+  assert.equal(publicRecordStored.action, 'CREATE_RECORD');
+  assert.equal(publicRecordPrior.status, 'APPROVED_PUBLIC');
+  assert.equal(publicRecordPrior.access_class, 'PUBLIC');
+  assert.equal(publicRecordPrior.version, 1);
+  assert.equal(publicRecordPrior.faith_scope, 'CATHOLIC');
+  assert.equal(publicRecordPrior.file_uploaded, undefined);
+  assert.equal(publicRecordPrior.public, undefined);
+  assert.equal(publicRecordPrior.autonomous, undefined);
+  assert.equal(publicRecordPrior.money_moved, undefined);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records?request_id=http-rik-rec-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/record?request_id=http-rik-rec-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-col-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-ins-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readPublicRecordCommand = await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001', {token: ownerToken});
+  assert.equal(readPublicRecordCommand.response.status, 200);
+  assert.equal(readPublicRecordCommand.payload.found, true);
+  assert.equal(readPublicRecordCommand.payload.action, 'CREATE_RECORD');
+  assert.equal(readPublicRecordCommand.payload.status, 'APPROVED_PUBLIC');
+  assert.equal(readPublicRecordCommand.payload.access_class, 'PUBLIC');
+  assert.equal(readPublicRecordCommand.payload.version, 1);
+  assert.equal(readPublicRecordCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readPublicRecordCommand.payload.autonomous, false);
+  assert.equal(readPublicRecordCommand.payload.autonomous_theology, false);
+  assert.equal(readPublicRecordCommand.payload.teaching_authority, false);
+  assert.equal(readPublicRecordCommand.payload.canonical_outcome, false);
+  assert.equal(readPublicRecordCommand.payload.live_email, false);
+  assert.equal(readPublicRecordCommand.payload.live_email_sent, false);
+  assert.equal(readPublicRecordCommand.payload.internal_notes_exposed, false);
+  assert.equal(readPublicRecordCommand.payload.public, false);
+  assert.equal(readPublicRecordCommand.payload.faith_inferred, false);
+  assert.equal(readPublicRecordCommand.payload.photo_attached, false);
+  assert.equal(readPublicRecordCommand.payload.payment_executed, false);
+  assert.equal(readPublicRecordCommand.payload.catalog_published, false);
+  assert.equal(readPublicRecordCommand.payload.theology_decided, false);
+  assert.equal(readPublicRecordCommand.payload.mark_paid, false);
+  assert.equal(readPublicRecordCommand.payload.emergency_dispatch, false);
+  assert.equal(readPublicRecordCommand.payload.identity_verified, false);
+  assert.equal(readPublicRecordCommand.payload.kyc_live, false);
+  assert.equal(readPublicRecordCommand.payload.payments_enabled, false);
+  assert.equal(readPublicRecordCommand.payload.file_uploaded, false);
+  assert.equal(readPublicRecordCommand.payload.live_storage, false);
+  assert.equal(readPublicRecordCommand.payload.money_moved, false);
+  assert.equal(readPublicRecordCommand.payload.can_publish, false);
+  assert.equal(readPublicRecordCommand.payload.record_id, undefined);
+  assert.equal(readPublicRecordCommand.payload.collection_id, undefined);
+  assert.equal(readPublicRecordCommand.payload.institute_id, undefined);
+  assert.equal(readPublicRecordCommand.payload.title, undefined);
+  assert.equal(readPublicRecordCommand.payload.public_identifier, undefined);
+  assert.equal(readPublicRecordCommand.payload.provenance_summary, undefined);
+  assert.equal(readPublicRecordCommand.payload.content_hash, undefined);
+  assert.equal(readPublicRecordCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes(publicRecord.payload.record_id), false);
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes(collection.payload.collection_id), false);
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes(institute.payload.institute_id), false);
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes('Founding'), false);
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes('founding-charter'), false);
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes('citation'), false);
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes('ACTIVE'), false);
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes('RESTRICTED'), false);
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes('CREATE_COLLECTION'), false);
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes('REGISTER_INSTITUTE'), false);
+  assert.equal(JSON.stringify(readPublicRecordCommand.payload).includes('CATALOG_APPROVED'), false);
+  const publicRecordListCommand = await call(env, '/api/app/institute-knowledge/records', {token: buyer.token});
+  assert.equal(publicRecordListCommand.response.status, 200);
+  assert.equal('provenance_summary' in publicRecordListCommand.payload.items[0], false);
+  assert.equal(publicRecordListCommand.payload.items[0].status, 'APPROVED_PUBLIC');
+  assert.equal(publicRecordListCommand.payload.items[0].access_class, 'PUBLIC');
+  assert.equal(publicRecordListCommand.payload.items[0].title, 'Founding charter excerpt');
+  assert.equal(publicRecordListCommand.payload.items[0].public_identifier, 'founding-charter-http');
+  assert.equal(publicRecordListCommand.payload.items[0].record_id, publicRecord.payload.record_id);
+  const collectionCommandStillActive = await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001', {token: ownerToken});
+  assert.equal(collectionCommandStillActive.response.status, 200);
+  assert.equal(collectionCommandStillActive.payload.action, 'CREATE_COLLECTION');
+  assert.equal(collectionCommandStillActive.payload.status, 'ACTIVE');
+  assert.equal(collectionCommandStillActive.payload.access_class, 'MEMBER');
   const publicRecordDetail = await call(
     env,
     `/api/app/institute-knowledge/record?record_id=${publicRecord.payload.record_id}`,
@@ -29397,6 +29486,39 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     `/api/app/institute-knowledge/record?record_id=${restrictedRecord.payload.record_id}`,
     {token: buyer.token}
   )).response.status, 404);
+  const restrictedRecordStored = await env.DB.prepare(
+    'SELECT action, result_json FROM religious_institute_knowledge_commands WHERE request_id=?'
+  ).bind('http-rik-rec-000000003').first();
+  const restrictedRecordPrior = JSON.parse(restrictedRecordStored.result_json);
+  assert.equal(restrictedRecordStored.action, 'CREATE_RECORD');
+  assert.equal(restrictedRecordPrior.status, 'RESTRICTED');
+  assert.equal(restrictedRecordPrior.access_class, 'RESTRICTED');
+  assert.equal((await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000003', {token: ownerToken})).response.status, 404);
+  const publicRecordCommandAfterRestricted = await call(env, '/api/app/institute-knowledge/records/command?request_id=http-rik-rec-000000001', {token: ownerToken});
+  assert.equal(publicRecordCommandAfterRestricted.response.status, 200);
+  assert.equal(publicRecordCommandAfterRestricted.payload.action, 'CREATE_RECORD');
+  assert.equal(publicRecordCommandAfterRestricted.payload.status, 'APPROVED_PUBLIC');
+  assert.equal(publicRecordCommandAfterRestricted.payload.access_class, 'PUBLIC');
+  assert.equal(publicRecordCommandAfterRestricted.payload.version, 1);
+  assert.equal(JSON.stringify(publicRecordCommandAfterRestricted.payload).includes('RESTRICTED'), false);
+  assert.equal(JSON.stringify(publicRecordCommandAfterRestricted.payload).includes('ACTIVE'), false);
+  assert.equal(JSON.stringify(publicRecordCommandAfterRestricted.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(publicRecordCommandAfterRestricted.payload).includes('Member-only'), false);
+  assert.equal(JSON.stringify(publicRecordCommandAfterRestricted.payload).includes('private-ledger'), false);
+  assert.equal(JSON.stringify(publicRecordCommandAfterRestricted.payload).includes(publicRecord.payload.record_id), false);
+  assert.equal(JSON.stringify(publicRecordCommandAfterRestricted.payload).includes(restrictedRecord.payload.record_id), false);
+  const buyerRecordsAfterRestricted = await call(env, '/api/app/institute-knowledge/records', {token: buyer.token});
+  assert.equal(buyerRecordsAfterRestricted.payload.items.every((item) => !('provenance_summary' in item)), true);
+  assert.equal(buyerRecordsAfterRestricted.payload.items.some((item) => item.title === 'Restricted ledger note'), false);
+  assert.equal(buyerRecordsAfterRestricted.payload.items.some((item) => item.public_identifier === 'founding-charter-http'), true);
+  const ownerRecordsAfterRestricted = await call(env, '/api/app/institute-knowledge/records', {token: ownerToken});
+  assert.equal(ownerRecordsAfterRestricted.payload.items.every((item) => !('provenance_summary' in item)), true);
+  assert.equal(ownerRecordsAfterRestricted.payload.items.some((item) => item.title === 'Founding charter excerpt'), true);
+  assert.equal(ownerRecordsAfterRestricted.payload.items.some((item) => item.title === 'Restricted ledger note'), true);
+  const collectionCommandAfterRestricted = await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001', {token: ownerToken});
+  assert.equal(collectionCommandAfterRestricted.response.status, 200);
+  assert.equal(collectionCommandAfterRestricted.payload.status, 'ACTIVE');
+  assert.equal(collectionCommandAfterRestricted.payload.access_class, 'MEMBER');
   const contribution = await call(env, '/api/app/institute-knowledge/contributions', {
     method: 'POST',
     token: buyer.token,

@@ -1651,6 +1651,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/institute-knowledge/collections/command',
   '/api/app/institute-knowledge/collection',
   '/api/app/institute-knowledge/records',
+  '/api/app/institute-knowledge/records/command',
   '/api/app/institute-knowledge/record',
   '/api/app/institute-knowledge/contributions',
   '/api/app/institute-knowledge/contribution',
@@ -2321,6 +2322,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/ai-literacy/attempts/command',
   '/api/app/institute-knowledge/institutes/command',
   '/api/app/institute-knowledge/collections/command',
+  '/api/app/institute-knowledge/records/command',
   '/api/app/healthcare-ethics/project',
   '/api/app/healthcare-ethics/directive',
   '/api/app/healthcare-ethics/directives',
@@ -25042,7 +25044,80 @@ async function dispatchMember(request, env, url) {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/records/command') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) {
+      if (url.searchParams.has('photo') || url.searchParams.has('file') || url.searchParams.has('object_key')) {
+        throw new HttpError(400, 'Bad request');
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) throw new HttpError(400, 'Bad request');
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const row = await env.DB.prepare(
+      'SELECT action, result_json FROM religious_institute_knowledge_commands WHERE request_id=? ORDER BY created_at DESC LIMIT 1'
+    ).bind(requestId).first();
+    const prior = row?.result_json ? JSON.parse(row.result_json) : null;
+    if (
+      row?.action !== 'CREATE_RECORD'
+      || prior?.status !== 'APPROVED_PUBLIC'
+      || prior?.access_class !== 'PUBLIC'
+      || prior?.version !== 1
+      || prior?.faith_scope !== 'CATHOLIC'
+      || prior?.file_uploaded === true
+      || prior?.autonomous_theology === true
+      || prior?.autonomous === true
+      || prior?.money_moved === true
+      || prior?.public === true
+      || prior?.live_storage === true
+      || prior?.live_email === true
+      || prior?.payment_executed === true
+      || prior?.emergency_dispatch === true
+    ) throw new HttpError(404, 'Not found');
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'CREATE_RECORD',
+      status: 'APPROVED_PUBLIC',
+      access_class: 'PUBLIC',
+      version: 1,
+      faith_scope: 'CATHOLIC',
+      autonomous: false,
+      autonomous_theology: false,
+      teaching_authority: false,
+      canonical_outcome: false,
+      live_email: false,
+      live_email_sent: false,
+      internal_notes_exposed: false,
+      public: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      theology_decided: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      kyc_live: false,
+      payments_enabled: false,
+      file_uploaded: false,
+      live_storage: false,
+      money_moved: false,
+      can_publish: false
+    }, 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/institute-knowledge/records') {
+    if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberInstituteRecords(
       env.DB,

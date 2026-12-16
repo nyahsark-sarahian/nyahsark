@@ -149,6 +149,13 @@
       </label>
       <button class="button" type="submit">Record decision</button>
     </form>
+    <form id="referral-command-read-form" class="panel">
+      <label>Recorded referral
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded referral</button>
+      <p class="form-note">The referral and shared fields stay hidden. Aid is not promised. Consent stays pending on this command. Faith is not inferred.</p>
+    </form>
     <section id="referral-list" class="panel" data-state="empty">
       <h2>Referrals</h2>
       <p id="referral-list-copy" data-surface-copy>No referrals are listed. Aid is not promised.</p>

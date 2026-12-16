@@ -380,6 +380,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Assistance triage request command read | Assistance triage request command read | FamilyTies HTTP 1/1 |
 | Assistance ministry command read | Assistance ministry command read | FamilyTies HTTP 1/1 |
 | Assistance decision command read | Assistance decision command read | FamilyTies HTTP 1/1 |
+| Assistance referral command read | Assistance referral command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

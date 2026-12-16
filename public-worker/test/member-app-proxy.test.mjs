@@ -1384,6 +1384,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /ministry-command-read-form/);
   assert.match(triage, /decision-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/referrals/);
+  assert.match(triage, /referral-command-read-form/);
   assert.match(triage, /Aid is not promised/);
   assert.match(triage, /This is not emergency dispatch/);
   assert.match(triage, /This is not autonomous theology/);
@@ -5339,6 +5340,17 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?decision_id=triage-dec-decision-0000000001');
   const triageReferrals = await proxyPublicRequest(request('/api/app/assistance-triage/referrals'), env);
   assert.equal(triageReferrals.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals?request_id=http-triage-ref-0000001'), env)).status, 404);
+  const triageReferralCommand = await proxyPublicRequest(request('/api/app/assistance-triage/referrals/command?request_id=http-triage-ref-0000001'), env);
+  assert.equal(triageReferralCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/referrals/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-triage-ref-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals/command?request_id=http-triage-ref-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals/command'), env)).status, 404);
+  const triageReferralsStill = await proxyPublicRequest(request('/api/app/assistance-triage/referrals'), env);
+  assert.equal(triageReferralsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/referrals');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

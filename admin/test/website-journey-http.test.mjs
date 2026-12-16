@@ -2504,6 +2504,71 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(incidentDetail.response.status, 200);
   assert.equal(incidentDetail.payload.human_appeal_available, true);
   assert.equal((await call(env, '/api/app/artisan/incident', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/applications', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/applications?foo=1', {token: ownerToken})).response.status, 404);
+  const emptyApplications = await call(env, '/api/app/artisan/applications', {token: ownerToken});
+  assert.equal(emptyApplications.response.status, 200);
+  assert.equal(emptyApplications.payload.state, 'empty');
+  sqlite.prepare(`INSERT INTO artisan_applications(
+    id,request_id,request_hash,contact_ciphertext,contact_nonce,preferred_language,communication_preference,
+    interests_json,accommodations_note,consent_version,status
+  ) VALUES(?,?,?,?,?,?,?,?,?,?, 'RECEIVED')`).run(
+    'artisan-app-http-review-0001',
+    'artisan-req-http-review-0001',
+    'a'.repeat(64),
+    Buffer.alloc(16, 7),
+    Buffer.alloc(12, 3),
+    'en',
+    'email',
+    JSON.stringify(['painting']),
+    'Large buttons help me.',
+    'artisan-inquiry-consent-v1'
+  );
+  const listedApplications = await call(env, '/api/app/artisan/applications', {token: ownerToken});
+  assert.equal(listedApplications.response.status, 200);
+  assert.equal(listedApplications.payload.items[0].application_id, 'artisan-app-http-review-0001');
+  assert.equal(listedApplications.payload.contact_revealed, false);
+  assert.equal('contact_ciphertext' in listedApplications.payload.items[0], false);
+  const reviewedApplication = await call(env, '/api/app/artisan/applications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-app-rev-0001',
+      application_id: 'artisan-app-http-review-0001',
+      status: 'UNDER_REVIEW',
+      note: 'Owner recorded review. Contact stays encrypted.'
+    }
+  });
+  assert.equal(reviewedApplication.response.status, 201);
+  assert.equal(reviewedApplication.payload.status, 'UNDER_REVIEW');
+  assert.equal(reviewedApplication.payload.contact_revealed, false);
+  assert.equal((await call(env, '/api/app/artisan/applications', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-app-rev-maker',
+      application_id: 'artisan-app-http-review-0001',
+      status: 'ACCEPTED'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/applications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-app-rev-mail',
+      application_id: 'artisan-app-http-review-0001',
+      status: 'ACCEPTED',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  const applicationDetail = await call(
+    env,
+    '/api/app/artisan/application?application_id=artisan-app-http-review-0001',
+    {token: ownerToken}
+  );
+  assert.equal(applicationDetail.response.status, 200);
+  assert.equal(applicationDetail.payload.contact_encrypted, true);
+  assert.equal((await call(env, '/api/app/artisan/application', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,

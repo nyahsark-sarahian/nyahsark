@@ -4,6 +4,11 @@ import {readFileSync} from 'node:fs';
 import {register} from 'node:module';
 import {DatabaseSync} from 'node:sqlite';
 import {resetSchemaReadinessForTest} from '../src/schema.js';
+import {
+  getArtisanApplication,
+  listArtisanApplications,
+  reviewArtisanApplication
+} from '../src/artisan-application-service.js';
 
 register(new URL('./sql-text-loader.mjs', import.meta.url));
 const entrypoint = await import('../src/entrypoint.js');
@@ -175,4 +180,66 @@ test('artisan inquiry honeypot does not persist contact and rate-limits one IP',
     ip: '198.51.100.20'
   }), env);
   assert.equal(otherIp.status, 201);
+});
+
+test('owner reviews artisan inquiries without decrypting contact', async () => {
+  resetSchemaReadinessForTest();
+  resetEntrypointReadinessForTest();
+  const {sqlite, DB} = database();
+  const env = environment(DB);
+  const created = await entrypoint.default.fetch(inquiry(sampleBody('artisan-request-review-0001')), env);
+  assert.equal(created.status, 201);
+  const application = await created.json();
+  const owner = {subject: env.SARAH_AUTH_SUB, ownerSubject: env.SARAH_AUTH_SUB};
+  const maker = {subject: 'maker-subject-0001', ownerSubject: env.SARAH_AUTH_SUB};
+  await assert.rejects(() => listArtisanApplications(DB, maker), (error) => error.status === 403);
+  await assert.rejects(
+    () => listArtisanApplications(DB, owner, {storefront_key: 'HEBREW_JEWISH'}),
+    (error) => error.status === 403
+  );
+  const listed = await listArtisanApplications(DB, owner);
+  assert.equal(listed.state, 'ready');
+  assert.equal(listed.contact_revealed, false);
+  assert.equal(listed.items[0].application_id, application.application_id);
+  assert.equal(listed.items[0].contact_encrypted, true);
+  assert.equal(listed.items[0].contact_revealed, false);
+  assert.equal('contact_ciphertext' in listed.items[0], false);
+  const detail = await getArtisanApplication(DB, application.application_id, owner);
+  assert.equal(detail.contact_revealed, false);
+  assert.equal(detail.status, 'RECEIVED');
+  await assert.rejects(
+    () => reviewArtisanApplication(DB, {
+      requestId: 'artisan-review-mail-0001',
+      applicationId: application.application_id,
+      status: 'UNDER_REVIEW',
+      live_email_sent: true
+    }, owner),
+    (error) => error.status === 400
+  );
+  const reviewed = await reviewArtisanApplication(DB, {
+    requestId: 'artisan-review-under-0001',
+    applicationId: application.application_id,
+    status: 'UNDER_REVIEW',
+    note: 'Human review recorded. Contact stays encrypted.'
+  }, owner);
+  assert.equal(reviewed.status, 'UNDER_REVIEW');
+  assert.equal(reviewed.contact_revealed, false);
+  assert.equal(reviewed.idempotent, false);
+  const replay = await reviewArtisanApplication(DB, {
+    requestId: 'artisan-review-under-0001',
+    applicationId: application.application_id,
+    status: 'UNDER_REVIEW'
+  }, owner);
+  assert.equal(replay.idempotent, true);
+  await assert.rejects(
+    () => reviewArtisanApplication(DB, {
+      requestId: 'artisan-review-under-0001',
+      applicationId: application.application_id,
+      status: 'ACCEPTED'
+    }, owner),
+    (error) => error.status === 409
+  );
+  const stored = sqlite.prepare('SELECT status,contact_ciphertext FROM artisan_applications WHERE id=?').get(application.application_id);
+  assert.equal(stored.status, 'UNDER_REVIEW');
+  assert.equal(Buffer.from(stored.contact_ciphertext).includes(Buffer.from('applicant@example.com')), false);
 });

@@ -658,6 +658,8 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/material': ['GET'],
       '/api/app/artisan/incidents': ['GET', 'POST'],
       '/api/app/artisan/incident': ['GET'],
+      '/api/app/artisan/applications': ['GET', 'POST'],
+      '/api/app/artisan/application': ['GET'],
       '/api/app/contractor/applications': ['GET', 'POST'],
       '/api/app/contractor/application': ['GET'],
       '/api/app/contractor/storefronts': ['GET', 'POST'],
@@ -2258,6 +2260,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!incidentId || params.getAll('incident_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(incidentId)) return null;
     return `?incident_id=${encodeURIComponent(incidentId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/application') {
+    const applicationId = params.get('application_id');
+    if (!applicationId || params.getAll('application_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(applicationId)) return null;
+    return `?application_id=${encodeURIComponent(applicationId)}`;
   }
   if (url.pathname === '/api/app/cart/controls/item') {
     const controlId = params.get('control_id');

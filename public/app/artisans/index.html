@@ -499,6 +499,36 @@
       </label>
       <button class="button" type="submit">Report concern</button>
     </form>
+    <section id="application-list" class="panel" data-state="empty">
+      <h2>Program inquiries</h2>
+      <p id="application-list-copy" data-surface-copy>No inquiry is listed. Owner review only. Contact stays encrypted. Live email stays off.</p>
+    </section>
+    <section id="application-history" class="panel" data-state="empty">
+      <h2>Program inquiry</h2>
+      <p id="application-history-copy" data-surface-copy>No inquiry is open. Contact stays encrypted. Live email stays off.</p>
+    </section>
+    <form id="application-review-form" class="panel" hidden>
+      <h2>Record inquiry review</h2>
+      <p>Owner review only. Contact stays encrypted and is never decrypted here. Live email stays off. Hebrew/Jewish goods are not invented. Identity verification stays disabled.</p>
+      <label>Inquiry
+        <select name="application_id" required>
+          <option value="">Choose inquiry</option>
+        </select>
+      </label>
+      <label>Status
+        <select name="status" required>
+          <option value="UNDER_REVIEW">Under review</option>
+          <option value="NEEDS_INFO">Needs information</option>
+          <option value="ACCEPTED">Accepted</option>
+          <option value="DECLINED">Declined</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+        </select>
+      </label>
+      <label>Note
+        <textarea name="note" maxlength="2000"></textarea>
+      </label>
+      <button class="button" type="submit">Save review</button>
+    </form>
     <section id="recognition-list" class="panel" data-state="empty">
       <h2>Recognition</h2>
       <p id="recognition-list-copy" data-surface-copy>No recognition is listed. Ranking stays off. Public share needs consent. Live email stays off.</p>

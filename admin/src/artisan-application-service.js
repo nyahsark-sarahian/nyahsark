@@ -174,3 +174,120 @@ export async function submitArtisanApplication(database, input, env) {
     idempotent: false
   };
 }
+
+const APPLICATION_SELECT = `id,status,preferred_language,communication_preference,interests_json,accommodations_note,consent_version,created_at,updated_at`;
+const REVIEW_STATUSES = new Set(['UNDER_REVIEW', 'NEEDS_INFO', 'ACCEPTED', 'DECLINED', 'WITHDRAWN']);
+
+function requireOwner(actor) {
+  if (!actor?.subject) throw new HttpError(401, 'Authentication required');
+  if (actor.subject !== actor.ownerSubject) throw new HttpError(403, 'Owner authorization required');
+  return actor.subject;
+}
+
+function refuseHebrew(storefrontKey) {
+  if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian' && storefrontKey !== 'UNASSIGNED') {
+    throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+  }
+}
+
+function refuseLiveEmail(input) {
+  if (input?.liveEmailSent === true || input?.live_email_sent === true || input?.sendEmail === true) {
+    invalid('Live email stays off');
+  }
+}
+
+function applicationId(value) {
+  const text = String(value || '').trim();
+  if (!ID_PATTERN.test(text)) invalid('Application is invalid');
+  return text;
+}
+
+function mapStaffApplication(row) {
+  return {
+    application_id: row.id,
+    status: row.status,
+    preferred_language: row.preferred_language,
+    communication_preference: row.communication_preference,
+    interests: JSON.parse(row.interests_json || '[]'),
+    accommodations_note: row.accommodations_note,
+    consent_version: row.consent_version,
+    recorded_at: Number(row.created_at),
+    updated_at: Number(row.updated_at),
+    contact_encrypted: true,
+    contact_revealed: false,
+    live_email_sent: false,
+    faith_inferred: false
+  };
+}
+
+export async function listArtisanApplications(database, actor, input = {}) {
+  requireOwner(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const rows = await database.prepare(
+    `SELECT ${APPLICATION_SELECT} FROM artisan_applications ORDER BY created_at DESC,id ASC LIMIT 40`
+  ).all();
+  const items = (rows.results || []).map(mapStaffApplication);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    contact_revealed: false,
+    live_email_sent: false,
+    items
+  };
+}
+
+export async function getArtisanApplication(database, applicationIdValue, actor, input = {}) {
+  requireOwner(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const wanted = applicationId(applicationIdValue);
+  const row = await database.prepare(
+    `SELECT ${APPLICATION_SELECT} FROM artisan_applications WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) throw new HttpError(404, 'Artisan application not found');
+  return mapStaffApplication(row);
+}
+
+export async function reviewArtisanApplication(database, input, actor) {
+  requireOwner(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const idValue = textField(input?.requestId || input?.request_id, 'Request id', {min: 8, max: 80});
+  if (!ID_PATTERN.test(idValue)) invalid('Request id is invalid');
+  const wanted = applicationId(input?.applicationId || input?.application_id);
+  const status = String(input?.status || '').trim();
+  if (!REVIEW_STATUSES.has(status)) invalid('Application status is invalid');
+  const note = optionalNote(input?.note);
+  const prior = await database.prepare(
+    `SELECT details_json FROM artisan_application_events WHERE json_extract(details_json,'$.request_id')=? LIMIT 1`
+  ).bind(idValue).first();
+  if (prior) {
+    const details = JSON.parse(prior.details_json || '{}');
+    if (details.application_id !== wanted || details.status !== status) {
+      throw new HttpError(409, 'Artisan application review retry conflicts with the original request');
+    }
+    const current = await getArtisanApplication(database, wanted, actor, input);
+    return {...current, idempotent: true};
+  }
+  const row = await database.prepare(
+    `SELECT ${APPLICATION_SELECT} FROM artisan_applications WHERE id=?`
+  ).bind(wanted).first();
+  if (!row) throw new HttpError(404, 'Artisan application not found');
+  await database.batch([
+    database.prepare(
+      `UPDATE artisan_applications SET status=?,updated_at=unixepoch() WHERE id=?`
+    ).bind(status, wanted),
+    database.prepare(
+      `INSERT INTO artisan_application_events(application_id,actor,action,details_json)
+       VALUES(?,?, 'REVIEW', ?)`
+    ).bind(wanted, actor.subject, JSON.stringify({
+      request_id: idValue,
+      application_id: wanted,
+      status,
+      note,
+      live_email_sent: false,
+      contact_revealed: false
+    }))
+  ]);
+  return {...await getArtisanApplication(database, wanted, actor, input), idempotent: false};
+}

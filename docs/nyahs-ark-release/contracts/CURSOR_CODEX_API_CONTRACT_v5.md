@@ -57,6 +57,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Inclusive Artisan member benefits/grants/messages | `GET\|POST /api/app/artisan/benefits`, `GET /api/app/artisan/benefit`, `GET\|POST /api/app/artisan/support-grants`, `GET /api/app/artisan/support-grant`, `GET\|POST /api/app/artisan/support-messages`, `GET /api/app/artisan/support-message` | LOCAL_TESTED (0109 map) |
 | Inclusive Artisan member earnings review | `POST /api/app/artisan/agreements`, `GET\|POST /api/app/artisan/earnings`, `GET /api/app/artisan/earnings/item` | LOCAL_TESTED (0022 map) |
 | Inclusive Artisan member templates/materials/incidents | `GET\|POST /api/app/artisan/templates`, `GET /api/app/artisan/template`, `GET\|POST /api/app/artisan/materials`, `GET /api/app/artisan/material`, `GET\|POST /api/app/artisan/incidents`, `GET /api/app/artisan/incident` | LOCAL_TESTED (0110 map) |
+| Inclusive Artisan member application review | `GET\|POST /api/app/artisan/applications`, `GET /api/app/artisan/application` | LOCAL_TESTED (0018 map) |
 
 ### Rosary reminder delivery (0149)
 
@@ -195,6 +196,14 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - `classification=EMPLOYMENT` → 400; `live_payment_executed` true → 400; Hebrew `storefront_key` → 403
 - Member `POST /api/app/artisan/independent-agreements/catalog` body: `request_id`, `arrangement_id` assigns `CATHOLIC_CHRISTIAN`; `classification_changed:false`; does not mix employment earnings
 - Member `GET /api/app/artisan/independent-agreements` and `GET /api/app/artisan/independent-agreement?arrangement_id=` return sandbox status only
+
+### Inclusive Artisan member application review (0018 map)
+
+- Owner `GET /api/app/artisan/applications` lists inquiries on existing `artisan_applications` without contact ciphertext
+- Owner `GET /api/app/artisan/application?application_id=` opens one inquiry; `contact_revealed:false`
+- Owner `POST /api/app/artisan/applications` body: `request_id`, `application_id`, `status`, optional `note` records UNDER_REVIEW/NEEDS_INFO/ACCEPTED/DECLINED/WITHDRAWN
+- Maker GET/POST → 403; Hebrew `storefront_key` → 403; `live_email_sent:true` → 400
+- Contact stays encrypted. Public POST `/api/artisans/applications` is unchanged.
 
 ### Inclusive Artisan member templates, materials, and privacy incidents (0110 map)
 

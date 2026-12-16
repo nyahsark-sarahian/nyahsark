@@ -783,6 +783,61 @@ async function openIncident(incidentId) {
   );
 }
 
+async function loadApplicationList() {
+  const panel = document.getElementById('application-list');
+  paintSurface(panel, 'loading', 'Loading program inquiries…');
+  const listed = await authorizedJson('/api/app/artisan/applications');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (listed.response.status === 403) {
+    paintSurface(panel, 'empty', 'Owner review only. Contact stays encrypted. Live email stays off.');
+    const form = document.getElementById('application-review-form');
+    if (form) form.hidden = true;
+    return;
+  }
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Program inquiries could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No inquiry is listed. Owner review only. Contact stays encrypted. Live email stays off.'
+      : `${listed.payload.items.map((item) => item.status).join(', ')}. Contact stays encrypted.`
+  );
+  const form = document.getElementById('application-review-form');
+  if (form) {
+    form.hidden = false;
+    const select = form.elements.namedItem('application_id');
+    while (select.options.length > 1) select.remove(1);
+    for (const item of listed.payload.items || []) {
+      const option = document.createElement('option');
+      option.value = item.application_id;
+      option.textContent = item.status;
+      select.append(option);
+    }
+  }
+}
+
+async function openApplication(applicationId) {
+  const panel = document.getElementById('application-history');
+  paintSurface(panel, 'loading', 'Loading program inquiry…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/application?application_id=${encodeURIComponent(applicationId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Program inquiry could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.status}. Contact stays encrypted. Live email stays off.`
+  );
+}
+
 async function loadPortfolioList() {
   const panel = document.getElementById('portfolio-list');
   paintSurface(panel, 'loading', 'Loading portfolio…');
@@ -1180,6 +1235,7 @@ async function loadWorkspace() {
     await loadTemplateList();
     await loadMaterialList();
     await loadIncidentList();
+    await loadApplicationList();
     await loadRecognitionList();
     await loadPortfolioList();
     return;
@@ -1328,6 +1384,7 @@ async function loadWorkspace() {
   await loadTemplateList();
   await loadMaterialList();
   await loadIncidentList();
+  await loadApplicationList();
   await loadRecognitionList();
   await loadPortfolioList();
   const params = new URLSearchParams(location.search);
@@ -1353,6 +1410,7 @@ async function loadWorkspace() {
   if (params.get('template_id')) await openTemplate(params.get('template_id'));
   if (params.get('reservation_id')) await openMaterial(params.get('reservation_id'));
   if (params.get('incident_id')) await openIncident(params.get('incident_id'));
+  if (params.get('application_id')) await openApplication(params.get('application_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
@@ -1862,6 +1920,33 @@ document.getElementById('time-form')?.addEventListener('submit', async (event) =
     }
     await loadWorkspace();
     if (result.time_entry_id) await openTimeEntry(result.time_entry_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('application-review-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/applications', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-app-review'),
+        application_id: form.elements.namedItem('application_id').value,
+        status: form.elements.namedItem('status').value,
+        note: form.elements.namedItem('note').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('application-history'), 'error', result?.error || 'The inquiry review could not be saved.');
+      return;
+    }
+    await loadApplicationList();
+    if (result.application_id) await openApplication(result.application_id);
   } finally {
     submit.disabled = false;
   }

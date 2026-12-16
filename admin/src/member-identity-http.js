@@ -210,6 +210,9 @@ import {
   listMemberArtisanIncidents,
   getMemberArtisanIncident,
   reportMemberArtisanIncident,
+  listMemberArtisanApplications,
+  getMemberArtisanApplication,
+  reviewMemberArtisanApplication,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   rsvpMemberFamilyReunion,
@@ -1062,6 +1065,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/material',
   '/api/app/artisan/incidents',
   '/api/app/artisan/incident',
+  '/api/app/artisan/applications',
+  '/api/app/artisan/application',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -1601,6 +1606,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/template',
   '/api/app/artisan/material',
   '/api/app/artisan/incident',
+  '/api/app/artisan/application',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -4472,6 +4478,34 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id,
       participantId: body.participant_id,
       summary: body.summary,
+      liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/applications') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanApplications(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/application') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanApplication(
+      env.DB,
+      principal,
+      url.searchParams.get('application_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/applications') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reviewMemberArtisanApplication(env.DB, principal, {
+      requestId: body.request_id,
+      applicationId: body.application_id,
+      status: body.status,
+      note: body.note,
       liveEmailSent: body.live_email_sent,
       storefrontKey: body.storefront_key || body.storefront
     });

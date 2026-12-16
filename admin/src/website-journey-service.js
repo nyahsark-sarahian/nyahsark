@@ -76,6 +76,11 @@ import {
   reserveArtisanMaterial
 } from './artisan-enabling-controls-service.js';
 import {
+  getArtisanApplication,
+  listArtisanApplications,
+  reviewArtisanApplication
+} from './artisan-application-service.js';
+import {
   getCartControl,
   listCartControls,
   quoteCatholicConfiguration,
@@ -3888,6 +3893,70 @@ export async function reportMemberArtisanIncident(database, principal, input) {
   }, memberActor(principal));
   const detail = await getArtisanPrivacyIncident(database, created.incident_id, memberActor(principal));
   return {...incidentPayload(detail), idempotent: created.idempotent};
+}
+
+function applicationPayload(row) {
+  return {
+    application_id: row.application_id,
+    status: row.status,
+    preferred_language: row.preferred_language,
+    communication_preference: row.communication_preference,
+    interests: row.interests || [],
+    accommodations_note: row.accommodations_note,
+    consent_version: row.consent_version,
+    recorded_at: row.recorded_at,
+    contact_encrypted: true,
+    contact_revealed: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanApplications(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const listed = await listArtisanApplications(database, memberActor(principal), input);
+  const items = (listed.items || []).map(applicationPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    contact_revealed: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberArtisanApplication(database, principal, applicationId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const detail = await getArtisanApplication(
+    database,
+    idValue(applicationId, 'Application'),
+    memberActor(principal),
+    input
+  );
+  return applicationPayload(detail);
+}
+
+export async function reviewMemberArtisanApplication(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const reviewed = await reviewArtisanApplication(database, {
+    requestId: requestId(input?.requestId),
+    applicationId: input?.applicationId || input?.application_id,
+    status: input?.status,
+    note: input?.note,
+    liveEmailSent: input?.liveEmailSent,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+  return {...applicationPayload(reviewed), idempotent: reviewed.idempotent};
 }
 
 export async function respondMemberArtisanAssignment(database, principal, input) {

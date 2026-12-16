@@ -64,5 +64,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0109 map | Inclusive Artisan member benefits/grants/messages | `artisan-support-surface` 1/1 |
 | 0022 map | Inclusive Artisan member earnings review | `artisan-earnings` 1/1 |
 | 0110 map | Inclusive Artisan member templates/materials/incidents | `artisan-enabling-controls` 1/1 |
+| 0018 map | Inclusive Artisan member application review | artisan-application-route 5/5 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

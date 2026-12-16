@@ -340,6 +340,27 @@ document.getElementById('complete-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('notification-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/volunteer/notifications/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('notification-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Renewal notice command read. The notice, applicant, and training module stay hidden. This queued notice is not a completion. Email was not sent. Faith was not inferred.'
+        : (payload?.error || 'The renewal notice command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('notify-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

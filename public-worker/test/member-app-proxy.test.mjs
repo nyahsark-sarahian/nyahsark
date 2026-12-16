@@ -1244,6 +1244,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(volunteer, /application-command-read-form/);
   assert.match(volunteer, /training-command-read-form/);
   assert.match(volunteer, /completion-command-read-form/);
+  assert.match(volunteer, /notification-command-read-form/);
   assert.match(volunteer, /\/api\/app\/volunteer\/application/);
   assert.match(volunteer, /\/api\/app\/volunteer\/training/);
   assert.match(volunteer, /\/api\/app\/volunteer\/module/);
@@ -4485,6 +4486,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?completion_id=vol-cmp-completion-000000001');
   const volunteerNotifications = await proxyPublicRequest(request('/api/app/volunteer/notifications'), env);
   assert.equal(volunteerNotifications.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/notifications?request_id=http-vol-ntf-0000001'), env)).status, 404);
+  const volunteerNotificationCommand = await proxyPublicRequest(
+    request('/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001'),
+    env
+  );
+  assert.equal(volunteerNotificationCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/notifications/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vol-ntf-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/notifications/command'), env)).status, 404);
+  const volunteerNotificationsStill = await proxyPublicRequest(request('/api/app/volunteer/notifications'), env);
+  assert.equal(volunteerNotificationsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/notifications');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/volunteer/notifications?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

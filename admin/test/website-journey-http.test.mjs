@@ -21228,6 +21228,80 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       channel: 'IN_APP'
     }
   })).response.status, 404);
+  for (const missedRequest of ['http-vol-ntf-0000002', 'http-vol-ntf-0000003', 'http-vol-ntf-0000004', 'http-vol-ntf-0000005']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM volunteer_compliance_commands WHERE request_id=?'
+    ).bind(missedRequest).first(), null);
+  }
+  const storedNoticeCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM volunteer_compliance_commands WHERE request_id=?'
+  ).bind('http-vol-ntf-0000001').first();
+  assert.equal(storedNoticeCommand.action, 'QUEUE_RENEWAL');
+  assert.equal(JSON.parse(storedNoticeCommand.result_json).status, 'QUEUED');
+  assert.equal(JSON.parse(storedNoticeCommand.result_json).channel, 'IN_APP');
+  assert.equal(JSON.parse(storedNoticeCommand.result_json).email_sent, false);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=missing-vol-ntf-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications?request_id=http-vol-ntf-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notification?request_id=http-vol-ntf-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-cmp-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-trn-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readNoticeCommand = await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001', {token: ownerToken});
+  assert.equal(readNoticeCommand.response.status, 200);
+  assert.equal(readNoticeCommand.payload.found, true);
+  assert.equal(readNoticeCommand.payload.status, 'QUEUED');
+  assert.equal(readNoticeCommand.payload.channel, 'IN_APP');
+  assert.equal(readNoticeCommand.payload.email_sent, false);
+  assert.equal(readNoticeCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readNoticeCommand.payload.safeguarding_guaranteed, false);
+  assert.equal(readNoticeCommand.payload.employment_decision, false);
+  assert.equal(readNoticeCommand.payload.background_check_adjudicated, false);
+  assert.equal(readNoticeCommand.payload.can_publish, false);
+  assert.equal(readNoticeCommand.payload.file_uploaded, false);
+  assert.equal(readNoticeCommand.payload.live_storage, false);
+  assert.equal(readNoticeCommand.payload.kyc_live, false);
+  assert.equal(readNoticeCommand.payload.payments_enabled, false);
+  assert.equal(readNoticeCommand.payload.emergency_dispatch, false);
+  assert.equal(readNoticeCommand.payload.identity_verified, false);
+  assert.equal(readNoticeCommand.payload.live_email_sent, false);
+  assert.equal(readNoticeCommand.payload.faith_inferred, false);
+  assert.equal(readNoticeCommand.payload.photo_attached, false);
+  assert.equal(readNoticeCommand.payload.payment_executed, false);
+  assert.equal(readNoticeCommand.payload.catalog_published, false);
+  assert.equal(readNoticeCommand.payload.mark_paid, false);
+  assert.equal(readNoticeCommand.payload.theology_decided, false);
+  assert.equal(readNoticeCommand.payload.notification_id, undefined);
+  assert.equal(readNoticeCommand.payload.applicant_subject, undefined);
+  assert.equal(readNoticeCommand.payload.training_module_id, undefined);
+  assert.equal(readNoticeCommand.payload.content_hash, undefined);
+  assert.equal('status' in readNoticeCommand.payload, true);
+  assert.equal(readNoticeCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readNoticeCommand.payload).includes(volunteerNotification.payload.notification_id), false);
+  assert.equal(JSON.stringify(readNoticeCommand.payload).includes(volunteerModule.payload.training_module_id), false);
+  assert.equal(JSON.stringify(readNoticeCommand.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readNoticeCommand.payload).includes('COMPLETE'), false);
+  assert.equal(JSON.stringify(readNoticeCommand.payload).includes('COMPLETE_TRAINING'), false);
+  assert.equal(JSON.stringify(readNoticeCommand.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readNoticeCommand.payload).includes('EMAIL'), false);
+  const volunteerNoticeListStill = await call(env, '/api/app/volunteer/notifications', {token: buyer.token});
+  assert.equal(volunteerNoticeListStill.response.status, 200);
+  assert.equal(volunteerNoticeListStill.payload.state, 'ready');
+  const completionCommandStillNotice = await call(env, '/api/app/volunteer/completions/command?request_id=http-vol-cmp-0000001', {token: ownerToken});
+  assert.equal(completionCommandStillNotice.response.status, 200);
+  assert.equal(completionCommandStillNotice.payload.status, 'COMPLETE');
+  assert.equal(completionCommandStillNotice.payload.catalog_published, false);
   const vacantFactClaims = await call(env, '/api/app/fact-checker/claims', {token: buyer.token});
   assert.equal(vacantFactClaims.response.status, 200);
   assert.equal(vacantFactClaims.payload.state, 'empty');
@@ -21244,6 +21318,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(factClaim.response.status, 201);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/command?request_id=http-fac-clm-0000001', {token: ownerToken})).response.status, 404);
+  const noticeCommandAfterClaim = await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001', {token: ownerToken});
+  assert.equal(noticeCommandAfterClaim.response.status, 200);
+  assert.equal(noticeCommandAfterClaim.payload.status, 'QUEUED');
+  assert.equal(noticeCommandAfterClaim.payload.channel, 'IN_APP');
+  assert.equal(noticeCommandAfterClaim.payload.email_sent, false);
+  assert.equal(noticeCommandAfterClaim.payload.catalog_published, false);
+  assert.equal(noticeCommandAfterClaim.payload.mark_paid, false);
+  assert.equal(noticeCommandAfterClaim.payload.emergency_dispatch, false);
+  assert.equal(noticeCommandAfterClaim.payload.live_email_sent, false);
+  assert.equal(JSON.stringify(noticeCommandAfterClaim.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(noticeCommandAfterClaim.payload).includes('Catechism'), false);
+  assert.equal(JSON.stringify(noticeCommandAfterClaim.payload).includes('dignity'), false);
+  assert.equal(JSON.stringify(noticeCommandAfterClaim.payload).includes(volunteerNotification.payload.notification_id), false);
+  assert.equal(JSON.stringify(noticeCommandAfterClaim.payload).includes(factClaim.payload.claim_id), false);
   assert.equal(factClaim.payload.status, 'SUBMITTED');
   assert.equal(factClaim.payload.public, false);
   assert.equal(factClaim.payload.ai_authorized, false);

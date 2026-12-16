@@ -349,6 +349,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Volunteer application command read | Volunteer application command read | FamilyTies HTTP 1/1 |
 | Volunteer training command read | Volunteer training command read | FamilyTies HTTP 1/1 |
 | Volunteer completion command read | Volunteer completion command read | FamilyTies HTTP 1/1 |
+| Volunteer renewal notice command read | Volunteer renewal notice command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

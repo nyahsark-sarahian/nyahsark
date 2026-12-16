@@ -322,6 +322,7 @@
 | Volunteer application command read | Volunteer application command read | LOCAL_TESTED |
 | Volunteer training command read | Volunteer training command read | LOCAL_TESTED |
 | Volunteer completion command read | Volunteer completion command read | LOCAL_TESTED |
+| Volunteer renewal notice command read | Volunteer renewal notice command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

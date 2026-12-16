@@ -1845,7 +1845,8 @@ export function createOffertoryShell({client, session} = {}) {
           donorSubject: paused.donor_subject,
           fundId: paused.fund_id,
           cadence: paused.cadence,
-          nextDueDate: paused.next_due_date
+          nextDueDate: paused.next_due_date,
+          planStatus: paused.status
         });
       });
     },

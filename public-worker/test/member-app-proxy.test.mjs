@@ -1005,6 +1005,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /payload.assignment_id/);
   assert.match(artisan, /independent-form/);
   assert.match(artisan, /independent-command-read-form/);
+  assert.match(artisan, /independent-catalog-command-read-form/);
   assert.match(artisan, /independent-list/);
   assert.match(artisan, /\/api\/app\/artisan\/independent-agreements/);
   assert.match(artisan, /Separate from employment/);
@@ -2544,6 +2545,19 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(independentCatalogPost.status, 200);
+  const independentCatalogCommand = await proxyPublicRequest(
+    request('/api/app/artisan/independent-agreements/catalog?request_id=http-artisan-ind-cat1'),
+    env
+  );
+  assert.equal(independentCatalogCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/independent-agreements/catalog');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-ind-cat1');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/independent-agreements/catalog?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/independent-agreements/catalog?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   const recognitionList = await proxyPublicRequest(request('/api/app/artisan/recognitions'), env);
   assert.equal(recognitionList.status, 200);
   const recognitionItem = await proxyPublicRequest(

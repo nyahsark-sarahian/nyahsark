@@ -2300,6 +2300,27 @@ document.getElementById('recognition-consent-form')?.addEventListener('submit', 
   }
 });
 
+document.getElementById('independent-catalog-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/independent-agreements/catalog?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('independent-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catalog command read. The arrangement, participant, and label stay hidden. The assignment stays unpublished. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The catalog assignment could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('independent-catalog-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -3035,6 +3035,33 @@ test('Offertory history label refuses a commerce checkout on the reloaded intent
   assert.equal(reads, 0);
 });
 
+test('Offertory payment refusal refuses a pending hosted checkout', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async refusePaymentMethod() {
+        return {
+          method: 'CARD_ON_FILE',
+          supported: false,
+          blocked: true,
+          pan_stored: false,
+          charged: false,
+          payment_attempted: false,
+          hosted_charge: false,
+          hosted_checkout_pending: true
+        };
+      }
+    }
+  });
+  const blocked = shell.refuseUnsupportedPayment();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await blocked;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
 test('Offertory home parish save refuses a canonical claim on the write', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -1455,7 +1455,7 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           method: 'CARD_ON_FILE'
         }));
-        if (payload.pan_stored || payload.supported) {
+        if (payload.pan_stored || payload.supported || payload.hosted_checkout_pending) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         phase = 'success';

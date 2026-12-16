@@ -3597,6 +3597,84 @@ test('Rosary devices screen shows loading then error on hardware claim', async (
   assert.match(done.error, /hardware lighting/i);
 });
 
+test('Rosary account create refuses a later content version', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          content_version: 2,
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false
+        };
+      },
+      async getAccount() {
+        reads += 1;
+        return {account_id: 'rosary-acc-aaaaaaaa', display_name: 'Maria', status: 'ACTIVE', content_version: 1, hardware: false};
+      }
+    }
+  });
+  shell.setDisplayName('Maria');
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary account reload refuses a later content version', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          content_version: 1,
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false
+        };
+      },
+      async getAccount() {
+        reads += 1;
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          content_version: 3,
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false
+        };
+      }
+    }
+  });
+  shell.setDisplayName('Maria');
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary account create refuses a different display name', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   let reads = 0;

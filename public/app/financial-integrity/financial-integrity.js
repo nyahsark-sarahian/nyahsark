@@ -333,6 +333,27 @@ document.getElementById('report-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('anomaly-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/financial-integrity/anomalies/command?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('anomaly-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Anomaly command read. The anomaly and rationale stay hidden. This is not an accusation.'
+        : (payload?.error || 'The anomaly command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('anomaly-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -27782,6 +27782,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       rationale: 'Outflow near threshold for capital review.'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM financial_integrity_commands WHERE request_id=?'
+  ).bind('http-fin-anm-000000002').first(), null);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000002', {token: ownerToken})).response.status, 404);
   const financeAnomaly = await call(env, '/api/app/financial-integrity/anomalies', {
     method: 'POST',
     token: ownerToken,
@@ -27806,6 +27810,88 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(financeReportCommandAfterAnomaly.payload).includes(httpChecksum), false);
   assert.equal(JSON.stringify(financeReportCommandAfterAnomaly.payload).includes('5000'), false);
   assert.equal(JSON.stringify(financeReportCommandAfterAnomaly.payload).includes(financeReport.payload.report_id), false);
+  const storedFinanceAnomalyCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM financial_integrity_commands WHERE request_id=?'
+  ).bind('http-fin-anm-000000001').first();
+  assert.equal(storedFinanceAnomalyCommand.action, 'FLAG_ANOMALY');
+  assert.equal(JSON.parse(storedFinanceAnomalyCommand.result_json).status, 'OPEN');
+  assert.equal(JSON.parse(storedFinanceAnomalyCommand.result_json).conclusive, false);
+  assert.equal(JSON.parse(storedFinanceAnomalyCommand.result_json).automated_accusation, false);
+  assert.equal(JSON.parse(storedFinanceAnomalyCommand.result_json).faith_scope, 'CATHOLIC');
+  assert.equal(JSON.parse(storedFinanceAnomalyCommand.result_json).money_moved, undefined);
+  assert.equal(JSON.parse(storedFinanceAnomalyCommand.result_json).automated_action, undefined);
+  assert.equal(JSON.parse(storedFinanceAnomalyCommand.result_json).public, undefined);
+  assert.equal(JSON.parse(storedFinanceAnomalyCommand.result_json).file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=missing-fin-anm-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies?request_id=http-fin-anm-000000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomaly?request_id=http-fin-anm-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-rpt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readFinanceAnomalyCommand = await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001', {token: ownerToken});
+  assert.equal(readFinanceAnomalyCommand.response.status, 200);
+  assert.equal(readFinanceAnomalyCommand.payload.found, true);
+  assert.equal(readFinanceAnomalyCommand.payload.action, 'FLAG_ANOMALY');
+  assert.equal(readFinanceAnomalyCommand.payload.status, 'OPEN');
+  assert.equal(readFinanceAnomalyCommand.payload.conclusive, false);
+  assert.equal(readFinanceAnomalyCommand.payload.automated_accusation, false);
+  assert.equal(readFinanceAnomalyCommand.payload.automated_action, false);
+  assert.equal(readFinanceAnomalyCommand.payload.money_moved, false);
+  assert.equal(readFinanceAnomalyCommand.payload.public, false);
+  assert.equal(readFinanceAnomalyCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readFinanceAnomalyCommand.payload.file_uploaded, false);
+  assert.equal(readFinanceAnomalyCommand.payload.live_storage, false);
+  assert.equal(readFinanceAnomalyCommand.payload.autonomous_theology, false);
+  assert.equal(readFinanceAnomalyCommand.payload.teaching_authority, false);
+  assert.equal(readFinanceAnomalyCommand.payload.can_publish, false);
+  assert.equal(readFinanceAnomalyCommand.payload.canonical_outcome, false);
+  assert.equal(readFinanceAnomalyCommand.payload.internal_notes_exposed, false);
+  assert.equal(readFinanceAnomalyCommand.payload.kyc_live, false);
+  assert.equal(readFinanceAnomalyCommand.payload.payments_enabled, false);
+  assert.equal(readFinanceAnomalyCommand.payload.emergency_dispatch, false);
+  assert.equal(readFinanceAnomalyCommand.payload.identity_verified, false);
+  assert.equal(readFinanceAnomalyCommand.payload.live_email, false);
+  assert.equal(readFinanceAnomalyCommand.payload.live_email_sent, false);
+  assert.equal(readFinanceAnomalyCommand.payload.faith_inferred, false);
+  assert.equal(readFinanceAnomalyCommand.payload.photo_attached, false);
+  assert.equal(readFinanceAnomalyCommand.payload.payment_executed, false);
+  assert.equal(readFinanceAnomalyCommand.payload.catalog_published, false);
+  assert.equal(readFinanceAnomalyCommand.payload.mark_paid, false);
+  assert.equal(readFinanceAnomalyCommand.payload.theology_decided, false);
+  assert.equal(readFinanceAnomalyCommand.payload.anomaly_id, undefined);
+  assert.equal(readFinanceAnomalyCommand.payload.rationale, undefined);
+  assert.equal(readFinanceAnomalyCommand.payload.org_id, undefined);
+  assert.equal(readFinanceAnomalyCommand.payload.transaction_id, undefined);
+  assert.equal(readFinanceAnomalyCommand.payload.rule_version, undefined);
+  assert.equal(readFinanceAnomalyCommand.payload.content_hash, undefined);
+  assert.equal(readFinanceAnomalyCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes(financeAnomaly.payload.anomaly_id), false);
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes(financeBatch.payload.transactions[1].transaction_id), false);
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes('capital review'), false);
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes('Outflow near'), false);
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes('rule-v1'), false);
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes('parish-fin'), false);
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes('CREATE_REPORT'), false);
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes('RESOLVE_ANOMALY'), false);
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes('EXPLAINED'), false);
+  assert.equal(JSON.stringify(readFinanceAnomalyCommand.payload).includes('CATALOG_APPROVED'), false);
+  const financeAnomalyListCommandStill = await call(env, '/api/app/financial-integrity/anomalies', {token: buyer.token});
+  assert.equal(financeAnomalyListCommandStill.response.status, 200);
+  assert.equal(financeAnomalyListCommandStill.payload.state, 'ready');
+  assert.equal(financeAnomalyListCommandStill.payload.money_moved, false);
+  assert.equal('rationale' in financeAnomalyListCommandStill.payload.items[0], false);
+  assert.equal(financeAnomalyListCommandStill.payload.items[0].status, 'OPEN');
+  assert.equal(financeAnomalyListCommandStill.payload.items[0].conclusive, false);
+  assert.equal(financeAnomalyListCommandStill.payload.items[0].automated_accusation, false);
+  assert.equal(financeAnomalyListCommandStill.payload.items[0].anomaly_id, financeAnomaly.payload.anomaly_id);
   const financeAnomalyDetail = await call(
     env,
     `/api/app/financial-integrity/anomaly?anomaly_id=${financeAnomaly.payload.anomaly_id}`,
@@ -27826,6 +27912,19 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(resolvedFinanceAnomaly.response.status, 201);
   assert.equal(resolvedFinanceAnomaly.payload.status, 'EXPLAINED');
+  assert.equal((await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-res-000000001', {token: ownerToken})).response.status, 404);
+  const financeAnomalyCommandAfterResolve = await call(env, '/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001', {token: ownerToken});
+  assert.equal(financeAnomalyCommandAfterResolve.response.status, 200);
+  assert.equal(financeAnomalyCommandAfterResolve.payload.status, 'OPEN');
+  assert.equal(financeAnomalyCommandAfterResolve.payload.conclusive, false);
+  assert.equal(financeAnomalyCommandAfterResolve.payload.automated_accusation, false);
+  assert.equal(financeAnomalyCommandAfterResolve.payload.automated_action, false);
+  assert.equal(JSON.stringify(financeAnomalyCommandAfterResolve.payload).includes('RESOLVE_ANOMALY'), false);
+  assert.equal(JSON.stringify(financeAnomalyCommandAfterResolve.payload).includes('EXPLAINED'), false);
+  assert.equal(JSON.stringify(financeAnomalyCommandAfterResolve.payload).includes('CREATE_REPORT'), false);
+  assert.equal(JSON.stringify(financeAnomalyCommandAfterResolve.payload).includes('Invoice matched'), false);
+  assert.equal(JSON.stringify(financeAnomalyCommandAfterResolve.payload).includes('capital review'), false);
+  assert.equal(JSON.stringify(financeAnomalyCommandAfterResolve.payload).includes(financeAnomaly.payload.anomaly_id), false);
   assert.equal((await call(
     env,
     `/api/app/financial-integrity/fund?fund_id=${financeFund.payload.fund_id}&storefront_key=HEBREW_JEWISH`,

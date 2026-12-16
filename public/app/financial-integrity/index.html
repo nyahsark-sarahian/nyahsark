@@ -148,6 +148,13 @@
       </label>
       <button class="button" type="submit">Flag anomaly</button>
     </form>
+    <form id="anomaly-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded anomaly</button>
+      <p class="form-note">The anomaly and rationale stay hidden. This is not an accusation. Faith is not inferred.</p>
+    </form>
     <form id="resolve-form" class="panel" hidden>
       <h2>Resolve an anomaly</h2>
       <p>Explain, dismiss, or escalate. Automated action is off.</p>

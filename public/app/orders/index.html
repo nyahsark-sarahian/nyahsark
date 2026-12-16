@@ -374,6 +374,15 @@
       <button class="button" type="submit">Release reservation</button>
     </form>
 
+    <form id="queue-expire-form" class="panel">
+      <h2>Expire a past hold</h2>
+      <p>Owner only. A hold can expire only after its time has passed. No money moves and stock counts stay hidden.</p>
+      <label>Reservation
+        <input name="reservation_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Expire reservation</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

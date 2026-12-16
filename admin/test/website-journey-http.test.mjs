@@ -1264,6 +1264,56 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(queueDetail.response.status, 200);
   assert.equal(queueDetail.payload.status, 'RELEASED');
   assert.equal((await call(env, '/api/app/orders/queue', {token: maker.token})).response.status, 403);
+  const expireReservation = await reserveMtoCapacity(env.DB, {
+    requestId: 'http-expire-rsv-001',
+    membershipId: delayMembership,
+    materialPoolId: pool.material_pool_id,
+    capacitySlotId: slot.capacity_slot_id,
+    materialUnits: 1,
+    capacityUnits: 1
+  }, ownerActor);
+  assert.equal((await call(env, '/api/app/orders/queue/expire', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-expire-buyer', reservation_id: expireReservation.reservation_id}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/queue/expire', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-expire-early', reservation_id: expireReservation.reservation_id}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/queue/expire', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-expire-hebr',
+      reservation_id: expireReservation.reservation_id,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/queue/expire', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-expire-pay', reservation_id: expireReservation.reservation_id, money_moved: true}
+  })).response.status, 400);
+  sqlite.prepare('UPDATE commerce_mto_reservations SET expires_at=1 WHERE id=?').run(expireReservation.reservation_id);
+  const expired = await call(env, '/api/app/orders/queue/expire', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-expire-0001', reservation_id: expireReservation.reservation_id}
+  });
+  assert.equal(expired.response.status, 201);
+  assert.equal(expired.payload.status, 'EXPIRED');
+  assert.equal(expired.payload.hold_released, true);
+  assert.equal(expired.payload.money_moved, false);
+  assert.equal(expired.payload.payment_executed, false);
+  assert.equal('material_units' in expired.payload, false);
+  const expiredDetail = await call(
+    env,
+    `/api/app/orders/queue/item?reservation_id=${expireReservation.reservation_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(expiredDetail.payload.status, 'EXPIRED');
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

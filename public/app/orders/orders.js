@@ -1165,6 +1165,33 @@ document.getElementById('queue-release-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('queue-expire-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/queue/expire', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('mto-expire'),
+        reservation_id: form.elements.namedItem('reservation_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('queue-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'The hold expired. No money moved.'
+        : (result?.error || 'Reservation could not expire.')
+    );
+    if (response.ok) await loadQueue();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 const engravingParams = new URLSearchParams(location.search);
 if (document.getElementById('engraving-list')) {
   void loadEngravingList();

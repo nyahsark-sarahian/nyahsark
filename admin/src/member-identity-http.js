@@ -867,7 +867,8 @@ import {
   saveMemberQuoteProof,
   getMemberMtoQueueItem,
   listMemberMtoQueue,
-  releaseMemberMtoReservation
+  releaseMemberMtoReservation,
+  expireMemberMtoReservation
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -1038,6 +1039,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/queue',
   '/api/app/orders/queue/item',
   '/api/app/orders/queue/release',
+  '/api/app/orders/queue/expire',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -3547,6 +3549,19 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 4 * 1024);
     const result = await releaseMemberMtoReservation(env.DB, principal, {
+      requestId: body.request_id,
+      reservationId: body.reservation_id,
+      paymentExecuted: body.payment_executed,
+      moneyMoved: body.money_moved,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/queue/expire') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    const result = await expireMemberMtoReservation(env.DB, principal, {
       requestId: body.request_id,
       reservationId: body.reservation_id,
       paymentExecuted: body.payment_executed,

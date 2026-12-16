@@ -420,6 +420,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /queue-list/);
   assert.match(orders, /\/api\/app\/orders\/queue/);
   assert.match(orders, /Stock counts stay hidden/);
+  assert.match(orders, /queue-expire-form/);
+  assert.match(orders, /\/api\/app\/orders\/queue\/expire/);
+  assert.match(orders, /The hold expired/);
   assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
@@ -4887,6 +4890,12 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   );
   assert.equal(queueItem.status, 200);
   assert.equal(new URL(observed.url).search, '?reservation_id=mto-rsv-0123456789abcdef01234567');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/queue/expire', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/queue/expire?foo=1', {headers}), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/queue/release', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

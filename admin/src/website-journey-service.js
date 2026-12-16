@@ -502,6 +502,7 @@ import {
   submitStorefrontQuoteProof
 } from './storefront-quote-proof-service.js';
 import {
+  expireMtoReservation,
   getMtoReservation,
   listMtoProductionQueue,
   releaseMtoReservation
@@ -1223,6 +1224,28 @@ export async function releaseMemberMtoReservation(database, principal, input) {
   }, memberActor(principal));
   const detail = await getMtoReservation(database, saved.reservation_id);
   return {...queuePayload(detail), idempotent: saved.idempotent};
+}
+
+export async function expireMemberMtoReservation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.paymentExecuted === true || input?.payment_executed === true || input?.moneyMoved === true || input?.money_moved === true) {
+    fail(400, 'Expiring a reservation does not move money');
+  }
+  const saved = await expireMtoReservation(database, {
+    requestId: requestId(input?.requestId),
+    reservationId: input?.reservationId || input?.reservation_id
+  }, memberActor(principal));
+  return {
+    reservation_id: saved.reservation_id,
+    status: 'EXPIRED',
+    hold_released: true,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    money_moved: false,
+    idempotent: saved.idempotent
+  };
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

@@ -13076,6 +13076,51 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       communication_requirement: 'GUIDED'
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-00003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-00004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-assess-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-assess-submit-1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readAbility = await call(env, '/api/app/artisan/abilities?request_id=http-artisan-ability-00001', {token: ownerToken});
+  assert.equal(readAbility.response.status, 200);
+  assert.equal(readAbility.payload.found, true);
+  assert.equal(readAbility.payload.auto_assigned, false);
+  assert.equal(readAbility.payload.emergency_dispatch, false);
+  assert.equal(readAbility.payload.identity_verified, false);
+  assert.equal(readAbility.payload.live_email_sent, false);
+  assert.equal(readAbility.payload.faith_inferred, false);
+  assert.equal(readAbility.payload.photo_attached, false);
+  assert.equal(readAbility.payload.payment_executed, false);
+  assert.equal(readAbility.payload.catalog_published, false);
+  assert.equal(readAbility.payload.mark_paid, false);
+  assert.equal(readAbility.payload.theology_decided, false);
+  assert.equal('assignment_id' in readAbility.payload, false);
+  assert.equal('assessment_id' in readAbility.payload, false);
+  assert.equal('participant_id' in readAbility.payload, false);
+  assert.equal('selection_rationale' in readAbility.payload, false);
+  assert.equal(JSON.stringify(readAbility.payload).includes(assigned.payload.assignments[0].assignment_id), false);
+  assert.equal(JSON.stringify(readAbility.payload).includes(assessed.payload.assessment_id), false);
+  assert.equal(JSON.stringify(readAbility.payload).includes(profiled.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readAbility.payload).includes('Large grips and simple view'), false);
+  const abilitiesStill = await call(env, '/api/app/artisan/abilities', {token: maker.token});
+  assert.equal(abilitiesStill.response.status, 200);
+  assert.equal(abilitiesStill.payload.state, 'ready');
+  const abilityStill = await call(
+    env,
+    `/api/app/artisan/ability?assignment_id=${assigned.payload.assignments[0].assignment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(abilityStill.response.status, 200);
+  assert.equal(abilityStill.payload.motor_requirement, 'SUPPORT');
   assert.equal((await call(env, '/api/app/artisan/instructions', {
     method: 'POST',
     token: maker.token,

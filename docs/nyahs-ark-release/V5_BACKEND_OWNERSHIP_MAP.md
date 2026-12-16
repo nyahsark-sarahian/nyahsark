@@ -294,6 +294,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Help request command read | Help request command read | FamilyTies HTTP 1/1 |
 | Schedule command read | Schedule command read | FamilyTies HTTP 1/1 |
 | Skill assessment command read | Skill assessment command read | FamilyTies HTTP 1/1 |
+| Ability link command read | Ability link command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

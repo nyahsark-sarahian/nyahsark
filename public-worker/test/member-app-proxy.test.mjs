@@ -961,6 +961,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/schedules\/changes/);
   assert.match(artisan, /\/api\/app\/artisan\/schedules\/change/);
   assert.match(artisan, /ability-form/);
+  assert.match(artisan, /ability-command-read-form/);
   assert.match(artisan, /Link assignment ability/);
   assert.match(artisan, /ability-history/);
   assert.match(artisan, /\/api\/app\/artisan\/abilities/);
@@ -2493,6 +2494,17 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(scheduleChange.status, 200);
   assert.equal(new URL(observed.url).search, '?change_id=artisan-schg-change-0000000001');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/schedules/change?foo=1'), env)).status, 404);
+  const abilities = await proxyPublicRequest(request('/api/app/artisan/abilities'), env);
+  assert.equal(abilities.status, 200);
+  const abilityCommand = await proxyPublicRequest(
+    request('/api/app/artisan/abilities?request_id=http-artisan-ability-00001'),
+    env
+  );
+  assert.equal(abilityCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/abilities');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-ability-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/abilities?request_id=http-artisan-ability-00001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/abilities?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/abilities?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

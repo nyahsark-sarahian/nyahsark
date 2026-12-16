@@ -501,6 +501,11 @@ import {
   listStorefrontQuoteProofs,
   submitStorefrontQuoteProof
 } from './storefront-quote-proof-service.js';
+import {
+  getMtoReservation,
+  listMtoProductionQueue,
+  releaseMtoReservation
+} from './storefront-stock-mto-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -1171,6 +1176,53 @@ export async function saveMemberQuoteProof(database, principal, input) {
     attachmentObjectKey: null
   }, memberActor(principal));
   return {...proofPayload(saved), idempotent: saved.idempotent};
+}
+
+function queuePayload(row) {
+  return {
+    reservation_id: row.reservation_id,
+    membership_id: row.membership_id,
+    promise_date: row.promise_date,
+    status: row.status,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    money_moved: false
+  };
+}
+
+export async function listMemberMtoQueue(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const listed = await listMtoProductionQueue(database, {});
+  const items = (listed.items || []).map(queuePayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    payment_executed: false,
+    money_moved: false,
+    items
+  };
+}
+
+export async function getMemberMtoQueueItem(database, principal, reservationId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return queuePayload(await getMtoReservation(database, reservationId));
+}
+
+export async function releaseMemberMtoReservation(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.paymentExecuted === true || input?.payment_executed === true || input?.moneyMoved === true || input?.money_moved === true) {
+    fail(400, 'Releasing a reservation does not move money');
+  }
+  const saved = await releaseMtoReservation(database, {
+    requestId: requestId(input?.requestId),
+    reservationId: input?.reservationId || input?.reservation_id
+  }, memberActor(principal));
+  const detail = await getMtoReservation(database, saved.reservation_id);
+  return {...queuePayload(detail), idempotent: saved.idempotent};
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

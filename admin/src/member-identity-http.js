@@ -864,7 +864,10 @@ import {
   recordMemberMtoDelay,
   getMemberQuoteProof,
   listMemberQuoteProofs,
-  saveMemberQuoteProof
+  saveMemberQuoteProof,
+  getMemberMtoQueueItem,
+  listMemberMtoQueue,
+  releaseMemberMtoReservation
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -1032,6 +1035,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/delays/acknowledge',
   '/api/app/orders/proofs',
   '/api/app/orders/proof',
+  '/api/app/orders/queue',
+  '/api/app/orders/queue/item',
+  '/api/app/orders/queue/release',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -1666,6 +1672,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/boundary',
   '/api/app/orders/delay',
   '/api/app/orders/proof',
+  '/api/app/orders/queue/item',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -3513,6 +3520,37 @@ async function dispatchMember(request, env, url) {
       photo: body.photo,
       file: body.file,
       attachmentObjectKey: body.attachment_object_key,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/queue') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberMtoQueue(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/queue/item') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'reservation_id' || url.searchParams.getAll('reservation_id').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberMtoQueueItem(
+      env.DB,
+      principal,
+      url.searchParams.get('reservation_id')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/queue/release') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    const result = await releaseMemberMtoReservation(env.DB, principal, {
+      requestId: body.request_id,
+      reservationId: body.reservation_id,
+      paymentExecuted: body.payment_executed,
+      moneyMoved: body.money_moved,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});

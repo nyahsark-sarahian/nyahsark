@@ -1213,6 +1213,57 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(proofDetail.payload.checkout_allowed, false);
   assert.equal('priced_cents' in proofDetail.payload, false);
   assert.equal((await call(env, '/api/app/orders/proofs', {token: maker.token})).response.status, 403);
+  const queueReservation = await reserveMtoCapacity(env.DB, {
+    requestId: 'http-queue-rsv-0001',
+    membershipId: delayMembership,
+    materialPoolId: pool.material_pool_id,
+    capacitySlotId: slot.capacity_slot_id,
+    materialUnits: 1,
+    capacityUnits: 1
+  }, ownerActor);
+  const queued = await call(env, '/api/app/orders/queue', {token: buyer.token});
+  assert.equal(queued.response.status, 200);
+  assert.equal(queued.payload.payment_executed, false);
+  assert.equal(queued.payload.items.some((item) => item.reservation_id === queueReservation.reservation_id), true);
+  assert.equal('material_units' in queued.payload.items[0], false);
+  assert.equal((await call(env, '/api/app/orders/queue?foo=1', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/queue/release', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-queue-buyer', reservation_id: queueReservation.reservation_id}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/queue/release', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-queue-pay', reservation_id: queueReservation.reservation_id, money_moved: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/queue/release', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-queue-hebr',
+      reservation_id: queueReservation.reservation_id,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const released = await call(env, '/api/app/orders/queue/release', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-queue-rel-0001', reservation_id: queueReservation.reservation_id}
+  });
+  assert.equal(released.response.status, 201);
+  assert.equal(released.payload.status, 'RELEASED');
+  assert.equal(released.payload.money_moved, false);
+  assert.equal(released.payload.payment_executed, false);
+  assert.equal('material_units' in released.payload, false);
+  const queueDetail = await call(
+    env,
+    `/api/app/orders/queue/item?reservation_id=${queueReservation.reservation_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(queueDetail.response.status, 200);
+  assert.equal(queueDetail.payload.status, 'RELEASED');
+  assert.equal((await call(env, '/api/app/orders/queue', {token: maker.token})).response.status, 403);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

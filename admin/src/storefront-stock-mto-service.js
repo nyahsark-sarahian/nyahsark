@@ -369,6 +369,24 @@ export async function listMembershipLeadTimeEstimates(database) {
   return {state: items.length ? 'ready' : 'empty', faith_scope: 'CATHOLIC', payment_executed: false, shipment_created: false, items};
 }
 
+export async function getMtoReservation(database, reservationId) {
+  if (!database?.prepare) throw new HttpError(503, 'MTO queue is temporarily unavailable');
+  if (typeof reservationId !== 'string' || !ID_PATTERN.test(reservationId)) invalid('Reservation is invalid');
+  const row = await database.prepare(
+    `SELECT id,membership_id,promise_date,status,storefront_id
+     FROM commerce_mto_reservations WHERE id=?`
+  ).bind(reservationId).first();
+  if (!row || row.storefront_id !== CATHOLIC_STOREFRONT_ID) throw new HttpError(404, 'Reservation not found');
+  return {
+    reservation_id: row.id,
+    membership_id: row.membership_id,
+    promise_date: row.promise_date,
+    status: row.status,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false
+  };
+}
+
 export async function listMtoProductionQueue(database, {workDate = null} = {}) {
   if (!database?.prepare) throw new HttpError(503, 'MTO queue is temporarily unavailable');
   if (workDate != null && (typeof workDate !== 'string' || !DATE_PATTERN.test(workDate))) {

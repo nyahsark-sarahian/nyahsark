@@ -1119,6 +1119,52 @@ document.getElementById('proof-form')?.addEventListener('submit', async (event) 
   }
 });
 
+async function loadQueue() {
+  const panel = document.getElementById('queue-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading the Catholic made-to-order queue…');
+  const listed = await authorizedJson('/api/app/orders/queue');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'The queue could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.length} reservation${listed.payload.items.length === 1 ? '' : 's'}. Stock counts stay hidden.`
+      : 'No Catholic reservation is listed. Stock counts stay hidden.'
+  );
+}
+
+document.getElementById('queue-release-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/queue/release', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('mto-release'),
+        reservation_id: form.elements.namedItem('reservation_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('queue-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Reservation ${result.status}. No money moved.`
+        : (result?.error || 'Reservation could not be released.')
+    );
+    if (response.ok) await loadQueue();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 const engravingParams = new URLSearchParams(location.search);
 if (document.getElementById('engraving-list')) {
   void loadEngravingList();
@@ -1137,3 +1183,4 @@ if (document.getElementById('variant-list')) void loadVariants('ROSARY');
 if (document.getElementById('boundary-list')) void loadBoundaries();
 if (document.getElementById('delay-list')) void loadDelays();
 if (document.getElementById('proof-list')) void loadProofs();
+if (document.getElementById('queue-list')) void loadQueue();

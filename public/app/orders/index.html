@@ -357,6 +357,23 @@
       <button class="button" type="submit">Submit proof</button>
     </form>
 
+    <section id="queue-list" class="panel" data-state="empty">
+      <h2>Made-to-order queue</h2>
+      <p id="queue-list-copy" data-surface-copy>No Catholic reservation is listed. Stock counts stay hidden. No money moves.</p>
+    </section>
+    <section id="queue-detail" class="panel" data-state="empty">
+      <h2>Reservation</h2>
+      <p id="queue-detail-copy" data-surface-copy>No reservation is open. Releasing one does not move money.</p>
+    </section>
+    <form id="queue-release-form" class="panel">
+      <h2>Release a reservation</h2>
+      <p>Owner only. Returns the hold. No money moves and stock counts stay hidden.</p>
+      <label>Reservation
+        <input name="reservation_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Release reservation</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

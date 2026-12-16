@@ -545,6 +545,9 @@ function publicRoute(pathname, method) {
       '/api/app/orders/delays/acknowledge': ['POST'],
       '/api/app/orders/proofs': ['GET', 'POST'],
       '/api/app/orders/proof': ['GET'],
+      '/api/app/orders/queue': ['GET'],
+      '/api/app/orders/queue/item': ['GET'],
+      '/api/app/orders/queue/release': ['POST'],
       '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
@@ -1207,6 +1210,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/orders/delays'
           || pathname === '/api/app/orders/delays/acknowledge'
           || pathname === '/api/app/orders/proofs'
+          || pathname === '/api/app/orders/queue/release'
           || pathname === '/api/app/privacy/preferences'
           || pathname === '/api/app/privacy/preferences/revoke'
           || pathname === '/api/app/ops-health/snapshots'
@@ -2157,6 +2161,16 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const orderRef = params.get('order_ref');
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)
       ? `?order_ref=${encodeURIComponent(orderRef)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/queue' || url.pathname === '/api/app/orders/queue/release') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/queue/item') {
+    const reservationId = params.get('reservation_id');
+    if (!reservationId || params.getAll('reservation_id').length !== 1 || [...params].length !== 1) return null;
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reservationId)
+      ? `?reservation_id=${encodeURIComponent(reservationId)}`
       : null;
   }
   if (url.pathname === '/api/app/orders/proofs') {

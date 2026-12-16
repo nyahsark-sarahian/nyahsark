@@ -80,5 +80,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0116 map | Catholic cart switch checks | persona HTTP 1/1 |
 | 0121 map | Catholic promise delay notices | persona HTTP 1/1 |
 | 0112 map | Catholic quote proofs | persona HTTP 1/1 |
+| 0113 map | Catholic reservation release | persona HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

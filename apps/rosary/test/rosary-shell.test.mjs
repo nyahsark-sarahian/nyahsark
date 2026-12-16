@@ -3875,6 +3875,64 @@ test('Rosary prayer start shows loading then error on hardware claim', async () 
   assert.match(done.error, /hardware lighting/i);
 });
 
+test('Rosary offline reconcile refuses a moved bead', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async reconcilePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', hardware: false, illuminated: false, live_email: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1, bead_index: 3, mystery_set: 'JOYFUL'};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const reconciled = shell.reconcileOffline();
+  const done = await reconciled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary offline reconcile reload refuses a changed mystery', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1}
+          : {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'SORROWFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1};
+      },
+      async reconcilePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', hardware: false, illuminated: false, live_email: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1, bead_index: 0, mystery_set: 'JOYFUL'};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const reconciled = shell.reconcileOffline();
+  const done = await reconciled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary offline reconcile refuses a changed content version', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -1928,6 +1928,8 @@ export function createRosaryShell({session, client} = {}) {
         if (!prayer?.session_id) throw new Error('Start a prayer session first.');
         const prayerId = prayer.session_id;
         const priorVersion = prayer.content_version;
+        const priorBead = Number(prayer.bead_index) || 0;
+        const expectedMystery = prayer.mystery_set;
         route = 'pray';
         const reconciled = await client.reconcilePrayer({
           requestId: newRequestId('ros'),
@@ -1943,6 +1945,12 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (reconciled.content_version != null && priorVersion != null && Number(reconciled.content_version) !== Number(priorVersion)) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (reconciled.bead_index != null && Number(reconciled.bead_index) !== priorBead) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (reconciled.mystery_set && expectedMystery && reconciled.mystery_set !== expectedMystery) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         const sessionId = prayerId;
@@ -1968,6 +1976,12 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (prayer.content_version != null && priorVersion != null && Number(prayer.content_version) !== Number(priorVersion)) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (prayer.bead_index != null && Number(prayer.bead_index) !== priorBead) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (prayer.mystery_set && expectedMystery && prayer.mystery_set !== expectedMystery) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         route = 'pray';

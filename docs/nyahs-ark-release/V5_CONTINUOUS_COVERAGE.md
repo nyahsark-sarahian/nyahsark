@@ -373,6 +373,7 @@
 | AI literacy exercise command read | AI literacy exercise command read | LOCAL_TESTED |
 | AI literacy attempt command read | AI literacy attempt command read | LOCAL_TESTED |
 | Institute registration command read | Institute registration command read | LOCAL_TESTED |
+| Archive collection command read | Archive collection command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

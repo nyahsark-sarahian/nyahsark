@@ -231,6 +231,27 @@ document.getElementById('institute-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('collection-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/institute-knowledge/collections/command?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('collection-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Collection command read. The collection, institute, title, and scope note stay hidden. Member access stayed on.'
+        : (payload?.error || 'The collection command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('collection-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

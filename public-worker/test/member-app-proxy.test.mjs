@@ -1451,6 +1451,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(literacy), false);
   assert.match(institute, /\/api\/app\/institute-knowledge\/institutes/);
   assert.match(institute, /institute-command-read-form/);
+  assert.match(institute, /collection-command-read-form/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/institute/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/records/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/contributions/);
@@ -5784,6 +5785,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?institute_id=rik-ins-institute-000000001');
   const collections = await proxyPublicRequest(request('/api/app/institute-knowledge/collections'), env);
   assert.equal(collections.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/collections');
+  assert.equal(new URL(observed.url).search, '');
+  const collectionCommand = await proxyPublicRequest(request('/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001'), env);
+  assert.equal(collectionCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/collections/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-rik-col-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/collections/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/collections?request_id=http-rik-col-000000001'), env)).status, 404);
+  const collectionsStill = await proxyPublicRequest(request('/api/app/institute-knowledge/collections'), env);
+  assert.equal(collectionsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/collections');
+  assert.equal(new URL(observed.url).search, '');
   const collectionRow = await proxyPublicRequest(
     request('/api/app/institute-knowledge/collection?collection_id=rik-col-collection-00000001'),
     env

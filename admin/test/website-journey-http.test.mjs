@@ -29261,6 +29261,86 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(instituteCommandAfterCollection.payload).includes('Founding'), false);
   assert.equal(JSON.stringify(instituteCommandAfterCollection.payload).includes(institute.payload.institute_id), false);
   assert.equal(JSON.stringify(instituteCommandAfterCollection.payload).includes('Mercy'), false);
+  const collectionStored = await env.DB.prepare(
+    'SELECT action, result_json FROM religious_institute_knowledge_commands WHERE request_id=?'
+  ).bind('http-rik-col-000000001').first();
+  const collectionPrior = JSON.parse(collectionStored.result_json);
+  assert.equal(collectionStored.action, 'CREATE_COLLECTION');
+  assert.equal(collectionPrior.status, 'ACTIVE');
+  assert.equal(collectionPrior.access_class, 'MEMBER');
+  assert.equal(collectionPrior.faith_scope, 'CATHOLIC');
+  assert.equal(collectionPrior.file_uploaded, undefined);
+  assert.equal(collectionPrior.autonomous_theology, undefined);
+  assert.equal(collectionPrior.autonomous, undefined);
+  assert.equal(collectionPrior.public, undefined);
+  assert.equal(collectionPrior.money_moved, undefined);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections?request_id=http-rik-col-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collection?request_id=http-rik-col-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-ins-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCollectionCommand = await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001', {token: ownerToken});
+  assert.equal(readCollectionCommand.response.status, 200);
+  assert.equal(readCollectionCommand.payload.found, true);
+  assert.equal(readCollectionCommand.payload.action, 'CREATE_COLLECTION');
+  assert.equal(readCollectionCommand.payload.status, 'ACTIVE');
+  assert.equal(readCollectionCommand.payload.access_class, 'MEMBER');
+  assert.equal(readCollectionCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readCollectionCommand.payload.autonomous, false);
+  assert.equal(readCollectionCommand.payload.autonomous_theology, false);
+  assert.equal(readCollectionCommand.payload.teaching_authority, false);
+  assert.equal(readCollectionCommand.payload.canonical_outcome, false);
+  assert.equal(readCollectionCommand.payload.live_email, false);
+  assert.equal(readCollectionCommand.payload.live_email_sent, false);
+  assert.equal(readCollectionCommand.payload.internal_notes_exposed, false);
+  assert.equal(readCollectionCommand.payload.public, false);
+  assert.equal(readCollectionCommand.payload.faith_inferred, false);
+  assert.equal(readCollectionCommand.payload.photo_attached, false);
+  assert.equal(readCollectionCommand.payload.payment_executed, false);
+  assert.equal(readCollectionCommand.payload.catalog_published, false);
+  assert.equal(readCollectionCommand.payload.theology_decided, false);
+  assert.equal(readCollectionCommand.payload.mark_paid, false);
+  assert.equal(readCollectionCommand.payload.emergency_dispatch, false);
+  assert.equal(readCollectionCommand.payload.identity_verified, false);
+  assert.equal(readCollectionCommand.payload.kyc_live, false);
+  assert.equal(readCollectionCommand.payload.payments_enabled, false);
+  assert.equal(readCollectionCommand.payload.file_uploaded, false);
+  assert.equal(readCollectionCommand.payload.live_storage, false);
+  assert.equal(readCollectionCommand.payload.money_moved, false);
+  assert.equal(readCollectionCommand.payload.can_publish, false);
+  assert.equal(readCollectionCommand.payload.collection_id, undefined);
+  assert.equal(readCollectionCommand.payload.institute_id, undefined);
+  assert.equal(readCollectionCommand.payload.title, undefined);
+  assert.equal(readCollectionCommand.payload.scope_note, undefined);
+  assert.equal(readCollectionCommand.payload.content_hash, undefined);
+  assert.equal(readCollectionCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readCollectionCommand.payload).includes(collection.payload.collection_id), false);
+  assert.equal(JSON.stringify(readCollectionCommand.payload).includes(institute.payload.institute_id), false);
+  assert.equal(JSON.stringify(readCollectionCommand.payload).includes('Founding'), false);
+  assert.equal(JSON.stringify(readCollectionCommand.payload).includes('founding materials'), false);
+  assert.equal(JSON.stringify(readCollectionCommand.payload).includes('REGISTER_INSTITUTE'), false);
+  assert.equal(JSON.stringify(readCollectionCommand.payload).includes('CREATE_RECORD'), false);
+  assert.equal(JSON.stringify(readCollectionCommand.payload).includes('CATALOG_APPROVED'), false);
+  const collectionListCommand = await call(env, '/api/app/institute-knowledge/collections', {token: ownerToken});
+  assert.equal(collectionListCommand.response.status, 200);
+  assert.equal('scope_note' in collectionListCommand.payload.items[0], false);
+  assert.equal(collectionListCommand.payload.items[0].status, 'ACTIVE');
+  assert.equal(collectionListCommand.payload.items[0].access_class, 'MEMBER');
+  assert.equal(collectionListCommand.payload.items[0].title, 'Founding papers');
+  assert.equal(collectionListCommand.payload.items[0].collection_id, collection.payload.collection_id);
+  const instituteCommandStillActive = await call(env, '/api/app/institute-knowledge/institutes/command?request_id=http-rik-ins-000000001', {token: ownerToken});
+  assert.equal(instituteCommandStillActive.response.status, 200);
+  assert.equal(instituteCommandStillActive.payload.action, 'REGISTER_INSTITUTE');
+  assert.equal(instituteCommandStillActive.payload.status, 'ACTIVE');
+  assert.equal(instituteCommandStillActive.payload.file_uploaded, false);
   const publicRecord = await call(env, '/api/app/institute-knowledge/records', {
     method: 'POST',
     token: ownerToken,
@@ -29276,6 +29356,23 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(publicRecord.response.status, 201);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-rec-000000001', {token: ownerToken})).response.status, 404);
+  const collectionCommandAfterRecord = await call(env, '/api/app/institute-knowledge/collections/command?request_id=http-rik-col-000000001', {token: ownerToken});
+  assert.equal(collectionCommandAfterRecord.response.status, 200);
+  assert.equal(collectionCommandAfterRecord.payload.action, 'CREATE_COLLECTION');
+  assert.equal(collectionCommandAfterRecord.payload.status, 'ACTIVE');
+  assert.equal(collectionCommandAfterRecord.payload.access_class, 'MEMBER');
+  assert.equal(JSON.stringify(collectionCommandAfterRecord.payload).includes('CREATE_RECORD'), false);
+  assert.equal(JSON.stringify(collectionCommandAfterRecord.payload).includes('REGISTER_INSTITUTE'), false);
+  assert.equal(JSON.stringify(collectionCommandAfterRecord.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(collectionCommandAfterRecord.payload).includes('Founding'), false);
+  assert.equal(JSON.stringify(collectionCommandAfterRecord.payload).includes('citation'), false);
+  assert.equal(JSON.stringify(collectionCommandAfterRecord.payload).includes(collection.payload.collection_id), false);
+  assert.equal(JSON.stringify(collectionCommandAfterRecord.payload).includes(institute.payload.institute_id), false);
+  const instituteCommandAfterRecord = await call(env, '/api/app/institute-knowledge/institutes/command?request_id=http-rik-ins-000000001', {token: ownerToken});
+  assert.equal(instituteCommandAfterRecord.response.status, 200);
+  assert.equal(instituteCommandAfterRecord.payload.action, 'REGISTER_INSTITUTE');
+  assert.equal(instituteCommandAfterRecord.payload.status, 'ACTIVE');
   const publicRecordDetail = await call(
     env,
     `/api/app/institute-knowledge/record?record_id=${publicRecord.payload.record_id}`,

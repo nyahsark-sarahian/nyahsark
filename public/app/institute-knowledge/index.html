@@ -80,6 +80,13 @@
       </label>
       <button class="button" type="submit">Create collection</button>
     </form>
+    <form id="collection-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded collection</button>
+      <p class="form-note">The collection, institute, title, and scope note stay hidden. Member access stays on. Faith is not inferred.</p>
+    </form>
     <section id="collection-list" class="panel" data-state="empty">
       <h2>Collections</h2>
       <p id="collection-list-copy" data-surface-copy>No collections are listed. Restricted records do not leak.</p>

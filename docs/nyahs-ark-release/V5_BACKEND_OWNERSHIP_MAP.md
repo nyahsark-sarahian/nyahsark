@@ -400,6 +400,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | AI literacy exercise command read | AI literacy exercise command read | FamilyTies HTTP 1/1 |
 | AI literacy attempt command read | AI literacy attempt command read | FamilyTies HTTP 1/1 |
 | Institute registration command read | Institute registration command read | FamilyTies HTTP 1/1 |
+| Archive collection command read | Archive collection command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

@@ -2001,6 +2001,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/ecumenical-research/projects/command',
     '/api/app/ecumenical-research/sources/command',
     '/api/app/ecumenical-research/reviews/command',
+    '/api/app/ai-literacy/courses/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

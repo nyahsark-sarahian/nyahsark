@@ -83,6 +83,9 @@ function rejectPrayerShape(row, expected = {}) {
   if (expected.version === 1 && row?.content_version != null && Number(row.content_version) !== 1) {
     throw new Error('Rosary app refused a hardware lighting claim.');
   }
+  if (expected.advanced === true && row?.content_version != null && Number(row.content_version) <= 1) {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
   return row;
 }
 
@@ -619,8 +622,8 @@ export function createRosaryShell({session, client} = {}) {
         const advanced = rejectPrayerShape(rejectPrayerHardware(await client.advancePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayer.session_id
-        })), {status: 'ACTIVE'});
-        prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(advanced.session_id || prayer.session_id)), {status: 'ACTIVE'});
+        })), {status: 'ACTIVE', offline: true, advanced: true});
+        prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(advanced.session_id || prayer.session_id)), {status: 'ACTIVE', offline: true, advanced: true});
         route = 'pray';
         phase = 'success';
         const guide = describeBead(prayer.bead_index, mystery);
@@ -636,8 +639,8 @@ export function createRosaryShell({session, client} = {}) {
         const completed = rejectPrayerShape(rejectPrayerHardware(await client.completePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayer.session_id
-        })), {status: 'COMPLETED'});
-        prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(completed.session_id || prayer.session_id)), {status: 'COMPLETED'});
+        })), {status: 'COMPLETED', offline: true, advanced: true});
+        prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(completed.session_id || prayer.session_id)), {status: 'COMPLETED', offline: true, advanced: true});
         route = 'pray';
         phase = prayer.status === 'COMPLETED' ? 'success' : 'error';
         status = 'Prayer completed. Hardware stays off. Nothing was emailed.';

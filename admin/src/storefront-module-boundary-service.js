@@ -121,6 +121,49 @@ export async function assertArtisanPublicationTarget(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listArtisanPublicationTargets(database) {
+  if (!database?.prepare) throw new HttpError(503, 'Module boundaries are temporarily unavailable');
+  const rows = await database.prepare(
+    `SELECT id,artifact_id,catholic_approval_state
+     FROM commerce_artisan_publication_targets
+     WHERE catholic_target=1 AND hebrew_target=0
+     ORDER BY created_at DESC, id`
+  ).all();
+  return {
+    items: (rows?.results || []).map((row) => ({
+      target_id: row.id,
+      artifact_id: row.artifact_id,
+      catholic_target: true,
+      hebrew_target: false,
+      catholic_approval_state: row.catholic_approval_state,
+      hebrew_approval_state: 'NONE',
+      faith_inferred: false
+    }))
+  };
+}
+
+export async function getArtisanPublicationTarget(database, artifactId) {
+  if (!database?.prepare) throw new HttpError(503, 'Module boundaries are temporarily unavailable');
+  if (typeof artifactId !== 'string' || !ID_PATTERN.test(artifactId)) invalid('Artifact is invalid');
+  const row = await database.prepare(
+    `SELECT id,artifact_id,catholic_approval_state
+     FROM commerce_artisan_publication_targets
+     WHERE artifact_id=? AND catholic_target=1 AND hebrew_target=0
+     ORDER BY created_at DESC, id
+     LIMIT 1`
+  ).bind(artifactId).first();
+  if (!row) throw new HttpError(404, 'Publication target not found');
+  return {
+    target_id: row.id,
+    artifact_id: row.artifact_id,
+    catholic_target: true,
+    hebrew_target: false,
+    catholic_approval_state: row.catholic_approval_state,
+    hebrew_approval_state: 'NONE',
+    faith_inferred: false
+  };
+}
+
 export async function assertCatholicMarketplaceGate(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Module boundaries are temporarily unavailable');
   requireOwner(actor);

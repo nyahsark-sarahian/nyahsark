@@ -851,6 +851,9 @@ import {
   saveMemberProductKindVariant,
   checkMemberMarketplaceGate,
   checkMemberOffertoryBoundary,
+  getMemberPublicationTarget,
+  listMemberPublicationTargets,
+  saveMemberPublicationTarget,
   getMemberModuleBoundary,
   listMemberModuleBoundaries,
   expireMemberCartRetention,
@@ -1038,6 +1041,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/boundary',
   '/api/app/orders/boundaries/catholic-only',
   '/api/app/orders/boundaries/marketplace',
+  '/api/app/orders/boundaries/publication-targets',
+  '/api/app/orders/boundaries/publication-target',
   '/api/app/orders/delays',
   '/api/app/orders/delay',
   '/api/app/orders/delays/acknowledge',
@@ -1684,6 +1689,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/variants',
   '/api/app/orders/variant',
   '/api/app/orders/boundary',
+  '/api/app/orders/boundaries/publication-target',
   '/api/app/orders/delay',
   '/api/app/orders/proof',
   '/api/app/orders/queue/item',
@@ -3484,6 +3490,42 @@ async function dispatchMember(request, env, url) {
     const result = await checkMemberMarketplaceGate(env.DB, principal, {
       requestId: body.request_id,
       storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/boundaries/publication-targets') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberPublicationTargets(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/boundaries/publication-target') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'artifact_id' || url.searchParams.getAll('artifact_id').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberPublicationTarget(
+      env.DB,
+      principal,
+      url.searchParams.get('artifact_id')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/boundaries/publication-target') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Publication target body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'artifact_id', 'catholic_target', 'hebrew_target', 'infer_faith_from_artisan'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Publication target field is not allowed');
+    const result = await saveMemberPublicationTarget(env.DB, principal, {
+      requestId: body.request_id,
+      artifactId: body.artifact_id,
+      catholicTarget: body.catholic_target,
+      hebrewTarget: body.hebrew_target,
+      inferFaithFromArtisan: body.infer_faith_from_artisan
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

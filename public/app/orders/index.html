@@ -287,6 +287,19 @@
       <p>Owner only. Confirms Offertory stays Catholic-only and donor data stays out. This does not open a donation page.</p>
       <button class="button" type="submit">Check Offertory boundary</button>
     </form>
+    <section id="target-list" class="panel" data-state="empty">
+      <h2>Publication targets</h2>
+      <p id="target-list-copy" data-surface-copy>No Catholic publication target is recorded. Faith is not inferred and a Hebrew target is not created.</p>
+    </section>
+    <form id="target-form" class="panel">
+      <h2>Record a Catholic publication target</h2>
+      <p>Owner only. The target is explicit. Faith is not inferred, a Hebrew catalog is not created, and nothing is published.</p>
+      <label>Artifact
+        <input name="artifact_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Record Catholic target</button>
+    </form>
+
     <form id="boundary-market-form" class="panel">
       <h2>Check the marketplace gate</h2>
       <p>Owner only. The gate stays closed. No seller registration and no listing.</p>

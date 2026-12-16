@@ -476,8 +476,11 @@ import {
   upsertCatalogProductKindVariant
 } from './catalog-product-kind-variant-service.js';
 import {
+  assertArtisanPublicationTarget,
   assertCatholicMarketplaceGate,
   assertOffertoryBoundary,
+  getArtisanPublicationTarget,
+  listArtisanPublicationTargets,
   getModuleBoundary,
   listModuleBoundaries
 } from './storefront-module-boundary-service.js';
@@ -982,6 +985,67 @@ export async function checkMemberMarketplaceGate(database, principal, input) {
     dependency_gated: checked.dependency_gated === true,
     listing_published: false,
     idempotent: checked.idempotent
+  };
+}
+
+function publicationTargetPayload(row) {
+  return {
+    target_id: row.target_id,
+    artifact_id: row.artifact_id,
+    catholic_target: true,
+    hebrew_target: false,
+    catholic_approval_state: row.catholic_approval_state,
+    hebrew_approval_state: 'NONE',
+    separate_approvals_required: true,
+    faith_inferred: false,
+    listing_published: false,
+    payment_executed: false
+  };
+}
+
+export async function listMemberPublicationTargets(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  const listed = await listArtisanPublicationTargets(database);
+  const items = (listed.items || []).map(publicationTargetPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    hebrew_target: false,
+    faith_inferred: false,
+    listing_published: false,
+    items
+  };
+}
+
+export async function getMemberPublicationTarget(database, principal, artifactId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return publicationTargetPayload(await getArtisanPublicationTarget(database, artifactId));
+}
+
+export async function saveMemberPublicationTarget(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  if (input?.hebrewTarget === true || input?.hebrew_target === true) {
+    fail(403, 'Hebrew/Jewish catalog targets are not created here', {code: 'STOREFRONT_COMMERCE_UNAVAILABLE'});
+  }
+  if (input?.inferFaithFromArtisan === true || input?.infer_faith_from_artisan === true) {
+    fail(409, 'Artisan faith must not be inferred for catalog targeting');
+  }
+  if (input?.catholicTarget === false || input?.catholic_target === false) {
+    fail(400, 'An explicit Catholic catalog target is required');
+  }
+  const saved = await assertArtisanPublicationTarget(database, {
+    requestId: requestId(input?.requestId),
+    artifactId: input?.artifactId || input?.artifact_id,
+    catholicTarget: true,
+    hebrewTarget: false,
+    inferFaithFromArtisan: false
+  }, memberActor(principal));
+  return {
+    ...publicationTargetPayload(saved),
+    catholic_approval_state: 'PENDING',
+    idempotent: saved.idempotent
   };
 }
 

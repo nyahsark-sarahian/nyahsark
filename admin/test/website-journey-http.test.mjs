@@ -1340,6 +1340,62 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(workDate.payload.counts_hidden, true);
   assert.equal((await call(env, '/api/app/orders/work-date?work_date=1999-01-01', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/work-dates', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-target', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-target-buyer', artifact_id: 'http-artifact-target-0001', catholic_target: true}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-target', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-target-hebr',
+      artifact_id: 'http-artifact-target-0001',
+      catholic_target: true,
+      hebrew_target: true
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-target', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-target-infer',
+      artifact_id: 'http-artifact-target-0001',
+      catholic_target: true,
+      infer_faith_from_artisan: true
+    }
+  })).response.status, 409);
+  const savedTarget = await call(env, '/api/app/orders/boundaries/publication-target', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-target-0001', artifact_id: 'http-artifact-target-0001', catholic_target: true}
+  });
+  assert.equal(savedTarget.response.status, 201);
+  assert.equal(savedTarget.payload.catholic_target, true);
+  assert.equal(savedTarget.payload.hebrew_target, false);
+  assert.equal(savedTarget.payload.catholic_approval_state, 'PENDING');
+  assert.equal(savedTarget.payload.faith_inferred, false);
+  assert.equal(savedTarget.payload.listing_published, false);
+  sqlite.prepare(`INSERT INTO commerce_artisan_publication_targets(
+    id,artifact_id,catholic_target,hebrew_target,catholic_approval_state,hebrew_approval_state,content_hash
+  ) VALUES('http-he-target','http-artifact-hebrew-0001',0,1,'NONE','PENDING',?)`).run('e'.repeat(64));
+  const targets = await call(env, '/api/app/orders/boundaries/publication-targets', {token: buyer.token});
+  assert.equal(targets.response.status, 200);
+  assert.equal(targets.payload.items.some((item) => item.artifact_id === 'http-artifact-target-0001'), true);
+  assert.equal(targets.payload.items.some((item) => item.artifact_id === 'http-artifact-hebrew-0001'), false);
+  const targetDetail = await call(
+    env,
+    '/api/app/orders/boundaries/publication-target?artifact_id=http-artifact-target-0001',
+    {token: buyer.token}
+  );
+  assert.equal(targetDetail.response.status, 200);
+  assert.equal(targetDetail.payload.hebrew_target, false);
+  assert.equal((await call(
+    env,
+    '/api/app/orders/boundaries/publication-target?artifact_id=http-artifact-hebrew-0001',
+    {token: buyer.token}
+  )).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets?foo=1', {token: buyer.token})).response.status, 404);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

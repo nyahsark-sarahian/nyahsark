@@ -972,6 +972,53 @@ document.getElementById('boundary-offertory-form')?.addEventListener('submit', a
   }
 });
 
+async function loadPublicationTargets() {
+  const panel = document.getElementById('target-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic publication targets…');
+  const listed = await authorizedJson('/api/app/orders/boundaries/publication-targets');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Publication targets could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.map((item) => item.artifact_id).join(', ')}. Faith is not inferred.`
+      : 'No Catholic publication target is recorded. Faith is not inferred and a Hebrew target is not created.'
+  );
+}
+
+document.getElementById('target-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/boundaries/publication-target', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('publication-target'),
+        artifact_id: form.elements.namedItem('artifact_id').value,
+        catholic_target: true
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('target-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catholic target recorded. Faith was not inferred and nothing was published.'
+        : (result?.error || 'Publication target could not be recorded.')
+    );
+    if (response.ok) await loadPublicationTargets();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('boundary-market-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const submit = event.currentTarget.querySelector('button[type="submit"]');
@@ -1227,6 +1274,7 @@ if (document.getElementById('lead-time-list')) {
 if (document.getElementById('product-kind-list')) void loadProductKinds();
 if (document.getElementById('variant-list')) void loadVariants('ROSARY');
 if (document.getElementById('boundary-list')) void loadBoundaries();
+if (document.getElementById('target-list')) void loadPublicationTargets();
 if (document.getElementById('delay-list')) void loadDelays();
 if (document.getElementById('proof-list')) void loadProofs();
 if (document.getElementById('queue-list')) void loadQueue();

@@ -541,6 +541,8 @@ function publicRoute(pathname, method) {
       '/api/app/orders/boundary': ['GET'],
       '/api/app/orders/boundaries/catholic-only': ['POST'],
       '/api/app/orders/boundaries/marketplace': ['POST'],
+      '/api/app/orders/boundaries/publication-targets': ['GET'],
+      '/api/app/orders/boundaries/publication-target': ['GET', 'POST'],
       '/api/app/orders/delays': ['GET', 'POST'],
       '/api/app/orders/delay': ['GET'],
       '/api/app/orders/delays/acknowledge': ['POST'],
@@ -1219,6 +1221,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/orders/queue/release'
           || pathname === '/api/app/orders/queue/expire'
           || pathname === '/api/app/catalog/tags'
+          || pathname === '/api/app/orders/boundaries/publication-target'
           || pathname === '/api/app/privacy/preferences'
           || pathname === '/api/app/privacy/preferences/revoke'
           || pathname === '/api/app/ops-health/snapshots'
@@ -2246,6 +2249,17 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!runId || params.getAll('run_id').length !== 1 || [...params].length !== 1) return null;
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(runId)
       ? `?run_id=${encodeURIComponent(runId)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/boundaries/publication-targets') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/boundaries/publication-target') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const artifactId = params.get('artifact_id');
+    if (!artifactId || params.getAll('artifact_id').length !== 1 || [...params].length !== 1) return null;
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(artifactId)
+      ? `?artifact_id=${encodeURIComponent(artifactId)}`
       : null;
   }
   if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times' || url.pathname === '/api/app/orders/product-kinds' || url.pathname === '/api/app/orders/boundaries' || url.pathname === '/api/app/orders/boundaries/catholic-only' || url.pathname === '/api/app/orders/boundaries/marketplace') {

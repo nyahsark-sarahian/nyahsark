@@ -97,6 +97,13 @@
       </label>
       <button class="button" type="submit">Register artifact</button>
     </form>
+    <form id="artifact-command-read-form" class="panel">
+      <label>Artifact request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read artifact command</button>
+      <p class="form-note">The artifact, site, slug, title, and custody summary stay hidden. The site command stays a site.</p>
+    </form>
     <section id="artifact-list" class="panel" data-state="empty">
       <h2>Artifacts</h2>
       <p id="artifact-list-copy" data-surface-copy>No verified artifacts are listed. Restricted locations do not leak.</p>

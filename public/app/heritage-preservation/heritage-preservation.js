@@ -259,6 +259,27 @@ document.getElementById('site-form')?.addEventListener('submit', async (event) =
   }
 });
 
+document.getElementById('artifact-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const artifactRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/artifacts/command?request_id=${encodeURIComponent(artifactRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('artifact-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Artifact command read. The artifact, site, slug, title, and custody summary stay hidden. The site command stays a site.'
+        : (payload?.error || 'The artifact command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('artifact-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

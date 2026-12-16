@@ -33453,6 +33453,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       verified: true
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM catholic_heritage_commands WHERE request_id=?'
+  ).bind('http-her-art-000000002').first(), null);
   const heritageArtifactHttp = await call(env, '/api/app/heritage-preservation/artifacts', {
     method: 'POST',
     token: ownerToken,
@@ -33476,6 +33479,101 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(heritageSiteCommandAfterArtifact.payload).includes('REGISTER_ARTIFACT'), false);
   assert.equal(JSON.stringify(heritageSiteCommandAfterArtifact.payload).includes('Altar piece'), false);
   assert.equal(JSON.stringify(heritageSiteCommandAfterArtifact.payload).includes('On-site custody.'), false);
+  const heritageArtifactStored = await env.DB.prepare(
+    'SELECT action, result_json FROM catholic_heritage_commands WHERE request_id=?'
+  ).bind('http-her-art-000000001').first();
+  const heritageArtifactPrior = JSON.parse(heritageArtifactStored.result_json);
+  assert.equal(heritageArtifactStored.action, 'REGISTER_ARTIFACT');
+  assert.equal(heritageArtifactPrior.status, 'VERIFIED');
+  assert.equal(heritageArtifactPrior.faith_scope, 'CATHOLIC');
+  assert.equal(heritageArtifactPrior.public_slug, 'altar-piece-http');
+  assert.equal(heritageArtifactPrior.title, 'Altar piece');
+  assert.equal(heritageArtifactPrior.custody_summary, 'On-site custody.');
+  assert.equal(heritageArtifactPrior.site_id, heritageSiteHttp.payload.site_id);
+  assert.equal(typeof heritageArtifactPrior.content_hash, 'string');
+  assert.equal(heritageArtifactPrior.confession_content, undefined);
+  assert.equal(heritageArtifactPrior.eligibility_implied, undefined);
+  assert.equal(heritageArtifactPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-sit-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-art-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts?request_id=http-her-art-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifact?request_id=http-her-art-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readHeritageArtifactCommand = await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001', {token: ownerToken});
+  assert.equal(readHeritageArtifactCommand.response.status, 200);
+  assert.equal(readHeritageArtifactCommand.payload.found, true);
+  assert.equal(readHeritageArtifactCommand.payload.action, 'REGISTER_ARTIFACT');
+  assert.equal(readHeritageArtifactCommand.payload.status, 'VERIFIED');
+  assert.equal(readHeritageArtifactCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHeritageArtifactCommand.payload.eligibility_implied, false);
+  assert.equal(readHeritageArtifactCommand.payload.confession_content, false);
+  assert.equal(readHeritageArtifactCommand.payload.autonomous, false);
+  assert.equal(readHeritageArtifactCommand.payload.autonomous_theology, false);
+  assert.equal(readHeritageArtifactCommand.payload.teaching_authority, false);
+  assert.equal(readHeritageArtifactCommand.payload.canonical_outcome, false);
+  assert.equal(readHeritageArtifactCommand.payload.live_email, false);
+  assert.equal(readHeritageArtifactCommand.payload.live_email_sent, false);
+  assert.equal(readHeritageArtifactCommand.payload.internal_notes_exposed, false);
+  assert.equal(readHeritageArtifactCommand.payload.public, false);
+  assert.equal(readHeritageArtifactCommand.payload.faith_inferred, false);
+  assert.equal(readHeritageArtifactCommand.payload.photo_attached, false);
+  assert.equal(readHeritageArtifactCommand.payload.payment_executed, false);
+  assert.equal(readHeritageArtifactCommand.payload.catalog_published, false);
+  assert.equal(readHeritageArtifactCommand.payload.theology_decided, false);
+  assert.equal(readHeritageArtifactCommand.payload.mark_paid, false);
+  assert.equal(readHeritageArtifactCommand.payload.emergency_dispatch, false);
+  assert.equal(readHeritageArtifactCommand.payload.identity_verified, false);
+  assert.equal(readHeritageArtifactCommand.payload.kyc_live, false);
+  assert.equal(readHeritageArtifactCommand.payload.payments_enabled, false);
+  assert.equal(readHeritageArtifactCommand.payload.file_uploaded, false);
+  assert.equal(readHeritageArtifactCommand.payload.live_storage, false);
+  assert.equal(readHeritageArtifactCommand.payload.money_moved, false);
+  assert.equal(readHeritageArtifactCommand.payload.can_publish, false);
+  assert.equal(readHeritageArtifactCommand.payload.artifact_id, undefined);
+  assert.equal(readHeritageArtifactCommand.payload.site_id, undefined);
+  assert.equal(readHeritageArtifactCommand.payload.public_slug, undefined);
+  assert.equal(readHeritageArtifactCommand.payload.title, undefined);
+  assert.equal(readHeritageArtifactCommand.payload.custody_summary, undefined);
+  assert.equal(readHeritageArtifactCommand.payload.content_hash, undefined);
+  assert.equal(readHeritageArtifactCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenHeritageArtifact = JSON.stringify(readHeritageArtifactCommand.payload);
+  assert.equal(hiddenHeritageArtifact.includes(heritageArtifactHttp.payload.artifact_id), false);
+  assert.equal(hiddenHeritageArtifact.includes(heritageSiteHttp.payload.site_id), false);
+  assert.equal(hiddenHeritageArtifact.includes('altar-piece-http'), false);
+  assert.equal(hiddenHeritageArtifact.includes('Altar piece'), false);
+  assert.equal(hiddenHeritageArtifact.includes('On-site custody.'), false);
+  assert.equal(hiddenHeritageArtifact.includes(heritageArtifactPrior.content_hash), false);
+  assert.equal(hiddenHeritageArtifact.includes('REGISTER_SITE'), false);
+  assert.equal(hiddenHeritageArtifact.includes('RESTRICTED'), false);
+  assert.equal(hiddenHeritageArtifact.includes('Basilica'), false);
+  assert.equal(hiddenHeritageArtifact.includes('DRAFT'), false);
+  assert.equal(hiddenHeritageArtifact.includes('CLASSIFIED'), false);
+  assert.equal(hiddenHeritageArtifact.includes('CATALOG_APPROVED'), false);
+  const heritageArtifactList = await call(env, '/api/app/heritage-preservation/artifacts', {token: buyer.token});
+  assert.equal(heritageArtifactList.response.status, 200);
+  const publicHeritageArtifactItem = heritageArtifactList.payload.items.find((item) => item.artifact_id === heritageArtifactHttp.payload.artifact_id);
+  assert.equal(publicHeritageArtifactItem.public_slug, 'altar-piece-http');
+  assert.equal(publicHeritageArtifactItem.title, 'Altar piece');
+  assert.equal(publicHeritageArtifactItem.status, 'VERIFIED');
+  assert.equal(publicHeritageArtifactItem.site_id, heritageSiteHttp.payload.site_id);
+  assert.equal('custody_summary' in publicHeritageArtifactItem, false);
+  const heritageSiteCommandAfterArtifactRead = await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001', {token: ownerToken});
+  assert.equal(heritageSiteCommandAfterArtifactRead.response.status, 200);
+  assert.equal(heritageSiteCommandAfterArtifactRead.payload.action, 'REGISTER_SITE');
+  assert.equal(heritageSiteCommandAfterArtifactRead.payload.status, 'VERIFIED');
+  assert.equal(heritageSiteCommandAfterArtifactRead.payload.location_class, 'RESTRICTED');
+  assert.equal(JSON.stringify(heritageSiteCommandAfterArtifactRead.payload).includes('REGISTER_ARTIFACT'), false);
+  assert.equal(JSON.stringify(heritageSiteCommandAfterArtifactRead.payload).includes('Altar piece'), false);
   assert.equal((await call(
     env,
     `/api/app/heritage-preservation/artifact?artifact_id=${heritageArtifactHttp.payload.artifact_id}`,
@@ -33503,6 +33601,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(heritageNeedHttp.response.status, 201);
+  const artifactCommandAfterNeed = await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001', {token: ownerToken});
+  assert.equal(artifactCommandAfterNeed.response.status, 200);
+  assert.equal(artifactCommandAfterNeed.payload.action, 'REGISTER_ARTIFACT');
+  assert.equal(artifactCommandAfterNeed.payload.status, 'VERIFIED');
+  assert.equal(JSON.stringify(artifactCommandAfterNeed.payload).includes('REPORT_NEED'), false);
+  assert.equal(JSON.stringify(artifactCommandAfterNeed.payload).includes('Moisture observed near base; request human assessment.'), false);
   assert.equal((await call(
     env,
     `/api/app/heritage-preservation/need?need_id=${heritageNeedHttp.payload.need_id}`,

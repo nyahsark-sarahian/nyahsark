@@ -403,6 +403,7 @@
 | Inconsistency command read | Inconsistency command read | LOCAL_TESTED |
 | Classification command read | Classification command read | LOCAL_TESTED |
 | Heritage site command read | Heritage site command read | LOCAL_TESTED |
+| Heritage artifact command read | Heritage artifact command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

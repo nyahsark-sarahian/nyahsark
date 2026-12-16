@@ -1840,7 +1840,8 @@ export function createOffertoryShell({client, session} = {}) {
           monthDay: paused.month_day,
           effectiveFrom: paused.effective_from,
           lastPaymentStatus: paused.last_payment_status,
-          version: paused.version
+          version: paused.version,
+          parishId: paused.parish_id
         });
       });
     },

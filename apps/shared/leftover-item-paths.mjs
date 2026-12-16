@@ -432,6 +432,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/vault/approval',
   '/api/app/vault/approvals/command',
   '/api/app/vault/approvals/decide',
+  '/api/app/vault/backups/command',
   '/api/app/vault/document/archive',
   '/api/app/vault/document/restore',
   '/api/app/vault/document/submit',

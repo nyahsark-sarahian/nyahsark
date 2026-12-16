@@ -404,6 +404,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Public archive record command read | Public archive record command read | FamilyTies HTTP 1/1 |
 | Restricted archive record command read | Restricted archive record command read | FamilyTies HTTP 1/1 |
 | Contribution command read | Contribution command read | FamilyTies HTTP 1/1 |
+| Preservation command read | Preservation command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

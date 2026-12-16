@@ -377,6 +377,7 @@
 | Public archive record command read | Public archive record command read | LOCAL_TESTED |
 | Restricted archive record command read | Restricted archive record command read | LOCAL_TESTED |
 | Contribution command read | Contribution command read | LOCAL_TESTED |
+| Preservation command read | Preservation command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

@@ -1455,6 +1455,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(institute, /record-command-read-form/);
   assert.match(institute, /restricted-record-command-read-form/);
   assert.match(institute, /contribution-command-read-form/);
+  assert.match(institute, /preservation-command-read-form/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/institute/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/records/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/contributions/);
@@ -5861,6 +5862,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?contribution_id=rik-dep-deposit-0000000001');
   const preservation = await proxyPublicRequest(request('/api/app/institute-knowledge/preservation'), env);
   assert.equal(preservation.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/preservation');
+  assert.equal(new URL(observed.url).search, '');
+  const preservationCommand = await proxyPublicRequest(request('/api/app/institute-knowledge/preservation/command?request_id=http-rik-pre-000000001'), env);
+  assert.equal(preservationCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/preservation/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-rik-pre-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/preservation/command?request_id=http-rik-pre-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/preservation/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/preservation?request_id=http-rik-pre-000000001'), env)).status, 404);
+  const preservationStill = await proxyPublicRequest(request('/api/app/institute-knowledge/preservation'), env);
+  assert.equal(preservationStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/preservation');
+  assert.equal(new URL(observed.url).search, '');
   const eventRow = await proxyPublicRequest(
     request('/api/app/institute-knowledge/event?event_id=rik-pre-event-000000000001'),
     env

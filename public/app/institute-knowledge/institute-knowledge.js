@@ -409,6 +409,27 @@ document.getElementById('contribution-form')?.addEventListener('submit', async (
   }
 });
 
+document.getElementById('preservation-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/institute-knowledge/preservation/command?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('event-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Preservation command read. The event, contribution, and checksums stay hidden.'
+        : (payload?.error || 'The preservation command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('preservation-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

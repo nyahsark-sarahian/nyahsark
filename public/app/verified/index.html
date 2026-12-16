@@ -97,6 +97,14 @@
       </label>
       <button class="button" type="submit" aria-describedby="verified-review-recovery" aria-controls="review-result">Open review</button>
     </form>
+    <form id="review-command-read-form" class="panel">
+      <h2>Read a review command</h2>
+      <p>Owner only. Reads a sandbox impersonation review that was already recorded. A verification check and an availability note stay off this read. The reviews list stays a list. The review, check, account, and note stay hidden. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read review command</button>
+    </form>
     <section id="review-list" class="panel" data-state="empty">
       <h2>Your reviews</h2>
       <p id="review-list-copy" data-surface-copy>No impersonation reviews are listed.</p>

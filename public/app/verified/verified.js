@@ -242,6 +242,27 @@ document.getElementById('check-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('review-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/verified/reviews/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('review-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Impersonation review command read. The review, check, account, and note stay hidden. Live KYC stays off. Payments stay off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The impersonation review could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('review-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

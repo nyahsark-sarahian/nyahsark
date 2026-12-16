@@ -1137,6 +1137,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(verified, /check-command-read-form/);
   assert.match(verified, /\/api\/app\/verified\/check/);
   assert.match(verified, /\/api\/app\/verified\/reviews/);
+  assert.match(verified, /review-command-read-form/);
   assert.match(verified, /\/api\/app\/verified\/review/);
   assert.match(verified, /\/api\/app\/verified\/announcements/);
   assert.match(verified, /\/api\/app\/verified\/announcement/);
@@ -3712,6 +3713,19 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(verifiedReviewPost.status, 200);
+  const verifiedReviewCommand = await proxyPublicRequest(
+    request('/api/app/verified/reviews/command?request_id=http-vcc-review-0000001'),
+    env
+  );
+  assert.equal(verifiedReviewCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/verified/reviews/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vcc-review-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/reviews/command?request_id=http-vcc-review-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/reviews/command'), env)).status, 404);
+  const verifiedReviewsStill = await proxyPublicRequest(request('/api/app/verified/reviews'), env);
+  assert.equal(verifiedReviewsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/verified/reviews');
+  assert.equal(new URL(observed.url).search, '');
   const verifiedReview = await proxyPublicRequest(
     request('/api/app/verified/review?review_id=vcc-rev-review-00000000001'),
     env

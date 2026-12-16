@@ -10362,6 +10362,52 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(replayedRecognition.response.status, 200);
   assert.equal(replayedRecognition.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-rank', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-c-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readRecognition = await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-0001', {token: ownerToken});
+  assert.equal(readRecognition.response.status, 200);
+  assert.equal(readRecognition.payload.found, true);
+  assert.equal(readRecognition.payload.status, 'OFFERED');
+  assert.equal(readRecognition.payload.public_share_consent, false);
+  assert.equal(readRecognition.payload.punitive_comparison, false);
+  assert.equal(readRecognition.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readRecognition.payload.live_email_sent, false);
+  assert.equal(readRecognition.payload.faith_inferred, false);
+  assert.equal(readRecognition.payload.photo_attached, false);
+  assert.equal(readRecognition.payload.payment_executed, false);
+  assert.equal(readRecognition.payload.catalog_published, false);
+  assert.equal(readRecognition.payload.theology_decided, false);
+  assert.equal('recognition_id' in readRecognition.payload, false);
+  assert.equal('participant_id' in readRecognition.payload, false);
+  assert.equal('title' in readRecognition.payload, false);
+  assert.equal('content_hash' in readRecognition.payload, false);
+  assert.equal(JSON.stringify(readRecognition.payload).includes(offeredRecognition.payload.recognition_id), false);
+  assert.equal(JSON.stringify(readRecognition.payload).includes(createdProfile.payload.participant_id), false);
+  assert.equal(JSON.stringify(readRecognition.payload).includes('HTTP steady progress'), false);
+  assert.equal(JSON.stringify(readRecognition.payload).includes('Recognizes consistent practice'), false);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-rec-query',
+      participant_id: profileDetail.payload.participant.participant_id,
+      title: 'Query offer',
+      body_summary: 'Would arrive with a query'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions?request_id=http-artisan-rec-query', {token: ownerToken})).response.status, 404);
+  const recognitionStill = await call(env, '/api/app/artisan/recognitions', {token: maker.token});
+  assert.equal(recognitionStill.response.status, 200);
+  assert.equal(recognitionStill.payload.state, 'ready');
+  assert.equal(recognitionStill.payload.items[0].title, 'HTTP steady progress');
   const emptyPortfolio = await call(env, '/api/app/artisan/portfolio', {token: maker.token});
   assert.equal(emptyPortfolio.response.status, 200);
   assert.equal(emptyPortfolio.payload.state, 'empty');

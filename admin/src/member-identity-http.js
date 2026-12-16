@@ -8,6 +8,7 @@ import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
 import {validateEngravingText} from './storefront-engraving-constraint-service.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
+import {archiveArtwork, getAdminArtwork} from './catalog.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1149,6 +1150,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/assessments',
   '/api/app/orders/assessments/review',
   '/api/app/orders/disclosures',
+  '/api/app/orders/archive',
   '/api/app/orders/apparel',
   '/api/app/orders/apparel/option',
   '/api/app/orders/apparel/check',
@@ -1854,6 +1856,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/review-escalations',
   '/api/app/orders/assessments',
   '/api/app/orders/disclosures',
+  '/api/app/orders/archive',
   '/api/app/orders/apparel/option',
   '/api/app/orders/lead-time',
   '/api/app/orders/product-kind',
@@ -2152,6 +2155,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/orders/review-escalations',
   '/api/app/orders/assessments',
   '/api/app/orders/disclosures',
+  '/api/app/orders/archive',
   '/api/app/artisan/earnings/ledger',
   '/api/app/artisan/submissions/queue',
   '/api/app/family/archive/by-type',
@@ -4453,6 +4457,82 @@ async function dispatchMember(request, env, url) {
       faith_inferred: false,
       theology_decided: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (url.pathname === '/api/app/orders/archive' && (request.method === 'GET' || request.method === 'POST')) {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const archiveId = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+    const projectArchive = (row, idempotent = false) => ({
+      artwork_id: row.id || row.artwork_id,
+      state: row.state,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      idempotent
+    });
+    if (request.method === 'GET') {
+      const allowed = new Set(['artwork_id', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
+      for (const key of url.searchParams.keys()) {
+        if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+        if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+      }
+      const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+      if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+        throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+      }
+      if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+        throw new HttpError(400, 'Payment and live email stay off');
+      }
+      const artworkId = url.searchParams.get('artwork_id');
+      if (!artworkId) throw new HttpError(400, 'Artwork is required');
+      if (!archiveId.test(artworkId)) throw new HttpError(400, 'Artwork is invalid');
+      return publicJson(projectArchive(await getAdminArtwork(env.DB, artworkId)), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Archive body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'artwork_id', 'expected_version',
+      'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Archive field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    if (typeof body.request_id !== 'string' || !archiveId.test(body.request_id)) throw new HttpError(400, 'Request is invalid');
+    if (typeof body.artwork_id !== 'string' || !archiveId.test(body.artwork_id)) throw new HttpError(400, 'Artwork is invalid');
+    if (!Number.isSafeInteger(body.expected_version)) throw new HttpError(400, 'Expected version is invalid');
+    const requestHash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({
+      request_id: body.request_id,
+      artwork_id: body.artwork_id,
+      expected_version: body.expected_version,
+      actor: principal.subject
+    }))))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const prior = await env.DB.prepare(
+      `SELECT details_json FROM catalog_audit_events
+       WHERE action='member_artwork_archive_command' AND json_extract(details_json,'$.request_id')=?
+       ORDER BY id DESC LIMIT 1`
+    ).bind(body.request_id).first();
+    if (prior?.details_json) {
+      const saved = JSON.parse(prior.details_json);
+      if (saved.request_hash !== requestHash) throw new HttpError(409, 'Archive retry conflicts with the original request');
+      return publicJson({...saved.projection, idempotent: true}, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
+    const archived = await archiveArtwork(env.DB, body.artwork_id, body.expected_version, principal.subject);
+    const projection = projectArchive(archived, false);
+    await env.DB.prepare(
+      `INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json)
+       VALUES(?,?,'member_artwork_archive_command',?)`
+    ).bind(archived.id, principal.subject, JSON.stringify({
+      request_id: body.request_id,
+      request_hash: requestHash,
+      projection
+    })).run();
+    return publicJson(projection, 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/apparel') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

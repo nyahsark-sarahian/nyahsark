@@ -1094,6 +1094,114 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(disclosure.payload.theology_decided, false);
   assert.equal('relic_class_claim' in disclosure.payload, false);
   assert.equal(JSON.stringify(disclosure.payload).includes('first-class claim'), false);
+  sqlite.prepare('INSERT INTO catalog_artworks(id,stable_id) VALUES(?,?)').run('http-art-arch1', 'hart-arch1');
+  sqlite.prepare(`INSERT INTO catalog_artwork_revisions(
+    id,artwork_id,revision_number,title,snapshot_json,content_hash,actor
+  ) VALUES(?,?,1,'Archive draft','{}',?,'test')`).run('http-rev-arch1', 'http-art-arch1', 'a'.repeat(64));
+  sqlite.prepare(`INSERT INTO catalog_artwork_heads(artwork_id,working_revision_id,working_version)
+    VALUES(?,?,1)`).run('http-art-arch1', 'http-rev-arch1');
+  sqlite.prepare('INSERT INTO catalog_inventory(artwork_id) VALUES(?)').run('http-art-arch1');
+  const openDraft = await call(env, '/api/app/orders/archive?artwork_id=http-art-arch1', {token: ownerToken});
+  assert.equal(openDraft.response.status, 200);
+  assert.equal(openDraft.payload.state, 'draft');
+  assert.equal(openDraft.payload.catalog_published, false);
+  assert.equal('draft' in openDraft.payload, false);
+  assert.equal((await call(env, '/api/app/orders/archive?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/archive?artwork_id=short', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive?artwork_id=http-art-missing1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive?artwork_id=http-art-arch1&storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/archive?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-archive-query-1', artwork_id: 'http-art-arch1', expected_version: 1}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-archive-buyer-1', artwork_id: 'http-art-arch1', expected_version: 1}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'short', artwork_id: 'http-art-arch1', expected_version: 1}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-archive-miss-1', artwork_id: 'http-art-missing1', expected_version: 1}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-archive-hebr-1',
+      artwork_id: 'http-art-arch1',
+      expected_version: 1,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-archive-pay-1',
+      artwork_id: 'http-art-arch1',
+      expected_version: 1,
+      payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-archive-mail-1',
+      artwork_id: 'http-art-arch1',
+      expected_version: 1,
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-archive-photo-1',
+      artwork_id: 'http-art-arch1',
+      expected_version: 1,
+      photo: 'draft.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-archive-stale-1', artwork_id: 'http-art-arch1', expected_version: 9}
+  })).response.status, 409);
+  const archivedDraft = await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-archive-0001', artwork_id: 'http-art-arch1', expected_version: 1}
+  });
+  assert.equal(archivedDraft.response.status, 201);
+  assert.equal(archivedDraft.payload.state, 'archived');
+  assert.equal(archivedDraft.payload.catalog_published, false);
+  assert.equal(archivedDraft.payload.payment_executed, false);
+  assert.equal(JSON.stringify(archivedDraft.payload).includes('content_hash'), false);
+  const replayedArchive = await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-archive-0001', artwork_id: 'http-art-arch1', expected_version: 1}
+  });
+  assert.equal(replayedArchive.response.status, 200);
+  assert.equal(replayedArchive.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/archive', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-archive-0001', artwork_id: 'http-art-arch1', expected_version: 2}
+  })).response.status, 409);
+  const archivedRead = await call(env, '/api/app/orders/archive?artwork_id=http-art-arch1', {token: ownerToken});
+  assert.equal(archivedRead.response.status, 200);
+  assert.equal(archivedRead.payload.state, 'archived');
+  assert.equal(archivedRead.payload.catalog_published, false);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

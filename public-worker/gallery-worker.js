@@ -557,6 +557,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/review-escalations': ['GET', 'POST'],
       '/api/app/orders/assessments': ['GET'],
       '/api/app/orders/disclosures': ['GET'],
+      '/api/app/orders/archive': ['GET', 'POST'],
       '/api/app/orders/assessments/review': ['POST'],
       '/api/app/orders/apparel': ['GET', 'POST'],
       '/api/app/orders/apparel/option': ['GET'],
@@ -1412,6 +1413,8 @@ function publicRoute(pathname, method) {
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/assessments/review' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/archive' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
       ...((pathname.startsWith('/api/app/parish-assistance/')
         || pathname.startsWith('/api/app/myworks/')
@@ -2634,6 +2637,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'revision_id' && key !== 'storefront_key')) return null;
     if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
     const query = new URLSearchParams({revision_id: revisionId});
+    if (storefrontKey) query.set('storefront_key', storefrontKey);
+    return `?${query.toString()}`;
+  }
+  if (url.pathname === '/api/app/orders/archive') {
+    if ([...params].length === 0) return '';
+    const artworkId = params.get('artwork_id');
+    if (!artworkId || params.getAll('artwork_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(artworkId)) return null;
+    const storefrontKey = params.get('storefront_key');
+    if (params.getAll('storefront_key').length > 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'artwork_id' && key !== 'storefront_key')) return null;
+    if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    const query = new URLSearchParams({artwork_id: artworkId});
     if (storefrontKey) query.set('storefront_key', storefrontKey);
     return `?${query.toString()}`;
   }

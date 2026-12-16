@@ -767,6 +767,33 @@ document.getElementById('disclosure-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('archive-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/archive', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('draft-archive'),
+        artwork_id: form.elements.namedItem('artwork_id').value,
+        expected_version: Number(form.elements.namedItem('expected_version').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Draft archived. The listing stays unpublished and no payment was taken.'
+        : (result?.error || 'The draft could not be archived.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -3808,6 +3808,93 @@ test('Parish assistance approval reload refuses a pending referral', async () =>
   assert.equal(reads, before + 1);
 });
 
+test('Parish assistance triage refuses a different rationale', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', aid_promised: false, emergency: false, live_email: false};
+      },
+      async getTriage() {
+        reads += 1;
+        return {triage_request_id: 'triage-aaaaaaaa', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideTriage() {
+        return {
+          decision_id: 'dec-aaaaaaaa',
+          status: 'RECORDED',
+          autonomous: false,
+          faith_scope: 'CATHOLIC',
+          rationale: 'Sent by email.',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setNotes('Need a human coordinator review when a minister is available.');
+  await shell.submitTriage();
+  const before = reads;
+  const decided = shell.decideTriage();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await decided;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, before);
+});
+
+test('Parish assistance triage reload refuses a different rationale', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', aid_promised: false, emergency: false, live_email: false};
+      },
+      async getTriage() {
+        reads += 1;
+        if (reads === 1) {
+          return {triage_request_id: 'triage-aaaaaaaa', aid_promised: false, emergency: false, live_email: false};
+        }
+        return {
+          triage_request_id: 'triage-aaaaaaaa',
+          rationale: 'Sent by email.',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      },
+      async decideTriage() {
+        return {
+          decision_id: 'dec-aaaaaaaa',
+          status: 'RECORDED',
+          autonomous: false,
+          faith_scope: 'CATHOLIC',
+          rationale: 'Human coordinator recorded a triage decision. No aid promised.',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setNotes('Need a human coordinator review when a minister is available.');
+  await shell.submitTriage();
+  const before = reads;
+  const decided = shell.decideTriage();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await decided;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, before + 1);
+});
+
 test('Parish assistance triage refuses an autonomous decision', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

@@ -1620,16 +1620,26 @@ export function createParishAssistanceShell({session, client} = {}) {
       return run(async () => {
         if (!triage?.triage_request_id) throw new Error('Submit triage first.');
         route = 'triage';
+        const sentRationale = 'Human coordinator recorded a triage decision. No aid promised.';
         const decision = rejectRecordedStatus(await client.decideTriage({
           requestId: newRequestId('pas'),
           triageRequestId: triage.triage_request_id,
-          rationale: 'Human coordinator recorded a triage decision. No aid promised.'
+          rationale: sentRationale
         }), 'RECORDED');
         if (decision.aid_promised || decision.emergency || decision.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        if (decision.rationale && decision.rationale !== sentRationale) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         const loaded = await client.getTriage(triage.triage_request_id);
         if (loaded?.faith_scope && loaded.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        if (loaded?.rationale && loaded.rationale !== sentRationale) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        if (loaded?.decision?.rationale && loaded.decision.rationale !== sentRationale) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         triage = {

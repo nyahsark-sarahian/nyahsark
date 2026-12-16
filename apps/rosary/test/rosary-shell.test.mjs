@@ -1301,6 +1301,90 @@ test('Rosary coordinated prayer reload refuses a joined creator', async () => {
   assert.equal(reads, 1);
 });
 
+test('Rosary coordinated prayer join refuses a different session', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinLiveSession() {
+        return {session_id: 'live-bbbbbbbb', status: 'LIVE', participation_status: 'JOINED', faith_scope: 'CATHOLIC', hardware: false};
+      },
+      async listLiveSessions() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC', hardware: false};
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {session_id: 'live-aaaaaaaa', status: 'LIVE', participation_status: 'JOINED', hardware: false};
+      }
+    }
+  });
+  const joined = shell.joinLiveSession('live-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary coordinated prayer join reload refuses a different session', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinLiveSession() {
+        return {session_id: 'live-aaaaaaaa', status: 'LIVE', participation_status: 'JOINED', faith_scope: 'CATHOLIC', hardware: false};
+      },
+      async listLiveSessions() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC', hardware: false};
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {session_id: 'live-bbbbbbbb', status: 'LIVE', participation_status: 'JOINED', hardware: false};
+      }
+    }
+  });
+  const joined = shell.joinLiveSession('live-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary coordinated prayer leave refuses a different session', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async leaveLiveSession() {
+        return {session_id: 'live-bbbbbbbb', status: 'LIVE', participation_status: 'LEFT', faith_scope: 'CATHOLIC', hardware: false};
+      },
+      async listLiveSessions() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC', hardware: false};
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {session_id: 'live-aaaaaaaa', status: 'LIVE', participation_status: 'LEFT', hardware: false};
+      }
+    }
+  });
+  const left = shell.leaveLiveSession('live-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await left;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary coordinated prayer join refuses a left membership', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

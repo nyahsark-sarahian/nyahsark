@@ -1561,8 +1561,14 @@ export function createMyWorksShell({
         if (subscribed.dispatch || subscribed.live_email || subscribed.subscribed === false) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (subscribed.post_type && subscribed.post_type !== 'EVENT' && subscribed.post_type !== 'ANNOUNCEMENT') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedEvent = await client.getEvent(value);
         if (selectedEvent.dispatch || selectedEvent.live_email || selectedEvent.subscribed === false) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedEvent.post_type && selectedEvent.post_type !== 'EVENT' && selectedEvent.post_type !== 'ANNOUNCEMENT') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'event';
@@ -1586,8 +1592,14 @@ export function createMyWorksShell({
         if (unsubscribed.dispatch || unsubscribed.live_email || unsubscribed.subscribed === true) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (unsubscribed.post_type && unsubscribed.post_type !== 'EVENT' && unsubscribed.post_type !== 'ANNOUNCEMENT') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedEvent = await client.getEvent(value);
         if (selectedEvent.dispatch || selectedEvent.live_email || selectedEvent.subscribed === true) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedEvent.post_type && selectedEvent.post_type !== 'EVENT' && selectedEvent.post_type !== 'ANNOUNCEMENT') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'event';

@@ -1387,18 +1387,25 @@ export function createRosaryShell({session, client} = {}) {
       return run(async () => {
         route = 'live';
         const liveTitle = 'Local coordinated prayer';
+        const startsAt = Math.floor(Date.now() / 1000) + 3600;
         const created = rejectLiveShape(rejectLiveWrite(await client.createLiveSession({
           requestId: newRequestId('ros'),
           title: liveTitle,
           mysterySet: 'JOYFUL',
-          startsAt: Math.floor(Date.now() / 1000) + 3600
+          startsAt
         })), {status: 'LIVE', mystery: 'JOYFUL'});
         if (created?.title && created.title !== liveTitle) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (created?.starts_at != null && Number(created.starts_at) !== startsAt) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         const payload = rejectLiveListItem(rejectLiveShape(rejectLiveWrite(await client.listLiveSessions())), created.session_id, {status: 'LIVE', mystery: 'JOYFUL'});
         const listedLive = (Array.isArray(payload.items) ? payload.items : []).find((item) => item?.session_id === created.session_id);
         if (listedLive?.title && listedLive.title !== liveTitle) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (listedLive?.starts_at != null && Number(listedLive.starts_at) !== startsAt) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
@@ -1407,6 +1414,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         if (selectedLiveSession?.session_id && selectedLiveSession.session_id !== created.session_id) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (selectedLiveSession?.starts_at != null && Number(selectedLiveSession.starts_at) !== startsAt) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         rememberLiveParticipation(created.session_id, selectedLiveSession);

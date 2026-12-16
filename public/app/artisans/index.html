@@ -702,6 +702,18 @@
       <h2>Support message</h2>
       <p id="support-message-history-copy" data-surface-copy>No support message is open. Live email stays off.</p>
     </section>
+    <section id="agreement-command-read" class="panel" data-state="empty">
+      <h2>Employment agreement command</h2>
+      <p id="agreement-command-read-copy" data-surface-copy>No employment agreement command is open. Live payroll stays off.</p>
+    </section>
+    <form id="agreement-command-read-form" class="panel">
+      <h2>Read an employment agreement command</h2>
+      <p>Owner only. Reads a sandbox employment agreement that was already recorded. An earnings entry stays off this read. The agreement, participant, label, and rate stay hidden. Live payroll stays off. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read agreement command</button>
+    </form>
     <section id="earnings-list" class="panel" data-state="empty">
       <h2>Earnings review</h2>
       <p id="earnings-list-copy" data-surface-copy>No earnings in this period. Unconfirmed amounts are never marked paid. Live payroll stays off.</p>

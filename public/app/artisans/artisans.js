@@ -811,6 +811,27 @@ document.getElementById('support-message-command-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('agreement-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/agreements?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('agreement-command-read'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Employment agreement command read. The agreement, participant, label, and rate stay hidden. Live payroll stays off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The employment agreement could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadSupportMessageList() {
   const panel = document.getElementById('support-message-list');
   paintSurface(panel, 'loading', 'Loading support messages…');

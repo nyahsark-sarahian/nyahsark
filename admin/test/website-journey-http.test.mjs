@@ -11102,6 +11102,51 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       storefront_key: 'HEBREW_JEWISH'
     }
   })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/agreements', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-earn-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readAgreement = await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-0001', {token: ownerToken});
+  assert.equal(readAgreement.response.status, 200);
+  assert.equal(readAgreement.payload.found, true);
+  assert.equal(readAgreement.payload.agreement_type, 'EMPLOYMENT');
+  assert.equal(readAgreement.payload.currency, 'USD');
+  assert.equal(readAgreement.payload.content_version, 1);
+  assert.equal(readAgreement.payload.live_payroll_executed, false);
+  assert.equal(readAgreement.payload.live_email_sent, false);
+  assert.equal(readAgreement.payload.faith_inferred, false);
+  assert.equal(readAgreement.payload.photo_attached, false);
+  assert.equal(readAgreement.payload.payment_executed, false);
+  assert.equal(readAgreement.payload.catalog_published, false);
+  assert.equal(readAgreement.payload.theology_decided, false);
+  assert.equal('agreement_id' in readAgreement.payload, false);
+  assert.equal('participant_id' in readAgreement.payload, false);
+  assert.equal('label' in readAgreement.payload, false);
+  assert.equal('rate_cents' in readAgreement.payload, false);
+  assert.equal('content_hash' in readAgreement.payload, false);
+  assert.equal(JSON.stringify(readAgreement.payload).includes(agreement.payload.agreement_id), false);
+  assert.equal(JSON.stringify(readAgreement.payload).includes(profileDetail.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readAgreement.payload).includes('HTTP studio assistant rate'), false);
+  assert.equal((await call(env, '/api/app/artisan/agreements?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-agr-query',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_type: 'EMPLOYMENT',
+      label: 'HTTP studio assistant rate',
+      currency: 'USD',
+      rate_cents: 2500,
+      effective_from: 1900000000
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-query', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/earnings', {
     method: 'POST',
     token: maker.token,
@@ -11130,6 +11175,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(earnings.payload.status, 'PENDING');
   assert.equal(earnings.payload.verified_paid, false);
   assert.equal(earnings.payload.live_payroll_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/agreements?request_id=http-artisan-earn-0001', {token: ownerToken})).response.status, 404);
+  const agreementCommandStill = await call(env, '/api/app/artisan/agreements?request_id=http-artisan-agr-0001', {token: ownerToken});
+  assert.equal(agreementCommandStill.response.status, 200);
+  assert.equal(agreementCommandStill.payload.agreement_type, 'EMPLOYMENT');
   assert.equal((await call(env, '/api/app/artisan/earnings', {
     method: 'POST',
     token: ownerToken,

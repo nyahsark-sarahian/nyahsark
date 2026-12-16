@@ -1036,6 +1036,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /support-message-list/);
   assert.match(artisan, /support-message-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
+  assert.match(artisan, /agreement-command-read-form/);
   assert.match(artisan, /earnings-list/);
   assert.match(artisan, /earnings-approve-form/);
   assert.match(artisan, /earnings-ledger-form/);
@@ -2824,6 +2825,15 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(agreementsPost.status, 200);
+  const agreementCommand = await proxyPublicRequest(
+    request('/api/app/artisan/agreements?request_id=http-artisan-agr-0001'),
+    env
+  );
+  assert.equal(agreementCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/agreements');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-agr-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/agreements?request_id=http-artisan-agr-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/agreements?foo=1'), env)).status, 404);
   const templatesList = await proxyPublicRequest(request('/api/app/artisan/templates'), env);
   assert.equal(templatesList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/templates?foo=1'), env)).status, 404);

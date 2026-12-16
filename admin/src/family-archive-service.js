@@ -107,6 +107,7 @@ export async function createFamilyArchiveRecord(database, input, actor) {
     note,
     uploaded_by_subject: uploader,
     status: 'ACTIVE',
+    ...(input.scopeKind === 'HOUSEHOLD' ? {scope_kind: 'HOUSEHOLD'} : {}),
     content_hash: contentHash
   };
   await database.batch([

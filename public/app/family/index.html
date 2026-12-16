@@ -790,6 +790,14 @@
       </label>
       <button class="button" type="submit">Read archive command</button>
     </form>
+    <form id="family-household-memory-command-read-form" class="panel">
+      <h2>Read a household memory command</h2>
+      <p>Owner only. Reads a sandbox household memory that was already saved. The record, family, household, title, and note stay hidden. A family archive note and a person timeline event stay off this read. No file is uploaded. Faith is not inferred and no payment runs. The household memory list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read household memory</button>
+    </form>
     <form id="archive-form" class="panel" hidden>
       <h2>Preserve a family record</h2>
       <p>Birth, marriage, death, diploma, certificate, and accomplishment notes. Metadata only. No file is uploaded. Faith is never inferred.</p>

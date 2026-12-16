@@ -9087,6 +9087,52 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(createdHouseholdMemory.payload.invitation_sent, false);
   assert.equal(createdHouseholdMemory.payload.faith_inferred, false);
   assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-memory-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-archive-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-archive-diploma', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-timeline-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readHouseholdMemory = await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-0001', {token: ownerToken});
+  assert.equal(readHouseholdMemory.response.status, 200);
+  assert.equal(readHouseholdMemory.payload.found, true);
+  assert.equal(readHouseholdMemory.payload.record_type, 'ACCOMPLISHMENT');
+  assert.equal(readHouseholdMemory.payload.status, 'ACTIVE');
+  assert.equal(readHouseholdMemory.payload.scope_kind, 'HOUSEHOLD');
+  assert.equal(readHouseholdMemory.payload.metadata_only, true);
+  assert.equal(readHouseholdMemory.payload.privacy_visibility, 'PRIVATE');
+  assert.equal(readHouseholdMemory.payload.public, false);
+  assert.equal(readHouseholdMemory.payload.file_uploaded, false);
+  assert.equal(readHouseholdMemory.payload.live_storage, false);
+  assert.equal(readHouseholdMemory.payload.notification_sent, false);
+  assert.equal(readHouseholdMemory.payload.invitation_sent, false);
+  assert.equal(readHouseholdMemory.payload.faith_inferred, false);
+  assert.equal(readHouseholdMemory.payload.photo_attached, false);
+  assert.equal(readHouseholdMemory.payload.live_email_sent, false);
+  assert.equal(readHouseholdMemory.payload.payment_executed, false);
+  assert.equal(readHouseholdMemory.payload.catalog_published, false);
+  assert.equal(readHouseholdMemory.payload.theology_decided, false);
+  assert.equal('record_id' in readHouseholdMemory.payload, false);
+  assert.equal('family_id' in readHouseholdMemory.payload, false);
+  assert.equal('household_id' in readHouseholdMemory.payload, false);
+  assert.equal('person_id' in readHouseholdMemory.payload, false);
+  assert.equal('title' in readHouseholdMemory.payload, false);
+  assert.equal('note' in readHouseholdMemory.payload, false);
+  assert.equal('content_hash' in readHouseholdMemory.payload, false);
+  assert.equal(JSON.stringify(readHouseholdMemory.payload).includes('Graduation day'), false);
+  assert.equal(JSON.stringify(readHouseholdMemory.payload).includes('We celebrated together after the ceremony.'), false);
+  assert.equal(JSON.stringify(readHouseholdMemory.payload).includes(createdHouseholdMemory.payload.record_id), false);
+  assert.equal(JSON.stringify(readHouseholdMemory.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readHouseholdMemory.payload).includes(householdId), false);
+  assert.equal((await call(env, '/api/app/family/archive?request_id=http-family-household-memory-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/timeline?request_id=http-family-household-memory-0001', {token: ownerToken})).response.status, 404);
+  const marriageAfterMemory = await call(env, '/api/app/family/archive?request_id=http-family-archive-0001', {token: ownerToken});
+  assert.equal(marriageAfterMemory.response.status, 200);
+  assert.equal(marriageAfterMemory.payload.record_type, 'MARRIAGE');
+  assert.equal('scope_kind' in marriageAfterMemory.payload, false);
   const householdEventStill = await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-0001', {token: ownerToken});
   assert.equal(householdEventStill.response.status, 200);
   assert.equal(householdEventStill.payload.scope_kind, 'HOUSEHOLD');
@@ -9143,6 +9189,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     origin: false,
     body: {...householdMemoryBody, request_id: 'http-family-household-memory-other'}
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-wrong', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-extra', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-query', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-other', {token: ownerToken})).response.status, 404);
+  const householdMemoryStill = await call(env, '/api/app/family/household/memories?request_id=http-family-household-memory-0001', {token: ownerToken});
+  assert.equal(householdMemoryStill.response.status, 200);
+  assert.equal(householdMemoryStill.payload.scope_kind, 'HOUSEHOLD');
+  assert.equal(JSON.stringify(householdMemoryStill.payload).includes('Graduation day'), false);
   const householdMemoriesAfterCreate = await call(
     env,
     `/api/app/family/household/memories?${householdQuery}&page=1&page_size=100`,

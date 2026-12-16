@@ -146,6 +146,17 @@ test('FamilyTies bootstrap reads cross the public proxy only with canonical scop
   assert.equal(householdEventCommand.status, 200);
   assert.equal(new URL(observed.at(-1).url).pathname, '/api/app/family/household/calendar');
   assert.equal(new URL(observed.at(-1).url).search, '?request_id=http-family-household-event-0001');
+  const householdMemoryCommand = await proxyPublicRequest(request(
+    '/api/app/family/household/memories?request_id=http-family-household-memory-0001',
+    {headers}
+  ), env);
+  assert.equal(householdMemoryCommand.status, 200);
+  assert.equal(new URL(observed.at(-1).url).pathname, '/api/app/family/household/memories');
+  assert.equal(new URL(observed.at(-1).url).search, '?request_id=http-family-household-memory-0001');
+  assert.equal((await proxyPublicRequest(request(
+    '/api/app/family/household/memories?request_id=http-family-household-memory-0001&foo=1',
+    {headers}
+  ), env)).status, 404);
   assert.equal((await proxyPublicRequest(request(
     '/api/app/family/household/calendar?request_id=http-family-household-event-0001&foo=1',
     {headers}
@@ -162,7 +173,7 @@ test('FamilyTies bootstrap reads cross the public proxy only with canonical scop
     `/api/app/family/household?family_id=${familyId}&household_id=${householdId}`,
     {method: 'POST', headers}
   ), env)).status, 404);
-  assert.equal(observed.length, observedCount + 1);
+  assert.equal(observed.length, observedCount + 2);
 });
 
 test('FamilyTies household calendar writes forward only bounded bearer JSON without query authority', async () => {
@@ -701,6 +712,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-person-command-read-form/);
   assert.match(family, /family-calendar-command-read-form/);
   assert.match(family, /family-household-calendar-command-read-form/);
+  assert.match(family, /family-household-memory-command-read-form/);
   assert.match(family, /family-forum-command-read-form/);
   assert.match(family, /family-comment-command-read-form/);
   assert.match(family, /family-reunion-command-read-form/);

@@ -5849,7 +5849,10 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (pageSize != null) output.push(`page_size=${pageSize}`);
     return `?${output.join('&')}`;
   }
-  if (url.pathname === '/api/app/family/household/calendar' && method === 'GET' && params.has('request_id')) {
+  if (
+    (url.pathname === '/api/app/family/household/calendar' || url.pathname === '/api/app/family/household/memories')
+    && method === 'GET' && params.has('request_id')
+  ) {
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

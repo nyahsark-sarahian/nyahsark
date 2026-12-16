@@ -2560,6 +2560,27 @@ ballotVoteForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-household-memory-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/household/memories?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('archive-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Household memory read. The record, family, household, title, and note stay hidden. No file was uploaded. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The household memory could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-archive-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

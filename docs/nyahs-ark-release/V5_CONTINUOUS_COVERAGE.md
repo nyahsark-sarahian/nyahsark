@@ -238,6 +238,7 @@
 | Family occasion notice read | Family occasion notice read | LOCAL_TESTED |
 | Family timeline command read | Family timeline command read | LOCAL_TESTED |
 | Family household calendar command read | Family household calendar command read | LOCAL_TESTED |
+| Family household memory command read | Family household memory command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

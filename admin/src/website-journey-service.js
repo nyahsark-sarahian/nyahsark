@@ -3241,7 +3241,8 @@ export async function createMemberFamilyHouseholdMemory(database, principal, inp
     personId: null,
     recordType: 'ACCOMPLISHMENT',
     title: titleValue(input?.title),
-    note: bodyValue(input?.note, 'Note', 400)
+    note: bodyValue(input?.note, 'Note', 400),
+    scopeKind: 'HOUSEHOLD'
   }, {subject: principal.subject});
   const row = await database.prepare(
     `SELECT r.id,r.title,r.note,r.status,r.created_at

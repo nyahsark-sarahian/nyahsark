@@ -50,6 +50,27 @@ function rejectPlanList(listed) {
   return listed;
 }
 
+function planStatusMatches(row, expected) {
+  if (!expected || !row?.status) return true;
+  if (expected === 'OPEN') return row.status === 'ACTIVE' || row.status === 'PAUSED';
+  return row.status === expected;
+}
+
+function rejectPlanStatus(row, expected) {
+  rejectCharged(row);
+  if (!planStatusMatches(row, expected)) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
+function rejectPlanAction(row, expectedAction) {
+  if (row?.action && row.action !== expectedAction) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
 function rejectIntentList(listed) {
   rejectCharged(listed);
   (Array.isArray(listed?.items) ? listed.items : []).forEach((item) => rejectCharged(item));
@@ -366,12 +387,16 @@ export function createOffertoryShell({client, session} = {}) {
     }
   }
 
-  async function refreshPlanList(preferPlanId, listStatus) {
+  async function refreshPlanList(preferPlanId, listStatus, expectedStatus) {
     const listed = rejectPlanList(await client.listRecurringPlans());
     plans = Array.isArray(listed.items) ? listed.items : [];
     const keepId = preferPlanId || selectedPlan?.plan_id;
+    const listedPlan = keepId ? plans.find((item) => item.plan_id === keepId) : null;
+    if (!planStatusMatches(listedPlan, expectedStatus)) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
-      selectedPlan = rejectCharged(await client.getRecurringPlan(keepId));
+      selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       route = 'plan';
       phase = 'success';
     } else {
@@ -1012,17 +1037,20 @@ export function createOffertoryShell({client, session} = {}) {
         requireAllocatableFund();
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        const created = rejectCharged(await client.createRecurringPlan({
+        const created = rejectPlanStatus(await client.createRecurringPlan({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents,
           cadence: 'MONTHLY',
           startDate: '2026-12-01',
           monthDay: 1
-        }));
+        }), 'ACTIVE');
         const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
-        selectedPlan = rejectCharged(await client.getRecurringPlan(created.plan_id));
+        if (!planStatusMatches(plans.find((item) => item.plan_id === created.plan_id), 'ACTIVE')) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        selectedPlan = rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE');
         route = 'plan';
         phase = 'success';
         status = 'Uncharged recurring plan. Scheduled charge stays disabled.';
@@ -1033,17 +1061,20 @@ export function createOffertoryShell({client, session} = {}) {
         requireAllocatableFund();
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        const created = rejectCharged(await client.createRecurringPlan({
+        const created = rejectPlanStatus(await client.createRecurringPlan({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents,
           cadence: 'WEEKLY',
           startDate: '2026-12-06',
           weekday: 0
-        }));
+        }), 'ACTIVE');
         const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
-        selectedPlan = rejectCharged(await client.getRecurringPlan(created.plan_id));
+        if (!planStatusMatches(plans.find((item) => item.plan_id === created.plan_id), 'ACTIVE')) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        selectedPlan = rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE');
         route = 'plan';
         phase = 'success';
         status = 'Uncharged weekly plan. Scheduled charge stays disabled.';
@@ -1054,16 +1085,19 @@ export function createOffertoryShell({client, session} = {}) {
         requireAllocatableFund();
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        const created = rejectCharged(await client.createRecurringPlan({
+        const created = rejectPlanStatus(await client.createRecurringPlan({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents,
           cadence: 'DAILY',
           startDate: '2026-12-08'
-        }));
+        }), 'ACTIVE');
         const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
-        selectedPlan = rejectCharged(await client.getRecurringPlan(created.plan_id));
+        if (!planStatusMatches(plans.find((item) => item.plan_id === created.plan_id), 'ACTIVE')) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        selectedPlan = rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE');
         route = 'plan';
         phase = 'success';
         status = 'Uncharged daily plan. Scheduled charge stays disabled.';
@@ -1236,25 +1270,25 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async pausePlan(planId, expectedVersion) {
       return run(async () => {
-        rejectCharged(await client.changeRecurringPlan({
+        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
           action: 'PAUSE'
-        }));
-        await refreshPlanList(planId, 'Plan paused. Scheduled charge stays disabled.');
+        }), 'PAUSED'), 'PAUSE');
+        await refreshPlanList(planId, 'Plan paused. Scheduled charge stays disabled.', 'PAUSED');
       });
     },
     async resumePlan(planId, expectedVersion, effectiveFrom = '2026-12-15') {
       return run(async () => {
-        rejectCharged(await client.changeRecurringPlan({
+        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
           action: 'RESUME',
           effectiveFrom
-        }));
-        await refreshPlanList(planId, 'Plan resumed. Scheduled charge stays disabled.');
+        }), 'ACTIVE'), 'RESUME');
+        await refreshPlanList(planId, 'Plan resumed. Scheduled charge stays disabled.', 'ACTIVE');
       });
     },
     async recordFailedPayment(planId) {
@@ -1263,23 +1297,29 @@ export function createOffertoryShell({client, session} = {}) {
           ? String(selectedPlan?.plan_id || '').trim()
           : String(planId || '').trim();
         if (!value) throw new Error('Choose a recorded plan first.');
-        rejectCharged(await client.recordFailedPayment({
+        const recorded = rejectPlanStatus(await client.recordFailedPayment({
           requestId: newRequestId('ofr'),
           planId: value
-        }));
-        await refreshPlanList(value, 'Last provider payment failed. Nothing extra was charged.');
+        }), 'OPEN');
+        if (recorded?.last_payment_status && recorded.last_payment_status !== 'FAILED') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        await refreshPlanList(value, 'Last provider payment failed. Nothing extra was charged.', 'OPEN');
+        if (selectedPlan?.last_payment_status && selectedPlan.last_payment_status !== 'FAILED') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
       });
     },
     async changePlanAmount(planId, expectedVersion, amountCents) {
       return run(async () => {
-        rejectCharged(await client.changeRecurringPlan({
+        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
           action: 'CHANGE_AMOUNT',
           amountCents
-        }));
-        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.');
+        }), 'OPEN'), 'CHANGE_AMOUNT');
+        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.', 'OPEN');
       });
     },
     async changeFirstPlanAmount() {
@@ -1288,51 +1328,51 @@ export function createOffertoryShell({client, session} = {}) {
         if (!plan) throw new Error('No active plan.');
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        rejectCharged(await client.changeRecurringPlan({
+        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId: plan.plan_id,
           expectedVersion: plan.version,
           action: 'CHANGE_AMOUNT',
           amountCents
-        }));
-        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.');
+        }), 'OPEN'), 'CHANGE_AMOUNT');
+        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.', 'OPEN');
       });
     },
     async changePlanSchedule(planId, expectedVersion, monthDay, effectiveFrom = '2026-12-15') {
       return run(async () => {
-        rejectCharged(await client.changeRecurringPlan({
+        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
           action: 'CHANGE_SCHEDULE',
           monthDay,
           effectiveFrom
-        }));
-        await refreshPlanList(planId, 'Plan schedule changed. Nothing was charged.');
+        }), 'OPEN'), 'CHANGE_SCHEDULE');
+        await refreshPlanList(planId, 'Plan schedule changed. Nothing was charged.', 'OPEN');
       });
     },
     async changePlanWeekday(planId, expectedVersion, weekday, effectiveFrom = '2026-12-15') {
       return run(async () => {
-        rejectCharged(await client.changeRecurringPlan({
+        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
           action: 'CHANGE_SCHEDULE',
           weekday,
           effectiveFrom
-        }));
-        await refreshPlanList(planId, 'Weekly plan weekday changed. Nothing was charged.');
+        }), 'OPEN'), 'CHANGE_SCHEDULE');
+        await refreshPlanList(planId, 'Weekly plan weekday changed. Nothing was charged.', 'OPEN');
       });
     },
     async cancelPlan(planId, expectedVersion) {
       return run(async () => {
-        rejectCharged(await client.changeRecurringPlan({
+        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
           action: 'CANCEL'
-        }));
-        await refreshPlanList(planId, 'Plan cancelled. Nothing was charged.');
+        }), 'CANCELLED'), 'CANCEL');
+        await refreshPlanList(planId, 'Plan cancelled. Nothing was charged.', 'CANCELLED');
       });
     },
     async openIntents() {

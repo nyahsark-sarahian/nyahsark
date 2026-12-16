@@ -441,6 +441,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Curial precedent command read | Curial precedent command read | FamilyTies HTTP 1/1 |
 | Curial finding command read | Curial finding command read | FamilyTies HTTP 1/1 |
 | Curial resolution command read | Curial resolution command read | FamilyTies HTTP 1/1 |
+| Archive rights work command read | Archive rights work command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

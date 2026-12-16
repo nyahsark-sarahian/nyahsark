@@ -383,6 +383,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Curial precedent command read | `GET /api/app/curial-drafting/precedents/command?request_id=` | LOCAL_TESTED |
 | Curial finding command read | `GET /api/app/curial-drafting/findings/command?request_id=` | LOCAL_TESTED |
 | Curial resolution command read | `GET /api/app/curial-drafting/resolve/command?request_id=` | LOCAL_TESTED |
+| Archive rights work command read | `GET /api/app/archive-rights/works/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

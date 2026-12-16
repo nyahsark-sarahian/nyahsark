@@ -47,6 +47,13 @@
       </label>
       <button class="button" type="submit">Register work</button>
     </form>
+    <form id="work-command-read-form" class="panel">
+      <label>Work request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read work command</button>
+      <p class="form-note">The work, slug, title, and creator stay hidden. This registered work is not the later researching row and it is not an artisan catalog approval. Legal ownership is not claimed. The dismissed resolution command stays dismissed.</p>
+    </form>
     <section id="work-list" class="panel" data-state="empty">
       <h2>Works</h2>
       <p id="work-list-copy" data-surface-copy>No archive rights works are listed. Assertions are never legal ownership.</p>

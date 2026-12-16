@@ -35010,6 +35010,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       creator_label: 'Unknown scribe'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-wrk-000000002').first(), null);
   const rightsWorkHttp = await call(env, '/api/app/archive-rights/works', {
     method: 'POST',
     token: ownerToken,
@@ -35044,6 +35047,97 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(rightsWorkGet.response.status, 200);
   assert.equal(rightsWorkGet.payload.creator_label, 'Unknown scribe');
   assert.equal('creator_label' in (await call(env, '/api/app/archive-rights/works', {token: buyer.token})).payload.items[0], false);
+  const rightsWorkStored = await env.DB.prepare(
+    'SELECT action, result_json FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-wrk-000000001').first();
+  const rightsWorkPrior = JSON.parse(rightsWorkStored.result_json);
+  assert.equal(rightsWorkStored.action, 'REGISTER_WORK');
+  assert.equal(rightsWorkPrior.status, 'REGISTERED');
+  assert.equal(rightsWorkPrior.faith_scope, 'CATHOLIC');
+  assert.equal(rightsWorkPrior.work_type, 'manuscript');
+  assert.equal(rightsWorkPrior.title, 'HTTP manuscript');
+  assert.equal(rightsWorkPrior.public_slug, 'demo-manuscript-http');
+  assert.equal(rightsWorkPrior.creator_label, 'Unknown scribe');
+  assert.equal(rightsWorkPrior.work_id, rightsWorkHttp.payload.work_id);
+  assert.equal(typeof rightsWorkPrior.content_hash, 'string');
+  assert.equal(rightsWorkPrior.legal_ownership_claimed, undefined);
+  assert.equal(rightsWorkPrior.legal_guarantee, undefined);
+  assert.equal(rightsWorkPrior.confession_content, undefined);
+  assert.equal(rightsWorkPrior.eligibility_implied, undefined);
+  assert.equal(rightsWorkPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-cdw-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-rgt-wrk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/works?request_id=http-rgt-wrk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/work?request_id=http-rgt-wrk-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readRightsWorkCommand = await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001', {token: ownerToken});
+  assert.equal(readRightsWorkCommand.response.status, 200);
+  assert.equal(readRightsWorkCommand.payload.found, true);
+  assert.equal(readRightsWorkCommand.payload.action, 'REGISTER_WORK');
+  assert.equal(readRightsWorkCommand.payload.status, 'REGISTERED');
+  assert.equal(readRightsWorkCommand.payload.work_type, 'manuscript');
+  assert.equal(readRightsWorkCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readRightsWorkCommand.payload.legal_guarantee, false);
+  assert.equal(readRightsWorkCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readRightsWorkCommand.payload.eligibility_implied, false);
+  assert.equal(readRightsWorkCommand.payload.confession_content, false);
+  assert.equal(readRightsWorkCommand.payload.autonomous, false);
+  assert.equal(readRightsWorkCommand.payload.autonomous_theology, false);
+  assert.equal(readRightsWorkCommand.payload.teaching_authority, false);
+  assert.equal(readRightsWorkCommand.payload.canonical_outcome, false);
+  assert.equal(readRightsWorkCommand.payload.live_email, false);
+  assert.equal(readRightsWorkCommand.payload.live_email_sent, false);
+  assert.equal(readRightsWorkCommand.payload.internal_notes_exposed, false);
+  assert.equal(readRightsWorkCommand.payload.public, false);
+  assert.equal(readRightsWorkCommand.payload.faith_inferred, false);
+  assert.equal(readRightsWorkCommand.payload.photo_attached, false);
+  assert.equal(readRightsWorkCommand.payload.payment_executed, false);
+  assert.equal(readRightsWorkCommand.payload.catalog_published, false);
+  assert.equal(readRightsWorkCommand.payload.theology_decided, false);
+  assert.equal(readRightsWorkCommand.payload.mark_paid, false);
+  assert.equal(readRightsWorkCommand.payload.emergency_dispatch, false);
+  assert.equal(readRightsWorkCommand.payload.identity_verified, false);
+  assert.equal(readRightsWorkCommand.payload.kyc_live, false);
+  assert.equal(readRightsWorkCommand.payload.payments_enabled, false);
+  assert.equal(readRightsWorkCommand.payload.file_uploaded, false);
+  assert.equal(readRightsWorkCommand.payload.live_storage, false);
+  assert.equal(readRightsWorkCommand.payload.money_moved, false);
+  assert.equal(readRightsWorkCommand.payload.can_publish, false);
+  assert.equal(readRightsWorkCommand.payload.binding_determination, false);
+  assert.equal(readRightsWorkCommand.payload.work_id, undefined);
+  assert.equal(readRightsWorkCommand.payload.public_slug, undefined);
+  assert.equal(readRightsWorkCommand.payload.title, undefined);
+  assert.equal(readRightsWorkCommand.payload.creator_label, undefined);
+  assert.equal(readRightsWorkCommand.payload.content_hash, undefined);
+  assert.equal(readRightsWorkCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenRightsWork = JSON.stringify(readRightsWorkCommand.payload);
+  assert.equal(typeof rightsWorkPrior.work_id, 'string');
+  assert.equal(hiddenRightsWork.includes(rightsWorkPrior.work_id), false);
+  assert.equal(hiddenRightsWork.includes(rightsWorkPrior.public_slug), false);
+  assert.equal(hiddenRightsWork.includes(rightsWorkPrior.title), false);
+  assert.equal(hiddenRightsWork.includes(rightsWorkPrior.creator_label), false);
+  assert.equal(hiddenRightsWork.includes(rightsWorkPrior.content_hash), false);
+  assert.equal(hiddenRightsWork.includes('RESEARCHING'), false);
+  assert.equal(hiddenRightsWork.includes('ASSERT_OWNERSHIP'), false);
+  assert.equal(hiddenRightsWork.includes('RESOLVE_FINDING'), false);
+  assert.equal(hiddenRightsWork.includes('DISMISSED'), false);
+  assert.equal(hiddenRightsWork.includes('CATALOG_APPROVED'), false);
+  assert.equal(readRightsWorkCommand.payload.status === 'RESEARCHING', false);
+  const resolveCommandAfterWork = await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001', {token: ownerToken});
+  assert.equal(resolveCommandAfterWork.response.status, 200);
+  assert.equal(resolveCommandAfterWork.payload.action, 'RESOLVE_FINDING');
+  assert.equal(resolveCommandAfterWork.payload.status, 'DISMISSED');
+  assert.equal(JSON.stringify(resolveCommandAfterWork.payload).includes('REGISTER_WORK'), false);
   assert.equal((await call(env, '/api/app/archive-rights/assertions', {
     method: 'POST',
     token: ownerToken,
@@ -35056,6 +35150,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       legal_ownership_claimed: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-own-000000002').first(), null);
+  const workCommandAfterRefusedOwnership = await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001', {token: ownerToken});
+  assert.equal(workCommandAfterRefusedOwnership.response.status, 200);
+  assert.equal(workCommandAfterRefusedOwnership.payload.action, 'REGISTER_WORK');
+  assert.equal(workCommandAfterRefusedOwnership.payload.status, 'REGISTERED');
+  assert.equal(workCommandAfterRefusedOwnership.payload.legal_ownership_claimed, false);
+  assert.equal(JSON.stringify(workCommandAfterRefusedOwnership.payload).includes('ASSERT_OWNERSHIP'), false);
+  assert.equal(JSON.stringify(workCommandAfterRefusedOwnership.payload).includes('RESEARCHING'), false);
   const rightsAssertionHttp = await call(env, '/api/app/archive-rights/assertions', {
     method: 'POST',
     token: ownerToken,
@@ -35068,6 +35172,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(rightsAssertionHttp.response.status, 201);
+  const workCommandAfterOwnership = await call(env, '/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001', {token: ownerToken});
+  assert.equal(workCommandAfterOwnership.response.status, 200);
+  assert.equal(workCommandAfterOwnership.payload.action, 'REGISTER_WORK');
+  assert.equal(workCommandAfterOwnership.payload.status, 'REGISTERED');
+  assert.equal(workCommandAfterOwnership.payload.work_type, 'manuscript');
+  assert.equal(JSON.stringify(workCommandAfterOwnership.payload).includes('RESEARCHING'), false);
+  assert.equal(JSON.stringify(workCommandAfterOwnership.payload).includes('ASSERT_OWNERSHIP'), false);
+  assert.equal(JSON.stringify(workCommandAfterOwnership.payload).includes('CATALOG_APPROVED'), false);
+  const rightsWorkAfterOwnership = await call(
+    env,
+    `/api/app/archive-rights/work?work_id=${rightsWorkHttp.payload.work_id}`,
+    {token: ownerToken}
+  );
+  assert.equal(rightsWorkAfterOwnership.response.status, 200);
+  assert.equal(rightsWorkAfterOwnership.payload.status, 'RESEARCHING');
   const rightsAssertionGet = await call(
     env,
     `/api/app/archive-rights/assertion?assertion_id=${rightsAssertionHttp.payload.assertion_id}`,

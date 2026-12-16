@@ -113,6 +113,13 @@ function rejectGroupKind(row, expected) {
   return row;
 }
 
+function rejectGroupName(row, expected) {
+  if (row?.display_name && row.display_name !== expected) {
+    throw new Error('Rosary app refused a hardware pairing claim.');
+  }
+  return row;
+}
+
 function rejectInviteWrite(row) {
   const items = Array.isArray(row?.items) ? row.items : [];
   if (row?.live_email || row?.hardware || items.some((item) => item?.live_email || item?.hardware || item?.channel === 'EMAIL')) {
@@ -830,13 +837,17 @@ export function createRosaryShell({session, client} = {}) {
           publicSlug: slugFromName(name),
           displayName: name
         })), 'PRIVATE');
+        rejectGroupName(created, name);
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
-        rejectGroupKind(groups.find((item) => item?.group_id === created.group_id), 'PRIVATE');
+        const listed = groups.find((item) => item?.group_id === created.group_id);
+        rejectGroupKind(listed, 'PRIVATE');
+        rejectGroupName(listed, name);
         selectedGroup = rejectGroupKind(rejectGroupWrite(await client.getGroup(created.group_id)), 'PRIVATE');
         if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'OWNER')) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        rejectGroupName(selectedGroup, name);
         route = 'group';
         phase = 'success';
         status = 'Private group created. Hardware stays unavailable.';
@@ -852,13 +863,17 @@ export function createRosaryShell({session, client} = {}) {
           displayName: `${name} org`,
           groupKind: 'ORGANIZATION'
         })), 'ORGANIZATION');
+        rejectGroupName(created, `${name} org`);
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
-        rejectGroupKind(groups.find((item) => item?.group_id === created.group_id), 'ORGANIZATION');
+        const listed = groups.find((item) => item?.group_id === created.group_id);
+        rejectGroupKind(listed, 'ORGANIZATION');
+        rejectGroupName(listed, `${name} org`);
         selectedGroup = rejectGroupKind(rejectGroupWrite(await client.getGroup(created.group_id)), 'ORGANIZATION');
         if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'OWNER')) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        rejectGroupName(selectedGroup, `${name} org`);
         route = 'group';
         phase = 'success';
         status = 'Organization group created. Hardware stays unavailable.';
@@ -874,15 +889,19 @@ export function createRosaryShell({session, client} = {}) {
           displayName: `${name} parish`,
           groupKind: 'PARISH'
         })), 'PARISH');
+        rejectGroupName(created, `${name} parish`);
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
-        rejectGroupKind(groups.find((item) => item?.group_id === created.group_id), 'PARISH');
+        const listed = groups.find((item) => item?.group_id === created.group_id);
+        rejectGroupKind(listed, 'PARISH');
+        rejectGroupName(listed, `${name} parish`);
         const open = rejectGroupWrite(await client.listOpenGroups());
         openGroups = Array.isArray(open.items) ? open.items : [];
         selectedGroup = rejectGroupKind(rejectGroupWrite(await client.getGroup(created.group_id)), 'PARISH');
         if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'OWNER')) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        rejectGroupName(selectedGroup, `${name} parish`);
         route = 'group';
         phase = 'success';
         status = 'Parish group created. Hardware stays unavailable.';

@@ -115,6 +115,28 @@ function rejectIntentList(listed) {
   return listed;
 }
 
+function rejectMemorialShape(row) {
+  if (row?.currency_code && row.currency_code !== 'USD') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.cadence && row.cadence !== 'ONE_TIME') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.visibility && row.visibility !== 'NAMED') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.status && row.status !== 'INTENT_RECORDED') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.memorial_handoff === false || row?.memorial_dedication === false || row?.payment_attempted === true) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
 function rejectCampaignGift(row) {
   rejectNamedIntent(row);
   if (row?.accepting_gifts === false || (row?.cadence && row.cadence !== 'ONE_TIME')) {
@@ -2146,14 +2168,19 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.dedication_consent_recorded !== true) {
           throw new Error('Offertory app refused a memorial without dedication consent.');
         }
+        rejectMemorialShape(created);
         const listed = rejectIntentList(await client.listMemorials());
         if ((listed.dedication_visibility && listed.dedication_visibility !== 'PRIVATE') || listed.dedication_consent_recorded === false) {
           throw new Error('Offertory app refused a public memorial dedication.');
+        }
+        if (listed?.faith_scope && listed.faith_scope !== 'CATHOLIC') {
+          throw new Error('Offertory app refused a charged or emailed response');
         }
         memorials = Array.isArray(listed.items) ? listed.items : [];
         if (memorials.some((item) => (item?.dedication_visibility && item.dedication_visibility !== 'PRIVATE') || item?.dedication_consent_recorded === false)) {
           throw new Error('Offertory app refused a public memorial dedication.');
         }
+        memorials.forEach((item) => rejectMemorialShape(item));
         selectedMemorial = rejectCharged(await client.getMemorial(created.memorial_id || created.intent_id));
         if (selectedMemorial.charged || selectedMemorial.live_email || (selectedMemorial.dedication_visibility && selectedMemorial.dedication_visibility !== 'PRIVATE')) {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -2161,6 +2188,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedMemorial.dedication_consent_recorded !== true) {
           throw new Error('Offertory app refused a memorial without dedication consent.');
         }
+        rejectMemorialShape(selectedMemorial);
         route = 'memorial';
         phase = 'success';
         status = 'Uncharged memorial contribution recorded. Dedication stays PRIVATE. Nothing was charged.';

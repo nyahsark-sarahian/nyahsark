@@ -591,12 +591,19 @@ export function createRosaryShell({session, client} = {}) {
         if ((created.status && created.status !== 'ACTIVE') || (created.faith_scope && created.faith_scope !== 'CATHOLIC') || (created.preferred_language && created.preferred_language !== 'en')) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        const sentName = String(displayName || '').trim().replace(/\s+/g, ' ');
+        if (sentName && created.display_name && created.display_name !== sentName) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (created.account_id && typeof client.getAccount === 'function') {
           account = await client.getAccount(created.account_id);
           if (account.storefront_inferred || account.hardware || account.illuminated || account.live_email) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
           if ((account.status && account.status !== 'ACTIVE') || (account.faith_scope && account.faith_scope !== 'CATHOLIC') || (account.preferred_language && account.preferred_language !== 'en')) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (sentName && account.display_name && account.display_name !== sentName) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
           route = account.account_id ? 'account' : 'home';

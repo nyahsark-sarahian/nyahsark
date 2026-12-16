@@ -34,6 +34,14 @@
       <h2>Your cases</h2>
       <p id="case-list-copy" data-surface-copy>No tribunal cases are listed. Canonical outcome is not implied.</p>
     </section>
+    <form id="case-command-read-form" class="panel">
+      <h2>Read a case command</h2>
+      <p>Owner only. Reads a sandbox tribunal case that was already recorded. An acceptance stays off this read. The case list stays a list. The case, tribunal, public reference, and disclosure label stay hidden. This open case is not an acceptance and it is not a canonical outcome. The case stays private. Live email stays off. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read case command</button>
+    </form>
     <section id="case-result" class="panel" data-state="empty">
       <h2>Case</h2>
       <p id="case-result-copy" data-surface-copy>No tribunal case is open.</p>

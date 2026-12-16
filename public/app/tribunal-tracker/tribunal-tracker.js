@@ -153,6 +153,27 @@ async function loadTribunal() {
   if (query.get('event_id')) await showEvent(query.get('event_id'));
 }
 
+document.getElementById('case-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/tribunal/cases/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('case-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Case command read. The case, tribunal, public reference, and disclosure label stay hidden. This open case is not a canonical outcome. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The case command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('open-case-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

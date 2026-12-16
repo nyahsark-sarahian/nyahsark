@@ -23042,6 +23042,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       disclosure_label: 'Intake received'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM tribunal_tracker_commands WHERE request_id=?'
+  ).bind('http-tri-case-0000001').first(), null);
   const tribunalCase = await call(env, '/api/app/tribunal/cases', {
     method: 'POST',
     token: ownerToken,
@@ -23075,6 +23078,75 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(acceptCommandAfterTribunal.payload).includes(schedulingOffer.payload.offer_id), false);
   assert.equal(JSON.stringify(acceptCommandAfterTribunal.payload).includes(String(httpSlotStart)), false);
   assert.equal(tribunalCase.payload.status, 'OPEN');
+  const storedTribunalCaseCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM tribunal_tracker_commands WHERE request_id=?'
+  ).bind('http-tri-case-0000001').first();
+  assert.equal(storedTribunalCaseCommand.action, 'OPEN_CASE');
+  assert.equal(JSON.parse(storedTribunalCaseCommand.result_json).status, 'OPEN');
+  assert.equal(JSON.parse(storedTribunalCaseCommand.result_json).procedural_status, 'INTAKE');
+  assert.equal(JSON.parse(storedTribunalCaseCommand.result_json).public, false);
+  assert.equal(JSON.parse(storedTribunalCaseCommand.result_json).case_type, 'NULLITY');
+  assert.equal(JSON.parse(storedTribunalCaseCommand.result_json).canonical_outcome, undefined);
+  assert.equal(JSON.parse(storedTribunalCaseCommand.result_json).live_email, undefined);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=missing-tri-case-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/cases?request_id=http-tri-case-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/case?request_id=http-tri-case-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-sac-acc-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readTribunalCaseCommand = await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000001', {token: ownerToken});
+  assert.equal(readTribunalCaseCommand.response.status, 200);
+  assert.equal(readTribunalCaseCommand.payload.found, true);
+  assert.equal(readTribunalCaseCommand.payload.status, 'OPEN');
+  assert.equal(readTribunalCaseCommand.payload.procedural_status, 'INTAKE');
+  assert.equal(readTribunalCaseCommand.payload.case_type, 'NULLITY');
+  assert.equal(readTribunalCaseCommand.payload.public, false);
+  assert.equal(readTribunalCaseCommand.payload.canonical_outcome, false);
+  assert.equal(readTribunalCaseCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readTribunalCaseCommand.payload.internal_notes_exposed, false);
+  assert.equal(readTribunalCaseCommand.payload.autonomous_theology, false);
+  assert.equal(readTribunalCaseCommand.payload.teaching_authority, false);
+  assert.equal(readTribunalCaseCommand.payload.can_publish, false);
+  assert.equal(readTribunalCaseCommand.payload.file_uploaded, false);
+  assert.equal(readTribunalCaseCommand.payload.live_storage, false);
+  assert.equal(readTribunalCaseCommand.payload.kyc_live, false);
+  assert.equal(readTribunalCaseCommand.payload.payments_enabled, false);
+  assert.equal(readTribunalCaseCommand.payload.emergency_dispatch, false);
+  assert.equal(readTribunalCaseCommand.payload.identity_verified, false);
+  assert.equal(readTribunalCaseCommand.payload.live_email, false);
+  assert.equal(readTribunalCaseCommand.payload.live_email_sent, false);
+  assert.equal(readTribunalCaseCommand.payload.faith_inferred, false);
+  assert.equal(readTribunalCaseCommand.payload.photo_attached, false);
+  assert.equal(readTribunalCaseCommand.payload.payment_executed, false);
+  assert.equal(readTribunalCaseCommand.payload.catalog_published, false);
+  assert.equal(readTribunalCaseCommand.payload.mark_paid, false);
+  assert.equal(readTribunalCaseCommand.payload.theology_decided, false);
+  assert.equal(readTribunalCaseCommand.payload.case_id, undefined);
+  assert.equal(readTribunalCaseCommand.payload.tribunal_id, undefined);
+  assert.equal(readTribunalCaseCommand.payload.public_ref, undefined);
+  assert.equal(readTribunalCaseCommand.payload.disclosure_label, undefined);
+  assert.equal(readTribunalCaseCommand.payload.content_hash, undefined);
+  assert.equal(readTribunalCaseCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readTribunalCaseCommand.payload).includes(tribunalCase.payload.case_id), false);
+  assert.equal(JSON.stringify(readTribunalCaseCommand.payload).includes('tribunal-http'), false);
+  assert.equal(JSON.stringify(readTribunalCaseCommand.payload).includes('CASE-HTTP'), false);
+  assert.equal(JSON.stringify(readTribunalCaseCommand.payload).includes('Intake received'), false);
+  assert.equal(JSON.stringify(readTribunalCaseCommand.payload).includes('ACCEPT_OFFER'), false);
+  assert.equal(JSON.stringify(readTribunalCaseCommand.payload).includes('ACCEPTED'), false);
+  assert.equal(JSON.stringify(readTribunalCaseCommand.payload).includes('GRANT_ACCESS'), false);
+  assert.equal(JSON.stringify(readTribunalCaseCommand.payload).includes('CATALOG_APPROVED'), false);
+  const tribunalCaseListCommandStill = await call(env, '/api/app/tribunal/cases', {token: ownerToken});
+  assert.equal(tribunalCaseListCommandStill.response.status, 200);
+  assert.equal(tribunalCaseListCommandStill.payload.state, 'ready');
+  assert.equal(tribunalCaseListCommandStill.payload.canonical_outcome, false);
+  assert.equal(tribunalCaseListCommandStill.payload.items[0].public_ref, 'CASE-HTTP-0000001');
   assert.equal((await call(
     env,
     `/api/app/tribunal/case?case_id=${tribunalCase.payload.case_id}`,
@@ -23104,6 +23176,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       disclosure_label: 'Duplicate reference'
     }
   })).response.status, 409);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM tribunal_tracker_commands WHERE request_id=?'
+  ).bind('http-tri-case-0000003').first(), null);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000003', {token: ownerToken})).response.status, 404);
   const tribunalBuyerSubject = sqlite.prepare(
     "SELECT account_subject FROM member_accounts WHERE handle='http-ctr-buyer'"
   ).get().account_subject;
@@ -23118,6 +23194,26 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(tribunalGrant.response.status, 201);
+  assert.equal((await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-grn-00000001', {token: ownerToken})).response.status, 404);
+  const caseCommandAfterGrant = await call(env, '/api/app/tribunal/cases/command?request_id=http-tri-case-0000001', {token: ownerToken});
+  assert.equal(caseCommandAfterGrant.response.status, 200);
+  assert.equal(caseCommandAfterGrant.payload.status, 'OPEN');
+  assert.equal(caseCommandAfterGrant.payload.procedural_status, 'INTAKE');
+  assert.equal(caseCommandAfterGrant.payload.public, false);
+  assert.equal(caseCommandAfterGrant.payload.canonical_outcome, false);
+  assert.equal(caseCommandAfterGrant.payload.live_email, false);
+  assert.equal(caseCommandAfterGrant.payload.catalog_published, false);
+  assert.equal(caseCommandAfterGrant.payload.mark_paid, false);
+  assert.equal(caseCommandAfterGrant.payload.emergency_dispatch, false);
+  assert.equal(caseCommandAfterGrant.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(caseCommandAfterGrant.payload).includes('GRANT_ACCESS'), false);
+  assert.equal(JSON.stringify(caseCommandAfterGrant.payload).includes('ACCEPT_OFFER'), false);
+  assert.equal(JSON.stringify(caseCommandAfterGrant.payload).includes('ACCEPTED'), false);
+  assert.equal(JSON.stringify(caseCommandAfterGrant.payload).includes('PARTY'), false);
+  assert.equal(JSON.stringify(caseCommandAfterGrant.payload).includes('CASE-HTTP'), false);
+  assert.equal(JSON.stringify(caseCommandAfterGrant.payload).includes('Intake received'), false);
+  assert.equal(JSON.stringify(caseCommandAfterGrant.payload).includes(tribunalCase.payload.case_id), false);
+  assert.equal(JSON.stringify(caseCommandAfterGrant.payload).includes(tribunalBuyerSubject), false);
   assert.equal(tribunalGrant.payload.status, 'ACTIVE');
   const tribunalGrantDetail = await call(
     env,

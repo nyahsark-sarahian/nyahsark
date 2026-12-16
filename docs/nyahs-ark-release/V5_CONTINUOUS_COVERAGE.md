@@ -334,6 +334,7 @@
 | Sacramental preparation command read | Sacramental preparation command read | LOCAL_TESTED |
 | Sacramental offer command read | Sacramental offer command read | LOCAL_TESTED |
 | Sacramental acceptance command read | Sacramental acceptance command read | LOCAL_TESTED |
+| Tribunal case command read | Tribunal case command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

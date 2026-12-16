@@ -1247,6 +1247,33 @@ document.getElementById('proof-price-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('proof-approve-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/proofs/approve', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('quote-proof-approve'),
+        proof_id: form.elements.namedItem('proof_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Quote proof approved. The amount stays off this page. Checkout can use this proof. No payment was taken.'
+        : (result?.error || 'Quote proof could not be approved.')
+    );
+    if (response.ok) await loadProofs();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadQueue() {
   const panel = document.getElementById('queue-list');
   if (!panel) return;

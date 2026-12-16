@@ -436,6 +436,14 @@
       </label>
       <button class="button" type="submit">Price proof</button>
     </form>
+    <form id="proof-approve-form" class="panel">
+      <h2>Approve a quote proof</h2>
+      <p>Owner only. Approves a priced Catholic proof so checkout can use it. The amount stays off this page and no payment is taken.</p>
+      <label>Proof
+        <input name="proof_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Approve proof</button>
+    </form>
 
     <section id="queue-list" class="panel" data-state="empty">
       <h2>Made-to-order queue</h2>

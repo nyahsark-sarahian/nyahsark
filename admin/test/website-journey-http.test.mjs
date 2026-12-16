@@ -1302,6 +1302,78 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(pricedAgain.payload.price_returned, false);
   assert.equal('priced_cents' in pricedAgain.payload, false);
   assert.equal(JSON.stringify(pricedAgain.payload).includes('4600'), false);
+  const approveBody = {
+    request_id: 'http-proof-appr-0001',
+    proof_id: savedProof.payload.proof_id
+  };
+  assert.equal((await call(env, '/api/app/orders/proofs/approve', {
+    method: 'POST',
+    token: buyer.token,
+    body: approveBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...approveBody, request_id: 'http-proof-appr-miss', proof_id: 'qproof-missing-0000000000000002'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...approveBody, request_id: 'http-proof-appr-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...approveBody, request_id: 'http-proof-appr-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...approveBody, photo: 'proof.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...approveBody, request_id: 'http-proof-appr-mail', live_email_sent: true}
+  })).response.status, 400);
+  const approvedProof = await call(env, '/api/app/orders/proofs/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: approveBody
+  });
+  assert.equal(approvedProof.response.status, 201);
+  assert.equal(approvedProof.payload.proof_id, savedProof.payload.proof_id);
+  assert.equal(approvedProof.payload.status, 'APPROVED');
+  assert.equal(approvedProof.payload.lead_time_days, 21);
+  assert.equal(Number.isSafeInteger(approvedProof.payload.expires_at), true);
+  assert.equal(approvedProof.payload.checkout_allowed, true);
+  assert.equal(approvedProof.payload.price_returned, false);
+  assert.equal(approvedProof.payload.payment_executed, false);
+  assert.equal(approvedProof.payload.photo_uploaded, false);
+  assert.equal(approvedProof.payload.order_placed, false);
+  assert.equal(approvedProof.payload.live_email_sent, false);
+  assert.equal(approvedProof.payload.faith_scope, 'CATHOLIC');
+  assert.equal(approvedProof.payload.idempotent, false);
+  assert.equal('priced_cents' in approvedProof.payload, false);
+  assert.equal(JSON.stringify(approvedProof.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(approvedProof.payload).includes('4600'), false);
+  const approvedReplay = await call(env, '/api/app/orders/proofs/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: approveBody
+  });
+  assert.equal(approvedReplay.response.status, 200);
+  assert.equal(approvedReplay.payload.proof_id, savedProof.payload.proof_id);
+  assert.equal(approvedReplay.payload.status, 'APPROVED');
+  assert.equal(approvedReplay.payload.checkout_allowed, true);
+  assert.equal(approvedReplay.payload.price_returned, false);
+  assert.equal(approvedReplay.payload.idempotent, true);
+  assert.equal('priced_cents' in approvedReplay.payload, false);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...approveBody, request_id: 'http-proof-appr-0002'}
+  })).response.status, 409);
   const queueReservation = await reserveMtoCapacity(env.DB, {
     requestId: 'http-queue-rsv-0001',
     membershipId: delayMembership,

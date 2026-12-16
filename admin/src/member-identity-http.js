@@ -1003,7 +1003,7 @@ import {
 } from './storefront-membership-ordering-service.js';
 import {executeStorefrontMembershipLifecycle} from './storefront-membership-lifecycle-service.js';
 import {executeStorefrontMembershipSeo} from './storefront-membership-seo-service.js';
-import {priceStorefrontQuoteProof} from './storefront-quote-proof-service.js';
+import {approveStorefrontQuoteProof, priceStorefrontQuoteProof} from './storefront-quote-proof-service.js';
 import {
   exportCatholicStaffOrders,
   getCatholicStaffOrder,
@@ -1140,6 +1140,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/delays/acknowledge',
   '/api/app/orders/proofs',
   '/api/app/orders/proofs/price',
+  '/api/app/orders/proofs/approve',
   '/api/app/orders/proof',
   '/api/app/orders/queue',
   '/api/app/orders/queue/item',
@@ -4359,6 +4360,43 @@ async function dispatchMember(request, env, url) {
       lead_time_days: result.lead_time_days,
       expires_at: result.expires_at,
       checkout_allowed: false,
+      price_returned: false,
+      payment_executed: false,
+      photo_uploaded: false,
+      order_placed: false,
+      live_email_sent: false,
+      faith_scope: 'CATHOLIC',
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/proofs/approve') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Quote proof approval body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'proof_id', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Quote proof approval field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish quote proofs are not available');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const result = await approveStorefrontQuoteProof(env.DB, {
+      requestId: body.request_id,
+      proofId: body.proof_id
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      proof_id: result.proof_id,
+      status: result.status,
+      lead_time_days: result.lead_time_days,
+      expires_at: result.expires_at,
+      checkout_allowed: result.checkout_allowed === true,
       price_returned: false,
       payment_executed: false,
       photo_uploaded: false,

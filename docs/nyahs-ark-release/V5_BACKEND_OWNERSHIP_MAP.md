@@ -331,6 +331,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Accessibility fact command read | Accessibility fact command read | FamilyTies HTTP 1/1 |
 | Accessibility caption command read | Accessibility caption command read | FamilyTies HTTP 1/1 |
 | Accessibility accommodation command read | Accessibility accommodation command read | FamilyTies HTTP 1/1 |
+| Safeguarding report command read | Safeguarding report command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

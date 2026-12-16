@@ -1443,6 +1443,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/accessibility/parishes',
   '/api/app/accessibility/captions',
   '/api/app/safeguarding/reports',
+  '/api/app/safeguarding/reports/command',
   '/api/app/safeguarding/report',
   '/api/app/safeguarding/resources',
   '/api/app/safeguarding/resource',
@@ -2130,6 +2131,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/accessibility/parishes',
   '/api/app/accessibility/captions',
   '/api/app/safeguarding/report',
+  '/api/app/safeguarding/reports/command',
   '/api/app/safeguarding/resources',
   '/api/app/safeguarding/resource',
   '/api/app/safeguarding/referral',
@@ -17549,6 +17551,65 @@ async function dispatchMember(request, env, url) {
       url.searchParams.get('report_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/safeguarding/reports/command') {
+    if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM safeguarding_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    const categories = new Set(['CHILD', 'VULNERABLE_ADULT', 'CLERGY', 'VOLUNTEER', 'OTHER']);
+    if (
+      !saved || typeof saved !== 'object' || prior.action !== 'SUBMIT_REPORT' || saved.status !== 'RECEIVED'
+      || !categories.has(saved.concern_category) || typeof saved.immediate_danger_indicated !== 'boolean'
+      || saved.emergency_response !== false || saved.ai_triage !== false
+      || typeof saved.jurisdiction_code !== 'string' || !/^[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}$/.test(saved.jurisdiction_code)
+    ) {
+      throw new HttpError(404, 'Safeguarding report command not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'RECEIVED',
+      concern_category: saved.concern_category,
+      immediate_danger_indicated: saved.immediate_danger_indicated,
+      jurisdiction_code: saved.jurisdiction_code,
+      emergency_response: false,
+      ai_triage: false,
+      file_uploaded: false,
+      live_storage: false,
+      kyc_live: false,
+      payments_enabled: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false
+    }, 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }

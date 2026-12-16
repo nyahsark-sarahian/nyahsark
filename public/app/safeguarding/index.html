@@ -25,7 +25,7 @@
     <p class="eyebrow">Concept 12 · Sandbox</p>
     <h1>Safeguarding portal</h1>
     <p class="help">Submit an identified Catholic concern, read published reporting resources, and record a human-selected referral. Emergency dispatch is off. AI triage is off. Attachments are refused. Live email is off. Faith is never inferred. This is not the Parish assistance mobile app.</p>
-    <p id="emergency-notice" class="help">EMERGENCY_NOTICE_PLACEHOLDER. This sandbox does not dispatch emergency services.</p>
+    <p id="emergency-notice" class="help"><strong>If anyone is in immediate danger, contact local emergency services now.</strong> This portal is for nonemergency reporting and does not dispatch emergency services.</p>
     <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading safeguarding portal…</p>
     <div id="app-loading" class="state-panel" data-app-state="loading">Loading safeguarding portal…</div>
     <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
@@ -34,6 +34,7 @@
     <form id="report-form" class="panel">
       <h2>Submit a safeguarding concern</h2>
       <p>Identified sandbox intake only. Anonymous intake stays off this member route. Photos are refused.</p>
+      <p id="safeguarding-report-recovery" class="help">If a result cannot be confirmed, keep this page open and choose Submit report again without changing any details. The same in-memory request is retried; it is not stored across tabs or page reloads.</p>
       <label>Jurisdiction
         <input name="jurisdiction_code" type="text" required minlength="2" maxlength="16" value="US-NY" pattern="[A-Z]{2}(?:-[A-Z0-9]{1,8}){0,2}">
       </label>
@@ -52,7 +53,15 @@
       <input name="immediate_danger_indicated" type="hidden" value="false">
       <input name="safe_contact" type="hidden" value="IN_APP">
       <input name="consent_version" type="hidden" value="sandbox-v1">
-      <button class="button" type="submit">Submit report</button>
+      <button class="button" type="submit" aria-describedby="emergency-notice safeguarding-report-recovery" aria-controls="report-result">Submit report</button>
+    </form>
+    <form id="report-command-read-form" class="panel">
+      <h2>Read a safeguarding report command</h2>
+      <p>Owner only. Reads a sandbox report that was already recorded. A resource and a referral stay off this read. The report list stays a list. The report, status token, concern, and account stay hidden. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read report command</button>
     </form>
     <section id="report-list" class="panel" data-state="empty">
       <h2>Your reports</h2>
@@ -92,7 +101,7 @@
     </form>
     <section id="resource-list" class="panel" data-state="empty">
       <h2>Reporting resources</h2>
-      <p id="resource-list-copy" data-surface-copy>No reporting resources are listed. Legal copy is a placeholder.</p>
+      <p id="resource-list-copy" data-surface-copy>No reporting resources are currently listed. Contact the appropriate local authority or safeguarding office for current guidance.</p>
     </section>
     <section id="resource-result" class="panel" data-state="empty">
       <h2>Resource</h2>

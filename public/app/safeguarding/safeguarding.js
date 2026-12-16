@@ -1,15 +1,21 @@
 import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {createSandboxSafeguardingReportClient} from './sandbox-safeguarding-report.js';
+
+const REPORT_RECOVERY_MESSAGE = 'The safeguarding report could not be confirmed. Choose Submit report again with the same details on this open page to recover the original request safely.';
+const REPORT_REFRESH_MESSAGE = 'The safeguarding report was confirmed, but the portal could not be refreshed. The confirmed receipt is preserved below.';
+const sandboxSafeguardingReportClient = createSandboxSafeguardingReportClient({request: authorizedJson});
 
 async function showReport(reportId) {
   const panel = document.getElementById('report-result');
+  if (!panel) return false;
   paintSurface(panel, 'loading', 'Loading safeguarding report…');
   const {response, payload} = await authorizedJson(
     `/api/app/safeguarding/report?report_id=${encodeURIComponent(reportId)}`
   );
-  if (!requireSession(response, payload)) return;
+  if (!requireSession(response, payload)) return false;
   if (!response.ok) {
     paintSurface(panel, 'error', payload?.error || 'That safeguarding report could not be loaded.');
-    return;
+    return false;
   }
   paintSurface(
     panel,
@@ -20,6 +26,7 @@ async function showReport(reportId) {
   if (referralForm && !referralForm.hidden) {
     referralForm.elements.report_id.value = payload.report_id;
   }
+  return true;
 }
 
 async function showResource(resourceId) {
@@ -36,7 +43,7 @@ async function showResource(resourceId) {
   paintSurface(
     panel,
     'ready',
-    `${payload.title} · ${payload.jurisdiction_code}. ${payload.legal_copy}. File uploaded is off.`
+    `${payload.title} · ${payload.jurisdiction_code}. This resource is informational and is not legal advice. File uploads remain disabled.`
   );
 }
 
@@ -96,14 +103,14 @@ async function loadResources() {
   }
   const items = listed.payload.items || [];
   if (!items.length) {
-    paintSurface(panel, 'empty', 'No reporting resources are listed. Legal copy is a placeholder.');
+    paintSurface(panel, 'empty', 'No reporting resources are currently listed. Contact the appropriate local authority or safeguarding office for current guidance.');
     return;
   }
   paintSurface(
     panel,
     'ready',
     items.map((item) => `${item.title} · ${item.jurisdiction_code}`).join('; ')
-      + '. Legal copy is a placeholder.'
+      + '. Each resource is informational and does not provide legal advice.'
   );
   if (items[0]?.resource_id) await showResource(items[0].resource_id);
 }
@@ -134,10 +141,10 @@ async function loadReferrals() {
 async function loadSafeguarding() {
   renderJourneyState('loading', 'Loading safeguarding portal…');
   const listed = await authorizedJson('/api/app/safeguarding/reports');
-  if (!requireSession(listed.response, listed.payload)) return;
+  if (!requireSession(listed.response, listed.payload)) return false;
   if (!listed.response.ok) {
     renderJourneyState('error', listed.payload?.error || 'Safeguarding portal could not be loaded.');
-    return;
+    return false;
   }
   const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
   renderJourneyState(
@@ -153,7 +160,29 @@ async function loadSafeguarding() {
   if (query.get('report_id')) await showReport(query.get('report_id'));
   if (query.get('resource_id')) await showResource(query.get('resource_id'));
   if (query.get('referral_id')) await showReferral(query.get('referral_id'));
+  return true;
 }
+
+document.getElementById('report-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/safeguarding/reports/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('report-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Safeguarding report command read. The report, status token, concern, and account stay hidden. Emergency dispatch stays off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The safeguarding report command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
 
 document.getElementById('report-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -163,26 +192,39 @@ document.getElementById('report-form')?.addEventListener('submit', async (event)
   button.disabled = true;
   paintSurface(panel, 'loading', 'Submitting safeguarding report…');
   try {
-    const {response, payload} = await authorizedJson('/api/app/safeguarding/reports', {
-      method: 'POST',
-      body: JSON.stringify({
-        request_id: requestId('safe-report'),
-        jurisdiction_code: form.elements.jurisdiction_code.value,
-        concern_category: form.elements.concern_category.value,
-        concern_summary: form.elements.concern_summary.value,
-        immediate_danger_indicated: false,
-        safe_contact: 'IN_APP',
-        consent_version: form.elements.consent_version.value || 'sandbox-v1'
-      })
-    });
-    if (!requireSession(response, payload)) return;
-    if (!response.ok) {
-      paintSurface(panel, 'error', payload?.error || 'The safeguarding report could not be submitted.');
+    const outcome = await sandboxSafeguardingReportClient.submit(
+      form.elements.jurisdiction_code.value,
+      form.elements.concern_category.value,
+      form.elements.concern_summary.value
+    );
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      paintSurface(panel, 'error', 'Enter a valid jurisdiction, concern category, and nonemergency summary of 800 characters or fewer.');
       return;
     }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      paintSurface(panel, 'error', outcome.payload?.error || 'The safeguarding report could not be submitted.');
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(panel, 'error', REPORT_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = `${outcome.receipt.jurisdiction_code} · ${outcome.receipt.concern_category} · ${outcome.receipt.status}. Emergency dispatch is off. AI triage is off. No file was uploaded.`;
+    paintSurface(panel, 'ready', confirmed);
     form.elements.concern_summary.value = '';
-    await loadSafeguarding();
-    if (payload.report_id) await showReport(payload.report_id);
+    try {
+      let refreshed = await loadSafeguarding();
+      if (refreshed) refreshed = await showReport(outcome.receipt.report_id);
+      paintSurface(panel, 'ready', confirmed);
+      if (!refreshed) renderJourneyState('error', REPORT_REFRESH_MESSAGE);
+    } catch {
+      paintSurface(panel, 'ready', confirmed);
+      renderJourneyState('error', REPORT_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(panel, 'error', REPORT_RECOVERY_MESSAGE);
   } finally {
     button.disabled = false;
   }

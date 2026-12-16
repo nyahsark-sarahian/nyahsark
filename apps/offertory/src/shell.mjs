@@ -1958,7 +1958,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (changed?.effective_from != null && changed.effective_from !== effectiveFrom) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(planId, 'Weekly plan weekday changed. Nothing was charged.', 'OPEN', {weekday, effectiveFrom, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id, cadence: changed.cadence});
+        await refreshPlanList(planId, 'Weekly plan weekday changed. Nothing was charged.', 'OPEN', {weekday, effectiveFrom, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id, cadence: changed.cadence, nextDueDate: changed.next_due_date});
       });
     },
     async cancelPlan(planId, expectedVersion) {

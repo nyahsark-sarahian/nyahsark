@@ -1022,6 +1022,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/portfolio/);
   assert.match(artisan, /Files stay off/);
   assert.match(artisan, /benefits-list/);
+  assert.match(artisan, /benefits-command-read-form/);
   assert.match(artisan, /referral-list/);
   assert.match(artisan, /\/api\/app\/artisan\/benefits\/referrals/);
   assert.match(artisan, /Eligibility is not decided/);
@@ -2660,6 +2661,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   }), env)).status, 404);
   const benefitsList = await proxyPublicRequest(request('/api/app/artisan/benefits'), env);
   assert.equal(benefitsList.status, 200);
+  const benefitsCommand = await proxyPublicRequest(
+    request('/api/app/artisan/benefits?request_id=http-artisan-ben-0001'),
+    env
+  );
+  assert.equal(benefitsCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/benefits');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-ben-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefits?request_id=http-artisan-ben-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefits?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefits?foo=1', {
     method: 'POST',

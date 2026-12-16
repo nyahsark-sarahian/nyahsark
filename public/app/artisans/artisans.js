@@ -625,6 +625,27 @@ async function openReferral(referralId) {
   );
 }
 
+document.getElementById('benefits-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/benefits?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('benefits-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Benefits command read. The resource, title, and summary stay hidden. This is not a catalog publication. Certainty stays off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The benefits resource could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('referral-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

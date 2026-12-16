@@ -10709,6 +10709,62 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(benefitDetail.response.status, 200);
   assert.equal(benefitDetail.payload.title, 'HTTP employment overview');
   assert.equal((await call(env, '/api/app/artisan/benefit', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-cert', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-pfo-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-rec-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readBenefit = await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-0001', {token: ownerToken});
+  assert.equal(readBenefit.response.status, 200);
+  assert.equal(readBenefit.payload.found, true);
+  assert.equal(readBenefit.payload.status, 'PUBLISHED');
+  assert.equal(readBenefit.payload.source_date_utc, '2026-01-15');
+  assert.equal(readBenefit.payload.certainty_claim, false);
+  assert.equal(readBenefit.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readBenefit.payload.live_email_sent, false);
+  assert.equal(readBenefit.payload.faith_inferred, false);
+  assert.equal(readBenefit.payload.photo_attached, false);
+  assert.equal(readBenefit.payload.payment_executed, false);
+  assert.equal(readBenefit.payload.catalog_published, false);
+  assert.equal(readBenefit.payload.theology_decided, false);
+  assert.equal('resource_id' in readBenefit.payload, false);
+  assert.equal('title' in readBenefit.payload, false);
+  assert.equal('summary' in readBenefit.payload, false);
+  assert.equal('content_hash' in readBenefit.payload, false);
+  assert.equal(JSON.stringify(readBenefit.payload).includes(publishedBenefit.payload.resource_id), false);
+  assert.equal(JSON.stringify(readBenefit.payload).includes('HTTP employment overview'), false);
+  assert.equal(JSON.stringify(readBenefit.payload).includes('Not individualized eligibility advice'), false);
+  assert.equal(JSON.stringify(readBenefit.payload).includes('SSA Ticket to Work overview'), false);
+  assert.equal((await call(env, '/api/app/artisan/benefits?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-ben-query',
+      title: 'Query overview',
+      jurisdiction_label: 'US-Federal',
+      source_label: 'SSA overview',
+      source_date_utc: '2026-01-15',
+      summary: 'Would arrive with a query.',
+      counselor_referral_label: 'Ask a qualified benefits counselor'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits?request_id=http-artisan-ben-query', {token: ownerToken})).response.status, 404);
+  const benefitsStill = await call(env, '/api/app/artisan/benefits', {token: maker.token});
+  assert.equal(benefitsStill.response.status, 200);
+  assert.equal(benefitsStill.payload.state, 'ready');
+  const benefitStill = await call(
+    env,
+    `/api/app/artisan/benefit?resource_id=${publishedBenefit.payload.resource_id}`,
+    {token: maker.token}
+  );
+  assert.equal(benefitStill.response.status, 200);
+  assert.equal(benefitStill.payload.title, 'HTTP employment overview');
   const emptyReferrals = await call(env, '/api/app/artisan/benefits/referrals', {token: maker.token});
   assert.equal(emptyReferrals.response.status, 200);
   assert.equal(emptyReferrals.payload.state, 'empty');

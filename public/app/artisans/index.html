@@ -621,6 +621,14 @@
       <h2>Benefits resources</h2>
       <p id="benefits-list-copy" data-surface-copy>No benefits resource is listed. This is dated public information, not eligibility advice. Certainty claims stay off. Live email stays off.</p>
     </section>
+    <form id="benefits-command-read-form" class="panel">
+      <h2>Read a benefits resource command</h2>
+      <p>Owner only. Reads a sandbox benefits resource that was already saved. The resource status is not a catalog publication. A portfolio item and a recognition stay off this read. The resource, title, and summary stay hidden. Certainty claims stay off. Faith is not inferred and no email is sent. The benefits list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read benefits command</button>
+    </form>
     <section id="benefits-history" class="panel" data-state="empty">
       <h2>Benefits resource</h2>
       <p id="benefits-history-copy" data-surface-copy>No benefits resource is open. Counselor referral is required. Certainty claims stay off.</p>

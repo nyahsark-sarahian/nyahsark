@@ -248,6 +248,7 @@
 | Recognition consent command read | Recognition consent command read | LOCAL_TESTED |
 | Portfolio item command read | Portfolio item command read | LOCAL_TESTED |
 | Portfolio consent command read | Portfolio consent command read | LOCAL_TESTED |
+| Benefits resource command read | Benefits resource command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

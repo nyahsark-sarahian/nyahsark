@@ -1550,6 +1550,71 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {...shippingBody, label: 'Parcel rush'}
   })).response.status, 409);
+  const taxBody = {
+    request_id: 'http-tax-prof-0001',
+    region_code: 'US-PA',
+    rate_bps: 600
+  };
+  assert.equal((await call(env, '/api/app/orders/tax-profiles', {
+    method: 'POST',
+    token: buyer.token,
+    body: taxBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...taxBody, request_id: 'http-tax-prof-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...taxBody, request_id: 'http-tax-prof-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...taxBody, photo: 'form.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...taxBody, request_id: 'http-tax-prof-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...taxBody, request_id: 'http-tax-prof-neg', rate_bps: -1}
+  })).response.status, 400);
+  const savedTax = await call(env, '/api/app/orders/tax-profiles', {
+    method: 'POST',
+    token: ownerToken,
+    body: taxBody
+  });
+  assert.equal(savedTax.response.status, 201);
+  assert.equal(savedTax.payload.region_code, 'US-PA');
+  assert.equal(savedTax.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(typeof savedTax.payload.tax_profile_id, 'string');
+  assert.equal(savedTax.payload.rate_returned, false);
+  assert.equal(savedTax.payload.payment_executed, false);
+  assert.equal(savedTax.payload.live_email_sent, false);
+  assert.equal(savedTax.payload.idempotent, false);
+  assert.equal('rate_bps' in savedTax.payload, false);
+  assert.equal(JSON.stringify(savedTax.payload).includes('content_hash'), false);
+  const taxReplay = await call(env, '/api/app/orders/tax-profiles', {
+    method: 'POST',
+    token: ownerToken,
+    body: taxBody
+  });
+  assert.equal(taxReplay.response.status, 200);
+  assert.equal(taxReplay.payload.tax_profile_id, savedTax.payload.tax_profile_id);
+  assert.equal(taxReplay.payload.rate_returned, false);
+  assert.equal(taxReplay.payload.idempotent, true);
+  assert.equal('rate_bps' in taxReplay.payload, false);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...taxBody, rate_bps: 700}
+  })).response.status, 409);
   const queueReservation = await reserveMtoCapacity(env.DB, {
     requestId: 'http-queue-rsv-0001',
     membershipId: delayMembership,

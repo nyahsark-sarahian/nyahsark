@@ -469,6 +469,17 @@
       </label>
       <button class="button" type="submit">Save shipping option</button>
     </form>
+    <form id="tax-profile-form" class="panel">
+      <h2>Save a checkout tax profile</h2>
+      <p>Owner only. Records one Catholic tax profile. The rate stays off the confirmation and no payment is taken.</p>
+      <label>Region
+        <input name="region_code" type="text" required minlength="2" maxlength="16" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Rate in basis points
+        <input name="rate_bps" type="number" required min="0" max="100000" step="1" inputmode="numeric">
+      </label>
+      <button class="button" type="submit">Save tax profile</button>
+    </form>
 
     <section id="queue-list" class="panel" data-state="empty">
       <h2>Made-to-order queue</h2>

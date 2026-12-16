@@ -1330,6 +1330,33 @@ document.getElementById('shipping-option-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('tax-profile-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/tax-profiles', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('tax-profile'),
+        region_code: form.elements.namedItem('region_code').value,
+        rate_bps: Number(form.elements.namedItem('rate_bps').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Tax profile saved. The rate stays off this page and no payment was taken.'
+        : (result?.error || 'Tax profile could not be saved.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadQueue() {
   const panel = document.getElementById('queue-list');
   if (!panel) return;

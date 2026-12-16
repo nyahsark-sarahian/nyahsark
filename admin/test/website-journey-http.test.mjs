@@ -5850,6 +5850,30 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedSeo.payload.payment_executed, false);
   assert.equal(savedSeo.payload.hebrew_goods_invented, false);
   assert.equal(JSON.stringify(savedSeo.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/catalog/seo?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/seo?request_id=http-seo-create-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/seo?request_id=http-seo-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/seo?request_id=http-seo-create-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/seo?request_id=http-seo-create-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readSeo = await call(env, '/api/app/catalog/seo?request_id=http-seo-create-0001', {token: ownerToken});
+  assert.equal(readSeo.response.status, 200);
+  assert.equal(readSeo.payload.found, true);
+  assert.equal(readSeo.payload.action, 'CREATE');
+  assert.equal(readSeo.payload.seo_version, 1);
+  assert.equal(readSeo.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readSeo.payload.catalog_published, false);
+  assert.equal(readSeo.payload.payment_executed, false);
+  assert.equal(readSeo.payload.hebrew_goods_invented, false);
+  assert.equal(readSeo.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readSeo.payload).includes('Catholic draft'), false);
+  assert.equal(JSON.stringify(readSeo.payload).includes('Search text'), false);
+  assert.equal(JSON.stringify(readSeo.payload).includes(lifeMembership), false);
+  assert.equal(JSON.stringify(readSeo.payload).includes(lifeHash), false);
+  assert.equal(JSON.stringify(readSeo.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readSeo.payload).includes('seo_title'), false);
+  assert.equal(JSON.stringify(readSeo.payload).includes('meta_description'), false);
+  assert.equal(JSON.stringify(readSeo.payload).includes('seo_hash'), false);
+  assert.equal(JSON.stringify(readSeo.payload).includes('note'), false);
   const seoReplay = await call(env, '/api/app/catalog/seo', {
     method: 'POST',
     token: ownerToken,
@@ -5899,6 +5923,17 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(revisedSeo.payload.seo_version, 2);
   assert.equal(revisedSeo.payload.payment_executed, false);
   assert.equal(revisedSeo.payload.hebrew_goods_invented, false);
+  const readSeoUpdate = await call(env, '/api/app/catalog/seo?request_id=http-seo-update-0001', {token: ownerToken});
+  assert.equal(readSeoUpdate.response.status, 200);
+  assert.equal(readSeoUpdate.payload.action, 'UPDATE');
+  assert.equal(readSeoUpdate.payload.seo_version, 2);
+  assert.equal(readSeoUpdate.payload.catalog_published, false);
+  assert.equal(JSON.stringify(readSeoUpdate.payload).includes('revised'), false);
+  assert.equal(JSON.stringify(readSeoUpdate.payload).includes('Revised search'), false);
+  assert.equal(JSON.stringify(readSeoUpdate.payload).includes(lifeMembership), false);
+  const stillCreated = await call(env, '/api/app/catalog/seo?request_id=http-seo-create-0001', {token: ownerToken});
+  assert.equal(stillCreated.payload.action, 'CREATE');
+  assert.equal(stillCreated.payload.seo_version, 1);
   const seoUpdateReplay = await call(env, '/api/app/catalog/seo', {
     method: 'POST',
     token: ownerToken,

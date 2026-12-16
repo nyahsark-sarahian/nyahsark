@@ -1040,6 +1040,27 @@ document.getElementById('catalog-seo-update-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('catalog-seo-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/catalog/seo?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('catalog-order-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Search text read. The wording stays hidden. The catalog stays unpublished and no payment was taken.'
+        : (result?.error || 'The search text could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 loadCart();
 if (document.getElementById('catalog-order-list')) void loadCatalogOrder();
 if (document.getElementById('retention-list')) void loadRetention();

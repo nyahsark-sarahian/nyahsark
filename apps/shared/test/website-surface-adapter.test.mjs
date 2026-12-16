@@ -1980,6 +1980,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/cart/switch/checks',
     '/api/app/family/tv/rooms',
     '/api/app/family/tv/rooms/admit',
+    '/api/app/family/tv/rooms/close',
     '/api/app/family/tv/rooms/invite',
     '/api/app/family/tv/rooms/join',
     '/api/app/family/tv/rooms/lock',

@@ -15735,6 +15735,56 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       reason: 'Query archive'
     }
   })).response.status, 404);
+  const storedArchiveCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM vault_archive_commands WHERE request_id=?'
+  ).bind('http-vault-archive-0001').first();
+  assert.equal(storedArchiveCommand.action, 'ARCHIVE_DOCUMENT');
+  assert.equal(JSON.parse(storedArchiveCommand.result_json).state, 'ARCHIVED');
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=missing-vault-archive-command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/archive', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/archives?request_id=http-vault-archive-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-restore-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-decide-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readArchiveCommand = await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0001', {token: ownerToken});
+  assert.equal(readArchiveCommand.response.status, 200);
+  assert.equal(readArchiveCommand.payload.found, true);
+  assert.equal(readArchiveCommand.payload.state, 'ARCHIVED');
+  assert.equal(readArchiveCommand.payload.file_uploaded, false);
+  assert.equal(readArchiveCommand.payload.live_storage, false);
+  assert.equal(readArchiveCommand.payload.emergency_dispatch, false);
+  assert.equal(readArchiveCommand.payload.identity_verified, false);
+  assert.equal(readArchiveCommand.payload.live_email_sent, false);
+  assert.equal(readArchiveCommand.payload.faith_inferred, false);
+  assert.equal(readArchiveCommand.payload.photo_attached, false);
+  assert.equal(readArchiveCommand.payload.payment_executed, false);
+  assert.equal(readArchiveCommand.payload.catalog_published, false);
+  assert.equal(readArchiveCommand.payload.mark_paid, false);
+  assert.equal(readArchiveCommand.payload.theology_decided, false);
+  assert.equal(readArchiveCommand.payload.archive_id, undefined);
+  assert.equal(readArchiveCommand.payload.project_id, undefined);
+  assert.equal(readArchiveCommand.payload.document_id, undefined);
+  assert.equal(readArchiveCommand.payload.version_id, undefined);
+  assert.equal(readArchiveCommand.payload.reason, undefined);
+  assert.equal(readArchiveCommand.payload.authority_subject, undefined);
+  assert.equal(JSON.stringify(readArchiveCommand.payload).includes(archived.payload.archive_id), false);
+  assert.equal(JSON.stringify(readArchiveCommand.payload).includes(document.payload.document_id), false);
+  assert.equal(JSON.stringify(readArchiveCommand.payload).includes(vault.payload.items[0].project_id), false);
+  assert.equal(JSON.stringify(readArchiveCommand.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readArchiveCommand.payload).includes('Sandbox retention close'), false);
+  assert.equal(JSON.stringify(readArchiveCommand.payload).includes('RESTORED'), false);
+  const archiveListStill = await call(env, '/api/app/vault/archives', {token: contributor.token});
+  assert.equal(archiveListStill.response.status, 200);
+  assert.equal(archiveListStill.payload.state, 'ready');
   const restored = await call(env, '/api/app/vault/document/restore', {
     method: 'POST',
     token: contributor.token,
@@ -15750,6 +15800,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(restored.payload.live_storage, false);
   assert.equal(restored.payload.self, true);
   assert.equal('authority_subject' in restored.payload, false);
+  assert.equal((await call(env, '/api/app/vault/document/archive?request_id=http-vault-restore-0001', {token: ownerToken})).response.status, 404);
+  const archiveCommandStill = await call(env, '/api/app/vault/document/archive?request_id=http-vault-archive-0001', {token: ownerToken});
+  assert.equal(archiveCommandStill.response.status, 200);
+  assert.equal(archiveCommandStill.payload.state, 'ARCHIVED');
+  assert.equal(archiveCommandStill.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(archiveCommandStill.payload).includes('RESTORED'), false);
+  assert.equal(JSON.stringify(archiveCommandStill.payload).includes('Sandbox retention close'), false);
   const restoredDetail = await call(
     env,
     `/api/app/vault/archive?archive_id=${restored.payload.archive_id}`,

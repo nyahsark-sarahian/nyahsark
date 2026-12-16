@@ -133,6 +133,14 @@
       </label>
       <button class="button" type="submit">Archive metadata</button>
     </form>
+    <form id="archive-command-read-form" class="panel">
+      <h2>Read an archive command</h2>
+      <p>Owner only. Reads a sandbox archive command that was already recorded. A restore, a backup, and a backup check stay off this read. The archive list stays a list. The archive, project, document, version, reason, and authority stay hidden. No file is uploaded and live storage stays off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read archive command</button>
+    </form>
     <form id="restore-form" class="panel" hidden>
       <h2>Restore document metadata</h2>
       <p>Sandbox restore only. No file is uploaded. Live storage is off.</p>

@@ -1457,11 +1457,11 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           eventId: value
         });
-        if (subscribed.dispatch || subscribed.live_email) {
+        if (subscribed.dispatch || subscribed.live_email || subscribed.subscribed === false) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedEvent = await client.getEvent(value);
-        if (selectedEvent.dispatch || selectedEvent.live_email) {
+        if (selectedEvent.dispatch || selectedEvent.live_email || selectedEvent.subscribed === false) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'event';
@@ -1482,11 +1482,11 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           eventId: value
         });
-        if (unsubscribed.dispatch || unsubscribed.live_email) {
+        if (unsubscribed.dispatch || unsubscribed.live_email || unsubscribed.subscribed === true) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedEvent = await client.getEvent(value);
-        if (selectedEvent.dispatch || selectedEvent.live_email) {
+        if (selectedEvent.dispatch || selectedEvent.live_email || selectedEvent.subscribed === true) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'event';

@@ -1751,6 +1751,96 @@ test('MyWorks question screen shows loading then error on dispatch', async () =>
   assert.match(done.error, /dispatch/i);
 });
 
+test('MyWorks event subscribe refuses a subscription that did not stick', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async subscribeEvent() {
+        return {event_id: 'event-aaaaaaaa', subscribed: false, dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        reads += 1;
+        return {event_id: 'event-aaaaaaaa', subscribed: true, dispatch: false, live_email: false};
+      }
+    }
+  });
+  const saved = shell.subscribeEvent('event-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks event reload refuses a dropped subscription', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async subscribeEvent() {
+        return {event_id: 'event-aaaaaaaa', subscribed: true, dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        return {event_id: 'event-aaaaaaaa', subscribed: false, dispatch: false, live_email: false};
+      }
+    }
+  });
+  const saved = shell.subscribeEvent('event-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks event unsubscribe refuses a subscription that stayed on', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async unsubscribeEvent() {
+        return {event_id: 'event-aaaaaaaa', subscribed: true, dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        reads += 1;
+        return {event_id: 'event-aaaaaaaa', subscribed: false, dispatch: false, live_email: false};
+      }
+    }
+  });
+  const saved = shell.unsubscribeEvent('event-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks event reload refuses a subscription that stayed on', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async unsubscribeEvent() {
+        return {event_id: 'event-aaaaaaaa', subscribed: false, dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        return {event_id: 'event-aaaaaaaa', subscribed: true, dispatch: false, live_email: false};
+      }
+    }
+  });
+  const saved = shell.unsubscribeEvent('event-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
 test('MyWorks signup refuses a served claim on the write', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

@@ -1926,11 +1926,23 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         rejectQuestionShape(reviewed, {review: 'DELIVERED', delivered: true});
+        if (reviewed.question_id && reviewed.question_id !== value) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (reviewed.intention_id && reviewed.intention_id !== value) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedQuestion = await client.getQuestion(value);
         if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email || !selectedQuestion.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         rejectQuestionShape(selectedQuestion, {review: 'DELIVERED', delivered: true});
+        if (selectedQuestion?.question_id && selectedQuestion.question_id !== value) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedQuestion?.intention_id && selectedQuestion.intention_id !== value) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'question';
         phase = 'success';
         status = 'Human safety review delivered. No autonomous answer.';

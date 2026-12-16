@@ -2474,6 +2474,102 @@ test('MyWorks question save refuses a missing human review on the saved row', as
   assert.match(done.error, /dispatch promise/i);
 });
 
+test('MyWorks question review refuses a different question', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async reviewQuestion() {
+        return {
+          question_id: 'question-other',
+          intention_id: 'question-other',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          review_state: 'DELIVERED',
+          delivered: true,
+          faith_scope: 'CATHOLIC',
+          theological_question: true,
+          safety_review: true,
+          privacy_scope: 'PARISH_MODERATED'
+        };
+      },
+      async getQuestion() {
+        reads += 1;
+        return {
+          question_id: 'question-aaaaaaaa',
+          intention_id: 'question-aaaaaaaa',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          review_state: 'DELIVERED',
+          delivered: true
+        };
+      }
+    }
+  });
+  const reviewed = shell.reviewQuestion('question-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await reviewed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks question review reload refuses a different question', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async reviewQuestion() {
+        return {
+          question_id: 'question-aaaaaaaa',
+          intention_id: 'question-aaaaaaaa',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          review_state: 'DELIVERED',
+          delivered: true,
+          faith_scope: 'CATHOLIC',
+          theological_question: true,
+          safety_review: true,
+          privacy_scope: 'PARISH_MODERATED'
+        };
+      },
+      async getQuestion() {
+        reads += 1;
+        return {
+          question_id: 'question-other',
+          intention_id: 'question-other',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          review_state: 'DELIVERED',
+          delivered: true,
+          faith_scope: 'CATHOLIC',
+          theological_question: true,
+          safety_review: true,
+          privacy_scope: 'PARISH_MODERATED'
+        };
+      }
+    }
+  });
+  const reviewed = shell.reviewQuestion('question-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await reviewed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks question review refuses a missing human review on the reload', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

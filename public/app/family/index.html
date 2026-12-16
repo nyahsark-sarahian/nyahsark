@@ -253,6 +253,14 @@
       <label>Token<input name="invitation_token" type="text" required minlength="16" maxlength="120" autocomplete="off"></label>
       <button class="button" type="submit">Accept invitation token</button>
     </form>
+    <form id="accept-read-form" class="panel">
+      <h2>Read an accepted invitation</h2>
+      <p>Owner only. Reads a sandbox acceptance that was already recorded. The family, account, and token stay hidden. No email is sent and faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read acceptance</button>
+    </form>
     <form id="invite-form" class="panel" hidden>
       <h2>Invite a member</h2>
       <p>Family administrators can invite a signed-in handle. Faith is never inferred. The invitation token is not shown here.</p>

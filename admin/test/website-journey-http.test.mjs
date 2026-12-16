@@ -6048,6 +6048,31 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(accepted.response.status, 200);
   assert.equal(accepted.payload.status, 'ACCEPTED');
   assert.equal(accepted.payload.invitation_id, invitation.invitation_id);
+  assert.equal((await call(env, '/api/app/family/invitations/accept?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/invitations/accept?request_id=http-family-accept-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/invitations/accept?request_id=http-family-accept-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/invitations/accept?request_id=http-family-invite-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/invitations/accept?request_id=http-family-steal-id-001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/invitations/accept?request_id=http-family-accept-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/invitations/accept?request_id=http-family-accept-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readAccept = await call(env, '/api/app/family/invitations/accept?request_id=http-family-accept-0001', {token: ownerToken});
+  assert.equal(readAccept.response.status, 200);
+  assert.equal(readAccept.payload.found, true);
+  assert.equal(readAccept.payload.status, 'ACCEPTED');
+  assert.equal(readAccept.payload.role, 'MEMBER');
+  assert.equal(readAccept.payload.invitation_only, true);
+  assert.equal(readAccept.payload.live_email_sent, false);
+  assert.equal(readAccept.payload.payment_executed, false);
+  assert.equal(readAccept.payload.faith_inferred, false);
+  assert.equal(readAccept.payload.catalog_published, false);
+  assert.equal(readAccept.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readAccept.payload).includes(invitation.invitation_id), false);
+  assert.equal(JSON.stringify(readAccept.payload).includes(accepted.payload.family_id), false);
+  assert.equal(JSON.stringify(readAccept.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readAccept.payload).includes('HTTP family'), false);
+  assert.equal(JSON.stringify(readAccept.payload).includes('invitation_id'), false);
+  assert.equal(JSON.stringify(readAccept.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readAccept.payload).includes('account_subject'), false);
   const spaceAfterAccept = await call(env, `/api/app/family/space?family_id=${accepted.payload.family_id}`, {
     token: contributor.token
   });

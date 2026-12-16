@@ -683,6 +683,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /invitation-result/);
   assert.match(family, /space-result/);
   assert.match(family, /family-space-form/);
+  assert.match(family, /accept-read-form/);
   assert.match(family, /family-tv-room-form/);
   assert.match(family, /family-tv-invite-form/);
   assert.match(family, /family-tv-join-form/);
@@ -4964,6 +4965,10 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/resources?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
+  const acceptRead = await proxyPublicRequest(request('/api/app/family/invitations/accept?request_id=http-family-accept-0001'), env);
+  assert.equal(acceptRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/invitations/accept');
+  assert.equal(new URL(observed.url).search, '?request_id=http-family-accept-0001');
   const listings = await proxyPublicRequest(
     request('/api/app/marketplace/listings?storefront_key=HEBREW_JEWISH'),
     env

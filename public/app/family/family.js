@@ -1038,6 +1038,27 @@ document.getElementById('family-tv-invite-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('family-tv-invite-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms/invite?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Household invite read. The room and household stay hidden. No email was sent and live video stays off.'
+        : (payload?.error || 'The household invite could not be recorded.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-join-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -6291,6 +6291,31 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(invited.payload.idempotent, false);
   assert.equal(JSON.stringify(invited.payload).includes('price'), false);
   assert.equal(JSON.stringify(invited.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/invite?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/invite?request_id=http-fam-tv-invite-01', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/invite?request_id=http-fam-tv-invite-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/invite?request_id=http-fam-tv-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/invite?request_id=http-fam-tv-invite-01&live_sfu_bound=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/invite?request_id=http-fam-tv-invite-01&photo=1', {token: ownerToken})).response.status, 400);
+  const readInvite = await call(env, '/api/app/family/tv/rooms/invite?request_id=http-fam-tv-invite-01', {token: ownerToken});
+  assert.equal(readInvite.response.status, 200);
+  assert.equal(readInvite.payload.found, true);
+  assert.equal(readInvite.payload.status, 'INVITED');
+  assert.equal(readInvite.payload.live_sfu_bound, false);
+  assert.equal(readInvite.payload.photo_attached, false);
+  assert.equal(readInvite.payload.live_email_sent, false);
+  assert.equal(readInvite.payload.payment_executed, false);
+  assert.equal(readInvite.payload.faith_inferred, false);
+  assert.equal(readInvite.payload.catalog_published, false);
+  assert.equal(readInvite.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readInvite.payload).includes(openedRoom.payload.room_id), false);
+  assert.equal(JSON.stringify(readInvite.payload).includes(invited.payload.family_id), false);
+  assert.equal(JSON.stringify(readInvite.payload).includes(invited.payload.membership_id), false);
+  assert.equal(JSON.stringify(readInvite.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readInvite.payload).includes('room_id'), false);
+  assert.equal(JSON.stringify(readInvite.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readInvite.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readInvite.payload).includes('content_hash'), false);
   const inviteReplay = await call(env, '/api/app/family/tv/rooms/invite', {
     method: 'POST',
     token: contributor.token,

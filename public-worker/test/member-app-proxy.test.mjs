@@ -1398,6 +1398,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/requests/);
   assert.match(accommodate, /request-command-read-form/);
   assert.match(accommodate, /plan-command-read-form/);
+  assert.match(accommodate, /appeal-command-read-form/);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/resources/);
   assert.match(accommodate, /Diagnosis is not captured/);
   assert.match(accommodate, /This is not autonomous theology/);
@@ -5441,6 +5442,12 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(accommodatePlan.status, 200);
   assert.equal(new URL(observed.url).search, '?plan_id=acc-pln-plan-00000000000001');
+  const accommodateAppealCommand = await proxyPublicRequest(request('/api/app/disability-accommodation/appeals/command?request_id=http-acc-apl-000000001'), env);
+  assert.equal(accommodateAppealCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/disability-accommodation/appeals/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-acc-apl-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/appeals/command?request_id=http-acc-apl-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/appeals/command'), env)).status, 404);
   const accommodateResources = await proxyPublicRequest(request('/api/app/disability-accommodation/resources'), env);
   assert.equal(accommodateResources.status, 200);
   const accommodateResource = await proxyPublicRequest(

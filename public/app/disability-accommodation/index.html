@@ -135,6 +135,13 @@
       </label>
       <button class="button" type="submit">Submit appeal</button>
     </form>
+    <form id="appeal-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded appeal</button>
+      <p class="form-note">The appeal reason stays hidden. Software does not approve or deny. Diagnosis is not captured. Faith is not inferred.</p>
+    </form>
     <form id="resource-form" class="panel" hidden>
       <h2>Publish an adapted resource</h2>
       <p>Owner-only. Rights-cleared text metadata only. No files.</p>

@@ -385,6 +385,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Accessibility profile command read | Accessibility profile command read | FamilyTies HTTP 1/1 |
 | Accommodation request command read | Accommodation request command read | FamilyTies HTTP 1/1 |
 | Accommodation plan command read | Accommodation plan command read | FamilyTies HTTP 1/1 |
+| Accommodation appeal command read | Accommodation appeal command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

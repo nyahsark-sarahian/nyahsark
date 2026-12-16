@@ -102,6 +102,14 @@
       <h2>Time-entry list</h2>
       <p id="time-list-copy" data-surface-copy>No time entries are listed yet.</p>
     </section>
+    <form id="time-command-read-form" class="panel">
+      <h2>Read a time-entry command</h2>
+      <p>Owner only. Reads a sandbox time entry that was already recorded. A correction and a submission stay off this read. The time entry, participant, assignment, and note stay hidden. The catalog stays unpublished. Nothing is marked paid. Identity verification stays disabled. Faith is not inferred and no email is sent. The time-entry list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read time entry</button>
+    </form>
     <section id="assignment-history" class="panel" data-state="empty">
       <h2>Assignment</h2>
       <p id="assignment-history-copy" data-surface-copy>No assignment is open. Identity verification stays disabled.</p>

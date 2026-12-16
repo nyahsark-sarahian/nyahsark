@@ -12322,6 +12322,85 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(replayedTime.response.status, 200);
   assert.equal(replayedTime.payload.idempotent, true);
+  sqlite.prepare(`INSERT INTO artisan_time_commands(
+    id,time_entry_id,request_id,request_hash,action,result_json
+  ) VALUES(?,?,?,?,?,?)`).run(
+    'artisan-tcmd-correct-probe',
+    timed.payload.time_entry_id,
+    'http-artisan-time-correct',
+    'd'.repeat(64),
+    'CORRECT',
+    JSON.stringify({status: 'CORRECTED', time_entry_id: timed.payload.time_entry_id, note: 'Corrected hours'})
+  );
+  sqlite.prepare(`INSERT INTO artisan_time_commands(
+    id,time_entry_id,request_id,request_hash,action,result_json
+  ) VALUES(?,?,?,?,?,?)`).run(
+    'artisan-tcmd-submit-probe',
+    timed.payload.time_entry_id,
+    'http-artisan-time-submit1',
+    'e'.repeat(64),
+    'SUBMIT',
+    JSON.stringify({status: 'SUBMITTED', time_entry_id: timed.payload.time_entry_id})
+  );
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-00003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-00004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-correct', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-submit1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-prg-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readTime = await call(env, '/api/app/artisan/times?request_id=http-artisan-time-00001', {token: ownerToken});
+  assert.equal(readTime.response.status, 200);
+  assert.equal(readTime.payload.found, true);
+  assert.equal(readTime.payload.status, 'DRAFT');
+  assert.equal(readTime.payload.identity_verified, false);
+  assert.equal(readTime.payload.live_email_sent, false);
+  assert.equal(readTime.payload.faith_inferred, false);
+  assert.equal(readTime.payload.photo_attached, false);
+  assert.equal(readTime.payload.payment_executed, false);
+  assert.equal(readTime.payload.catalog_published, false);
+  assert.equal(readTime.payload.mark_paid, false);
+  assert.equal(readTime.payload.theology_decided, false);
+  assert.equal('time_entry_id' in readTime.payload, false);
+  assert.equal('participant_id' in readTime.payload, false);
+  assert.equal('assignment_id' in readTime.payload, false);
+  assert.equal('note' in readTime.payload, false);
+  assert.equal('started_at' in readTime.payload, false);
+  assert.equal('ended_at' in readTime.payload, false);
+  assert.equal(JSON.stringify(readTime.payload).includes(timed.payload.time_entry_id), false);
+  assert.equal(JSON.stringify(readTime.payload).includes(profiled.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readTime.payload).includes(assigned.payload.assignments[0].assignment_id), false);
+  assert.equal(JSON.stringify(readTime.payload).includes('HTTP sandbox hours'), false);
+  assert.equal(JSON.stringify(readTime.payload).includes('Corrected hours'), false);
+  assert.equal(JSON.stringify(readTime.payload).includes('1700000000'), false);
+  assert.equal((await call(env, '/api/app/artisan/times?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-time-query',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      started_at: 1_700_010_000,
+      ended_at: 1_700_011_800,
+      note: 'Would record a queried entry'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times?request_id=http-artisan-time-query', {token: ownerToken})).response.status, 404);
+  const timesStill = await call(env, '/api/app/artisan/times', {token: maker.token});
+  assert.equal(timesStill.response.status, 200);
+  assert.equal(timesStill.payload.items[0].time_entry_id, timed.payload.time_entry_id);
+  const timeStill = await call(
+    env,
+    `/api/app/artisan/time?time_entry_id=${timed.payload.time_entry_id}`,
+    {token: maker.token}
+  );
+  assert.equal(timeStill.response.status, 200);
+  assert.equal(timeStill.payload.note, 'HTTP sandbox hours');
   assert.equal((await call(env, '/api/app/artisan/times', {
     method: 'POST',
     token: maker.token,

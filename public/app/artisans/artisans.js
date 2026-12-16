@@ -1598,6 +1598,27 @@ async function openHelp(helpId) {
   );
 }
 
+document.getElementById('time-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/times?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('time-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Time entry command read. The time entry, participant, assignment, and note stay hidden. Identity verification stays disabled. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The time entry could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadTimeList() {
   const panel = document.getElementById('time-list');
   paintSurface(panel, 'loading', 'Loading time entries…');

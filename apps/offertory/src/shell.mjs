@@ -2095,14 +2095,26 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'preferences';
         const parishId = String(preferences?.home_parish_id || selectedParish?.parish_id || '').trim();
         if (!parishId) throw new Error('Save a home parish first.');
-        rejectParishWrite(rejectPublicHomeParish(await client.setHomeParish({
+        const recordedHome = rejectParishWrite(rejectPublicHomeParish(await client.setHomeParish({
           requestId: newRequestId('ofr'),
           parishId
         })));
+        if (recordedHome?.home_parish_id && recordedHome.home_parish_id !== parishId) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         const saved = rejectPreferenceChannel(rejectParishWrite(rejectCharged(await client.savePreferences({requestId: newRequestId('ofr')}))));
         assertSettingsSaveClosed(saved);
+        if (saved?.home_parish_id && saved.home_parish_id !== parishId) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         preferences = rejectPreferenceChannel(rejectParishWrite(rejectPublicHomeParish(rejectCharged(await client.getPreferences()))));
+        if (preferences?.home_parish_id && preferences.home_parish_id !== parishId) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         homeParish = rejectParishWrite(rejectPublicHomeParish(await client.getHomeParish()));
+        if (homeParish?.home_parish_id && homeParish.home_parish_id !== parishId) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');
         assertSettingsSaveClosed(preferences);
         route = 'preferences';

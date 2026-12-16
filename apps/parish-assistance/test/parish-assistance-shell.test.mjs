@@ -3797,6 +3797,83 @@ test('Parish assistance contact correction refuses an emergency', async () => {
   assert.equal(reads, 0);
 });
 
+test('Parish assistance on-behalf save refuses a different category', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async createRequest() {
+        return {
+          request_id: 'request-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: false,
+          category_id: 'other-cat',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        reads += 1;
+        return {items: []};
+      },
+      async getRequest() {
+        reads += 1;
+        return {request_id: 'request-aaaaaaaa', status: 'SUBMITTED', for_self: false, category_id: 'cat-aaaaaaaa', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      }
+    }
+  });
+  shell.setCategoryId('cat-aaaaaaaa');
+  shell.setNotes('A visit when a minister is free.');
+  const opened = shell.submitOnBehalf();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance on-behalf reload refuses a different category', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async createRequest() {
+        return {request_id: 'request-aaaaaaaa', status: 'SUBMITTED', for_self: false, category_id: 'cat-aaaaaaaa', live_email: false, emergency: false, aid_promised: false};
+      },
+      async listMine() {
+        return {items: [{request_id: 'request-aaaaaaaa', status: 'SUBMITTED', category_id: 'cat-aaaaaaaa'}]};
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'request-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: false,
+          category_id: 'other-cat',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: []
+        };
+      }
+    }
+  });
+  shell.setCategoryId('cat-aaaaaaaa');
+  shell.setNotes('A visit when a minister is free.');
+  const opened = shell.submitOnBehalf();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance request save refuses a different category', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

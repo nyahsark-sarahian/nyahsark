@@ -91,6 +91,13 @@ export function createParishAssistanceShell({session, client} = {}) {
     return row;
   }
 
+  function rejectAppointmentState(row, expected) {
+    if (row?.state && row.state !== expected) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    return row;
+  }
+
   function assertRequestListClosed(mine) {
     if (mine?.live_email || mine?.emergency || mine?.aid_promised) {
       throw new Error('Parish assistance app refused live email.');
@@ -471,7 +478,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           toStatus: 'CANCELLED',
           note: 'Requester cancelled before assignment. No availability promise.'
         });
-        if (recorded.live_email || recorded.emergency || recorded.aid_promised) {
+        if (recorded.live_email || recorded.emergency || recorded.aid_promised || (recorded.to_status && recorded.to_status !== 'CANCELLED')) {
           throw new Error('Parish assistance app refused live email.');
         }
         const mine = assertRequestListClosed(await client.listMine());
@@ -483,7 +490,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         const eventId = String(recorded.event_id || cancelledEvent?.event_id || '').trim();
         if (eventId && typeof client.getStatusEvent === 'function') {
           selectedStatusEvent = await client.getStatusEvent(eventId);
-          if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised) {
+          if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised || (selectedStatusEvent.to_status && selectedStatusEvent.to_status !== 'CANCELLED')) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           route = 'status-event';
@@ -926,10 +933,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           endsAt,
           contactMode: mode
         });
-        assertAppointmentClosed(created);
+        rejectAppointmentState(assertAppointmentClosed(created), 'PROPOSED');
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
-        appointment = assertAppointmentClosed(await client.getAppointment(created.appointment_id));
+        appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(created.appointment_id)), 'PROPOSED');
         route = 'appointment';
         phase = 'success';
         status = mode === 'VIDEO'
@@ -976,10 +983,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           endsAt,
           contactMode: appointmentMode || appointment?.contact_mode || 'IN_PERSON'
         });
-        assertAppointmentClosed(created);
+        rejectAppointmentState(assertAppointmentClosed(created), 'PROPOSED');
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
-        appointment = assertAppointmentClosed(await client.getAppointment(created.appointment_id));
+        appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(created.appointment_id)), 'PROPOSED');
         route = 'appointment';
         phase = 'success';
         status = `${appointment.contact_mode} appointment rescheduled as ${appointment.state}. No live email.`;
@@ -994,7 +1001,7 @@ export function createParishAssistanceShell({session, client} = {}) {
           toStatus: 'COMPLETED',
           note: 'Human minister recorded completion. No availability promise.'
         });
-        if (recorded.live_email || recorded.emergency || recorded.aid_promised) {
+        if (recorded.live_email || recorded.emergency || recorded.aid_promised || (recorded.to_status && recorded.to_status !== 'COMPLETED')) {
           throw new Error('Parish assistance app refused live email.');
         }
         selected = await client.getRequest(selected.request_id);
@@ -1005,7 +1012,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         const eventId = String(recorded.event_id || completedEvent?.event_id || '').trim();
         if (eventId && typeof client.getStatusEvent === 'function') {
           selectedStatusEvent = await client.getStatusEvent(eventId);
-          if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised) {
+          if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised || (selectedStatusEvent.to_status && selectedStatusEvent.to_status !== 'COMPLETED')) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           route = 'status-event';
@@ -1022,10 +1029,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           requestId: newRequestId('pas'),
           appointmentId
         });
-        assertAppointmentClosed(confirmed);
+        rejectAppointmentState(assertAppointmentClosed(confirmed), 'CONFIRMED');
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
-        appointment = assertAppointmentClosed(await client.getAppointment(appointmentId));
+        appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(appointmentId)), 'CONFIRMED');
         route = 'appointment';
         phase = 'success';
         status = 'Appointment confirmed in-app. No live email.';
@@ -1041,12 +1048,12 @@ export function createParishAssistanceShell({session, client} = {}) {
           requestId: newRequestId('pas'),
           appointmentId
         });
-        assertAppointmentClosed(cancelled);
+        rejectAppointmentState(assertAppointmentClosed(cancelled), 'CANCELLED');
         if (assistanceRequestId) {
           selected = await client.getRequest(assistanceRequestId);
           assertRequestClosed(selected);
         }
-        appointment = assertAppointmentClosed(await client.getAppointment(appointmentId));
+        appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(appointmentId)), 'CANCELLED');
         route = 'appointment';
         phase = 'success';
         status = `${appointment.contact_mode} appointment is ${appointment.state}. No live email.`;

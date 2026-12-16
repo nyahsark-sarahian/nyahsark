@@ -2294,6 +2294,66 @@ test('Parish assignment, appointment, and status saves show loading then error',
   assert.equal(openedEvent.selectedStatusEvent.aid_promised, false);
 });
 
+test('Parish assistance completion refuses a status that is not completed', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'SUBMITTED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: [], status_events: [], appointments: []};
+      },
+      async recordStatus() {
+        return {event_id: 'status-event-bbbbbbbb', to_status: 'IN_SERVICE', live_email: false, emergency: false, aid_promised: false};
+      },
+      async listMine() {
+        reads += 1;
+        return {items: []};
+      },
+      async getStatusEvent() {
+        reads += 1;
+        return {event_id: 'status-event-bbbbbbbb', to_status: 'COMPLETED', live_email: false, emergency: false, aid_promised: false};
+      }
+    }
+  });
+  await shell.openNotices('req-aaaaaaaa');
+  const completed = shell.completeRequest();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await completed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance appointment propose refuses a confirmed state', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', state: 'CONFIRMED', live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        reads += 1;
+        return {request_id: 'req-aaaaaaaa', status: 'OPEN', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        reads += 1;
+        return {appointment_id: 'apt-aaaaaaaa', state: 'PROPOSED', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  const proposed = shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await proposed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
 test('Parish assistance appointment cancel refuses a live request', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

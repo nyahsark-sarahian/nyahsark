@@ -267,6 +267,27 @@ document.getElementById('project-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('term-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/translation/terms/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('term-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Term command read. The entry, source term, target term, and context note stay hidden. Machine output was not approved. Faith was not inferred.'
+        : (payload?.error || 'The term command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('term-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

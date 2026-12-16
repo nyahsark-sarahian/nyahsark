@@ -24061,6 +24061,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       risk_level: 'HIGH'
     }
   })).response.status, 409);
+  for (const missedTranslationTerm of ['http-trn-trm-00000002', 'http-trn-trm-00000003']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM translation_commands WHERE request_id=?'
+    ).bind(missedTranslationTerm).first(), null);
+  }
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000003', {token: ownerToken})).response.status, 404);
   const translationTerm = await call(env, '/api/app/translation/terms', {
     method: 'POST',
     token: ownerToken,
@@ -24097,6 +24104,81 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(projectCommandAfterTerm.payload).includes(translationProject.payload.project_id), false);
   assert.equal(translationTerm.payload.status, 'APPROVED');
   assert.equal(translationTerm.payload.machine_approved, false);
+  const storedTranslationTermCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM translation_commands WHERE request_id=?'
+  ).bind('http-trn-trm-00000001').first();
+  assert.equal(storedTranslationTermCommand.action, 'COMPARE_TERM');
+  assert.equal(JSON.parse(storedTranslationTermCommand.result_json).status, 'APPROVED');
+  assert.equal(JSON.parse(storedTranslationTermCommand.result_json).risk_level, 'LOW');
+  assert.equal(JSON.parse(storedTranslationTermCommand.result_json).approval_blocked, false);
+  assert.equal(JSON.parse(storedTranslationTermCommand.result_json).machine_approved, undefined);
+  assert.equal(JSON.parse(storedTranslationTermCommand.result_json).file_uploaded, undefined);
+  assert.equal(JSON.parse(storedTranslationTermCommand.result_json).live_storage, undefined);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=missing-trn-trm-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/terms/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/terms?request_id=http-trn-trm-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/term?request_id=http-trn-trm-00000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-prj-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-src-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readTranslationTermCommand = await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000001', {token: ownerToken});
+  assert.equal(readTranslationTermCommand.response.status, 200);
+  assert.equal(readTranslationTermCommand.payload.found, true);
+  assert.equal(readTranslationTermCommand.payload.status, 'APPROVED');
+  assert.equal(readTranslationTermCommand.payload.risk_level, 'LOW');
+  assert.equal(readTranslationTermCommand.payload.approval_blocked, false);
+  assert.equal(readTranslationTermCommand.payload.machine_approved, false);
+  assert.equal(readTranslationTermCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readTranslationTermCommand.payload.public, false);
+  assert.equal(readTranslationTermCommand.payload.file_uploaded, false);
+  assert.equal(readTranslationTermCommand.payload.live_storage, false);
+  assert.equal(readTranslationTermCommand.payload.autonomous_theology, false);
+  assert.equal(readTranslationTermCommand.payload.teaching_authority, false);
+  assert.equal(readTranslationTermCommand.payload.can_publish, false);
+  assert.equal(readTranslationTermCommand.payload.canonical_outcome, false);
+  assert.equal(readTranslationTermCommand.payload.internal_notes_exposed, false);
+  assert.equal(readTranslationTermCommand.payload.kyc_live, false);
+  assert.equal(readTranslationTermCommand.payload.payments_enabled, false);
+  assert.equal(readTranslationTermCommand.payload.emergency_dispatch, false);
+  assert.equal(readTranslationTermCommand.payload.identity_verified, false);
+  assert.equal(readTranslationTermCommand.payload.live_email, false);
+  assert.equal(readTranslationTermCommand.payload.live_email_sent, false);
+  assert.equal(readTranslationTermCommand.payload.faith_inferred, false);
+  assert.equal(readTranslationTermCommand.payload.photo_attached, false);
+  assert.equal(readTranslationTermCommand.payload.payment_executed, false);
+  assert.equal(readTranslationTermCommand.payload.catalog_published, false);
+  assert.equal(readTranslationTermCommand.payload.mark_paid, false);
+  assert.equal(readTranslationTermCommand.payload.theology_decided, false);
+  assert.equal(readTranslationTermCommand.payload.terminology_entry_id, undefined);
+  assert.equal(readTranslationTermCommand.payload.source_term, undefined);
+  assert.equal(readTranslationTermCommand.payload.target_term, undefined);
+  assert.equal(readTranslationTermCommand.payload.context_note, undefined);
+  assert.equal(readTranslationTermCommand.payload.termbase_version, undefined);
+  assert.equal(readTranslationTermCommand.payload.content_hash, undefined);
+  assert.equal(readTranslationTermCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readTranslationTermCommand.payload).includes(translationTerm.payload.terminology_entry_id), false);
+  assert.equal(JSON.stringify(readTranslationTermCommand.payload).includes('caritas'), false);
+  assert.equal(JSON.stringify(readTranslationTermCommand.payload).includes('charity'), false);
+  assert.equal(JSON.stringify(readTranslationTermCommand.payload).includes('Approved Catholic'), false);
+  assert.equal(JSON.stringify(readTranslationTermCommand.payload).includes('tb-v1'), false);
+  assert.equal(JSON.stringify(readTranslationTermCommand.payload).includes('OPEN_PROJECT'), false);
+  assert.equal(JSON.stringify(readTranslationTermCommand.payload).includes('OPEN'), false);
+  assert.equal(JSON.stringify(readTranslationTermCommand.payload).includes('FLAG_ISSUE'), false);
+  assert.equal(JSON.stringify(readTranslationTermCommand.payload).includes('CATALOG_APPROVED'), false);
+  const translationTermListCommandStill = await call(env, '/api/app/translation/terms', {token: buyer.token});
+  assert.equal(translationTermListCommandStill.response.status, 200);
+  assert.equal(translationTermListCommandStill.payload.state, 'ready');
+  assert.equal(translationTermListCommandStill.payload.machine_approved, false);
+  assert.equal(translationTermListCommandStill.payload.items[0].source_term, 'caritas');
+  assert.equal(translationTermListCommandStill.payload.items[0].target_term, 'charity');
+  assert.equal(translationTermListCommandStill.payload.items[0].terminology_entry_id, translationTerm.payload.terminology_entry_id);
   const translationTermDetail = await call(
     env,
     `/api/app/translation/term?terminology_entry_id=${translationTerm.payload.terminology_entry_id}`,
@@ -24139,6 +24221,26 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(translationIssue.response.status, 201);
+  assert.equal((await call(env, '/api/app/translation/terms/command?request_id=http-trn-iss-00000001', {token: ownerToken})).response.status, 404);
+  const termCommandAfterIssue = await call(env, '/api/app/translation/terms/command?request_id=http-trn-trm-00000001', {token: ownerToken});
+  assert.equal(termCommandAfterIssue.response.status, 200);
+  assert.equal(termCommandAfterIssue.payload.status, 'APPROVED');
+  assert.equal(termCommandAfterIssue.payload.risk_level, 'LOW');
+  assert.equal(termCommandAfterIssue.payload.approval_blocked, false);
+  assert.equal(termCommandAfterIssue.payload.machine_approved, false);
+  assert.equal(termCommandAfterIssue.payload.file_uploaded, false);
+  assert.equal(termCommandAfterIssue.payload.live_storage, false);
+  assert.equal(termCommandAfterIssue.payload.catalog_published, false);
+  assert.equal(termCommandAfterIssue.payload.mark_paid, false);
+  assert.equal(termCommandAfterIssue.payload.emergency_dispatch, false);
+  assert.equal(termCommandAfterIssue.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(termCommandAfterIssue.payload).includes('FLAG_ISSUE'), false);
+  assert.equal(JSON.stringify(termCommandAfterIssue.payload).includes('OPEN_PROJECT'), false);
+  assert.equal(JSON.stringify(termCommandAfterIssue.payload).includes('OPEN'), false);
+  assert.equal(JSON.stringify(termCommandAfterIssue.payload).includes('Christological'), false);
+  assert.equal(JSON.stringify(termCommandAfterIssue.payload).includes('caritas'), false);
+  assert.equal(JSON.stringify(termCommandAfterIssue.payload).includes('charity'), false);
+  assert.equal(JSON.stringify(termCommandAfterIssue.payload).includes(translationTerm.payload.terminology_entry_id), false);
   assert.equal(translationIssue.payload.status, 'OPEN');
   assert.equal(translationIssue.payload.project_status, 'BLOCKED');
   assert.equal(translationIssue.payload.machine_approved, false);

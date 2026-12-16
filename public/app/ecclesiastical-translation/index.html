@@ -131,6 +131,14 @@
       </label>
       <button class="button" type="submit">Compare term</button>
     </form>
+    <form id="term-command-read-form" class="panel">
+      <h2>Read a term command</h2>
+      <p>Owner only. Reads a sandbox terminology comparison that was already recorded. A project stays off this read. The term list stays a list. The entry, source term, target term, and context note stay hidden. This approved term is not an open project and it is not machine approval. Risk stays low. Approval is not blocked. Machine output is never approved. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read term command</button>
+    </form>
     <section id="term-list" class="panel" data-state="empty">
       <h2>Approved terms</h2>
       <p id="term-list-copy" data-surface-copy>No approved terms are listed. This is not autonomous theology.</p>

@@ -340,6 +340,7 @@
 | Tribunal status command read | Tribunal status command read | LOCAL_TESTED |
 | Translation source command read | Translation source command read | LOCAL_TESTED |
 | Translation project command read | Translation project command read | LOCAL_TESTED |
+| Translation term command read | Translation term command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

@@ -1335,6 +1335,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(translation, /project-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/project/);
   assert.match(translation, /\/api\/app\/translation\/terms/);
+  assert.match(translation, /term-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/issues/);
   assert.match(translation, /\/api\/app\/translation\/resolve/);
   assert.match(translation, /Machine output is never approved/);
@@ -5007,6 +5008,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?segment_id=trn-seg-segment-0000000001');
   const translationTerms = await proxyPublicRequest(request('/api/app/translation/terms'), env);
   assert.equal(translationTerms.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/terms?request_id=http-trn-trm-00000001'), env)).status, 404);
+  const translationTermCommand = await proxyPublicRequest(
+    request('/api/app/translation/terms/command?request_id=http-trn-trm-00000001'),
+    env
+  );
+  assert.equal(translationTermCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/terms/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-trn-trm-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/terms/command?request_id=http-trn-trm-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/terms/command'), env)).status, 404);
+  const translationTermsStill = await proxyPublicRequest(request('/api/app/translation/terms'), env);
+  assert.equal(translationTermsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/terms');
+  assert.equal(new URL(observed.url).search, '');
   const translationTerm = await proxyPublicRequest(
     request('/api/app/translation/term?terminology_entry_id=trn-trm-term-0000000000001'),
     env

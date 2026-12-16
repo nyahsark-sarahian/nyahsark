@@ -2587,6 +2587,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedFundId && listedMemorial?.fund_id && listedMemorial.fund_id !== selectedFundId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (listedMemorial?.amount_cents != null && Number(listedMemorial.amount_cents) !== sentAmount) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedMemorial = rejectCharged(await client.getMemorial(created.memorial_id || created.intent_id));
         if (selectedMemorial.charged || selectedMemorial.live_email || (selectedMemorial.dedication_visibility && selectedMemorial.dedication_visibility !== 'PRIVATE')) {
           throw new Error('Offertory app refused a charged or emailed response');

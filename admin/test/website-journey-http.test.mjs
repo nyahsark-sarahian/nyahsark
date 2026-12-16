@@ -1900,6 +1900,82 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(workDate.payload.counts_hidden, true);
   assert.equal((await call(env, '/api/app/orders/work-date?work_date=1999-01-01', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/work-dates', {token: maker.token})).response.status, 403);
+  const workCapacityBody = {
+    request_id: 'http-capacity-slot-0001',
+    work_date: '2026-12-21',
+    capacity_units: 3
+  };
+  assert.equal((await call(env, '/api/app/orders/work-dates', {
+    method: 'POST',
+    token: buyer.token,
+    body: workCapacityBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/work-dates', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...workCapacityBody, request_id: 'http-capacity-slot-bad', work_date: '12/21/2026'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/work-dates', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...workCapacityBody, request_id: 'http-capacity-slot-zero', capacity_units: 0}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/work-dates', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...workCapacityBody, request_id: 'http-capacity-slot-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/work-dates', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...workCapacityBody, request_id: 'http-capacity-slot-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/work-dates', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...workCapacityBody, photo: 'bench.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/work-dates', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...workCapacityBody, request_id: 'http-capacity-slot-mail', live_email_sent: true}
+  })).response.status, 400);
+  const savedWorkCapacity = await call(env, '/api/app/orders/work-dates', {
+    method: 'POST',
+    token: ownerToken,
+    body: workCapacityBody
+  });
+  assert.equal(savedWorkCapacity.response.status, 201);
+  assert.equal(savedWorkCapacity.payload.work_date, '2026-12-21');
+  assert.equal(savedWorkCapacity.payload.faith_scope, 'CATHOLIC');
+  assert.equal(savedWorkCapacity.payload.counts_hidden, true);
+  assert.equal(savedWorkCapacity.payload.catalog_published, false);
+  assert.equal(savedWorkCapacity.payload.payment_executed, false);
+  assert.equal(savedWorkCapacity.payload.live_email_sent, false);
+  assert.equal(savedWorkCapacity.payload.idempotent, false);
+  assert.equal('capacity_units' in savedWorkCapacity.payload, false);
+  assert.equal('reserved_units' in savedWorkCapacity.payload, false);
+  assert.equal('available_units' in savedWorkCapacity.payload, false);
+  assert.equal(JSON.stringify(savedWorkCapacity.payload).includes('content_hash'), false);
+  const workCapacityReplay = await call(env, '/api/app/orders/work-dates', {
+    method: 'POST',
+    token: ownerToken,
+    body: workCapacityBody
+  });
+  assert.equal(workCapacityReplay.response.status, 200);
+  assert.equal(workCapacityReplay.payload.capacity_slot_id, savedWorkCapacity.payload.capacity_slot_id);
+  assert.equal(workCapacityReplay.payload.counts_hidden, true);
+  assert.equal(workCapacityReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/work-dates', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...workCapacityBody, capacity_units: 4}
+  })).response.status, 409);
+  const workDatesAfter = await call(env, '/api/app/orders/work-dates', {token: buyer.token});
+  const addedWorkDate = workDatesAfter.payload.items.find((item) => item.work_date === '2026-12-21');
+  assert.equal(addedWorkDate.work_date, '2026-12-21');
+  assert.equal('capacity_units' in addedWorkDate, false);
+  assert.equal('reserved_units' in addedWorkDate, false);
   assert.equal((await call(env, '/api/app/orders/boundaries/publication-target', {
     method: 'POST',
     token: buyer.token,

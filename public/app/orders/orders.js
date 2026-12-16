@@ -1824,6 +1824,35 @@ if (document.getElementById('target-list')) void loadPublicationTargets();
 if (document.getElementById('delay-list')) void loadDelays();
 if (document.getElementById('proof-list')) void loadProofs();
 if (document.getElementById('queue-list')) void loadQueue();
+
+document.getElementById('work-date-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/work-dates', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('work-date'),
+        work_date: form.elements.namedItem('work_date').value,
+        capacity_units: Number(form.elements.namedItem('capacity_units').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('work-date-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Work date saved. Capacity counts stay hidden. No payment was taken.'
+        : (result?.error || 'Work date could not be saved.')
+    );
+    if (response.ok) await loadWorkDates();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadWorkDates() {
   const panel = document.getElementById('work-date-list');
   if (!panel) return;

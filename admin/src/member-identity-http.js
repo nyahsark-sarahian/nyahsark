@@ -1006,7 +1006,7 @@ import {executeStorefrontMembershipSeo} from './storefront-membership-seo-servic
 import {approveStorefrontQuoteProof, priceStorefrontQuoteProof} from './storefront-quote-proof-service.js';
 import {bindApprovedQuoteProofToCheckout} from './storefront-quote-proof-checkout-service.js';
 import {buildCheckoutContext, upsertCheckoutShippingOption, upsertCheckoutTaxProfile} from './storefront-checkout-context-service.js';
-import {upsertMtoMaterialPool} from './storefront-stock-mto-service.js';
+import {upsertMtoCapacitySlot, upsertMtoMaterialPool} from './storefront-stock-mto-service.js';
 import {advanceArtisanCatalogPublication, clearArtisanArtifactRights, createArtisanArtifact, createArtisanCatalogPublication} from './artisan-catalog-bridge-service.js';
 import {
   exportCatholicStaffOrders,
@@ -4662,6 +4662,41 @@ async function dispatchMember(request, env, url) {
       principal,
       url.searchParams.get('material_code')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/work-dates') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Work date body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'work_date', 'capacity_units',
+      'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Work date field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const result = await upsertMtoCapacitySlot(env.DB, {
+      requestId: body.request_id,
+      workDate: body.work_date,
+      capacityUnits: body.capacity_units
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      capacity_slot_id: result.capacity_slot_id,
+      work_date: result.work_date,
+      faith_scope: 'CATHOLIC',
+      counts_hidden: true,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/work-dates') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

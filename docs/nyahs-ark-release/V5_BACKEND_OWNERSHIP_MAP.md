@@ -138,6 +138,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | artisan content approval | Artisan content approval | FamilyTies HTTP 1/1 |
 | artisan catalog approval | Artisan catalog approval | FamilyTies HTTP 1/1 |
 | material pool | Catholic material pool | persona HTTP 1/1 |
+| work-date capacity | Catholic work-date capacity | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

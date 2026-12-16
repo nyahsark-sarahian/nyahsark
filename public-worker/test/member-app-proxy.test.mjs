@@ -441,6 +441,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/materials/);
   assert.match(orders, /Counts stay hidden/);
   assert.match(orders, /work-date-list/);
+  assert.match(orders, /work-date-form/);
   assert.match(orders, /\/api\/app\/orders\/work-dates/);
   assert.match(orders, /Capacity counts stay hidden/);
   assert.match(orders, /target-form/);
@@ -5409,6 +5410,16 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   const workDateList = await proxyPublicRequest(request('/api/app/orders/work-dates', {headers}), env);
   assert.equal(workDateList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/work-dates?foo=1', {headers}), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/work-dates', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/work-dates?foo=1', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   const workDateItem = await proxyPublicRequest(
     request('/api/app/orders/work-date?work_date=2026-12-20', {headers}),
     env

@@ -544,6 +544,18 @@
       <p id="material-detail-copy" data-surface-copy>No material code is open. Counts stay hidden.</p>
     </section>
 
+    <form id="work-date-form" class="panel">
+      <h2>Save a work date</h2>
+      <p>Owner only. Records one Catholic work date. Capacity counts stay hidden. No payment is taken.</p>
+      <label>Date
+        <input name="work_date" type="text" required minlength="10" maxlength="10" pattern="\d{4}-\d{2}-\d{2}" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Capacity
+        <input name="capacity_units" type="number" required min="1" max="10000" step="1">
+      </label>
+      <button class="button" type="submit">Save work date</button>
+    </form>
+
     <section id="work-date-list" class="panel" data-state="empty">
       <h2>Work dates</h2>
       <p id="work-date-list-copy" data-surface-copy>No Catholic work date is listed. Capacity counts stay hidden.</p>

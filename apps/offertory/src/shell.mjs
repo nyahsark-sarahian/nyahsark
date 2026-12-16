@@ -1852,7 +1852,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (resumed?.effective_from != null && resumed.effective_from !== effectiveFrom) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(planId, 'Plan resumed. Scheduled charge stays disabled.', 'ACTIVE', {effectiveFrom, amountCents: resumed.amount_cents});
+        await refreshPlanList(planId, 'Plan resumed. Scheduled charge stays disabled.', 'ACTIVE', {effectiveFrom, amountCents: resumed.amount_cents, weekday: resumed.weekday});
       });
     },
     async recordFailedPayment(planId) {

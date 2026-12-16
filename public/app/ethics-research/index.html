@@ -44,6 +44,14 @@
       </label>
       <button class="button" type="submit">Create project</button>
     </form>
+    <form id="project-command-read-form" class="panel">
+      <h2>Read a project command</h2>
+      <p>Owner only. Reads a sandbox ethics project that was already recorded. A document stays off this read. The project list stays a list. The project, title, and question summary stay hidden. This open project is not published and it is not catalog approval. Personalized advice is refused. This is not autonomous theology. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read project command</button>
+    </form>
     <section id="project-list" class="panel" data-state="empty">
       <h2>Your projects</h2>
       <p id="project-list-copy" data-surface-copy>No ethics projects are listed. Personalized advice is refused.</p>

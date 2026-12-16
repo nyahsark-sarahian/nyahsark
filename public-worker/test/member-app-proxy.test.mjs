@@ -1276,6 +1276,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(factChecker, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(factChecker), false);
   assert.match(ethics, /\/api\/app\/ethics\/projects/);
+  assert.match(ethics, /project-command-read-form/);
   assert.match(ethics, /\/api\/app\/ethics\/project/);
   assert.match(ethics, /\/api\/app\/ethics\/documents/);
   assert.match(ethics, /\/api\/app\/ethics\/document/);
@@ -4613,6 +4614,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/review?foo=1'), env)).status, 404);
   const ethicsProjects = await proxyPublicRequest(request('/api/app/ethics/projects'), env);
   assert.equal(ethicsProjects.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/projects?request_id=http-eth-prj-0000001'), env)).status, 404);
+  const ethicsProjectCommand = await proxyPublicRequest(
+    request('/api/app/ethics/projects/command?request_id=http-eth-prj-0000001'),
+    env
+  );
+  assert.equal(ethicsProjectCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ethics/projects/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-eth-prj-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/projects/command?request_id=http-eth-prj-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/projects/command'), env)).status, 404);
+  const ethicsProjectsStill = await proxyPublicRequest(request('/api/app/ethics/projects'), env);
+  assert.equal(ethicsProjectsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ethics/projects');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/ethics/projects?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

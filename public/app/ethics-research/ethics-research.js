@@ -149,6 +149,27 @@ async function loadEthicsResearch() {
   if (query.get('comparison_id')) await showComparison(query.get('comparison_id'));
 }
 
+document.getElementById('project-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ethics/projects/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('project-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Project command read. The project, title, and question summary stay hidden. This open project is not published. Personalized advice is refused. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The project command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('project-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

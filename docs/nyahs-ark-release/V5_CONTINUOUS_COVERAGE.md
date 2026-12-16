@@ -326,6 +326,7 @@
 | Fact claim command read | Fact claim command read | LOCAL_TESTED |
 | Fact source command read | Fact source command read | LOCAL_TESTED |
 | Fact review command read | Fact review command read | LOCAL_TESTED |
+| Ethics project command read | Ethics project command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

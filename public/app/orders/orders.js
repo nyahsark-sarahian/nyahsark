@@ -263,6 +263,27 @@ document.getElementById('review-decision-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('review-decision-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/return-reviews/decision?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('review-queue'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Decision read. No refund was taken and no email was sent.'
+        : (result?.error || 'The return decision could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function submitReturnReview(form) {
   if (!currentOrder || returnAttempt.state === 'unknown' || returnAttempt.state === 'processing') return;
   const values = new FormData(form);

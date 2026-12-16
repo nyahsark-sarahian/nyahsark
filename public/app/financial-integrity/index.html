@@ -55,6 +55,14 @@
       <h2>Fund</h2>
       <p id="fund-result-copy" data-surface-copy>No designated fund is open.</p>
     </section>
+    <form id="fund-activity-form" class="panel">
+      <h2>Check designated-fund activity</h2>
+      <p>Owner only. Counts recorded movements. Amounts, memos, and restriction text stay hidden. Money is not moved.</p>
+      <label>Fund id
+        <input name="fund_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Check fund activity</button>
+    </form>
     <form id="batch-form" class="panel" hidden>
       <h2>Import a checksum batch</h2>
       <p>Owner-only. Ledger metadata only. Money is not moved.</p>

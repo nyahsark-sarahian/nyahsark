@@ -1,5 +1,6 @@
 import {timingSafeEqual} from 'node:crypto';
 import {HttpError, publicJson, readJson, requireOrigin, routeError} from './http.js';
+import {getDesignatedFundActivity} from './church-financial-integrity-service.js';
 import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
 import {enforceArtisanApplicationAbuse, submitArtisanApplication} from './artisan-application-service.js';
 import {createArtisanAssignment, respondToArtisanAssignment} from './artisan-assignment-service.js';
@@ -1526,6 +1527,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/financial-integrity/anomalies/resolve',
   '/api/app/financial-integrity/funds',
   '/api/app/financial-integrity/fund',
+  '/api/app/financial-integrity/fund/activity',
   '/api/app/ecumenical-research/projects',
   '/api/app/ecumenical-research/project',
   '/api/app/ecumenical-research/sources',
@@ -2038,6 +2040,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/financial-integrity/report',
   '/api/app/financial-integrity/anomaly',
   '/api/app/financial-integrity/fund',
+  '/api/app/financial-integrity/fund/activity',
   '/api/app/financial-integrity/funds',
   '/api/app/ecumenical-research/project',
   '/api/app/ecumenical-research/source',
@@ -2295,6 +2298,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/financial-integrity/report',
   '/api/app/financial-integrity/anomaly',
   '/api/app/financial-integrity/fund',
+  '/api/app/financial-integrity/fund/activity',
   '/api/app/financial-integrity/funds',
   '/api/app/ecumenical-research/project',
   '/api/app/ecumenical-research/source',
@@ -12408,6 +12412,42 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/fund/activity') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['fund_id', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    const fundId = url.searchParams.get('fund_id');
+    if (typeof fundId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(fundId)) {
+      throw new HttpError(400, 'Fund is invalid');
+    }
+    const activity = await getDesignatedFundActivity(env.DB, fundId, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    return publicJson({
+      fund_id: activity.fund_id,
+      status: activity.status,
+      activity_count: activity.activity.length,
+      mismatch_review_required: activity.mismatch_review_required === true,
+      silent_move_allowed: false,
+      payment_executed: false,
+      catalog_published: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/financial-integrity/funds') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

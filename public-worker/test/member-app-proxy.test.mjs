@@ -1157,6 +1157,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accommodate, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(accommodate), false);
   assert.match(finance, /\/api\/app\/financial-integrity\/funds/);
+  assert.match(finance, /fund-activity-form/);
+  assert.match(finance, /\/api\/app\/financial-integrity\/fund\/activity/);
   assert.match(finance, /\/api\/app\/financial-integrity\/batches/);
   assert.match(finance, /\/api\/app\/financial-integrity\/reports/);
   assert.match(finance, /\/api\/app\/financial-integrity\/anomalies/);
@@ -3774,6 +3776,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewFinanceFund.status, 200);
   assert.equal(new URL(observed.url).search, '?fund_id=fin-fnd-fund-0000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/fund?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/fund/activity?foo=1'), env)).status, 404);
+  const financeFundActivity = await proxyPublicRequest(
+    request('/api/app/financial-integrity/fund/activity?fund_id=fin-fnd-fund-0000000000001'),
+    env
+  );
+  assert.equal(financeFundActivity.status, 200);
+  assert.equal(new URL(observed.url).search, '?fund_id=fin-fnd-fund-0000000000001');
   const ecumenicalProjects = await proxyPublicRequest(request('/api/app/ecumenical-research/projects'), env);
   assert.equal(ecumenicalProjects.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/projects?foo=1', {

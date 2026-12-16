@@ -935,6 +935,7 @@ function publicRoute(pathname, method) {
       '/api/app/financial-integrity/anomalies/resolve': ['POST'],
       '/api/app/financial-integrity/funds': ['GET', 'POST'],
       '/api/app/financial-integrity/fund': ['GET'],
+      '/api/app/financial-integrity/fund/activity': ['GET'],
       '/api/app/ecumenical-research/projects': ['GET', 'POST'],
       '/api/app/ecumenical-research/project': ['GET'],
       '/api/app/ecumenical-research/sources': ['GET', 'POST'],
@@ -4284,6 +4285,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?anomaly_id=${encodeURIComponent(anomalyId)}`;
   }
   if (url.pathname === '/api/app/financial-integrity/fund') {
+    const fundId = params.get('fund_id');
+    if (!fundId || params.getAll('fund_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(fundId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?fund_id=${encodeURIComponent(fundId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    return `?fund_id=${encodeURIComponent(fundId)}`;
+  }
+  if (url.pathname === '/api/app/financial-integrity/fund/activity') {
     const fundId = params.get('fund_id');
     if (!fundId || params.getAll('fund_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(fundId)) return null;

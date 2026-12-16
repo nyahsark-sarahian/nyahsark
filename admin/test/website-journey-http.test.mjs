@@ -16024,6 +16024,56 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(financeFund.response.status, 201);
   assert.equal(financeFund.payload.silent_move_allowed, false);
+  assert.equal((await call(
+    env,
+    `/api/app/financial-integrity/fund/activity?fund_id=${financeFund.payload.fund_id}`,
+    {token: buyer.token}
+  )).response.status, 403);
+  assert.equal((await call(env, '/api/app/financial-integrity/fund/activity', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(
+    env,
+    '/api/app/financial-integrity/fund/activity?fund_id=fin-fnd-missing-fund-0000002',
+    {token: ownerToken}
+  )).response.status, 404);
+  assert.equal((await call(
+    env,
+    `/api/app/financial-integrity/fund/activity?fund_id=${financeFund.payload.fund_id}&foo=1`,
+    {token: ownerToken}
+  )).response.status, 404);
+  assert.equal((await call(
+    env,
+    `/api/app/financial-integrity/fund/activity?fund_id=${financeFund.payload.fund_id}&storefront_key=HEBREW_JEWISH`,
+    {token: ownerToken}
+  )).response.status, 403);
+  assert.equal((await call(
+    env,
+    `/api/app/financial-integrity/fund/activity?fund_id=${financeFund.payload.fund_id}&payment_executed=true`,
+    {token: ownerToken}
+  )).response.status, 400);
+  assert.equal((await call(
+    env,
+    `/api/app/financial-integrity/fund/activity?fund_id=${financeFund.payload.fund_id}&photo=1`,
+    {token: ownerToken}
+  )).response.status, 400);
+  const designatedFundActivity = await call(
+    env,
+    `/api/app/financial-integrity/fund/activity?fund_id=${financeFund.payload.fund_id}`,
+    {token: ownerToken}
+  );
+  assert.equal(designatedFundActivity.response.status, 200);
+  assert.equal(designatedFundActivity.payload.fund_id, financeFund.payload.fund_id);
+  assert.equal(designatedFundActivity.payload.activity_count, 0);
+  assert.equal(designatedFundActivity.payload.mismatch_review_required, false);
+  assert.equal(designatedFundActivity.payload.silent_move_allowed, false);
+  assert.equal(designatedFundActivity.payload.payment_executed, false);
+  assert.equal(designatedFundActivity.payload.catalog_published, false);
+  assert.equal(designatedFundActivity.payload.theology_decided, false);
+  const activityText = JSON.stringify(designatedFundActivity.payload);
+  assert.equal(activityText.includes('Building fund'), false);
+  assert.equal(activityText.includes('Capital improvements'), false);
+  assert.equal(activityText.includes('cents'), false);
+  assert.equal(activityText.includes('memo'), false);
+  assert.equal(activityText.includes('restriction_summary'), false);
   const financeFundDetail = await call(
     env,
     `/api/app/financial-integrity/fund?fund_id=${financeFund.payload.fund_id}`,

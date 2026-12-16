@@ -179,6 +179,31 @@ document.getElementById('fund-form')?.addEventListener('submit', async (event) =
   }
 });
 
+document.getElementById('fund-activity-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const panel = document.getElementById('fund-result');
+  button.disabled = true;
+  paintSurface(panel, 'loading', 'Checking fund activity…');
+  try {
+    const fundId = form.elements.fund_id.value;
+    const {response, payload} = await authorizedJson(
+      `/api/app/financial-integrity/fund/activity?fund_id=${encodeURIComponent(fundId)}`
+    );
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      panel,
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Fund activity opened. ${payload.activity_count} movements are recorded. Amounts stay hidden and money was not moved.`
+        : (payload?.error || 'Fund activity could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('batch-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

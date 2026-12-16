@@ -30626,6 +30626,100 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(clergyAppointment.response.status, 201);
   assert.equal(clergyAppointment.payload.eligibility_implied, false);
+  const appointmentStored = await env.DB.prepare(
+    'SELECT action, result_json FROM clergy_admin_commands WHERE request_id=?'
+  ).bind('http-caa-apr-000000001').first();
+  const appointmentPrior = JSON.parse(appointmentStored.result_json);
+  assert.equal(appointmentStored.action, 'REQUEST_APPOINTMENT');
+  assert.equal(appointmentPrior.status, 'REQUESTED');
+  assert.equal(appointmentPrior.request_type, 'Parish meeting');
+  assert.equal(appointmentPrior.version, 1);
+  assert.equal(appointmentPrior.eligibility_implied, false);
+  assert.equal(appointmentPrior.faith_scope, 'CATHOLIC');
+  assert.equal(appointmentPrior.preferred_window_summary, 'Weekday afternoon');
+  assert.equal(appointmentPrior.confession_content, undefined);
+  assert.equal(appointmentPrior.file_uploaded, undefined);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM clergy_admin_commands WHERE request_id=?'
+  ).bind('http-caa-apr-000000005').first(), null);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments?request_id=http-caa-apr-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/appointment?request_id=http-caa-apr-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-off-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/offices/command?request_id=http-caa-apr-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readAppointmentCommand = await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001', {token: ownerToken});
+  assert.equal(readAppointmentCommand.response.status, 200);
+  assert.equal(readAppointmentCommand.payload.found, true);
+  assert.equal(readAppointmentCommand.payload.action, 'REQUEST_APPOINTMENT');
+  assert.equal(readAppointmentCommand.payload.status, 'REQUESTED');
+  assert.equal(readAppointmentCommand.payload.request_type, 'Parish meeting');
+  assert.equal(readAppointmentCommand.payload.version, 1);
+  assert.equal(readAppointmentCommand.payload.eligibility_implied, false);
+  assert.equal(readAppointmentCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readAppointmentCommand.payload.confession_content, false);
+  assert.equal(readAppointmentCommand.payload.autonomous, false);
+  assert.equal(readAppointmentCommand.payload.autonomous_theology, false);
+  assert.equal(readAppointmentCommand.payload.teaching_authority, false);
+  assert.equal(readAppointmentCommand.payload.canonical_outcome, false);
+  assert.equal(readAppointmentCommand.payload.live_email, false);
+  assert.equal(readAppointmentCommand.payload.live_email_sent, false);
+  assert.equal(readAppointmentCommand.payload.internal_notes_exposed, false);
+  assert.equal(readAppointmentCommand.payload.public, false);
+  assert.equal(readAppointmentCommand.payload.faith_inferred, false);
+  assert.equal(readAppointmentCommand.payload.photo_attached, false);
+  assert.equal(readAppointmentCommand.payload.payment_executed, false);
+  assert.equal(readAppointmentCommand.payload.catalog_published, false);
+  assert.equal(readAppointmentCommand.payload.theology_decided, false);
+  assert.equal(readAppointmentCommand.payload.mark_paid, false);
+  assert.equal(readAppointmentCommand.payload.emergency_dispatch, false);
+  assert.equal(readAppointmentCommand.payload.identity_verified, false);
+  assert.equal(readAppointmentCommand.payload.kyc_live, false);
+  assert.equal(readAppointmentCommand.payload.payments_enabled, false);
+  assert.equal(readAppointmentCommand.payload.file_uploaded, false);
+  assert.equal(readAppointmentCommand.payload.live_storage, false);
+  assert.equal(readAppointmentCommand.payload.money_moved, false);
+  assert.equal(readAppointmentCommand.payload.can_publish, false);
+  assert.equal(readAppointmentCommand.payload.appointment_request_id, undefined);
+  assert.equal(readAppointmentCommand.payload.office_id, undefined);
+  assert.equal(readAppointmentCommand.payload.requester_subject, undefined);
+  assert.equal(readAppointmentCommand.payload.preferred_window_summary, undefined);
+  assert.equal(readAppointmentCommand.payload.content_hash, undefined);
+  assert.equal(readAppointmentCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readAppointmentCommand.payload).includes(clergyAppointment.payload.appointment_request_id), false);
+  assert.equal(JSON.stringify(readAppointmentCommand.payload).includes(clergyOffice.payload.office_id), false);
+  assert.equal(JSON.stringify(readAppointmentCommand.payload).includes(appointmentPrior.requester_subject), false);
+  assert.equal(JSON.stringify(readAppointmentCommand.payload).includes('Weekday afternoon'), false);
+  assert.equal(JSON.stringify(readAppointmentCommand.payload).includes('Confession'), false);
+  assert.equal(JSON.stringify(readAppointmentCommand.payload).includes('ACTIVE'), false);
+  assert.equal(JSON.stringify(readAppointmentCommand.payload).includes('REGISTER_OFFICE'), false);
+  assert.equal(JSON.stringify(readAppointmentCommand.payload).includes('CATALOG_APPROVED'), false);
+  const appointmentList = await call(env, '/api/app/clergy-office/appointments', {token: buyer.token});
+  assert.equal(appointmentList.response.status, 200);
+  assert.equal('preferred_window_summary' in appointmentList.payload.items[0], false);
+  assert.equal(appointmentList.payload.items[0].request_type, 'Parish meeting');
+  assert.equal(appointmentList.payload.items[0].status, 'REQUESTED');
+  assert.equal(appointmentList.payload.items[0].version, 1);
+  assert.equal(appointmentList.payload.items[0].eligibility_implied, false);
+  assert.equal(appointmentList.payload.items[0].appointment_request_id, clergyAppointment.payload.appointment_request_id);
+  assert.equal(appointmentList.payload.items[0].office_id, clergyOffice.payload.office_id);
+  const officeCommandAfterAppointment = await call(env, '/api/app/clergy-office/offices/command?request_id=http-caa-off-000000001', {token: ownerToken});
+  assert.equal(officeCommandAfterAppointment.response.status, 200);
+  assert.equal(officeCommandAfterAppointment.payload.action, 'REGISTER_OFFICE');
+  assert.equal(officeCommandAfterAppointment.payload.status, 'ACTIVE');
+  assert.equal(officeCommandAfterAppointment.payload.confession_content, false);
+  assert.equal(JSON.stringify(officeCommandAfterAppointment.payload).includes('REQUEST_APPOINTMENT'), false);
+  assert.equal(JSON.stringify(officeCommandAfterAppointment.payload).includes('REQUESTED'), false);
+  assert.equal(JSON.stringify(officeCommandAfterAppointment.payload).includes('Weekday afternoon'), false);
   const clergyAppointmentDetail = await call(
     env,
     `/api/app/clergy-office/appointment?appointment_request_id=${clergyAppointment.payload.appointment_request_id}`,
@@ -30677,6 +30771,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(clergyAccept.response.status, 201);
   assert.equal(clergyAccept.payload.status, 'CONFIRMED');
+  const appointmentCommandAfterAccept = await call(env, '/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001', {token: ownerToken});
+  assert.equal(appointmentCommandAfterAccept.response.status, 200);
+  assert.equal(appointmentCommandAfterAccept.payload.action, 'REQUEST_APPOINTMENT');
+  assert.equal(appointmentCommandAfterAccept.payload.status, 'REQUESTED');
+  assert.equal(appointmentCommandAfterAccept.payload.request_type, 'Parish meeting');
+  assert.equal(appointmentCommandAfterAccept.payload.eligibility_implied, false);
+  assert.equal(JSON.stringify(appointmentCommandAfterAccept.payload).includes('TIME_OFFERED'), false);
+  assert.equal(JSON.stringify(appointmentCommandAfterAccept.payload).includes('OFFERED'), false);
+  assert.equal(JSON.stringify(appointmentCommandAfterAccept.payload).includes('CONFIRMED'), false);
+  assert.equal(JSON.stringify(appointmentCommandAfterAccept.payload).includes('OFFER_TIME'), false);
+  assert.equal(JSON.stringify(appointmentCommandAfterAccept.payload).includes('ACTIVE'), false);
+  assert.equal(JSON.stringify(appointmentCommandAfterAccept.payload).includes('Weekday afternoon'), false);
   const clergyGeneral = await call(env, '/api/app/clergy-office/correspondence', {
     method: 'POST',
     token: ownerToken,

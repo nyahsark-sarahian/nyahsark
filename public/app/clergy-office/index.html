@@ -70,6 +70,13 @@
       </label>
       <button class="button" type="submit">Request appointment</button>
     </form>
+    <form id="appointment-command-read-form" class="panel">
+      <label>Requested appointment
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read requested appointment</button>
+      <p class="form-note">The appointment, office, requester, and preferred window stay hidden. Confession content is not collected. Faith is not inferred.</p>
+    </form>
     <section id="appointment-list" class="panel" data-state="empty">
       <h2>Appointments</h2>
       <p id="appointment-list-copy" data-surface-copy>No appointment requests are listed. Eligibility is not implied.</p>

@@ -1885,7 +1885,8 @@ export function createOffertoryShell({client, session} = {}) {
         }
         await refreshPlanList(value, 'Last provider payment failed. Nothing extra was charged.', 'OPEN', {
           lastPaymentStatus: 'FAILED',
-          amountCents: recorded.amount_cents
+          amountCents: recorded.amount_cents,
+          weekday: recorded.weekday
         });
         if (selectedPlan?.last_payment_status && selectedPlan.last_payment_status !== 'FAILED') {
           throw new Error('Offertory app refused a charged or emailed response');

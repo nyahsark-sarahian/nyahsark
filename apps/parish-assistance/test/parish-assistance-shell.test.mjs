@@ -2475,6 +2475,56 @@ test('Parish assistance referral create refuses an approved status', async () =>
   assert.equal(reads, 0);
 });
 
+test('Parish assistance accommodation refuses a closed status', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitAccommodation() {
+        return {accommodation_id: 'acc-aaaaaaaa', status: 'CLOSED', preferred_contact: 'in-app', availability_promised: false, live_email: false};
+      },
+      async getAccommodation() {
+        reads += 1;
+        return {accommodation_id: 'acc-aaaaaaaa', status: 'SUBMITTED', preferred_contact: 'in-app', availability_promised: false, live_email: false};
+      }
+    }
+  });
+  shell.setNotes('Need a quieter seat when a minister is available.');
+  const created = shell.submitAccommodation();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /availability promise/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance accommodation reload refuses an emailed contact', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitAccommodation() {
+        return {accommodation_id: 'acc-aaaaaaaa', status: 'SUBMITTED', preferred_contact: 'in-app', availability_promised: false, live_email: false};
+      },
+      async getAccommodation() {
+        reads += 1;
+        return {accommodation_id: 'acc-aaaaaaaa', status: 'SUBMITTED', preferred_contact: 'email', availability_promised: false, live_email: false};
+      }
+    }
+  });
+  shell.setNotes('Need a quieter seat when a minister is available.');
+  const created = shell.submitAccommodation();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /availability promise/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance appointment cancel refuses a live request', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

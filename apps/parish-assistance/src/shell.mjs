@@ -105,6 +105,13 @@ export function createParishAssistanceShell({session, client} = {}) {
     return row;
   }
 
+  function rejectAccommodationWrite(row) {
+    if (row?.availability_promised || row?.live_email || (row?.status && row.status !== 'SUBMITTED') || (row?.preferred_contact && row.preferred_contact !== 'in-app')) {
+      throw new Error('Parish assistance app refused an availability promise.');
+    }
+    return row;
+  }
+
   function assertRequestListClosed(mine) {
     if (mine?.live_email || mine?.emergency || mine?.aid_promised) {
       throw new Error('Parish assistance app refused live email.');
@@ -1107,19 +1114,13 @@ export function createParishAssistanceShell({session, client} = {}) {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the accommodation need.');
         route = 'accommodation';
-        const created = await client.submitAccommodation({
+        const created = rejectAccommodationWrite(await client.submitAccommodation({
           requestId: newRequestId('pas'),
           needSummary: text,
           preferredContact: 'in-app'
-        });
-        if (created.availability_promised || created.live_email) {
-          throw new Error('Parish assistance app refused an availability promise.');
-        }
+        }));
         notes = '';
-        accommodation = await client.getAccommodation(created.accommodation_id);
-        if (accommodation.availability_promised || accommodation.live_email) {
-          throw new Error('Parish assistance app refused an availability promise.');
-        }
+        accommodation = rejectAccommodationWrite(await client.getAccommodation(created.accommodation_id));
         route = 'accommodation';
         phase = 'success';
         status = 'Accommodation request submitted. Availability is not promised.';

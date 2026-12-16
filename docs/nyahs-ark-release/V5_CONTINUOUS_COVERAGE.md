@@ -360,6 +360,7 @@
 | Accommodation plan command read | Accommodation plan command read | LOCAL_TESTED |
 | Accommodation appeal command read | Accommodation appeal command read | LOCAL_TESTED |
 | Adapted resource command read | Adapted resource command read | LOCAL_TESTED |
+| Designated fund command read | Designated fund command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

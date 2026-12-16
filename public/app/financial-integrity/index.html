@@ -47,6 +47,13 @@
       </label>
       <button class="button" type="submit">Register fund</button>
     </form>
+    <form id="fund-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded fund</button>
+      <p class="form-note">The fund, slug, and title stay hidden. Money is not moved. Faith is not inferred.</p>
+    </form>
     <section id="fund-list" class="panel" data-state="empty">
       <h2>Designated funds</h2>
       <p id="fund-list-copy" data-surface-copy>No designated funds are listed. Money is not moved.</p>

@@ -1407,6 +1407,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accommodate, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(accommodate), false);
   assert.match(finance, /\/api\/app\/financial-integrity\/funds/);
+  assert.match(finance, /fund-command-read-form/);
   assert.match(finance, /fund-activity-form/);
   assert.match(finance, /\/api\/app\/financial-integrity\/fund\/activity/);
   assert.match(finance, /\/api\/app\/financial-integrity\/batches/);
@@ -5477,6 +5478,17 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/resource?foo=1'), env)).status, 404);
   const financeFunds = await proxyPublicRequest(request('/api/app/financial-integrity/funds'), env);
   assert.equal(financeFunds.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/funds?request_id=http-fin-fnd-000000001'), env)).status, 404);
+  const financeFundCommand = await proxyPublicRequest(request('/api/app/financial-integrity/funds/command?request_id=http-fin-fnd-000000001'), env);
+  assert.equal(financeFundCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/funds/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fin-fnd-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/funds/command?request_id=http-fin-fnd-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/funds/command'), env)).status, 404);
+  const financeFundsStill = await proxyPublicRequest(request('/api/app/financial-integrity/funds'), env);
+  assert.equal(financeFundsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/funds');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/batches?foo=1', {
     method: 'POST',
     body: '{}'

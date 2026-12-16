@@ -1014,6 +1014,7 @@ import {approveStorefrontQuoteProof, priceStorefrontQuoteProof} from './storefro
 import {bindApprovedQuoteProofToCheckout} from './storefront-quote-proof-checkout-service.js';
 import {buildCheckoutContext, upsertCheckoutShippingOption, upsertCheckoutTaxProfile} from './storefront-checkout-context-service.js';
 import {approveArtisanEarningsEntry, listArtisanEarnings} from './artisan-earnings-service.js';
+import {listArtisanSubmissions} from './artisan-submission-service.js';
 import {reserveMtoCapacity, setMembershipStockPolicy, upsertMtoCapacitySlot, upsertMtoMaterialPool} from './storefront-stock-mto-service.js';
 import {advanceArtisanCatalogPublication, clearArtisanArtifactRights, createArtisanArtifact, createArtisanCatalogPublication} from './artisan-catalog-bridge-service.js';
 import {
@@ -1248,6 +1249,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/assignments/owner-decision',
   '/api/app/artisan/times',
   '/api/app/artisan/submissions',
+  '/api/app/artisan/submissions/queue',
   '/api/app/artisan/submission',
   '/api/app/artisan/reviews',
   '/api/app/artisan/artifacts',
@@ -1861,6 +1863,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/time',
   '/api/app/artisan/times',
   '/api/app/artisan/submissions',
+  '/api/app/artisan/submissions/queue',
   '/api/app/artisan/help',
   '/api/app/artisan/schedule',
   '/api/app/artisan/schedules/change',
@@ -2130,6 +2133,7 @@ const SEARCH_PATHS = new Set([
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/artisan/earnings/ledger',
+  '/api/app/artisan/submissions/queue',
   '/api/app/family/tv/rooms/snapshot',
   '/api/app/family/tv/rooms/privacy',
   '/api/app/family/tv/pairing/status',
@@ -7083,6 +7087,44 @@ async function dispatchMember(request, env, url) {
       catalog_published: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/submissions/queue') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const allowed = new Set([
+      'status', 'storefront_key', 'storefront', 'live_email_sent', 'payment_executed', 'live_payment_executed'
+    ]);
+    for (const key of url.searchParams.keys()) {
+      if (!allowed.has(key) || url.searchParams.getAll(key).length !== 1) throw new HttpError(404, 'Not found');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+    }
+    if (url.searchParams.get('live_email_sent') === 'true') throw new HttpError(400, 'Live email stays off');
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_payment_executed') === 'true') {
+      throw new HttpError(400, 'Payment stays off');
+    }
+    const status = url.searchParams.get('status');
+    if (!status) throw new HttpError(400, 'Status is invalid');
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const listed = await listArtisanSubmissions(env.DB, {status});
+    return publicJson({
+      state: listed.items.length ? 'ready' : 'empty',
+      status,
+      file_uploaded: false,
+      catalog_published: false,
+      live_email_sent: false,
+      payment_executed: false,
+      faith_scope: 'CATHOLIC',
+      items: listed.items.map((item) => ({
+        submission_id: item.submission_id,
+        assignment_id: item.assignment_id,
+        version: item.version,
+        status: item.status,
+        note: item.note,
+        assisted: item.assisted === true
+      }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/submissions') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

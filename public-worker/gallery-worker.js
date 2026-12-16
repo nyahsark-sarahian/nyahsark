@@ -696,6 +696,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/assignments/owner-decision': ['POST'],
       '/api/app/artisan/times': ['GET', 'POST'],
       '/api/app/artisan/submissions': ['GET', 'POST'],
+      '/api/app/artisan/submissions/queue': ['GET'],
       '/api/app/artisan/submission': ['GET'],
       '/api/app/artisan/reviews': ['GET', 'POST'],
       '/api/app/artisan/artifacts': ['POST'],
@@ -2767,6 +2768,18 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'participant_id' && key !== 'storefront_key')) return null;
     if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
     const query = new URLSearchParams({participant_id: participantId});
+    if (storefrontKey) query.set('storefront_key', storefrontKey);
+    return `?${query.toString()}`;
+  }
+  if (url.pathname === '/api/app/artisan/submissions/queue') {
+    const status = params.get('status');
+    if (!status || params.getAll('status').length !== 1) return null;
+    if (!['RECEIVED', 'IN_REVIEW', 'CHANGES_REQUIRED', 'APPROVED', 'REJECTED'].includes(status)) return null;
+    const storefrontKey = params.get('storefront_key');
+    if (params.getAll('storefront_key').length > 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'status' && key !== 'storefront_key')) return null;
+    if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    const query = new URLSearchParams({status});
     if (storefrontKey) query.set('storefront_key', storefrontKey);
     return `?${query.toString()}`;
   }

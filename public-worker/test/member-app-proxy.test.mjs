@@ -708,6 +708,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /time_entries/);
   assert.match(artisan, /submission-history/);
   assert.match(artisan, /submission-list/);
+  assert.match(artisan, /submission-queue-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/submissions\/queue/);
   assert.match(artisan, /review-list/);
   assert.match(artisan, /\/api\/app\/artisan\/reviews/);
   assert.match(artisan, /artifact-form/);
@@ -1863,6 +1865,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(project.status, 200);
   const submissions = await proxyPublicRequest(request('/api/app/artisan/submissions'), env);
   assert.equal(submissions.status, 200);
+  const submissionQueue = await proxyPublicRequest(
+    request('/api/app/artisan/submissions/queue?status=RECEIVED'),
+    env
+  );
+  assert.equal(submissionQueue.status, 200);
+  assert.equal(new URL(observed.url).search, '?status=RECEIVED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/submissions/queue?foo=1'), env)).status, 404);
   const hebrewCart = await proxyPublicRequest(
     request('/api/app/cart?storefront_key=HEBREW_JEWISH'),
     env

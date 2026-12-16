@@ -1437,6 +1437,34 @@ async function openReview(reviewId) {
   );
 }
 
+document.getElementById('submission-queue-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const status = form.elements.namedItem('status').value;
+    const listed = await authorizedJson(
+      `/api/app/artisan/submissions/queue?status=${encodeURIComponent(status)}`
+    );
+    if (!requireSession(listed.response, listed.payload)) return;
+    const panel = document.getElementById('submission-list');
+    if (!listed.response.ok) {
+      paintSurface(panel, 'error', listed.payload?.error || 'The submission queue could not be loaded.');
+      return;
+    }
+    paintSurface(
+      panel,
+      listed.payload.state === 'empty' ? 'empty' : 'ready',
+      listed.payload.state === 'empty'
+        ? 'No submissions are in this queue. Photos stay off.'
+        : `${listed.payload.items.length} submissions in this queue. Photos stay off.`
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('review-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

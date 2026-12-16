@@ -141,6 +141,20 @@
       <h2>Submission list</h2>
       <p id="submission-list-copy" data-surface-copy>No sandbox submissions are listed yet.</p>
     </section>
+    <form id="submission-queue-form" class="panel">
+      <h2>Submission queue</h2>
+      <p>Owner only. Lists one Catholic status. Photos and files stay off, and the participant stays hidden.</p>
+      <label>Status
+        <select name="status" required>
+          <option value="RECEIVED">Received</option>
+          <option value="IN_REVIEW">In review</option>
+          <option value="CHANGES_REQUIRED">Changes required</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Show queue</button>
+    </form>
     <section id="submission-history" class="panel" data-state="empty">
       <h2>Submission history</h2>
       <p id="submission-history-copy" data-surface-copy>No sandbox submission is open.</p>

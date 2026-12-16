@@ -123,6 +123,7 @@
 | shipment case lookup | Catholic shipment case lookup | LOCAL_TESTED |
 | artisan assignment decision | Catholic artisan assignment decision | LOCAL_TESTED |
 | artisan earnings ledger | Catholic artisan earnings ledger | LOCAL_TESTED |
+| artisan submission queue | Catholic artisan submission queue | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

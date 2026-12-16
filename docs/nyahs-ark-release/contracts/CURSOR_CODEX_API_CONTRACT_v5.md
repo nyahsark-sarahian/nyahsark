@@ -92,6 +92,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic shipment case lookup | `POST /api/app/orders/support-cases/shipment-lookup` | LOCAL_TESTED |
 | Catholic artisan assignment decision | `POST /api/app/artisan/assignments/owner-decision` | LOCAL_TESTED |
 | Catholic artisan earnings ledger | `GET /api/app/artisan/earnings/ledger` | LOCAL_TESTED |
+| Catholic artisan submission queue | `GET /api/app/artisan/submissions/queue` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

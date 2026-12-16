@@ -8555,6 +8555,36 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(submitted.response.status, 201);
   assert.equal(submitted.payload.status, 'RECEIVED');
+  assert.equal((await call(env, '/api/app/artisan/submissions/queue', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/submissions/queue?status=RECEIVED', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/submissions/queue?status=RECEIVED', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/submissions/queue?status=PUBLISHED', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/submissions/queue?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/submissions/queue?status=RECEIVED&storefront_key=HEBREW_JEWISH', {
+    token: ownerToken
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/submissions/queue?status=RECEIVED&live_email_sent=true', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/submissions/queue?status=RECEIVED&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const submissionQueue = await call(env, '/api/app/artisan/submissions/queue?status=RECEIVED', {token: ownerToken});
+  assert.equal(submissionQueue.response.status, 200);
+  assert.equal(submissionQueue.payload.state, 'ready');
+  assert.equal(submissionQueue.payload.file_uploaded, false);
+  assert.equal(submissionQueue.payload.catalog_published, false);
+  assert.equal(submissionQueue.payload.live_email_sent, false);
+  assert.equal(submissionQueue.payload.payment_executed, false);
+  assert.equal(submissionQueue.payload.faith_scope, 'CATHOLIC');
+  assert.equal(submissionQueue.payload.items.some((item) => (
+    item.submission_id === submitted.payload.submission_id
+    && item.status === 'RECEIVED'
+    && item.note === 'HTTP sandbox note'
+  )), true);
+  assert.equal(JSON.stringify(submissionQueue.payload).includes('media_object_key'), false);
+  assert.equal(JSON.stringify(submissionQueue.payload).includes('participant_id'), false);
+  assert.equal(JSON.stringify(submissionQueue.payload).includes('content_hash'), false);
   const submissionDetail = await call(
     env,
     `/api/app/artisan/submission?submission_id=${submitted.payload.submission_id}`,

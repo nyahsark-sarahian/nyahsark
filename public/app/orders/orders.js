@@ -2915,6 +2915,27 @@ document.getElementById('owner-support-case-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('owner-case-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/support-cases/open?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Owner case read. The subject stays hidden. No customer message was added, no email was sent, and no refund was made.'
+        : (result?.error || 'The owner case could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('support-case-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

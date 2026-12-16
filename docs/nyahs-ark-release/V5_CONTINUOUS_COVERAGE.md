@@ -187,6 +187,7 @@
 | Catholic support case read | Catholic support case read | LOCAL_TESTED |
 | Catholic support resolve read | Catholic support resolve read | LOCAL_TESTED |
 | Catholic staff note read | Catholic staff note read | LOCAL_TESTED |
+| Catholic owner case read | Catholic owner case read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

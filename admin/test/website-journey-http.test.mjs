@@ -4338,6 +4338,27 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(ownerCase.payload.idempotent, false);
   assert.equal(JSON.stringify(ownerCase.payload).includes('price'), false);
   assert.equal(JSON.stringify(ownerCase.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/support-cases/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/open?request_id=http-owner-case-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/open?request_id=http-owner-case-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/open?request_id=http-owner-case-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/open?request_id=http-owner-case-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readOwnerCase = await call(env, '/api/app/orders/support-cases/open?request_id=http-owner-case-0001', {token: ownerToken});
+  assert.equal(readOwnerCase.response.status, 200);
+  assert.equal(readOwnerCase.payload.found, true);
+  assert.equal(readOwnerCase.payload.status, 'OPEN');
+  assert.equal(readOwnerCase.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readOwnerCase.payload.customer_message_added, false);
+  assert.equal(readOwnerCase.payload.live_email_sent, false);
+  assert.equal(readOwnerCase.payload.live_refund_executed, false);
+  assert.equal(readOwnerCase.payload.payment_executed, false);
+  assert.equal(readOwnerCase.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readOwnerCase.payload).includes('Owner opened case'), false);
+  assert.equal(JSON.stringify(readOwnerCase.payload).includes('subject_summary'), false);
+  assert.equal(JSON.stringify(readOwnerCase.payload).includes('HTTP-ORDER-OPEN1'), false);
+  assert.equal(JSON.stringify(readOwnerCase.payload).includes('order_ref'), false);
+  assert.equal(JSON.stringify(readOwnerCase.payload).includes('case_id'), false);
+  assert.equal(JSON.stringify(readOwnerCase.payload).includes('content_hash'), false);
   const ownerCaseReplay = await call(env, '/api/app/orders/support-cases/open', {
     method: 'POST',
     token: ownerToken,

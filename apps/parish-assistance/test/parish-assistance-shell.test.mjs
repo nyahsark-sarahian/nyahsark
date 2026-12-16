@@ -3686,6 +3686,42 @@ test('Parish assistance appointment confirm reload refuses a different assignmen
   assert.equal(appointmentReads, before + 1);
 });
 
+test('Parish assistance appointment confirm reload refuses a different request record', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async confirmAppointment() {
+        return {
+          appointment_id: 'apt-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          state: 'CONFIRMED',
+          faith_scope: 'CATHOLIC',
+          timezone: 'America/New_York',
+          live_email: false,
+          aid_promised: false,
+          emergency: false
+        };
+      },
+      async getRequest() {
+        return {request_id: 'other-req', status: 'SCHEDULED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        reads += 1;
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', state: 'CONFIRMED', timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  const confirmed = shell.confirmAppointment('apt-aaaaaaaa', 'req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await confirmed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
 test('Parish assistance appointment confirm refuses a different request', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});
@@ -6287,6 +6323,49 @@ test('Parish assistance appointment cancel reload refuses a different assignment
   assert.equal(done.phase, 'error');
   assert.match(done.error, /live email/i);
   assert.equal(appointmentReads, before + 1);
+});
+
+test('Parish assistance appointment cancel reload refuses a different request record', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let requestReads = 0;
+  let appointmentReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', faith_scope: 'CATHOLIC', timezone: 'America/New_York', contact_mode: 'IN_PERSON', starts_at: 1900000000, ends_at: 1900003600, live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        requestReads += 1;
+        return {
+          request_id: requestReads === 1 ? 'req-aaaaaaaa' : 'other-req',
+          status: 'OPEN',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: []
+        };
+      },
+      async getAppointment() {
+        appointmentReads += 1;
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', contact_mode: 'IN_PERSON', state: 'PROPOSED', starts_at: 1900000000, ends_at: 1900003600, timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+      },
+      async cancelAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', contact_mode: 'IN_PERSON', state: 'CANCELLED', starts_at: 1900000000, ends_at: 1900003600, timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  await shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  const appointmentsBefore = appointmentReads;
+  const cancelled = shell.cancelAppointment();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(requestReads, 2);
+  assert.equal(appointmentReads, appointmentsBefore);
 });
 
 test('Parish assistance appointment cancel refuses a different request', async () => {

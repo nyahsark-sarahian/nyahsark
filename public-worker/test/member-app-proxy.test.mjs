@@ -1151,6 +1151,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accessibility, /fact-command-read-form/);
   assert.match(accessibility, /\/api\/app\/accessibility\/fact/);
   assert.match(accessibility, /\/api\/app\/accessibility\/media/);
+  assert.match(accessibility, /media-command-read-form/);
   assert.match(accessibility, /\/api\/app\/accessibility\/requests/);
   assert.match(accessibility, /\/api\/app\/accessibility\/request/);
   assert.match(accessibility, /data-app-state="empty"/);
@@ -3845,6 +3846,20 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(accessibilityMediaPost.status, 200);
+  const accessibilityMediaCommand = await proxyPublicRequest(
+    request('/api/app/accessibility/media/command?request_id=http-acc-media-0000001'),
+    env
+  );
+  assert.equal(accessibilityMediaCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/accessibility/media/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-acc-media-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/media/command?request_id=http-acc-media-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/media/command'), env)).status, 404);
+  const accessibilityCaptionsStill = await proxyPublicRequest(request('/api/app/accessibility/captions'), env);
+  assert.equal(accessibilityCaptionsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/accessibility/captions');
+  assert.equal(new URL(observed.url).search, '');
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/captions?request_id=http-acc-media-0000001'), env)).status, 404);
   const accessibilityRequests = await proxyPublicRequest(request('/api/app/accessibility/requests'), env);
   assert.equal(accessibilityRequests.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/accessibility/requests?foo=1', {

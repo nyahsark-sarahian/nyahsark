@@ -134,6 +134,14 @@
       </label>
       <button class="button" type="submit">Publish media metadata</button>
     </form>
+    <form id="media-command-read-form" class="panel">
+      <h2>Read a caption command</h2>
+      <p>Owner only. Reads sandbox caption metadata that was already recorded. A fact and an accommodation stay off this read. The caption catalog stays a list. The media, title, media reference, and content hash stay hidden. No file is uploaded. Live storage stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read caption command</button>
+    </form>
     <form id="request-form" class="panel">
       <h2>Request an accommodation</h2>
       <p>Submit an IN_APP Catholic parish request. Live email is off. Availability is not promised.</p>

@@ -255,6 +255,27 @@ document.getElementById('media-form')?.addEventListener('submit', async (event) 
   await showMedia(form.elements.media_public_id.value);
 });
 
+document.getElementById('media-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/accessibility/media/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('caption-catalog'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Caption command read. The media, title, media reference, and content hash stay hidden. No file was uploaded. Live storage stays off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The caption command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publish-media-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

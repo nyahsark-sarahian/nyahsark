@@ -201,6 +201,27 @@ document.getElementById('project-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('document-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ethics/documents/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('document-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Document command read. The document, slug, title, edition, and locator stay hidden. This published document is not catalog approval. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The document command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publish-document-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

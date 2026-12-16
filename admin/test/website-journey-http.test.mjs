@@ -21960,6 +21960,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       locator: 'LE http §1'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ethics_research_commands WHERE request_id=?'
+  ).bind('http-eth-doc-0000001').first(), null);
   const ethicsDocument = await call(env, '/api/app/ethics/documents', {
     method: 'POST',
     token: ownerToken,
@@ -21990,6 +21993,66 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(projectCommandAfterDocument.payload).includes(ethicsDocument.payload.document_id), false);
   assert.equal(ethicsDocument.payload.status, 'PUBLISHED');
   assert.equal(ethicsDocument.payload.teaching_authority, false);
+  const storedEthicsDocumentCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM ethics_research_commands WHERE request_id=?'
+  ).bind('http-eth-doc-0000001').first();
+  assert.equal(storedEthicsDocumentCommand.action, 'PUBLISH_DOCUMENT');
+  assert.equal(JSON.parse(storedEthicsDocumentCommand.result_json).status, 'PUBLISHED');
+  assert.equal(JSON.parse(storedEthicsDocumentCommand.result_json).authority_level, 'PAPAL');
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=missing-eth-doc-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/documents/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/documents?request_id=http-eth-doc-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/document?request_id=http-eth-doc-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=http-eth-prj-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readEthicsDocumentCommand = await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001', {token: ownerToken});
+  assert.equal(readEthicsDocumentCommand.response.status, 200);
+  assert.equal(readEthicsDocumentCommand.payload.found, true);
+  assert.equal(readEthicsDocumentCommand.payload.status, 'PUBLISHED');
+  assert.equal(readEthicsDocumentCommand.payload.authority_level, 'PAPAL');
+  assert.equal(readEthicsDocumentCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readEthicsDocumentCommand.payload.autonomous_theology, false);
+  assert.equal(readEthicsDocumentCommand.payload.teaching_authority, false);
+  assert.equal(readEthicsDocumentCommand.payload.can_publish, false);
+  assert.equal(readEthicsDocumentCommand.payload.file_uploaded, false);
+  assert.equal(readEthicsDocumentCommand.payload.live_storage, false);
+  assert.equal(readEthicsDocumentCommand.payload.kyc_live, false);
+  assert.equal(readEthicsDocumentCommand.payload.payments_enabled, false);
+  assert.equal(readEthicsDocumentCommand.payload.emergency_dispatch, false);
+  assert.equal(readEthicsDocumentCommand.payload.identity_verified, false);
+  assert.equal(readEthicsDocumentCommand.payload.live_email_sent, false);
+  assert.equal(readEthicsDocumentCommand.payload.faith_inferred, false);
+  assert.equal(readEthicsDocumentCommand.payload.photo_attached, false);
+  assert.equal(readEthicsDocumentCommand.payload.payment_executed, false);
+  assert.equal(readEthicsDocumentCommand.payload.catalog_published, false);
+  assert.equal(readEthicsDocumentCommand.payload.mark_paid, false);
+  assert.equal(readEthicsDocumentCommand.payload.theology_decided, false);
+  assert.equal(readEthicsDocumentCommand.payload.document_id, undefined);
+  assert.equal(readEthicsDocumentCommand.payload.public_slug, undefined);
+  assert.equal(readEthicsDocumentCommand.payload.title, undefined);
+  assert.equal(readEthicsDocumentCommand.payload.edition_label, undefined);
+  assert.equal(readEthicsDocumentCommand.payload.locator, undefined);
+  assert.equal(readEthicsDocumentCommand.payload.content_hash, undefined);
+  assert.equal(readEthicsDocumentCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readEthicsDocumentCommand.payload).includes(ethicsDocument.payload.document_id), false);
+  assert.equal(JSON.stringify(readEthicsDocumentCommand.payload).includes('laborem-exercens'), false);
+  assert.equal(JSON.stringify(readEthicsDocumentCommand.payload).includes('Laborem'), false);
+  assert.equal(JSON.stringify(readEthicsDocumentCommand.payload).includes('HTTP edition'), false);
+  assert.equal(JSON.stringify(readEthicsDocumentCommand.payload).includes('LE http'), false);
+  assert.equal(JSON.stringify(readEthicsDocumentCommand.payload).includes('CREATE_PROJECT'), false);
+  assert.equal(JSON.stringify(readEthicsDocumentCommand.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readEthicsDocumentCommand.payload).includes('COMPARE'), false);
+  const ethicsDocumentListCommandStill = await call(env, '/api/app/ethics/documents?q=laborem', {token: buyer.token});
+  assert.equal(ethicsDocumentListCommandStill.response.status, 200);
+  assert.equal(ethicsDocumentListCommandStill.payload.state, 'ready');
+  assert.equal(ethicsDocumentListCommandStill.payload.items[0].locator, 'LE http §1');
   const ethicsDocumentB = await call(env, '/api/app/ethics/documents', {
     method: 'POST',
     token: ownerToken,
@@ -22003,6 +22066,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(ethicsDocumentB.response.status, 201);
+  const documentCommandAfterSecond = await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001', {token: ownerToken});
+  assert.equal(documentCommandAfterSecond.response.status, 200);
+  assert.equal(documentCommandAfterSecond.payload.status, 'PUBLISHED');
+  assert.equal(documentCommandAfterSecond.payload.authority_level, 'PAPAL');
+  assert.equal(documentCommandAfterSecond.payload.catalog_published, false);
+  assert.equal(documentCommandAfterSecond.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(documentCommandAfterSecond.payload).includes('centesimus-annus'), false);
+  assert.equal(JSON.stringify(documentCommandAfterSecond.payload).includes('Centesimus'), false);
+  assert.equal(JSON.stringify(documentCommandAfterSecond.payload).includes('CREATE_PROJECT'), false);
+  assert.equal(JSON.stringify(documentCommandAfterSecond.payload).includes(ethicsDocument.payload.document_id), false);
+  assert.equal(JSON.stringify(documentCommandAfterSecond.payload).includes(ethicsDocumentB.payload.document_id), false);
   const ethicsDocumentDetail = await call(
     env,
     `/api/app/ethics/document?document_id=${ethicsDocument.payload.document_id}`,
@@ -22043,6 +22117,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       locator: 'LE http §2'
     }
   })).response.status, 409);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ethics_research_commands WHERE request_id=?'
+  ).bind('http-eth-doc-0000003').first(), null);
   assert.equal((await call(
     env,
     `/api/app/ethics/document?document_id=${ethicsDocument.payload.document_id}&storefront_key=HEBREW_JEWISH`,
@@ -22065,6 +22142,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(ethicsComparison.response.status, 201);
+  assert.equal((await call(env, '/api/app/ethics/documents/command?request_id=http-eth-cmp-0000001', {token: ownerToken})).response.status, 404);
+  const documentCommandAfterComparison = await call(env, '/api/app/ethics/documents/command?request_id=http-eth-doc-0000001', {token: ownerToken});
+  assert.equal(documentCommandAfterComparison.response.status, 200);
+  assert.equal(documentCommandAfterComparison.payload.status, 'PUBLISHED');
+  assert.equal(documentCommandAfterComparison.payload.authority_level, 'PAPAL');
+  assert.equal(documentCommandAfterComparison.payload.catalog_published, false);
+  assert.equal(documentCommandAfterComparison.payload.mark_paid, false);
+  assert.equal(documentCommandAfterComparison.payload.emergency_dispatch, false);
+  assert.equal(documentCommandAfterComparison.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(documentCommandAfterComparison.payload).includes('COMPARE'), false);
+  assert.equal(JSON.stringify(documentCommandAfterComparison.payload).includes('CREATE_PROJECT'), false);
+  assert.equal(JSON.stringify(documentCommandAfterComparison.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(documentCommandAfterComparison.payload).includes('Apparent tension'), false);
+  assert.equal(JSON.stringify(documentCommandAfterComparison.payload).includes('Laborem'), false);
+  assert.equal(JSON.stringify(documentCommandAfterComparison.payload).includes(ethicsDocument.payload.document_id), false);
   assert.equal(ethicsComparison.payload.status, 'BLOCKED');
   assert.equal(ethicsComparison.payload.publication_allowed, false);
   assert.equal(ethicsComparison.payload.autonomous_theology, false);

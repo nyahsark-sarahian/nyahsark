@@ -1876,6 +1876,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         const expectedRequestId = selectedNotice?.delivery_id === value
           ? String(selectedNotice.request_id || '')
           : '';
+        const expectedTemplate = selectedNotice?.delivery_id === value
+          ? String(selectedNotice.template_code || '')
+          : '';
         const failed = await client.failNotice({
           requestId: newRequestId('pas'),
           deliveryId: value
@@ -1892,6 +1895,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (expectedRequestId && failed.request_id && failed.request_id !== expectedRequestId) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (expectedTemplate && failed.template_code && failed.template_code !== expectedTemplate) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selectedNotice = await client.getNotice(value);
         if (selectedNotice.live_email || selectedNotice.sensitive_payload || (selectedNotice.delivery_state && selectedNotice.delivery_state !== 'FAILED')) {
           throw new Error('Parish assistance app refused live email.');
@@ -1903,6 +1909,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (expectedRequestId && selectedNotice?.request_id && selectedNotice.request_id !== expectedRequestId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (expectedTemplate && selectedNotice?.template_code && selectedNotice.template_code !== expectedTemplate) {
           throw new Error('Parish assistance app refused live email.');
         }
         route = 'notice';

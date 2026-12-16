@@ -1946,6 +1946,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/snapshots',
   '/api/app/orders/confirmations',
   '/api/app/orders/confirmations/retry',
+  '/api/app/catalog/list-shell/withdraw',
   '/api/app/orders/proof',
   '/api/app/orders/queue/item',
   '/api/app/orders/material',
@@ -3739,6 +3740,52 @@ async function dispatchMember(request, env, url) {
       locale_note: result.locale_note,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catalog/list-shell/withdraw') {
+    const requestId = url.searchParams.get('request_id');
+    if (!requestId) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT result_json FROM storefront_list_shell_commands
+       WHERE action='WITHDRAW_SHELL' AND request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (!saved || typeof saved !== 'object' || saved.status !== 'WITHDRAWN' || saved.storefront_key !== 'CATHOLIC_CHRISTIAN') {
+      throw new HttpError(404, 'List shell withdrawal not found');
+    }
+    return publicJson({
+      found: true,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      status: 'WITHDRAWN',
+      published: false,
+      empty_catalog_allowed: saved.empty_catalog_allowed !== false,
+      cart_merge_forbidden: true,
+      other_cart_preserved: true,
+      invent_inventory_forbidden: true,
+      proposed_copy_production_approved: false,
+      catalog_items_invented: false,
+      catalog_published: false,
+      live_payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/catalog/list-shell/withdraw') {
     if (url.search) throw new HttpError(404, 'Not found');

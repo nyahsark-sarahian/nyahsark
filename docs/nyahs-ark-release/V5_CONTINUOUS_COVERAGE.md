@@ -195,6 +195,7 @@
 | Catholic pending order read | Catholic pending order read | LOCAL_TESTED |
 | Catholic confirmation read | Catholic confirmation read | LOCAL_TESTED |
 | Catholic confirmation retry read | Catholic confirmation retry read | LOCAL_TESTED |
+| Catholic list shell withdrawal read | Catholic list shell withdrawal read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

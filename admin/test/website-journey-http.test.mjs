@@ -5601,6 +5601,28 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(withdrawnShell.payload.published, false);
   assert.equal(withdrawnShell.payload.live_payment_executed, false);
   assert.equal(withdrawnShell.payload.cart_merge_forbidden, true);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/withdraw?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/withdraw?request_id=http-shell-wd-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/withdraw?request_id=http-shell-wd-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/withdraw?request_id=http-shell-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/withdraw?request_id=http-shell-wd-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/withdraw?request_id=http-shell-wd-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readWithdraw = await call(env, '/api/app/catalog/list-shell/withdraw?request_id=http-shell-wd-0001', {token: ownerToken});
+  assert.equal(readWithdraw.response.status, 200);
+  assert.equal(readWithdraw.payload.found, true);
+  assert.equal(readWithdraw.payload.status, 'WITHDRAWN');
+  assert.equal(readWithdraw.payload.published, false);
+  assert.equal(readWithdraw.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readWithdraw.payload.cart_merge_forbidden, true);
+  assert.equal(readWithdraw.payload.other_cart_preserved, true);
+  assert.equal(readWithdraw.payload.catalog_published, false);
+  assert.equal(readWithdraw.payload.live_payment_executed, false);
+  assert.equal(readWithdraw.payload.proposed_copy_production_approved, false);
+  assert.equal(readWithdraw.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readWithdraw.payload).includes('Catholic list shell'), false);
+  assert.equal(JSON.stringify(readWithdraw.payload).includes('locale_note'), false);
+  assert.equal(JSON.stringify(readWithdraw.payload).includes('storefront_id'), false);
+  assert.equal(JSON.stringify(readWithdraw.payload).includes('content_hash'), false);
   const withdrawReplay = await call(env, '/api/app/catalog/list-shell/withdraw', {
     method: 'POST',
     token: ownerToken,

@@ -55,4 +55,23 @@ if (typeof document !== 'undefined') {
       submit.disabled = false;
     }
   });
+  document.getElementById('list-shell-withdraw-read-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('button[type="submit"]');
+    const readStatus = document.getElementById('list-shell-withdraw-read-status');
+    submit.disabled = true;
+    try {
+      const request = form.elements.namedItem('request_id').value.trim();
+      const {response, payload: result} = await authorizedJson(`/api/app/catalog/list-shell/withdraw?request_id=${encodeURIComponent(request)}`);
+      if (!requireSession(response, result)) return;
+      if (readStatus) {
+        readStatus.textContent = response.ok
+          ? 'Withdrawal read. The shell stays unpublished. Carts stay separate and no payment was taken.'
+          : (result?.error || 'The withdrawal could not be opened.');
+      }
+    } finally {
+      submit.disabled = false;
+    }
+  });
 }

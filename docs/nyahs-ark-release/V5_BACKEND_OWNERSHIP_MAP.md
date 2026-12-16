@@ -222,6 +222,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic pending order read | Catholic pending order read | persona HTTP 1/1 |
 | Catholic confirmation read | Catholic confirmation read | persona HTTP 1/1 |
 | Catholic confirmation retry read | Catholic confirmation retry read | persona HTTP 1/1 |
+| Catholic list shell withdrawal read | Catholic list shell withdrawal read | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

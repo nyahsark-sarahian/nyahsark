@@ -1869,6 +1869,9 @@ export function createRosaryShell({session, client} = {}) {
         if (selectedMemorial?.amount_cents != null && Number(selectedMemorial.amount_cents) !== sentAmount) {
           throw new Error('Rosary app refused a charged memorial checkout.');
         }
+        if (created.fund_id && selectedMemorial?.fund_id && selectedMemorial.fund_id !== created.fund_id) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
         route = 'memorial';
         phase = 'success';
         status = 'Uncharged Offertory memorial handoff. Dedication stays private. Nothing was charged.';

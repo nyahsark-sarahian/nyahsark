@@ -3673,6 +3673,79 @@ test('MyWorks intention save refuses live email on the intention list', async ()
   assert.equal(reads, 0);
 });
 
+test('MyWorks confirmed signup refuses a different opportunity', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let signupReads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', status: 'REQUESTED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      },
+      async listOpportunities() {
+        return {items: []};
+      },
+      async getOpportunity() {
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        signupReads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', status: 'REQUESTED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      },
+      async confirmSignup() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'other-opp', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      }
+    }
+  });
+  await shell.signupOpportunity('opp-aaaaaaaa');
+  const before = signupReads;
+  const saved = shell.confirmSignup('signup-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(signupReads, before);
+});
+
+test('MyWorks confirmed signup reload refuses a different opportunity', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let signupReads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', status: 'REQUESTED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      },
+      async listOpportunities() {
+        return {items: []};
+      },
+      async getOpportunity() {
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        signupReads += 1;
+        if (signupReads === 1) {
+          return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', status: 'REQUESTED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+        }
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'other-opp', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      },
+      async confirmSignup() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      }
+    }
+  });
+  await shell.signupOpportunity('opp-aaaaaaaa');
+  const before = signupReads;
+  const saved = shell.confirmSignup('signup-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(signupReads, before + 1);
+});
+
 test('MyWorks confirmed signup refuses a different signup', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

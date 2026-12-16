@@ -1305,6 +1305,9 @@ export function createMyWorksShell({
           ? String(selectedSignup?.signup_id || '').trim()
           : String(signupId || '').trim();
         if (!value) throw new Error('Request volunteer signup first.');
+        const expectedOpportunityId = selectedSignup?.signup_id === value
+          ? String(selectedSignup.opportunity_id || '').trim()
+          : '';
         const confirmed = await client.confirmSignup({
           requestId: newRequestId('myw'),
           signupId: value
@@ -1316,12 +1319,18 @@ export function createMyWorksShell({
         if (confirmed.signup_id && confirmed.signup_id !== value) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (expectedOpportunityId && confirmed.opportunity_id && confirmed.opportunity_id !== expectedOpportunityId) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedSignup = await client.getSignup(value);
         if (selectedSignup.dispatch || selectedSignup.live_email || selectedSignup.served) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         rejectConfirmedSignup(selectedSignup);
         if (selectedSignup?.signup_id && selectedSignup.signup_id !== value) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (expectedOpportunityId && selectedSignup?.opportunity_id && selectedSignup.opportunity_id !== expectedOpportunityId) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'signup';

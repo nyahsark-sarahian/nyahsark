@@ -519,6 +519,7 @@ function publicRoute(pathname, method) {
       '/api/app/catalog/list-shell/withdraw': ['POST'],
       '/api/app/catalog/order': ['GET', 'POST'],
       '/api/app/catalog/lifecycle': ['POST'],
+      '/api/app/catalog/seo': ['POST'],
       '/api/app/checkouts': ['GET'],
       '/api/app/checkout': ['GET', 'POST'],
       '/api/app/orders/item': ['GET'],
@@ -1266,6 +1267,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/catalog/order' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/catalog/lifecycle' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/catalog/seo' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/technology-offerings' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
@@ -2181,6 +2184,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     }
     if ([...params].length !== 1) return null;
     return `?membership_id=${encodeURIComponent(membershipId)}`;
+  }
+  if (url.pathname === '/api/app/catalog/seo') {
+    return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/catalog/lifecycle') {
     return [...params].length === 0 ? '' : null;

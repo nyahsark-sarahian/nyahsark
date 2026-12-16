@@ -894,6 +894,36 @@ document.getElementById('catalog-lifecycle-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('catalog-seo-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/catalog/seo', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('catalog-seo'),
+        membership_id: form.elements.namedItem('membership_id').value,
+        expected_content_version: Number(form.elements.namedItem('expected_content_version').value),
+        expected_content_hash: form.elements.namedItem('expected_content_hash').value,
+        seo_title: form.elements.namedItem('seo_title').value,
+        meta_description: form.elements.namedItem('meta_description').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('catalog-order-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Search text saved at version ${result.seo_version}. The title stays unpublished. No payment was taken.`
+        : (result?.error || 'Search text could not be saved.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 loadCart();
 if (document.getElementById('catalog-order-list')) void loadCatalogOrder();
 if (document.getElementById('retention-list')) void loadRetention();

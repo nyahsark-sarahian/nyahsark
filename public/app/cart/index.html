@@ -222,6 +222,26 @@
       </label>
       <button class="button" type="submit">Save lifecycle</button>
     </form>
+    <form id="catalog-seo-form" class="panel">
+      <h2>Add Catholic search text</h2>
+      <p>Owner only. Draft Catholic titles. This does not publish the title, invent Hebrew/Jewish goods, or take payment.</p>
+      <label>Title
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Content version
+        <input name="expected_content_version" type="number" required min="1" step="1" value="1">
+      </label>
+      <label>Content hash
+        <input name="expected_content_hash" type="text" required minlength="64" maxlength="64" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Search title
+        <input name="seo_title" type="text" required minlength="1" maxlength="160" autocomplete="off">
+      </label>
+      <label>Search description
+        <input name="meta_description" type="text" required maxlength="320" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Save search text</button>
+    </form>
     <section id="catalog-order-list" class="panel" data-state="empty">
       <h2>Catholic catalog order</h2>
       <p id="catalog-order-list-copy" data-surface-copy>No Catholic catalog order is open. Titles stay in their saved order. No payment is taken and Hebrew/Jewish goods are not invented.</p>

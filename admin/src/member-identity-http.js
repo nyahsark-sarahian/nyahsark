@@ -964,6 +964,7 @@ import {
   getStorefrontMembershipOrder
 } from './storefront-membership-ordering-service.js';
 import {executeStorefrontMembershipLifecycle} from './storefront-membership-lifecycle-service.js';
+import {executeStorefrontMembershipSeo} from './storefront-membership-seo-service.js';
 import {
   exportCatholicStaffOrders,
   getCatholicStaffOrder,
@@ -1051,6 +1052,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/catalog/list-shell/withdraw',
   '/api/app/catalog/order',
   '/api/app/catalog/lifecycle',
+  '/api/app/catalog/seo',
   '/api/app/checkouts',
   '/api/app/checkout',
   '/api/app/orders/item',
@@ -3443,6 +3445,44 @@ async function dispatchMember(request, env, url) {
       hebrew_goods_invented: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/catalog/seo') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'SEO body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'membership_id', 'expected_content_version', 'expected_content_hash',
+      'seo_title', 'meta_description', 'storefront_key', 'storefront', 'live_payment_executed'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'SEO field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront || 'CATHOLIC_CHRISTIAN';
+    if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish catalog goods are not available');
+    }
+    if (body.live_payment_executed === true) throw new HttpError(400, 'Live payment stays off');
+    const saved = await executeStorefrontMembershipSeo(env.DB, {
+      storefrontKey: 'CATHOLIC_CHRISTIAN',
+      membershipId: body.membership_id,
+      requestId: body.request_id,
+      expectedMembershipContentVersion: body.expected_content_version,
+      expectedMembershipContentHash: body.expected_content_hash,
+      expectedSeoVersion: null,
+      expectedSeoHash: null,
+      seoTitle: body.seo_title,
+      metaDescription: body.meta_description
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      membership_id: saved.membership_id,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      seo_version: saved.seo_version,
+      payment_executed: false,
+      hebrew_goods_invented: false,
+      idempotent: saved.idempotent === true
+    }, saved.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catalog/item') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

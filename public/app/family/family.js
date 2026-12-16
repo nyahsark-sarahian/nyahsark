@@ -959,6 +959,33 @@ async function loadFamily() {
   if (params.get('ballot_vote_id')) await openFamilyRecord('ballotVote', params.get('ballot_vote_id'));
 }
 
+document.getElementById('family-tv-room-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Opening TV room…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/rooms', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv'),
+        family_id: form.elements.family_id.value,
+        title: form.elements.title.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The TV room could not be opened.');
+      return;
+    }
+    paintSurface(panel, 'ready', `${payload.title} is open. Media stays synthetic, live video stays off, and no email was sent.`);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

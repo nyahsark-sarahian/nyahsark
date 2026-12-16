@@ -101,6 +101,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic artisan help acknowledgment | `POST /api/app/artisan/helps/acknowledge` | LOCAL_TESTED |
 | Catholic artisan assignment offer | `POST /api/app/artisan/assignments` | LOCAL_TESTED |
 | FamilyTies family space | `POST /api/app/family/space` | LOCAL_TESTED |
+| FamilyTies TV room | `POST /api/app/family/tv/rooms` | LOCAL_TESTED |
 | Catholic educational guide | `POST /api/app/myworks/resources` | LOCAL_TESTED |
 | Catholic educational guide list | `GET /api/app/myworks/resources` | LOCAL_TESTED |
 

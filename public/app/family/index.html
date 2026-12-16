@@ -30,6 +30,17 @@
     <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
     <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
     <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="family-tv-room-form" class="panel">
+      <h2>Open a FamilyTies TV room</h2>
+      <p>Opens one room for a family you already belong to. Media stays synthetic. Live video stays off. No email is sent.</p>
+      <label>Family
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Room title
+        <input name="title" type="text" required maxlength="160" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Open TV room</button>
+    </form>
     <form id="family-space-form" class="panel">
       <h2>Start a family space</h2>
       <p>Creates an invitation-only space for this signed-in account. Faith is never inferred. No email is sent.</p>

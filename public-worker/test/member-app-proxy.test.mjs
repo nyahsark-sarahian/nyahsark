@@ -546,6 +546,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /invitation-result/);
   assert.match(family, /space-result/);
   assert.match(family, /family-space-form/);
+  assert.match(family, /family-tv-room-form/);
+  assert.match(family, /\/api\/app\/family\/tv\/rooms/);
   const learn = readFileSync(new URL('../../public/myworks/learn/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/learn/learn.js', import.meta.url), 'utf8');
   assert.match(learn, /id="resource-form"/);
@@ -1484,6 +1486,16 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/family/space?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},
     body: '{}'

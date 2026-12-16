@@ -1564,6 +1564,10 @@ export function createMyWorksShell({
         if (testimonies.some((item) => item?.dispatch || item?.live_email)) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        const listedTestimony = testimonies.find((item) => item?.testimony_id === value);
+        if (listedTestimony?.withdrawn != null && listedTestimony.withdrawn !== true) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'testimony';
         phase = 'success';
         status = 'Testimony withdrawn for this account. Not dispatched.';

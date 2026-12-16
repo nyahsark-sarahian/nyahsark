@@ -2873,6 +2873,78 @@ test('MyWorks intention save refuses live email on the intention list', async ()
   assert.equal(reads, 0);
 });
 
+test('MyWorks confirmed signup refuses a request that stayed requested', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async confirmSignup() {
+        return {
+          signup_id: 'signup-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          served: false,
+          human_confirmed: false,
+          status: 'REQUESTED',
+          faith_scope: 'CATHOLIC'
+        };
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', dispatch: false, live_email: false, served: false, human_confirmed: true, status: 'CONFIRMED', faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  const saved = shell.confirmSignup('signup-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks confirmed signup reload refuses a dropped confirmation', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async confirmSignup() {
+        return {
+          signup_id: 'signup-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          served: false,
+          human_confirmed: true,
+          status: 'CONFIRMED',
+          faith_scope: 'CATHOLIC'
+        };
+      },
+      async getSignup() {
+        reads += 1;
+        return {
+          signup_id: 'signup-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          served: false,
+          human_confirmed: false,
+          status: 'CONFIRMED',
+          faith_scope: 'CATHOLIC'
+        };
+      }
+    }
+  });
+  const saved = shell.confirmSignup('signup-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks confirmed signup refuses live email on the saved row', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

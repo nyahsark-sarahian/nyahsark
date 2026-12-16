@@ -1197,7 +1197,7 @@ export function createRosaryShell({session, client} = {}) {
           requestId: newRequestId('ros'),
           deviceId: value
         });
-        if (disconnected.hardware_claim_verified || disconnected.lighting || disconnected.illuminated || disconnected.hardware || disconnected.live_email) {
+        if (disconnected.hardware_claim_verified || disconnected.lighting || disconnected.illuminated || disconnected.hardware || disconnected.live_email || disconnected.paired === true || (disconnected.connection_status && disconnected.connection_status !== 'DISCONNECTED')) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         const payload = await client.listDevices();
@@ -1208,8 +1208,12 @@ export function createRosaryShell({session, client} = {}) {
         if (devices.some((item) => item?.hardware || item?.lighting || item?.illuminated || item?.hardware_claim_verified || item?.live_email)) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        const listed = devices.find((item) => item?.device_id === value);
+        if (listed && (listed.paired === true || (listed.connection_status && listed.connection_status !== 'DISCONNECTED'))) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         selectedDevice = await client.getDevice(value);
-        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware || selectedDevice.live_email) {
+        if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware || selectedDevice.live_email || selectedDevice.paired === true || (selectedDevice.connection_status && selectedDevice.connection_status !== 'DISCONNECTED')) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         route = 'device';

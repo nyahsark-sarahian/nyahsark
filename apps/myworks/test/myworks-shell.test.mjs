@@ -3839,6 +3839,78 @@ test('MyWorks confirmed signup refuses live email on the saved row', async () =>
   assert.match(done.error, /dispatch/i);
 });
 
+test('MyWorks signup cancel refuses a different signup', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelSignup() {
+        return {
+          signup_id: 'other-signup',
+          dispatch: false,
+          live_email: false,
+          served: false,
+          human_confirmed: false,
+          status: 'CANCELLED',
+          faith_scope: 'CATHOLIC'
+        };
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'CANCELLED', faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  const cancelled = shell.cancelSignup('signup-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks signup cancel reload refuses a different signup', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelSignup() {
+        return {
+          signup_id: 'signup-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          served: false,
+          human_confirmed: false,
+          status: 'CANCELLED',
+          faith_scope: 'CATHOLIC'
+        };
+      },
+      async getSignup() {
+        reads += 1;
+        return {
+          signup_id: 'other-signup',
+          dispatch: false,
+          live_email: false,
+          served: false,
+          human_confirmed: false,
+          status: 'CANCELLED',
+          faith_scope: 'CATHOLIC'
+        };
+      }
+    }
+  });
+  const cancelled = shell.cancelSignup('signup-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks signup cancel refuses a signup that stayed requested', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

@@ -218,6 +218,27 @@ async function loadClergyOffice() {
   await loadTasks();
 }
 
+document.getElementById('office-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const registeredRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/clergy-office/offices/command?request_id=${encodeURIComponent(registeredRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('office-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Office command read. The office, slug, name, and principal stay hidden. Confession content is not collected.'
+        : (payload?.error || 'The office command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('office-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1482,6 +1482,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(crisis, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(crisis), false);
   assert.match(clergy, /\/api\/app\/clergy-office\/offices/);
+  assert.match(clergy, /office-command-read-form/);
   assert.match(clergy, /\/api\/app\/clergy-office\/office/);
   assert.match(clergy, /\/api\/app\/clergy-office\/appointments/);
   assert.match(clergy, /\/api\/app\/clergy-office\/offers/);
@@ -5989,6 +5990,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/alert?foo=1'), env)).status, 404);
   const offices = await proxyPublicRequest(request('/api/app/clergy-office/offices'), env);
   assert.equal(offices.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/offices');
+  assert.equal(new URL(observed.url).search, '');
+  const clergyOfficeCommand = await proxyPublicRequest(request('/api/app/clergy-office/offices/command?request_id=http-caa-off-000000001'), env);
+  assert.equal(clergyOfficeCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/offices/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-caa-off-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/offices/command?request_id=http-caa-off-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/offices/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/offices?request_id=http-caa-off-000000001'), env)).status, 404);
+  const clergyOfficesStill = await proxyPublicRequest(request('/api/app/clergy-office/offices'), env);
+  assert.equal(clergyOfficesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/offices');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/offices?foo=1', {
     method: 'POST',
     body: '{}'
